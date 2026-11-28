@@ -220,7 +220,7 @@ Reglas que esta sesión (Claude, cierre de #226/#225) adopta, tal como se pidier
 - Siguiente acción: decidir H-52; ensayo en copia; comentario de fusión cuando se fusione #226
 - Responsable de la siguiente acción: el usuario (decidir); Claude (diagnosticar si se decide)
 
-## Registro de avance — 2026-11-29 00:35
+## Registro de avance — 2026-11-29 00:30
 
 - Responsable: Claude (cierre de #226 / #225), por decisión del usuario («Sí, H-52»)
 - Sesión/agente: Claude Code · Sonnet 5.5
