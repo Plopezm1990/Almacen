@@ -219,3 +219,27 @@ Reglas que esta sesión (Claude, cierre de #226/#225) adopta, tal como se pidier
 - Decisiones pendientes: si H-52 entra en este cierre; D2, D3, D5, D6 y D8
 - Siguiente acción: decidir H-52; ensayo en copia; comentario de fusión cuando se fusione #226
 - Responsable de la siguiente acción: el usuario (decidir); Claude (diagnosticar si se decide)
+
+## Registro de avance — 2026-11-29 00:35
+
+- Responsable: Claude (cierre de #226 / #225), por decisión del usuario («Sí, H-52»)
+- Sesión/agente: Claude Code · Sonnet 5.5
+- PR: #226
+- Rama: `correccion/ola0-tpv-2026-11-26`
+- Commit: `d4099b3b` (código y contrato); este registro va en el commit siguiente
+- Objetivo: corregir H-52 (tras cobrar, el historial y «Ventas del día» no mostraban la venta nueva hasta recargar, y la que sí salía venía sin medio de pago y con totales de más)
+- Estado anterior: observado dos veces en QA (28 y 29/11/2026). Causas encontradas leyendo el código: (1) «Cerrar cuenta pagada» (la tarjeta que se aprueba después) cerraba la cuenta y emitía el documento pero no refrescaba stock ni movimientos, de donde sale el historial, mientras que el camino del efectivo sí; (2) las llamadas al refresco desde el cobro no pasan `empresaId`, y las consultas que enlazan cada movimiento con su ticket, cobro y venta fiscal filtraban por `empresa_id = null` y no devolvían nada: la venta salía sin medio («—»), sin agrupar con su ticket y con totales de más.
+- Cambio realizado: `sincronizarStockPm07` toma la empresa de los propios movimientos cuando no se la dan (`empresaTicketId`) y la usa en las cuatro consultas de enlace (`pedidos_tpv`, `checkouts`, `pagos`, `checkout_ventas`); el cierre de una cuenta ya pagada refresca ahora stock y movimientos tras emitir el documento (con `try/catch`, para que un fallo de refresco no haga parecer que el cierre falló).
+- Archivos modificados: `fuente.js`, `source-recovery/fuente-recuperado.js`, `tests/rediseno/h52-historial-refresca-tras-cobrar-contract.mjs` (nuevo), `tests/ci/manifiesto_clasificacion.json`, `.github/scripts/validar-manifiesto-ci.mjs`, `.github/workflows/puerta-ci-release.yml` (inventario 422 entradas, 405 activas, 354 en node)
+- Migraciones creadas, renombradas o eliminadas: ninguna
+- Entorno afectado:
+  - [x] Local
+  - [ ] QA
+  - [ ] Producción
+- Migraciones aplicadas: ninguna
+- Pruebas ejecutadas: contrato H-52 (ejecuta la función real contra un servidor falso que respeta los filtros por empresa: con el código anterior da 11 fallos, entre ellos medio de pago `null` y una consulta con empresa nula; con el nuevo pasa); `node --check` de las dos fuentes; paridad (`PARIDAD_CUERPO_EXACTA=1`); `git diff --check`; validador del manifiesto; batería sin base de datos 354/354 (`NODE_ACTIVE_FAIL=0`, `INFRA_FAIL=0`, `ARBOL_LIMPIO_TRAS_EJECUCION=1`).
+- Resultado: correcto en local. **No verificado todavía en pantalla** (hay que repetir una venta con tarjeta en la vista previa cuando se despliegue este commit y mirar «Ventas del día» sin recargar).
+- Riesgos o incidencias: la primera ejecución de la batería falló por entorno (faltaban `CFG6_UI_DEPS`, `CFG6E_UI_DEPS` y `CFG_SCOPE_DEPS`, que apuntan a las dependencias de react y jsdom), no por el cambio; con ellas puestas, 354/354. El cambio afecta a todas las llamadas al refresco que no pasan empresa (cobro en efectivo, venta rápida): ahora enlazan bien cada venta con su ticket, lo que antes solo ocurría tras recargar.
+- Decisiones pendientes: D2, D3, D5, D6 y D8
+- Siguiente acción: verificar H-52 en la vista previa con sesión; comentario de fusión cuando se fusione #226
+- Responsable de la siguiente acción: el usuario (iniciar sesión); Claude (medir)
