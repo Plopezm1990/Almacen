@@ -757,6 +757,10 @@ async function sincronizarStockPm07({ setProductos, setMovimientos, empresaId = 
   if (!esContextoVigente()) return { ok: false, obsoleto: true };
   const stocks = Array.isArray(rStock.data) ? rStock.data : [];
   const movs = Array.isArray(rMov.data) ? rMov.data : [];
+  // H-52 (verificacion en QA, 28-29/11/2026): varias llamadas (cobro en efectivo, venta rapida) no pasan `empresaId`, y las consultas que enlazan cada movimiento con su ticket, su cobro y su venta
+  // fiscal filtraban por `empresa_id = null` y no devolvian nada: la venta salia sin medio de pago, sin agrupar con su ticket y con totales de mas hasta recargar. Todos los movimientos de un local
+  // son de una misma empresa, asi que, si no nos la dan, se toma de ellos.
+  const empresaTicketId = empresaId || movs.find((m4) => m4?.empresa_id)?.empresa_id || null;
   if (typeof setProductos === "function") {
     setProductos((prev) => (prev || []).map((prod) => {
       const exacto = stocks.find((x3) => x3.producto_id === prod.id && x3.local_id === prod.localId);
@@ -782,8 +786,8 @@ async function sincronizarStockPm07({ setProductos, setMovimientos, empresaId = 
   const cuentasTicket = new Set();
   if (lineasEconomicas.length > 0) {
     const pedidoIds = [...new Set(lineasEconomicas.map((linea) => linea.pedido_id || linea.pedidoId).filter(Boolean))];
-    if (pedidoIds.length > 0) {
-      const rPedidos = await supabase.from("pedidos_tpv").select("id,cuenta_id").eq("empresa_id", empresaId).eq("local_id", localActivoId).in("id", pedidoIds);
+    if (pedidoIds.length > 0 && empresaTicketId) {
+      const rPedidos = await supabase.from("pedidos_tpv").select("id,cuenta_id").eq("empresa_id", empresaTicketId).eq("local_id", localActivoId).in("id", pedidoIds);
       if (rPedidos.error) {
         console.warn("No se pudo recuperar la cuenta de las ventas históricas:", rPedidos.error);
       } else {
@@ -797,7 +801,7 @@ async function sincronizarStockPm07({ setProductos, setMovimientos, empresaId = 
   const checkoutsTicketPorCuenta = new Map();
   const checkoutIdsTicket = [];
   if (cuentasTicket.size > 0) {
-    const rCheckouts = await supabase.from("checkouts").select("id,cuenta_id,estado,completed_at").eq("empresa_id", empresaId).eq("local_id", localActivoId).eq("estado", "COMPLETADO").in("cuenta_id", [...cuentasTicket]).order("completed_at", { ascending: false });
+    const rCheckouts = await supabase.from("checkouts").select("id,cuenta_id,estado,completed_at").eq("empresa_id", empresaTicketId).eq("local_id", localActivoId).eq("estado", "COMPLETADO").in("cuenta_id", [...cuentasTicket]).order("completed_at", { ascending: false });
     if (rCheckouts.error) {
       console.warn("No se pudo recuperar el checkout de las ventas históricas:", rCheckouts.error);
     } else {
@@ -811,7 +815,7 @@ async function sincronizarStockPm07({ setProductos, setMovimientos, empresaId = 
   }
   const pagosTicketPorCheckout = new Map();
   if (checkoutIdsTicket.length > 0) {
-    const rPagos = await supabase.from("pagos").select("checkout_id,medio,estado,importe_objetivo,importe_recibido,cambio_entregado,created_at").eq("empresa_id", empresaId).eq("local_id", localActivoId).in("checkout_id", checkoutIdsTicket).order("created_at", { ascending: false });
+    const rPagos = await supabase.from("pagos").select("checkout_id,medio,estado,importe_objetivo,importe_recibido,cambio_entregado,created_at").eq("empresa_id", empresaTicketId).eq("local_id", localActivoId).in("checkout_id", checkoutIdsTicket).order("created_at", { ascending: false });
     if (rPagos.error) {
       console.warn("No se pudo recuperar el pago de las ventas históricas:", rPagos.error);
     } else {
@@ -826,7 +830,7 @@ async function sincronizarStockPm07({ setProductos, setMovimientos, empresaId = 
   }
   const ventaFiscalPorCheckout = new Map();
   if (checkoutIdsTicket.length > 0) {
-    const rCheckoutVentas = await supabase.from("checkout_ventas").select("checkout_id,venta_fiscal_id,importe_objetivo").eq("empresa_id", empresaId).eq("local_id", localActivoId).in("checkout_id", checkoutIdsTicket);
+    const rCheckoutVentas = await supabase.from("checkout_ventas").select("checkout_id,venta_fiscal_id,importe_objetivo").eq("empresa_id", empresaTicketId).eq("local_id", localActivoId).in("checkout_id", checkoutIdsTicket);
     if (rCheckoutVentas.error) {
       console.warn("No se pudo recuperar la venta fiscal histórica:", rCheckoutVentas.error);
     } else {
@@ -12552,6 +12556,13 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
               ...fiscalCierre,
               qr: await prepararTicketFiscalQa(recuperada.cuentaId, fiscalCierre, checkoutCompletado.id)
             };
+          }
+          // H-52: el camino del efectivo refresca el stock y los movimientos tras cobrar, pero este (la tarjeta que se aprueba despues y se cierra con «Cerrar cuenta pagada») no: la venta
+          // no aparecia en el historial ni en el resumen del dia hasta recargar. Mismo refresco, con la empresa; un fallo aqui no debe hacer parecer que el cierre fallo.
+          try {
+            await sincronizarStockPm07({ setProductos, setMovimientos, empresaId, localActivoId });
+          } catch {
+            // La cuenta ya esta cerrada; la siguiente hidratacion lo recupera.
           }
         } else {
           estadoCerrado.mensaje = `Efectivo confirmado, pero la cuenta sigue abierta: ${cierreCuenta?.error || "el cierre requiere revisión"}`;
