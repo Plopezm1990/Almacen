@@ -101929,10 +101929,6 @@ async function sincronizarStockPm07({ setProductos, setMovimientos, empresaId = 
   if (!esContextoVigente()) return { ok: false, obsoleto: true };
   const stocks = Array.isArray(rStock.data) ? rStock.data : [];
   const movs = Array.isArray(rMov.data) ? rMov.data : [];
-  // H-52 (verificacion en QA, 28-29/11/2026): varias llamadas (cobro en efectivo, venta rapida) no pasan `empresaId`, y las consultas que enlazan cada movimiento con su ticket, su cobro y su venta
-  // fiscal filtraban por `empresa_id = null` y no devolvian nada: la venta salia sin medio de pago, sin agrupar con su ticket y con totales de mas hasta recargar. Todos los movimientos de un local
-  // son de una misma empresa, asi que, si no nos la dan, se toma de ellos.
-  const empresaTicketId = empresaId || movs.find((m4) => m4?.empresa_id)?.empresa_id || null;
   if (typeof setProductos === "function") {
     setProductos((prev) => (prev || []).map((prod) => {
       const exacto = stocks.find((x3) => x3.producto_id === prod.id && x3.local_id === prod.localId);
@@ -101958,8 +101954,8 @@ async function sincronizarStockPm07({ setProductos, setMovimientos, empresaId = 
   const cuentasTicket = new Set();
   if (lineasEconomicas.length > 0) {
     const pedidoIds = [...new Set(lineasEconomicas.map((linea) => linea.pedido_id || linea.pedidoId).filter(Boolean))];
-    if (pedidoIds.length > 0 && empresaTicketId) {
-      const rPedidos = await supabase.from("pedidos_tpv").select("id,cuenta_id").eq("empresa_id", empresaTicketId).eq("local_id", localActivoId).in("id", pedidoIds);
+    if (pedidoIds.length > 0) {
+      const rPedidos = await supabase.from("pedidos_tpv").select("id,cuenta_id").eq("empresa_id", empresaId).eq("local_id", localActivoId).in("id", pedidoIds);
       if (rPedidos.error) {
         console.warn("No se pudo recuperar la cuenta de las ventas históricas:", rPedidos.error);
       } else {
@@ -101973,7 +101969,7 @@ async function sincronizarStockPm07({ setProductos, setMovimientos, empresaId = 
   const checkoutsTicketPorCuenta = new Map();
   const checkoutIdsTicket = [];
   if (cuentasTicket.size > 0) {
-    const rCheckouts = await supabase.from("checkouts").select("id,cuenta_id,estado,completed_at").eq("empresa_id", empresaTicketId).eq("local_id", localActivoId).eq("estado", "COMPLETADO").in("cuenta_id", [...cuentasTicket]).order("completed_at", { ascending: false });
+    const rCheckouts = await supabase.from("checkouts").select("id,cuenta_id,estado,completed_at").eq("empresa_id", empresaId).eq("local_id", localActivoId).eq("estado", "COMPLETADO").in("cuenta_id", [...cuentasTicket]).order("completed_at", { ascending: false });
     if (rCheckouts.error) {
       console.warn("No se pudo recuperar el checkout de las ventas históricas:", rCheckouts.error);
     } else {
@@ -101987,7 +101983,7 @@ async function sincronizarStockPm07({ setProductos, setMovimientos, empresaId = 
   }
   const pagosTicketPorCheckout = new Map();
   if (checkoutIdsTicket.length > 0) {
-    const rPagos = await supabase.from("pagos").select("checkout_id,medio,estado,importe_objetivo,importe_recibido,cambio_entregado,created_at").eq("empresa_id", empresaTicketId).eq("local_id", localActivoId).in("checkout_id", checkoutIdsTicket).order("created_at", { ascending: false });
+    const rPagos = await supabase.from("pagos").select("checkout_id,medio,estado,importe_objetivo,importe_recibido,cambio_entregado,created_at").eq("empresa_id", empresaId).eq("local_id", localActivoId).in("checkout_id", checkoutIdsTicket).order("created_at", { ascending: false });
     if (rPagos.error) {
       console.warn("No se pudo recuperar el pago de las ventas históricas:", rPagos.error);
     } else {
@@ -102002,7 +101998,7 @@ async function sincronizarStockPm07({ setProductos, setMovimientos, empresaId = 
   }
   const ventaFiscalPorCheckout = new Map();
   if (checkoutIdsTicket.length > 0) {
-    const rCheckoutVentas = await supabase.from("checkout_ventas").select("checkout_id,venta_fiscal_id,importe_objetivo").eq("empresa_id", empresaTicketId).eq("local_id", localActivoId).in("checkout_id", checkoutIdsTicket);
+    const rCheckoutVentas = await supabase.from("checkout_ventas").select("checkout_id,venta_fiscal_id,importe_objetivo").eq("empresa_id", empresaId).eq("local_id", localActivoId).in("checkout_id", checkoutIdsTicket);
     if (rCheckoutVentas.error) {
       console.warn("No se pudo recuperar la venta fiscal histórica:", rCheckoutVentas.error);
     } else {
@@ -106244,10 +106240,10 @@ function GestionAlmacen() {
   const { addEmpleado, updateEmpleado, deleteEmpleado, reactivarEmpleado, anonimizarEmpleado, registrarAusencia, eliminarAusencia, registrarEpi, eliminarEpi, crearCuentaEmpleado } = crearLogicaPersonal({ empleados, setEmpleados, registrarAuditoria, setNominas, setEstadoCuentasPM11, localActivoId, locales, empresaId: empresaDelLocalActivo?.id || null });
   const { addTurno, updateTurno, deleteTurno, copiarSemana } = crearLogicaTurnos({ turnos, setTurnos, empleados, localActivoId });
   const { producir, anularProduccion } = crearLogicaProduccion({ fichasCosto, productos, setProductos, movimientos, setMovimientos, setOrdenesProduccion, registrarAuditoria, localActivoId, locales });
-  const { listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, venderCarrito, venderLocal, anularVenta, cerrarCuentasSinActividadA06, venderLineas, venderLote, devolverLote, venderCarritoA02, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, cargarMapaConfiguracionSalaA07, asignarMesaCuentaA07, listarResponsablesCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, listarEstacionesA10, listarComandasA10, crearEstacionA10, actualizarEstacionA10, asignarProductoEstacionA10, enviarCambioComandaA10, reimprimirComandaA10, resolverMermaComandaA10, iniciarCobroCuentaF4, reintentarCobroF4, leerEstadoCobroF4, emitirCheckoutFiscalC07D, cerrarCuentaPagadaF4, resolverTarjetaSimuladaQa, prepararTicketFiscalQa, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, procesarColaFiscalQaC07D, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCategoriasTpv, configurarCategoriasTpv, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, listarCuentasAparcadasA06, unirCuentasA08 } = crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos, arqueos, localActivoId, empresaDelLocalActivo, registrarAuditoria });
-  const { abrirSesionCajaA10, consultarEsperadoCajaA24 } = crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos, arqueos, localActivoId, empresaDelLocalActivo, registrarAuditoria });
+  const { listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, venderCarrito, venderLocal, anularVenta, venderLineas, venderLote, devolverLote, venderCarritoA02, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, cargarMapaConfiguracionSalaA07, asignarMesaCuentaA07, listarResponsablesCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, listarEstacionesA10, listarComandasA10, crearEstacionA10, actualizarEstacionA10, asignarProductoEstacionA10, enviarCambioComandaA10, reimprimirComandaA10, resolverMermaComandaA10, iniciarCobroCuentaF4, reintentarCobroF4, leerEstadoCobroF4, emitirCheckoutFiscalC07D, cerrarCuentaPagadaF4, resolverTarjetaSimuladaQa, prepararTicketFiscalQa, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, procesarColaFiscalQaC07D, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCategoriasTpv, configurarCategoriasTpv, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, listarCuentasAparcadasA06, unirCuentasA08 } = crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos, arqueos, localActivoId, empresaDelLocalActivo, registrarAuditoria });
+  const { abrirSesionCajaA10, consultarEsperadoCajaA24, iniciarCierreSesionCajaA10, confirmarCierreProvisionalA10, finalizarCierreSesionCajaA10, reabrirCierreProvisionalA10, consultarCierreCajaA10 } = crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos, arqueos, localActivoId, empresaDelLocalActivo, registrarAuditoria });
   const { addCliente, updateCliente, deleteCliente, anonimizarCliente } = crearLogicaClientes({ clientes, setClientes, registrarAuditoria, empresaId: empresaDelLocalActivo?.id || null, actorNombre: nombreActivoEmpleado || "Propietario/a" });
-  const { addEncargo, updateEncargo, deleteEncargo, cancelarEncargo, entregarEncargo, devolverEncargo, registrarAnticipoEncargo, revertirAnticipoEncargo, devolverAnticipoEncargo } = crearLogicaEncargos({ encargos, setEncargos, registrarAuditoria, productos, clientes, setProductos, setMovimientos, venderLote, devolverLote, localActivoId, empresaId: empresaDelLocalActivo?.id || null, locales });
+  const { addEncargo, updateEncargo, deleteEncargo, cancelarEncargo, entregarEncargo, devolverEncargo, registrarAnticipoEncargo, revertirAnticipoEncargo } = crearLogicaEncargos({ encargos, setEncargos, registrarAuditoria, productos, clientes, setProductos, setMovimientos, venderLote, devolverLote, localActivoId, empresaId: empresaDelLocalActivo?.id || null, locales });
   const { traspasarStock, traspasarEntreLocales } = crearLogicaTraspasos({ productos, setProductos, movimientos, setMovimientos, setTraspasos, registrarAuditoria, localActivoId, locales });
   const { addArqueo, deleteArqueo, leerBorradorArqueo } = crearLogicaCaja({ arqueos, setArqueos, movimientosCaja, setMovimientosCaja, localActivoId, empresaId: empresaDelLocalActivo?.id || null });
   const { registrarMovimientoCaja, eliminarMovimientoCaja, leerBorradorMovimientoCaja } = crearLogicaMovimientosCaja({ movimientosCaja, setMovimientosCaja, arqueos, setArqueos, registrarAuditoria, localActivoId, empresaId: empresaDelLocalActivo?.id || null });
@@ -106443,56 +106439,6 @@ function GestionAlmacen() {
     () => productos.filter((p22) => p22.tipo !== "elaborado" && Number(p22.stockMinimoPisoVenta) > 0 && (Number(p22.stockPisoVenta) || 0) <= Number(p22.stockMinimoPisoVenta)),
     [productos]
   );
-  // H-15 (E2): lo vendido hoy desde el almacen por falta de piso, para que el Encargado y el Propietario lo vean en pendientes.
-  const [pisoPorReponerTpv, setPisoPorReponerTpv] = (0, import_react4.useState)([]);
-  // Se lleva la lista actual en una referencia para NO llamar a setState cuando no cambia nada: con un setState al montar (aunque devolviera el mismo valor) la carga
-  // inicial se quedaba en «Cargando almacén…» en el modo local (comprobado en el navegador el 27/11/2026).
-  const pisoPorReponerRef = (0, import_react4.useRef)([]);
-  const firmaPisoTpv = (0, import_react4.useMemo)(() => productosDelLocalActivo.map((p22) => String(p22.id) + ":" + (Number(p22.stockPisoVenta) || 0) + ":" + (Number(p22.stock) || 0)).join("|"), [productosDelLocalActivo]);
-  (0, import_react4.useEffect)(() => {
-    const rolServidor = typeof window !== "undefined" && window.__nubeActiva ? miPerfil?.rol : null;
-    const empresaId = empresaDelLocalActivo?.id || null;
-    if (!empresaId || !localActivoId || !["Propietario", "Encargado"].includes(String(rolServidor || "")) || typeof window.getSupabaseClient !== "function") {
-      if (pisoPorReponerRef.current.length) {
-        pisoPorReponerRef.current = [];
-        setPisoPorReponerTpv([]);
-      }
-      return;
-    }
-    let vigente = true;
-    (async () => {
-      try {
-        const supabase = await window.getSupabaseClient();
-        const inicio = /* @__PURE__ */ new Date();
-        inicio.setHours(0, 0, 0, 0);
-        // Revision de codigo de #226: antes .limit(2e3) sin orden; con mas de 2000 movimientos al dia caia un subconjunto arbitrario. Ahora se pagina por id hasta agotar.
-        const data = [];
-        const tamanoPagina = 1e3;
-        for (let desde = 0; desde < 5e4; desde += tamanoPagina) {
-          const pagina = await supabase.from("movimientos_stock").select("id,producto_id,tipo,delta_almacen,movimiento_original_id").eq("empresa_id", empresaId).eq("local_id", localActivoId).in("tipo", ["VENTA", "REVERSO"]).gte("created_at", inicio.toISOString()).order("id", { ascending: true }).range(desde, desde + tamanoPagina - 1);
-          if (pagina.error) throw pagina.error;
-          const filas = Array.isArray(pagina.data) ? pagina.data : [];
-          data.push(...filas);
-          if (filas.length < tamanoPagina) break;
-        }
-        if (vigente) {
-          const lista = pisoPorReponerDeMovimientosTpv(data, productos);
-          if (lista.length || pisoPorReponerRef.current.length) {
-            pisoPorReponerRef.current = lista;
-            setPisoPorReponerTpv(lista);
-          }
-        }
-      } catch (error) {
-        if (vigente && pisoPorReponerRef.current.length) {
-          pisoPorReponerRef.current = [];
-          setPisoPorReponerTpv([]);
-        }
-      }
-    })();
-    return () => {
-      vigente = false;
-    };
-  }, [empresaDelLocalActivo?.id, localActivoId, miPerfil?.rol, firmaPisoTpv]);
   const analisisABC = (0, import_react4.useMemo)(() => {
     const hace12meses = /* @__PURE__ */ new Date();
     hace12meses.setMonth(hace12meses.getMonth() - 12);
@@ -107151,7 +107097,6 @@ function GestionAlmacen() {
       fichajesAbiertos: fichajesAbiertosInforme,
       encargosUrgentes: encargosUrgentesInforme,
       pisoVentaBajo: pisoVentaBajoInforme,
-      pisoPorReponer: pisoPorReponerTpv,
       sugerenciasPedido: sugerenciasPedidoInforme,
       setTab: cambiarTabPM15,
       recordatorioConteo: recordatorioConteoInforme,
@@ -107390,7 +107335,7 @@ function GestionAlmacen() {
       movimientos: movimientosDelLocalActivo,
       setTab: cambiarTabPM15
     }
-  ), tab === "venta" && (localInformeId && localActivoId === localInformeId ? /* @__PURE__ */ import_react4.default.createElement(VentaRapida, { productos: productosDelLocalActivo, venderCarrito: venderCarritoA02, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, asignarMesaCuentaA07, listarResponsablesCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, nombreResponsableActualA07: miPerfil?.nombre || nombreActivoEmpleado || "", anularVenta, puedeAnularVenta: !(typeof window !== "undefined" && window.__nubeActiva === true) || ["Propietario", "Encargado"].includes(String(miPerfil?.rol || "")), movimientos: movimientosDelLocalActivo, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, registrarAuditoria, iniciarCobroCuentaF4, reintentarCobroF4, leerEstadoCobroF4, emitirCheckoutFiscalC07D, resolverTarjetaSimuladaQa, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, abrirSesionCajaA10, irACaja: () => setTab("caja"), aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCategoriasTpv, configurarCategoriasTpv, temaOscuro, setTemaOscuro, local: locales.find((l22) => l22.id === localActivoId) || null, configEmpresa: empresaDelLocalActivo, listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, mesaDestino: mesaDestinoTpv, cerrarCuentasSinActividadA06, puedeLimpiarCuentasA06: typeof window !== "undefined" && window.__nubeActiva === true && ["Propietario", "Encargado"].includes(String(miPerfil?.rol || "")), cargarSalaDestino: () => cargarMapaSalaA07({ paraPanel: true }), listarCuentasAparcadasA06, unirCuentasA08 }) : /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement(Card, { className: "p-5 mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[16px] font-semibold mb-2" }, "TPV"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]", style: { color: C2.inkSoft } }, "El TPV no puede abrirse en Todos los locales. Selecciona un local concreto: cada venta, stock y caja pertenecen a un único local.")), /* @__PURE__ */ import_react4.default.createElement(SelectorLocalInformes, { locales: localesEmpresaActiva, empresas, empresaActivaId: empresaDelLocalActivo?.id || "", onCambiarEmpresa: seleccionarContextoEmpresaPM32, valor: localInformeId, onChange: seleccionarContextoLocal }))), tab === "cocina" && /* @__PURE__ */ import_react4.default.createElement(CocinaA10, { productos: productosDelLocalActivo, local: localActivoId ? locales.find((l22) => l22.id === localActivoId) || null : null, configEmpresa: empresaDelLocalActivo, listarEstacionesA10, listarComandasA10, crearEstacionA10, actualizarEstacionA10, asignarProductoEstacionA10, enviarCambioComandaA10, reimprimirComandaA10, resolverMermaComandaA10, rolPerfil: miPerfil?.rol || "", pedidoDestino: pedidoDestinoCocina, limpiarPedidoDestino: () => setPedidoDestinoCocina(null) }), tab === "encargos" && /* @__PURE__ */ import_react4.default.createElement(
+  ), tab === "venta" && (localInformeId && localActivoId === localInformeId ? /* @__PURE__ */ import_react4.default.createElement(VentaRapida, { productos: productosDelLocalActivo, venderCarrito: venderCarritoA02, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, asignarMesaCuentaA07, listarResponsablesCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, nombreResponsableActualA07: miPerfil?.nombre || nombreActivoEmpleado || "", anularVenta, movimientos: movimientosDelLocalActivo, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, registrarAuditoria, iniciarCobroCuentaF4, reintentarCobroF4, leerEstadoCobroF4, emitirCheckoutFiscalC07D, resolverTarjetaSimuladaQa, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, abrirSesionCajaA10, irACaja: () => setTab("caja"), aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCategoriasTpv, configurarCategoriasTpv, temaOscuro, setTemaOscuro, local: locales.find((l22) => l22.id === localActivoId) || null, configEmpresa: empresaDelLocalActivo, listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, mesaDestino: mesaDestinoTpv, cargarSalaDestino: () => cargarMapaSalaA07({ paraPanel: true }), listarCuentasAparcadasA06, unirCuentasA08 }) : /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement(Card, { className: "p-5 mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[16px] font-semibold mb-2" }, "TPV"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]", style: { color: C2.inkSoft } }, "El TPV no puede abrirse en Todos los locales. Selecciona un local concreto: cada venta, stock y caja pertenecen a un único local.")), /* @__PURE__ */ import_react4.default.createElement(SelectorLocalInformes, { locales: localesEmpresaActiva, empresas, empresaActivaId: empresaDelLocalActivo?.id || "", onCambiarEmpresa: seleccionarContextoEmpresaPM32, valor: localInformeId, onChange: seleccionarContextoLocal }))), tab === "cocina" && /* @__PURE__ */ import_react4.default.createElement(CocinaA10, { productos: productosDelLocalActivo, local: localActivoId ? locales.find((l22) => l22.id === localActivoId) || null : null, configEmpresa: empresaDelLocalActivo, listarEstacionesA10, listarComandasA10, crearEstacionA10, actualizarEstacionA10, asignarProductoEstacionA10, enviarCambioComandaA10, reimprimirComandaA10, resolverMermaComandaA10, rolPerfil: miPerfil?.rol || "", pedidoDestino: pedidoDestinoCocina, limpiarPedidoDestino: () => setPedidoDestinoCocina(null) }), tab === "encargos" && /* @__PURE__ */ import_react4.default.createElement(
     Encargos,
     {
       encargosPendientes: encargosPendientesDelLocalActivo,
@@ -107405,8 +107350,6 @@ function GestionAlmacen() {
       devolverEncargo,
       registrarAnticipoEncargo,
       revertirAnticipoEncargo,
-      devolverAnticipoEncargo,
-      puedeDevolverAnticipoEncargo: typeof window !== "undefined" && window.__nubeActiva === true && ["Propietario", "Encargado"].includes(String(miPerfil?.rol || "")),
       addCliente,
       contextoActivoPM15,
       marcarFormularioAbiertoPM15
@@ -107458,13 +107401,7 @@ function GestionAlmacen() {
         setTab("pagos");
       }
     }
-  ), tab === "libroiva" && /* @__PURE__ */ import_react4.default.createElement(LibroIva, { movimientos: movimientosInforme, productos: productosInforme, albaranes: albaranesInforme, proveedorPorId, facturasDirectas: facturasDirectasInforme }), tab === "caja" && /* @__PURE__ */ import_react4.default.createElement(ArqueoCaja, { key: localActivoId || "todos", movimientos: movimientosDelLocalActivo, arqueos: arqueosDelLocalActivo, addArqueo, deleteArqueo, encargos: encargosDelLocalActivo, movimientosCaja: movimientosCajaDelLocalActivo, registrarMovimientoCaja, eliminarMovimientoCaja, leerBorradorArqueo, leerBorradorMovimientoCaja, abrirSesionCajaA10, consultarEsperadoServidor: modoSincronizadoPM08() ? consultarEsperadoCajaA24 : null, irACierreCaja: () => {
-      try {
-        window.sessionStorage.setItem("la_suite_abrir_gestion_cocina_v1", "1");
-      } catch (error) {
-      }
-      setTab("cocina");
-    } }), tab === "tesoreria" && /* @__PURE__ */ import_react4.default.createElement(Tesoreria, { proyeccionTesoreria, promedioDiarioVentas }), tab === "estacionalidad" && /* @__PURE__ */ import_react4.default.createElement(Estacionalidad, { ingresosPorMes }), tab === "turnos" && /* @__PURE__ */ import_react4.default.createElement(
+  ), tab === "libroiva" && /* @__PURE__ */ import_react4.default.createElement(LibroIva, { movimientos: movimientosInforme, productos: productosInforme, albaranes: albaranesInforme, proveedorPorId, facturasDirectas: facturasDirectasInforme }), tab === "caja" && /* @__PURE__ */ import_react4.default.createElement(ArqueoCaja, { key: localActivoId || "todos", movimientos: movimientosDelLocalActivo, arqueos: arqueosDelLocalActivo, addArqueo, deleteArqueo, encargos: encargosDelLocalActivo, movimientosCaja: movimientosCajaDelLocalActivo, registrarMovimientoCaja, eliminarMovimientoCaja, leerBorradorArqueo, leerBorradorMovimientoCaja, abrirSesionCajaA10, consultarEsperadoServidor: modoSincronizadoPM08() ? consultarEsperadoCajaA24 : null }), tab === "tesoreria" && /* @__PURE__ */ import_react4.default.createElement(Tesoreria, { proyeccionTesoreria, promedioDiarioVentas }), tab === "estacionalidad" && /* @__PURE__ */ import_react4.default.createElement(Estacionalidad, { ingresosPorMes }), tab === "turnos" && /* @__PURE__ */ import_react4.default.createElement(
     Turnos,
     {
       empleados: empleadosDelLocalActivo,
@@ -112364,27 +112301,7 @@ function crearLogicaEncargos({ encargos, setEncargos, registrarAuditoria, produc
       return { ok: false, codigo: "error_reverso", error: "No se pudo confirmar la anulaci\xF3n con el servidor." };
     }
   }
-  // H-05 (auditoria del TPV, decision E3 del 26/11/2026): devolver la señal de un encargo SIN cancelarlo. Antes solo se reembolsaba al cancelar o devolver el
-  // encargo entero y no habia camino para el resto de casos (el riesgo era resolverlo con movimientos manuales de caja, con doble contabilizacion).
-  // Usa el mismo reverso que ya usan esos flujos (`revertir_pago_encargo`, solo Propietario y Encargado, con motivo): el identificador de operacion es
-  // fijo por pago, asi que repetir la peticion no duplica la devolucion; el servidor responde «ya revertido» o repite el resultado.
-  async function devolverAnticipoEncargo(encargoOrId, motivo) {
-    const id = typeof encargoOrId === "string" ? encargoOrId : encargoOrId && encargoOrId.id;
-    const actual = encargos.find((e2) => e2.id === id);
-    if (!actual) return { ok: false, codigo: "referencia_inexistente", error: "El encargo no existe o ya no est\u00e1 disponible." };
-    if (!encargoEsDelLocalActivo(actual)) return { ok: false, codigo: "contexto_no_autorizado", error: "El encargo no pertenece al local activo." };
-    const importeSenal = Number(actual.se\u00F1al) || 0;
-    if (importeSenal <= 0) return { ok: false, codigo: "sin_anticipo", error: "Este encargo no tiene ninguna se\u00f1al cobrada que devolver." };
-    const motivoTexto = String(motivo || "").trim();
-    if (!motivoTexto) return { ok: false, codigo: "motivo_requerido", error: "Indica el motivo de la devoluci\u00f3n." };
-    const reverso = await revertirAnticipoEncargo(`pago-encargo:${actual.id}:senal`, "Devoluci\u00f3n de anticipo: " + motivoTexto);
-    if (!reverso.ok) return reverso;
-    const actualizado = updateEncargo(actual.id, { se\u00F1al: 0 });
-    if (actualizado !== true) return { ok: false, codigo: "devuelto_sin_actualizar", error: "El anticipo se devolvi\u00f3 en el servidor, pero no se pudo actualizar la ficha del encargo. Recarga la pantalla para verlo." };
-    registrarAuditoria("Devolver anticipo", `Encargo ${actual.numero || actual.id} \u00b7 \u20AC${importeSenal.toFixed(2)} \u00b7 ${motivoTexto}`);
-    return { ok: true, importe: importeSenal, replayed: !!reverso.replayed };
-  }
-  return { addEncargo, updateEncargo, deleteEncargo, cancelarEncargo, entregarEncargo, devolverEncargo, registrarAnticipoEncargo, revertirAnticipoEncargo, devolverAnticipoEncargo };
+  return { addEncargo, updateEncargo, deleteEncargo, cancelarEncargo, entregarEncargo, devolverEncargo, registrarAnticipoEncargo, revertirAnticipoEncargo };
 }
 // Los estados del servidor son constantes en mayusculas y con guion bajo. En
 // pantalla se traducen: el camarero lee "En preparacion", no EN_PREPARACION.
@@ -112523,120 +112440,6 @@ function paginasCategoriasTpv(anchos, disponible) {
     usado += ancho;
   }
   return inicios;
-}
-// H-15 (auditoria del TPV, decision E2 del 26/11/2026): un producto sin piso de venta SE PUEDE vender si hay en el almacen (el servidor
-// toma primero del piso y despues del almacen, y deja cada venta anotada en movimientos_stock con delta_almacen < 0), pero el aviso del
-// ticket miraba el stock TOTAL y no avisaba. Reparte lo pedido entre piso, almacen y lo que no hay (que el servidor rechaza).
-function repartoStockDeVentaTpv(producto, cantidad) {
-  const pedida = Number(cantidad) || 0;
-  const servidor = !!producto?._pm07Servidor;
-  if (!producto || pedida <= 0) return { pedida: 0, servidor, total: 0, piso: 0, delPiso: 0, delAlmacen: 0, sinStock: 0 };
-  const total = Math.max(0, Number(servidor ? producto.stock : producto.stockPisoVenta) || 0);
-  const piso = Math.min(total, Math.max(0, Number(producto.stockPisoVenta) || 0));
-  const delPiso = Math.min(piso, pedida);
-  const delAlmacen = servidor ? Math.min(Math.max(0, total - delPiso), pedida - delPiso) : 0;
-  const sinStock = Math.max(0, Math.round((pedida - delPiso - delAlmacen) * 1e6) / 1e6);
-  return { pedida, servidor, total, piso, delPiso, delAlmacen, sinStock };
-}
-function textoAvisoStockVentaTpv(nombre, reparto) {
-  const n = (valor) => Number(valor).toLocaleString("es-ES", { maximumFractionDigits: 3 });
-  if (reparto.sinStock > 0) return nombre + ": solo hay " + n(reparto.total) + " en total (piso y almacén) y pides " + n(reparto.pedida) + ". El servidor no dejará guardar este pedido.";
-  if (reparto.delAlmacen > 0) return nombre + ": el piso de venta tiene " + n(reparto.piso) + " y " + n(reparto.delAlmacen) + " saldrá del almacén. La venta queda anotada para reponer el piso.";
-  return "";
-}
-// H-15: lo vendido HOY que salio del almacen porque el piso no alcanzaba (VENTA con delta_almacen < 0, menos los reversos de esas ventas),
-// por producto. Es el «deficit del piso» que el Encargado ve en pendientes para reponerlo con un traspaso.
-function pisoPorReponerDeMovimientosTpv(movimientos, productos) {
-  const lista = Array.isArray(movimientos) ? movimientos : [];
-  const idsVenta = new Set(lista.filter((m22) => m22 && m22.tipo === "VENTA").map((m22) => String(m22.id)));
-  const neto = new Map();
-  for (const m22 of lista) {
-    if (!m22) continue;
-    const esVenta = m22.tipo === "VENTA";
-    const esReversoDeVenta = m22.tipo === "REVERSO" && m22.movimiento_original_id != null && idsVenta.has(String(m22.movimiento_original_id));
-    if (!esVenta && !esReversoDeVenta) continue;
-    neto.set(m22.producto_id, (neto.get(m22.producto_id) || 0) - (Number(m22.delta_almacen) || 0));
-  }
-  const resultado = [];
-  neto.forEach((cantidad, id) => {
-    const redondeada = Math.round(cantidad * 1e6) / 1e6;
-    if (redondeada <= 0) return;
-    const producto = (Array.isArray(productos) ? productos : []).find((p22) => String(p22?.id) === String(id));
-    resultado.push({ id, nombre: producto?.nombre || String(id), cantidad: redondeada });
-  });
-  return resultado.sort((a22, b2) => b2.cantidad - a22.cantidad);
-}
-// H-30 (auditoria del TPV): «Mostrar operaciones de cuenta» se reiniciaba al recargar y obligaba a volver a abrirlo para llegar al cobro de una cuenta enviada.
-// Se recuerda por empresa y local en este navegador (es una preferencia de pantalla, no un dato de la cuenta).
-function claveOperacionesCuentaTpv(empresaId, localId) {
-  return empresaId && localId ? "la_suite_tpv_operaciones_cuenta_v1:" + empresaId + ":" + localId : null;
-}
-function leerOperacionesCuentaTpv(empresaId, localId) {
-  try {
-    const clave = claveOperacionesCuentaTpv(empresaId, localId);
-    return !!clave && typeof window !== "undefined" && window.localStorage.getItem(clave) === "1";
-  } catch (error) {
-    return false;
-  }
-}
-function guardarOperacionesCuentaTpv(empresaId, localId, abiertas) {
-  try {
-    const clave = claveOperacionesCuentaTpv(empresaId, localId);
-    if (!clave || typeof window === "undefined") return;
-    if (abiertas) window.localStorage.setItem(clave, "1");
-    else window.localStorage.removeItem(clave);
-  } catch (error) {
-  }
-}
-// H-32 (auditoria del TPV): sin red, el navegador lanza «TypeError: Failed to fetch» y la pantalla lo mostraba tal cual, tras unos 15 s. Se reconoce y se explica;
-// no se afirma que no haya cambiado nada porque la peticion pudo llegar antes de caerse la conexion.
-function esErrorDeRedTpv(valor) {
-  return /failed to fetch|networkerror|network request failed|load failed|fetch failed/i.test(String(valor?.message || valor || ""));
-}
-var MENSAJE_SIN_RED_TPV = "Sin conexi\u00f3n con el servidor. No se pudo confirmar la operaci\u00f3n: cuando vuelva la red, actualiza la pantalla y comprueba antes de repetirla.";
-// H-47 (auditoria del TPV): no habia forma de deshacer un reparto. «Deshacer» es devolver a la cuenta que tenia el pedido la parte que se movio; el servidor ya lo permite con la misma funcion de mover cantidad. Estas son las lineas de la cuenta actual que vienen de otra cuenta, con lo que se puede devolver (la parte ya fiscalizada no se mueve) y si la cuenta de origen admite recibirla.
-function lineasRecibidasRepartoTpv(estado) {
-  const lineas = Array.isArray(estado?.origen?.reparto?.lineas) ? estado.origen.reparto.lineas : [];
-  const destinos = Array.isArray(estado?.destinos) ? estado.destinos : [];
-  const actual = String(estado?.origen?.cuenta_id || "");
-  if (!actual) return [];
-  return lineas.filter((linea) => {
-    const origen = String(linea?.cuenta_origen_pedido || "");
-    return origen && origen !== actual && String(linea?.cuenta_reparto_id || "") === actual && !["BORRADOR", "CANCELADA"].includes(String(linea?.estado_linea || ""));
-  }).map((linea) => {
-    const cantidad = Number(linea.cantidad) || 0;
-    const fiscalizada = Number(linea.cantidad_fiscalizada) || 0;
-    const devolvible = Math.max(0, cantidad - fiscalizada);
-    const destino = destinos.find((cuenta) => String(cuenta?.cuenta_id || "") === String(linea.cuenta_origen_pedido)) || null;
-    return { linea, cantidad, fiscalizada, devolvible, destino };
-  }).filter((item) => item.devolvible > 0);
-}
-// H-35 (auditoria del TPV): el historial no reflejaba los reembolsos economicos (B08): una venta con 1,00 EUR devueltos figuraba ACTIVA, su ticket no lo decia y el importe seguia en «Total vigente».
-// Lo realmente devuelto por venta fiscal lo suma el servidor (abc_reembolsos_por_venta: solo reembolsos CONFIRMADOS); la pantalla no puede leer esas tablas directamente.
-function reembolsoPorVentaDeRespuestaTpv(respuesta) {
-  const ventas = respuesta && respuesta.ok === true && respuesta.ventas && typeof respuesta.ventas === "object" ? respuesta.ventas : {};
-  const porVenta = {};
-  Object.keys(ventas).forEach((clave) => {
-    const importe = Number(ventas[clave]) || 0;
-    if (clave && importe > 0) porVenta[clave] = Math.round(importe * 100) / 100;
-  });
-  return porVenta;
-}
-function etiquetaReembolsoVentaTpv(venta) {
-  const importe = Number(venta?.reembolsadoEconomico) || 0;
-  if (importe <= 0) return "";
-  return (venta?.reembolsadaTotal ? "Reembolsada " : "Reembolso parcial ") + fmt(importe) + " \u20AC";
-}
-// H-51 (verificacion en QA, 28/11/2026): en la venta rapida con tarjeta el pago queda PENDIENTE hasta que se resuelve, pero la pantalla decia «El cobro esta confirmado» y el aviso se quedaba aunque
-// luego se aprobara y se cerrara la cuenta. El texto existia ya en `release`. Ahora el aviso sigue el estado real del pago (`cobroIncierto` o saldo pendiente) y se limpia al completarse el cobro.
-function avisoVentaRapidaSinCierreTpv(medio, cobro) {
-  const pendiente = String(medio || "").toUpperCase() === "TARJETA" && (cobro?.cobroIncierto === true || Number(cobro?.saldo) > 0);
-  return {
-    pendiente,
-    error: pendiente
-      ? "El pago con tarjeta queda pendiente de confirmar: todav\u00eda no est\u00e1 cobrado. Resu\u00e9lvelo en Sala (Cobro) y no vuelvas a cobrar."
-      : "El cobro est\u00e1 confirmado, pero la cuenta no se ha cerrado formalmente. Contin\u00faa en Sala; no vuelvas a cobrar."
-  };
 }
 var FILAS_REJILLA_TPV = 4;
 // Cuantas columnas esta pintando .tpv-rejilla ahora mismo. Se pregunta al
@@ -113146,7 +112949,6 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
   }
   function errorRpcA02(error) {
     const msg = String(error?.message || error || "");
-    if (typeof esErrorDeRedTpv === "function" && esErrorDeRedTpv(msg)) return MENSAJE_SIN_RED_TPV;
     if (msg.includes("terminal_no_configurado")) return "No hay ningún terminal TPV activo configurado para este local.";
     if (msg.includes("terminal_contexto_ambiguo")) return "Este dispositivo todavía no tiene un terminal TPV asignado de forma inequívoca.";
     if (msg.includes("persistencia_terminal_no_disponible")) return "Este navegador no puede guardar de forma segura el terminal asignado. Activa el almacenamiento local antes de operar.";
@@ -113437,7 +113239,6 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
   }
   function mensajeErrorCobroF4(error) {
     const msg = String(error?.message || error || "");
-    if (typeof esErrorDeRedTpv === "function" && esErrorDeRedTpv(msg)) return MENSAJE_SIN_RED_TPV;
     if (msg.includes("pago_pedido_no_listo")) return "Envía el pedido antes de iniciar el cobro.";
     if (msg.includes("pago_estado_incierto_existente") || msg.includes("cuenta_con_cobro_incierto")) return "Hay un cobro pendiente o incierto. Resuélvelo antes de iniciar otro.";
     if (msg.includes("checkout_cuenta_modificada")) return "La cuenta cambió después de preparar el cobro. Recarga antes de continuar.";
@@ -113854,13 +113655,6 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
               ...fiscalCierre,
               qr: await prepararTicketFiscalQa(recuperada.cuentaId, fiscalCierre, checkoutCompletado.id)
             };
-          }
-          // H-52: el camino del efectivo refresca el stock y los movimientos tras cobrar, pero este (la tarjeta que se aprueba despues y se cierra con «Cerrar cuenta pagada») no: la venta
-          // no aparecia en el historial ni en el resumen del dia hasta recargar. Mismo refresco, con la empresa; un fallo aqui no debe hacer parecer que el cierre fallo.
-          try {
-            await sincronizarStockPm07({ setProductos, setMovimientos, empresaId, localActivoId });
-          } catch {
-            // La cuenta ya esta cerrada; la siguiente hidratacion lo recupera.
           }
         } else {
           estadoCerrado.mensaje = `Efectivo confirmado, pero la cuenta sigue abierta: ${cierreCuenta?.error || "el cierre requiere revisión"}`;
@@ -114834,7 +114628,7 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
     const sessionId = vinculos[0].session_id;
     const { data: sesion, error: sesionError } = await supabase
       .from("caja_sesiones")
-      .select("id,estado,version")
+      .select("id,estado,version,caja_id")
       .eq("empresa_id", empresaId)
       .eq("local_id", localActivoId)
       .eq("id", sessionId)
@@ -114848,7 +114642,7 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
       operatingDay = /^\d{4}-\d{2}-\d{2}$/.test(String(dia?.operating_day || "")) ? String(dia.operating_day) : null;
       if (!operatingDay) throw new Error("operating_day_servidor_ausente");
     }
-    return { supabase, empresaId, localId: localActivoId, terminalId: terminal.terminalId, sessionId, sessionEstado: sesion.estado, operatingDay };
+    return { supabase, empresaId, localId: localActivoId, cajaId: sesion.caja_id || null, terminalId: terminal.terminalId, sessionId, sessionEstado: sesion.estado, operatingDay };
   }
 
   async function consultarCierreCajaA10({ soloEstado = false } = {}) {
@@ -114884,7 +114678,7 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
   // de la sesión (el mismo cálculo que guarda abc_registrar_arqueo_caja). La pantalla no lo reconstruye con el historial local.
   async function consultarEsperadoCajaA24() {
     try {
-      const contexto = await contextoCierreA10({ conDia: false });
+      const contexto = await contextoCierreA10({ conDia: true });
       const { data, error } = await contexto.supabase.rpc("abc_previsualizar_arqueo_caja", {
         p_empresa_id: contexto.empresaId,
         p_local_id: contexto.localId,
@@ -114897,8 +114691,12 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
       if (!data || data.ok !== true || !Number.isFinite(esperado)) return { ok: false, error: "El servidor no ha devuelto el efectivo esperado." };
       return {
         ok: true,
+        localId: contexto.localId,
+        cajaId: contexto.cajaId,
+        terminalId: contexto.terminalId,
         sessionId: contexto.sessionId,
         sessionEstado: contexto.sessionEstado,
+        operatingDay: contexto.operatingDay,
         fondoInicial: Number(data.fondo_inicial) || 0,
         entradas: Number(data.entradas_efectivo) || 0,
         salidas: Number(data.salidas_efectivo) || 0,
@@ -115799,33 +115597,6 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
     }
   }
 
-  // H-28 / H-29 (auditoria del TPV): cierra las cuentas abiertas SIN actividad (de un dia operativo ya cerrado, o sin pedido ni cobro desde hace mas de una hora). Solo
-  // Propietario y Encargado. El servidor decide cuales son (no cierra ninguna con un pedido vivo, con dinero en juego o con un reparto vivo) y repetir la operacion no
-  // duplica nada.
-  async function cerrarCuentasSinActividadA06() {
-    if (!localActivoId) return { ok: false, error: "Selecciona un local antes de cerrar cuentas." };
-    const empresaId = empresaDelLocalActivo?.id || null;
-    if (!empresaId) return { ok: false, error: "No se pudo determinar la empresa activa." };
-    const hayConexion = typeof window !== "undefined" && window.__nubeActiva && typeof window.getSupabaseClient === "function";
-    if (!hayConexion) return { ok: false, error: "Cerrar cuentas necesita conexi\u00f3n con el servidor. No se ha tocado nada." };
-    try {
-      const supabase = await window.getSupabaseClient();
-      const { data, error } = await supabase.rpc("abc_cerrar_cuentas_sin_actividad", {
-        p_operation_id: "abc.cerrar_sin_actividad." + uid(),
-        p_empresa_id: empresaId,
-        p_local_id: localActivoId,
-        p_sin_pedido_minutos: 60
-      });
-      if (error) throw error;
-      if (!data?.ok) throw new Error("cuentas_limpieza_respuesta_invalida");
-      return { ok: true, cerradas: Number(data.cerradas) || 0, omitidas: Number(data.omitidas) || 0 };
-    } catch (error) {
-      const msg = String(error?.message || error || "");
-      if (msg.includes("cuentas_limpieza_no_autorizada")) return { ok: false, error: "Solo el Propietario y el Encargado pueden cerrar cuentas sin actividad." };
-      if (typeof esErrorDeRedTpv === "function" && esErrorDeRedTpv(msg)) return { ok: false, error: MENSAJE_SIN_RED_TPV };
-      return { ok: false, error: "No se pudieron cerrar las cuentas. No se ha dado nada por hecho: actualiza la lista y vuelve a mirar." };
-    }
-  }
   async function listarCuentasAparcadasA06({ abandonoMinutos = 30 } = {}) {
     if (!localActivoId) return { ok: false, error: "Selecciona un local antes de buscar cuentas abiertas." };
     const empresaId = empresaDelLocalActivo?.id || null;
@@ -115866,8 +115637,6 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
       })).sort((a22, b2) => String(b2.last_activity_at || "").localeCompare(String(a22.last_activity_at || "")));
       return { ok: true, cuentas, operatingDay };
     } catch (error) {
-      // H-41 (auditoria del TPV): al Camarero/a el servidor le niega la lista y el aviso hablaba de abrir la caja. La lista no esta disponible para su cargo.
-      if (String(error?.message || error || "").includes("abc_caja_no_autorizado")) return { ok: false, error: "Tu cargo no puede ver la lista de cuentas abiertas de este local. Las mesas con cuenta se abren desde \u00abSala y mesas\u00bb." };
       return respuestaErrorA06(error);
     }
   }
@@ -116363,8 +116132,7 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
   listarEstacionesA10.listarPedidosTurno = listarPedidosTurnoRediseno;
   listarEstacionesA10.registrarDiferenciaCajaA10 = registrarDiferenciaCajaA10;
   listarEstacionesA10.decidirDiferenciaCajaA10 = decidirDiferenciaCajaA10;
-  return { venderCarrito, venderLocal, anularVenta, venderLineas, venderLote, devolverLote, venderCarritoA02, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, listarResponsablesCuentaA07, asignarMesaCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, listarEstacionesA10, abrirSesionCajaA10, consultarEsperadoCajaA24, consultarSesionCajaC01, vincularTerminalCajaC01, desvincularTerminalCajaC01, listarComandasA10, crearEstacionA10, actualizarEstacionA10, asignarProductoEstacionA10, enviarCambioComandaA10, reimprimirComandaA10, resolverMermaComandaA10, iniciarCobroCuentaF4, reintentarCobroF4, leerEstadoCobroF4, emitirCheckoutFiscalC07D, cerrarCuentaPagadaF4, resolverTarjetaSimuladaQa, cerrarCuentasSinActividadA06, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, procesarColaFiscalQaC07D, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCategoriasTpv, configurarCategoriasTpv, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, listarCuentasAparcadasA06, unirCuentasA08, ensayarCierreSesionCajaC12 };
-  return { venderCarrito, venderLocal, anularVenta, venderLineas, venderLote, devolverLote, venderCarritoA02, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, cargarMapaConfiguracionSalaA07, listarResponsablesCuentaA07, asignarMesaCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, listarEstacionesA10, abrirSesionCajaA10, consultarEsperadoCajaA24, consultarSesionCajaC01, vincularTerminalCajaC01, desvincularTerminalCajaC01, listarComandasA10, crearEstacionA10, actualizarEstacionA10, asignarProductoEstacionA10, enviarCambioComandaA10, reimprimirComandaA10, resolverMermaComandaA10, iniciarCobroCuentaF4, reintentarCobroF4, leerEstadoCobroF4, emitirCheckoutFiscalC07D, cerrarCuentaPagadaF4, resolverTarjetaSimuladaQa, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, procesarColaFiscalQaC07D, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCategoriasTpv, configurarCategoriasTpv, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, listarCuentasAparcadasA06, unirCuentasA08, ensayarCierreSesionCajaC12 };
+  return { venderCarrito, venderLocal, anularVenta, venderLineas, venderLote, devolverLote, venderCarritoA02, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, cargarMapaConfiguracionSalaA07, listarResponsablesCuentaA07, asignarMesaCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, listarEstacionesA10, abrirSesionCajaA10, consultarEsperadoCajaA24, iniciarCierreSesionCajaA10, confirmarCierreProvisionalA10, finalizarCierreSesionCajaA10, reabrirCierreProvisionalA10, consultarCierreCajaA10, consultarSesionCajaC01, vincularTerminalCajaC01, desvincularTerminalCajaC01, listarComandasA10, crearEstacionA10, actualizarEstacionA10, asignarProductoEstacionA10, enviarCambioComandaA10, reimprimirComandaA10, resolverMermaComandaA10, iniciarCobroCuentaF4, reintentarCobroF4, leerEstadoCobroF4, emitirCheckoutFiscalC07D, cerrarCuentaPagadaF4, resolverTarjetaSimuladaQa, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, procesarColaFiscalQaC07D, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCategoriasTpv, configurarCategoriasTpv, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, listarCuentasAparcadasA06, unirCuentasA08, ensayarCierreSesionCajaC12 };
 }
 function crearLogicaTraspasos({ productos, setProductos, movimientos, setMovimientos, setTraspasos, registrarAuditoria, localActivoId, locales = [] }) {
   function productoEsDelLocalActivoTraspaso(prod) {
@@ -118899,7 +118667,7 @@ const ACCESOS_PANEL_REDISENO = {
   reportes: ["Ver Informes", ChartColumn],
   resultados: ["Consultar resultados", TrendingUp]
 };
-function PanelDiseno({ diseno, contexto, tarjetas, movimientos = [], pedidosPendientes = [], stockBajo = [], pisoPorReponer = [], puedeConsultar, navegar, abrirIndicador }) {
+function PanelDiseno({ diseno, contexto, tarjetas, movimientos = [], pedidosPendientes = [], stockBajo = [], puedeConsultar, navegar, abrirIndicador }) {
   const h = import_react4.default.createElement;
   const panelRef = (0, import_react4.useRef)(null);
   (0, import_react4.useEffect)(() => {
@@ -118929,13 +118697,6 @@ function PanelDiseno({ diseno, contexto, tarjetas, movimientos = [], pedidosPend
     .slice(-7) : [];
   const maxVentaReciente = Math.max(1, ...ventasRecientes);
   const pendientesOrbita = [
-    // H-15 (E2): lo vendido hoy desde el almacen por falta de piso va primero: es lo que hay que reponer con un traspaso.
-    ...(Array.isArray(pisoPorReponer) ? pisoPorReponer.slice(0, 2).map((p22) => ({
-      clave: `piso-${p22.id}`,
-      titulo: "Piso por reponer",
-      detalle: `${p22.nombre} · ${fmt(p22.cantidad)} servida(s) desde el almacén hoy`,
-      tab: "traspasos"
-    })) : []),
     ...(Array.isArray(pedidosPendientes) ? pedidosPendientes.slice(0, 3).map((pedido) => ({
       clave: `pedido-${pedido.id}`,
       titulo: "Recepción pendiente",
@@ -119044,7 +118805,7 @@ function PanelDiseno({ diseno, contexto, tarjetas, movimientos = [], pedidosPend
     )
   );
 }
-function Dashboard({ valorInventario, valorUtillaje = 0, stockBajo, pedidosPendientes, margenPromedio, movimientos, productos, caducanPronto = [], proveedorPorId, vencenPronto = [], totalPendientePago = 0, documentosPersonalPronto = [], fichajesAbiertos = [], encargosUrgentes = [], pisoVentaBajo = [], pisoPorReponer = [], sugerenciasPedido = [], setTab, recordatorioConteo = [], alertasAppcc = { pendientes: [], desviaciones: [] }, fallosGuardado = [], fallosCarga = [], diagnosticoStock = [], registrarSalida, almacenCongelado = false, itemsPermitidos = null, empresa = null, estadoCargaDatosPM12 = null, diseno, contexto, puedeVerPanelRediseno, cargarMapaSala, listarPedidosTurno }) {
+function Dashboard({ valorInventario, valorUtillaje = 0, stockBajo, pedidosPendientes, margenPromedio, movimientos, productos, caducanPronto = [], proveedorPorId, vencenPronto = [], totalPendientePago = 0, documentosPersonalPronto = [], fichajesAbiertos = [], encargosUrgentes = [], pisoVentaBajo = [], sugerenciasPedido = [], setTab, recordatorioConteo = [], alertasAppcc = { pendientes: [], desviaciones: [] }, fallosGuardado = [], fallosCarga = [], diagnosticoStock = [], registrarSalida, almacenCongelado = false, itemsPermitidos = null, empresa = null, estadoCargaDatosPM12 = null, diseno, contexto, puedeVerPanelRediseno, cargarMapaSala, listarPedidosTurno }) {
   const entradas30 = movimientos.filter((m22) => esEntrada(m22)).reduce((a22, m22) => a22 + Math.abs(cantidadConSigno(m22)), 0);
   const salidas30 = movimientos.filter((m22) => esSalida(m22)).reduce((a22, m22) => a22 + Math.abs(cantidadConSigno(m22)), 0);
   const [abierta, setAbierta] = (0, import_react4.useState)(null);
@@ -119378,7 +119139,7 @@ function Dashboard({ valorInventario, valorUtillaje = 0, stockBajo, pedidosPendi
   const tarjetasVisibles = Array.isArray(itemsPermitidos) ? tarjetas.filter((t22) => itemsPermitidos.includes(t22.tab)) : tarjetas;
   const tarjetaAbierta = tarjetasVisibles.find((t22) => t22.id === abierta);
   const panelDiseno = diseno && puedeVerPanelRediseno ? /* @__PURE__ */ import_react4.default.createElement(PanelDiseno, {
-    diseno, contexto, tarjetas: tarjetasVisibles, movimientos, pedidosPendientes, stockBajo, pisoPorReponer,
+    diseno, contexto, tarjetas: tarjetasVisibles, movimientos, pedidosPendientes, stockBajo,
     puedeConsultar: puedeVerPanelRediseno, navegar: setTab,
     abrirIndicador: (item) => {
       setAbierta(item.id);
@@ -124248,7 +124009,7 @@ Generado el ${(/* @__PURE__ */ new Date()).toLocaleString("es-ES")}`;
 function lineaEncargo() {
   return { productoId: "", descripcion: "", cantidad: 1, precioUnitario: "" };
 }
-function Encargos({ encargosPendientes, encargos, clientes, productos, addEncargo, updateEncargo, deleteEncargo, cancelarEncargo, entregarEncargo, devolverEncargo, registrarAnticipoEncargo, revertirAnticipoEncargo, devolverAnticipoEncargo, puedeDevolverAnticipoEncargo = false, addCliente, contextoActivoPM15 = "", marcarFormularioAbiertoPM15 = () => {} }) {
+function Encargos({ encargosPendientes, encargos, clientes, productos, addEncargo, updateEncargo, deleteEncargo, cancelarEncargo, entregarEncargo, devolverEncargo, registrarAnticipoEncargo, revertirAnticipoEncargo, addCliente, contextoActivoPM15 = "", marcarFormularioAbiertoPM15 = () => {} }) {
   const submitBloqueadoEncargoPM10 = import_react4.default.useRef(false);
   const entregaBloqueadaPM14 = import_react4.default.useRef(false);
   const [showForm, setShowForm] = (0, import_react4.useState)(false);
@@ -124268,11 +124029,6 @@ function Encargos({ encargosPendientes, encargos, clientes, productos, addEncarg
   const [errorEntrega, setErrorEntrega] = (0, import_react4.useState)("");
   const [medioPagoEntrega, setMedioPagoEntrega] = (0, import_react4.useState)("Efectivo");
   const [reembolsoPendiente, setReembolsoPendiente] = (0, import_react4.useState)(null);
-  // H-05 (E3): «Devolver anticipo» (la señal de un encargo pendiente, sin cancelarlo).
-  const [devolverAnticipoId, setDevolverAnticipoId] = (0, import_react4.useState)(null);
-  const [motivoAnticipo, setMotivoAnticipo] = (0, import_react4.useState)("");
-  const [errorAnticipo, setErrorAnticipo] = (0, import_react4.useState)("");
-  const [procesandoAnticipo, setProcesandoAnticipo] = (0, import_react4.useState)(false);
   const [errorReembolso, setErrorReembolso] = (0, import_react4.useState)("");
   const [verEntregados, setVerEntregados] = (0, import_react4.useState)(false);
   const [verHistorial, setVerHistorial] = (0, import_react4.useState)(false);
@@ -124421,11 +124177,7 @@ function Encargos({ encargosPendientes, encargos, clientes, productos, addEncarg
     setErrorEntrega("");
     setEntregarId(e2.id);
     setMedioPagoEntrega("Efectivo");
-  } }, /* @__PURE__ */ import_react4.default.createElement(CircleCheck, { size: 13 }), " Entregar"), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => abrirEdicion(e2) }, "Editar"), puedeDevolverAnticipoEncargo && devolverAnticipoEncargo && Number(e2.se\u00F1al) > 0 && /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => {
-    setErrorAnticipo("");
-    setMotivoAnticipo("");
-    setDevolverAnticipoId(e2.id);
-  } }, "Devolver anticipo"), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "danger", onClick: () => {
+  } }, /* @__PURE__ */ import_react4.default.createElement(CircleCheck, { size: 13 }), " Entregar"), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => abrirEdicion(e2) }, "Editar"), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "danger", onClick: () => {
     setErrorEliminar("");
     setMotivoCancelar("");
     setConfirmDeleteId(e2.id);
@@ -124440,23 +124192,7 @@ function Encargos({ encargosPendientes, encargos, clientes, productos, addEncarg
   })), /* @__PURE__ */ import_react4.default.createElement("button", { onClick: () => setVerHistorial((s22) => !s22), className: "text-[12.5px] font-medium mt-2 mb-2", style: { color: C2.accent } }, verHistorial ? "Ocultar" : "Ver", " historial (cancelados y devueltos) (", historial.length, ")"), verHistorial && /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-1.5" }, historial.length === 0 ? /* @__PURE__ */ import_react4.default.createElement(Empty, { text: "Todav\xEDa no hay encargos cancelados ni devueltos." }) : historial.map((e2) => {
     const cliente = clientes.find((c22) => c22.id === e2.clienteId);
     return /* @__PURE__ */ import_react4.default.createElement(Card, { key: e2.id, style: { background: C2.bg } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between text-[12.5px]" }, /* @__PURE__ */ import_react4.default.createElement("span", null, cliente ? cliente.nombre : "—", e2.numero && ` \xB7 ${e2.numero}`), /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono" }, "€", fmt(e2.total))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between mt-1 text-[11.5px]" }, /* @__PURE__ */ import_react4.default.createElement(Pill2, { color: e2.estado === "Cancelado" ? C2.red : C2.amber }, /* @__PURE__ */ import_react4.default.createElement(e2.estado === "Cancelado" ? X2 : ArrowLeftRight, { size: 11, style: { verticalAlign: "middle", marginRight: 3 } }), e2.estado, e2.fechaHistorial && ` \xB7 ${e2.fechaHistorial}`), null), e2.motivoHistorial && /* @__PURE__ */ import_react4.default.createElement("div", { className: "mt-1 text-[11.5px]", style: { color: C2.inkSoft } }, e2.motivoHistorial));
-  })), devolverAnticipoId && (() => {
-    const e2 = encargos.find((x3) => x3.id === devolverAnticipoId);
-    if (!e2) return null;
-    const importeSenal = Number(e2.se\u00F1al) || 0;
-    return /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => !procesandoAnticipo && setDevolverAnticipoId(null), title: "Devolver anticipo" }, contextoActivoPM15 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px] mb-2", style: { color: C2.inkSoft } }, "Local: ", contextoActivoPM15), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-3" }, "Se devuelve al cliente la se\u00f1al cobrada de este encargo: ", /* @__PURE__ */ import_react4.default.createElement("b", { className: "mono" }, "\u20AC", fmt(importeSenal)), ". El encargo sigue pendiente y el cobro queda anulado con su motivo. Solo se puede devolver una vez."), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Motivo de la devoluci\u00f3n" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: motivoAnticipo, onChange: (ev) => setMotivoAnticipo(ev.target.value), placeholder: "El cliente cancela la fecha, error de importe\u2026" })), errorAnticipo && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2", role: "alert", style: { color: C2.red } }, errorAnticipo), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2 mt-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "danger", disabled: procesandoAnticipo || !motivoAnticipo.trim(), onClick: async () => {
-      if (procesandoAnticipo) return;
-      setProcesandoAnticipo(true);
-      setErrorAnticipo("");
-      const resultado = await devolverAnticipoEncargo(devolverAnticipoId, motivoAnticipo);
-      setProcesandoAnticipo(false);
-      if (!resultado || resultado.ok === false) {
-        setErrorAnticipo(resultado?.error || "No se pudo devolver el anticipo.");
-        return;
-      }
-      setDevolverAnticipoId(null);
-    } }, procesandoAnticipo ? "Devolviendo\u2026" : "S\u00ed, devolver anticipo"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", disabled: procesandoAnticipo, onClick: () => setDevolverAnticipoId(null) }, "Volver")));
-  })(), devolverId && (() => {
+  })), devolverId && (() => {
     const e2 = encargos.find((x3) => x3.id === devolverId);
     if (!e2) return null;
     return /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => setDevolverId(null), title: "Devolver encargo" }, contextoActivoPM15 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px] mb-2", style: { color: C2.inkSoft } }, "Local: ", contextoActivoPM15), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-3" }, "Se devuelve el stock de los productos del cat\xE1logo. El encargo no se borra: queda marcado como devuelto."), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Motivo de la devoluci\xF3n" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: motivoDevolver, onChange: (ev) => setMotivoDevolver(ev.target.value), placeholder: "Producto defectuoso, cliente insatisfecho…" })), errorDevolver && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2", role: "alert", style: { color: C2.red } }, errorDevolver), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2 mt-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "danger", onClick: async () => {
@@ -126161,18 +125897,24 @@ function esReversoVentaCajaPM09(m22) {
   if (esMovimientoNuevo(m22)) return m22.tipo === "REVERSO" && !!(m22.anulaVentaId || m22.ventaId || m22.documentoOrigenId || m22.movimientoOriginalId);
   return m22.tipo === "entrada" && Number(m22.ingresoUnitario) < 0 && !!m22.anulaVentaId;
 }
-function resumenMediosVentaCajaPM09(movs = [], fecha = "") {
+function resumenMediosVentaCajaPM09(movs = [], fecha = "", sessionId = null) {
   const cero = () => ({ Efectivo: 0, Tarjeta: 0, Transferencia: 0, Otro: 0 });
   const ventas = cero();
   const reversos = cero();
+  const detallesMixtosAplicados = new Set();
   let ventasIncluidas = 0;
   let reversosIncluidos = 0;
-  const sumar = (destino, m22, signo) => {
+  const sumar = (destino, m22, signo, identidadVenta) => {
     const medio = String(m22.medioPago || "Efectivo").trim().toUpperCase();
     const bruto = Math.abs(Number(m22.cantidad) || 0) * Math.abs(Number(m22.ingresoUnitario) || 0) * (1 + (Number(m22.ivaVentaAplicado) || 0) / 100);
     if (medio === "MIXTO" && m22.detallePago) {
+      const claveDetalle = `${signo}:${identidadVenta}`;
+      if (detallesMixtosAplicados.has(claveDetalle)) return;
+      detallesMixtosAplicados.add(claveDetalle);
       destino.Efectivo += signo * (Number(m22.detallePago.efectivo) || 0);
       destino.Tarjeta += signo * (Number(m22.detallePago.tarjeta) || 0);
+      destino.Transferencia += signo * (Number(m22.detallePago.transferencia) || 0);
+      destino.Otro += signo * (Number(m22.detallePago.otro) || 0);
       return;
     }
     if (medio === "EFECTIVO") destino.Efectivo += signo * bruto;
@@ -126180,14 +125922,22 @@ function resumenMediosVentaCajaPM09(movs = [], fecha = "") {
     else if (medio === "TRANSFERENCIA") destino.Transferencia += signo * bruto;
     else destino.Otro += signo * bruto;
   };
+  let ventasConSesion = 0;
+  let ventasSinSesion = 0;
   (movs || []).forEach((m22) => {
     if (!m22 || m22.fecha !== fecha || m22.encargoId) return;
+    if (sessionId && m22.sessionId && String(m22.sessionId) !== String(sessionId)) return;
+    if (sessionId) {
+      if (m22.sessionId) ventasConSesion++;
+      else ventasSinSesion++;
+    }
+    const identidadVenta = String(m22.ventaFiscalId || m22.ventaId || m22.checkoutId || m22.cuentaId || m22.operationId || m22.id || `${m22.fecha}:${m22.productoId || "linea"}`);
     if (esVenta(m22)) {
-      sumar(ventas, m22, 1);
+      sumar(ventas, m22, 1, identidadVenta);
       ventasIncluidas++;
     } else if (esReversoVentaCajaPM09(m22)) {
       // Se guarda ya con signo negativo para que el consumidor solo tenga que sumar.
-      sumar(reversos, m22, -1);
+      sumar(reversos, m22, -1, identidadVenta);
       reversosIncluidos++;
     }
   });
@@ -126195,9 +125945,9 @@ function resumenMediosVentaCajaPM09(movs = [], fecha = "") {
   Object.keys(neto).forEach((k) => neto[k] = redondearDineroPM08((ventas[k] || 0) + (reversos[k] || 0)));
   Object.keys(ventas).forEach((k) => ventas[k] = redondearDineroPM08(ventas[k] || 0));
   Object.keys(reversos).forEach((k) => reversos[k] = redondearDineroPM08(reversos[k] || 0));
-  return { ventas, reversos, neto, ventasIncluidas, reversosIncluidos };
+  return { ventas, reversos, neto, ventasIncluidas, reversosIncluidos, ventasConSesion, ventasSinSesion };
 }
-function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, encargos = [], movimientosCaja = [], registrarMovimientoCaja, eliminarMovimientoCaja, leerBorradorArqueo, leerBorradorMovimientoCaja, abrirSesionCajaA10, consultarEsperadoServidor, irACierreCaja = null }) {
+function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, encargos = [], movimientosCaja = [], registrarMovimientoCaja, eliminarMovimientoCaja, leerBorradorArqueo, leerBorradorMovimientoCaja, abrirSesionCajaA10, consultarEsperadoServidor, localId = "", localNombre = "" }) {
   const h3 = import_react4.default.createElement;
   const valoresDenominacion = [500, 200, 100, 50, 20, 10, 5, 2, 1, 0.5, 0.2, 0.1, 0.05, 0.02, 0.01];
   const imagenDenominacion = (valor) => valor >= 5 ? `./assets/euro/banknotes/banknote-${valor}.jpg` : `./assets/euro/coins/coin-${valor < 1 ? valor.toFixed(2) : valor}.png`;
@@ -126237,19 +125987,36 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
       vigente = false;
     };
   }, [esperadoDelServidor, fecha, refrescoEsperado, movimientos.length, movimientosCaja.length, arqueos.length]);
-  const resumenVentasCaja = resumenMediosVentaCajaPM09(movimientos, fecha);
+  const sessionIdServidor = esperadoServidor.estado === "ok" ? esperadoServidor.sessionId || null : null;
+  const resumenVentasCaja = resumenMediosVentaCajaPM09(movimientos, fecha, sessionIdServidor);
   const porMedioOtros = { Efectivo: 0, Tarjeta: 0, Transferencia: 0, Otro: 0 };
+  const cobrosEncargoAplicados = new Set();
+  let cobrosEncargoSinSesion = 0;
   encargos.forEach((e2) => {
     (e2.cobros || []).forEach((c22) => {
       if (c22.fecha !== fecha) return;
+      if (sessionIdServidor && c22.sessionId && String(c22.sessionId) !== String(sessionIdServidor)) return;
+      if (sessionIdServidor && !c22.sessionId) cobrosEncargoSinSesion++;
+      const claveCobro = String(c22.id || `${e2.id || "encargo"}:${c22.concepto || "cobro"}:${c22.fecha}:${c22.importe}:${c22.medioPago || "Efectivo"}`);
+      if (cobrosEncargoAplicados.has(claveCobro)) return;
+      cobrosEncargoAplicados.add(claveCobro);
+      const signoCobro = String(c22.estado || "CONFIRMADO").toUpperCase() === "REVERSO" ? -1 : 1;
       const medioRaw = String(c22.medioPago || "Efectivo").trim().toUpperCase();
+      if (medioRaw === "MIXTO" && c22.detallePago) {
+        porMedioOtros.Efectivo += signoCobro * (Number(c22.detallePago.efectivo) || 0);
+        porMedioOtros.Tarjeta += signoCobro * (Number(c22.detallePago.tarjeta) || 0);
+        porMedioOtros.Transferencia += signoCobro * (Number(c22.detallePago.transferencia) || 0);
+        porMedioOtros.Otro += signoCobro * (Number(c22.detallePago.otro) || 0);
+        return;
+      }
       const claveMedio = medioRaw === "EFECTIVO" ? "Efectivo" : medioRaw === "TARJETA" ? "Tarjeta" : medioRaw === "TRANSFERENCIA" ? "Transferencia" : "Otro";
-      porMedioOtros[claveMedio] = (porMedioOtros[claveMedio] || 0) + (Number(c22.importe) || 0);
+      porMedioOtros[claveMedio] = (porMedioOtros[claveMedio] || 0) + signoCobro * (Number(c22.importe) || 0);
     });
   });
   const porMedio = { Efectivo: 0, Tarjeta: 0, Transferencia: 0, Otro: 0 };
   Object.keys(porMedio).forEach((k) => porMedio[k] = redondearDineroPM08((resumenVentasCaja.neto[k] || 0) + (porMedioOtros[k] || 0)));
-  const movimientosCajaDelDia = movimientosCaja.filter((m22) => m22.fecha === fecha);
+  const movimientosCajaDelDia = movimientosCaja.filter((m22) => m22.fecha === fecha && (!sessionIdServidor || String(m22.sessionId || "") === String(sessionIdServidor)));
+  const mediosVentaReconciliables = !sessionIdServidor || resumenVentasCaja.ventasSinSesion === 0 && cobrosEncargoSinSesion === 0;
   const netoCaja = movimientosCajaDelDia.reduce((acc, m22) => {
     const efecto = Number(m22.efectoEfectivo);
     if (Number.isFinite(efecto)) return acc + efecto;
@@ -126437,13 +126204,18 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
       errorSesion ? h3("div", { role: "alert", className: "text-[12px] mt-2", style: { color: C2.red } }, errorSesion) : null,
       exitoSesion ? h3("div", { role: "status", className: "text-[12px] mt-2", style: { color: C2.accent } }, exitoSesion) : null
     ) : null,
-    // H-25 (auditoria del TPV): el cierre de la sesion de caja estaba solo en Cocina y comandas > gestion avanzada. Una entrada «Cerrar caja» desde aqui.
-    typeof irACierreCaja === "function" ? h3(Card, { className: "mb-4", "data-cierre-caja-entrada": "1" },
-      h3("div", { className: "text-[12.5px] font-semibold mb-1" }, "Cerrar caja"),
-      h3("div", { className: "text-[11.5px] mb-3", style: { color: C2.inkSoft } }, "El cierre de la sesi\u00f3n de caja del turno (contar, justificar diferencias y cerrar) se hace en Cocina y comandas, en la gesti\u00f3n avanzada. Este bot\u00f3n te lleva directo."),
-      h3(Btn, { small: true, variant: "ghost", onClick: irACierreCaja }, "Ir al cierre de la sesi\u00f3n de caja")
-    ) : null,
-    h3(Card, { className: "mb-4", style: { background: C2.accentSoft, border: "none" } }, h3("div", { className: "text-[12.5px]" }, "El cierre es diario y pertenece a un solo local. El servidor calcula el efectivo esperado con la base declarada y el libro de caja; el contado admite 0 \u20AC y nunca se borra f\xEDsicamente.")),
+    h3(Card, { className: "mb-4", style: { background: C2.accentSoft, border: "none" }, "data-arqueo-contexto": "1" },
+      h3("div", { className: "text-[12.5px] font-semibold mb-2" }, "Contexto del arqueo"),
+      h3("div", { className: "grid grid-cols-2 md:grid-cols-5 gap-2 text-[10.5px]" },
+        h3("div", null, h3("div", { style: { color: C2.inkSoft } }, "Local"), h3("div", { className: "font-semibold" }, localNombre || esperadoServidor.localId || localId || "—")),
+        h3("div", null, h3("div", { style: { color: C2.inkSoft } }, "Caja"), h3("div", { className: "font-semibold mono" }, esperadoServidor.cajaId || "Pendiente")),
+        h3("div", null, h3("div", { style: { color: C2.inkSoft } }, "Terminal"), h3("div", { className: "font-semibold mono" }, esperadoServidor.terminalId || "Pendiente")),
+        h3("div", null, h3("div", { style: { color: C2.inkSoft } }, "Sesi\xF3n"), h3("div", { className: "font-semibold mono" }, esperadoServidor.sessionId || "Pendiente")),
+        h3("div", null, h3("div", { style: { color: C2.inkSoft } }, "D\xEDa operativo"), h3("div", { className: "font-semibold" }, esperadoServidor.operatingDay || fecha))
+      ),
+      h3("div", { className: "text-[10.5px] mt-2", style: { color: C2.inkSoft } }, esperadoDelServidor ? "El servidor valida local, terminal, sesi\xF3n y d\xEDa operativo al guardar." : "Modo local: el contexto de sesi\xF3n se validar\xE1 al sincronizar.")
+    ),
+    h3(Card, { className: "mb-4", style: { background: C2.accentSoft, border: "none" } }, h3("div", { className: "text-[12.5px]" }, "El efectivo esperado se calcula con la sesi\xF3n activa y el libro de caja; el contado admite 0 \u20AC y nunca se borra f\xEDsicamente.")),
     h3(
       Card,
       { className: "mb-4" },
@@ -126455,7 +126227,7 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
         h3("div", null, h3("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, "Otras ventas"), h3("div", { className: "text-xl font-semibold mono", style: { color: C2.inkSoft } }, "\u20AC", fmt((porMedio.Tarjeta || 0) + (porMedio.Transferencia || 0) + (porMedio.Otro || 0))))
       ),
       h3("div", { className: "grid grid-cols-2 md:grid-cols-4 gap-2 mb-3", "data-arqueo-medios": "1" }, Object.entries(porMedio).map(([medio, importe]) => h3("div", { key: medio, className: "p-2 rounded-lg", style: { background: C2.bg } }, h3("div", { className: "text-[10.5px]", style: { color: C2.inkSoft } }, medio), h3("div", { className: "mono font-semibold" }, "\u20AC", fmt(importe))))),
-      h3("div", { className: "text-[10.5px] mb-3 p-2 rounded-lg", style: { background: C2.accentSoft, color: C2.inkSoft } }, "Solo el efectivo esperado se compara con el dinero físico. Las ventas con tarjeta, transferencia y otros medios se concilian aparte y no deben contarse como efectivo."),
+      h3("div", { className: "text-[10.5px] mb-3 p-2 rounded-lg", style: { background: C2.accentSoft, color: C2.inkSoft }, "data-arqueo-conciliacion-alcance": mediosVentaReconciliables ? "completo" : "informativo" }, mediosVentaReconciliables ? "Solo el efectivo esperado se compara con el dinero f\xEDsico. Las ventas con tarjeta, transferencia y otros medios se muestran como resumen del contexto cargado." : "El efectivo esperado s\xED es autoritativo para esta sesi\xF3n. El resumen de tarjetas, transferencias y otros medios es informativo del d\xEDa/local porque parte de las ventas no trae session_id; no se utiliza para aprobar el cierre."),
       esperadoDelServidor ? h3(
         "div",
         { className: "text-[10.5px] mb-3", style: { color: esperadoServidor.estado === "error" ? C2.red : C2.inkSoft }, role: esperadoServidor.estado === "error" ? "alert" : void 0 },
@@ -127365,7 +127137,7 @@ function TerminalNavegadorTpv({ empresaId, localId }) {
     error ? h("p", { role: "alert" }, error) : null
   );
 }
-function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, asignarMesaCuentaA07, listarResponsablesCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, nombreResponsableActualA07 = "", anularVenta, puedeAnularVenta = true, movimientos = [], aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, registrarAuditoria, iniciarCobroCuentaF4, reintentarCobroF4, leerEstadoCobroF4, emitirCheckoutFiscalC07D, cerrarCuentaPagadaF4, resolverTarjetaSimuladaQa, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, abrirSesionCajaA10, irACaja = null, listarCategoriasTpv = null, configurarCategoriasTpv = null, temaOscuro = false, setTemaOscuro = null, cerrarCuentasSinActividadA06 = null, puedeLimpiarCuentasA06 = false, local = null, configEmpresa, listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, mesaDestino, cargarSalaDestino, listarCuentasAparcadasA06 = null, unirCuentasA08 = null }) {
+function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, asignarMesaCuentaA07, listarResponsablesCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, nombreResponsableActualA07 = "", anularVenta, movimientos = [], aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, registrarAuditoria, iniciarCobroCuentaF4, reintentarCobroF4, leerEstadoCobroF4, emitirCheckoutFiscalC07D, cerrarCuentaPagadaF4, resolverTarjetaSimuladaQa, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, abrirSesionCajaA10, irACaja = null, listarCategoriasTpv = null, configurarCategoriasTpv = null, temaOscuro = false, setTemaOscuro = null, local = null, configEmpresa, listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, mesaDestino, cargarSalaDestino, listarCuentasAparcadasA06 = null, unirCuentasA08 = null }) {
   function ticketQrQaFixtureInicial(listaProductos) {
     try {
       const host = window.location.hostname;
@@ -127476,35 +127248,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
   const [filtroVentasPago, setFiltroVentasPago] = (0, import_react4.useState)("Todos");
   const [filtroVentasEstado, setFiltroVentasEstado] = (0, import_react4.useState)("Todas");
   const [historialVentasAbierto, setHistorialVentasAbierto] = (0, import_react4.useState)(false);
-  const [reembolsosPorVentaTpv, setReembolsosPorVentaTpv] = (0, import_react4.useState)({});
-  const reembolsosFirmaRef = (0, import_react4.useRef)("");
-  (0, import_react4.useEffect)(() => {
-    const empresaId = configEmpresa?.id || null;
-    const localId = local?.id || null;
-    if (!empresaId || !localId || typeof window === "undefined" || !window.__nubeActiva || typeof window.getSupabaseClient !== "function") return;
-    let vigente = true;
-    (async () => {
-      try {
-        const supabase = await window.getSupabaseClient();
-        const { data, error } = await supabase.rpc("abc_reembolsos_por_venta", { p_empresa_id: empresaId, p_local_id: localId });
-        if (error) throw error;
-        const mapa = reembolsoPorVentaDeRespuestaTpv(data);
-        const firma = JSON.stringify(mapa);
-        if (vigente && firma !== reembolsosFirmaRef.current) {
-          reembolsosFirmaRef.current = firma;
-          setReembolsosPorVentaTpv(mapa);
-        }
-      } catch (error) {
-      }
-    })();
-    return () => {
-      vigente = false;
-    };
-  }, [configEmpresa?.id, local?.id, historialVentasAbierto, (movimientos || []).length]);
-  const [operacionesCuentaAbiertas, setOperacionesCuentaAbiertas] = (0, import_react4.useState)(() => leerOperacionesCuentaTpv(configEmpresa?.id, local?.id));
-  (0, import_react4.useEffect)(() => {
-    if (leerOperacionesCuentaTpv(configEmpresa?.id, local?.id)) setOperacionesCuentaAbiertas(true);
-  }, [configEmpresa?.id, local?.id]);
+  const [operacionesCuentaAbiertas, setOperacionesCuentaAbiertas] = (0, import_react4.useState)(false);
   function datoCorreccionHistorialPM09(m22, clave) {
     if (!m22) return void 0;
     if (m22[clave] !== void 0 && m22[clave] !== null) return m22[clave];
@@ -127572,9 +127316,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
         const iva = Number(datoCorreccionHistorialPM09(m22, "ivaVentaAplicado")) || 0;
         return a22 + cantidad * ingreso * (1 + iva / 100);
       }, 0);
-      const ventaFiscalRefReembolso = lineas.find((l22) => l22.ventaFiscalId)?.ventaFiscalId || ventaId;
-      const reembolsadoEconomico = typeof reembolsosPorVentaTpv !== "undefined" && reembolsosPorVentaTpv ? Math.max(0, Number(reembolsosPorVentaTpv[ventaFiscalRefReembolso]) || 0) : 0;
-      const importeNetoGestion = anulada ? 0 : Math.max(0, importeOriginal - Math.max(importeAsociadoDevuelto, reembolsadoEconomico));
+      const importeNetoGestion = anulada ? 0 : Math.max(0, importeOriginal - importeAsociadoDevuelto);
       const reembolsoAcumulado = devolucionesCliente.reduce((a22, m22) => a22 + Math.max(0, Number(datoCorreccionHistorialPM09(m22, "reembolso")) || 0), 0);
       const estado = anulada ? "ANULADA" : unidadesDevueltas <= 1e-9 ? "ACTIVA" : unidadesOriginales > 0 && unidadesDevueltas >= unidadesOriginales - 1e-9 ? "DEVUELTA_TOTAL" : "DEVUELTA_PARCIAL";
       const trazabilidad = correcciones.map((m22) => {
@@ -127596,9 +127338,9 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
       const usuario = lineas[0]?.usuario || lineas[0]?.empleado || "";
       const referencia = `V-${(fecha || "SINFECHA").replaceAll("-", "")}-${String(ventaId).replace(/[^a-zA-Z0-9]/g, "").slice(-6).toUpperCase()}`;
       const lineaConTicket = lineas.find((l22) => l22.numeroFiscal || l22.numeroFactura || l22.qrFiscal || l22.cuentaId || l22.ventaFiscalId) || lineas[0];
-      return { ventaId, referencia, fecha, marcaTiempo, lineas, resumen: nombres.slice(0, 3).join(", ") + (nombres.length > 3 ? ` y ${nombres.length - 3} más` : ""), importe: importeOriginal, importeOriginal, importeNetoGestion, importeAsociadoDevuelto, reembolsoAcumulado, reembolsadoEconomico, reembolsadaTotal: !anulada && reembolsadoEconomico > 0 && reembolsadoEconomico >= importeOriginal - 0.005, unidadesOriginales, unidadesDevueltas, unidadesNetas, estado, trazabilidad, medioPago: medioPago2, detallePago, usuario, anulada, mesa: lineaConTicket?.mesa || lineaConTicket?.mesaNumero || "", zona: lineaConTicket?.zona || lineaConTicket?.sala || lineaConTicket?.ubicacion || "", cuentaId: lineaConTicket?.cuentaId || null, checkoutId: lineaConTicket?.checkoutId || null, ventaFiscalId: lineaConTicket?.ventaFiscalId || null, numeroFiscal: lineaConTicket?.numeroFiscal || lineaConTicket?.numeroFactura || "", qrFiscal: lineaConTicket?.qrFiscal || null, entregado: lineaConTicket?.importeEntregado ?? lineaConTicket?.entregado ?? null, cambio: lineaConTicket?.cambioEntregado ?? lineaConTicket?.cambio ?? null };
+      return { ventaId, referencia, fecha, marcaTiempo, lineas, resumen: nombres.slice(0, 3).join(", ") + (nombres.length > 3 ? ` y ${nombres.length - 3} más` : ""), importe: importeOriginal, importeOriginal, importeNetoGestion, importeAsociadoDevuelto, reembolsoAcumulado, unidadesOriginales, unidadesDevueltas, unidadesNetas, estado, trazabilidad, medioPago: medioPago2, detallePago, usuario, anulada, mesa: lineaConTicket?.mesa || lineaConTicket?.mesaNumero || "", zona: lineaConTicket?.zona || lineaConTicket?.sala || lineaConTicket?.ubicacion || "", cuentaId: lineaConTicket?.cuentaId || null, checkoutId: lineaConTicket?.checkoutId || null, ventaFiscalId: lineaConTicket?.ventaFiscalId || null, numeroFiscal: lineaConTicket?.numeroFiscal || lineaConTicket?.numeroFactura || "", qrFiscal: lineaConTicket?.qrFiscal || null, entregado: lineaConTicket?.importeEntregado ?? lineaConTicket?.entregado ?? null, cambio: lineaConTicket?.cambioEntregado ?? lineaConTicket?.cambio ?? null };
     }).sort((a22, b2) => `${b2.fecha} ${b2.marcaTiempo}`.localeCompare(`${a22.fecha} ${a22.marcaTiempo}`));
-  }, [movimientos, productos, reembolsosPorVentaTpv]);
+  }, [movimientos, productos]);
   const ventasFiltradas = (0, import_react4.useMemo)(() => {
     const q2 = filtroVentasTexto.trim().toLowerCase();
     return historialVentas.filter((v22) => {
@@ -127616,7 +127358,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
     });
   }, [historialVentas, filtroVentasTexto, filtroVentasDesde, filtroVentasHasta, filtroVentasPago, filtroVentasEstado, productos]);
   const resumenHistorialVentas = (0, import_react4.useMemo)(() => {
-    const vigentes = ventasFiltradas.filter((v22) => (v22.estado === "ACTIVA" || v22.estado === "DEVUELTA_PARCIAL") && !v22.reembolsadaTotal);
+    const vigentes = ventasFiltradas.filter((v22) => v22.estado === "ACTIVA" || v22.estado === "DEVUELTA_PARCIAL");
     const total2 = ventasFiltradas.reduce((a22, v22) => a22 + (Number(v22.importeNetoGestion) || 0), 0);
     return { n: ventasFiltradas.length, activas: vigentes.length, total: total2, ticketMedio: vigentes.length ? total2 / vigentes.length : 0 };
   }, [ventasFiltradas]);
@@ -127748,7 +127490,6 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
           h3("div", { className: "mt-1 font-semibold" }, `LOCAL: ${nombreLocal}`)
         ),
         h3("div", { className: "text-center text-[12px] font-bold my-3" }, tieneNumeroFiscal && estadoNifEmpresa === "sin_verificar" ? "FACTURA SIMPLIFICADA" : "TICKET / RECIBO INTERNO"),
-        v22.reembolsadoEconomico > 0 ? h3("div", { className: "text-center text-[11px] font-bold rounded-lg py-2 mb-3", "data-ticket-reembolsada": "1", style: { background: C2.amberSoft || C2.surface2, color: C2.amber || C2.ink } }, etiquetaReembolsoVentaTpv(v22)) : null,
         v22.estado !== "ACTIVA" ? h3("div", { className: "text-center text-[11px] font-bold rounded-lg py-2 mb-3", style: { background: v22.estado === "ANULADA" ? C2.redSoft || "#FCE8E6" : C2.amberSoft || C2.surface2, color: colorEstadoVentaHistorialPM09(v22.estado) } }, etiquetaEstadoVentaHistorialPM09(v22.estado)) : null,
         h3(
           "div",
@@ -127872,7 +127613,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
         h3(
           "div",
           { className: "flex items-center justify-between gap-2" },
-          h3("div", null, h3("div", { className: "text-[12.5px] font-semibold" }, v23.referencia, h3(Pill2, { color: colorEstadoVentaHistorialPM09(v23.estado) }, etiquetaEstadoVentaHistorialPM09(v23.estado)), etiquetaReembolsoVentaTpv(v23) ? h3(Pill2, { color: C2.amber || C2.inkSoft }, etiquetaReembolsoVentaTpv(v23)) : null), h3("div", { className: "text-[10.5px]", style: { color: C2.inkSoft } }, `${v23.fecha || "Sin fecha"} \xB7 ${v23.medioPago}${v23.usuario ? " \xB7 " + v23.usuario : ""}`)),
+          h3("div", null, h3("div", { className: "text-[12.5px] font-semibold" }, v23.referencia, h3(Pill2, { color: colorEstadoVentaHistorialPM09(v23.estado) }, etiquetaEstadoVentaHistorialPM09(v23.estado))), h3("div", { className: "text-[10.5px]", style: { color: C2.inkSoft } }, `${v23.fecha || "Sin fecha"} \xB7 ${v23.medioPago}${v23.usuario ? " \xB7 " + v23.usuario : ""}`)),
           h3("div", { className: "text-right" }, h3("div", { className: "mono font-bold text-[13px]" }, "\u20AC", fmt(v23.importeNetoGestion)), v23.estado !== "ACTIVA" ? h3("div", { className: "text-[9.5px]", style: { color: C2.inkSoft } }, `Original \u20AC${fmt(v23.importeOriginal)}`) : null)
         ),
         h3("div", { className: "text-[11px] mt-1", style: { color: C2.inkSoft } }, v23.resumen)
@@ -127918,7 +127659,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
     const detalle = h3(
       Modal,
       { onClose: () => setVentaDetalle(null), title: `Venta ${v22.referencia}` },
-      h3("div", { className: "flex items-center justify-between mb-3" }, h3("div", { className: "text-[12px]", style: { color: C2.inkSoft } }, `${v22.fecha || "Sin fecha"} \xB7 ${v22.medioPago}`), h3("div", { className: "flex gap-1.5 flex-wrap justify-end" }, h3(Pill2, { color: colorEstadoVentaHistorialPM09(v22.estado) }, etiquetaEstadoVentaHistorialPM09(v22.estado)), etiquetaReembolsoVentaTpv(v22) ? h3(Pill2, { color: C2.amber || C2.inkSoft }, etiquetaReembolsoVentaTpv(v22)) : null)),
+      h3("div", { className: "flex items-center justify-between mb-3" }, h3("div", { className: "text-[12px]", style: { color: C2.inkSoft } }, `${v22.fecha || "Sin fecha"} \xB7 ${v22.medioPago}`), h3(Pill2, { color: colorEstadoVentaHistorialPM09(v22.estado) }, etiquetaEstadoVentaHistorialPM09(v22.estado))),
       h3("div", { className: "space-y-2 mb-3" }, v22.lineas.map((l22) => {
         const p22 = productos.find((x3) => x3.id === l22.productoId);
         const cant = Math.abs(cantidadConSigno(l22));
@@ -127927,8 +127668,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
       })),
       h3("div", { className: "py-2 mb-2", style: { borderTop: `1px solid ${C2.line}` } },
         h3("div", { className: "flex justify-between font-bold" }, h3("span", null, "Total original"), h3("span", { className: "mono" }, "\u20AC", fmt(v22.importeOriginal))),
-        v22.reembolsadoEconomico > 0 ? h3("div", { className: "flex justify-between mt-1 text-[12px]", "data-venta-reembolso-economico": "1" }, h3("span", null, "Reembolsado (dinero devuelto)"), h3("span", { className: "mono font-semibold" }, "\u20AC", fmt(v22.reembolsadoEconomico))) : null,
-        (v22.estado !== "ACTIVA" || v22.reembolsadoEconomico > 0) ? h3("div", { className: "flex justify-between mt-1 text-[12px]" }, h3("span", null, "Neto de gestión"), h3("span", { className: "mono font-semibold" }, "\u20AC", fmt(v22.importeNetoGestion))) : null,
+        v22.estado !== "ACTIVA" ? h3("div", { className: "flex justify-between mt-1 text-[12px]" }, h3("span", null, "Neto de gestión"), h3("span", { className: "mono font-semibold" }, "\u20AC", fmt(v22.importeNetoGestion))) : null,
         v22.unidadesDevueltas > 0 ? h3("div", { className: "flex justify-between mt-1 text-[11px]", style: { color: C2.inkSoft } }, h3("span", null, `Unidades: ${fmt(v22.unidadesNetas)} netas de ${fmt(v22.unidadesOriginales)}`), h3("span", null, `Reembolso: \u20AC${fmt(v22.reembolsoAcumulado)}`)) : null
       ),
       v22.trazabilidad && v22.trazabilidad.length ? h3("div", { className: "rounded-lg p-2.5 mb-3", style: { background: C2.surface2 || C2.surface, border: `1px solid ${C2.line}` } },
@@ -127942,10 +127682,10 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
       v22.medioPago === "Mixto" && (v22.detallePago.efectivo > 0 || v22.detallePago.tarjeta > 0) ? h3("div", { className: "text-[11.5px] mb-3", style: { color: C2.inkSoft } }, `Tarjeta \u20AC${fmt(v22.detallePago.tarjeta)} + Efectivo \u20AC${fmt(v22.detallePago.efectivo)}`) : null,
       h3("div", { className: "text-[10px] mb-3 break-all", style: { color: C2.inkSoft } }, `ID interno: ${v22.ventaId}`),
       h3("div", { className: "flex gap-2 flex-wrap mb-3" }, h3(Btn, { onClick: () => abrirTicketHistorial(v22) }, "Ver ticket / reimprimir")),
-      v22.estado === "ACTIVA" && anularVenta && puedeAnularVenta ? h3(Btn, { variant: "danger", onClick: () => {
+      v22.estado === "ACTIVA" && anularVenta ? h3(Btn, { variant: "danger", onClick: () => {
         setVentaDetalle(null);
         setConfirmAnular(v22);
-      } }, "Anular venta") : v22.estado === "ACTIVA" && anularVenta ? h3("div", { role: "status", "data-anular-sin-permiso": "1", className: "text-[11.5px]", style: { color: C2.inkSoft } }, "Solo el Propietario y el Encargado pueden anular una venta.") : null
+      } }, "Anular venta") : null
     );
     return h3(import_react4.default.Fragment, null, controles, detalle, renderTicketVenta());
   }
@@ -127994,11 +127734,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
       ),
       h3("div", { className: "flex gap-2 flex-wrap" },
         h3(Btn, { small: true, onClick: () => setHistorialVentasAbierto(true), "aria-label": "Abrir historial completo de ventas" }, "Ver historial completo"),
-        h3(Btn, { small: true, variant: "ghost", onClick: () => {
-          const nuevo = !operacionesCuentaAbiertas;
-          setOperacionesCuentaAbiertas(nuevo);
-          guardarOperacionesCuentaTpv(configEmpresa?.id, local?.id, nuevo);
-        }, "aria-expanded": operacionesCuentaAbiertas }, operacionesCuentaAbiertas ? "Ocultar operaciones de cuenta" : "Mostrar operaciones de cuenta")
+        h3(Btn, { small: true, variant: "ghost", onClick: () => setOperacionesCuentaAbiertas((actual) => !actual), "aria-expanded": operacionesCuentaAbiertas }, operacionesCuentaAbiertas ? "Ocultar operaciones de cuenta" : "Mostrar operaciones de cuenta")
       )
     );
   }
@@ -128256,7 +127992,6 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
   const [cuentaDestinoA08, setCuentaDestinoA08] = (0, import_react4.useState)("");
   const [comensalRepartoA08, setComensalRepartoA08] = (0, import_react4.useState)("");
   const [moviendoLineaA08, setMoviendoLineaA08] = (0, import_react4.useState)(false);
-  const puedeDeshacerRepartoA08 = puedeLimpiarCuentasA06 === true; // H-47: mismo criterio que el cierre de cuentas (Propietario o Encargado con la nube activa); es la capacidad ABC_REPARTO_REVERTIR por defecto
   const [errorRepartoA08, setErrorRepartoA08] = (0, import_react4.useState)("");
   const [mensajeRepartoA08, setMensajeRepartoA08] = (0, import_react4.useState)("");
   const [cuentasAparcadasA06, setCuentasAparcadasA06] = (0, import_react4.useState)(null);
@@ -128768,33 +128503,6 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
     return sitio + " · " + modalidad + " · €" + fmt(total);
   }
 
-  async function deshacerRepartoLineaA08(item) {
-    if (typeof moverCantidadLineaCuentaA08 !== "function" || moviendoLineaA08 || !puedeDeshacerRepartoA08) return;
-    const linea = item?.linea;
-    const destino = item?.destino;
-    const origenVersion = estadoRepartoA08?.origen?.version;
-    if (!linea || !destino || !(item.devolvible > 0)) {
-      setErrorRepartoA08("La cuenta de origen ya no admite recibir el producto (cerrada o de otro día), así que no se puede devolver desde aquí.");
-      return;
-    }
-    setMoviendoLineaA08(true);
-    setErrorRepartoA08("");
-    setMensajeRepartoA08("");
-    const resultado = await moverCantidadLineaCuentaA08(linea.source_line_id, item.devolvible, destino.cuenta_id, origenVersion, destino.version, linea.linea_version, "");
-    setMoviendoLineaA08(false);
-    if (!resultado?.ok) {
-      if (resultado?.conflict && typeof listarCuentasRepartoA08 === "function") {
-        const fresco = await listarCuentasRepartoA08();
-        if (fresco?.ok) aplicarEstadoRepartoA08(fresco);
-      }
-      setErrorRepartoA08(resultado?.error || "No se pudo deshacer el reparto.");
-      return;
-    }
-    if (resultado.cuenta?.pedidoId) setPedidoOperativoA05(resultado.cuenta);
-    if (resultado.estado?.ok) aplicarEstadoRepartoA08(resultado.estado);
-    setMensajeRepartoA08("Reparto deshecho: el producto ha vuelto a su cuenta de origen. Ambas cuentas se han recargado desde el servidor.");
-  }
-
   async function listarDescuentosAplicadosA09() {
     const localId = local?.id || null;
     const empresaId = configEmpresa?.id || null;
@@ -129233,28 +128941,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
     observador.observe(el);
     return () => observador.disconnect();
   }, [modoCajaTpv, vendibles.length > 0]);
-  /* H-16 (auditoria del TPV): fuera del modo caja el numero de columnas salia del ancho de la VENTANA (5 desde 1280 px), pero en Orbita la zona de productos
-     es mucho mas estrecha (comparte espacio con el lateral y con el ticket): las tarjetas quedaban de ~135 px y los nombres se salian. Se calcula con el ancho
-     real de la rejilla (tarjetas de 140 px como minimo) y la paginacion usa el mismo numero. En modo caja la rejilla sigue como estaba. */
-  const [columnasContenedorTpv, setColumnasContenedorTpv] = (0, import_react4.useState)(null);
-  (0, import_react4.useEffect)(() => {
-    const el = refRejillaTpv.current;
-    if (modoCajaTpv || !el || typeof ResizeObserver !== "function") {
-      setColumnasContenedorTpv(null);
-      return;
-    }
-    const medir = () => {
-      const hueco = parseFloat(getComputedStyle(el).columnGap) || 8;
-      const columnas = Math.max(2, Math.min(6, Math.floor((el.clientWidth + hueco) / (140 + hueco))));
-      setColumnasContenedorTpv((previas) => previas === columnas ? previas : columnas);
-    };
-    medir();
-    const observador = new ResizeObserver(medir);
-    observador.observe(el);
-    return () => observador.disconnect();
-  }, [modoCajaTpv, vendibles.length > 0]);
-  const columnasPorPaginaTpv = !modoCajaTpv && columnasContenedorTpv ? columnasContenedorTpv : columnasRejilla;
-  const porPaginaRejilla = Math.max(1, columnasPorPaginaTpv * (modoCajaTpv && filasRejillaCaja ? filasRejillaCaja : FILAS_REJILLA_TPV));
+  const porPaginaRejilla = Math.max(1, columnasRejilla * (modoCajaTpv && filasRejillaCaja ? filasRejillaCaja : FILAS_REJILLA_TPV));
   const [paginaRejilla, setPaginaRejilla] = (0, import_react4.useState)(0);
   const paginasRejilla = Math.max(1, Math.ceil(visibles.length / porPaginaRejilla));
   // Si cambia el filtro, la categoria o el ancho, la pagina actual puede dejar
@@ -129688,15 +129375,10 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
     mapa.set(l22.productoId, (mapa.get(l22.productoId) || 0) + l22.cantidadNum);
     return mapa;
   }, /* @__PURE__ */ new Map());
-  // Productos locales (sin servidor): el aviso de siempre. Productos del servidor (H-15, E2): se avisa del reparto entre piso y almacen.
   const faltaStock = [...cantidadesProductoA04.entries()].map(([productoId, cantidadNum]) => {
     const producto = productos.find((p22) => p22.id === productoId);
     return producto ? { producto, cantidadNum } : null;
-  }).filter((l22) => l22 && !l22.producto._pm07Servidor && l22.cantidadNum > (Number(l22.producto.stockPisoVenta) || 0));
-  const avisosStockServidorTpv = [...cantidadesProductoA04.entries()].map(([productoId, cantidadNum]) => {
-    const producto = productos.find((p22) => p22.id === productoId);
-    return producto && producto._pm07Servidor ? { producto, reparto: repartoStockDeVentaTpv(producto, cantidadNum) } : null;
-  }).filter((l22) => l22 && (l22.reparto.delAlmacen > 0 || l22.reparto.sinStock > 0));
+  }).filter((l22) => l22 && l22.cantidadNum > (l22.producto._pm07Servidor ? Number(l22.producto.stock) || 0 : Number(l22.producto.stockPisoVenta) || 0));
   const restoEfectivoMixto = medioPago === "Mixto" ? Math.max(0, total - (Number(importeTarjetaMixto) || 0)) : null;
   const baseParaCambio = medioPago === "Mixto" ? restoEfectivoMixto : total;
   const cambio = (medioPago === "Efectivo" || medioPago === "Mixto") && efectivoRecibido !== "" ? Number(efectivoRecibido) - baseParaCambio : null;
@@ -129923,11 +129605,6 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
     sincronizarImporteCobroF4(resultado);
     setMensajeCobroF4(resultado.mensaje || (medio === "EFECTIVO" ? "Cobro en efectivo confirmado por el servidor." : "Intento de tarjeta registrado."));
     if (medio === "EFECTIVO") setPropinaCambioF4(false);
-    // H-51: si el cobro se completa desde aquí (p. ej. cerrar la cuenta ya pagada), el aviso de la venta rápida deja de describir la situación.
-    if (String(resultado.cuentaEstado || "").toUpperCase() === "CERRADA") {
-      setErrorVenta("");
-      setResultadoVentaRapida(null);
-    }
   }
   // H-27: resolver el intento de tarjeta simulado desde la pantalla (solo en QA).
   async function resolverTarjetaQaUI(intento, resultado) {
@@ -129948,7 +129625,6 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
       sincronizarImporteCobroF4(refrescado);
     }
     setMensajeCobroF4(resultado === "APROBAR" ? "Tarjeta simulada aprobada en QA. Cierra la cuenta pagada para emitir el documento." : "Tarjeta simulada rechazada en QA. Puedes volver a cobrar.");
-    setErrorVenta("");
   }
   async function recuperarCobroF4UI() {
     if (procesandoCobroF4 || typeof reintentarCobroF4 !== "function") return;
@@ -130678,24 +130354,6 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
     );
   }
 
-  // H-28 / H-29: confirmacion y resultado de «Cerrar cuentas sin actividad».
-  const [confirmarLimpiezaA06, setConfirmarLimpiezaA06] = (0, import_react4.useState)(false);
-  const [limpiandoA06, setLimpiandoA06] = (0, import_react4.useState)(false);
-  async function cerrarCuentasSinActividadDesdePantallaA06() {
-    if (limpiandoA06 || typeof cerrarCuentasSinActividadA06 !== "function") return;
-    setLimpiandoA06(true);
-    setErrorAparcadasA06("");
-    setMensajeAparcadasA06("");
-    const resultado = await cerrarCuentasSinActividadA06();
-    setLimpiandoA06(false);
-    setConfirmarLimpiezaA06(false);
-    if (!resultado?.ok) {
-      setErrorAparcadasA06(resultado?.error || "No se pudieron cerrar las cuentas.");
-      return;
-    }
-    await cargarCuentasAparcadasA06();
-    setMensajeAparcadasA06(resultado.cerradas > 0 ? `Se ${resultado.cerradas === 1 ? "cerr\u00f3 1 cuenta" : "cerraron " + resultado.cerradas + " cuentas"} sin actividad. ${resultado.omitidas > 0 ? resultado.omitidas + " siguen abiertas: las que tienen un pedido sin cobrar, dinero pendiente o un reparto hay que resolverlas una a una, y las de hoy se pueden cerrar cuando acabe el d\u00eda operativo." : ""}` : `No hab\u00eda ninguna cuenta que cerrar de forma segura. ${resultado.omitidas > 0 ? resultado.omitidas + " siguen abiertas: las que tienen un pedido sin cobrar, dinero pendiente o un reparto hay que resolverlas una a una, y las de hoy se pueden cerrar cuando acabe el d\u00eda operativo." : ""}`);
-  }
   async function cargarCuentasAparcadasA06() {
     if (typeof listarCuentasAparcadasA06 !== "function") return;
     setCargandoAparcadasA06(true);
@@ -130757,24 +130415,13 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
           /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] font-semibold" }, "Cuentas abiertas y aparcadas"),
           /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] mt-1", style: { color: C2.inkSoft } }, "Todo lo que sigue abierto en este local. La lista la lleva el servidor; aqu\xED se ve y, cuando se puede, se retoma.")
         ),
-        /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center gap-2 shrink-0" },
-          cargado && cuentas.length > 0 && puedeLimpiarCuentasA06 && typeof cerrarCuentasSinActividadA06 === "function" ? /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => setConfirmarLimpiezaA06(true), disabled: cargandoAparcadasA06 || limpiandoA06 || !!retomandoCuentaA06 }, "Cerrar cuentas sin actividad") : null,
-          /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, onClick: cargarCuentasAparcadasA06, disabled: cargandoAparcadasA06 || !!retomandoCuentaA06 }, cargandoAparcadasA06 ? (cargado ? "Actualizando\u2026" : "Buscando\u2026") : (cargado ? "Actualizar" : "Buscar cuentas abiertas"))
-        )
+        /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, onClick: cargarCuentasAparcadasA06, disabled: cargandoAparcadasA06 || !!retomandoCuentaA06 }, cargandoAparcadasA06 ? (cargado ? "Actualizando\u2026" : "Buscando\u2026") : (cargado ? "Actualizar" : "Buscar cuentas abiertas"))
       ),
-      confirmarLimpiezaA06 ? /* @__PURE__ */ import_react4.default.createElement("div", { role: "alertdialog", "aria-label": "Cerrar cuentas sin actividad", "data-cerrar-cuentas-confirmacion": "1", className: "text-[11.5px] mt-3 p-3 rounded-lg", style: { background: C2.amberSoft, color: C2.ink } },
-        /* @__PURE__ */ import_react4.default.createElement("div", { className: "font-semibold mb-1" }, "\u00bfCerrar las cuentas sin actividad?"),
-        /* @__PURE__ */ import_react4.default.createElement("div", { className: "mb-2" }, "Solo se cierran las cuentas que no tienen ning\u00fan pedido sin cobrar, ni dinero pendiente, ni un reparto, y que son de un d\u00eda operativo ya cerrado o llevan m\u00e1s de una hora sin pedido. Las dem\u00e1s no se tocan. Queda anotado en la auditor\u00eda de cada cuenta."),
-        /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" },
-          /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "danger", onClick: cerrarCuentasSinActividadDesdePantallaA06, disabled: limpiandoA06 }, limpiandoA06 ? "Cerrando\u2026" : "S\u00ed, cerrar"),
-          /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => setConfirmarLimpiezaA06(false), disabled: limpiandoA06 }, "Volver")
-        )
-      ) : null,
       errorAparcadasA06 ? /* @__PURE__ */ import_react4.default.createElement("div", { role: "alert", className: "text-[12px] mt-2 p-2 rounded-lg", style: { background: C2.redSoft, color: C2.red } }, "\u26A0 ", errorAparcadasA06) : null,
       mensajeAparcadasA06 ? /* @__PURE__ */ import_react4.default.createElement("div", { role: "status", className: "text-[12px] mt-2 p-2 rounded-lg", style: { background: C2.bg, color: C2.ink } }, mensajeAparcadasA06) : null,
       !cargado ? null : cuentas.length === 0 ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mt-3", style: { color: C2.inkSoft } }, "No hay ninguna cuenta abierta en este local.") : /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null,
         /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mt-3 mb-2" }, /* @__PURE__ */ import_react4.default.createElement("b", null, cuentas.length, " cuenta(s) abierta(s)"), " \xB7 \u20AC", fmt(suma(cuentas)), " en total"),
-        paradas.length > 0 ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mb-3 p-2 rounded-lg", style: { background: C2.amberSoft, color: C2.ink } }, /* @__PURE__ */ import_react4.default.createElement("b", null, paradas.length, " son de d\xEDas operativos ya cerrados"), ", por \u20AC", fmt(suma(paradas)), ". Desde aqu\xED no se retoman y tampoco se cierran solas: esa resoluci\xF3n la hace el servidor. Las que no tienen pedido sin cobrar ni dinero pendiente las puede cerrar el Propietario o el Encargado con \u00abCerrar cuentas sin actividad\u00bb; las que tienen un pedido sin cobrar hay que resolverlas una a una.") : null,
+        paradas.length > 0 ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mb-3 p-2 rounded-lg", style: { background: C2.amberSoft, color: C2.ink } }, /* @__PURE__ */ import_react4.default.createElement("b", null, paradas.length, " son de d\xEDas operativos ya cerrados"), ", por \u20AC", fmt(suma(paradas)), ". Desde aqu\xED no se retoman y tampoco se cierran solas: esa resoluci\xF3n la hace el servidor.") : null,
         /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-1.5 max-h-72 overflow-y-auto" }, cuentas.map((cuenta) => /* @__PURE__ */ import_react4.default.createElement("div", { key: String(cuenta.cuenta_id), className: "flex items-start justify-between gap-2 py-1.5 border-b last:border-0", style: { borderColor: C2.divider } },
           /* @__PURE__ */ import_react4.default.createElement("div", { className: "pr-2" },
             /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]" }, dondeEstaCuentaA06(cuenta)),
@@ -130874,7 +130521,6 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
     const seleccion = lineas.find((item) => String(item.source_line_id || "") === String(lineaSeleccionadaA08 || "")) || null;
     const disponible = cantidadMovibleA08(seleccion);
     const fiscalizada = Number(seleccion?.cantidad_fiscalizada) || 0;
-    const recibidasA08 = typeof lineasRecibidasRepartoTpv === "function" ? lineasRecibidasRepartoTpv(estadoRepartoA08) : [];
 
     if (!repartoAbiertoA08) {
       return /* @__PURE__ */ import_react4.default.createElement(
@@ -130902,16 +130548,6 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
         )
       ),
       /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] mb-3", style: { color: C2.inkSoft } }, "Las cantidades disponibles, versiones de cuenta y parte fiscalizada se leen del servidor justo antes del reparto."),
-      recibidasA08.length > 0 ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "mb-3 p-2 rounded-lg", "data-deshacer-reparto": "1", style: { border: "1px solid " + C2.line } },
-        /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] font-semibold mb-1" }, "Productos recibidos de otra cuenta"),
-        recibidasA08.map((item) => {
-          const producto = productos.find((p22) => String(p22.id) === String(item.linea.producto_id));
-          return /* @__PURE__ */ import_react4.default.createElement("div", { key: item.linea.source_line_id, className: "flex items-center justify-between gap-2 text-[11.5px] py-1", style: { color: C2.ink } },
-            /* @__PURE__ */ import_react4.default.createElement("span", null, producto?.nombre || "Producto", " · ", fmt(item.devolvible), item.fiscalizada > 0 ? " (la parte ya fiscalizada se queda)" : "", item.destino ? " · viene de " + etiquetaCuentaDestinoA08(item.destino) : " · su cuenta de origen ya no admite recibirlo"),
-            puedeDeshacerRepartoA08 && item.destino ? /* @__PURE__ */ import_react4.default.createElement("span", { "data-deshacer-reparto-linea": String(item.linea.source_line_id) }, /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", ariaLabel: "Deshacer reparto de " + (producto?.nombre || "producto"), onClick: () => deshacerRepartoLineaA08(item), disabled: moviendoLineaA08 }, moviendoLineaA08 ? "Moviendo…" : "Deshacer reparto")) : null
-          );
-        })
-      ) : null,
       lineas.length === 0 ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mb-2", style: { color: C2.inkSoft } }, "No hay productos repartibles en esta cuenta.") : /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Producto / línea" },
         /* @__PURE__ */ import_react4.default.createElement("select", { value: lineaSeleccionadaA08, onChange: (e2) => seleccionarLineaRepartoA08(e2.target.value), className: "w-full rounded-lg px-3 py-2 text-[12px]", style: { border: "1px solid " + C2.line, background: C2.surface, color: C2.ink } },
           /* @__PURE__ */ import_react4.default.createElement("option", { value: "" }, "Selecciona…"),
@@ -131164,19 +130800,18 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
         || `venta-rapida-${Date.now()}`;
       const cuentaCerradaRapida = String(cobro.cuentaEstado || "").toUpperCase() === "CERRADA" || cobro.cuentaCierre?.ok === true;
       if (!cuentaCerradaRapida) {
-        const avisoRapida = avisoVentaRapidaSinCierreTpv(pagoRapida, cobro);
         setEstadoCobroF4(cobro);
         setMensajeCobroF4(cobro.mensaje || "Pago confirmado, pero la cuenta sigue abierta. No repitas el cobro: continúa en Sala para completar el cierre.");
         setResultadoVentaRapida({
           ok: false,
-          paid: !avisoRapida.pendiente,
+          paid: true,
           total: importe,
           medio: pagoRapida,
           cambio: pagoRapida === "EFECTIVO" ? Math.max(0, recibido - importe) : 0,
           cuentaCerrada: false,
           fiscal: cobro.fiscal || null
         });
-        setErrorVenta(avisoRapida.error);
+        setErrorVenta("El cobro está confirmado, pero la cuenta no se ha cerrado formalmente. Continúa en Sala; no vuelvas a cobrar.");
         setEfectivoRecibidoRapida("");
         return;
       }
@@ -131331,7 +130966,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
       }
     },
     c22
-  ))), flechaCategoriasCaja(1), presentacionCategorias.puedeConfigurar ? /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: abrirEditorCategorias }, "Categor\u00edas") : null), /* @__PURE__ */ import_react4.default.createElement("div", { className: "tpv-rejilla mb-3", ref: refRejillaTpv, style: filasRejillaCaja ? { "--tpv-filas": filasRejillaCaja } : !modoCajaTpv && columnasContenedorTpv ? { gridTemplateColumns: `repeat(${columnasContenedorTpv}, minmax(0, 1fr))` } : void 0 }, visiblesPagina.map((p22) => {
+  ))), flechaCategoriasCaja(1), presentacionCategorias.puedeConfigurar ? /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: abrirEditorCategorias }, "Categor\u00edas") : null), /* @__PURE__ */ import_react4.default.createElement("div", { className: "tpv-rejilla mb-3", ref: refRejillaTpv, style: filasRejillaCaja ? { "--tpv-filas": filasRejillaCaja } : void 0 }, visiblesPagina.map((p22) => {
     const precioConIva = precioNeto(p22) * (1 + ivaDe(p22) / 100);
     const cantidadEnCarrito = carrito.filter((l22) => l22.productoId === p22.id).reduce((acc, l22) => acc + (Number(l22.cantidad) || 0), 0);
     const sinStock = (Number(p22.stockPisoVenta) || 0) <= 0;
@@ -131346,7 +130981,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
       },
       /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] font-medium leading-tight mb-1" }, p22.nombre),
       /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[14px] font-bold mono", style: { color: C2.accent } }, "\u20AC", fmt(precioConIva)),
-      sinStock && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10px] mt-0.5", style: { color: p22._pm07Servidor && (Number(p22.stock) || 0) > 0 ? C2.amber : C2.red } }, p22._pm07Servidor && (Number(p22.stock) || 0) > 0 ? "sin piso · sale del almac\u00e9n" : "sin stock"),
+      sinStock && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10px] mt-0.5", style: { color: C2.red } }, "sin stock"),
       cantidadEnCarrito > 0 && /* @__PURE__ */ import_react4.default.createElement(
         "span",
         {
@@ -131371,7 +131006,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
       className: "mono text-center rounded-md py-1",
       style: { width: 54, border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink, fontSize: 13, minHeight: 44 }
     }
-  ), /* @__PURE__ */ import_react4.default.createElement("button", { onClick: () => cambiarCantidad(l22.claveCarrito || l22.productoId, 1), "aria-label": "Añadir una unidad", className: "rounded-md p-1 flex items-center justify-center", style: { border: `1px solid ${C2.line}`, minWidth: 44, minHeight: 44 } }, /* @__PURE__ */ import_react4.default.createElement(Plus, { size: 12 })), /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono font-semibold w-16 text-right" }, "\u20AC", fmt(l22.subtotal)), /* @__PURE__ */ import_react4.default.createElement("button", { onClick: () => quitar(l22.claveCarrito || l22.productoId), "aria-label": "Quitar producto", className: "flex items-center justify-center", style: { minWidth: 44, minHeight: 44 } }, /* @__PURE__ */ import_react4.default.createElement(X2, { size: 14, color: C2.inkSoft })))))), faltaStock.length > 0 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px] mb-2", style: { color: C2.red } }, "Vas a dejar en negativo: ", faltaStock.map((l22) => l22.producto.nombre).join(", "), "."), avisosStockServidorTpv.length > 0 && /* @__PURE__ */ import_react4.default.createElement("div", { role: "status", "data-aviso-stock-piso": "1", className: "text-[11px] mb-2" }, avisosStockServidorTpv.map((l22) => /* @__PURE__ */ import_react4.default.createElement("div", { key: l22.producto.id, style: { color: l22.reparto.sinStock > 0 ? C2.red : C2.amber } }, textoAvisoStockVentaTpv(l22.producto.nombre, l22.reparto)))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between pt-2", style: { borderTop: `1px solid ${C2.line}` } }, /* @__PURE__ */ import_react4.default.createElement("span", { className: "font-semibold" }, "Total"), /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono font-bold text-[19px]", "data-tpv-total": "1", style: { color: C2.accent } }, "\u20AC", fmt(total)))), errorVenta && /* @__PURE__ */ import_react4.default.createElement("div", { role: "alert", "data-error-venta": "1", className: "text-[12.5px] mb-3 p-2 rounded-lg", style: { background: C2.redSoft, color: C2.red } }, "\u26A0 ", errorVenta), capaCaja("modalidad", "Modalidad del pedido", lineasCarrito.length > 0 && renderSelectorModalidadA02()), lineasCarrito.length > 0 && /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: confirmarCobro, disabled: enviandoVenta || cargandoA04, claseExtra: cajaOrbita ? "tpv-caja-principal" : void 0 }, enviandoVenta ? "Guardando pedido\u2026" : `F9 · Guardar pedido \u20AC${fmt(total)}`), capaCaja("cuenta", "Cuenta", renderCuentasAparcadasA06(), bloqueSalaCaja ? null : renderSalaA07(), renderRepartoProductosA08(), renderUnirCuentasA08(), renderPedidoOperativoA05(), renderDescuentoCuentaA09()), capaCaja("cobro", "Cobro", renderCobroF4()), cajaOrbita && lineasCarrito.length > 0 ? import_react4.default.createElement("div", { className: "tpv-caja-total" }, import_react4.default.createElement("span", null, "Total"), import_react4.default.createElement("strong", { className: "mono" }, "\u20AC", fmt(total))) : null, cajaOrbita && lineasCarrito.length === 0 ? import_react4.default.createElement("button", { type: "button", className: cobroPrincipalCaja ? "tpv-caja-cobrar tpv-caja-principal" : "tpv-caja-cobrar", onClick: () => setCapaCajaOrbita("cobro") }, "Cobrar") : null)), renderEditorCategoriasTpv(), renderConfiguradorA04(), false && showCobro && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => setShowCobro(false), title: "Cobrar" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-center mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px]", style: { color: C2.inkSoft } }, "Total"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[28px] font-bold mono", style: { color: C2.accent } }, "\u20AC", fmt(total))), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Medio de pago" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: medioPago, onChange: (e2) => setMedioPago(e2.target.value), className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } }, /* @__PURE__ */ import_react4.default.createElement("option", null, "Efectivo"), /* @__PURE__ */ import_react4.default.createElement("option", null, "Tarjeta"), /* @__PURE__ */ import_react4.default.createElement("option", null, "Mixto"), /* @__PURE__ */ import_react4.default.createElement("option", null, "Transferencia"), /* @__PURE__ */ import_react4.default.createElement("option", null, "Otro"))), medioPago === "Efectivo" && /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Efectivo entregado por el cliente (\u20AC)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", step: "0.01", value: efectivoRecibido, onChange: (e2) => setEfectivoRecibido(e2.target.value), autoFocus: true })), cambio !== null && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] mb-3", style: { color: cambio < 0 ? C2.red : C2.accent } }, cambio < 0 ? `Faltan \u20AC${fmt(Math.abs(cambio))}` : `Cambio a devolver: \u20AC${fmt(cambio)}`)), medioPago === "Mixto" && /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Paga con tarjeta (\u20AC)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", step: "0.01", min: "0", max: total, value: importeTarjetaMixto, onChange: (e2) => setImporteTarjetaMixto(e2.target.value), autoFocus: true })), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-3", style: { color: C2.inkSoft } }, "Resto en efectivo: ", /* @__PURE__ */ import_react4.default.createElement("b", { className: "mono", style: { color: C2.ink } }, "\u20AC", fmt(restoEfectivoMixto))), restoEfectivoMixto > 0 && /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Efectivo entregado por el cliente (\u20AC)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", step: "0.01", value: efectivoRecibido, onChange: (e2) => setEfectivoRecibido(e2.target.value) })), cambio !== null && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] mb-3", style: { color: cambio < 0 ? C2.red : C2.accent } }, cambio < 0 ? `Faltan \u20AC${fmt(Math.abs(cambio))}` : `Cambio a devolver: \u20AC${fmt(cambio)}`))), errorVenta && /* @__PURE__ */ import_react4.default.createElement("div", { role: "alert", className: "text-[12.5px] mb-3 p-2 rounded-lg", style: { background: "#FCE8E6", color: C2.red } }, "\u26A0 ", errorVenta), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(
+  ), /* @__PURE__ */ import_react4.default.createElement("button", { onClick: () => cambiarCantidad(l22.claveCarrito || l22.productoId, 1), "aria-label": "Añadir una unidad", className: "rounded-md p-1 flex items-center justify-center", style: { border: `1px solid ${C2.line}`, minWidth: 44, minHeight: 44 } }, /* @__PURE__ */ import_react4.default.createElement(Plus, { size: 12 })), /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono font-semibold w-16 text-right" }, "\u20AC", fmt(l22.subtotal)), /* @__PURE__ */ import_react4.default.createElement("button", { onClick: () => quitar(l22.claveCarrito || l22.productoId), "aria-label": "Quitar producto", className: "flex items-center justify-center", style: { minWidth: 44, minHeight: 44 } }, /* @__PURE__ */ import_react4.default.createElement(X2, { size: 14, color: C2.inkSoft })))))), faltaStock.length > 0 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px] mb-2", style: { color: C2.red } }, "Vas a dejar en negativo: ", faltaStock.map((l22) => l22.producto.nombre).join(", "), "."), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between pt-2", style: { borderTop: `1px solid ${C2.line}` } }, /* @__PURE__ */ import_react4.default.createElement("span", { className: "font-semibold" }, "Total"), /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono font-bold text-[19px]", "data-tpv-total": "1", style: { color: C2.accent } }, "\u20AC", fmt(total)))), errorVenta && /* @__PURE__ */ import_react4.default.createElement("div", { role: "alert", "data-error-venta": "1", className: "text-[12.5px] mb-3 p-2 rounded-lg", style: { background: C2.redSoft, color: C2.red } }, "\u26A0 ", errorVenta), capaCaja("modalidad", "Modalidad del pedido", lineasCarrito.length > 0 && renderSelectorModalidadA02()), lineasCarrito.length > 0 && /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: confirmarCobro, disabled: enviandoVenta || cargandoA04, claseExtra: cajaOrbita ? "tpv-caja-principal" : void 0 }, enviandoVenta ? "Guardando pedido\u2026" : `F9 · Guardar pedido \u20AC${fmt(total)}`), capaCaja("cuenta", "Cuenta", renderCuentasAparcadasA06(), bloqueSalaCaja ? null : renderSalaA07(), renderRepartoProductosA08(), renderUnirCuentasA08(), renderPedidoOperativoA05(), renderDescuentoCuentaA09()), capaCaja("cobro", "Cobro", renderCobroF4()), cajaOrbita && lineasCarrito.length > 0 ? import_react4.default.createElement("div", { className: "tpv-caja-total" }, import_react4.default.createElement("span", null, "Total"), import_react4.default.createElement("strong", { className: "mono" }, "\u20AC", fmt(total))) : null, cajaOrbita && lineasCarrito.length === 0 ? import_react4.default.createElement("button", { type: "button", className: cobroPrincipalCaja ? "tpv-caja-cobrar tpv-caja-principal" : "tpv-caja-cobrar", onClick: () => setCapaCajaOrbita("cobro") }, "Cobrar") : null)), renderEditorCategoriasTpv(), renderConfiguradorA04(), false && showCobro && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => setShowCobro(false), title: "Cobrar" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-center mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px]", style: { color: C2.inkSoft } }, "Total"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[28px] font-bold mono", style: { color: C2.accent } }, "\u20AC", fmt(total))), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Medio de pago" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: medioPago, onChange: (e2) => setMedioPago(e2.target.value), className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } }, /* @__PURE__ */ import_react4.default.createElement("option", null, "Efectivo"), /* @__PURE__ */ import_react4.default.createElement("option", null, "Tarjeta"), /* @__PURE__ */ import_react4.default.createElement("option", null, "Mixto"), /* @__PURE__ */ import_react4.default.createElement("option", null, "Transferencia"), /* @__PURE__ */ import_react4.default.createElement("option", null, "Otro"))), medioPago === "Efectivo" && /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Efectivo entregado por el cliente (\u20AC)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", step: "0.01", value: efectivoRecibido, onChange: (e2) => setEfectivoRecibido(e2.target.value), autoFocus: true })), cambio !== null && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] mb-3", style: { color: cambio < 0 ? C2.red : C2.accent } }, cambio < 0 ? `Faltan \u20AC${fmt(Math.abs(cambio))}` : `Cambio a devolver: \u20AC${fmt(cambio)}`)), medioPago === "Mixto" && /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Paga con tarjeta (\u20AC)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", step: "0.01", min: "0", max: total, value: importeTarjetaMixto, onChange: (e2) => setImporteTarjetaMixto(e2.target.value), autoFocus: true })), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-3", style: { color: C2.inkSoft } }, "Resto en efectivo: ", /* @__PURE__ */ import_react4.default.createElement("b", { className: "mono", style: { color: C2.ink } }, "\u20AC", fmt(restoEfectivoMixto))), restoEfectivoMixto > 0 && /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Efectivo entregado por el cliente (\u20AC)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", step: "0.01", value: efectivoRecibido, onChange: (e2) => setEfectivoRecibido(e2.target.value) })), cambio !== null && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] mb-3", style: { color: cambio < 0 ? C2.red : C2.accent } }, cambio < 0 ? `Faltan \u20AC${fmt(Math.abs(cambio))}` : `Cambio a devolver: \u20AC${fmt(cambio)}`))), errorVenta && /* @__PURE__ */ import_react4.default.createElement("div", { role: "alert", className: "text-[12.5px] mb-3 p-2 rounded-lg", style: { background: "#FCE8E6", color: C2.red } }, "\u26A0 ", errorVenta), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(
     Btn,
     {
       onClick: confirmarCobro,
@@ -131483,19 +131118,7 @@ function CocinaA10({ productos = [], local = null, configEmpresa = null, listarE
   const [ensayoCierre, setEnsayoCierre] = (0, import_react4.useState)(null);
   const [motivoDiferencia, setMotivoDiferencia] = (0, import_react4.useState)("");
   const [motivoDecision, setMotivoDecision] = (0, import_react4.useState)("");
-  const [mostrarGestionCocina, setMostrarGestionCocina] = (0, import_react4.useState)(() => {
-    try {
-      return window.sessionStorage.getItem("la_suite_abrir_gestion_cocina_v1") === "1";
-    } catch (error) {
-      return false;
-    }
-  });
-  (0, import_react4.useEffect)(() => {
-    try {
-      window.sessionStorage.removeItem("la_suite_abrir_gestion_cocina_v1");
-    } catch (error) {
-    }
-  }, []);
+  const [mostrarGestionCocina, setMostrarGestionCocina] = (0, import_react4.useState)(false);
   const [mostrarTodasComandas, setMostrarTodasComandas] = (0, import_react4.useState)(false);
   const bloqueosDiferencia = Array.isArray(cierreInfo?.bloqueos) ? cierreInfo.bloqueos : [];
   const gestionCocinaVisible = mostrarGestionCocina || requiereApertura || estadoCierre !== "ABIERTA";
