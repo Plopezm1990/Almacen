@@ -243,3 +243,31 @@ Reglas que esta sesión (Claude, cierre de #226/#225) adopta, tal como se pidier
 - Decisiones pendientes: D2, D3, D5, D6 y D8
 - Siguiente acción: verificar H-52 en la vista previa con sesión; comentario de fusión cuando se fusione #226
 - Responsable de la siguiente acción: el usuario (iniciar sesión); Claude (medir)
+
+## Registro de avance — 2026-11-29 01:10
+
+- Responsable: Claude (cierre de #226 / #225)
+- Sesión/agente: Claude Code · Sonnet 5.5
+- PR: #226
+- Rama: `correccion/ola0-tpv-2026-11-26`
+- Commit: `665fa604` (sin cambios de código; solo este registro)
+- Objetivo: verificar H-52 en pantalla en la vista previa de #227 con la sesión de PM07 (iniciada por el usuario) y comprobar el CI del último commit de código
+- Estado anterior: H-52 corregido y probado por contrato; sin verificar en pantalla
+- Cambio realizado: ninguno en el código. Se reactivaron en QA tres filas (empresa `QA-EMP-A`, local `QA-A1`, membresía 22) y se desactivaron al terminar; la sesión del navegador se dejó abierta por indicación del usuario
+- Archivos modificados: este registro y `DESCRIPCION_PR225_PR226_PARA_PEGAR.md`
+- Migraciones creadas, renombradas o eliminadas: ninguna
+- Entorno afectado:
+  - [ ] Local
+  - [x] QA
+  - [ ] Producción
+- Migraciones aplicadas: ninguna
+- Pruebas ejecutadas y resultado:
+  1. CI de #226 en `665fa604`: 45 comprobaciones correctas, 0 fallos, 2 neutrales; despliegue de la vista previa de #227 correcto en el mismo commit.
+  2. Venta rápida de 1,00 € con tarjeta → «Continuar en Sala» → «Aprobar tarjeta simulada» → «Cerrar cuenta pagada»; cuenta comercial `Cerrada`, documento TPV-58 emitido.
+  3. Sin recargar: «Ventas del día» pasó de 123 ventas / 353,14 € a 124 / 354,14 € (ticket medio 2,87 → 2,86).
+  4. «Ver historial completo», sin recargar: la venta nueva `V-20261129-95EC6C` aparece la primera, con «Tarjeta» como medio y enlazada con su ticket (antes salía «—» o no salía).
+- Resultado: **H-52 verificado en pantalla**
+- Riesgos o incidencias: la venta de prueba deja otra venta de 1,00 € con tarjeta en QA y otra unidad de hueco de stock de «Agua 50 cl (QA)» (limpieza de QA en el acta §11). Se mantiene el aviso de cambiar la contraseña de PM07 que se pegó en el chat.
+- Decisiones pendientes: D2, D3, D5, D6 y D8
+- Siguiente acción: comentario de fusión cuando el usuario fusione #226 en `rediseno/f0-base-qa`
+- Responsable de la siguiente acción: el usuario (fusionar); Claude (comentario)
