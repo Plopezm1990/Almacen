@@ -323,3 +323,32 @@ Reglas que esta sesión (Claude, cierre de #226/#225) adopta, tal como se pidier
 - Decisiones pendientes: D2 (opción B, copia para el ensayo), D3, D5, D6 y D8
 - Siguiente acción: decidir si se hace el ensayo B; el CI final de #225
 - Responsable de la siguiente acción: el usuario (decisión); Claude (CI y ensayo)
+
+## Registro de avance — 2026-11-29 10:24
+
+- Responsable: Claude (cierre de #226 / #225)
+- Sesión/agente: Claude Code · Sonnet 5.5
+- PR: #226 (fusionada); limpieza de QA de la acta §11
+- Rama: `docs/cierre-226-registro` (solo documentación)
+- Commit: este registro
+- Objetivo: limpieza de QA recomendada en la acta de la auditoría (§11), autorizada por el usuario en el chat
+- Estado anterior: 82 cuentas abiertas en QA-A1; stock de «Agua 50 cl (QA)» en 54 (la acta decía 73); 3 notebooks de solo lectura; 4 cuentas de prueba (membresías 222 a 225) ya desactivadas
+- Cambio realizado:
+  1. Cuentas de prueba (punto 1): ya estaban desactivadas; no se tocó ninguna otra.
+  2. Cuentas abiertas (punto 2): «Cerrar cuentas sin actividad» desde la interfaz con la sesión del usuario. Resultado del servidor: **ninguna cuenta se podía cerrar con seguridad**; siguen 82 abiertas (267,53 €), todas con pedido sin cobrar, dinero pendiente o reparto. Resolverlas una a una es decisión de quien conoce cada caso.
+  3. Stock del agua (punto 3): **no se repuso**. La interfaz solo permite entradas por pedido de compra con proveedor (Compras está vacío) y la función de recepción exige un usuario con sesión; crear un proveedor y un pedido ficticios o escribir movimientos por SQL ensuciaría más la trazabilidad de QA que lo que arregla para un producto de prueba.
+  4. Notebooks (punto 4): **no borrados**; el conector exige una confirmación que este cliente no soporta. Los borra el usuario en el panel de Supabase (ids `d74a43f4-c389-45c1-b365-e6a0620d107e`, `932cd704-cf01-4ee8-9230-20dab2162975`, `1e60c649-ec59-471e-a491-afb3d4541ad3`).
+  5. Sesión y pendientes locales (puntos 5 y 6): no se tocan; el usuario pidió dejar la sesión abierta.
+- Archivos modificados: este registro
+- Migraciones creadas, renombradas o eliminadas: ninguna
+- Entorno afectado:
+  - [ ] Local
+  - [x] QA
+  - [ ] Producción
+- Migraciones aplicadas: ninguna
+- Pruebas ejecutadas y resultado: comprobación previa de cuentas abiertas (82; 79 anteriores al 26/11), de membresías y del stock; resultado del cierre leído en pantalla («No había ninguna cuenta que cerrar de forma segura. 82 siguen abiertas»)
+- Resultado: limpieza segura hecha; quedan 3 puntos que decide o hace el usuario (notebooks, cuentas con pedido sin cobrar, stock del agua)
+- Riesgos o incidencias: las filas `QA-EMP-A`, `QA-A1` y la membresía 22 se **dejaron activas** para no cerrar la sesión del usuario (al desactivarlas la aplicación la cierra sola). Hay que desactivarlas cuando el usuario lo indique
+- Decisiones pendientes: D2 (ensayo B), D3, D5, D6 y D8
+- Siguiente acción: el usuario borra los 3 notebooks; decidir qué hacer con las 82 cuentas abiertas; ensayo de migraciones
+- Responsable de la siguiente acción: el usuario; Claude (ensayo)
