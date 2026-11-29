@@ -352,3 +352,27 @@ Reglas que esta sesión (Claude, cierre de #226/#225) adopta, tal como se pidier
 - Decisiones pendientes: D2 (ensayo B), D3, D5, D6 y D8
 - Siguiente acción: el usuario borra los 3 notebooks; decidir qué hacer con las 82 cuentas abiertas; ensayo de migraciones
 - Responsable de la siguiente acción: el usuario; Claude (ensayo)
+
+## Registro de avance — 2026-11-29 11:15
+
+- Responsable: Claude (cierre de #226 / #225)
+- Sesión/agente: Claude Code · Sonnet 5.5
+- PR: #225 (preparación del lanzamiento)
+- Rama: `docs/cierre-226-registro` (solo documentación)
+- Commit: este registro
+- Objetivo: ensayo B de las migraciones sobre una copia con el esquema de producción, con la autorización expresa del usuario (volcado de solo esquema de producción con la CLI ya autenticada)
+- Estado anterior: lectura de solo lectura de producción hecha (12/12 sin deriva); ensayo en orden sin hacer
+- Cambio realizado: ninguno en producción ni en el código. Volcado de solo esquema (sin datos); la CLI creó un rol de acceso temporal en el arranque del volcado. Ensayo en Docker local
+- Archivos modificados: `docs/rediseno/lanzamiento-produccion/ENSAYO_MIGRACIONES_LOCAL_2026-11-29.md` (nuevo) y este registro
+- Migraciones creadas, renombradas o eliminadas: ninguna
+- Entorno afectado:
+  - [x] Local
+  - [ ] QA
+  - [x] Producción (solo lectura y volcado de esquema)
+- Migraciones aplicadas: ninguna en producción; en la copia local, las 20 nuevas más 5 de release
+- Pruebas ejecutadas y resultado: copia fiel (11 huellas md5 idénticas a producción); 19 de 20 migraciones aplican; la 1 falla por `abc_cobros_no_venta` ausente en producción; con las 4 b06 antes, la 1 pasa; informe 01 tras migrar 12/12 `YA_APLICADA`; privilegios sobrantes 0
+- Resultado: **hay un bloqueo de lanzamiento** (la migración 1) y un alcance mayor que las 20 (34 migraciones de release sin registro en producción)
+- Riesgos o incidencias: ver el archivo del ensayo. `release` no se puede reproducir desde cero; el ensayo dependió del volcado
+- Decisiones pendientes: qué hacer con la migración 1 (aplicar b06 a mano o sacarla del lanzamiento); clasificar las 34 migraciones sin registro; D3, D5, D6 y D8
+- Siguiente acción: decidir sobre la migración 1 y clasificar las 34
+- Responsable de la siguiente acción: el usuario (decisión); Claude (clasificación y nuevo ensayo)
