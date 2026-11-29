@@ -19,7 +19,7 @@ y, en el caso del informe 01, también contra funciones sin parchear en una base
 ## Orden de uso
 1. En la copia con el esquema de producción: `04` (qué está aplicado) → `01` (deriva) → `05` (volcado) → aplicar las migraciones en orden → `04` y `01` de nuevo (todo `APLICADA` / `YA_APLICADA`).
 2. En producción, solo lectura y con tu orden: `01`, `03`, `04` y el informe `02` para tomar D3, D5 y D6.
-3. Día del lanzamiento: `05` → **paso 0 (b06, ver abajo)** → `supabase db push --include-all` → `04` y `01` → `02b` → humo.
+3. Día del lanzamiento: `05` → **paso 0 (b06, ver abajo)** → **reparar el historial de 29 versiones y resolver la versión duplicada `20261029200000`** (ver `CLASIFICACION_34_MIGRACIONES_SIN_REGISTRO_2026-11-29.md`) → `supabase db push --include-all` (25 migraciones) → `04` y `01` → `02b` → humo.
 
 ## Paso 0 · prerrequisito b06 (decidido el 29/11/2026, ensayado en copia local)
 La migración 1 (`20261024070000_t6_propina_efectivo`) exige `public.abc_cobros_no_venta`, que **no existe en producción** aunque las migraciones b06 consten en su historial. Decisión del usuario: **aplicar b06 antes**.

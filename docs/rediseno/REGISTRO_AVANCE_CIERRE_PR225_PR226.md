@@ -424,3 +424,27 @@ Reglas que esta sesión (Claude, cierre de #226/#225) adopta, tal como se pidier
 - Decisiones pendientes: C (aplicar la delegación fiscal), E (política de lectura de empleados), renombrar el archivo duplicado en el repositorio, D3, D5, D6 y D8
 - Siguiente acción: decisiones C y E; cambio de repositorio para la versión duplicada
 - Responsable de la siguiente acción: el usuario (decisión); Claude (cambio de repositorio y nuevo ensayo si cambia el alcance)
+
+## Registro de avance — 2026-11-29 12:41
+
+- Responsable: Claude (cierre de #226 / #225)
+- Sesión/agente: Claude Code · Sonnet 5.5
+- PR: #225 (preparación del lanzamiento)
+- Rama: `docs/cierre-226-registro` (solo documentación)
+- Commit: este registro
+- Objetivo: registrar la decisión del usuario sobre la delegación fiscal multiempresa
+- Estado anterior: clase C pendiente de decisión (recomendada: aplicar)
+- Cambio realizado: ninguno en producción ni en el código. Decisión: **se aplica** la delegación fiscal (`20261027110000`, `20261027111500`, `20261027113000`, `20261027114500`); el lanzamiento aplica 25 migraciones
+- Archivos modificados: `CLASIFICACION_34_MIGRACIONES_SIN_REGISTRO_2026-11-29.md`, `lanzamiento-produccion/README.md` y este registro
+- Migraciones creadas, renombradas o eliminadas: ninguna
+- Entorno afectado:
+  - [ ] Local
+  - [ ] QA
+  - [ ] Producción
+- Migraciones aplicadas: ninguna
+- Pruebas ejecutadas y resultado: las ya registradas del ensayo del lanzamiento completo (25 sin errores)
+- Resultado: alcance del lanzamiento cerrado en 25 migraciones
+- Riesgos o incidencias: sigue pendiente renombrar en el repositorio el archivo con la versión duplicada `20261029200000` (cambia el contenido de #225 y obliga a repetir su puerta)
+- Decisiones pendientes: E (política de lectura de empleados, recomendado no aplicar ahora), cambio de repositorio de la versión duplicada, D3, D5, D6 y D8
+- Siguiente acción: decidir E y autorizar el cambio de repositorio de la versión duplicada
+- Responsable de la siguiente acción: el usuario
