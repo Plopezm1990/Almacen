@@ -544,3 +544,27 @@ Reglas que esta sesión (Claude, cierre de #226/#225) adopta, tal como se pidier
 - Decisiones pendientes: D3 (alta de la política de segundo factor, recomendado ya), E (política de lectura de empleados), D5, D6 y D8
 - Siguiente acción: el usuario comprueba que producción abre; decidir D3
 - Responsable de la siguiente acción: el usuario
+
+## Registro de avance — 2026-11-29 23:11
+
+- Responsable: Claude (cierre de #226 / #225)
+- Sesión/agente: Claude Code · Sonnet 5.5
+- PR: #225 (ya en `release`)
+- Rama: `docs/cierre-226-registro` (solo documentación)
+- Commit: este registro
+- Objetivo: seguir el error de producción tras la migración: sigue apareciendo «Verificación adicional requerida / No se pudo comprobar el segundo factor en el servidor»
+- Estado anterior: base de producción migrada (25 migraciones) y verificada
+- Cambio realizado: ninguno. Diagnóstico con la sesión del usuario iniciada en el panel del navegador (producción)
+- Archivos modificados: este registro
+- Migraciones creadas, renombradas o eliminadas: ninguna
+- Entorno afectado:
+  - [ ] Local
+  - [ ] QA
+  - [x] Producción (solo lectura)
+- Migraciones aplicadas: ninguna nueva
+- Pruebas ejecutadas y resultado: servidor sano: tras la migración 0 errores en 354 llamadas, `abc_apariencia_leer` devuelve 200 y `mfa_politica_leer` devuelve 200 con `exigida_para_mi: false` para el Propietario; la sesión es aal2 (TOTP) y el factor está verificado; ejecutando uno a uno los pasos de `comprobarMfa` en la consola todos pasan, y llamar a `window.__m03ComprobarMfa()` a mano **hace desaparecer el bloqueo**. Aun así, en cada carga completa el bloqueo reaparece y **no se envía ninguna petición a `mfa_politica_leer`**: tras leer el perfil (`perfiles?select=rol,activo`, 200) la comprobación termina sin pedir la política, así que la excepción ocurre en el navegador antes de enviar. El script servido por Netlify es idéntico al del repositorio (sha256 `6ee8d84a…`)
+- Resultado: **causa del lado servidor corregida; el bloqueo del cliente al cargar sigue sin resolver**
+- Riesgos o incidencias: Codex tiene una corrección sin commitear en `Almacen-mfa-prod-recovery` (`codex/fix-mfa-prod-recovery-20261129`): ve la puerta de React, añade «Reintentar verificación» y cierre de sesión local y registra `MFA_CHECK_FAILED`. Su nota parte de que la base no tenía `mfa_politica_leer`, que ya no es cierto. No se tocó su copia. Mientras no se publique, el usuario no puede abrir producción sin que alguien relance la comprobación
+- Decisiones pendientes: publicar el hotfix del cliente; D3 (alta de la política de segundo factor), E, D5, D6 y D8
+- Siguiente acción: que Codex termine y publique el hotfix con esta información, y comprobar con la sesión real
+- Responsable de la siguiente acción: el usuario y Codex; Claude (comprobación en producción)
