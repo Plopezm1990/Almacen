@@ -448,3 +448,27 @@ Reglas que esta sesión (Claude, cierre de #226/#225) adopta, tal como se pidier
 - Decisiones pendientes: E (política de lectura de empleados, recomendado no aplicar ahora), cambio de repositorio de la versión duplicada, D3, D5, D6 y D8
 - Siguiente acción: decidir E y autorizar el cambio de repositorio de la versión duplicada
 - Responsable de la siguiente acción: el usuario
+
+## Registro de avance — 2026-11-29 13:05
+
+- Responsable: Claude (cierre de #226 / #225)
+- Sesión/agente: Claude Code · Sonnet 5.5
+- PR: #225 (preparación del lanzamiento); cambio propuesto en rama aparte
+- Rama: `fix/migracion-version-duplicada-20261029` (código y pruebas) y `docs/cierre-226-registro` (documentación)
+- Commit: `eb988e59` (cambio de nombre) y este registro
+- Objetivo: resolver la versión duplicada `20261029200000` que atascaba la CLI y corregir el plan de reparación del historial
+- Estado anterior: dos archivos con la versión `20261029200000`; plan de reparación calculado por nombre (29 versiones)
+- Cambio realizado: `abc_p3c_contexto_productos_production_fix` pasa a `20261029204415` (la versión que registró producción), sin cambios de contenido; dos referencias de pruebas actualizadas. Plan corregido: la CLI compara por versión, así que hay que reparar **77 versiones** (102 sin registro por versión, de las que 25 se aplican)
+- Archivos modificados: `supabase/migrations/20261029204415_abc_p3c_contexto_productos_production_fix.sql` (renombrado), `tests/cfg/f7-preflight-static-contract.mjs`, `tests/p3/p3c-client-contract.mjs`, `CLASIFICACION_34_MIGRACIONES_SIN_REGISTRO_2026-11-29.md`, `lanzamiento-produccion/README.md` y este registro
+- Migraciones creadas, renombradas o eliminadas: 1 renombrada (sin cambio de contenido)
+- Entorno afectado:
+  - [x] Local
+  - [ ] QA
+  - [x] Producción (solo lectura)
+- Migraciones aplicadas: ninguna
+- Pruebas ejecutadas y resultado: `f7-preflight-static-contract` y `p3c-client-contract` pasan; sin versiones repetidas; batería sin base de datos 354/354 (`NODE_ACTIVE_FAIL=0`, `INFRA_FAIL=0`, `ARBOL_LIMPIO_TRAS_EJECUCION=1`); `git diff --check` limpio
+- Resultado: versión duplicada resuelta en la rama; falta fusionarla
+- Riesgos o incidencias: al fusionarse cambia la cabeza de #225 y obliga a repetir su puerta; la lista de 77 versiones se calculó hoy y hay que recalcularla el día del lanzamiento. El token no puede abrir PR: lo abre el usuario con el enlace de comparación
+- Decisiones pendientes: E (política de lectura de empleados, recomendado no aplicar), D3, D5, D6 y D8
+- Siguiente acción: el usuario abre y fusiona el PR del cambio de nombre en `rediseno/f0-base-qa`; después, puerta completa de #225 sobre el commit resultante
+- Responsable de la siguiente acción: el usuario (PR y fusión); Claude (puerta de #225)
