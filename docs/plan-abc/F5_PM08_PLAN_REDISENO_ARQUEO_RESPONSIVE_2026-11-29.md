@@ -3,7 +3,7 @@
 **Proyecto:** L&A Suite  
 **Ámbito:** QA exclusivamente  
 **PR relacionado:** [#228](https://github.com/Plopezm1990/Almacen/pull/228)  
-**Estado:** Fases A y B terminadas completamente; Fase C pendiente
+**Estado:** Fases A y B terminadas completamente; Fase C en verificación responsive
 **Base:** `rediseno/f0-base-qa`  
 **Última actualización:** 2026-11-29
 
@@ -247,6 +247,20 @@ Resoluciones: `390 × 844` y `320 × 568`.
 
 **Criterios responsive:** controles táctiles de al menos `48 × 48 px`, zoom al 200 %,
 foco visible, navegación por teclado y ninguna acción importante oculta.
+
+**Implementación actual de la Fase C:** en curso avanzado en QA. Se añadieron
+breakpoints acotados al arqueo: una composición de dos columnas para tablet
+horizontal y ordenador, una columna para tablet vertical y móvil, dos tarjetas
+de denominación desde 361 px y una tarjeta por fila en móviles estrechos. El
+total y `Guardar arqueo` forman ahora una barra de acción sticky; el selector
+`Billetes/Monedas` conserva cantidades, tiene roles accesibles y responde a
+flechas izquierda/derecha; el foco visible, los mensajes de error/éxito y los
+controles táctiles de 48 px quedan cubiertos por contrato/runtime.
+
+**Pendiente para cerrar la fase:** el navegador local no está disponible en esta
+sesión, por lo que aún falta la comprobación geométrica en el preview con CSS
+compilado en `1440×900`, `1280×800`, `1024×768`, `834×1194`, `390×844` y
+`320×568`. Hasta ejecutar esas medidas no se marca C como terminada.
 
 ### Fase D — Conteo de denominaciones [V]
 
@@ -544,7 +558,7 @@ correctamente por sesión en el servidor.
 |---|---|---|
 | A — Maqueta | Terminada completamente | Maquetas y estados aprobados |
 | B — Responsabilidades | Terminada completamente | Estados y navegación definidos y probados |
-| C — Responsive | Pendiente | Resoluciones y accesibilidad comprobadas |
+| C — Responsive | En verificación | Resoluciones, geometría y accesibilidad comprobadas |
 | D — Denominaciones | Pendiente | Conteo, edición, guardado y recuperación correctos |
 | E — Pagos | Pendiente | Resumen honesto y pagos mixtos sin duplicidad |
 | F — Diferencias/C04 | Pendiente | Flujo integrado sin confundir guardar y cerrar |
