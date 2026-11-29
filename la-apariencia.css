@@ -4402,7 +4402,7 @@ html[data-la-diseno="orbita"] #root main[data-la-orbita-module="inicio"] [data-l
   }
 }
 
-@media (min-width: 1280px) {
+@media (min-width: 900px) and (orientation: landscape) {
   html[data-la-diseno="orbita"] #root main[data-la-orbita-module="caja"] [data-arqueo-responsive="1"] {
     display: grid;
     grid-template-columns: minmax(0, 1.15fr) minmax(320px, .85fr);

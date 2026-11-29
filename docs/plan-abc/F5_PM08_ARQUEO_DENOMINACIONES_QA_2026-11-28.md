@@ -3,7 +3,7 @@
 **Fecha:** 2026-11-29
 **Ámbito:** QA únicamente  
 **Worktree:** `Almacen-qa-cargos-permisos`  
-**Estado:** fase de conteo, contexto y separación del flujo implementada; verificación estructural del servidor completada en QA; la Fase B del rediseño responsive queda cerrada con pruebas automatizadas; siguen pendientes la prueba interactiva con sesión autenticada y las ampliaciones de servidor indicadas en los límites
+**Estado:** fase de conteo, contexto y separación del flujo implementada; verificación estructural del servidor completada en QA; las Fases B y la implementación cliente inicial de C están cubiertas por pruebas automatizadas; sigue pendiente la comprobación geométrica interactiva de C, la prueba autenticada y las ampliaciones de servidor indicadas en los límites
 
 ## Objetivo de esta fase
 
@@ -105,6 +105,7 @@ La investigación de Astra 6.0 se ha aplicado mediante recursos locales, sin dep
 La corrección y los recursos ya cuentan con estas comprobaciones:
 
 - Runtime de interacción añadido al test existente `tests/cfg/c03-arqueo-ui-runtime.mjs`: **17/17 comprobaciones superadas**.
+- Runtime actualizado de arqueo responsive y pestañas: **21/21 comprobaciones superadas**.
 - Runtime H38b/H24 de regresión: **67/67 comprobaciones superadas**.
 - Contrato frontend PM08: **71 checks superados**.
 - Contrato H-24 del esperado del arqueo desde el servidor: **OK**.
@@ -130,6 +131,16 @@ Astra 6.0:
 - el arqueo visible se limita a la sesión actual cuando el servidor proporciona
   `sessionId`, evitando presentar como actual un arqueo histórico de otra sesión;
 - los rechazos del guardado dejan un mensaje visible para permitir el reintento.
+
+La implementación inicial de C añade además:
+
+- rejillas específicas de contexto, medios y denominaciones para ordenador,
+  tablet horizontal, tablet vertical y móvil;
+- pestañas accesibles separadas para billetes y monedas, con conservación del
+  conteo y navegación por flechas;
+- barra sticky que mantiene juntos el total y la acción principal de guardado;
+- controles de denominación de 48 px y reglas CSS acotadas al arqueo para no
+  heredar la regla general de Caja que forzaba una sola columna.
 
 La comprobación de `cfg6d-ui-contract.mjs` mantiene una aserción histórica fuera
 de esta fase: espera que `contextoCierreA10` seleccione solo
