@@ -520,3 +520,27 @@ Reglas que esta sesión (Claude, cierre de #226/#225) adopta, tal como se pidier
 - Decisiones pendientes: E (política de lectura de empleados, recomendado no aplicar), D3, D5, D6 y D8; pasar #225 a listo y fusionarla es decisión del usuario
 - Siguiente acción: decisiones pendientes y planificar la ventana de lanzamiento (repetir el ensayo con la lista de 77 versiones recalculada ese día)
 - Responsable de la siguiente acción: el usuario
+
+## Registro de avance — 2026-11-29 23:00
+
+- Responsable: Claude (cierre de #226 / #225)
+- Sesión/agente: Claude Code · Sonnet 5.5
+- PR: #225 (fusionado por el usuario a las 13:53 en `release`, junto con #227 dos segundos después)
+- Rama: `release` (sin cambios de código); documentación en `docs/cierre-226-registro`
+- Commit: `3509d901` (cabeza de `release` migrada); este registro
+- Objetivo: arreglar el error de producción al abrir, a petición expresa del usuario («arréglalo», «permiso y tú»)
+- Estado anterior: el cliente de #225 estaba publicado por Netlify desde las 13:53 pero la base de datos de producción no tenía las migraciones: 404 en `abc_apariencia_leer` y `mfa_politica_leer` y `relation private.mfa_politica does not exist` en los registros
+- Cambio realizado: **escrituras en producción (`flqercbgpgmmfaakrwkc`) con autorización del usuario**: (1) paso 0: las 4 migraciones b06 aplicadas con el conector, cada una en su transacción y con su comprobación previa; (2) `supabase db push --include-all` desde una carpeta temporal que solo contenía las 25 migraciones pendientes más marcadores vacíos para las 57 versiones que producción ya tenía (sin tocar el historial de producción). Antes, copia de seguridad del esquema (1,7 MB) y simulación que listaba exactamente 25
+- Archivos modificados: este registro
+- Migraciones creadas, renombradas o eliminadas: ninguna
+- Entorno afectado:
+  - [ ] Local
+  - [ ] QA
+  - [x] Producción
+- Migraciones aplicadas: 4 b06 (registradas ya en el historial) y 25 con `db push` (`20261024070000` a `20261128160000`, incluida la delegación fiscal y la recepción de stock)
+- Pruebas ejecutadas y resultado: `supabase migration list`: 0 pendientes y las 25 registradas (historial 208); informe 01: 12/12 `YA_APLICADA`; privilegios sobrantes 0; existen las 12 funciones que llama el cliente (`abc_apariencia_leer`, `mfa_politica_leer`, `registrar_entrada_stock`, `abc_registrar_propina_efectivo` y demás) y `private.mfa_politica`; sin 404 nuevos en la API tras la migración (el último, a las 22:52)
+- Resultado: **causa corregida en el servidor; falta que el usuario confirme que abre**
+- Riesgos o incidencias: **efecto secundario pendiente de decisión**: con la política de segundo factor vacía (`private.mfa_politica` sin filas), el segundo factor ya no se exige a nadie; antes se exigía a Propietario, Encargado y Cajero/a. Producción tiene una sola empresa activa (CHOCOLATERIA SAN GINES), su Propietario tiene factor verificado y hay 1 Encargado o Cajero/a. El alta de la política es el script `02b` (escribe; pendiente de autorización, D3). La copia de seguridad del esquema y el paso 0 están en `output/LA-Suite-Traspaso-QA/respaldos_produccion/`. Codex tiene otra copia de trabajo sobre el mismo problema (`codex/fix-mfa-prod-recovery-20261129`); no se tocó
+- Decisiones pendientes: D3 (alta de la política de segundo factor, recomendado ya), E (política de lectura de empleados), D5, D6 y D8
+- Siguiente acción: el usuario comprueba que producción abre; decidir D3
+- Responsable de la siguiente acción: el usuario
