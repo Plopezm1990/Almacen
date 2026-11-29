@@ -109351,7 +109351,7 @@ function crearLogicaCaja({ arqueos, setArqueos, movimientosCaja, setMovimientosC
     if (diaError) throw diaError;
     const operatingDay = /^\d{4}-\d{2}-\d{2}$/.test(String(dia?.operating_day || "")) ? String(dia.operating_day) : null;
     if (!operatingDay) throw new Error("operating_day_servidor_ausente");
-    return { terminalId, sessionId, cajaId: sesion.caja_id, currencyCode: "EUR", operatingDay };
+    return { empresaId, localId: localActivoId, terminalId, sessionId, cajaId: sesion.caja_id, currencyCode: "EUR", operatingDay };
   }
   async function addArqueo(data) {
     if (!empresaId || !localActivoId) return { ok: false, error: "Selecciona un local concreto antes de guardar el arqueo." };
@@ -126000,6 +126000,7 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
   const [estadoCierre, setEstadoCierre] = (0, import_react4.useState)(null);
   const [accionCierre, setAccionCierre] = (0, import_react4.useState)(false);
   const [ultimoResguardo, setUltimoResguardo] = (0, import_react4.useState)(null);
+  const [conteoConfirmado, setConteoConfirmado] = (0, import_react4.useState)(null);
   // H-24: con la cuenta sincronizada el esperado es el del servidor; sin él no se enseña ninguna cifra estimada.
   const esperadoDelServidor = typeof consultarEsperadoServidor === "function";
   const [esperadoServidor, setEsperadoServidor] = (0, import_react4.useState)({ estado: esperadoDelServidor ? "cargando" : "local" });
@@ -126093,7 +126094,8 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
   const contadoManualNumero = contado === "" ? NaN : Number(contado);
   const contadoNumero = estaEnModoDenominaciones ? totalDenominaciones : Number.isFinite(contadoManualNumero) ? redondearDineroPM08(contadoManualNumero) : NaN;
   const diferencia = Number.isFinite(contadoNumero) && efectivoEsperado !== null ? redondearDineroPM08(contadoNumero - efectivoEsperado) : null;
-  const yaArqueado = arqueos.find((a22) => a22.fecha === fecha && a22.estado !== "ANULADO");
+  const yaArqueado = arqueos.find((a22) => a22.fecha === fecha && a22.estado !== "ANULADO" && (!sessionIdServidor || String(a22.sessionId || "") === String(sessionIdServidor)));
+  const contadoParaCierre = yaArqueado && Number.isFinite(Number(yaArqueado.efectivoContado)) ? Number(yaArqueado.efectivoContado) : Number.isFinite(Number(conteoConfirmado)) ? Number(conteoConfirmado) : contadoNumero;
   async function ejecutarAccionCierre(nombre, accion) {
     if (accionCierre || typeof accion !== "function") return;
     setError("");
@@ -126143,6 +126145,7 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
     setExito("");
     setMostrarAnulacion(false);
     setMotivoAnulacion("");
+    setConteoConfirmado(null);
     const pendiente = typeof leerBorradorArqueo === "function" ? leerBorradorArqueo(fecha) : null;
     if (!pendiente) {
       setBorradorRecuperado(false);
@@ -126215,11 +126218,14 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
       }
       setExito(`Arqueo confirmado${r2.replayed ? " sin duplicar" : ""}: esperado \u20AC${fmt(r2.arqueo.efectivoEsperado)}, contado \u20AC${fmt(r2.arqueo.efectivoContado)}.`);
       setUltimoResguardo({ arqueo: r2.arqueo, contexto: esperadoServidor.estado === "ok" ? esperadoServidor : {}, localNombre, denominaciones: estaEnModoDenominaciones ? denominacionesLimpias : {}, medios: porMedio, cierre: estadoCierre });
+      setConteoConfirmado(Number(r2.arqueo?.efectivoContado));
       setContado("");
       setDenominaciones({});
       setModoConteo("manual");
       setNotas("");
       setBorradorRecuperado(false);
+    } catch (e2) {
+      setError(String(e2?.message || "No se ha podido guardar el arqueo."));
     } finally {
       setEnviando(false);
     }
@@ -126280,7 +126286,7 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
       h3("div", { className: "text-[11.5px] mb-2", style: { color: C2.inkSoft } }, "Guardar arqueo registra el conteo. El cierre provisional bloquea la sesión para revisión y el definitivo la deja cerrada; son acciones distintas."),
       h3("div", { className: "text-[11.5px] mb-2", "data-arqueo-cierre-estado": estadoCierre?.sessionEstado || "cargando" }, estadoCierre?.sessionEstado === "ABIERTA" ? "Sesión abierta: inicia el cierre cuando hayas terminado de operar." : estadoCierre?.sessionEstado === "EN_CIERRE" ? "Cierre iniciado: confirma el provisional con el importe contado." : estadoCierre?.sessionEstado === "CIERRE_PROVISIONAL" ? "Cierre provisional: revisa diferencias y finaliza cuando esté autorizado." : estadoCierre?.sessionEstado === "CERRADA_FINAL" ? "Sesión cerrada definitivamente. El arqueo queda bloqueado." : estadoCierre?.estado === "ERROR" ? `Estado no disponible: ${estadoCierre.error}` : "Consultando el estado de la sesión…"),
       estadoCierre?.sessionEstado === "ABIERTA" && h3(Btn, { small: true, disabled: accionCierre, onClick: () => ejecutarAccionCierre("inicio del cierre", iniciarCierreSesionCajaA10) }, accionCierre ? "Procesando…" : "Iniciar cierre provisional"),
-      estadoCierre?.sessionEstado === "EN_CIERRE" && h3(Btn, { small: true, disabled: accionCierre || !Number.isFinite(contadoNumero), onClick: () => ejecutarAccionCierre("cierre provisional", () => confirmarCierreProvisionalA10({ efectivoContado: contadoNumero })) }, accionCierre ? "Procesando…" : "Confirmar cierre provisional"),
+      estadoCierre?.sessionEstado === "EN_CIERRE" && h3(Btn, { small: true, disabled: accionCierre || !Number.isFinite(contadoParaCierre), onClick: () => ejecutarAccionCierre("cierre provisional", () => confirmarCierreProvisionalA10({ efectivoContado: contadoParaCierre })) }, accionCierre ? "Procesando…" : "Confirmar cierre provisional"),
       estadoCierre?.sessionEstado === "CIERRE_PROVISIONAL" && h3("div", { className: "flex flex-wrap gap-2" }, h3(Btn, { small: true, disabled: accionCierre, onClick: () => ejecutarAccionCierre("cierre definitivo", finalizarCierreSesionCajaA10) }, accionCierre ? "Procesando…" : "Finalizar cierre definitivo"), typeof reabrirCierreProvisionalA10 === "function" && h3(Btn, { small: true, variant: "ghost", disabled: accionCierre, onClick: () => ejecutarAccionCierre("reapertura", () => reabrirCierreProvisionalA10({ motivo: "Revisión solicitada desde Arqueo de caja" })) }, "Reabrir para revisar"))
     ) : null,
     h3(Card, { className: "mb-4", style: { background: C2.accentSoft, border: "none" }, "data-arqueo-contexto": "1" },
@@ -126326,7 +126332,8 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
       yaArqueado ? h3(
         "div",
         { className: "p-2 rounded-lg text-[12.5px]", style: { background: C2.bg } },
-        `D\xEDa cerrado: contado \u20AC${fmt(yaArqueado.efectivoContado)} (${estadoDiferencia(Number(yaArqueado.diferencia) || 0)}).`,
+        `Arqueo registrado: contado \u20AC${fmt(yaArqueado.efectivoContado)} (${estadoDiferencia(Number(yaArqueado.diferencia) || 0)}).`,
+        h3("div", { className: "text-[11px] mt-1", style: { color: C2.inkSoft } }, estadoCierre?.sessionEstado === "CERRADA_FINAL" ? "La sesión está cerrada definitivamente." : estadoCierre?.sessionEstado === "CIERRE_PROVISIONAL" ? "La sesión está en cierre provisional." : "La sesión continúa abierta; el arqueo registrado no la cierra."),
         !mostrarAnulacion && h3("div", { className: "mt-2" }, h3(Btn, { small: true, variant: "danger", disabled: anulando, onClick: () => {
           setMostrarAnulacion(true);
           setError("");
