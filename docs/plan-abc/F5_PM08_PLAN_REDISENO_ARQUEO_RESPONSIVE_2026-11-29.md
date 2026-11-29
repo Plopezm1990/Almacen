@@ -1,0 +1,540 @@
+# Plan técnico de rediseño del arqueo de caja
+
+**Proyecto:** L&A Suite  
+**Ámbito:** QA exclusivamente  
+**PR relacionado:** [#228](https://github.com/Plopezm1990/Almacen/pull/228)  
+**Estado:** planificación previa a implementación  
+**Base:** `rediseno/f0-base-qa`  
+**Última actualización:** 2026-11-29
+
+## 1. Objetivo
+
+Rediseñar la experiencia de arqueo para que sea clara, rápida y segura en ordenador,
+tablet y móvil, manteniendo separadas estas responsabilidades:
+
+1. Consultar el estado de la caja.
+2. Contar billetes y monedas.
+3. Revisar diferencias e incidencias.
+4. Guardar el arqueo.
+5. Preparar y ejecutar el cierre de caja.
+
+La propuesta conserva lo útil de las pantallas de referencia —cabecera con caja,
+turno y fecha, resumen de cobros por medio de pago, acceso al efectivo, imágenes de
+billetes y monedas y teclado numérico—, pero evita concentrar el conteo físico, la
+conciliación y el cierre definitivo en una pantalla larga y confusa.
+
+Este documento fue preparado a partir del análisis técnico de Astra 6.0 y redactado
+como plan de trabajo por Luna 5.6. No implica todavía cambios de código, migraciones,
+despliegues ni modificaciones de datos.
+
+## 2. Dos entregas separadas
+
+### [V] Primera entrega: rediseño visual y flujo existente
+
+Es la entrega que se puede implementar y revisar primero sin ampliar todavía el
+modelo financiero del servidor:
+
+- Nuevo resumen de caja.
+- Pantalla independiente para contar efectivo.
+- Revisión de cierre.
+- Diseño responsive para ordenador, tablet y móvil.
+- Estados visuales claros.
+- Conteo táctil por denominaciones.
+- Edición de cantidades y deshacer.
+- Diferencias visibles.
+- Separación entre observaciones, incidencias y movimientos.
+- Integración con el flujo C04 existente.
+- Corrección de estados y de la clasificación de denominaciones.
+- Pruebas automatizadas y smoke test controlado en QA.
+
+### [S] Segunda entrega: ampliación del servidor
+
+No es necesaria para aprobar la primera organización visual, pero sí para cerrar el
+objetivo empresarial completo:
+
+- Persistencia autoritativa del desglose de denominaciones dentro del cierre C04.
+- Conciliación completa por sesión.
+- Vinculación de tarjetas, transferencias, pagos mixtos, reembolsos y propinas.
+- Historial de conteos.
+- Varias sesiones del mismo local y día sin colisiones.
+- Soporte para grandes volúmenes de operaciones.
+- Resguardo definitivo generado desde datos persistidos.
+- Auditoría completa de correcciones y reaperturas.
+
+No se mezclará la primera entrega visual con migraciones financieras nuevas salvo que
+una dependencia imprescindible lo exija y se documente antes.
+
+## 3. Organización funcional aprobada como propuesta
+
+El flujo recomendado es:
+
+```text
+Resumen de caja
+      ↓
+Contar efectivo
+      ↓
+Guardar arqueo
+      ↓
+Revisar cierre
+      ↓
+Cierre provisional
+      ↓
+Cierre definitivo
+```
+
+Guardar un arqueo no cierra la sesión.
+
+### 3.1. Resumen de caja
+
+Debe mostrar en primer nivel:
+
+- Local, caja, terminal, turno/sesión y día operativo.
+- Estado de la sesión.
+- Efectivo esperado.
+- Efectivo contado.
+- Diferencia expresada como faltante, sobrante o sin diferencia.
+- Cobros por medios de pago.
+- Entradas y retiradas.
+- Incidencias pendientes.
+- Observaciones.
+- Estado del arqueo.
+- Acción `Contar efectivo`.
+- Acción `Revisar cierre`.
+
+Los identificadores técnicos completos quedarán dentro de un apartado secundario de
+detalles.
+
+### 3.2. Pantalla de contar efectivo
+
+Debe mostrar:
+
+- Billetes y monedas con imágenes locales.
+- Valor textual de cada denominación.
+- Cantidad de unidades.
+- Subtotal de cada denominación.
+- Total de billetes.
+- Total de monedas.
+- Total efectivo contado.
+- Controles `−` y `+`.
+- Edición directa de cantidad.
+- Teclado numérico durante la edición.
+- `Deshacer última acción`.
+- `Revisar y guardar`.
+
+Tocar una imagen añade una unidad. Editar una cantidad reemplaza la cantidad actual;
+no suma silenciosamente el número escrito a la cantidad anterior.
+
+### 3.3. Revisión de cierre
+
+Debe mostrar:
+
+- Arqueo guardado.
+- Efectivo esperado, contado y diferencia.
+- Incidencias y medios pendientes.
+- Fondo que queda en caja.
+- Dinero que se entrega.
+- Observaciones.
+- Cierre provisional.
+- Cierre definitivo, solo si el permiso y el servidor lo permiten.
+
+## 4. Fases de ejecución
+
+Las fases se completarán una por una. No se considerará una fase terminada hasta
+cumplir sus criterios de aceptación y ejecutar sus pruebas correspondientes.
+
+### Fase A — Maqueta y aprobación visual [V]
+
+**Objetivo:** definir la organización antes de editar la implementación.
+
+**Entregables:**
+
+- Resumen de caja en ordenador.
+- Conteo de efectivo en ordenador.
+- Resumen de caja en tablet.
+- Conteo de efectivo en tablet.
+- Resumen de caja en móvil.
+- Conteo de efectivo en móvil.
+- Estados de conteo pendiente, guardado, diferencia y cierre.
+- Especificación de textos, acciones y jerarquía visual.
+
+**Criterios de aceptación:**
+
+- Se entiende en qué caja y sesión está el usuario.
+- Se diferencia arqueo guardado de cierre definitivo.
+- El conteo tiene una pantalla propia.
+- Hay una acción principal clara en cada estado.
+- Guardar y cerrar no aparecen como la misma acción.
+- El local no se duplica en un selector inferior.
+
+La maqueta de referencia ya preparada muestra las tres versiones responsive. Los
+importes de esa imagen son datos ilustrativos, no datos reales de QA.
+
+### Fase B — Separación de responsabilidades y estados [V]
+
+Se separarán cuatro dimensiones:
+
+| Dimensión | Estados visuales |
+|---|---|
+| Conteo | Sin iniciar, editando, listo para revisar |
+| Persistencia | Sin guardar, guardando, guardado, error, reintento |
+| Arqueo | Sin registro, registrado, diferencia pendiente, anulado |
+| Sesión | Abierta, en cierre, provisional, definitiva, consulta |
+
+Correcciones obligatorias:
+
+- Un formulario vacío no equivale automáticamente a cero.
+- El cero debe confirmarse expresamente.
+- Un arqueo guardado no significa que el día esté cerrado.
+- `Día cerrado` no debe aparecer solo porque exista un arqueo.
+- Un dato no disponible no debe mostrarse como `0,00 €`.
+- Los datos informativos deben identificarse como informativos.
+- Tras guardar correctamente, el resumen debe mostrar el resultado guardado.
+- Si falla la conexión, el conteo debe conservarse para reintentar.
+
+### Fase C — Diseño responsive [V]
+
+#### Ordenador
+
+Resoluciones de referencia: `1440 × 900` y `1280 × 800`.
+
+A partir de unos 1.200 píxeles útiles se usarán dos columnas:
+
+```text
+┌──────────────────────────────┬──────────────────────────────┐
+│ Resumen y conteo             │ Cobros y conciliación        │
+│                              │ Incidencias y movimientos   │
+└──────────────────────────────┴──────────────────────────────┘
+```
+
+#### Tablet
+
+Resoluciones: `834 × 1194` en vertical y `1024 × 768` en horizontal.
+
+- Dos columnas en horizontal.
+- Resumen primero y conteo después en vertical.
+- Controles táctiles grandes.
+- Editor numérico visible o como panel temporal, sin reducir botones hasta hacerlos incómodos.
+
+#### Móvil
+
+Resoluciones: `390 × 844` y `320 × 568`.
+
+- Una sola columna.
+- Pestañas `Billetes` y `Monedas`.
+- Dos tarjetas por fila cuando haya espacio.
+- Una tarjeta por fila en pantallas estrechas.
+- Total contado siempre visible.
+- Barra de acción inferior fija.
+- Sin desplazamiento horizontal.
+- El teclado virtual no debe tapar la acción principal.
+
+**Criterios responsive:** controles táctiles de al menos `48 × 48 px`, zoom al 200 %,
+foco visible, navegación por teclado y ninguna acción importante oculta.
+
+### Fase D — Conteo de denominaciones [V]
+
+Se mantienen las 15 denominaciones actuales.
+
+**Billetes:** 500, 200, 100, 50, 20, 10 y 5 €.  
+**Monedas:** 2, 1, 0,50, 0,20, 0,10, 0,05, 0,02 y 0,01 €.
+
+Reglas:
+
+- Cálculo en céntimos.
+- Cantidades enteras y no negativas.
+- Tocar imagen: suma una unidad.
+- `−`: resta una unidad.
+- Edición: reemplaza la cantidad al confirmar.
+- `Deshacer`: revierte la última acción.
+- `Vaciar todo`: requiere confirmación.
+- Total de billetes y monedas visible por separado.
+- Total general actualizado inmediatamente.
+- Modo manual conservado como alternativa.
+- Borrador asociado a local, caja, sesión, moneda y día operativo.
+- Un borrador de otra sesión nunca se aplica automáticamente.
+
+Ejemplo de validación:
+
+```text
+2 × 50,00 € = 100,00 €
+3 × 20,00 € =  60,00 €
+4 ×  0,50 € =   2,00 €
+Total contado = 162,00 €
+```
+
+El resultado debe coincidir en la interfaz, petición, registro recuperado y
+resguardo.
+
+También se corregirá la clasificación para que 1 € y 2 € sean monedas en pantalla,
+cálculo, resguardo y cualquier exportación.
+
+### Fase E — Pagos y conciliación visual [V]
+
+El resumen separará:
+
+- Efectivo.
+- Tarjeta.
+- Transferencia.
+- Pago online.
+- Vales u otros medios.
+
+Cada medio mostrará, cuando exista información suficiente:
+
+- Registrado.
+- Comprobado.
+- Diferencia.
+- Estado.
+- Ámbito de los datos.
+
+Una venta mixta de 30 € con 10 € en efectivo y 20 € en tarjeta debe aparecer una sola
+vez distribuida entre ambos medios. No se sumará de nuevo bajo una categoría genérica
+`Mixto`.
+
+Mientras el servidor no pueda vincular un medio de forma fiable a la sesión, se
+mostrará:
+
+> Resumen del día/local · informativo
+
+No se presentará como conciliación definitiva por sesión.
+
+### Fase F — Diferencias, incidencias y C04 [V]
+
+La diferencia se calculará como:
+
+```text
+Efectivo contado − Efectivo esperado = Diferencia
+```
+
+Se mostrarán textos claros:
+
+- `Sin diferencia`.
+- `Faltan 2,00 €`.
+- `Sobran 2,00 €`.
+
+Se separarán tres conceptos:
+
+- **Observación:** comentario libre sin efecto económico.
+- **Incidencia:** problema que necesita seguimiento.
+- **Entrada o retirada:** movimiento real que modifica el saldo esperado.
+
+El flujo C04 existente se conservará:
+
+```text
+ABIERTA → EN_CIERRE → CIERRE_PROVISIONAL → CERRADA_FINAL
+```
+
+No se reconstruirá C04 desde cero: ya dispone de cierre provisional, definitivo,
+reapertura controlada, permisos y bloqueos de servidor. La tarea es integrarlo con la
+nueva organización sin debilitar sus garantías.
+
+Reglas:
+
+- Guardar arqueo no cierra la sesión.
+- No se salta el cierre provisional.
+- No se reabre un cierre definitivo.
+- Los bloqueos muestran explicación comprensible.
+- Movimientos posteriores al conteo fuerzan revisión.
+- El cierre usa el arqueo confirmado, no un formulario vacío.
+- El resguardo clasifica correctamente las 15 denominaciones.
+
+### Fase G — Pruebas y smoke autenticado en QA [V]
+
+Se ampliarán o mantendrán los contratos existentes de arqueo, caja, PM08, replay,
+H-24, C04, Sala y Venta rápida antes de crear pruebas duplicadas.
+
+Se cubrirán como mínimo:
+
+- Conteo manual y por denominaciones.
+- Cero explícito.
+- Suma, resta, edición y deshacer.
+- Vaciar con confirmación.
+- Guardado, timeout, reintento y doble pulsación.
+- Cambio de sesión.
+- Entrada desde Sala y Venta rápida.
+- Recuperación tras recarga.
+- Resguardo.
+- Diferencia positiva, negativa y cero.
+- Cierre provisional y definitivo.
+- Permisos insuficientes.
+- Sesión cerrada y error de conexión.
+
+Smoke autenticado controlado:
+
+1. Entrar al preview con una cuenta autorizada.
+2. Entrar desde Venta rápida y desde Sala.
+3. Confirmar local, caja y sesión.
+4. Abrir el arqueo y el conteo.
+5. Contar, editar y deshacer.
+6. Guardar.
+7. Confirmar que el formulario se cierra.
+8. Volver al resumen y recargar.
+9. Verificar persistencia, diferencia y resguardo.
+10. Probar el cierre sobre una sesión de prueba dedicada.
+
+No se harán cierres ni cambios destructivos en sesiones operativas de otras personas.
+
+### Fase H — Documentación, coordinación y cierre de la entrega visual [V]
+
+En cada fase se documentarán:
+
+- Decisión tomada.
+- Archivos modificados.
+- Commit.
+- Pruebas ejecutadas.
+- Resultado.
+- Límites conocidos.
+- Próxima dependencia.
+
+Se mantendrá la paridad exacta entre:
+
+- `fuente.js`.
+- `source-recovery/fuente-recuperado.js`.
+
+Si se añaden pruebas, se actualizarán conjuntamente el manifiesto, sus constantes,
+el comentario del workflow y cualquier registro F7 requerido.
+
+## 5. Ampliaciones posteriores del servidor [S]
+
+Después de cerrar la entrega visual, se estudiará en un PR separado o dependiente:
+
+### Persistencia de denominaciones y varias sesiones
+
+- Vincular el cierre a un conteo identificado.
+- Persistir el desglose en una instantánea versionada.
+- Revisar la unicidad por empresa/local/día.
+- Permitir sesiones independientes sin colisión.
+- Conservar históricos sin inventar denominaciones.
+- Mantener idempotencia y auditoría.
+
+### Conciliación autoritativa
+
+- Vincular pagos, devoluciones, propinas y efectos a sesión/caja.
+- Diferenciar sesión de venta original y sesión de devolución posterior.
+- Agregar por sesión, moneda y medio.
+- Conservar pendientes y desconocidos.
+- Separar comisiones y liquidaciones bancarias.
+- Resolver el límite de 2.000 operaciones mediante agregados completos y detalle paginado.
+
+### Cierre y resguardo persistentes
+
+- Persistir denominaciones, conciliación e incidencias en el cierre.
+- Revalidar bloqueos al finalizar.
+- Evitar duplicar entregas o retiradas.
+- Generar resguardo recuperable desde datos persistidos.
+- Mantener el cierre definitivo inmutable.
+- Registrar correcciones posteriores como operaciones autorizadas.
+
+## 6. Coordinación con Claude y PR #228
+
+- PR #228 permanece abierto y en borrador.
+- La base sigue siendo `rediseno/f0-base-qa`.
+- No se fusiona mientras dure la coordinación.
+- No se toca producción.
+- No se reaplican migraciones ya presentes en QA.
+- No se crean versiones de migración duplicadas.
+- No se modifican migraciones de Claude sin avisar.
+- No se editan simultáneamente los dos espejos de fuente sin coordinación.
+- Los archivos bajo `sources/` son solo referencia.
+- Se actualizará la descripción del PR al completar cada fase relevante.
+
+Archivos que requieren coordinación previa:
+
+- `fuente.js`.
+- `source-recovery/fuente-recuperado.js`.
+- `supabase/migrations/`.
+- Manifiesto de tests.
+- Workflows CI.
+- Configuración Netlify.
+- Reglas de entorno QA y producción.
+
+## 7. Lo que no se toca durante la primera entrega
+
+- Producción y su proyecto Supabase.
+- CSP de producción.
+- `reset-pruebas-preview.js`.
+- Migraciones de Claude.
+- Migraciones ya aplicadas en QA.
+- Datos históricos.
+- Arqueos antiguos.
+- Sesiones operativas de otros usuarios.
+- Cierres definitivos existentes.
+- Permisos no relacionados con el arqueo.
+- La base del PR #228.
+- Otros PR sin coordinación.
+
+## 8. Checklist de cierre de la primera entrega visual
+
+- [ ] Resumen, conteo y revisión de cierre definidos.
+- [ ] Maqueta de ordenador aprobada.
+- [ ] Maqueta de tablet aprobada.
+- [ ] Maqueta de móvil aprobada.
+- [ ] Selector de local únicamente en cabecera general.
+- [ ] Estados de conteo, guardado, arqueo y sesión diferenciados.
+- [ ] Billetes y monedas con imagen, cantidad y subtotal.
+- [ ] Edición, `−`, `+`, deshacer y vaciado confirmado.
+- [ ] Cero explícito diferenciado de vacío.
+- [ ] Cálculo en céntimos.
+- [ ] Monedas de 1 € y 2 € correctamente clasificadas.
+- [ ] Pagos mixtos no duplicados.
+- [ ] Datos sin ámbito de sesión marcados como informativos.
+- [ ] Diferencias, observaciones e incidencias separadas.
+- [ ] C04 integrado sin perder bloqueos.
+- [ ] Resguardo correcto.
+- [ ] Tests automatizados correctos.
+- [ ] Smoke autenticado en QA correcto.
+- [ ] Pruebas en ordenador, tablet y móvil.
+- [ ] Paridad de fuentes comprobada.
+- [ ] Documentación y PR actualizados.
+- [ ] PR #228 continúa en borrador.
+
+## 9. Checklist de cierre del objetivo completo
+
+- [ ] Denominaciones persistidas autoritativamente en C04.
+- [ ] Arqueo vinculado a local, caja, terminal, sesión, moneda y día.
+- [ ] Conciliación por sesión implementada.
+- [ ] Tarjetas, transferencias y pagos mixtos atribuidos correctamente.
+- [ ] Reembolsos tratados según su sesión.
+- [ ] Propinas diferenciadas.
+- [ ] Comisiones y liquidaciones separadas.
+- [ ] Varias sesiones del mismo local gestionadas.
+- [ ] Historial de arqueos disponible.
+- [ ] Cierre definitivo inmutable.
+- [ ] Correcciones auditadas.
+- [ ] Límite de operaciones resuelto.
+- [ ] Resguardo generado desde datos persistidos.
+- [ ] Permisos de cierre validados en servidor.
+- [ ] Concurrencia e idempotencia probadas.
+- [ ] QA completo aprobado.
+- [ ] Revisión de seguridad aprobada.
+- [ ] PR revisado y aprobado.
+- [ ] Decisión explícita sobre la fusión posterior a `release`.
+
+## 10. Criterio final de aceptación
+
+La primera entrega visual estará lista cuando un usuario autorizado pueda entrar desde
+Sala o Venta rápida, comprobar caja y sesión, consultar cobros, abrir el conteo,
+contar billetes y monedas, editar cantidades, guardar, recargar, recuperar el
+arqueo, entender la diferencia y revisar el cierre correctamente en ordenador,
+tablet y móvil.
+
+El objetivo completo solo se cerrará cuando, además, importes, denominaciones,
+medios de pago, diferencias y cierre definitivo estén vinculados y persistidos
+correctamente por sesión en el servidor.
+
+## 11. Estado por fases
+
+| Fase | Estado inicial | Criterio para marcarla terminada |
+|---|---|---|
+| A — Maqueta | Pendiente de aprobación | Maquetas y estados aprobados |
+| B — Responsabilidades | Pendiente | Estados y navegación definidos |
+| C — Responsive | Pendiente | Resoluciones y accesibilidad comprobadas |
+| D — Denominaciones | Pendiente | Conteo, edición, guardado y recuperación correctos |
+| E — Pagos | Pendiente | Resumen honesto y pagos mixtos sin duplicidad |
+| F — Diferencias/C04 | Pendiente | Flujo integrado sin confundir guardar y cerrar |
+| G — QA | Pendiente | Tests y smoke autenticado correctos |
+| H — Documentación | En preparación | Evidencia, PR y coordinación actualizados |
+| S — Servidor completo | Posterior | Persistencia y conciliación autoritativas terminadas |
+
+La comunicación de avance seguirá esta regla: cuando una fase cumpla completamente
+sus criterios y pruebas, se informará explícitamente: **“Fase X terminada
+completamente”**. Hasta entonces permanecerá abierta.
