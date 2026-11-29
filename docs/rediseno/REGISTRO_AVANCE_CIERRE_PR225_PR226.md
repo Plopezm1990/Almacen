@@ -271,3 +271,31 @@ Reglas que esta sesión (Claude, cierre de #226/#225) adopta, tal como se pidier
 - Decisiones pendientes: D2, D3, D5, D6 y D8
 - Siguiente acción: comentario de fusión cuando el usuario fusione #226 en `rediseno/f0-base-qa`
 - Responsable de la siguiente acción: el usuario (fusionar); Claude (comentario)
+
+## Registro de avance — 2026-11-29 09:55
+
+- Responsable: Claude (cierre de #226 / #225)
+- Sesión/agente: Claude Code · Sonnet 5.5
+- PR: #226 (fusionada) y #225
+- Rama: `rediseno/f0-base-qa`
+- Commit: `6cfb55bf` (fusión de #226, hecha por el usuario en GitHub a las 09:50)
+- Objetivo: registrar la fusión de #226 y comprobar el estado de #225, #227 y #228
+- Estado anterior: #226 en borrador, limpia, CI verde en `94423155`; el token de esta sesión no puede marcar como lista ni fusionar
+- Cambio realizado: ninguno en el código. Fusión con commit de fusión, sin squash y sin borrar la rama
+- Archivos modificados: este registro y `COMENTARIO_FUSION_226_PARA_PEGAR.md` (solo locales; no empujados a `correccion/ola0-tpv-2026-11-26` porque es la base de #228)
+- Migraciones creadas, renombradas o eliminadas: ninguna
+- Entorno afectado:
+  - [ ] Local
+  - [ ] QA
+  - [ ] Producción
+  - [x] Repositorio (solo GitHub)
+- Migraciones aplicadas: ninguna
+- Pruebas ejecutadas y resultado:
+  1. El árbol de `6cfb55bf` es idéntico al de `94423155` (`8c0bdaa5`): lo probado en #226 (batería 354/354, PGlite 17/17, H-51 y H-52 en pantalla) es lo que queda en la base.
+  2. #225: cabeza `6cfb55bf`, sin conflictos, borrador, base `release`. CI en curso: 22 correctas, 0 fallos, 17 pendientes al registrar.
+  3. #227 intacta en `94423155`; la rama de #226 sigue en el remoto; #228 sin tocar (sigue con conflictos, base `correccion/ola0-tpv-2026-11-26`).
+- Resultado: #226 fusionada correctamente. Puerta completa de #225 pendiente de que termine su CI
+- Riesgos o incidencias: #225 aparece como `BLOCKED` hasta que termine el CI y se marque como lista; es lo esperado
+- Decisiones pendientes: D2, D3, D5, D6 y D8
+- Siguiente acción: revisar el CI final de #225 sobre `6cfb55bf`; ensayo de migraciones cuando haya copia con esquema de producción (D2)
+- Responsable de la siguiente acción: Claude (CI); el usuario (D2 y demás decisiones)
