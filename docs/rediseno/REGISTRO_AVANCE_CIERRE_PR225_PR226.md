@@ -244,7 +244,7 @@ Reglas que esta sesión (Claude, cierre de #226/#225) adopta, tal como se pidier
 - Siguiente acción: verificar H-52 en la vista previa con sesión; comentario de fusión cuando se fusione #226
 - Responsable de la siguiente acción: el usuario (iniciar sesión); Claude (medir)
 
-## Registro de avance — 2026-11-29 01:10
+## Registro de avance — 2026-11-29 09:30
 
 - Responsable: Claude (cierre de #226 / #225)
 - Sesión/agente: Claude Code · Sonnet 5.5
@@ -300,7 +300,7 @@ Reglas que esta sesión (Claude, cierre de #226/#225) adopta, tal como se pidier
 - Siguiente acción: revisar el CI final de #225 sobre `6cfb55bf`; ensayo de migraciones cuando haya copia con esquema de producción (D2)
 - Responsable de la siguiente acción: Claude (CI); el usuario (D2 y demás decisiones)
 
-## Registro de avance — 2026-11-29 10:20
+## Registro de avance — 2026-11-29 10:00
 
 - Responsable: Claude (cierre de #226 / #225)
 - Sesión/agente: Claude Code · Sonnet 5.5
