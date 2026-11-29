@@ -1,9 +1,9 @@
 # F5 / PM08 — Arqueo por denominaciones en QA
 
-**Fecha:** 2026-11-28  
+**Fecha:** 2026-11-29
 **Ámbito:** QA únicamente  
 **Worktree:** `Almacen-qa-cargos-permisos`  
-**Estado:** fase de conteo, contexto y separación del flujo implementada y verificada en código; pendiente la prueba funcional en el navegador de QA y las ampliaciones de servidor indicadas en los límites
+**Estado:** fase de conteo, contexto y separación del flujo implementada; verificación estructural del servidor completada en QA; pendiente únicamente la prueba interactiva con sesión autenticada y las ampliaciones de servidor indicadas en los límites
 
 ## Objetivo de esta fase
 
@@ -112,19 +112,54 @@ La corrección y los recursos ya cuentan con estas comprobaciones:
 - `python -I source-recovery/recuperar_candidato.py --check`: paridad exacta del cuerpo de aplicación superada.
 - `git diff --check`: sin errores de espacios o formato.
 
+### Verificación estructural en Supabase QA
+
+El 2026-11-29 se realizó una comprobación de solo lectura contra el proyecto QA
+`qjqorixtkilwsndqayyx`. No se consultó ni modificó el proyecto de producción y no se
+aplicó ninguna migración durante esta comprobación.
+
+Resultado:
+
+- Las tres migraciones de cargos que pertenecen a esta rama ya están presentes en QA
+  con las versiones coordinadas `20261127162351`, `20261127171328` y `20261127232340`.
+- La migración de configuración de sala ya está presente en QA como
+  `20261128115857`; no se intentó aplicar de nuevo la migración con otra versión.
+- Existen las tablas `arqueos_caja`, `caja_operaciones` y `caja_sesiones`, todas con
+  RLS habilitado.
+- La RPC `abc_registrar_arqueo_caja` existe con la firma que recibe contexto de
+  local/caja/sesión/terminal, moneda, día operativo, efectivo contado y
+  `denominaciones`.
+- También existen las RPC de lectura de sala y de pantallas efectivas requeridas por
+  el flujo de QA.
+- Hay 6 arqueos históricos y los 6 conservan contexto completo y coherente de sesión,
+  caja y terminal. Hay 94 operaciones de caja contextualizadas.
+- Los dos arqueos históricos con importe cero tienen un desglose vacío explícito,
+  que representa correctamente `0,00 €`. Los otros cuatro arqueos históricos no cero
+  tienen `denominaciones = {}` y proceden del flujo manual anterior; no se han
+  reescrito ni reinterpretado como si hubieran sido contados por denominaciones.
+- Las funciones de servidor contienen las guardas de contexto, sesión abierta,
+  terminal vinculado y validación del desglose. Los asesores de seguridad y salud de
+  Supabase no devolvieron alertas.
+
+Esta comprobación demuestra que la ruta servidor de persistencia de denominaciones y
+su contexto está disponible en QA y que los datos históricos no presentan una
+incoherencia de sesión/caja/terminal. No demuestra todavía una captura nueva desde la
+interfaz autenticada ni convierte los cuatro históricos manuales en conteos por
+denominaciones.
+
 El runtime cubre, entre otros casos, guardar desde denominaciones sin introducir importe manual, cero explícito, cambio de modo, cálculo de céntimos, límites, edición directa de unidades, total fijo y recuperación del formulario. Estas comprobaciones son de contrato/runtime; no sustituyen todavía la prueba manual de la aplicación desplegada en el navegador de QA.
 
 ## Límites pendientes explícitos
 
 La fase de fiabilidad del conteo, la incorporación local de imágenes, la mejora de contexto y la separación de acciones del flujo están realizadas en el código de QA. Siguen pendientes estos límites, que no deben darse por resueltos:
 
-- Probar el flujo completo en el navegador desplegado de QA, incluyendo carga visual de las 15 imágenes, edición directa, resguardo y guardado contra el entorno compartido. En la última comprobación el deploy abrió correctamente, pero quedó en la pantalla de inicio de sesión y no se introdujeron credenciales.
+- Probar el flujo completo en el navegador desplegado de QA, incluyendo carga visual de las 15 imágenes, edición directa, resguardo y guardado contra el entorno compartido. La comprobación estructural del servidor ya está cerrada; la prueba interactiva no se pudo ejecutar en esta sesión porque el conector no tiene acceso al navegador local y no se introdujeron credenciales.
 - Confirmar en QA el comportamiento ante timeout, reintento y doble pulsación con datos controlados.
 - Los pagos no efectivos no tienen un `session_id` directo en el modelo actual. Por ello, tarjetas, transferencias, otros medios, pagos mixtos y sus reembolsos todavía no pueden presentarse como una conciliación completa y autoritativa por sesión únicamente desde el cliente.
 - En C04 las denominaciones todavía no se persisten como el desglose real de billetes y monedas; el cierre conserva actualmente el dato compatible con el esquema existente, por lo que la persistencia completa requiere una decisión y cambio de servidor coordinados.
 - La unicidad activa del arqueo continúa siendo por empresa/local/día, aunque el esperado económico se calcula por sesión. Esto limita tener varios arqueos activos independientes para distintas sesiones del mismo local y día.
 - La sincronización del detalle de caja continúa limitada a `2000` operaciones; el filtro por `sessionId` mejora el ámbito de los datos cargados, pero no sustituye una lectura paginada o un agregado autoritativo para sesiones con más operaciones.
-- No se han aplicado migraciones nuevas ni se ha consultado producción. La validación realizada corresponde al código y a los contratos preparados para QA.
+- No se han aplicado migraciones nuevas en esta verificación ni se ha consultado producción. La validación corresponde al código, a los contratos y a la lectura segura del proyecto QA compartido.
 - Siguen pendientes las fases de diferencias, permisos de servidor, bloqueo tras cierre, resguardo autoritativo del cierre y persistencia coordinada del desglose. El resguardo imprimible del cliente ya está preparado, pero no se presenta como sustituto del registro de servidor.
 
 No se marca como pendiente ningún test ya ejecutado ni la incorporación de imágenes, porque ambos trabajos están verificados en el estado actual.
