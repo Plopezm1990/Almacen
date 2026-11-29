@@ -107,7 +107,7 @@ function entorno({ dia = DIA, rpcPersonalizada = null, nube = true } = {}) {
 try {
   {
     const env = entorno();
-    const r = await env.logica.addArqueo({ fecha: DIA, efectivoBase: 999, efectivoContado: 120, denominaciones: { 50: 2, 20: 1 }, notas: 'Exacto' });
+    const r = await env.logica.addArqueo({ fecha: DIA, efectivoBase: 999, efectivoContado: 120, denominaciones: { 50: 2, 20: 1 }, notas: 'Exacto', contextoCaja: { localId: L, cajaId: C, terminalId: T, sessionId: S, operatingDay: DIA } });
     const llamada = env.llamadas.find((x) => x.nombre === 'abc_registrar_arqueo_caja');
     ok('A1 usa la RPC C03 y acepta el resultado calculado por el servidor', r.ok && r.arqueo.efectivoBase === 100 && r.arqueo.efectivoEsperado === 120, r);
     ok('A2 envía sesión, caja, terminal, día y denominaciones', llamada?.params.p_session_id === S && llamada.params.p_caja_id === C && llamada.params.p_terminal_id === T && llamada.params.p_operating_day === DIA && llamada.params.p_denominaciones['50'] === 2, llamada);
@@ -180,6 +180,32 @@ try {
     await act(async () => { root.unmount(); });
   }
   {
+    let contadoCierre = null;
+    const root = await montar(propsBase(async (data) => ({ ok: true, arqueo: { efectivoEsperado: 20, efectivoContado: data.efectivoContado, diferencia: 0, ...data } }), {
+      consultarEsperadoServidor: async () => ({ ok: true, localId: 'QA-A1', cajaId: C, terminalId: T, sessionId: S, operatingDay: new Date().toISOString().slice(0, 10), esperado: 20, fondoInicial: 0, entradas: 0, salidas: 0 }),
+      consultarCierreCajaA10: async () => ({ ok: true, sessionEstado: 'EN_CIERRE' }),
+      iniciarCierreSesionCajaA10: async () => ({ ok: true, sessionEstado: 'EN_CIERRE' }),
+      confirmarCierreProvisionalA10: async ({ efectivoContado }) => { contadoCierre = efectivoContado; return { ok: true, sessionEstado: 'CIERRE_PROVISIONAL' }; }
+    }));
+    await esperar(10);
+    await clic(boton('Contar por denominaciones'));
+    await clic(document.querySelector('[data-denominacion-valor="20"]'));
+    await clic(boton('Guardar arqueo'));
+    await clic(boton('Confirmar cierre provisional'));
+    ok('D4 conserva el importe confirmado para el cierre provisional después de limpiar el editor', contadoCierre === 20, contadoCierre);
+    await act(async () => { root.unmount(); });
+  }
+  {
+    const hoy = new Date().toISOString().slice(0, 10);
+    const root = await montar(propsBase(async (data) => ({ ok: true, arqueo: { efectivoEsperado: 0, efectivoContado: data.efectivoContado, diferencia: 0, ...data } }), {
+      arqueos: [{ operationId: 'arqueo-estado-1', localId: 'QA-A1', fecha: hoy, estado: 'ACTIVO', efectivoContado: 20, diferencia: 0, sessionId: S }],
+      consultarCierreCajaA10: async () => ({ ok: true, sessionEstado: 'ABIERTA' })
+    }));
+    await esperar(10);
+    ok('D5 diferencia arqueo registrado de sesión abierta sin afirmar que el día está cerrado', texto().includes('Arqueo registrado') && texto().includes('La sesión continúa abierta') && !texto().includes('Día cerrado por arqueo'), texto().slice(-700));
+    await act(async () => { root.unmount(); });
+  }
+  {
     const guardados = [];
     const root = await montar(propsBase(async (data) => {
       guardados.push(data);
@@ -204,7 +230,7 @@ try {
     await clic(billete20);
     await clic([...document.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === 'Quitar un billete de 20 euros'));
     await clic(boton('Guardar arqueo'));
-    ok('D5 al retirar la última denominación no recupera un importe manual anterior', guardados.length === 1 && guardados[0].efectivoContado === 0 && Object.keys(guardados[0].denominaciones).length === 0, guardados[0]);
+    ok('D6 al retirar la última denominación no recupera un importe manual anterior', guardados.length === 1 && guardados[0].efectivoContado === 0 && Object.keys(guardados[0].denominaciones).length === 0, guardados[0]);
     await act(async () => { root.unmount(); });
   }
   {
@@ -216,7 +242,7 @@ try {
       ]
     }));
     const textoMixto = texto();
-    ok('D6 no duplica el desglose mixto repetido por línea de venta', textoMixto.includes('€20,00') && textoMixto.includes('€30,00') && !textoMixto.includes('€40,00'), textoMixto.slice(-900));
+    ok('D7 no duplica el desglose mixto repetido por línea de venta', textoMixto.includes('€20,00') && textoMixto.includes('€30,00') && !textoMixto.includes('€40,00'), textoMixto.slice(-900));
     await act(async () => { root.unmount(); });
   }
   {
@@ -225,8 +251,8 @@ try {
     const cantidad20 = document.querySelector('input[aria-label="Cantidad de billetes de 20 euros"]');
     const setter = Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value').set;
     await act(async () => { setter.call(cantidad20, '4'); cantidad20.dispatchEvent(new dom.window.Event('input', { bubbles: true })); });
-    ok('D7 permite editar directamente las unidades de una denominación', texto().includes('€80,00') && cantidad20?.value === '4', texto().slice(-700));
-    ok('D8 mantiene visible el total en el bloque fijo para móvil', document.querySelector('[data-arqueo-total-fijo]')?.getAttribute('style')?.includes('position: sticky'), texto().slice(-700));
+    ok('D8 permite editar directamente las unidades de una denominación', texto().includes('€80,00') && cantidad20?.value === '4', texto().slice(-700));
+    ok('D9 mantiene visible el total en el bloque fijo para móvil', document.querySelector('[data-arqueo-total-fijo]')?.getAttribute('style')?.includes('position: sticky'), texto().slice(-700));
     await act(async () => { root.unmount(); });
   }
 } catch (error) {

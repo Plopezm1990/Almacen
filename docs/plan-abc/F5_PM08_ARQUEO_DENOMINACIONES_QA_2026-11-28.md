@@ -3,7 +3,7 @@
 **Fecha:** 2026-11-29
 **Ámbito:** QA únicamente  
 **Worktree:** `Almacen-qa-cargos-permisos`  
-**Estado:** fase de conteo, contexto y separación del flujo implementada; verificación estructural del servidor completada en QA; pendiente únicamente la prueba interactiva con sesión autenticada y las ampliaciones de servidor indicadas en los límites
+**Estado:** fase de conteo, contexto y separación del flujo implementada; verificación estructural del servidor completada en QA; la Fase B del rediseño responsive queda cerrada con pruebas automatizadas; siguen pendientes la prueba interactiva con sesión autenticada y las ampliaciones de servidor indicadas en los límites
 
 ## Objetivo de esta fase
 
@@ -104,13 +104,38 @@ La investigación de Astra 6.0 se ha aplicado mediante recursos locales, sin dep
 
 La corrección y los recursos ya cuentan con estas comprobaciones:
 
-- Runtime de interacción añadido al test existente `tests/cfg/c03-arqueo-ui-runtime.mjs`: **15/15 comprobaciones superadas**.
+- Runtime de interacción añadido al test existente `tests/cfg/c03-arqueo-ui-runtime.mjs`: **17/17 comprobaciones superadas**.
+- Runtime H38b/H24 de regresión: **67/67 comprobaciones superadas**.
 - Contrato frontend PM08: **71 checks superados**.
 - Contrato H-24 del esperado del arqueo desde el servidor: **OK**.
 - Contrato de migración PM08: **51 checks superados**.
 - Comprobación de sintaxis JavaScript superada.
 - `python -I source-recovery/recuperar_candidato.py --check`: paridad exacta del cuerpo de aplicación superada.
 - `git diff --check`: sin errores de espacios o formato.
+
+### Evidencia de la Fase B — separación de estados
+
+La corrección de QA cubre los dos fallos funcionales detectados en la revisión de
+Astra 6.0:
+
+- el contexto enviado al registrar un arqueo ya incluye `empresaId` y `localId`,
+  por lo que la validación de contexto no puede rechazar un local válido por
+  información incompleta;
+- el importe devuelto por el guardado queda retenido para confirmar el cierre
+  provisional después de limpiar el formulario, evitando que el botón use un
+  valor vacío o `NaN`;
+- el texto `Arqueo registrado` ya no afirma que el día esté cerrado; la pantalla
+  informa por separado si la sesión está abierta, en cierre provisional o cerrada
+  definitivamente;
+- el arqueo visible se limita a la sesión actual cuando el servidor proporciona
+  `sessionId`, evitando presentar como actual un arqueo histórico de otra sesión;
+- los rechazos del guardado dejan un mensaje visible para permitir el reintento.
+
+La comprobación de `cfg6d-ui-contract.mjs` mantiene una aserción histórica fuera
+de esta fase: espera que `contextoCierreA10` seleccione solo
+`id,estado,version`, mientras la implementación actual también selecciona
+`caja_id`. No se modifica en esta fase porque pertenece al contrato de C04 y no
+al flujo de arqueo que se está cerrando aquí.
 
 ### Verificación estructural en Supabase QA
 

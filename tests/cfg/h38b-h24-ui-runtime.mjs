@@ -380,7 +380,11 @@ try {
     // Pantalla: el bloque y el filtro de intentos pendientes (la función real, extraída del código).
     const fuenteTexto = readFileSync(origen, 'utf8');
     const i0 = fuenteTexto.indexOf('const intentosSimuladosPendientes = ');
-    const expr = fuenteTexto.slice(i0 + 'const intentosSimuladosPendientes = '.length, fuenteTexto.indexOf(';' + String.fromCharCode(10), i0));
+    const finLf = fuenteTexto.indexOf(';' + String.fromCharCode(10), i0);
+    const finCrLf = fuenteTexto.indexOf(';' + String.fromCharCode(13) + String.fromCharCode(10), i0);
+    const fin = finLf >= 0 && (finCrLf < 0 || finLf < finCrLf) ? finLf : finCrLf;
+    if (i0 < 0 || fin < 0) throw new Error('No se pudo extraer intentosSimuladosPendientes con el formato de saltos de línea actual.');
+    const expr = fuenteTexto.slice(i0 + 'const intentosSimuladosPendientes = '.length, fin);
     const filtrar = (estado, disponible) => new Function('estado', 'tarjetaSimuladaQaDisponible', 'return ' + expr)(estado, disponible);
     const estadoCobro = { pagos: [{ id: 'p1', medio: 'TARJETA' }, { id: 'p2', medio: 'EFECTIVO' }, { id: 'p3', medio: 'BIZUM' }, { id: 'p4', medio: 'TARJETA' }], intentos: [
       { id: 'i1', pago_id: 'p1', estado: 'PENDIENTE', requested_amount: 3 }, { id: 'i2', pago_id: 'p2', estado: 'PENDIENTE', requested_amount: 1 },
