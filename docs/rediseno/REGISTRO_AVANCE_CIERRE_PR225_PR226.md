@@ -400,3 +400,27 @@ Reglas que esta sesión (Claude, cierre de #226/#225) adopta, tal como se pidier
 - Decisiones pendientes: clasificar las 34 migraciones sin registro (incluida `pm10_recepcion_stock_atomica`); D3, D5, D6 y D8
 - Siguiente acción: clasificar las 34; después, ventana de lanzamiento con orden expresa del usuario
 - Responsable de la siguiente acción: Claude (clasificación); el usuario (decisión y orden de lanzar)
+
+## Registro de avance — 2026-11-29 12:17
+
+- Responsable: Claude (cierre de #226 / #225)
+- Sesión/agente: Claude Code · Sonnet 5.5
+- PR: #225 (preparación del lanzamiento)
+- Rama: `docs/cierre-226-registro` (solo documentación)
+- Commit: este registro
+- Objetivo: clasificar las 34 migraciones de release sin registro en producción y ensayar el lanzamiento completo
+- Estado anterior: 34 migraciones sin registro y sin clasificar; no se sabía qué haría `db push --include-all`
+- Cambio realizado: ninguno en producción ni en el código. Lecturas de solo lectura en producción y ensayo en Docker local
+- Archivos modificados: `lanzamiento-produccion/CLASIFICACION_34_MIGRACIONES_SIN_REGISTRO_2026-11-29.md` (nuevo) y este registro
+- Migraciones creadas, renombradas o eliminadas: ninguna
+- Entorno afectado:
+  - [x] Local
+  - [ ] QA
+  - [x] Producción (solo lectura)
+- Migraciones aplicadas: ninguna en producción; en la copia local, 4 b06 a mano y 25 con la CLI
+- Pruebas ejecutadas y resultado: 19 con todos sus objetos ya en producción; 1 necesaria (recepción de stock); 4 de delegación fiscal ausentes y usadas por la interfaz; 9 descartables; 1 de seguridad aparte. Ensayo con 228 archivos e historial simulado: aplica 25 sin errores tras resolver la versión duplicada `20261029200000`; informe 01 12/12; privilegios 0; solo faltan las 3 funciones de QA
+- Resultado: plan de lanzamiento cerrado en papel (b06, reparar 29 versiones, resolver la duplicada, db push --include-all)
+- Riesgos o incidencias: `db push` sin reparar el historial intentaría aplicar las 34; la versión duplicada bloquea la CLI; los cuerpos de las funciones de la clase A no se compararon uno a uno
+- Decisiones pendientes: C (aplicar la delegación fiscal), E (política de lectura de empleados), renombrar el archivo duplicado en el repositorio, D3, D5, D6 y D8
+- Siguiente acción: decisiones C y E; cambio de repositorio para la versión duplicada
+- Responsable de la siguiente acción: el usuario (decisión); Claude (cambio de repositorio y nuevo ensayo si cambia el alcance)
