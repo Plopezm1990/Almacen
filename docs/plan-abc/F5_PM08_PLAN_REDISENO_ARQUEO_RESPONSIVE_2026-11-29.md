@@ -3,7 +3,7 @@
 **Proyecto:** L&A Suite  
 **Ámbito:** QA exclusivamente  
 **PR relacionado:** [#228](https://github.com/Plopezm1990/Almacen/pull/228)  
-**Estado:** planificación previa a implementación  
+**Estado:** Fases A y B terminadas completamente; Fase C pendiente
 **Base:** `rediseno/f0-base-qa`  
 **Última actualización:** 2026-11-29
 
@@ -169,6 +169,10 @@ cumplir sus criterios de aceptación y ejecutar sus pruebas correspondientes.
 La maqueta de referencia ya preparada muestra las tres versiones responsive. Los
 importes de esa imagen son datos ilustrativos, no datos reales de QA.
 
+**Estado de la fase:** terminada completamente. La aprobación del usuario se
+recibió antes de iniciar la implementación y la maqueta queda como referencia
+visual del trabajo posterior.
+
 ### Fase B — Separación de responsabilidades y estados [V]
 
 Se separarán cuatro dimensiones:
@@ -190,6 +194,19 @@ Correcciones obligatorias:
 - Los datos informativos deben identificarse como informativos.
 - Tras guardar correctamente, el resumen debe mostrar el resultado guardado.
 - Si falla la conexión, el conteo debe conservarse para reintentar.
+
+**Resultado de implementación:** terminado completamente en la rama de QA. El
+contexto del arqueo conserva empresa, local, caja, terminal, sesión, moneda y día
+operativo; el guardado muestra el resultado persistido, conserva el importe para
+el cierre provisional aunque el formulario se limpie y muestra el error cuando el
+servidor rechaza la operación. Un arqueo registrado se distingue de una sesión
+cerrada y se filtra por la sesión activa cuando existe.
+
+**Pruebas de la fase:** `tests/cfg/c03-arqueo-ui-runtime.mjs` pasa 17/17,
+incluyendo guardar y confirmar el cierre provisional con el valor persistido y
+la diferencia entre arqueo registrado y sesión abierta.
+
+**Estado de la fase:** terminada completamente.
 
 ### Fase C — Diseño responsive [V]
 
@@ -525,8 +542,8 @@ correctamente por sesión en el servidor.
 
 | Fase | Estado inicial | Criterio para marcarla terminada |
 |---|---|---|
-| A — Maqueta | Pendiente de aprobación | Maquetas y estados aprobados |
-| B — Responsabilidades | Pendiente | Estados y navegación definidos |
+| A — Maqueta | Terminada completamente | Maquetas y estados aprobados |
+| B — Responsabilidades | Terminada completamente | Estados y navegación definidos y probados |
 | C — Responsive | Pendiente | Resoluciones y accesibilidad comprobadas |
 | D — Denominaciones | Pendiente | Conteo, edición, guardado y recuperación correctos |
 | E — Pagos | Pendiente | Resumen honesto y pagos mixtos sin duplicidad |
