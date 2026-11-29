@@ -219,6 +219,16 @@ try {
     ok('D6 no duplica el desglose mixto repetido por línea de venta', textoMixto.includes('€20,00') && textoMixto.includes('€30,00') && !textoMixto.includes('€40,00'), textoMixto.slice(-900));
     await act(async () => { root.unmount(); });
   }
+  {
+    const root = await montar(propsBase(async (data) => ({ ok: true, arqueo: { efectivoEsperado: 0, efectivoContado: data.efectivoContado, diferencia: 0, ...data } })));
+    await clic(boton('Contar por denominaciones'));
+    const cantidad20 = document.querySelector('input[aria-label="Cantidad de billetes de 20 euros"]');
+    const setter = Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value').set;
+    await act(async () => { setter.call(cantidad20, '4'); cantidad20.dispatchEvent(new dom.window.Event('input', { bubbles: true })); });
+    ok('D7 permite editar directamente las unidades de una denominación', texto().includes('€80,00') && cantidad20?.value === '4', texto().slice(-700));
+    ok('D8 mantiene visible el total en el bloque fijo para móvil', !!document.querySelector('[data-arqueo-total-fijo]') && getComputedStyle(document.querySelector('[data-arqueo-total-fijo]')).position === 'sticky', texto().slice(-700));
+    await act(async () => { root.unmount(); });
+  }
 } catch (error) {
   resultados.push({ nombre: 'ERROR FATAL UI', ok: false, det: String(error.stack || error).slice(0, 2000) });
 }
