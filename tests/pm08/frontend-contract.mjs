@@ -128,7 +128,7 @@ const checks = {
   ui_arqueo_assets_euro_presentes: euroAssetNames.every((name) => fs.existsSync(name)) && euroCredits.includes('Banco Central Europeo') && euroCredits.includes('Comisión Europea'),
   ui_arqueo_subtotal_denominacion: uiArqueo.includes('Subtotal: \\u20AC') && uiArqueo.includes('data-denominacion-valor'),
   ui_arqueo_controles_tactiles_amplios: uiArqueo.includes('minWidth: 48') && uiArqueo.includes('minHeight: 48'),
-  ui_arqueo_denominaciones_tactiles: uiArqueo.includes('Billetes y monedas en euros') && uiArqueo.includes('Tocar para añadir moneda') && uiArqueo.includes('Tocar para añadir billete'),
+  ui_arqueo_denominaciones_tactiles: uiArqueo.includes('role: "tablist"') && uiArqueo.includes('Billetes en euros') && uiArqueo.includes('Monedas en euros') && uiArqueo.includes('Tocar para añadir moneda') && uiArqueo.includes('Tocar para añadir billete'),
   ui_arqueo_denominaciones_editables: uiArqueo.includes('inputMode: "numeric"') && uiArqueo.includes('Cantidad de ${esMoneda ? "monedas" : "billetes"}') && uiArqueo.includes('setDenominaciones((actual) => ({ ...actual'),
   ui_arqueo_total_fijo_movil: uiArqueo.includes('data-arqueo-total-fijo') && uiArqueo.includes('position: "sticky"') && uiArqueo.includes('safe-area-inset-bottom'),
   ui_arqueo_resguardo_imprimible: source.includes('abrirResguardoArqueoPM08') && uiArqueo.includes('data-arqueo-resguardo') && uiArqueo.includes('Guardar como PDF'),
