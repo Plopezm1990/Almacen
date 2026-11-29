@@ -168,18 +168,21 @@ try {
       return { ok: true, arqueo: { efectivoEsperado: 0, efectivoContado: data.efectivoContado, diferencia: data.efectivoContado, ...data } };
     }));
     await clic(boton('Contar por denominaciones'));
+    ok('D1 muestra los siete billetes en la pestaña activa', document.querySelectorAll('img[src^="./assets/euro/banknotes/"]').length === 7 && document.querySelector('[role="tab"][aria-selected="true"]')?.textContent === 'Billetes', texto().slice(-500));
+    await clic(boton('Monedas'));
+    ok('D2 permite cambiar a las ocho monedas sin perder el modo de conteo', document.querySelectorAll('img[src^="./assets/euro/coins/"]').length === 8 && document.querySelector('[role="tab"][aria-selected="true"]')?.textContent === 'Monedas', texto().slice(-500));
+    await clic(boton('Billetes'));
     const billete20 = document.querySelector('[data-denominacion-valor="20"]');
     await clic(billete20); await clic(billete20); await clic(billete20);
     const motivo = document.querySelector('input[placeholder^="Ej.: retirada"]');
     const setter = Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value').set;
     await act(async () => { setter.call(motivo, 'Conteo de prueba'); motivo.dispatchEvent(new dom.window.Event('input', { bubbles: true })); });
-    ok('D1 pinta las quince imágenes oficiales locales', document.querySelectorAll('img[src^="./assets/euro/"]').length === 15, texto().slice(-500));
-    ok('D2 calcula tres billetes de 20 € como 60 €', texto().includes('Total por denominaciones: €60,00'), texto().slice(-500));
-    ok('D3 la pantalla declara el modo responsive y distribuye el contexto por breakpoint', document.querySelector('[data-arqueo-responsive="1"]') && document.querySelector('[data-arqueo-contexto] .grid')?.className.includes('sm:grid-cols-3') && document.querySelector('[data-arqueo-contexto] .grid')?.className.includes('lg:grid-cols-5'), texto().slice(-800));
-    ok('D4 adapta medios y denominaciones a tablet y escritorio', document.querySelector('[data-arqueo-medios]')?.className.includes('lg:grid-cols-4') && document.querySelector('[role="group"][aria-label="Billetes y monedas en euros"]')?.className.includes('lg:grid-cols-5'), texto().slice(-800));
-    ok('D5 mantiene controles de conteo táctiles de 48 px', [...document.querySelectorAll('[data-denominacion-valor="20"] ~ div button')].every((b) => b.style.minHeight === '48px') && document.querySelector('input[aria-label="Cantidad de billetes de 20 euros"]')?.style.minHeight === '48px', texto().slice(-800));
+    ok('D3 calcula tres billetes de 20 € como 60 €', texto().includes('Total por denominaciones: €60,00'), texto().slice(-500));
+    ok('D4 la pantalla declara el modo responsive y distribuye el contexto por breakpoint', document.querySelector('[data-arqueo-responsive="1"]') && document.querySelector('[data-arqueo-contexto] .grid')?.className.includes('sm:grid-cols-3') && document.querySelector('[data-arqueo-contexto] .grid')?.className.includes('lg:grid-cols-5'), texto().slice(-800));
+    ok('D5 adapta medios y denominaciones a tablet y escritorio', document.querySelector('[data-arqueo-medios]')?.className.includes('lg:grid-cols-4') && document.querySelector('[role="tabpanel"]')?.className.includes('lg:grid-cols-5'), texto().slice(-800));
+    ok('D6 mantiene controles de conteo táctiles de 48 px', [...document.querySelectorAll('[data-denominacion-valor="20"] ~ div button')].every((b) => b.style.minHeight === '48px') && document.querySelector('input[aria-label="Cantidad de billetes de 20 euros"]')?.style.minHeight === '48px', texto().slice(-800));
     await clic(boton('Guardar arqueo'));
-    ok('D6 guarda denominaciones sin exigir el importe manual', guardados.length === 1 && guardados[0].efectivoContado === 60 && guardados[0].denominaciones['20'] === 3 && guardados[0].modoConteo === 'denominaciones', guardados[0]);
+    ok('D7 guarda denominaciones sin exigir el importe manual', guardados.length === 1 && guardados[0].efectivoContado === 60 && guardados[0].denominaciones['20'] === 3 && guardados[0].modoConteo === 'denominaciones', guardados[0]);
     await act(async () => { root.unmount(); });
   }
   {

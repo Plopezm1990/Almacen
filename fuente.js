@@ -125980,13 +125980,20 @@ function abrirResguardoArqueoPM08({ arqueo, contexto = {}, localNombre = "", den
 }
 function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, encargos = [], movimientosCaja = [], registrarMovimientoCaja, eliminarMovimientoCaja, leerBorradorArqueo, leerBorradorMovimientoCaja, abrirSesionCajaA10, consultarEsperadoServidor, iniciarCierreSesionCajaA10, confirmarCierreProvisionalA10, finalizarCierreSesionCajaA10, reabrirCierreProvisionalA10, consultarCierreCajaA10, localId = "", localNombre = "" }) {
   const h3 = import_react4.default.createElement;
-  const valoresDenominacion = [500, 200, 100, 50, 20, 10, 5, 2, 1, 0.5, 0.2, 0.1, 0.05, 0.02, 0.01];
+  const valoresDenominacionCompleta = [500, 200, 100, 50, 20, 10, 5, 2, 1, 0.5, 0.2, 0.1, 0.05, 0.02, 0.01];
   const imagenDenominacion = (valor) => valor >= 5 ? `./assets/euro/banknotes/banknote-${valor}.jpg` : `./assets/euro/coins/coin-${valor < 1 ? valor.toFixed(2) : valor}.png`;
   const [fecha, setFecha] = (0, import_react4.useState)(todayISO());
   const [contado, setContado] = (0, import_react4.useState)("");
   const [notas, setNotas] = (0, import_react4.useState)("");
   const [denominaciones, setDenominaciones] = (0, import_react4.useState)({});
   const [modoConteo, setModoConteo] = (0, import_react4.useState)("manual");
+  const [familiaDenominacion, setFamiliaDenominacion] = (0, import_react4.useState)("billetes");
+  const valoresDenominacion = valoresDenominacionCompleta.filter((valor) => familiaDenominacion === "billetes" ? valor >= 5 : valor < 5);
+  const cambiarFamiliaConTeclado = (evento) => {
+    if (evento.key !== "ArrowLeft" && evento.key !== "ArrowRight") return;
+    evento.preventDefault();
+    setFamiliaDenominacion((actual) => actual === "billetes" ? "monedas" : "billetes");
+  };
   const [error, setError] = (0, import_react4.useState)("");
   const [exito, setExito] = (0, import_react4.useState)("");
   const [enviando, setEnviando] = (0, import_react4.useState)(false);
@@ -126149,6 +126156,7 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
     setMostrarAnulacion(false);
     setMotivoAnulacion("");
     setConteoConfirmado(null);
+    setFamiliaDenominacion("billetes");
     const pendiente = typeof leerBorradorArqueo === "function" ? leerBorradorArqueo(fecha) : null;
     if (!pendiente) {
       setBorradorRecuperado(false);
@@ -126361,7 +126369,8 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
         borradorRecuperado && h3("div", { className: "text-[11.5px] mb-2 p-2 rounded-lg", style: { background: C2.amberSoft } }, "Borrador de arqueo recuperado. El reintento conserva el mismo identificador."),
         h3(Field, { label: estaEnModoDenominaciones ? "Efectivo contado por denominaciones (\u20AC)" : "Efectivo contado en caja (\u20AC)" }, h3(Input, { type: "number", min: "0", step: "0.01", value: estaEnModoDenominaciones ? String(totalDenominaciones) : contado, disabled: enviando || estaEnModoDenominaciones, onChange: (e2) => setContado(e2.target.value) })),
         h3("div", { className: "mb-3" }, h3(Btn, { small: true, variant: "ghost", disabled: enviando, ariaPressed: estaEnModoDenominaciones, onClick: () => cambiarModoConteo(estaEnModoDenominaciones ? "manual" : "denominaciones") }, estaEnModoDenominaciones ? "Volver a importe manual" : "Contar por denominaciones")),
-        estaEnModoDenominaciones && h3("div", { className: "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 mb-3 p-2 rounded-lg", style: { background: C2.bg }, role: "group", "aria-label": "Billetes y monedas en euros" }, valoresDenominacion.map((valor) => {
+        estaEnModoDenominaciones && h3("div", { className: "mb-2", role: "tablist", "aria-label": "Tipo de denominación" }, h3("div", { className: "grid grid-cols-2 gap-2" }, h3("button", { type: "button", role: "tab", "aria-selected": familiaDenominacion === "billetes", "aria-controls": "arqueo-panel-billetes", className: "la-arqueo-tab rounded-lg px-3 py-2 font-medium", style: { minHeight: 48, background: familiaDenominacion === "billetes" ? C2.accentSoft : C2.bg, color: familiaDenominacion === "billetes" ? C2.accent : C2.inkSoft, border: `1px solid ${familiaDenominacion === "billetes" ? C2.accentFill : C2.line}` }, onClick: () => setFamiliaDenominacion("billetes"), onKeyDown: cambiarFamiliaConTeclado }, "Billetes"), h3("button", { type: "button", role: "tab", "aria-selected": familiaDenominacion === "monedas", "aria-controls": "arqueo-panel-monedas", className: "la-arqueo-tab rounded-lg px-3 py-2 font-medium", style: { minHeight: 48, background: familiaDenominacion === "monedas" ? C2.accentSoft : C2.bg, color: familiaDenominacion === "monedas" ? C2.accent : C2.inkSoft, border: `1px solid ${familiaDenominacion === "monedas" ? C2.accentFill : C2.line}` }, onClick: () => setFamiliaDenominacion("monedas"), onKeyDown: cambiarFamiliaConTeclado }, "Monedas"))),
+        estaEnModoDenominaciones && h3("div", { id: `arqueo-panel-${familiaDenominacion}`, className: "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 mb-3 p-2 rounded-lg", style: { background: C2.bg }, role: "tabpanel", "aria-label": familiaDenominacion === "billetes" ? "Billetes en euros" : "Monedas en euros" }, valoresDenominacion.map((valor) => {
           const clave = String(valor);
           const cantidad = Number(denominaciones[clave]) || 0;
           const esMoneda = valor < 5;
