@@ -126787,7 +126787,31 @@ function resumenMediosVentaCajaPM09(movs = [], fecha = "") {
   Object.keys(reversos).forEach((k) => reversos[k] = redondearDineroPM08(reversos[k] || 0));
   return { ventas, reversos, neto, ventasIncluidas, reversosIncluidos };
 }
-function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, encargos = [], movimientosCaja = [], registrarMovimientoCaja, eliminarMovimientoCaja, leerBorradorArqueo, leerBorradorMovimientoCaja, abrirSesionCajaA10, consultarEsperadoServidor, irACierreCaja = null }) {
+function escaparHtmlResguardoPM08(valor) {
+  return String(valor ?? "").replace(/[&<>"']/g, (caracter) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[caracter]);
+}
+function abrirResguardoArqueoPM08({ arqueo, contexto = {}, localNombre = "", denominaciones = {}, medios = {}, cierre = null } = {}) {
+  if (typeof window === "undefined" || !arqueo) return { ok: false, error: "El resguardo todavía no está disponible." };
+  const ventana = window.open("", "_blank", "noopener,noreferrer,width=820,height=920");
+  if (!ventana) return { ok: false, error: "El navegador ha bloqueado la ventana del resguardo. Permite ventanas emergentes para este sitio." };
+  const dinero = (valor) => `€${redondearDineroPM08(valor || 0).toFixed(2).replace(".", ",")}`;
+  const filasDenominaciones = Object.entries(denominaciones || {}).filter(([, cantidad]) => Number(cantidad) > 0).map(([valor, cantidad]) => `<tr><td>${escaparHtmlResguardoPM08(Number(valor) >= 1 ? `Billete de ${valor} €` : `Moneda de ${Number(valor).toFixed(2)} €`)}</td><td>${escaparHtmlResguardoPM08(cantidad)}</td><td>${dinero(Number(valor) * Number(cantidad))}</td></tr>`).join("");
+  const filasMedios = Object.entries(medios || {}).filter(([, importe]) => Number(importe) !== 0).map(([medio, importe]) => `<tr><td>${escaparHtmlResguardoPM08(medio)}</td><td>${dinero(importe)}</td></tr>`).join("");
+  const contextoHtml = [
+    ["Local", localNombre || contexto.localId || "—"],
+    ["Caja", contexto.cajaId || "—"],
+    ["Terminal", contexto.terminalId || "—"],
+    ["Sesión", contexto.sessionId || "—"],
+    ["Día operativo", contexto.operatingDay || arqueo.fecha || "—"]
+  ].map(([etiqueta, valor]) => `<div><small>${escaparHtmlResguardoPM08(etiqueta)}</small><strong>${escaparHtmlResguardoPM08(valor)}</strong></div>`).join("");
+  ventana.document.open();
+  ventana.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Resguardo de arqueo ${escaparHtmlResguardoPM08(arqueo.fecha || "")}</title><style>body{font:14px system-ui,sans-serif;color:#20232a;margin:28px;max-width:760px}h1{font-size:22px;margin:0 0 4px}h2{font-size:15px;margin:24px 0 8px;border-bottom:1px solid #ccd1d8;padding-bottom:5px}p{margin:5px 0;color:#59616d}.contexto{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;background:#f2f4f7;padding:12px;border-radius:8px}.contexto small,.contexto strong{display:block}.contexto small{color:#66717e;font-size:11px}.contexto strong{margin-top:3px;overflow-wrap:anywhere}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:7px 5px;border-bottom:1px solid #e1e5ea}th:last-child,td:last-child{text-align:right}.total{font-size:19px;font-weight:700;margin-top:12px}.nota{white-space:pre-wrap;background:#fff7df;padding:10px;border-radius:8px}@media print{body{margin:12mm}.no-print{display:none}.contexto{break-inside:avoid}}</style></head><body><h1>Resguardo de arqueo de caja</h1><p>Generado desde L&amp;A Suite · ${escaparHtmlResguardoPM08(new Date().toLocaleString("es-ES"))}</p><h2>Contexto operativo</h2><div class="contexto">${contextoHtml}</div><h2>Resultado</h2><p>Estado: <strong>${escaparHtmlResguardoPM08(arqueo.estado || "ACTIVO")}</strong></p><p>Esperado: <strong>${dinero(arqueo.efectivoEsperado)}</strong> · Contado: <strong>${dinero(arqueo.efectivoContado)}</strong> · Diferencia: <strong>${dinero(arqueo.diferencia)}</strong></p>${arqueo.notas ? `<div class="nota"><strong>Notas / motivo:</strong><br>${escaparHtmlResguardoPM08(arqueo.notas)}</div>` : ""}${filasDenominaciones ? `<h2>Desglose de efectivo</h2><table><thead><tr><th>Denominación</th><th>Unidades</th><th>Subtotal</th></tr></thead><tbody>${filasDenominaciones}</tbody></table>` : ""}${filasMedios ? `<h2>Medios de pago del contexto cargado</h2><table><thead><tr><th>Medio</th><th>Importe</th></tr></thead><tbody>${filasMedios}</tbody></table>` : ""}${cierre ? `<h2>Estado del cierre de sesión</h2><p>${escaparHtmlResguardoPM08(cierre.sessionEstado || cierre.estado || "Registrado")}</p>` : ""}<p class="no-print" style="margin-top:28px;color:#66717e">Usa la opción de imprimir del navegador y selecciona «Guardar como PDF» si necesitas un archivo.</p></body></html>`);
+  ventana.document.close();
+  ventana.focus();
+  window.setTimeout(() => ventana.print(), 80);
+  return { ok: true };
+}
+function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, encargos = [], movimientosCaja = [], registrarMovimientoCaja, eliminarMovimientoCaja, leerBorradorArqueo, leerBorradorMovimientoCaja, abrirSesionCajaA10, consultarEsperadoServidor, iniciarCierreSesionCajaA10, confirmarCierreProvisionalA10, finalizarCierreSesionCajaA10, reabrirCierreProvisionalA10, consultarCierreCajaA10, irACierreCaja = null, localId = "", localNombre = "" }) {
   const h3 = import_react4.default.createElement;
   const valoresDenominacion = [500, 200, 100, 50, 20, 10, 5, 2, 1, 0.5, 0.2, 0.1, 0.05, 0.02, 0.01];
   const imagenDenominacion = (valor) => valor >= 5 ? `./assets/euro/banknotes/banknote-${valor}.jpg` : `./assets/euro/coins/coin-${valor < 1 ? valor.toFixed(2) : valor}.png`;
@@ -126809,6 +126833,9 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
   const [exitoSesion, setExitoSesion] = (0, import_react4.useState)("");
   const [mostrarMovimientosCaja, setMostrarMovimientosCaja] = (0, import_react4.useState)(false);
   const [mostrarHistorialCaja, setMostrarHistorialCaja] = (0, import_react4.useState)(false);
+  const [estadoCierre, setEstadoCierre] = (0, import_react4.useState)(null);
+  const [accionCierre, setAccionCierre] = (0, import_react4.useState)(false);
+  const [ultimoResguardo, setUltimoResguardo] = (0, import_react4.useState)(null);
   // H-24: con la cuenta sincronizada el esperado es el del servidor; sin él no se enseña ninguna cifra estimada.
   const esperadoDelServidor = typeof consultarEsperadoServidor === "function";
   const [esperadoServidor, setEsperadoServidor] = (0, import_react4.useState)({ estado: esperadoDelServidor ? "cargando" : "local" });
@@ -126967,6 +126994,7 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
         return;
       }
       setExito(`Arqueo confirmado${r2.replayed ? " sin duplicar" : ""}: esperado \u20AC${fmt(r2.arqueo.efectivoEsperado)}, contado \u20AC${fmt(r2.arqueo.efectivoContado)}.`);
+      setUltimoResguardo({ arqueo: r2.arqueo, contexto: esperadoServidor.estado === "ok" ? esperadoServidor : {}, localNombre, denominaciones: estaEnModoDenominaciones ? denominacionesLimpias : {}, medios: porMedio, cierre: estadoCierre });
       setContado("");
       setDenominaciones({});
       setModoConteo("manual");
@@ -127099,11 +127127,11 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
             h3("button", { type: "button", disabled: enviando, onClick: () => ajustarDenominacion(valor, 1), "aria-label": `Añadir ${esMoneda ? "una moneda" : "un billete"} de ${etiqueta} euros`, className: "flex flex-col items-center justify-center gap-1 w-full rounded-lg", style: { minHeight: 74 }, "data-denominacion-valor": clave }, h3("img", { src: imagenDenominacion(valor), alt: "", "aria-hidden": "true", loading: "lazy", decoding: "async", draggable: false, onError: (e2) => {
               e2.currentTarget.style.display = "none";
             }, style: { width: esMoneda ? 48 : 84, height: esMoneda ? 48 : 38, objectFit: "contain" } }), h3("span", { className: "font-semibold mono", style: { color: C2.ink } }, "\u20AC", etiqueta), h3("span", { className: "text-[10px]", style: { color: C2.inkSoft } }, esMoneda ? "Tocar para añadir moneda" : "Tocar para añadir billete")),
-            h3("div", { className: "flex items-center justify-center gap-2" }, h3("button", { type: "button", disabled: enviando || cantidad === 0, onClick: () => ajustarDenominacion(valor, -1), "aria-label": `Quitar ${esMoneda ? "una moneda" : "un billete"} de ${etiqueta} euros`, className: "rounded-md", style: { minWidth: 44, minHeight: 44, border: `1px solid ${C2.line}` } }, "−"), h3("span", { className: "mono font-semibold", "aria-live": "polite" }, cantidad), h3("button", { type: "button", disabled: enviando || cantidad >= MAX_UNIDADES_DENOMINACION, onClick: () => ajustarDenominacion(valor, 1), "aria-label": `Añadir ${esMoneda ? "una moneda" : "un billete"} de ${etiqueta} euros`, className: "rounded-md", style: { minWidth: 44, minHeight: 44, border: `1px solid ${C2.line}` } }, "+")),
+            h3("div", { className: "flex items-center justify-center gap-2" }, h3("button", { type: "button", disabled: enviando || cantidad === 0, onClick: () => ajustarDenominacion(valor, -1), "aria-label": `Quitar ${esMoneda ? "una moneda" : "un billete"} de ${etiqueta} euros`, className: "rounded-md", style: { minWidth: 44, minHeight: 44, border: `1px solid ${C2.line}` } }, "−"), h3(Input, { type: "number", min: "0", max: String(MAX_UNIDADES_DENOMINACION), step: "1", inputMode: "numeric", value: denominaciones[clave] ?? "", disabled: enviando, onChange: (e2) => setDenominaciones((actual) => ({ ...actual, [clave]: e2.target.value })), "aria-label": `Cantidad de ${esMoneda ? "monedas" : "billetes"} de ${etiqueta} euros`, className: "mono font-semibold text-center", style: { width: 64, minHeight: 44 } }), h3("button", { type: "button", disabled: enviando || cantidad >= MAX_UNIDADES_DENOMINACION, onClick: () => ajustarDenominacion(valor, 1), "aria-label": `Añadir ${esMoneda ? "una moneda" : "un billete"} de ${etiqueta} euros`, className: "rounded-md", style: { minWidth: 44, minHeight: 44, border: `1px solid ${C2.line}` } }, "+")),
             h3("div", { className: "text-[10px] mono", style: { color: C2.inkSoft } }, `Subtotal: \u20AC${fmt(Math.round(valor * 100) * cantidad / 100)}`)
           );
         })),
-        estaEnModoDenominaciones && h3("div", { className: "text-[11.5px] mb-3", style: { color: C2.inkSoft } }, `Total por denominaciones: \u20AC${fmt(totalDenominaciones)}`),
+        h3("div", { className: "p-2 mb-3 rounded-lg", style: { background: C2.surface, border: `1px solid ${C2.line}`, position: "sticky", bottom: "calc(3.5rem + env(safe-area-inset-bottom))", zIndex: 2 }, "data-arqueo-total-fijo": "1" }, h3("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, estaEnModoDenominaciones ? "Total contado por denominaciones" : "Total contado"), h3("div", { className: "text-xl font-semibold mono" }, `\u20AC${fmt(contadoNumero)}`), estaEnModoDenominaciones && h3("div", { className: "text-[10.5px]", style: { color: C2.inkSoft } }, "Toca una imagen para añadir; también puedes editar las unidades.")),
         diferencia !== null && h3("div", { className: "text-[12.5px] mb-2", style: { color: diferencia === 0 ? C2.accent : Math.abs(diferencia) < 1 ? C2.amber : C2.red } }, diferencia === 0 ? "Cuadra exacto." : diferencia > 0 ? `Sobran \u20AC${fmt(diferencia)}` : `Faltan \u20AC${fmt(Math.abs(diferencia))}`),
         diferencia !== null && Math.abs(diferencia) >= 0.01 && h3("div", { className: "text-[11.5px] mb-2", style: { color: C2.amber } }, "Para confirmar un cierre con diferencia, escribe el motivo y revisa el efectivo contado."),
         h3(Field, { label: diferencia !== null && Math.abs(diferencia) >= 0.01 ? "Motivo del descuadre (obligatorio)" : "Notas (opcional)" }, h3(Input, { value: notas, disabled: enviando, onChange: (e2) => setNotas(e2.target.value), placeholder: "Ej.: retirada no registrada, cambio inicial incorrecto…" })),
@@ -127111,6 +127139,11 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
       ),
       error && h3("div", { className: "text-[12px] mt-2", style: { color: C2.red } }, error),
       exito && h3("div", { className: "text-[12px] mt-2", style: { color: C2.accent } }, exito)
+    ),
+    ultimoResguardo && h3(Card, { className: "mb-4", style: { background: C2.accentSoft, border: "none" }, "data-arqueo-resguardo": "1" },
+      h3("div", { className: "text-[12.5px] font-semibold mb-1" }, "Resguardo preparado"),
+      h3("div", { className: "text-[11.5px] mb-2", style: { color: C2.inkSoft } }, "Puedes abrirlo para imprimirlo o elegir «Guardar como PDF». El resguardo refleja el arqueo confirmado y no sustituye al registro del servidor."),
+      h3(Btn, { small: true, onClick: () => { const resultado = abrirResguardoArqueoPM08(ultimoResguardo); if (!resultado.ok) setError(resultado.error); } }, "Abrir resguardo / imprimir")
     ),
     h3(
       "div",
