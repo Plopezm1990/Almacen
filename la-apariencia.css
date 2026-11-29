@@ -4402,6 +4402,29 @@ html[data-la-diseno="orbita"] #root main[data-la-orbita-module="inicio"] [data-l
   }
 }
 
+@media (min-width: 1280px) {
+  html[data-la-diseno="orbita"] #root main[data-la-orbita-module="caja"] [data-arqueo-responsive="1"] {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(320px, .85fr);
+    align-items: start;
+    gap: var(--la-space-4);
+  }
+  html[data-la-diseno="orbita"] #root main[data-la-orbita-module="caja"] [data-arqueo-responsive="1"] > .la-ui-section-title,
+  html[data-la-diseno="orbita"] #root main[data-la-orbita-module="caja"] [data-arqueo-responsive="1"] > [data-c01-apertura-sesion],
+  html[data-la-diseno="orbita"] #root main[data-la-orbita-module="caja"] [data-arqueo-responsive="1"] > [data-arqueo-cierre-flujo],
+  html[data-la-diseno="orbita"] #root main[data-la-orbita-module="caja"] [data-arqueo-responsive="1"] > [data-arqueo-contexto],
+  html[data-la-diseno="orbita"] #root main[data-la-orbita-module="caja"] [data-arqueo-responsive="1"] > [data-arqueo-info] {
+    grid-column: 1 / -1;
+  }
+  html[data-la-diseno="orbita"] #root main[data-la-orbita-module="caja"] [data-arqueo-responsive="1"] > [data-arqueo-resumen] {
+    grid-column: 1;
+  }
+  html[data-la-diseno="orbita"] #root main[data-la-orbita-module="caja"] [data-arqueo-responsive="1"] > [data-arqueo-resguardo],
+  html[data-la-diseno="orbita"] #root main[data-la-orbita-module="caja"] [data-arqueo-responsive="1"] > [data-arqueo-historial] {
+    grid-column: 2;
+  }
+}
+
 /* F5/PM08 — arqueo responsive (QA).
    Estas reglas están acotadas al contenedor del arqueo porque el módulo Caja
    conserva una regla móvil histórica que convierte todas sus rejillas en una
@@ -4421,6 +4444,10 @@ html[data-la-diseno="orbita"] #root main[data-la-orbita-module="caja"] [data-arq
 }
 html[data-la-diseno="orbita"] #root main[data-la-orbita-module="caja"] [data-arqueo-responsive="1"] [data-arqueo-action-bar] button {
   min-height: 48px !important;
+}
+html[data-la-diseno="orbita"] #root main[data-la-orbita-module="caja"] [data-arqueo-responsive="1"] .la-arqueo-tab:focus-visible {
+  outline: 3px solid var(--c-focus-ring) !important;
+  outline-offset: 2px;
 }
 @media (min-width: 1024px) {
   html[data-la-diseno="orbita"] #root main[data-la-orbita-module="caja"] [data-arqueo-responsive="1"] > [data-arqueo-contexto],
