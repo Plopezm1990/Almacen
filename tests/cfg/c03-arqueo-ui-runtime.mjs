@@ -226,7 +226,7 @@ try {
     const setter = Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value').set;
     await act(async () => { setter.call(cantidad20, '4'); cantidad20.dispatchEvent(new dom.window.Event('input', { bubbles: true })); });
     ok('D7 permite editar directamente las unidades de una denominación', texto().includes('€80,00') && cantidad20?.value === '4', texto().slice(-700));
-    ok('D8 mantiene visible el total en el bloque fijo para móvil', !!document.querySelector('[data-arqueo-total-fijo]') && getComputedStyle(document.querySelector('[data-arqueo-total-fijo]')).position === 'sticky', texto().slice(-700));
+    ok('D8 mantiene visible el total en el bloque fijo para móvil', document.querySelector('[data-arqueo-total-fijo]')?.getAttribute('style')?.includes('position: sticky'), texto().slice(-700));
     await act(async () => { root.unmount(); });
   }
 } catch (error) {
