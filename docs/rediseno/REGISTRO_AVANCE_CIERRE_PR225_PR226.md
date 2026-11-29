@@ -496,3 +496,27 @@ Reglas que esta sesión (Claude, cierre de #226/#225) adopta, tal como se pidier
 - Decisiones pendientes: E (política de lectura de empleados, recomendado no aplicar), D3, D5, D6 y D8
 - Siguiente acción: leer el CI final de #225; después, repetir el ensayo del lanzamiento con la lista de 77 versiones recalculada el día del lanzamiento
 - Responsable de la siguiente acción: Claude
+
+## Registro de avance — 2026-11-29 13:43
+
+- Responsable: Claude (cierre de #226 / #225)
+- Sesión/agente: Claude Code · Sonnet 5.5
+- PR: #225
+- Rama: `rediseno/f0-base-qa`
+- Commit: `7e45fd9e` (sin cambios; solo este registro)
+- Objetivo: leer el CI final de #225 sobre la cabeza tras fusionar #229
+- Estado anterior: CI en curso (37 correctas y `node-y-postgres` pendiente)
+- Cambio realizado: ninguno
+- Archivos modificados: este registro
+- Migraciones creadas, renombradas o eliminadas: ninguna
+- Entorno afectado:
+  - [ ] Local
+  - [ ] QA
+  - [ ] Producción
+- Migraciones aplicadas: ninguna
+- Pruebas ejecutadas y resultado: CI de #225 sobre `7e45fd9e`: **40 comprobaciones correctas, 2 neutrales (Netlify), 0 fallos, nada pendiente**; estado `CLEAN` y `MERGEABLE`; sigue en borrador con base `release`. Árbol idéntico al probado en local (batería 354/354, árbol limpio)
+- Resultado: **puerta técnica de #225 cerrada en verde sobre `7e45fd9e`**
+- Riesgos o incidencias: ninguna nueva. Esta puerta debe repetirse sobre la cabeza final si cambia el contenido de #225 antes del lanzamiento
+- Decisiones pendientes: E (política de lectura de empleados, recomendado no aplicar), D3, D5, D6 y D8; pasar #225 a listo y fusionarla es decisión del usuario
+- Siguiente acción: decisiones pendientes y planificar la ventana de lanzamiento (repetir el ensayo con la lista de 77 versiones recalculada ese día)
+- Responsable de la siguiente acción: el usuario
