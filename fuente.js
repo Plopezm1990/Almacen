@@ -127126,10 +127126,10 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
       ),
       h3("div", { className: "text-[10.5px] mt-2", style: { color: C2.inkSoft } }, esperadoDelServidor ? "El servidor valida local, terminal, sesi\xF3n y d\xEDa operativo al guardar." : "Modo local: el contexto de sesi\xF3n se validar\xE1 al sincronizar.")
     ),
-    h3(Card, { className: "mb-4", style: { background: C2.accentSoft, border: "none" } }, h3("div", { className: "text-[12.5px]" }, "El efectivo esperado se calcula con la sesi\xF3n activa y el libro de caja; el contado admite 0 \u20AC y nunca se borra f\xEDsicamente.")),
+    h3(Card, { className: "mb-4", style: { background: C2.accentSoft, border: "none" }, "data-arqueo-info": "1" }, h3("div", { className: "text-[12.5px]" }, "El efectivo esperado se calcula con la sesi\xF3n activa y el libro de caja; el contado admite 0 \u20AC y nunca se borra f\xEDsicamente.")),
     h3(
       Card,
-      { className: "mb-4" },
+      { className: "mb-4", "data-arqueo-resumen": "1" },
       h3(Field, { label: "Fecha" }, h3(Input, { type: "date", value: fecha, disabled: enviando || anulando, onChange: (e2) => setFecha(e2.target.value) })),
       h3(
         "div",
@@ -127213,7 +127213,7 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
     ),
     h3(
       "div",
-      { className: "mt-2" },
+      { className: "mt-2", "data-arqueo-historial": "1" },
       h3("div", { className: "flex items-center justify-between gap-2 mb-2" },
         h3("div", { className: "text-[12px] font-medium", style: { color: C2.inkSoft } }, "Historial de arqueos"),
         h3(Btn, { small: true, variant: "ghost", onClick: () => setMostrarHistorialCaja((v) => !v) }, mostrarHistorialCaja ? "Ocultar historial" : "Mostrar historial")
