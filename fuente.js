@@ -126858,9 +126858,16 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
   const sessionIdServidor = esperadoServidor.estado === "ok" ? esperadoServidor.sessionId || null : null;
   const resumenVentasCaja = resumenMediosVentaCajaPM09(movimientos, fecha, sessionIdServidor);
   const porMedioOtros = { Efectivo: 0, Tarjeta: 0, Transferencia: 0, Otro: 0 };
+  const cobrosEncargoAplicados = new Set();
+  let cobrosEncargoSinSesion = 0;
   encargos.forEach((e2) => {
     (e2.cobros || []).forEach((c22) => {
       if (c22.fecha !== fecha) return;
+      if (sessionIdServidor && c22.sessionId && String(c22.sessionId) !== String(sessionIdServidor)) return;
+      if (sessionIdServidor && !c22.sessionId) cobrosEncargoSinSesion++;
+      const claveCobro = String(c22.id || `${e2.id || "encargo"}:${c22.concepto || "cobro"}:${c22.fecha}:${c22.importe}:${c22.medioPago || "Efectivo"}`);
+      if (cobrosEncargoAplicados.has(claveCobro)) return;
+      cobrosEncargoAplicados.add(claveCobro);
       const medioRaw = String(c22.medioPago || "Efectivo").trim().toUpperCase();
       const claveMedio = medioRaw === "EFECTIVO" ? "Efectivo" : medioRaw === "TARJETA" ? "Tarjeta" : medioRaw === "TRANSFERENCIA" ? "Transferencia" : "Otro";
       porMedioOtros[claveMedio] = (porMedioOtros[claveMedio] || 0) + (Number(c22.importe) || 0);
@@ -126868,7 +126875,8 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
   });
   const porMedio = { Efectivo: 0, Tarjeta: 0, Transferencia: 0, Otro: 0 };
   Object.keys(porMedio).forEach((k) => porMedio[k] = redondearDineroPM08((resumenVentasCaja.neto[k] || 0) + (porMedioOtros[k] || 0)));
-  const movimientosCajaDelDia = movimientosCaja.filter((m22) => m22.fecha === fecha);
+  const movimientosCajaDelDia = movimientosCaja.filter((m22) => m22.fecha === fecha && (!sessionIdServidor || String(m22.sessionId || "") === String(sessionIdServidor)));
+  const mediosVentaReconciliables = !sessionIdServidor || resumenVentasCaja.ventasSinSesion === 0 && cobrosEncargoSinSesion === 0;
   const netoCaja = movimientosCajaDelDia.reduce((acc, m22) => {
     const efecto = Number(m22.efectoEfectivo);
     if (Number.isFinite(efecto)) return acc + efecto;
@@ -127072,7 +127080,7 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
   }));
   return h3(
     "div",
-    null,
+    { className: "w-full max-w-[1440px] mx-auto", "data-arqueo-responsive": "1" },
     h3(SectionTitle, null, "Arqueo de caja"),
     typeof abrirSesionCajaA10 === "function" ? h3(Card, { className: "mb-4", "data-c01-apertura-sesion": "1", style: { background: C2.accentSoft, border: "none" } },
       h3("div", { className: "text-[12.5px] font-semibold mb-1" }, "Apertura de sesión de caja"),
@@ -127096,19 +127104,30 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
       estadoCierre?.sessionEstado === "EN_CIERRE" && h3(Btn, { small: true, disabled: accionCierre || !Number.isFinite(contadoParaCierre), onClick: () => ejecutarAccionCierre("cierre provisional", () => confirmarCierreProvisionalA10({ efectivoContado: contadoParaCierre })) }, accionCierre ? "Procesando…" : "Confirmar cierre provisional"),
       estadoCierre?.sessionEstado === "CIERRE_PROVISIONAL" && h3("div", { className: "flex flex-wrap gap-2" }, h3(Btn, { small: true, disabled: accionCierre, onClick: () => ejecutarAccionCierre("cierre definitivo", finalizarCierreSesionCajaA10) }, accionCierre ? "Procesando…" : "Finalizar cierre definitivo"), typeof reabrirCierreProvisionalA10 === "function" && h3(Btn, { small: true, variant: "ghost", disabled: accionCierre, onClick: () => ejecutarAccionCierre("reapertura", () => reabrirCierreProvisionalA10({ motivo: "Revisión solicitada desde Arqueo de caja" })) }, "Reabrir para revisar"))
     ) : null,
-    h3(Card, { className: "mb-4", style: { background: C2.accentSoft, border: "none" } }, h3("div", { className: "text-[12.5px]" }, "El cierre es diario y pertenece a un solo local. El servidor calcula el efectivo esperado con la base declarada y el libro de caja; el contado admite 0 \u20AC y nunca se borra f\xEDsicamente.")),
+    h3(Card, { className: "mb-4", style: { background: C2.accentSoft, border: "none" }, "data-arqueo-contexto": "1" },
+      h3("div", { className: "text-[12.5px] font-semibold mb-2" }, "Contexto del arqueo"),
+      h3("div", { className: "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 text-[10.5px]" },
+        h3("div", null, h3("div", { style: { color: C2.inkSoft } }, "Local"), h3("div", { className: "font-semibold" }, localNombre || esperadoServidor.localId || localId || "—")),
+        h3("div", null, h3("div", { style: { color: C2.inkSoft } }, "Caja"), h3("div", { className: "font-semibold mono" }, esperadoServidor.cajaId || "Pendiente")),
+        h3("div", null, h3("div", { style: { color: C2.inkSoft } }, "Terminal"), h3("div", { className: "font-semibold mono" }, esperadoServidor.terminalId || "Pendiente")),
+        h3("div", null, h3("div", { style: { color: C2.inkSoft } }, "Sesi\xF3n"), h3("div", { className: "font-semibold mono" }, esperadoServidor.sessionId || "Pendiente")),
+        h3("div", null, h3("div", { style: { color: C2.inkSoft } }, "D\xEDa operativo"), h3("div", { className: "font-semibold" }, esperadoServidor.operatingDay || fecha))
+      ),
+      h3("div", { className: "text-[10.5px] mt-2", style: { color: C2.inkSoft } }, esperadoDelServidor ? "El servidor valida local, terminal, sesi\xF3n y d\xEDa operativo al guardar." : "Modo local: el contexto de sesi\xF3n se validar\xE1 al sincronizar.")
+    ),
+    h3(Card, { className: "mb-4", style: { background: C2.accentSoft, border: "none" } }, h3("div", { className: "text-[12.5px]" }, "El efectivo esperado se calcula con la sesi\xF3n activa y el libro de caja; el contado admite 0 \u20AC y nunca se borra f\xEDsicamente.")),
     h3(
       Card,
       { className: "mb-4" },
       h3(Field, { label: "Fecha" }, h3(Input, { type: "date", value: fecha, disabled: enviando || anulando, onChange: (e2) => setFecha(e2.target.value) })),
       h3(
         "div",
-        { className: "grid grid-cols-2 gap-3 my-3" },
+        { className: "grid grid-cols-1 sm:grid-cols-2 gap-3 my-3" },
         h3("div", null, h3("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, "Efectivo esperado"), h3("div", { className: "text-xl font-semibold mono", "data-arqueo-esperado": esperadoDelServidor ? esperadoServidor.estado : "local" }, efectivoEsperado === null ? esperadoServidor.estado === "cargando" ? "Calculando\u2026" : "No disponible" : ["\u20AC", fmt(efectivoEsperado)])),
         h3("div", null, h3("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, "Otras ventas"), h3("div", { className: "text-xl font-semibold mono", style: { color: C2.inkSoft } }, "\u20AC", fmt((porMedio.Tarjeta || 0) + (porMedio.Transferencia || 0) + (porMedio.Otro || 0))))
       ),
-      h3("div", { className: "grid grid-cols-2 md:grid-cols-4 gap-2 mb-3", "data-arqueo-medios": "1" }, Object.entries(porMedio).map(([medio, importe]) => h3("div", { key: medio, className: "p-2 rounded-lg", style: { background: C2.bg } }, h3("div", { className: "text-[10.5px]", style: { color: C2.inkSoft } }, medio), h3("div", { className: "mono font-semibold" }, "\u20AC", fmt(importe))))),
-      h3("div", { className: "text-[10.5px] mb-3 p-2 rounded-lg", style: { background: C2.accentSoft, color: C2.inkSoft } }, "Solo el efectivo esperado se compara con el dinero físico. Las ventas con tarjeta, transferencia y otros medios se concilian aparte y no deben contarse como efectivo."),
+      h3("div", { className: "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 mb-3", "data-arqueo-medios": "1" }, Object.entries(porMedio).map(([medio, importe]) => h3("div", { key: medio, className: "p-2 rounded-lg", style: { background: C2.bg } }, h3("div", { className: "text-[10.5px]", style: { color: C2.inkSoft } }, medio), h3("div", { className: "mono font-semibold" }, "\u20AC", fmt(importe))))),
+      h3("div", { className: "text-[10.5px] mb-3 p-2 rounded-lg", style: { background: C2.accentSoft, color: C2.inkSoft }, "data-arqueo-conciliacion-alcance": mediosVentaReconciliables ? "completo" : "informativo" }, mediosVentaReconciliables ? "Solo el efectivo esperado se compara con el dinero f\xEDsico. Las ventas con tarjeta, transferencia y otros medios se muestran como resumen del contexto cargado." : "El efectivo esperado s\xED es autoritativo para esta sesi\xF3n. El resumen de tarjetas, transferencias y otros medios es informativo del d\xEDa/local porque parte de las ventas no trae session_id; no se utiliza para aprobar el cierre."),
       esperadoDelServidor ? h3(
         "div",
         { className: "text-[10.5px] mb-3", style: { color: esperadoServidor.estado === "error" ? C2.red : C2.inkSoft }, role: esperadoServidor.estado === "error" ? "alert" : void 0 },
@@ -127154,16 +127173,16 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
         borradorRecuperado && h3("div", { className: "text-[11.5px] mb-2 p-2 rounded-lg", style: { background: C2.amberSoft } }, "Borrador de arqueo recuperado. El reintento conserva el mismo identificador."),
         h3(Field, { label: estaEnModoDenominaciones ? "Efectivo contado por denominaciones (\u20AC)" : "Efectivo contado en caja (\u20AC)" }, h3(Input, { type: "number", min: "0", step: "0.01", value: estaEnModoDenominaciones ? String(totalDenominaciones) : contado, disabled: enviando || estaEnModoDenominaciones, onChange: (e2) => setContado(e2.target.value), autoFocus: true })),
         h3("div", { className: "mb-3" }, h3(Btn, { small: true, variant: "ghost", disabled: enviando, "aria-pressed": estaEnModoDenominaciones, onClick: () => cambiarModoConteo(estaEnModoDenominaciones ? "manual" : "denominaciones") }, estaEnModoDenominaciones ? "Volver a importe manual" : "Contar por denominaciones")),
-        estaEnModoDenominaciones && h3("div", { className: "grid grid-cols-2 sm:grid-cols-3 gap-2 mb-3 p-2 rounded-lg", style: { background: C2.bg }, role: "group", "aria-label": "Billetes y monedas en euros" }, valoresDenominacion.map((valor) => {
+        estaEnModoDenominaciones && h3("div", { className: "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 mb-3 p-2 rounded-lg", style: { background: C2.bg }, role: "group", "aria-label": "Billetes y monedas en euros" }, valoresDenominacion.map((valor) => {
           const clave = String(valor);
           const cantidad = Number(denominaciones[clave]) || 0;
           const esMoneda = valor < 5;
           const etiqueta = valor < 1 ? valor.toFixed(2) : valor.toFixed(0);
           return h3("div", { key: clave, className: "flex flex-col items-center gap-1.5 p-1.5 rounded-lg", style: { border: `1px solid ${C2.line}` } },
-            h3("button", { type: "button", disabled: enviando, onClick: () => ajustarDenominacion(valor, 1), "aria-label": `Añadir ${esMoneda ? "una moneda" : "un billete"} de ${etiqueta} euros`, className: "flex flex-col items-center justify-center gap-1 w-full rounded-lg", style: { minHeight: 74 }, "data-denominacion-valor": clave }, h3("img", { src: imagenDenominacion(valor), alt: "", "aria-hidden": "true", loading: "lazy", decoding: "async", draggable: false, onError: (e2) => {
+            h3("button", { type: "button", disabled: enviando, onClick: () => ajustarDenominacion(valor, 1), "aria-label": `Añadir ${esMoneda ? "una moneda" : "un billete"} de ${etiqueta} euros`, className: "flex flex-col items-center justify-center gap-1 w-full rounded-lg touch-manipulation", style: { minHeight: 88 }, "data-denominacion-valor": clave }, h3("img", { src: imagenDenominacion(valor), alt: "", "aria-hidden": "true", loading: "lazy", decoding: "async", draggable: false, onError: (e2) => {
               e2.currentTarget.style.display = "none";
             }, style: { width: esMoneda ? 48 : 84, height: esMoneda ? 48 : 38, objectFit: "contain" } }), h3("span", { className: "font-semibold mono", style: { color: C2.ink } }, "\u20AC", etiqueta), h3("span", { className: "text-[10px]", style: { color: C2.inkSoft } }, esMoneda ? "Tocar para añadir moneda" : "Tocar para añadir billete")),
-            h3("div", { className: "flex items-center justify-center gap-2" }, h3("button", { type: "button", disabled: enviando || cantidad === 0, onClick: () => ajustarDenominacion(valor, -1), "aria-label": `Quitar ${esMoneda ? "una moneda" : "un billete"} de ${etiqueta} euros`, className: "rounded-md", style: { minWidth: 44, minHeight: 44, border: `1px solid ${C2.line}` } }, "−"), h3(Input, { type: "number", min: "0", max: String(MAX_UNIDADES_DENOMINACION), step: "1", inputMode: "numeric", value: denominaciones[clave] ?? "", disabled: enviando, onChange: (e2) => setDenominaciones((actual) => ({ ...actual, [clave]: e2.target.value })), "aria-label": `Cantidad de ${esMoneda ? "monedas" : "billetes"} de ${etiqueta} euros`, className: "mono font-semibold text-center", style: { width: 64, minHeight: 44 } }), h3("button", { type: "button", disabled: enviando || cantidad >= MAX_UNIDADES_DENOMINACION, onClick: () => ajustarDenominacion(valor, 1), "aria-label": `Añadir ${esMoneda ? "una moneda" : "un billete"} de ${etiqueta} euros`, className: "rounded-md", style: { minWidth: 44, minHeight: 44, border: `1px solid ${C2.line}` } }, "+")),
+            h3("div", { className: "flex items-center justify-center gap-2" }, h3("button", { type: "button", disabled: enviando || cantidad === 0, onClick: () => ajustarDenominacion(valor, -1), "aria-label": `Quitar ${esMoneda ? "una moneda" : "un billete"} de ${etiqueta} euros`, className: "rounded-md touch-manipulation", style: { minWidth: 48, minHeight: 48, border: `1px solid ${C2.line}` } }, "−"), h3(Input, { type: "number", min: "0", max: String(MAX_UNIDADES_DENOMINACION), step: "1", inputMode: "numeric", value: denominaciones[clave] ?? "", disabled: enviando, onChange: (e2) => setDenominaciones((actual) => ({ ...actual, [clave]: e2.target.value })), "aria-label": `Cantidad de ${esMoneda ? "monedas" : "billetes"} de ${etiqueta} euros`, className: "mono font-semibold text-center", style: { width: 64, minHeight: 48 } }), h3("button", { type: "button", disabled: enviando || cantidad >= MAX_UNIDADES_DENOMINACION, onClick: () => ajustarDenominacion(valor, 1), "aria-label": `Añadir ${esMoneda ? "una moneda" : "un billete"} de ${etiqueta} euros`, className: "rounded-md touch-manipulation", style: { minWidth: 48, minHeight: 48, border: `1px solid ${C2.line}` } }, "+")),
             h3("div", { className: "text-[10px] mono", style: { color: C2.inkSoft } }, `Subtotal: \u20AC${fmt(Math.round(valor * 100) * cantidad / 100)}`)
           );
         })),
