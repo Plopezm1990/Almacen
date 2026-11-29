@@ -299,3 +299,27 @@ Reglas que esta sesión (Claude, cierre de #226/#225) adopta, tal como se pidier
 - Decisiones pendientes: D2, D3, D5, D6 y D8
 - Siguiente acción: revisar el CI final de #225 sobre `6cfb55bf`; ensayo de migraciones cuando haya copia con esquema de producción (D2)
 - Responsable de la siguiente acción: Claude (CI); el usuario (D2 y demás decisiones)
+
+## Registro de avance — 2026-11-29 10:20
+
+- Responsable: Claude (cierre de #226 / #225)
+- Sesión/agente: Claude Code · Sonnet 5.5
+- PR: #225 (preparación del lanzamiento)
+- Rama: `correccion/ola0-tpv-2026-11-26` (solo documentación local)
+- Commit: sin empujar
+- Objetivo: D2, opción C: informes de solo lectura `01` y `04` y historial de migraciones sobre producción, con la autorización expresa del usuario en el chat
+- Estado anterior: sin lectura alguna de producción; riesgo de deriva de las 12 funciones sin comprobar
+- Cambio realizado: ninguno en producción ni en el código. Solo `SELECT`s sobre `flqercbgpgmmfaakrwkc`
+- Archivos modificados: `docs/rediseno/lanzamiento-produccion/RESULTADO_LECTURA_PRODUCCION_2026-11-29.md` (nuevo) y este registro
+- Migraciones creadas, renombradas o eliminadas: ninguna
+- Entorno afectado:
+  - [ ] Local
+  - [ ] QA
+  - [x] Producción (solo lectura)
+- Migraciones aplicadas: ninguna
+- Pruebas ejecutadas y resultado: ver el archivo de resultado. Resumen: 12/12 funciones `LISTA_PARA_MIGRAR` (sin deriva); ninguna de las 20 consta en el historial (183 migraciones, última `20261112111632`, sin duplicados); `m03_server_aal2_gate` consta aplicada; privilegios por quitar: 3 filas sobre `clientes_empresa`; migración 1 anterior a la última del historial (`--include-all`)
+- Resultado: **sin bloqueos por deriva**; falta el ensayo de las 20 en orden sobre una copia
+- Riesgos o incidencias: los guiones se ejecutaron sin `begin read only;`/`rollback;` porque el conector devuelve solo la última sentencia (son un único `SELECT` cada uno). Huellas `md5` de las definiciones vivas para la vuelta atrás: `abc_c04_bloqueos_cierre 1788bf91…`, `abc_transicionar_linea_operativa 3de83015…`, `abc_c07d_emitir_checkout e4f92656…`, `abc_c07d_estado_configuracion_emision 710157fb…`, `abc_c07d_registrar_documento_fiscal 7bbdccd2…`, `abc_cancelar_pedido d1b92245…`, `abc_cerrar_cuenta_pagada 1da3bcf6…`, `abc_ensayar_cierre_sesion_caja 47664b9d…`, `abc_reservar_numero_documental 1b70abe5…`, `abc_resolver_emision_documental 7d72444b…`, `pm11_finalizar_creacion_cuenta_empleado 354cd375…`
+- Decisiones pendientes: D2 (opción B, copia para el ensayo), D3, D5, D6 y D8
+- Siguiente acción: decidir si se hace el ensayo B; el CI final de #225
+- Responsable de la siguiente acción: el usuario (decisión); Claude (CI y ensayo)
