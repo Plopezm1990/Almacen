@@ -93,32 +93,39 @@ La investigación de Astra 6.0 se ha aplicado mediante recursos locales, sin dep
 - La interfaz mantiene el valor textual y un fallback textual si una imagen no carga; el conteo no depende de la disponibilidad de la imagen.
 - Los recursos se sirven desde el propio proyecto para mantener un comportamiento estable y evitar dependencia de terceros en tiempo de ejecución.
 
+## Mejora móvil y resguardo local
+
+- Cada denominación admite ahora edición directa de unidades con teclado numérico, además de los controles `+` y `−` táctiles.
+- El total contado queda en un bloque fijo durante el desplazamiento móvil para que el usuario no pierda el importe que va a guardar.
+- Después de confirmar un arqueo se ofrece un resguardo local imprimible. Abre una ventana aislada con el contexto operativo, esperado, contado, diferencia, desglose de denominaciones y medios cargados; el navegador permite imprimirlo o elegir «Guardar como PDF».
+- El resguardo local es una ayuda operativa y no sustituye al resguardo autoritativo del cierre que debe persistir C04 con su identificador, actor, auditoría y estado definitivo.
+
 ## Verificación realizada
 
 La corrección y los recursos ya cuentan con estas comprobaciones:
 
-- Runtime de interacción añadido al test existente `tests/cfg/c03-arqueo-ui-runtime.mjs`: **13/13 comprobaciones superadas**.
-- Contrato frontend PM08: **68 checks superados**.
+- Runtime de interacción añadido al test existente `tests/cfg/c03-arqueo-ui-runtime.mjs`: **15/15 comprobaciones superadas**.
+- Contrato frontend PM08: **71 checks superados**.
 - Contrato H-24 del esperado del arqueo desde el servidor: **OK**.
 - Contrato de migración PM08: **51 checks superados**.
 - Comprobación de sintaxis JavaScript superada.
 - `python -I source-recovery/recuperar_candidato.py --check`: paridad exacta del cuerpo de aplicación superada.
 - `git diff --check`: sin errores de espacios o formato.
 
-El runtime cubre, entre otros casos, guardar desde denominaciones sin introducir importe manual, cero explícito, cambio de modo, cálculo de céntimos, límites y recuperación del formulario. Estas comprobaciones son de contrato/runtime; no sustituyen todavía la prueba manual de la aplicación desplegada en el navegador de QA.
+El runtime cubre, entre otros casos, guardar desde denominaciones sin introducir importe manual, cero explícito, cambio de modo, cálculo de céntimos, límites, edición directa de unidades, total fijo y recuperación del formulario. Estas comprobaciones son de contrato/runtime; no sustituyen todavía la prueba manual de la aplicación desplegada en el navegador de QA.
 
 ## Límites pendientes explícitos
 
 La fase de fiabilidad del conteo, la incorporación local de imágenes, la mejora de contexto y la separación de acciones del flujo están realizadas en el código de QA. Siguen pendientes estos límites, que no deben darse por resueltos:
 
-- Probar el flujo completo en el navegador desplegado de QA, incluyendo carga visual de las 15 imágenes y guardado contra el entorno compartido.
+- Probar el flujo completo en el navegador desplegado de QA, incluyendo carga visual de las 15 imágenes, edición directa, resguardo y guardado contra el entorno compartido. En la última comprobación el deploy abrió correctamente, pero quedó en la pantalla de inicio de sesión y no se introdujeron credenciales.
 - Confirmar en QA el comportamiento ante timeout, reintento y doble pulsación con datos controlados.
 - Los pagos no efectivos no tienen un `session_id` directo en el modelo actual. Por ello, tarjetas, transferencias, otros medios, pagos mixtos y sus reembolsos todavía no pueden presentarse como una conciliación completa y autoritativa por sesión únicamente desde el cliente.
 - En C04 las denominaciones todavía no se persisten como el desglose real de billetes y monedas; el cierre conserva actualmente el dato compatible con el esquema existente, por lo que la persistencia completa requiere una decisión y cambio de servidor coordinados.
 - La unicidad activa del arqueo continúa siendo por empresa/local/día, aunque el esperado económico se calcula por sesión. Esto limita tener varios arqueos activos independientes para distintas sesiones del mismo local y día.
 - La sincronización del detalle de caja continúa limitada a `2000` operaciones; el filtro por `sessionId` mejora el ámbito de los datos cargados, pero no sustituye una lectura paginada o un agregado autoritativo para sesiones con más operaciones.
 - No se han aplicado migraciones nuevas ni se ha consultado producción. La validación realizada corresponde al código y a los contratos preparados para QA.
-- Siguen pendientes las fases de diferencias, permisos de servidor, bloqueo tras cierre, resguardo y persistencia coordinada del desglose.
+- Siguen pendientes las fases de diferencias, permisos de servidor, bloqueo tras cierre, resguardo autoritativo del cierre y persistencia coordinada del desglose. El resguardo imprimible del cliente ya está preparado, pero no se presenta como sustituto del registro de servidor.
 
 No se marca como pendiente ningún test ya ejecutado ni la incorporación de imágenes, porque ambos trabajos están verificados en el estado actual.
 
@@ -143,6 +150,6 @@ No se marca como pendiente ningún test ya ejecutado ni la incorporación de im�
 3. Revisar la unicidad del arqueo para permitir, si el modelo operativo lo exige, sesiones independientes del mismo local y día.
 4. Completar diferencias, permisos, auditoría, reapertura controlada y bloqueo después del cierre definitivo.
 5. Persistir el desglose de denominaciones en C04 sin romper históricos y ampliar la lectura de movimientos más allá del límite actual de `2000`.
-6. Completar el resguardo del arqueo/cierre.
+6. Completar el resguardo autoritativo del arqueo/cierre en C04 y enlazarlo con el resguardo imprimible del cliente.
 7. Ejecutar la validación completa en QA, documentar resultados y preparar el PR para revisión sin tocar producción.
 
