@@ -126,7 +126,7 @@ const EXCLUIDAS = new Set([
   '20261029190000_abc_f3_a10_preparation_mode.sql',
   '20261029200000_abc_f3_a10_preparation_mode_prod_candidate.sql',
   // Corrección contextual P3c aplicada en una ventana separada; no forma parte de la foto F7 histórica.
-  '20261029200000_abc_p3c_contexto_productos_production_fix.sql',
+  '20261029204415_abc_p3c_contexto_productos_production_fix.sql',
   // Autoridad del stock en la ruta contextual P3c; ventana separada de la foto F7 histórica.
   '20261030130000_abc_p3c_stock_authority.sql',
   // Atajo seguro para cambios automáticos de stock/contexto; misma ventana separada.
