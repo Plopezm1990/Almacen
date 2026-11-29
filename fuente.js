@@ -118637,7 +118637,7 @@ function Card({ children, className = "", style = {}, ...props }) {
 function SectionTitle({ children, action }) {
   return /* @__PURE__ */ import_react4.default.createElement("div", { className: "la-ui-section-title flex items-center justify-between mb-4" }, /* @__PURE__ */ import_react4.default.createElement("h2", { className: "la-ui-section-title-heading text-[18px] font-semibold" }, children), action);
 }
-function Btn({ children, onClick, variant = "primary", type = "button", small, disabled = false, ariaLabel, claseExtra }) {
+function Btn({ children, onClick, variant = "primary", type = "button", small, disabled = false, ariaLabel, ariaPressed, ariaExpanded, ariaControls, claseExtra }) {
   const styles = {
     primary: { background: C2.accentFill, color: C2.onAccent },
     ghost: { background: "transparent", color: C2.ink, border: `1px solid ${C2.line}` },
@@ -118650,6 +118650,9 @@ function Btn({ children, onClick, variant = "primary", type = "button", small, d
       onClick,
       disabled,
       "aria-label": ariaLabel,
+      "aria-pressed": ariaPressed,
+      "aria-expanded": ariaExpanded,
+      "aria-controls": ariaControls,
       className: `la-ui-button la-ui-button-${variant} inline-flex items-center gap-1.5 rounded-lg font-medium ${small ? "la-ui-button-small px-2.5 py-1.5 text-[12px]" : "px-3.5 py-2 text-[13px]"}${claseExtra ? " " + claseExtra : ""}`,
       "data-ui-variant": variant,
       style: { ...styles[variant], minHeight: small ? void 0 : 44, opacity: disabled ? 0.45 : 1, cursor: disabled ? "not-allowed" : "pointer" }
@@ -127171,8 +127174,8 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
         import_react4.default.Fragment,
         null,
         borradorRecuperado && h3("div", { className: "text-[11.5px] mb-2 p-2 rounded-lg", style: { background: C2.amberSoft } }, "Borrador de arqueo recuperado. El reintento conserva el mismo identificador."),
-        h3(Field, { label: estaEnModoDenominaciones ? "Efectivo contado por denominaciones (\u20AC)" : "Efectivo contado en caja (\u20AC)" }, h3(Input, { type: "number", min: "0", step: "0.01", value: estaEnModoDenominaciones ? String(totalDenominaciones) : contado, disabled: enviando || estaEnModoDenominaciones, onChange: (e2) => setContado(e2.target.value), autoFocus: true })),
-        h3("div", { className: "mb-3" }, h3(Btn, { small: true, variant: "ghost", disabled: enviando, "aria-pressed": estaEnModoDenominaciones, onClick: () => cambiarModoConteo(estaEnModoDenominaciones ? "manual" : "denominaciones") }, estaEnModoDenominaciones ? "Volver a importe manual" : "Contar por denominaciones")),
+        h3(Field, { label: estaEnModoDenominaciones ? "Efectivo contado por denominaciones (\u20AC)" : "Efectivo contado en caja (\u20AC)" }, h3(Input, { type: "number", min: "0", step: "0.01", value: estaEnModoDenominaciones ? String(totalDenominaciones) : contado, disabled: enviando || estaEnModoDenominaciones, onChange: (e2) => setContado(e2.target.value) })),
+        h3("div", { className: "mb-3" }, h3(Btn, { small: true, variant: "ghost", disabled: enviando, ariaPressed: estaEnModoDenominaciones, onClick: () => cambiarModoConteo(estaEnModoDenominaciones ? "manual" : "denominaciones") }, estaEnModoDenominaciones ? "Volver a importe manual" : "Contar por denominaciones")),
         estaEnModoDenominaciones && h3("div", { className: "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 mb-3 p-2 rounded-lg", style: { background: C2.bg }, role: "group", "aria-label": "Billetes y monedas en euros" }, valoresDenominacion.map((valor) => {
           const clave = String(valor);
           const cantidad = Number(denominaciones[clave]) || 0;
@@ -127186,14 +127189,13 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
             h3("div", { className: "text-[10px] mono", style: { color: C2.inkSoft } }, `Subtotal: \u20AC${fmt(Math.round(valor * 100) * cantidad / 100)}`)
           );
         })),
-        h3("div", { className: "p-2 mb-3 rounded-lg", style: { background: C2.surface, border: `1px solid ${C2.line}`, position: "sticky", bottom: "calc(3.5rem + env(safe-area-inset-bottom))", zIndex: 2 }, "data-arqueo-total-fijo": "1" }, h3("div", { className: "text-xl font-semibold mono" }, estaEnModoDenominaciones ? `Total por denominaciones: \u20AC${fmt(contadoNumero)}` : `Total contado: \u20AC${fmt(contadoNumero)}`), estaEnModoDenominaciones && h3("div", { className: "text-[10.5px]", style: { color: C2.inkSoft } }, "Toca una imagen para añadir; también puedes editar las unidades.")),
+        h3("div", { className: "p-2 mb-3 rounded-lg", style: { background: C2.surface, border: `1px solid ${C2.line}`, position: "sticky", bottom: "calc(3.5rem + env(safe-area-inset-bottom))", zIndex: 2 }, "data-arqueo-total-fijo": "1", "data-arqueo-action-bar": "1" }, h3("div", { className: "text-xl font-semibold mono" }, estaEnModoDenominaciones ? `Total por denominaciones: \u20AC${fmt(contadoNumero)}` : `Total contado: \u20AC${fmt(contadoNumero)}`), estaEnModoDenominaciones && h3("div", { className: "text-[10.5px]", style: { color: C2.inkSoft } }, "Toca una imagen para añadir; también puedes editar las unidades."), h3(Btn, { claseExtra: "w-full sm:w-auto justify-center mt-2", disabled: enviando || Number.isFinite(diferencia) && Math.abs(diferencia) >= 0.01 && !notas.trim(), onClick: submit }, enviando ? "Confirmando\u2026" : "Guardar arqueo")),
         diferencia !== null && h3("div", { className: "text-[12.5px] mb-2", style: { color: diferencia === 0 ? C2.accent : Math.abs(diferencia) < 1 ? C2.amber : C2.red } }, diferencia === 0 ? "Cuadra exacto." : diferencia > 0 ? `Sobran \u20AC${fmt(diferencia)}` : `Faltan \u20AC${fmt(Math.abs(diferencia))}`),
         diferencia !== null && Math.abs(diferencia) >= 0.01 && h3("div", { className: "text-[11.5px] mb-2", style: { color: C2.amber } }, "Para confirmar un cierre con diferencia, escribe el motivo y revisa el efectivo contado."),
-        h3(Field, { label: diferencia !== null && Math.abs(diferencia) >= 0.01 ? "Motivo del descuadre (obligatorio)" : "Notas (opcional)" }, h3(Input, { value: notas, disabled: enviando, onChange: (e2) => setNotas(e2.target.value), placeholder: "Ej.: retirada no registrada, cambio inicial incorrecto…" })),
-        h3(Btn, { disabled: enviando || Number.isFinite(diferencia) && Math.abs(diferencia) >= 0.01 && !notas.trim(), onClick: submit }, enviando ? "Confirmando\u2026" : "Guardar arqueo")
+        h3(Field, { label: diferencia !== null && Math.abs(diferencia) >= 0.01 ? "Motivo del descuadre (obligatorio)" : "Notas (opcional)" }, h3(Input, { value: notas, disabled: enviando, onChange: (e2) => setNotas(e2.target.value), placeholder: "Ej.: retirada no registrada, cambio inicial incorrecto…" }))
       ),
-      error && h3("div", { className: "text-[12px] mt-2", style: { color: C2.red } }, error),
-      exito && h3("div", { className: "text-[12px] mt-2", style: { color: C2.accent } }, exito)
+      error && h3("div", { role: "alert", className: "text-[12px] mt-2", style: { color: C2.red } }, error),
+      exito && h3("div", { role: "status", className: "text-[12px] mt-2", style: { color: C2.accent } }, exito)
     ),
     ultimoResguardo && h3(Card, { className: "mb-4", style: { background: C2.accentSoft, border: "none" }, "data-arqueo-resguardo": "1" },
       h3("div", { className: "text-[12.5px] font-semibold mb-1" }, "Resguardo preparado"),

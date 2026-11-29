@@ -175,8 +175,11 @@ try {
     await act(async () => { setter.call(motivo, 'Conteo de prueba'); motivo.dispatchEvent(new dom.window.Event('input', { bubbles: true })); });
     ok('D1 pinta las quince imágenes oficiales locales', document.querySelectorAll('img[src^="./assets/euro/"]').length === 15, texto().slice(-500));
     ok('D2 calcula tres billetes de 20 € como 60 €', texto().includes('Total por denominaciones: €60,00'), texto().slice(-500));
+    ok('D3 la pantalla declara el modo responsive y distribuye el contexto por breakpoint', document.querySelector('[data-arqueo-responsive="1"]') && document.querySelector('[data-arqueo-contexto] .grid')?.className.includes('sm:grid-cols-3') && document.querySelector('[data-arqueo-contexto] .grid')?.className.includes('lg:grid-cols-5'), texto().slice(-800));
+    ok('D4 adapta medios y denominaciones a tablet y escritorio', document.querySelector('[data-arqueo-medios]')?.className.includes('lg:grid-cols-4') && document.querySelector('[role="group"][aria-label="Billetes y monedas en euros"]')?.className.includes('lg:grid-cols-5'), texto().slice(-800));
+    ok('D5 mantiene controles de conteo táctiles de 48 px', [...document.querySelectorAll('[data-denominacion-valor="20"] ~ div button')].every((b) => b.style.minHeight === '48px') && document.querySelector('input[aria-label="Cantidad de billetes de 20 euros"]')?.style.minHeight === '48px', texto().slice(-800));
     await clic(boton('Guardar arqueo'));
-    ok('D3 guarda denominaciones sin exigir el importe manual', guardados.length === 1 && guardados[0].efectivoContado === 60 && guardados[0].denominaciones['20'] === 3 && guardados[0].modoConteo === 'denominaciones', guardados[0]);
+    ok('D6 guarda denominaciones sin exigir el importe manual', guardados.length === 1 && guardados[0].efectivoContado === 60 && guardados[0].denominaciones['20'] === 3 && guardados[0].modoConteo === 'denominaciones', guardados[0]);
     await act(async () => { root.unmount(); });
   }
   {
@@ -192,7 +195,7 @@ try {
     await clic(document.querySelector('[data-denominacion-valor="20"]'));
     await clic(boton('Guardar arqueo'));
     await clic(boton('Confirmar cierre provisional'));
-    ok('D4 conserva el importe confirmado para el cierre provisional después de limpiar el editor', contadoCierre === 20, contadoCierre);
+    ok('D7 conserva el importe confirmado para el cierre provisional después de limpiar el editor', contadoCierre === 20, contadoCierre);
     await act(async () => { root.unmount(); });
   }
   {
@@ -202,7 +205,7 @@ try {
       consultarCierreCajaA10: async () => ({ ok: true, sessionEstado: 'ABIERTA' })
     }));
     await esperar(10);
-    ok('D5 diferencia arqueo registrado de sesión abierta sin afirmar que el día está cerrado', texto().includes('Arqueo registrado') && texto().includes('La sesión continúa abierta') && !texto().includes('Día cerrado por arqueo'), texto().slice(-700));
+    ok('D8 diferencia arqueo registrado de sesión abierta sin afirmar que el día está cerrado', texto().includes('Arqueo registrado') && texto().includes('La sesión continúa abierta') && !texto().includes('Día cerrado por arqueo'), texto().slice(-700));
     await act(async () => { root.unmount(); });
   }
   {
@@ -213,7 +216,7 @@ try {
     }));
     await clic(boton('Contar por denominaciones'));
     await clic(boton('Guardar arqueo'));
-    ok('D4 permite guardar cero explícito en modo denominaciones', guardados.length === 1 && guardados[0].efectivoContado === 0 && Object.keys(guardados[0].denominaciones).length === 0, guardados[0]);
+    ok('D9 permite guardar cero explícito en modo denominaciones', guardados.length === 1 && guardados[0].efectivoContado === 0 && Object.keys(guardados[0].denominaciones).length === 0, guardados[0]);
     await act(async () => { root.unmount(); });
   }
   {
@@ -230,7 +233,7 @@ try {
     await clic(billete20);
     await clic([...document.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === 'Quitar un billete de 20 euros'));
     await clic(boton('Guardar arqueo'));
-    ok('D6 al retirar la última denominación no recupera un importe manual anterior', guardados.length === 1 && guardados[0].efectivoContado === 0 && Object.keys(guardados[0].denominaciones).length === 0, guardados[0]);
+    ok('D10 al retirar la última denominación no recupera un importe manual anterior', guardados.length === 1 && guardados[0].efectivoContado === 0 && Object.keys(guardados[0].denominaciones).length === 0, guardados[0]);
     await act(async () => { root.unmount(); });
   }
   {
@@ -242,7 +245,7 @@ try {
       ]
     }));
     const textoMixto = texto();
-    ok('D7 no duplica el desglose mixto repetido por línea de venta', textoMixto.includes('€20,00') && textoMixto.includes('€30,00') && !textoMixto.includes('€40,00'), textoMixto.slice(-900));
+    ok('D11 no duplica el desglose mixto repetido por línea de venta', textoMixto.includes('€20,00') && textoMixto.includes('€30,00') && !textoMixto.includes('€40,00'), textoMixto.slice(-900));
     await act(async () => { root.unmount(); });
   }
   {
@@ -251,8 +254,8 @@ try {
     const cantidad20 = document.querySelector('input[aria-label="Cantidad de billetes de 20 euros"]');
     const setter = Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value').set;
     await act(async () => { setter.call(cantidad20, '4'); cantidad20.dispatchEvent(new dom.window.Event('input', { bubbles: true })); });
-    ok('D8 permite editar directamente las unidades de una denominación', texto().includes('€80,00') && cantidad20?.value === '4', texto().slice(-700));
-    ok('D9 mantiene visible el total en el bloque fijo para móvil', document.querySelector('[data-arqueo-total-fijo]')?.getAttribute('style')?.includes('position: sticky'), texto().slice(-700));
+    ok('D12 permite editar directamente las unidades de una denominación', texto().includes('€80,00') && cantidad20?.value === '4', texto().slice(-700));
+    ok('D13 mantiene visible el total en el bloque fijo para móvil', document.querySelector('[data-arqueo-total-fijo]')?.getAttribute('style')?.includes('position: sticky'), texto().slice(-700));
     await act(async () => { root.unmount(); });
   }
 } catch (error) {
