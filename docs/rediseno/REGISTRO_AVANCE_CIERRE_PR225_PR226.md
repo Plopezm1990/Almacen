@@ -376,3 +376,27 @@ Reglas que esta sesión (Claude, cierre de #226/#225) adopta, tal como se pidier
 - Decisiones pendientes: qué hacer con la migración 1 (aplicar b06 a mano o sacarla del lanzamiento); clasificar las 34 migraciones sin registro; D3, D5, D6 y D8
 - Siguiente acción: decidir sobre la migración 1 y clasificar las 34
 - Responsable de la siguiente acción: el usuario (decisión); Claude (clasificación y nuevo ensayo)
+
+## Registro de avance — 2026-11-29 11:29
+
+- Responsable: Claude (cierre de #226 / #225)
+- Sesión/agente: Claude Code · Sonnet 5.5
+- PR: #225 (preparación del lanzamiento)
+- Rama: `docs/cierre-226-registro` (solo documentación)
+- Commit: este registro
+- Objetivo: decisión del usuario sobre la migración 1: «aplicar b06 antes»; ensayo ordenado y paso 0 documentado
+- Estado anterior: la migración 1 fallaba en la copia de producción por `abc_cobros_no_venta` ausente
+- Cambio realizado: ninguno en producción ni en el código. Solo documentación del paso 0 y ensayo local
+- Archivos modificados: `lanzamiento-produccion/README.md` (paso 0 y orden de uso), `VUELTA_ATRAS_POR_MIGRACION.md` (b06) y este registro
+- Migraciones creadas, renombradas o eliminadas: ninguna
+- Entorno afectado:
+  - [x] Local
+  - [ ] QA
+  - [ ] Producción
+- Migraciones aplicadas: ninguna en producción; en la copia local, 4 b06 a mano y las 20 con la CLI
+- Pruebas ejecutadas y resultado: volcado de producción cargado sin errores; 4 b06 sin errores; sin `--include-all` la CLI se niega («migraciones locales anteriores a la última del remoto»); con `--include-all` las 20 aplican en orden (exit 0); informe 01 12/12 `YA_APLICADA`; privilegios sobrantes 0; reaplicar b06 falla en voz alta (`ABC_F4_B06_PREFLIGHT_FALLO: tabla ya existe`)
+- Resultado: **bloqueo de la migración 1 resuelto en ensayo** con el paso 0
+- Riesgos o incidencias: los privilegios de tabla de la copia antes de migrar no reproducen los de producción (la copia local concede por defecto más privilegios); tras migrar, 0 sobrantes. La vuelta atrás de b06 no se ensayó. Quedan las otras 34 migraciones de release sin registro
+- Decisiones pendientes: clasificar las 34 migraciones sin registro (incluida `pm10_recepcion_stock_atomica`); D3, D5, D6 y D8
+- Siguiente acción: clasificar las 34; después, ventana de lanzamiento con orden expresa del usuario
+- Responsable de la siguiente acción: Claude (clasificación); el usuario (decisión y orden de lanzar)

@@ -19,7 +19,17 @@ y, en el caso del informe 01, también contra funciones sin parchear en una base
 ## Orden de uso
 1. En la copia con el esquema de producción: `04` (qué está aplicado) → `01` (deriva) → `05` (volcado) → aplicar las migraciones en orden → `04` y `01` de nuevo (todo `APLICADA` / `YA_APLICADA`).
 2. En producción, solo lectura y con tu orden: `01`, `03`, `04` y el informe `02` para tomar D3, D5 y D6.
-3. Día del lanzamiento: `05` → migrar → `04` y `01` → `02b` → humo.
+3. Día del lanzamiento: `05` → **paso 0 (b06, ver abajo)** → `supabase db push --include-all` → `04` y `01` → `02b` → humo.
+
+## Paso 0 · prerrequisito b06 (decidido el 29/11/2026, ensayado en copia local)
+La migración 1 (`20261024070000_t6_propina_efectivo`) exige `public.abc_cobros_no_venta`, que **no existe en producción** aunque las migraciones b06 consten en su historial. Decisión del usuario: **aplicar b06 antes**.
+- **Qué se aplica, a mano y en este orden**, cada archivo en su transacción (`psql -1 -v ON_ERROR_STOP=1 -f …`), tal como están en `release`: `20260930100000_abc_f4_b06_non_sale_receipts.sql`, `20260930103000_abc_f4_b06_advance_traceability.sql`, `20260930110000_abc_f4_b06_advance_balance_guard.sql`, `20260930120000_abc_f4_b06_policy_catalog.sql`.
+- **Riesgo bajo:** solo crean objetos nuevos (3 tablas `abc_cobros_no_venta`, `abc_anticipo_movimientos`, `abc_b06_politica_conceptos`; un disparador; 2 funciones; 3 filas de catálogo en su propia tabla). No tocan ninguna tabla existente. Cada una lleva un preflight que falla en voz alta si la tabla ya existe (comprobado), así que repetirla no pisa nada.
+- **No se registran en el historial:** producción ya las tiene registradas; por eso `db push` no las reaplica y hay que aplicarlas a mano.
+- **Después:** `supabase db push --include-all` (**sin** el indicador la CLI se niega: «migraciones locales anteriores a la última del remoto»; comprobado).
+- **Verificación:** `to_regclass('public.abc_cobros_no_venta')` no nulo y `select count(*) from public.abc_b06_politica_conceptos` = 3, antes de empujar las 20.
+- **Ensayo:** volcado de producción + estos 4 + las 20 con la CLI y historial simulado: sin errores; informe `01` 12/12 `YA_APLICADA`; privilegios sobrantes 0. Detalle en `ENSAYO_MIGRACIONES_LOCAL_2026-11-29.md`.
+- **Pendiente de decisión aparte:** las otras 34 migraciones de `release` sin registro en producción (por ejemplo `pm10_recepcion_stock_atomica`, que crea `registrar_entrada_stock`).
 
 ## Hallazgos de la validación en QA (28/11/2026)
 - Las 12 comprobaciones de `01` salen `YA_APLICADA` en QA (su definición ya lleva los parches); una función inexistente sale `FALTA_FUNCION`; una función sin ancla sale `DERIVA`; una función que solo **menciona** `ABC_COBRO_INICIAR` en un comentario sigue `LISTA_PARA_MIGRAR` (el texto buscado es el que inserta la migración, no cualquier mención).

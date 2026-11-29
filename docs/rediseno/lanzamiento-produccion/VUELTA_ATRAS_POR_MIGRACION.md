@@ -45,6 +45,9 @@ create policy pm14_encargos_update on public.encargos_empresa
 - Efecto de migrar: un disparador siembra la política de segundo factor del Propietario en las empresas NUEVAS.
 - Para quitarlo: `drop trigger if exists mfa_politica_empresa_nueva_trg on public.empresas;` y `drop function if exists private.mfa_sembrar_politica_empresa_nueva();`. No borra políticas ya sembradas.
 
+## Paso 0 · b06 (prerrequisito de la migración 1)
+Aditivo. Solo se puede deshacer limpiamente **mientras no haya filas en sus tablas** (en producción nunca se usaron; comprobarlo antes): quitar el disparador `abc_b06_anticipo_movimiento_guard`, las funciones `public.abc_registrar_movimiento_anticipo` y `private.abc_b06_validar_anticipo_movimiento`, y las tablas `abc_b06_politica_conceptos`, `abc_anticipo_movimientos` y `abc_cobros_no_venta` (en ese orden, por dependencias). La vuelta atrás **no se ha ensayado**; la migración 1 (`abc_registrar_propina_efectivo`) depende de estos objetos y habría que quitarla antes.
+
 ## Qué NO se puede deshacer con SQL simple
 - Los datos que cambie la operación normal tras el lanzamiento (ventas, cierres de caja, cuentas cerradas con «Cerrar cuentas sin actividad»). Si el problema es de datos, la salida es la **restauración de la copia** anterior a la ventana
   (con la pérdida de lo operado desde entonces, que hay que valorar antes de decidir).
