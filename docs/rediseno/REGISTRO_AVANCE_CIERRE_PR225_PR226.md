@@ -568,3 +568,27 @@ Reglas que esta sesión (Claude, cierre de #226/#225) adopta, tal como se pidier
 - Decisiones pendientes: publicar el hotfix del cliente; D3 (alta de la política de segundo factor), E, D5, D6 y D8
 - Siguiente acción: que Codex termine y publique el hotfix con esta información, y comprobar con la sesión real
 - Responsable de la siguiente acción: el usuario y Codex; Claude (comprobación en producción)
+
+## Registro de avance — 2026-11-29 23:24
+
+- Responsable: Claude (cierre de #226 / #225)
+- Sesión/agente: Claude Code · Sonnet 5.5
+- PR: pendiente de abrir por el usuario (base `release`)
+- Rama: `fix/mfa-gate-arranque-20261129`
+- Commit: `96159a8d`
+- Objetivo: arreglar el bloqueo «No se pudo comprobar el segundo factor» que reaparece en cada carga de producción
+- Estado anterior: servidor de producción migrado y sano; el aviso de bloqueo se quedaba colgado tras un fallo pasajero del arranque
+- Cambio realizado: `edge-auth-patch.js`: la comprobación reintenta un fallo (600, 1500 y 3500 ms) manteniendo la aplicación bloqueada («Comprobando el segundo factor…»); si persiste, error con «Reintentar verificación»; una comprobación superada por otra más reciente ya no puede dejar su aviso; un error al leer el perfil también se reintenta; se registra solo el tipo de error (`MFA_CHECK_FAILED`). Sigue fallando cerrado
+- Archivos modificados: `edge-auth-patch.js`, `tests/rediseno/h53-mfa-gate-reintenta-contract.mjs` (nuevo), `tests/ci/manifiesto_clasificacion.json`, `.github/scripts/validar-manifiesto-ci.mjs`, `.github/workflows/puerta-ci-release.yml` (inventario 423, 406 activas, 355 en node)
+- Migraciones creadas, renombradas o eliminadas: ninguna
+- Entorno afectado:
+  - [x] Local
+  - [ ] QA
+  - [ ] Producción
+- Migraciones aplicadas: ninguna
+- Pruebas ejecutadas y resultado: contrato H-53 (ejecuta el código real con documento y servidor simulados): pasa con el nuevo y **falla con el anterior en 8 comprobaciones** (el bloqueo queda para siempre tras un fallo pasajero); contratos M03 existentes pasan; batería sin base de datos 355/355 (`NODE_ACTIVE_FAIL=0`, `INFRA_FAIL=0`, `ARBOL_LIMPIO_TRAS_EJECUCION=1`); `git diff --check` limpio. La primera ejecución dio 354/355 por entorno (la copia nueva no tenía `node_modules` para construir la publicación de Netlify)
+- Resultado: hotfix listo y probado en local; **no verificado todavía en producción**
+- Riesgos o incidencias: la causa exacta de la excepción del arranque no se pudo capturar; la corrección actúa sobre el síntoma demostrado (ejecutar de nuevo la comprobación lo resuelve). Codex tiene cambios sin commitear en el mismo `edge-auth-patch.js` (copia `Almacen-mfa-prod-recovery`): al fusionar este PR conviene que los descarte o rebasee para evitar conflicto. El segundo factor del Propietario sigue sin exigirse (política vacía, D3)
+- Decisiones pendientes: fusionar el PR a `release`; D3; E, D5, D6 y D8
+- Siguiente acción: abrir y fusionar el PR; recargar producción y comprobar
+- Responsable de la siguiente acción: el usuario; Claude (comprobación)
