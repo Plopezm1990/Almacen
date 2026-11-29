@@ -472,3 +472,27 @@ Reglas que esta sesión (Claude, cierre de #226/#225) adopta, tal como se pidier
 - Decisiones pendientes: E (política de lectura de empleados, recomendado no aplicar), D3, D5, D6 y D8
 - Siguiente acción: el usuario abre y fusiona el PR del cambio de nombre en `rediseno/f0-base-qa`; después, puerta completa de #225 sobre el commit resultante
 - Responsable de la siguiente acción: el usuario (PR y fusión); Claude (puerta de #225)
+
+## Registro de avance — 2026-11-29 13:29
+
+- Responsable: Claude (cierre de #226 / #225)
+- Sesión/agente: Claude Code · Sonnet 5.5
+- PR: #229 (fusionado por el usuario) y #225
+- Rama: `rediseno/f0-base-qa`
+- Commit: `7e45fd9e` (fusión de #229; la rama de #229 no se borró)
+- Objetivo: registrar la fusión del cambio de versión duplicada y comprobar la cabeza de #225
+- Estado anterior: dos archivos con la versión `20261029200000`
+- Cambio realizado: ninguno nuevo; fusión con commit de fusión hecha por el usuario en GitHub
+- Archivos modificados: este registro
+- Migraciones creadas, renombradas o eliminadas: 1 renombrada (ya fusionada)
+- Entorno afectado:
+  - [ ] Local
+  - [ ] QA
+  - [ ] Producción
+- Migraciones aplicadas: ninguna
+- Pruebas ejecutadas y resultado: el árbol de `7e45fd9e` es idéntico al de `eb988e59` (`28052901`), así que la batería 354/354 con árbol limpio sigue siendo válida; 0 versiones duplicadas en `supabase/migrations`. #225: cabeza `7e45fd9e`, borrador, base `release`; CI en curso al registrar: 26 correctas, 2 neutrales, 0 fallos, 12 pendientes
+- Resultado: versión duplicada resuelta en `rediseno/f0-base-qa`; falta el CI final de #225 sobre `7e45fd9e`
+- Riesgos o incidencias: #225 aparece como BLOCKED hasta que termine el CI y se marque como lista (esperado)
+- Decisiones pendientes: E (política de lectura de empleados, recomendado no aplicar), D3, D5, D6 y D8
+- Siguiente acción: leer el CI final de #225; después, repetir el ensayo del lanzamiento con la lista de 77 versiones recalculada el día del lanzamiento
+- Responsable de la siguiente acción: Claude
