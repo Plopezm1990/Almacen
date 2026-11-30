@@ -24,7 +24,7 @@ function check(nombre, ok, detalle = '') {
 }
 
 const ORDEN_ARRANQUE = [
-  'owner-bootstrap-prelock.js', 'reset-pruebas-preview.js', 'index-storage-bootstrap.js', 'server-authority-storage-bridge.js',
+  'la-arranque.js', 'owner-bootstrap-prelock.js', 'reset-pruebas-preview.js', 'index-storage-bootstrap.js', 'server-authority-storage-bridge.js',
   'appcc-authority-storage-bridge.js', 'index-loader.js', 'pm12-conteo-estados-v1.js', 'pm12-stock-atomico-v1.js',
   'pm12-p09-historial-informes-movil-v1.js', 'edge-auth-patch.js', 'ui-context-bridge.js', 'plataforma-panel.js', 'owner-bootstrap-post-reset.js'
 ];
@@ -86,6 +86,8 @@ if (ini >= 0 && fin > ini) {
     Storage, localStorage: Object.create(Storage.prototype), sessionStorage: Object.create(Storage.prototype),
     fetch: () => Promise.resolve({ ok: true, status: 200 }), setInterval: () => 0
   };
+  // la-arranque.js se carga antes que la barrera (H-56): es quien guarda la lista de lecturas permitidas.
+  new Function('window', `${fuentes['la-arranque.js']}\nreturn true;`)(ventana);
   new Function('window', `${reset.slice(ini, fin)}\nreturn true;`)(ventana);
   check('D1 la barrera está activa en esta prueba (host de producción, sin instalación validada)',
     ventana.fetch.__laPostResetNetworkGateV1 === true && ventana.__instalacionSyncPermitida !== true);

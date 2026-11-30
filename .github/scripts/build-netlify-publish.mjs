@@ -71,6 +71,7 @@ if (css.length < 10000) throw new Error(`Tailwind output is unexpectedly small: 
 for (const required of [
   'index.html',
   'fuente.js',
+  'la-arranque.js',
   'edge-auth-patch.js',
   'reset-pruebas-preview.js',
   'index-storage-bootstrap.js',
