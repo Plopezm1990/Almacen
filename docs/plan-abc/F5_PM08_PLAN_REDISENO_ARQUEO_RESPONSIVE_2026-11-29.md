@@ -636,9 +636,9 @@ completamente”**. Hasta entonces permanecerá abierta.
 
 ## 15. Evidencia de Fase E — pagos y conciliación visual (2026-11-30)
 
-**Commit:** `c1404cd5`  
-**Preview:** `https://deploy-preview-228--chic-entremet-9107cf.netlify.app/`  
-**Deploy Netlify:** `6b0d875888ec083dd616630e` · `ready`  
+**Commit:** `c1404cd5`
+**Preview:** `https://deploy-preview-228--chic-entremet-9107cf.netlify.app/`
+**Deploy Netlify:** `6b0d875888ec083dd616630e` · `ready`
 **Entorno:** QA; producción no fue consultada ni modificada.
 
 ### Cambios comprobados
