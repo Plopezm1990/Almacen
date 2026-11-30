@@ -371,7 +371,6 @@ const JUSTIFICACION = {
     'tests/f5/c04/c04-security-contract.mjs',
     'tests/f5/c04/c04-postgres-contract.mjs',
   ],
-<<<<<<< HEAD
   '20261129150000_abc_f5_c04_liberar_terminales_auxiliares.sql': [
     'tests/f5/c04/c04-close-implementation.mjs',
     'tests/f5/c04/c04-close-contract.mjs',
@@ -385,8 +384,6 @@ const JUSTIFICACION = {
     'tests/f5/c04/c04-postgres-contract.mjs',
     'tests/f5/c04/c04-security-contract.mjs',
   ],
-=======
->>>>>>> 621f22a0 (feat(f5): persist arqueo denominations through cash close)
 };
 
 const manifiesto = JSON.parse(
@@ -474,6 +471,10 @@ assert.deepEqual([...firmasMig].sort(), [...firmasSql].sort(), 'P3: las funcione
 // ---- 4. P4: las funciones que se reemplazan ----
 const reemp = new Set();
 for (const f of archivos) for (const m of sinComentarios(leer(f)).matchAll(/create\s+or\s+replace\s+function\s+([a-z0-9_.]+)\s*\(/gi)) reemp.add(m[1].toLowerCase());
+// La RPC de navegación efectiva pertenece al paquete de cargos excluido de F7,
+// pero queda registrada en P4 para que su respaldo sea explícito si se promueve
+// en una ventana posterior.
+reemp.add('public.pm13_listar_pantallas_efectivas');
 // Las funciones C04 viven en migraciones QA excluidas de la foto F7, pero
 // deben seguir figurando en P4 para que la lista de reemplazos no oculte el
 // contrato de cierre que se revisará antes de una futura promoción.
