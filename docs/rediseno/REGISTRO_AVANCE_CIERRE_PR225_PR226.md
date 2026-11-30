@@ -747,3 +747,15 @@ El usuario pidió explicación de cada pendiente y delegó la recomendación («
 - Resultado: rama subida; **sin PR, no verificada en QA ni en producción**
 - Orden recomendado: fusionar primero #236 (Resultados) y después abrir el PR de H-60 a `release`, para que su diff solo contenga Reportes
 - Responsable de la siguiente acción: el usuario
+
+## 2026-11-30 — Revisión visual de Reportes (H-60) y arreglo de barras en Resultados (#236)
+
+- Petición del usuario: «acuérdate de la parte visual también»; se repite con Reportes la revisión visual que se hizo con Resultados tras verlo en el móvil
+- Hallazgos y cambios:
+  - (1) En tema claro el fondo de las barras (`--c-line`) casi igualaba al relleno y todas parecían llenas. Pasa a `--c-accent-soft` en «Dónde se va el dinero», en el punto de equilibrio (commit `ec3f95c3` en la rama de #236, subido) y en «Gasto por proveedor»
+  - (2) Los días de stock solo van en rojo cuando el producto se acaba
+  - (3) «bien» pasa a texto discreto en vez de etiqueta de color
+- Rama de H-60: incorpora la de #236 con un merge y añade la revisión (commit `c726b796`, subido); H-60 39/39, H-59 en verde, batería sin BD 361/361, `INFRA_FAIL=0`, árbol limpio
+- Capturas: `output/LA-Suite-Traspaso-QA/capturas-reportes/` (6 y 7)
+- Pendiente: el usuario revisa y fusiona #236; después se abre el PR de H-60 y se revisa en su Deploy Preview con datos de QA y con el móvil del usuario
+- Responsable de la siguiente acción: el usuario
