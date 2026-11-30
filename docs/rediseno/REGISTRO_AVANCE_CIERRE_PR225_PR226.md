@@ -705,3 +705,15 @@ El usuario pidió explicación de cada pendiente y delegó la recomendación («
 
 - Siguiente acción: autorización del usuario para D3 (Propietario)
 - Responsable de la siguiente acción: el usuario
+
+## 2026-11-30 — Pantalla Resultados: auditoría y propuesta implementada (H-59)
+
+- Auditoría: `docs/rediseno/auditoria-resultados/AUDITORIA_PANTALLA_RESULTADOS_2026-11-30.md` (16 hallazgos, H1-H10, 12 criterios). Corrección tras implementar: el hallazgo 4 («0,00 € mientras carga») no aplica, porque la aplicación entera muestra su pantalla de carga hasta tener los datos (`if (!ready)` en `GestionAlmacen`); queda solo la parte de «sin ventas en el periodo»
+- Hecho: rama `feat/resultados-propuesta-h59-20261130` (commit `602136d8`, subida). Resultado neto arriba con comparación en texto, local y hora, accesos de periodo recordados, fechas al revés bloqueadas, estado sin ventas con «Ver mes anterior», formato español, «Dónde se va el dinero», punto de equilibrio en palabras, gastos fijos en «Gestionar gastos» con «Deshacer», y gastos fijos prorrateados por mes natural
+- Sin cambiar fórmulas: contratos pm09 LA-007, P12 y pm13 P06 en verde (P06 solo adapta la comprobación del formato del importe)
+- Pruebas: `tests/rediseno/h59-resultados-contract.mjs` 33/33 (falla con el `fuente.js` de `release`); batería sin BD 360/360, `INFRA_FAIL=0`, árbol limpio; manifiesto 428/411/node 360
+- Vista previa local con datos de ejemplo y capturas antes/después en `output/LA-Suite-Traspaso-QA/capturas-resultados/`
+- Pendiente fuera de esta rama: que tocar una cifra abra su listado (necesita navegación entre pantallas)
+- Resultado: rama subida; **no fusionada ni verificada en QA ni en producción**
+- Siguiente acción: el usuario revisa las capturas y decide abrir el PR (descripción en `output/LA-Suite-Traspaso-QA/DESCRIPCION_PR_H59_PARA_PEGAR.md`) para verla en el Deploy Preview con datos de QA
+- Responsable de la siguiente acción: el usuario
