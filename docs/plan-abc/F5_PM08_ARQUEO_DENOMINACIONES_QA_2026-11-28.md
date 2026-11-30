@@ -315,4 +315,136 @@ La segunda iteración cambia la etiqueta operativa a **implementación local cor
 pendiente de validación PostgreSQL/despliegue QA**. La prueba PostgreSQL local sigue
 sin ejecutarse por falta del cliente `pg` y de un servidor PostgreSQL disponible.
 No se aplicó nada al Supabase QA compartido.
+## Evidencia real de QA — 2026-11-30
+
+**Proyecto:** `qjqorixtkilwsndqayyx`
+**Migración:** `20261129140000` aplicada con éxito
+**Entorno:** Supabase QA compartido
+**Resultado:** smoke autenticado correcto tras recarga limpia del preview
+
+El primer intento falló por caché: el preview seguía sirviendo una versión antigua
+que llamó a la RPC legacy con `counted=0`. Ese intento se descartó como evidencia
+del flujo v2. Se resolvió recargando el preview de forma limpia y repitiendo el
+smoke sobre la versión actualizada.
+
+La repetición confirmó:
+
+- Conteo de `100,00 €` en la denominación de 100 €.
+- Persistencia RPC v2 con `version=1`.
+- `mode=denominaciones` persistido correctamente.
+- `unidades={100:1}` persistido correctamente.
+- Recuperación visible del arqueo tras la recarga.
+- Botón de resguardo recuperado visible.
+- Cierre provisional confirmado correctamente.
+- Cierre definitivo confirmado correctamente.
+- Sesión final en estado `CERRADA_FINAL`.
+- `difference=0`.
+
+La evidencia confirma la migración, la persistencia v2, la recuperación visible y
+el flujo completo de cierre en QA. La limitación restante es únicamente que el
+contrato PostgreSQL no pudo ejecutarse en el entorno local por falta de `pg` y de
+servidor PostgreSQL local; no se modificó producción.
+
+### Validación real en Supabase QA — 2026-11-30
+
+La migración `20261129140000_abc_f5_c04_denominaciones_arqueo` se aplicó
+únicamente al proyecto Supabase QA `qjqorixtkilwsndqayyx`. Producción no se
+consultó ni modificó.
+
+El primer intento interactivo se realizó con un preview/caché antiguo que llamó
+la RPC legacy y registró `counted_amount=0`; ese intento se dejó identificado
+como inválido para la evidencia v2. Después de recargar el preview de forma
+limpia se repitió el smoke autenticado sobre el candidato del commit actual:
+
+- Se contó un billete de `100 €` mediante la imagen de denominación.
+- La UI mostró `Modo: denominaciones · Total: €100,00 · 100€ × 1` al recuperar
+  el conteo desde el servidor.
+- PostgreSQL conservó `version=1`, `modo=denominaciones`,
+  `unidades={"100":1}`, `currency_code=EUR` y `counted_amount=100`.
+- El cierre provisional se confirmó correctamente.
+- El cierre definitivo se confirmó correctamente.
+- La sesión quedó en `CERRADA_FINAL` y la diferencia fue `0`.
+- El botón `Abrir resguardo recuperado` quedó visible tras la recuperación.
+
+La validación del contrato automatizado local sigue sin ejecutarse porque este
+entorno no dispone del cliente Node `pg` ni de un servidor PostgreSQL local.
+La comprobación remota anterior acredita el flujo real desplegado en QA, pero
+no sustituye la ejecución completa de ese script cuando exista un entorno de
+contrato disponible.
+
+### Contrato PostgreSQL automatizado — 2026-11-30 (actualización)
+
+La limitación anterior quedó resuelta en un entorno local desechable y aislado:
+
+- Se instaló temporalmente el cliente Node `pg`.
+- Se levantó PostgreSQL 17 en un contenedor local sobre `127.0.0.1:54329`.
+- El contrato `tests/f5/c04/c04-postgres-contract.mjs` ejecutó sus fixtures,
+  baseline y migraciones C04 completas.
+- Resultado: `ABC_F5_C04_POSTGRES_CONTRACT=PASS`.
+- Se verificaron concurrencia, bloqueo por efectos pendientes, cierre definitivo,
+  reapertura, validación EUR/precisión/desglose, recuperación e idempotencia.
+- El contenedor temporal se eliminó al finalizar.
+
+El contrato valida el baseline SQL seleccionado, la persistencia v2, la
+idempotencia y las transiciones de cierre en una base privilegiada y desechable.
+No sustituye la validación de permisos reales mediante PostgREST ni el recorrido
+de la UI; esas partes están cubiertas por el smoke autenticado de QA y los
+contratos UI separados. Tampoco pretende validar todas las migraciones históricas
+posteriores al baseline del fixture.
+
+La evidencia combinada QA remoto + contrato PostgreSQL automatizado permite cerrar
+la validación técnica de Fase D. Producción no fue consultada ni modificada.
+
+## Evidencia de Fase E — pagos y conciliación visual — 2026-11-30
+
+La implementación del commit `c1404cd5` se desplegó en el preview QA y se revisó
+visualmente en la pantalla de Caja. El resumen muestra las cinco categorías
+operativas: `Efectivo`, `Tarjeta`, `Transferencia`, `Online` y `Vales / otros`.
+
+Cada categoría expone `Registrado`, `Comprobado`, `Diferencia` y `Estado`. Los
+medios no efectivos conservan `—` cuando no existe una comprobación autoritativa;
+la UI no convierte esa ausencia en cero ni en una conciliación bancaria.
+
+También se verificó que el alcance se presenta como `Sesión` solo cuando los
+registros están atribuidos sin ambigüedad. Cuando no hay sesión abierta, hay
+registros sin sesión o la carga no acredita exhaustividad, la pantalla muestra
+`Resumen informativo` y no utiliza esos importes para aprobar el cierre.
+
+Los contratos PM09, seguridad, robustez, PM08 y C03 UI pasan. En el smoke visual
+QA no se crearon ventas artificiales: el proyecto no tenía una sesión abierta ni
+ventas nuevas de tarjeta/online y por eso los importes se mostraron en `0,00 €`,
+con el alcance informativo correctamente explicado.
+
+## Avance de Fase F — diferencias, incidencias y C04 — 2026-11-30
+
+Astra 6.0 revisó la fase y detectó siete riesgos. Este PR corrige los cuatro
+riesgos de cliente que no necesitan migración: C04 ya exige un conteo confirmado
+antes de avanzar; un esperado cambiado marca el arqueo para revisión; la pantalla
+de Arqueo integra motivo, aprobación/rechazo y bloqueos de diferencia; la
+reapertura pide un motivo real; los rechazos deterministas liberan el pendiente
+sin perder la protección frente a timeouts; y la recuperación manual usa
+`counted_amount` como total persistido.
+
+Pruebas: `ABC_F5_C04_UI_CONTRACT=PASS`, contratos C04 de cierre,
+implementación y seguridad en verde, runtime C03 24/24, runtime PM08 14/14,
+PM09 P15/P16/P17, paridad de fuentes y `git diff --check`.
+
+Fase F continúa en progreso. La migración aditiva
+`20261129150000_abc_f5_c04_liberar_terminales_auxiliares.sql` ya está aplicada
+únicamente en QA, con historial remoto `20261130155722`. C04 libera ahora todos
+los vínculos activos de la sesión y registra `terminales_liberados` en el
+resultado y en la auditoría. La verificación SQL confirmó que la firma activa
+ya no filtra por el terminal ejecutor y que solo `authenticated` puede
+ejecutarla.
+
+El contrato estático de C04 incluye una sesión con terminal principal y
+auxiliar. El contrato PostgreSQL local queda pendiente de un runner con el
+paquete `pg`, ausente en este entorno. También queda pendiente la prueba
+integrada de movimientos compensados y el smoke autenticado de la Fase G. La
+migración `20261129160000_abc_f5_c04_bloquear_movimientos_post_conteo.sql` ya
+está aplicada en QA y rechaza server-side los movimientos posteriores al
+conteo provisional con `cierre_conteo_desactualizado`, incluidos los
+compensatorios. La transacción aislada confirmó ese rechazo y el cierre
+multi-terminal, y terminó con `ROLLBACK` sin dejar datos. No se ha modificado
+producción.
 

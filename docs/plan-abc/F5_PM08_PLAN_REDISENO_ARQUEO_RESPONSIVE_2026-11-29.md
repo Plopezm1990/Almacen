@@ -681,3 +681,83 @@ La cascada global de 44 px se corrigió únicamente dentro de
 Los contratos C03 (21/21) y PM08 frontend (71/71) pasan después de la corrección.
 La prueba de teclado físico/virtual de un dispositivo real queda como validación
 manual opcional posterior; no bloquea la evidencia CSS responsive ejecutada aquí.
+
+## 16. Avance de Fase F — diferencias, incidencias y C04 — 2026-11-30
+
+La revisión profunda de Astra 6.0 encontró siete riesgos. Se corrigieron en este
+PR los cuatro que no requieren modificar el esquema ni aplicar una migración:
+
+- El cierre provisional ya no puede iniciarse si solo existe un importe o un
+  desglose en edición. Requiere un arqueo confirmado del contexto actual.
+- Si el esperado del servidor cambia después de un arqueo guardado, la pantalla
+  lo marca como pendiente de revisión y no reutiliza ese conteo para C04.
+- Arqueo integra el registro del motivo, la aprobación/rechazo por umbral y la
+  lectura de bloqueos de diferencia mediante las RPC C04/F6 ya existentes.
+- Una reapertura exige el motivo escrito por el usuario; «Anular arqueo» queda
+  identificado como la anulación trazable de C03.
+- Un rechazo determinista de validación libera el borrador pendiente del cierre;
+  los timeouts y estados desconocidos conservan el mismo identificador para
+  reintentar sin duplicar.
+- La recuperación del conteo manual usa `counted_amount` como total y conserva
+  el desglose cuando existe, incluyendo registros históricos sin unidades.
+
+Commits de esta parte: `07ae1ce8` y `360c2111`. La paridad entre `fuente.js` y
+`source-recovery/fuente-recuperado.js` queda verificada con
+`SOURCE_RECOVERY_CHECK=PASS`.
+
+### Limitaciones que siguen abiertas antes de cerrar F
+
+- La liberación de todos los terminales auxiliares al finalizar una sesión
+  requiere una migración SQL aditiva. No se ha aplicado ni desplegado porque el
+  entorno QA es compartido y el cierre coordinado exige avisar antes de cambiar
+  su base de datos.
+- La detección en cliente de cambios posteriores cubre el cambio del esperado
+  servido por la sesión. La prueba completa de movimientos compensados y la
+  garantía multi-terminal deben quedar demostradas con el contrato SQL/QA
+  específico, no con una inferencia del navegador.
+- La lista completa de pagos, efectos y documentos pendientes continúa siendo
+  autoritativa del servidor C04; la pantalla bloquea si no puede verificar la
+  diferencia, pero la validación final la hace la RPC de cierre.
+
+Pruebas ejecutadas después de los cambios: contratos C04 UI, cierre,
+implementación y seguridad; runtime C03 (24/24); runtime PM08 (14/14); PM09
+P15, P16 y P17; paridad de fuentes y `git diff --check`. Fase F queda en
+**progreso técnico**, no se declara terminada hasta resolver la limitación
+multi-terminal y completar el smoke integrado de la Fase G.
+
+## 17. Corrección multi-terminal aplicada en QA — 2026-11-30
+
+Se añadió `20261129150000_abc_f5_c04_liberar_terminales_auxiliares.sql`.
+La función `public.abc_finalizar_cierre_sesion_caja` conserva sus guardas,
+idempotencia, permisos y cálculo económico, pero al pasar a `CERRADA_FINAL`
+marca `hasta=now()` en todos los vínculos activos de
+`caja_sesion_terminales` de la sesión. El resultado y el evento
+`CAJA_SESION_CERRADA` incluyen `terminales_liberados` para dejar la operación
+auditable.
+
+La migración se aplicó únicamente al proyecto QA
+`qjqorixtkilwsndqayyx`, con versión de historial `20261130155722`.
+La verificación directa confirmó una única firma de la función, ausencia del
+filtro antiguo por `p_terminal_id`, ejecución permitida solo a
+`authenticated`, y comentario actualizado. Producción no fue consultada ni
+modificada.
+
+El contrato C04 ahora crea dos terminales para la misma sesión y comprueba que
+ambos quedan liberados al finalizar. La prueba estática pasa. El contrato
+PostgreSQL local queda pendiente de ejecutar en un runner con `pg` instalado;
+el entorno actual no contiene ese paquete.
+
+También se añadió `20261129160000_abc_f5_c04_bloquear_movimientos_post_conteo.sql`.
+El trigger server-side rechaza con `cierre_conteo_desactualizado` cualquier
+movimiento de una sesión en `CIERRE_PROVISIONAL`, incluso si el movimiento
+compensaría otro y dejaría el mismo importe neto. Para continuar hay que
+reabrir con motivo, volver a contar y guardar un nuevo arqueo.
+
+La transacción aislada en QA comprobó el flujo completo con dos terminales:
+`CERRADA_FINAL`, `terminales_liberados=2`, `terminales_activos_despues=0` y
+`movimiento_compensatorio_rechazado=true`. Todo el fixture se ejecutó dentro
+de una transacción y terminó en `ROLLBACK`, por lo que no dejó datos de prueba.
+
+Queda para el cierre de Fase F/G el smoke autenticado visual con una sesión
+real de usuario; el Preview actual está en modo local porque no hay una sesión
+autenticada disponible en el navegador.

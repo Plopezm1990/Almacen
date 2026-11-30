@@ -39,6 +39,8 @@ async function bootstrap(db) {
   await db.query(await readFile(resolve(root, 'supabase/migrations/20260928223000_pm10_cierre_sesion_caja.sql'), 'utf8'));
   await db.query(await readFile(resolve(root, 'supabase/migrations/20261001140000_abc_f5_c04_close_reopen.sql'), 'utf8'));
   await db.query(await readFile(resolve(root, 'supabase/migrations/20261129140000_abc_f5_c04_denominaciones_arqueo.sql'), 'utf8'));
+  await db.query(await readFile(resolve(root, 'supabase/migrations/20261129150000_abc_f5_c04_liberar_terminales_auxiliares.sql'), 'utf8'));
+  await db.query(await readFile(resolve(root, 'supabase/migrations/20261129160000_abc_f5_c04_bloquear_movimientos_post_conteo.sql'), 'utf8'));
   await db.query(`
     insert into auth.users(id) values ('${owner}') on conflict (id) do nothing;
     insert into public.empresas(id,nombre,activo) values ('${empresa}','Empresa C04',true);
@@ -152,6 +154,10 @@ try {
   assert.equal(provisional3.modo_conteo, 'denominaciones');
   assert.deepEqual(provisional3.denominaciones, unidades);
   assert.equal(provisional3.version_desglose, 1);
+  await rejects(admin.query(`insert into public.caja_operaciones(
+      operation_id,tipo,empresa_id,local_id,fecha,importe,efecto_efectivo,medio_pago,concepto,origen_tipo,payload,actor_user_id,session_id,currency_code,operating_day
+    ) values ('c04.pg.post-count.0001','AJUSTE',$1,$2,$3,1,1,'EFECTIVO','movimiento posterior','QA','{}'::jsonb,$4::uuid,$5::uuid,'EUR',$6::date)`,
+    [empresa, local, day, owner, session3, day]), 'cierre_conteo_desactualizado');
   const persisted = await admin.query('select denominaciones from public.caja_conteos where id=$1::uuid', [provisional3.conteo_id]);
   assert.equal(persisted.rows.length, 1);
   assert.deepEqual(persisted.rows[0].denominaciones, { version: 1, modo: 'denominaciones', operating_day: day, unidades });
