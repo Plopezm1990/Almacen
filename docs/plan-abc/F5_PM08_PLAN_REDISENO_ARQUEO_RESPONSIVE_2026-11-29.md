@@ -625,14 +625,69 @@ correctamente por sesión en el servidor.
 | C — Responsive | Terminada completamente | Resoluciones, geometría y accesibilidad comprobadas |
 | D — Denominaciones | Validada funcionalmente en QA (2026-11-30) | Conteo, edición, guardado, recuperación, validación PostgreSQL y despliegue QA correctos |
 | E — Pagos | Terminada completamente en QA (2026-11-30) | Resumen honesto, cinco medios, alcance explícito y pagos mixtos sin duplicidad |
-| F — Diferencias/C04 | Pendiente | Flujo integrado sin confundir guardar y cerrar |
-| G — QA | Pendiente | Tests y smoke autenticado correctos |
-| H — Documentación | En preparación | Evidencia, PR y coordinación actualizados |
+| F — Diferencias/C04 | Validada completamente en QA (2026-11-30) | Flujo integrado, bloqueo post-conteo, liberación multi-terminal y cierre sin confundir guardar y cerrar |
+| G — QA | Validada completamente en este PR (2026-11-30) | Contratos, Preview autenticado y matriz responsive ejecutados sobre el commit final |
+| H — Documentación | Terminada completamente (2026-11-30) | Evidencia, PR, coordinación y límites documentados; producción intacta |
 | S — Servidor completo | Posterior | Persistencia y conciliación autoritativas terminadas |
 
 La comunicación de avance seguirá esta regla: cuando una fase cumpla completamente
 sus criterios y pruebas, se informará explícitamente: **“Fase X terminada
 completamente”**. Hasta entonces permanecerá abierta.
+
+## Cierre completo de Fase H / fase 8 — 2026-11-30
+
+**Estado: Fase 8 terminada completamente.** El cierre se hizo sobre el mismo
+commit final `d6e63848` (`chore(f5): sync recovered source summary context`),
+publicado en la rama del PR #228, que sigue abierto y en borrador sobre
+`rediseno/f0-base-qa`.
+
+### Decisiones técnicas de Astra 6.0 aplicadas
+
+- Se corrigió el preflight F7: las funciones C04 que faltaban aparecen en P4,
+  y las migraciones QA `20261129150000` y `20261129160000` aparecen en
+  `EXCLUIDAS` y `JUSTIFICACION` con contratos verificables.
+- El resguardo histórico ya no usa el terminal actual como sustituto del
+  terminal que registró el conteo. Local, caja, sesión y día proceden del
+  cierre recuperado; cuando el terminal no está persistido en la respuesta
+  histórica se presenta `No disponible`.
+- La vista de contexto y el resguardo comparten ahora los mismos identificadores
+  y el resguardo se limpia al cambiar local, fecha o sesión, evitando enseñar
+  un documento de otro contexto.
+
+### Verificación sobre el commit final
+
+| Control | Resultado |
+|---|---|
+| `python source-recovery/recuperar_candidato.py --check` | PASS; paridad exacta |
+| `tests/cfg/f7-preflight-static-contract.mjs` | PASS; 70 migraciones, 156 objetos, 13 huellas, 83 funciones, 28 tablas |
+| `tests/pm08/frontend-contract.mjs` | PASS; 76 comprobaciones |
+| Contratos C04 de implementación, cierre, concurrencia y seguridad | PASS |
+| `git diff --check` | PASS |
+| Netlify Preview del PR | READY; deploy `6b0db407f5b886504780a71c`, commit `d6e63848` |
+
+El smoke autenticado de QA recuperó `CERRADA_FINAL`, `€100,00`, diferencia
+`€0,00` y `100€ × 1`. La vista se comprobó en ordenador (1280×900), tablet
+(834×1112) y móvil (390×844); el diálogo se adapta, el contenido es legible y
+no se observó desbordamiento horizontal. El terminal histórico desconocido se
+mostró correctamente como `No disponible`.
+
+La validación fue solo QA sobre `qjqorixtkilwsndqayyx`; no se aplicaron
+migraciones nuevas durante esta fase y producción no fue consultada ni
+modificada. Las notas históricas que indiquen “pendiente” se conservan para
+trazabilidad y quedan supersedidas por esta sección cuando se refieren a
+controles ya ejecutados.
+
+### Límites globales que no bloquean el cierre documental
+
+- La RPC histórica no devuelve el `terminal_id` que registró el conteo; por
+  decisión de seguridad la interfaz no inventa ese dato.
+- El modelo actual conserva la unicidad histórica del arqueo por empresa/local/
+  día; permitir varias sesiones independientes del mismo local y día requiere
+  una decisión de producto separada.
+- La ejecución local del contrato PostgreSQL no se repitió en este último
+  commit porque el runner local no tenía un servidor en `127.0.0.1:5432`.
+  Se conserva la evidencia previa del runner PostgreSQL 17 desechable y de la
+  transacción aislada en QA, documentadas en las secciones anteriores.
 
 ## 15. Evidencia de Fase E — pagos y conciliación visual (2026-11-30)
 

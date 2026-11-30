@@ -468,3 +468,34 @@ contado de `€100,00`, diferencia `€0,00` y `100€ × 1`. Al pulsar
 no apareció el mensaje de ventana emergente bloqueada. No se guardó ningún
 cambio durante la prueba.
 
+## Cierre coordinado de Fase H / fase 8 — 2026-11-30
+
+**Fase 8 terminada completamente.** Astra 6.0 decidió los bloqueos técnicos y
+Luna 5.6 consolidó la trazabilidad documental. El estado final queda asociado
+al commit `d6e63848`, publicado en la rama del PR #228, que permanece abierto y
+en borrador sobre `rediseno/f0-base-qa`.
+
+El preflight F7 pasa con las funciones C04 registradas y con las migraciones
+QA `20261129150000` y `20261129160000` incluidas en `EXCLUIDAS` y
+`JUSTIFICACION`. La fuente principal y `source-recovery/fuente-recuperado.js`
+mantienen paridad exacta. Los contratos frontend PM08 y C04 de implementación,
+cierre, concurrencia y seguridad pasan sobre el mismo commit.
+
+La corrección final evita mezclar el contexto actual con un resguardo antiguo:
+el local, la caja, la sesión y el día salen del cierre recuperado; el terminal
+se muestra como `No disponible` si no está persistido históricamente. La tarjeta
+de contexto y el modal muestran ya los mismos valores, y el documento se limpia
+al cambiar de local, fecha o sesión.
+
+El Preview autenticado de QA se verificó en ordenador (1280×900), tablet
+(834×1112) y móvil (390×844). Se recuperó un cierre `CERRADA_FINAL` con
+`€100,00`, diferencia `€0,00` y `100€ × 1`; el flujo de impresión interno no
+usa ventanas emergentes. No se creó ni modificó ningún dato durante el smoke.
+
+**Alcance:** QA únicamente, proyecto `qjqorixtkilwsndqayyx`; producción no se
+consultó ni se modificó. No se aplicaron migraciones nuevas durante esta fase.
+Las notas anteriores con pendientes se conservan como histórico de decisiones;
+esta sección es el estado vigente de cierre. La limitación del `terminal_id`
+histórico y la unicidad actual por empresa/local/día quedan registradas como
+decisiones o extensiones posteriores, no como defectos ocultos de la fase 8.
+
