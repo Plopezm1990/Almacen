@@ -447,4 +447,6 @@ conteo provisional con `cierre_conteo_desactualizado`, incluidos los
 compensatorios. La transacción aislada confirmó ese rechazo y el cierre
 multi-terminal, y terminó con `ROLLBACK` sin dejar datos. No se ha modificado
 producción.
+integrada de movimientos compensados y el smoke autenticado de la Fase G. No
+se ha modificado producción.
 

@@ -761,3 +761,7 @@ de una transacción y terminó en `ROLLBACK`, por lo que no dejó datos de prueb
 Queda para el cierre de Fase F/G el smoke autenticado visual con una sesión
 real de usuario; el Preview actual está en modo local porque no hay una sesión
 autenticada disponible en el navegador.
+Queda para el cierre de Fase F/G la prueba autenticada del flujo completo y la
+reproducción de movimientos compensatorios. La migración resuelve el bloqueo
+multi-terminal; no se debe considerar validado un conteo antiguo solo porque
+el importe neto vuelva a coincidir después de nuevos movimientos.
