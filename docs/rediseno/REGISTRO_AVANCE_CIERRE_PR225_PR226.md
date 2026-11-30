@@ -775,3 +775,21 @@ El usuario pidió explicación de cada pendiente y delegó la recomendación («
 - Comprobación: PDF reales generados con Chrome sin interfaz, sobre una réplica de la app (cabecera, contenido con scroll, menú inferior, regla global de impresión y `la-tablas-fichas.js`). Antes, 1 página cortada con hueco arriba, como en los PDF del usuario. Después, Resultados en 2 páginas y Reportes en 3, completos. Los PDF están en `output/LA-Suite-Traspaso-QA/pdf-informes/`
 - Pruebas: H-59 51/51 y H-60 45/45. Batería sin BD: rama de #236 360/360 y rama de H-60 361/361, `INFRA_FAIL=0`, árbol limpio. Subidas: #236 (`896b1e0a`) y H-60 (`924f6c9b`)
 - Pendiente: que el usuario vuelva a generar el PDF desde su móvil en el Deploy Preview. Nota: el PDF del usuario salió en tamaño Carta (612×792); la app pide A4 (`@page size: A4`), pero en el móvil manda el tamaño que se elija en el diálogo de impresión
+
+## 2026-11-30 — H-61: impresión en PDF de todas las pantallas, sin tocar el ticket
+
+- Petición del usuario: «arréglalo para todos los archivos del programa que se puedan imprimir en PDF»
+- Inventario: 7 pantallas con `.zona-impresion`
+  - Informes: Resultados, Reportes, Inventario ciego (3 hojas), Saldo de almacén, APPCC (registro y cartel), Etiquetas y catálogo
+  - Ticket de venta: `VentaRapida`, que marca `html.ticket-printing` y fija su altura con `--ticket-print-height`
+- Decisión: arreglar la regla global de impresión (la causa) en vez de pantalla por pantalla; cubre también futuras pantallas imprimibles. Rama independiente de `release`: `fix/impresion-pdf-global-h61-20261130` (subida)
+- Cambio: reglas con `:has` y `:not(.ticket-printing)` añadidas a la regla global, más el bloque `abrirDesplegablesImpresionH61`
+  - Contenedores que crecen y no recortan; lo que no es el informe, fuera del flujo
+  - Tarjetas planas; tablas como tablas, con cabecera clara (`--c-chrome` redefinido) y números a la derecha
+  - Rejillas con sus columnas: el tema ponía una columna por debajo de 760 px, y el papel cuenta como estrecho
+  - Ni filas ni etiquetas partidas entre páginas; cajas con `overflow` visibles enteras
+  - Lo plegado se despliega al imprimir
+- Comprobación con PDF reales de Chrome: la página de prueba pasa de 1 hoja cortada a 3 completas. El PDF del ticket es idéntico antes y después (comparado sin fechas)
+- Pruebas: H-61 32/32 (falla en 14 con `release`); batería sin BD 360/360, `INFRA_FAIL=0`, árbol limpio. Unión de prueba con la rama de H-60: código sin conflictos, con H-59, H-60, H-61, LA-007, P12 y P06 en verde; solo chocan los contadores del manifiesto de CI
+- PDF en `output/LA-Suite-Traspaso-QA/pdf-informes/`; descripción del PR en `output/LA-Suite-Traspaso-QA/DESCRIPCION_PR_H61_PARA_PEGAR.md`
+- Pendiente: el usuario abre el PR y lo prueba desde el móvil en su Deploy Preview (sobre todo Etiquetas e Inventario ciego, que no se generaron con datos reales)
