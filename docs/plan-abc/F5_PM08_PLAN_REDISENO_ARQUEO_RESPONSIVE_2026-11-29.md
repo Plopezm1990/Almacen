@@ -684,6 +684,12 @@ idempotencia. El contenedor fue eliminado al terminar. Sumado al smoke real en
 Supabase QA, esto completa la validación técnica de Fase D. Producción no fue
 consultada ni modificada.
 
+El contrato ejecuta el baseline SQL definido por sus fixtures en una base
+privilegiada y desechable; no sustituye la comprobación de permisos reales de
+PostgREST, el recorrido de la UI ni la compatibilidad con migraciones históricas
+posteriores al baseline. Esos límites quedan cubiertos por el smoke autenticado
+de QA y los contratos UI/preflight documentados aparte.
+
 ## 12. Evidencia de Fase C en preview QA (2026-11-30)
 
 La comprobación se ejecutó sobre el preview del PR #228, sin guardar arqueos,

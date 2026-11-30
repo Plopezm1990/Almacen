@@ -383,6 +383,13 @@ La limitación anterior quedó resuelta en un entorno local desechable y aislado
   reapertura, validación EUR/precisión/desglose, recuperación e idempotencia.
 - El contenedor temporal se eliminó al finalizar.
 
+El contrato valida el baseline SQL seleccionado, la persistencia v2, la
+idempotencia y las transiciones de cierre en una base privilegiada y desechable.
+No sustituye la validación de permisos reales mediante PostgREST ni el recorrido
+de la UI; esas partes están cubiertas por el smoke autenticado de QA y los
+contratos UI separados. Tampoco pretende validar todas las migraciones históricas
+posteriores al baseline del fixture.
+
 La evidencia combinada QA remoto + contrato PostgreSQL automatizado permite cerrar
 la validación técnica de Fase D. Producción no fue consultada ni modificada.
 
