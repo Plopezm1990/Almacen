@@ -22144,7 +22144,7 @@ function Resultados({ movimientos, productos, productoPorId, gastosGenerales, ad
                 "div",
                 { key: x3.etiqueta },
                 h("div", { className: "flex flex-wrap items-baseline justify-between gap-x-3 text-[13px] mb-1" }, h("span", { style: { minWidth: 0 } }, x3.etiqueta), h("span", { style: ESTILO_NUMERO }, eurH59(x3.importe), h("span", { style: { color: C2.inkSoft } }, ` \xB7 ${Math.round(pct)} %`))),
-                h("div", { className: "w-full rounded-full overflow-hidden", style: { height: 6, background: C2.line }, "aria-hidden": true }, h("div", { className: "h-full rounded-full", style: { width: `${Math.min(100, pct)}%`, background: C2.accent } }))
+                h("div", { className: "w-full rounded-full overflow-hidden", style: { height: 6, background: C2.accentSoft }, "aria-hidden": true }, h("div", { className: "h-full rounded-full", style: { width: `${Math.min(100, pct)}%`, background: C2.accent } }))
               );
             })),
             actual.costeInventarioSinVenta > 0 && h(
@@ -22177,7 +22177,7 @@ function Resultados({ movimientos, productos, productoPorId, gastosGenerales, ad
               import_react4.default.Fragment,
               null,
               h("div", { className: "text-[15px] mt-1", "data-equilibrio": true, style: { color: falta > 5e-3 ? C2.ink : C2.accent } }, falta > 5e-3 ? `Te faltan ${eurH59(falta)} de ventas para cubrir los gastos de este periodo` : "Ya cubres los gastos de este periodo"),
-              h("div", { className: "w-full rounded-full overflow-hidden mt-2", style: { height: 8, background: C2.line }, role: "progressbar", "aria-label": "Gastos cubiertos con las ventas", "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": Math.round(cubierto), "aria-valuetext": `${Math.round(cubierto)} % cubierto` }, h("div", { className: "h-full rounded-full", "data-barra-equilibrio": true, style: { width: `${cubierto}%`, background: C2.accent } })),
+              h("div", { className: "w-full rounded-full overflow-hidden mt-2", style: { height: 8, background: C2.accentSoft }, role: "progressbar", "aria-label": "Gastos cubiertos con las ventas", "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": Math.round(cubierto), "aria-valuetext": `${Math.round(cubierto)} % cubierto` }, h("div", { className: "h-full rounded-full", "data-barra-equilibrio": true, style: { width: `${cubierto}%`, background: C2.accent } })),
               h("div", { className: "text-[12px] mt-1", style: { color: C2.inkSoft } }, `${Math.round(cubierto)} % cubierto`),
               h("div", { className: "text-[13px] mt-2", style: { color: C2.inkSoft } }, `Con un margen ${actual.esTeorico ? "medio del cat\xE1logo" : "real de este periodo"} del ${fmt(actual.margenParaPE)} %, hay que vender ${eurH59(actual.pePeriodo)} en este periodo (${eurH59(actual.peMensual)} al mes) para no ganar ni perder.`),
               actual.esTeorico && h("div", { className: "text-[12px] mt-1", style: { color: C2.inkSoft } }, "Todav\xEDa no hay ventas en este periodo, as\xED que se usa el margen medio de los productos que ya tienen precio en el cat\xE1logo.")
