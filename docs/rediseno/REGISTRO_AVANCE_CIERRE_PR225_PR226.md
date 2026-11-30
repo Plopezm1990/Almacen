@@ -793,3 +793,15 @@ El usuario pidió explicación de cada pendiente y delegó la recomendación («
 - Pruebas: H-61 32/32 (falla en 14 con `release`); batería sin BD 360/360, `INFRA_FAIL=0`, árbol limpio. Unión de prueba con la rama de H-60: código sin conflictos, con H-59, H-60, H-61, LA-007, P12 y P06 en verde; solo chocan los contadores del manifiesto de CI
 - PDF en `output/LA-Suite-Traspaso-QA/pdf-informes/`; descripción del PR en `output/LA-Suite-Traspaso-QA/DESCRIPCION_PR_H61_PARA_PEGAR.md`
 - Pendiente: el usuario abre el PR y lo prueba desde el móvil en su Deploy Preview (sobre todo Etiquetas e Inventario ciego, que no se generaron con datos reales)
+
+## 2026-11-30 — PR #238 (H-61): hueco arriba en el PDF del móvil corregido
+
+- El usuario abrió #237 (Reportes) y #238 (impresión global). Al imprimir Resultados desde el móvil en el Deploy Preview de #238, el informe ya salía entero en 2 hojas y plano, pero seguía el hueco blanco arriba
+- Causa: la carcasa real (`.la-orbita-shell`, `la-apariencia.css:200`) es una rejilla `grid-template-rows: 150px minmax(0,1fr) auto` con el contenido en `grid-row: 2`. Al ocultar la cabecera, la fila 1 quedaba vacía. La réplica anterior usaba una carcasa simplificada y no lo mostraba; se rehízo con las clases reales y se reprodujo
+- Arreglo: al imprimir, los contenedores del informe pasan a `display:block` con `grid-row/grid-column:auto`
+  - En la regla global de H-61: #238, commit `d66ed053`
+  - En la regla propia de Resultados: #236, commit `fd14c19b`, para que valga aunque #236 se fusione antes
+  - Reportes (#237) lo hereda con un merge
+- Comprobado con PDF de Chrome usando la carcasa real: sin hueco. El PDF del ticket sigue idéntico
+- Pruebas: H-61 con A2b y H-59 con P13b. Batería sin BD 360/360 en #238 y en #236, `INFRA_FAIL=0`, árbol limpio
+- Pendiente: el usuario vuelve a imprimir desde el móvil en el Deploy Preview de #238 (elegir A4 en el diálogo)
