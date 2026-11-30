@@ -661,3 +661,10 @@ Reglas que esta sesión (Claude, cierre de #226/#225) adopta, tal como se pidier
 - Resultado: rama subida; no cambia producción
 - Siguiente acción: crear y fusionar el PR; después decidir la Tarea 4 (registrar `obtener_contexto_instalacion_ui` como lectura permitida)
 - Responsable de la siguiente acción: el usuario (PR); Claude (Tarea 4)
+
+## 2026-11-30 — PR #234 (H-57) fusionado
+
+- Hecho: el usuario fusionó #234 (prueba de arranque con la barrera activa) a las 17:44 UTC, merge `93c6cdc1`. No cambia producción: no requiere verificación con sesión
+- Estado del plan «puerta única de arranque»: Tareas 1, 2 y 3 fusionadas. La Tarea 4 es opcional: registrar `obtener_contexto_instalacion_ui` como lectura permitida (respaldo de `ui-context-bridge.js` que hoy nunca llega al servidor)
+- Siguiente acción: decidir la Tarea 4
+- Responsable de la siguiente acción: el usuario
