@@ -3,7 +3,7 @@
 **Proyecto:** L&A Suite  
 **Ámbito:** QA exclusivamente  
 **PR relacionado:** [#228](https://github.com/Plopezm1990/Almacen/pull/228)  
-**Estado:** Fases A, B y C terminadas completamente; Fase D: implementación local corregida, pendiente de validación PostgreSQL/despliegue QA
+**Estado:** Fases A, B y C terminadas completamente; Fase D validada funcionalmente en QA el 2026-11-30; el cierre global del objetivo sigue abierto
 **Base:** `rediseno/f0-base-qa`  
 **Última actualización:** 2026-11-30
 
@@ -341,11 +341,10 @@ La segunda iteración corrige y deja preparados estos puntos adicionales:
   otro contexto.
 - Las pruebas estáticas y UI continúan en verde.
 
-Este estado no se declara como **Fase D terminada completamente**. La prueba
-PostgreSQL no pudo ejecutarse en esta sesión por falta del cliente `pg` y de un
-servidor PostgreSQL local disponible. Tampoco se aplicó la migración ni ningún
-cambio al proyecto Supabase QA compartido. La validación contra Supabase QA y el
-despliegue del candidato quedan pendientes de autorización y coordinación.
+En el corte local anterior, la prueba PostgreSQL no pudo ejecutarse por falta del
+cliente `pg` y de un servidor PostgreSQL local disponible. La evidencia QA del
+2026-11-30, documentada más abajo, confirma posteriormente la aplicación remota
+autorizada y el smoke funcional del candidato.
 
 ### Fase E — Pagos y conciliación visual [V]
 
@@ -607,7 +606,7 @@ correctamente por sesión en el servidor.
 | A — Maqueta | Terminada completamente | Maquetas y estados aprobados |
 | B — Responsabilidades | Terminada completamente | Estados y navegación definidos y probados |
 | C — Responsive | Terminada completamente | Resoluciones, geometría y accesibilidad comprobadas |
-| D — Denominaciones | Implementación local corregida, pendiente de validación PostgreSQL/despliegue QA | Conteo, edición, guardado, recuperación, validación PostgreSQL y despliegue QA correctos |
+| D — Denominaciones | Validada funcionalmente en QA (2026-11-30) | Conteo, edición, guardado, recuperación, validación PostgreSQL y despliegue QA correctos |
 | E — Pagos | Pendiente | Resumen honesto y pagos mixtos sin duplicidad |
 | F — Diferencias/C04 | Pendiente | Flujo integrado sin confundir guardar y cerrar |
 | G — QA | Pendiente | Tests y smoke autenticado correctos |
@@ -620,10 +619,10 @@ completamente”**. Hasta entonces permanecerá abierta.
 
 ## 13. Evidencia local de Fase D — 2026-11-30
 
-La evidencia disponible corresponde exclusivamente al worktree local del PR #228.
-Incluye la implementación de interfaz, recuperación de borradores, preflight y
-pruebas estáticas/UI indicadas en el estado del trabajo. No acredita todavía una
-ejecución SQL real ni un despliegue funcional en el Supabase QA compartido.
+La evidencia local queda complementada por la evidencia QA del 2026-11-30,
+documentada en la sección siguiente. El worktree contiene la implementación de
+interfaz, recuperación de borradores, preflight y pruebas estáticas/UI; el smoke
+autenticado confirma además el camino desplegado y persistido en QA.
 
 | Área | Estado local | Límite pendiente |
 |---|---|---|
@@ -632,14 +631,44 @@ ejecución SQL real ni un despliegue funcional en el Supabase QA compartido.
 | Subtotales billetes/monedas y total general | Implementado | Comparación con persistencia SQL |
 | Borrador aislado por sesión | Implementado localmente | Confirmación contra sesiones reales en QA |
 | Recuperación | Cubierta por UI/runtime local | Confirmación tras recarga en preview |
-| RPC v2 C04 | Candidato versionado localmente | Ejecutar contrato PostgreSQL y decidir aplicación QA |
+| RPC v2 C04 | Versionado y aplicado en QA | Mantener compatibilidad y completar el cierre global |
 | Preflight estático | Ejecutado localmente | Repetir sobre el candidato final antes de desplegar |
-| Pruebas estáticas/UI | Ejecutadas localmente | Validación PostgreSQL y smoke autenticado |
+| Pruebas estáticas/UI | Verdes en local y QA | Mantener regresión en CI |
 
-La prueba PostgreSQL queda expresamente **pendiente**: no se pudo ejecutar porque
-el entorno no dispone del cliente Node `pg` ni de un servidor PostgreSQL local.
-No se utilizó el conector Supabase para aplicar migraciones y no se aplicó nada al
-proyecto QA compartido.
+La prueba PostgreSQL **local** sigue sin ejecutarse porque el entorno no dispone
+del cliente Node `pg` ni de un servidor PostgreSQL local. Esto no impidió la
+validación remota documentada para QA, donde la migración fue aplicada y el smoke
+autenticado terminó correctamente.
+
+## 14. Evidencia QA real — 2026-11-30
+
+**Proyecto:** `qjqorixtkilwsndqayyx`
+**Entorno:** Supabase QA compartido
+**Migración:** `20261129140000` aplicada con éxito
+**Resultado:** smoke autenticado correcto tras recarga limpia del preview
+
+El primer intento se ejecutó contra un preview/caché antiguo. Ese cliente llamó a
+la RPC legacy y envió `counted=0`, por lo que no acredita el flujo v2. El problema
+se resolvió recargando el preview de forma limpia y repitiendo la prueba sobre el
+cliente actualizado.
+
+Tras la recarga limpia se verificó:
+
+- Conteo de `100,00 €` mediante la denominación de 100 €.
+- Persistencia RPC v2 con `version=1`.
+- Persistencia de `mode=denominaciones`.
+- Persistencia de `unidades={100:1}`.
+- Recuperación visible del arqueo en la UI.
+- Botón de resguardo recuperado visible y operativo.
+- Confirmación del cierre provisional correcta.
+- Confirmación del cierre definitivo correcta.
+- Estado final de la sesión: `CERRADA_FINAL`.
+- Diferencia final: `0`.
+
+La prueba confirma el camino desplegado de denominaciones, recuperación y cierre
+en QA. La ausencia del cliente `pg` y del servidor PostgreSQL local sigue siendo
+una limitación del entorno local, no un fallo de esta validación remota. No se
+tocó producción.
 
 ## 12. Evidencia de Fase C en preview QA (2026-11-30)
 

@@ -3,7 +3,7 @@
 **Fecha:** 2026-11-29
 **Ámbito:** QA únicamente  
 **Worktree:** `Almacen-qa-cargos-permisos`  
-**Estado:** Fase D: implementación local corregida, pendiente de validación PostgreSQL/despliegue QA; no se declara terminada completamente
+**Estado:** Fase D validada funcionalmente en QA el 2026-11-30; el cierre global del objetivo continúa abierto
 
 ## Objetivo de esta fase
 
@@ -249,7 +249,7 @@ separada de esta validación de viewport y geometría CSS.
 ## Actualización de Fase D — implementación local pendiente de SQL/QA (2026-11-30)
 
 La implementación local del worktree deja documentado el siguiente alcance de
-conteo, sin afirmar todavía que esté desplegado o validado en el Supabase QA
+conteo, posteriormente validado mediante smoke autenticado en el Supabase QA
 compartido:
 
 - Catálogo completo de las 15 denominaciones, aunque la pestaña solo muestre una
@@ -292,14 +292,16 @@ La segunda iteración añade o deja documentadas estas correcciones de Fase D:
 - Fixture C04 corregido para usar JSONB y un terminal independiente.
 - Las pruebas estáticas y UI continúan verdes en el estado local documentado.
 
-### Validación que falta
+### Limitación del entorno local y corte anterior
 
-La prueba PostgreSQL de esta fase no se pudo ejecutar porque el entorno no dispone
-del cliente `pg` ni de un servidor PostgreSQL local disponible. Las comprobaciones
-locales de sintaxis, preflight y UI no sustituyen el contrato SQL.
+La prueba PostgreSQL **local** de esta fase no se pudo ejecutar porque el entorno
+no dispone del cliente `pg` ni de un servidor PostgreSQL local disponible. Las
+comprobaciones locales de sintaxis, preflight y UI no sustituyen el contrato SQL.
 
-No se aplicó ninguna migración ni cambio al proyecto Supabase QA compartido. El
-candidato RPC v2 y cualquier migración relacionada permanecen pendientes de:
+En el corte local anterior todavía no se había aplicado ninguna migración ni cambio
+al proyecto Supabase QA compartido. Ese estado quedó superado por la evidencia QA
+del 2026-11-30 documentada a continuación. El histórico de ese corte tenía como
+pendientes:
 
 1. Validación PostgreSQL en un entorno desechable o CI con el cliente y servidor
    disponibles.
@@ -308,11 +310,63 @@ candidato RPC v2 y cualquier migración relacionada permanecen pendientes de:
 4. Autorización expresa para desplegar en QA.
 5. Smoke autenticado de captura, recuperación y cierre en el preview/QA.
 
-Por tanto, Fase D queda en el estado **implementación local pendiente de validación
-SQL/despliegue QA** y no se marca como terminada completamente.
+La prueba PostgreSQL local sigue sin ejecutarse por falta del cliente `pg` y de un
+servidor PostgreSQL disponible, pero la validación remota de QA sí se completó.
 
-La segunda iteración cambia la etiqueta operativa a **implementación local corregida,
-pendiente de validación PostgreSQL/despliegue QA**. La prueba PostgreSQL local sigue
-sin ejecutarse por falta del cliente `pg` y de un servidor PostgreSQL disponible.
-No se aplicó nada al Supabase QA compartido.
+## Evidencia real de QA — 2026-11-30
+
+**Proyecto:** `qjqorixtkilwsndqayyx`
+**Migración:** `20261129140000` aplicada con éxito
+**Entorno:** Supabase QA compartido
+**Resultado:** smoke autenticado correcto tras recarga limpia del preview
+
+El primer intento falló por caché: el preview seguía sirviendo una versión antigua
+que llamó a la RPC legacy con `counted=0`. Ese intento se descartó como evidencia
+del flujo v2. Se resolvió recargando el preview de forma limpia y repitiendo el
+smoke sobre la versión actualizada.
+
+La repetición confirmó:
+
+- Conteo de `100,00 €` en la denominación de 100 €.
+- Persistencia RPC v2 con `version=1`.
+- `mode=denominaciones` persistido correctamente.
+- `unidades={100:1}` persistido correctamente.
+- Recuperación visible del arqueo tras la recarga.
+- Botón de resguardo recuperado visible.
+- Cierre provisional confirmado correctamente.
+- Cierre definitivo confirmado correctamente.
+- Sesión final en estado `CERRADA_FINAL`.
+- `difference=0`.
+
+La evidencia confirma la migración, la persistencia v2, la recuperación visible y
+el flujo completo de cierre en QA. La limitación restante es únicamente que el
+contrato PostgreSQL no pudo ejecutarse en el entorno local por falta de `pg` y de
+servidor PostgreSQL local; no se modificó producción.
+
+### Validación real en Supabase QA — 2026-11-30
+
+La migración `20261129140000_abc_f5_c04_denominaciones_arqueo` se aplicó
+únicamente al proyecto Supabase QA `qjqorixtkilwsndqayyx`. Producción no se
+consultó ni modificó.
+
+El primer intento interactivo se realizó con un preview/caché antiguo que llamó
+la RPC legacy y registró `counted_amount=0`; ese intento se dejó identificado
+como inválido para la evidencia v2. Después de recargar el preview de forma
+limpia se repitió el smoke autenticado sobre el candidato del commit actual:
+
+- Se contó un billete de `100 €` mediante la imagen de denominación.
+- La UI mostró `Modo: denominaciones · Total: €100,00 · 100€ × 1` al recuperar
+  el conteo desde el servidor.
+- PostgreSQL conservó `version=1`, `modo=denominaciones`,
+  `unidades={"100":1}`, `currency_code=EUR` y `counted_amount=100`.
+- El cierre provisional se confirmó correctamente.
+- El cierre definitivo se confirmó correctamente.
+- La sesión quedó en `CERRADA_FINAL` y la diferencia fue `0`.
+- El botón `Abrir resguardo recuperado` quedó visible tras la recuperación.
+
+La validación del contrato automatizado local sigue sin ejecutarse porque este
+entorno no dispone del cliente Node `pg` ni de un servidor PostgreSQL local.
+La comprobación remota anterior acredita el flujo real desplegado en QA, pero
+no sustituye la ejecución completa de ese script cuando exista un entorno de
+contrato disponible.
 
