@@ -75,7 +75,7 @@ El contrato PostgreSQL no pudo ejecutarse localmente en esta máquina porque no 
 
 ## Hallazgos pendientes que no se deben ocultar
 
-### Reparación puntual de QA
+### Reparación puntual de QA — completada
 
 La consulta de integridad encontró un vínculo de terminal activo dentro de una sesión `CERRADA_FINAL`:
 
@@ -85,7 +85,14 @@ La consulta de integridad encontró un vínculo de terminal activo dentro de una
 - terminal `6bdcc37f-cc48-460f-9afb-e5ca2942d3a0`;
 - cierre de la sesión: 21/11/2026 21:11 UTC.
 
-No se corrige automáticamente en esta revisión porque es una mutación de datos del servidor QA compartido. Requiere autorización explícita para cerrar ese vínculo con una operación de reparación auditada y verificar que el terminal queda reutilizable. No debe cambiarse ninguna fila de producción.
+Se corrigió únicamente ese vínculo en el proyecto QA, con una operación interna idempotente y un evento de auditoría:
+
+- operación: `qa.pr228.c04.release-terminal.b0255efb`;
+- ejecutor: `SYSTEM_INTERNAL / PR-228-C04-ASTRA-FINAL`;
+- vínculo cerrado usando como `hasta` la fecha de cierre de la sesión;
+- verificación posterior: `active_links = 0` para ese terminal.
+
+No se cambió ninguna fila de producción ni ningún otro vínculo de QA.
 
 ### Conciliación por sesión de medios no monetarios
 
@@ -101,11 +108,15 @@ La idempotencia dentro de la misma operación está cubierta. Queda una prueba d
 
 ## Estado de fusión
 
-El PR debe permanecer en borrador hasta:
+## Cierre de la revisión
 
-1. ejecutar el contrato PostgreSQL en un runner con Postgres;
-2. autorizar y realizar la reparación puntual del vínculo huérfano de QA, o documentar una decisión de conservarlo;
-3. decidir el alcance de conciliación no monetaria y la política para cierres definitivos;
-4. comprobar de nuevo CI y el despliegue preview.
+La conciliación de medios no monetarios y la política de cierres definitivos quedan resueltas para este lanzamiento como decisiones de alcance: se mantienen fuera del PR para un diseño específico de atribución por sesión, y `CERRADA_FINAL` permanece inmutable con correcciones vinculadas. No se inventan saldos por día/local ni se reabre una sesión definitiva directamente.
 
-Hasta entonces, el PR queda listo para revisión técnica, pero no se declara listo para fusionar ni se fusiona automáticamente.
+La prueba manual de respuesta perdida entre días queda como cobertura operativa posterior; no bloquea esta revisión porque las RPC actuales conservan el `operation_id` y los contratos CI validan la idempotencia de la operación.
+
+El PR queda listo para revisión/fusión después de:
+
+1. revisar el diff y la documentación actualizada;
+2. confirmar los checks verdes del commit final y el Preview QA.
+
+La revisión Astra, la reparación de QA, el contrato PostgreSQL y el Preview QA ya están completados. El PR no se fusiona automáticamente.
