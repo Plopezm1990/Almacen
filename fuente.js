@@ -120747,6 +120747,8 @@ function Reportes({ rotacionPorProducto, gastoPorProveedor, productosSinMovimien
   const colorTono = (tono) => tono === "mal" ? C2.red : tono === "aviso" ? C2.amber : tono === "bien" ? C2.accent : C2.inkSoft;
   const fondoTono = (tono) => tono === "mal" ? C2.redSoft : tono === "aviso" ? C2.amberSoft : tono === "bien" ? C2.accentSoft : "transparent";
   const etiqueta = (tono, texto, extra = {}) => h("span", { className: "inline-block rounded-full px-2 py-0.5 text-[12px] font-medium whitespace-nowrap", "data-tono": tono, style: { color: colorTono(tono), background: fondoTono(tono), border: `1px solid ${tono === "neutro" ? C2.line : "transparent"}` }, ...extra }, texto);
+  // Solo lo que pide atención lleva etiqueta de color; «bien» va en texto discreto (repetido en cada fila sería ruido).
+  const marcaEstado = (est) => est.tono === "bien" ? h("span", { className: "text-[12px]", "data-tono": "bien", style: { color: C2.inkSoft } }, est.texto) : etiqueta(est.tono, est.texto);
   const cifra = (id, titulo, valor, nota, tono) => h(
     Card,
     { key: id, style: { containerType: "inline-size", minWidth: 0 } },
@@ -120843,8 +120845,8 @@ function Reportes({ rotacionPorProducto, gastoPorProveedor, productosSinMovimien
             return h(
               "li",
               { key: p22.id, className: "py-2", style: { borderTop: i33 ? `1px solid ${C2.line}` : "none" } },
-              h("div", { className: "flex items-baseline justify-between gap-3" }, h("span", { className: "font-medium", style: { minWidth: 0 } }, p22.nombre), h("span", { className: "font-semibold", style: { ...ESTILO_NUMERO, color: colorTono(est.tono) } }, diasTextoH60(p22.dias))),
-              h("div", { className: "flex flex-wrap items-center gap-2 mt-1 text-[12px]", style: { color: C2.inkSoft } }, `Stock ${numeroH60(p22.stock)} ${p22.unidad || ""}`.trim(), p22.consumoDiario == null ? " \xB7 sin salidas" : ` \xB7 gasta ${numeroH60(p22.consumoDiario)} al d\xEDa`, etiqueta(est.tono, est.texto))
+              h("div", { className: "flex items-baseline justify-between gap-3" }, h("span", { className: "font-medium", style: { minWidth: 0 } }, p22.nombre), h("span", { className: "font-semibold", style: { ...ESTILO_NUMERO, color: est.tono === "mal" ? C2.red : C2.ink } }, diasTextoH60(p22.dias))),
+              h("div", { className: "flex flex-wrap items-center gap-2 mt-1 text-[12px]", style: { color: C2.inkSoft } }, `Stock ${numeroH60(p22.stock)} ${p22.unidad || ""}`.trim(), p22.consumoDiario == null ? " \xB7 sin salidas" : ` \xB7 gasta ${numeroH60(p22.consumoDiario)} al d\xEDa`, marcaEstado(est))
             );
           })),
           h("table", { className: "hidden md:table solo-papel-h60 w-full text-[13px]", "data-tabla": "rotacion" }, cabeceraTabla([["Producto", false], ["Stock", true], ["Gasta al d\xEDa", true], ["Dura", true], ["Estado", false]]), h("tbody", null, filasRotacion.map((p22) => {
@@ -120855,8 +120857,8 @@ function Reportes({ rotacionPorProducto, gastoPorProveedor, productosSinMovimien
               h("td", { className: "py-2 px-4" }, p22.nombre),
               h("td", { className: "py-2 px-4 text-right", style: ESTILO_NUMERO }, `${numeroH60(p22.stock)} ${p22.unidad || ""}`.trim()),
               h("td", { className: "py-2 px-4 text-right", style: ESTILO_NUMERO }, p22.consumoDiario == null ? "—" : numeroH60(p22.consumoDiario)),
-              h("td", { className: "py-2 px-4 text-right font-semibold", style: { ...ESTILO_NUMERO, color: colorTono(est.tono) } }, diasTextoH60(p22.dias)),
-              h("td", { className: "py-2 px-4" }, etiqueta(est.tono, est.texto))
+              h("td", { className: "py-2 px-4 text-right font-semibold", style: { ...ESTILO_NUMERO, color: est.tono === "mal" ? C2.red : C2.ink } }, diasTextoH60(p22.dias)),
+              h("td", { className: "py-2 px-4" }, marcaEstado(est))
             );
           })))
         )
@@ -120875,7 +120877,7 @@ function Reportes({ rotacionPorProducto, gastoPorProveedor, productosSinMovimien
               "div",
               { key: i33 },
               h("div", { className: "flex flex-wrap items-baseline justify-between gap-x-3 text-[13px] mb-1" }, h("span", { style: { minWidth: 0 } }, x3.nombre), h("span", { style: ESTILO_NUMERO }, eurH59(x3.importe), h("span", { style: { color: C2.inkSoft } }, ` \xB7 ${Math.round(pct)} %`))),
-              h("div", { className: "w-full rounded-full overflow-hidden", style: { height: 6, background: C2.line }, "aria-hidden": true }, h("div", { className: "h-full rounded-full", style: { width: `${Math.min(100, pct)}%`, background: C2.accent } }))
+              h("div", { className: "w-full rounded-full overflow-hidden", style: { height: 6, background: C2.accentSoft }, "aria-hidden": true }, h("div", { className: "h-full rounded-full", style: { width: `${Math.min(100, pct)}%`, background: C2.accent } }))
             );
           }))
         ),

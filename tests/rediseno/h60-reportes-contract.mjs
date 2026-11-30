@@ -134,6 +134,13 @@ async function montar(props) {
   await p.clic(p.q('[data-filtro="todos"]'));
   const nombres = p.qa('[data-lista="rotacion"] li').map((li) => li.querySelector('span').textContent);
   check('R13 «Todos» ordena de lo que antes se acaba a lo que más dura; sin datos al final', nombres.join() === 'Leche,Harina,Azúcar,Canela,Vasos', nombres);
+  // Revisión visual: solo lo urgente lleva color; «bien» va en texto discreto.
+  const filaDe = (nombre) => p.qa('[data-lista="rotacion"] li').find((li) => li.querySelector('span').textContent === nombre);
+  const diasDe = (nombre) => filaDe(nombre).querySelector('.font-semibold').getAttribute('style');
+  check('V1 los días solo van en rojo cuando se acaba; vigilar o sobra no se pintan', /var\(--c-red\)/.test(diasDe('Leche')) && /var\(--c-ink\)/.test(diasDe('Harina')) && /var\(--c-ink\)/.test(diasDe('Canela')), [diasDe('Leche'), diasDe('Harina')]);
+  const bien = filaDe('Azúcar').querySelector('[data-tono="bien"]');
+  check('V2 «bien» va en texto discreto, sin etiqueta de color', !!bien && !/rounded-full/.test(bien.className) && /var\(--c-ink-soft\)/.test(bien.getAttribute('style')));
+  check('V3 las barras de proveedores tienen fondo suave para que se distinga lo lleno', p.qa('[data-lista="proveedores"] [aria-hidden="true"]').every((b) => /var\(--c-accent-soft\)/.test(b.getAttribute('style'))));
   await p.clic(p.q('[data-filtro="sobra"]'));
   check('R14 «Sobra stock» enseña lo que dura más de 90 días', p.qa('[data-lista="rotacion"] li').length === 1 && /Canela/.test(p.texto(p.q('[data-lista="rotacion"] li'))) && /sobra stock/.test(p.texto(p.q('[data-lista="rotacion"] li'))));
   const prov = () => p.qa('[data-lista="proveedores"] > div').map((d) => p.texto(d));
