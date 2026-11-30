@@ -132,6 +132,7 @@ const checks = {
   ui_arqueo_denominaciones_editables: uiArqueo.includes('inputMode: "numeric"') && uiArqueo.includes('Cantidad de ${esMoneda ? "monedas" : "billetes"}') && uiArqueo.includes('reemplazarDenominaciones({ ...denominacionesActualesRef.current'),
   ui_arqueo_total_fijo_movil: uiArqueo.includes('data-arqueo-total-fijo') && uiArqueo.includes('position: "sticky"') && uiArqueo.includes('safe-area-inset-bottom'),
   ui_arqueo_resguardo_imprimible: source.includes('abrirResguardoArqueoPM08') && uiArqueo.includes('data-arqueo-resguardo') && uiArqueo.includes('Guardar como PDF'),
+  ui_arqueo_resguardo_interno_sin_popup: source.includes('function ResguardoArqueoPM08') && source.includes('modal-arqueo-impresion') && uiArqueo.includes('setResguardoEnVista') && source.includes('window.print()') && !source.slice(source.indexOf('function abrirResguardoArqueoPM08'), source.indexOf('function ResguardoArqueoPM08')).includes('window.open'),
   ui_arqueo_resguardo_clasifica_1_2_euros_como_monedas: source.includes('Number(valor) >= 5 ? `Billete') && source.includes('Moneda de ${Number(valor).toFixed(2)} €'),
   ui_arqueo_borrador_aislado_por_sesion: source.includes('function claveArqueoPM08') && source.includes('leerBorradorArqueo(fecha, sessionIdServidor)') && source.includes('contextoCaja?.sessionId'),
   ui_arqueo_recuperacion_reimprimible: uiArqueo.includes('data-arqueo-conteo-recuperado') && uiArqueo.includes('Abrir resguardo recuperado') && uiArqueo.includes('estadoCierre?.conteo?.denominaciones'),
