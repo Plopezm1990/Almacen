@@ -805,3 +805,23 @@ El usuario pidió explicación de cada pendiente y delegó la recomendación («
 - Comprobado con PDF de Chrome usando la carcasa real: sin hueco. El PDF del ticket sigue idéntico
 - Pruebas: H-61 con A2b y H-59 con P13b. Batería sin BD 360/360 en #238 y en #236, `INFRA_FAIL=0`, árbol limpio
 - Pendiente: el usuario vuelve a imprimir desde el móvil en el Deploy Preview de #238 (elegir A4 en el diálogo)
+
+## 2026-11-30 — Orden de fusión: #236/#237/#238 antes que #228 (recomendación)
+
+- Pregunta del usuario: ¿conviene fusionar antes #228, que hace Codex?
+- Situación de #228, medida:
+  - Borrador, con base `rediseno/f0-base-qa`, no `release`. 70 commits, 71 archivos y 8 migraciones (cargos y permisos, arqueo por denominaciones, autoridad del terminal). Codex lo actualizó por última vez a las 22:12 UTC
+  - `f0-base-qa` va 14 commits por detrás de `release` y 0 por delante: le faltan los hotfixes de producción H-53 a H-58
+  - Solapes con #236, #237 y #238:
+    - No toca Resultados, Reportes, la regla global de impresión ni el agregado de proveedores
+    - Sí comparte los contadores del manifiesto de CI y `fuente.js` en otras zonas
+    - Añade una pantalla nueva con `.zona-impresion` (informe de caja/arqueo)
+- Recomendación: **no esperar a #228**
+  - Fusionar #236 → #237 → #238 en `release`, que son cambios acotados y probados
+  - #228 sigue su propio camino: decisión D1, revisión aparte por cambiar el modelo de permisos y ventana de migraciones en producción
+- Cuando #228 esté listo, Codex debe:
+  - (1) Llevar `release` a su rama o retarget a `release`
+  - (2) Resolver los contadores del manifiesto
+  - (3) Añadir su pantalla imprimible nueva a `ESPERADAS` en `tests/rediseno/h61-impresion-global-contract.mjs` (C1 lo exigirá a propósito); esa pantalla ya se beneficia de la regla global de H-61
+  - (4) Pasar la batería completa
+- Responsable de la siguiente acción: el usuario (fusionar #236)
