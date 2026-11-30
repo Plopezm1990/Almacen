@@ -5969,6 +5969,7 @@ function GestionAlmacen() {
     Resultados,
     {
       empresa: empresaDelLocalActivo,
+      ambito: localInformeId ? ((locales.find((l22) => l22.id === localInformeId) || {}).nombre || "Local activo") : "Todos los locales",
       movimientos: movimientosInforme,
       productos: productosInforme,
       productoPorId: (id) => productosInforme.find((p22) => p22.id === id),
@@ -21689,26 +21690,126 @@ function Albaranes({
     setFotoRevisionIA("");
   } }, "Cancelar")));
 }
-function Resultados({ movimientos, productos, productoPorId, gastosGenerales, addGasto, deleteGasto, empleados = [], empresa = null }) {
-  const [desde, setDesde] = (0, import_react4.useState)(primerDiaMes(/* @__PURE__ */ new Date()));
-  const [hasta, setHasta] = (0, import_react4.useState)(ultimoDiaMes(/* @__PURE__ */ new Date()));
-  const [showGasto, setShowGasto] = (0, import_react4.useState)(false);
-  const [gastoForm, setGastoForm] = (0, import_react4.useState)({ concepto: "", importe: "", categoria: "" });
-  const [gastoError, setGastoError] = (0, import_react4.useState)("");
-  function irMesActual() {
-    setDesde(primerDiaMes(/* @__PURE__ */ new Date()));
-    setHasta(ultimoDiaMes(/* @__PURE__ */ new Date()));
+// ==== RESULTADOS (H-59) ====
+// Resultados por periodo, rehecho tras la auditoría del 30/11/2026 (docs/rediseno/auditoria-resultados/AUDITORIA_PANTALLA_RESULTADOS_2026-11-30.md):
+// lo importante arriba (resultado neto), comparación con el periodo anterior en texto, fechas e importes a la española, gastos fijos
+// prorrateados por mes natural (un mes completo cuenta una cuota entera), fechas al revés bloqueadas y borrado de gastos con «Deshacer».
+// Las fórmulas de ingresos, coste, correcciones y personal son las de antes (contratos pm09 LA-007, pm09 P12 y pm13 P06).
+// Contrato: tests/rediseno/h59-resultados-contract.mjs
+var MESES_CORTOS_H59 = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+var PRESETS_RESULTADOS_H59 = [["hoy", "Hoy"], ["semana", "Esta semana"], ["mes", "Este mes"], ["mesAnterior", "Mes anterior"], ["anio", "Este a\xF1o"], ["personalizado", "Otras fechas"]];
+var CLAVE_PERIODO_RESULTADOS_H59 = "la_resultados_periodo_v1";
+function partesFechaH59(iso) {
+  const m2 = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ""));
+  if (!m2) return null;
+  const anio = Number(m2[1]), mes = Number(m2[2]), dia = Number(m2[3]);
+  const d2 = new Date(Date.UTC(anio, mes - 1, dia));
+  if (d2.getUTCFullYear() !== anio || d2.getUTCMonth() !== mes - 1 || d2.getUTCDate() !== dia) return null;
+  return { anio, mes, dia };
+}
+function isoH59(anio, mes, dia) {
+  return new Date(Date.UTC(anio, mes - 1, dia)).toISOString().slice(0, 10);
+}
+function diasDelMesH59(anio, mes) {
+  return new Date(Date.UTC(anio, mes, 0)).getUTCDate();
+}
+function sumarDiasH59(iso, n2) {
+  const p2 = partesFechaH59(iso);
+  return isoH59(p2.anio, p2.mes, p2.dia + n2);
+}
+function diasEntreH59(desde, hasta) {
+  const a2 = partesFechaH59(desde), b2 = partesFechaH59(hasta);
+  if (!a2 || !b2) return 0;
+  return Math.round((Date.UTC(b2.anio, b2.mes - 1, b2.dia) - Date.UTC(a2.anio, a2.mes - 1, a2.dia)) / 864e5) + 1;
+}
+// Un gasto fijo es una cuota MENSUAL: cada tramo del periodo cuenta los días que cubre de su mes natural. Un mes completo cuenta 1
+// (28, 30 o 31 días); antes se dividía entre 30 y un mes de 31 días contaba la cuota un 3,3 % de más y febrero un 6,7 % de menos.
+function prorrateoMesesH59(desde, hasta) {
+  const a2 = partesFechaH59(desde), b2 = partesFechaH59(hasta);
+  if (!a2 || !b2 || desde > hasta) return 0;
+  let total = 0;
+  let anio = a2.anio, mes = a2.mes, dia = a2.dia;
+  for (let vueltas = 0; vueltas < 1200; vueltas++) {
+    const dm = diasDelMesH59(anio, mes);
+    const esUltimo = anio === b2.anio && mes === b2.mes;
+    const fin = esUltimo ? b2.dia : dm;
+    total += (fin - dia + 1) / dm;
+    if (esUltimo) break;
+    mes += 1;
+    if (mes > 12) { mes = 1; anio += 1; }
+    dia = 1;
   }
-  function irMesAnterior() {
-    const d2 = /* @__PURE__ */ new Date();
-    d2.setMonth(d2.getMonth() - 1);
-    setDesde(primerDiaMes(d2));
-    setHasta(ultimoDiaMes(d2));
+  return total;
+}
+function eurH59(valor) {
+  const n2 = Number(valor) || 0;
+  const [entera, decimales] = Math.abs(n2).toFixed(2).split(".");
+  const conPuntos = entera.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  return (n2 < 0 && Math.abs(n2) >= 5e-3 ? "−" : "") + conPuntos + "," + decimales + "\xA0€";
+}
+function fechaLargaH59(desde, hasta, conAnio = true) {
+  const a2 = partesFechaH59(desde), b2 = partesFechaH59(hasta);
+  if (!a2 || !b2) return "";
+  const mesA = MESES_CORTOS_H59[a2.mes - 1], mesB = MESES_CORTOS_H59[b2.mes - 1];
+  const anio = conAnio ? " " + b2.anio : "";
+  if (desde === hasta) return `${b2.dia} ${mesB}${anio}`;
+  if (a2.anio === b2.anio && a2.mes === b2.mes) return `${a2.dia}–${b2.dia} ${mesB}${anio}`;
+  if (a2.anio === b2.anio) return `${a2.dia} ${mesA} – ${b2.dia} ${mesB}${anio}`;
+  return `${a2.dia} ${mesA} ${a2.anio} – ${b2.dia} ${mesB} ${b2.anio}`;
+}
+function rangoPresetH59(preset, hoy) {
+  const p2 = partesFechaH59(hoy);
+  if (!p2) return { desde: hoy, hasta: hoy };
+  if (preset === "hoy") return { desde: hoy, hasta: hoy };
+  if (preset === "semana") {
+    const diaSemana = (new Date(Date.UTC(p2.anio, p2.mes - 1, p2.dia)).getUTCDay() + 6) % 7;
+    return { desde: sumarDiasH59(hoy, -diaSemana), hasta: hoy };
   }
-  const salidasPeriodo = (0, import_react4.useMemo)(
-    () => movimientos.filter((m22) => esSalida(m22) && m22.motivo && m22.fecha >= desde && m22.fecha <= hasta),
-    [movimientos, desde, hasta]
-  );
+  if (preset === "mesAnterior") {
+    const mes = p2.mes === 1 ? 12 : p2.mes - 1, anio = p2.mes === 1 ? p2.anio - 1 : p2.anio;
+    return { desde: isoH59(anio, mes, 1), hasta: isoH59(anio, mes, diasDelMesH59(anio, mes)) };
+  }
+  if (preset === "anio") return { desde: isoH59(p2.anio, 1, 1), hasta: hoy };
+  return { desde: isoH59(p2.anio, p2.mes, 1), hasta: hoy };
+}
+// El periodo con el que se compara: el mismo tramo del mes (o del año) anterior; si no, los mismos días justo antes.
+function periodoAnteriorH59(desde, hasta) {
+  const a2 = partesFechaH59(desde), b2 = partesFechaH59(hasta);
+  if (!a2 || !b2 || desde > hasta) return null;
+  if (a2.dia === 1 && a2.anio === b2.anio && a2.mes === b2.mes) {
+    const mes = a2.mes === 1 ? 12 : a2.mes - 1, anio = a2.mes === 1 ? a2.anio - 1 : a2.anio;
+    const dm = diasDelMesH59(anio, mes);
+    const fin = b2.dia === diasDelMesH59(b2.anio, b2.mes) ? dm : Math.min(b2.dia, dm);
+    return { desde: isoH59(anio, mes, 1), hasta: isoH59(anio, mes, fin) };
+  }
+  if (a2.dia === 1 && a2.mes === 1 && a2.anio === b2.anio) {
+    const dia = Math.min(b2.dia, diasDelMesH59(b2.anio - 1, b2.mes));
+    return { desde: isoH59(a2.anio - 1, 1, 1), hasta: isoH59(b2.anio - 1, b2.mes, dia) };
+  }
+  const n2 = diasEntreH59(desde, hasta);
+  return { desde: sumarDiasH59(desde, -n2), hasta: sumarDiasH59(desde, -1) };
+}
+// Texto de la diferencia con el periodo anterior: siempre con palabras y signo, nunca solo con color.
+function variacionH59(actual, anterior, etiqueta, masEsMejor = true) {
+  const a2 = Number(actual) || 0, b2 = Number(anterior) || 0;
+  if (Math.abs(b2) < 5e-3) return { texto: Math.abs(a2) < 5e-3 ? `igual que ${etiqueta}` : `sin dato en ${etiqueta}`, tono: "neutro" };
+  const pct = Math.round((a2 - b2) / Math.abs(b2) * 100);
+  if (pct === 0) return { texto: `igual que ${etiqueta}`, tono: "neutro" };
+  const sube = pct > 0;
+  return { texto: `${sube ? "+" : "−"}${Math.abs(pct)} % vs. ${etiqueta}`, tono: sube === masEsMejor ? "bien" : "mal" };
+}
+function leerPresetResultadosH59() {
+  try {
+    const v22 = window.localStorage.getItem(CLAVE_PERIODO_RESULTADOS_H59);
+    if (PRESETS_RESULTADOS_H59.some(([id]) => id === v22) && v22 !== "personalizado") return v22;
+  } catch (e2) {}
+  return "mes";
+}
+function guardarPresetResultadosH59(preset) {
+  try { window.localStorage.setItem(CLAVE_PERIODO_RESULTADOS_H59, preset); } catch (e2) {}
+}
+function calcularResultadosPeriodoH59({ movimientos, productos, productoPorId, gastosGenerales, empleados = [], desde, hasta }) {
+  const salidasPeriodo = movimientos.filter((m22) => esSalida(m22) && m22.motivo && m22.fecha >= desde && m22.fecha <= hasta);
   const ventas = salidasPeriodo.filter((m22) => esVenta(m22));
   // PM-09 / LA-007 + Punto 12: Resultados trabaja con hechos económicos
   // trazables. La venta original permanece; REVERSO y DEVOLUCION_CLIENTE
@@ -21727,28 +21828,26 @@ function Resultados({ movimientos, productos, productoPorId, gastosGenerales, ad
   const valorAutoconsumo = autoconsumo.reduce((a22, m22) => a22 + Math.abs(Number(m22.cantidad) || 0) * (Number(m22.costoUnitario) || 0), 0);
   const valorRoturas = roturas.reduce((a22, m22) => a22 + Math.abs(Number(m22.cantidad) || 0) * (Number(m22.costoUnitario) || 0), 0);
   const valorAceite = aceite.reduce((a22, m22) => a22 + Math.abs(Number(m22.cantidad) || 0) * (Number(m22.costoUnitario) || 0), 0);
-  const mermasPorProducto = (0, import_react4.useMemo)(() => {
-    const mapa = {};
-    mermas.forEach((m22) => {
-      mapa[m22.productoId] = (mapa[m22.productoId] || 0) + Math.abs(Number(m22.cantidad) || 0) * (Number(m22.costoUnitario) || 0);
-    });
-    return Object.entries(mapa).map(([id, valor]) => ({ producto: productoPorId(id), valor })).filter((x3) => x3.producto && x3.valor > 0).sort((a22, b2) => b2.valor - a22.valor).slice(0, 5);
-  }, [mermas, productoPorId]);
-  const dias = Math.max(1, Math.round((new Date(hasta) - new Date(desde)) / 864e5) + 1);
+  const mapaMermas = {};
+  mermas.forEach((m22) => {
+    mapaMermas[m22.productoId] = (mapaMermas[m22.productoId] || 0) + Math.abs(Number(m22.cantidad) || 0) * (Number(m22.costoUnitario) || 0);
+  });
+  const mermasPorProducto = Object.entries(mapaMermas).map(([id, valor]) => ({ producto: typeof productoPorId === "function" ? productoPorId(id) : null, valor })).filter((x3) => x3.producto && x3.valor > 0).sort((a22, b2) => b2.valor - a22.valor).slice(0, 5);
+  const dias = Math.max(1, diasEntreH59(desde, hasta));
+  const mesesFijos = prorrateoMesesH59(desde, hasta);
   const gastosFijos = gastosGenerales.filter((g2) => !g2.fecha);
   const gastosPuntuales = gastosGenerales.filter((g2) => g2.fecha);
+  const gastosPuntualesDelPeriodo = gastosPuntuales.filter((g2) => g2.fecha >= desde && g2.fecha <= hasta);
   const gastosGeneralesMensual = gastosFijos.reduce((a22, g2) => a22 + (Number(g2.importe) || 0), 0);
-  const gastosPuntualesPeriodo = gastosPuntuales.filter((g2) => g2.fecha >= desde && g2.fecha <= hasta).reduce((a22, g2) => a22 + (Number(g2.importe) || 0), 0);
-  const desgloseGastosPorCategoria = (() => {
-    const mapa = {};
-    const suma = (cat, importe) => {
-      const clave = cat && cat.trim() ? cat : "Sin categor\xEDa";
-      mapa[clave] = (mapa[clave] || 0) + importe;
-    };
-    gastosFijos.forEach((g2) => suma(g2.categoria, (Number(g2.importe) || 0) * (dias / 30)));
-    gastosPuntuales.filter((g2) => g2.fecha >= desde && g2.fecha <= hasta).forEach((g2) => suma(g2.categoria, Number(g2.importe) || 0));
-    return Object.entries(mapa).map(([categoria, importe]) => ({ categoria, importe })).sort((a22, b2) => b2.importe - a22.importe);
-  })();
+  const gastosPuntualesPeriodo = gastosPuntualesDelPeriodo.reduce((a22, g2) => a22 + (Number(g2.importe) || 0), 0);
+  const mapaCategorias = {};
+  const sumaCategoria = (cat, importe) => {
+    const clave = cat && cat.trim() ? cat : "Sin categor\xEDa";
+    mapaCategorias[clave] = (mapaCategorias[clave] || 0) + importe;
+  };
+  gastosFijos.forEach((g2) => sumaCategoria(g2.categoria, (Number(g2.importe) || 0) * mesesFijos));
+  gastosPuntualesDelPeriodo.forEach((g2) => sumaCategoria(g2.categoria, Number(g2.importe) || 0));
+  const desgloseGastosPorCategoria = Object.entries(mapaCategorias).map(([categoria, importe]) => ({ categoria, importe })).filter((x3) => x3.importe > 0).sort((a22, b2) => b2.importe - a22.importe);
   const parseFechaCostePersonalPM13 = (valor) => {
     const fecha = String(valor || "").trim();
     const m2 = /^(\d{4})-(\d{2})-(\d{2})$/.exec(fecha);
@@ -21819,23 +21918,72 @@ function Resultados({ movimientos, productos, productoPorId, gastosGenerales, ad
   const costePersonalPeriodoInfo = resumenCostePersonalPeriodoPM13(empleados, desde, hasta);
   const costePersonalPeriodo = costePersonalPeriodoInfo.total;
   const costePersonalMensual = dias > 0 ? costePersonalPeriodo * 30 / dias : 0;
-  const personalEsEstimado = costePersonalPeriodoInfo.estimado;
-  const personalCosteIncompleto = costePersonalPeriodoInfo.incompleto;
   const gastosTotalMensual = gastosGeneralesMensual + costePersonalMensual;
-  const gastosPeriodo = gastosGeneralesMensual * (dias / 30) + costePersonalPeriodo + gastosPuntualesPeriodo;
+  const gastosFijosPeriodo = gastosGeneralesMensual * mesesFijos;
+  const gastosPeriodo = gastosFijosPeriodo + costePersonalPeriodo + gastosPuntualesPeriodo;
   const costeInventarioSinVenta = valorMermas + valorAutoconsumo + valorRoturas + valorAceite;
   const resultadoNeto = margenBruto - gastosPeriodo - costeInventarioSinVenta;
-  const huboLegacy = movimientos.some((m22) => m22.tipo === "salida" && !m22.motivo);
-  const margenTeorico = (0, import_react4.useMemo)(() => {
-    const conPrecio = productos.filter((p22) => Number(p22.precioVenta) > 0);
-    if (!conPrecio.length) return null;
-    const total = conPrecio.reduce((a22, p22) => a22 + (margenDe(p22) || 0), 0);
-    return total / conPrecio.length;
-  }, [productos]);
+  const conPrecio = (productos || []).filter((p22) => Number(p22.precioVenta) > 0);
+  const margenTeorico = conPrecio.length ? conPrecio.reduce((a22, p22) => a22 + (margenDe(p22) || 0), 0) / conPrecio.length : null;
   const margenParaPE = ingresos > 0 ? margenPct : margenTeorico;
   const esTeorico = !(ingresos > 0);
   const peMensual = margenParaPE > 0 ? gastosTotalMensual / (margenParaPE / 100) : null;
   const pePeriodo = margenParaPE > 0 ? gastosPeriodo / (margenParaPE / 100) : null;
+  return {
+    desde, hasta, dias, mesesFijos, ventas: ventas.length, ingresos, costeVentas, margenBruto, margenPct,
+    valorMermas, valorAutoconsumo, valorRoturas, valorAceite, mermasPorProducto, costeInventarioSinVenta,
+    gastosFijos, gastosPuntualesDelPeriodo, gastosGeneralesMensual, gastosFijosPeriodo, gastosPuntualesPeriodo, desgloseGastosPorCategoria,
+    costePersonalPeriodo, costePersonalMensual, personalEsEstimado: costePersonalPeriodoInfo.estimado, personalCosteIncompleto: costePersonalPeriodoInfo.incompleto,
+    gastosTotalMensual, gastosPeriodo, resultadoNeto, margenParaPE, esTeorico, peMensual, pePeriodo
+  };
+}
+function Resultados({ movimientos, productos, productoPorId, gastosGenerales, addGasto, deleteGasto, empleados = [], empresa = null, ambito = "" }) {
+  const h = import_react4.default.createElement;
+  const [preset, setPreset] = (0, import_react4.useState)(() => leerPresetResultadosH59());
+  const inicial = rangoPresetH59(preset, todayISO());
+  const [desde, setDesde] = (0, import_react4.useState)(inicial.desde);
+  const [hasta, setHasta] = (0, import_react4.useState)(inicial.hasta);
+  const [gestionar, setGestionar] = (0, import_react4.useState)(false);
+  const [gastoForm, setGastoForm] = (0, import_react4.useState)({ concepto: "", importe: "", categoria: "" });
+  const [gastoError, setGastoError] = (0, import_react4.useState)("");
+  const [deshacer, setDeshacer] = (0, import_react4.useState)(null);
+  (0, import_react4.useEffect)(() => {
+    if (!deshacer) return void 0;
+    const t2 = window.setTimeout(() => setDeshacer(null), 8e3);
+    return () => window.clearTimeout(t2);
+  }, [deshacer]);
+  const fechasValidas = !!partesFechaH59(desde) && !!partesFechaH59(hasta) && desde <= hasta;
+  const anteriorRango = fechasValidas ? periodoAnteriorH59(desde, hasta) : null;
+  const actual = (0, import_react4.useMemo)(
+    () => fechasValidas ? calcularResultadosPeriodoH59({ movimientos, productos, productoPorId, gastosGenerales, empleados, desde, hasta }) : null,
+    [movimientos, productos, productoPorId, gastosGenerales, empleados, desde, hasta, fechasValidas]
+  );
+  const anterior = (0, import_react4.useMemo)(
+    () => anteriorRango ? calcularResultadosPeriodoH59({ movimientos, productos, productoPorId, gastosGenerales, empleados, desde: anteriorRango.desde, hasta: anteriorRango.hasta }) : null,
+    [movimientos, productos, productoPorId, gastosGenerales, empleados, anteriorRango && anteriorRango.desde, anteriorRango && anteriorRango.hasta]
+  );
+  const etiquetaAnterior = anteriorRango ? fechaLargaH59(anteriorRango.desde, anteriorRango.hasta, anteriorRango.desde.slice(0, 4) !== desde.slice(0, 4)) : "";
+  const huboLegacy = movimientos.some((m22) => m22.tipo === "salida" && !m22.motivo);
+  const calculadoA = (/* @__PURE__ */ new Date()).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+  const nombreAmbito = ambito || (empresa && (empresa.nombre || empresa.razonSocial)) || "";
+  function elegirPreset(id) {
+    setPreset(id);
+    if (id === "personalizado") return;
+    guardarPresetResultadosH59(id);
+    const r2 = rangoPresetH59(id, todayISO());
+    setDesde(r2.desde);
+    setHasta(r2.hasta);
+  }
+  function eliminarGasto(g2) {
+    deleteGasto(g2.id);
+    setDeshacer({ gasto: g2 });
+  }
+  function deshacerEliminar() {
+    if (!deshacer) return;
+    const g2 = deshacer.gasto;
+    addGasto({ concepto: g2.concepto, importe: Number(g2.importe), categoria: g2.categoria || "" });
+    setDeshacer(null);
+  }
   function submitGasto() {
     if (!gastoForm.concepto.trim()) {
       setGastoError("Escribe el concepto del gasto.");
@@ -21848,14 +21996,197 @@ function Resultados({ movimientos, productos, productoPorId, gastosGenerales, ad
     setGastoError("");
     addGasto({ concepto: gastoForm.concepto.trim(), importe: Number(gastoForm.importe), categoria: gastoForm.categoria });
     setGastoForm({ concepto: "", importe: "", categoria: "" });
-    setShowGasto(false);
   }
-  return /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between mb-1" }, /* @__PURE__ */ import_react4.default.createElement(SectionTitle, null, "Resultados"), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => window.print(), className: "no-imprimir" }, /* @__PURE__ */ import_react4.default.createElement(FileText, { size: 13 }), " Imprimir / Guardar PDF")), /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4 no-imprimir" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex flex-wrap gap-2 mb-3" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: irMesActual }, "Este mes"), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: irMesAnterior }, "Mes anterior")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid grid-cols-2 gap-x-3" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Desde" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "date", value: desde, onChange: (e2) => setDesde(e2.target.value) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Hasta" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "date", value: hasta, onChange: (e2) => setHasta(e2.target.value) })))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "zona-impresion", style: ESTILO_IMPRESION_CLARO }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-end justify-between mb-4 pb-3", style: { borderBottom: "2px solid #9C7A34" } }, /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[17px] font-semibold" }, "Resultados"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px]", style: { color: "#6B7A6E" } }, "Del ", desde, " al ", hasta, " \xB7 generado el ", todayISO())), /* @__PURE__ */ import_react4.default.createElement("img", { src: (empresa && empresa.logo) || LOGO_PROYECTO, alt: "", style: { height: 56, width: "auto" } })), huboLegacy && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4 no-imprimir", style: { background: C2.amberSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px]" }, "Algunas salidas registradas antes de esta actualizaci\xF3n no tienen motivo ni precio de venta, as\xED que no entran en este c\xE1lculo. A partir de ahora, cada salida que registres desde Productos s\xED alimentar\xE1 estos resultados.")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid grid-cols-2 gap-3 mb-4" }, /* @__PURE__ */ import_react4.default.createElement(Card, null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, "Ingresos por ventas"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-xl font-semibold mono mt-1", style: { color: C2.accent } }, "\u20AC", fmt(ingresos))), /* @__PURE__ */ import_react4.default.createElement(Card, null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, "Coste de lo vendido"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-xl font-semibold mono mt-1" }, "\u20AC", fmt(costeVentas)))), /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: C2.accentSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between" }, /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, "Margen bruto"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-2xl font-bold mono" }, "\u20AC", fmt(margenBruto))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-right" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, "Sobre ventas"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-xl font-semibold mono", style: { color: margenPct == null ? C2.ink : margenPct < 15 ? C2.red : C2.accent } }, margenPct == null ? "\u2014" : margenPct < 15 ? [/* @__PURE__ */ import_react4.default.createElement(TriangleAlert, { key: "mg3", size: 12, style: { display: "inline", verticalAlign: "-2px", marginRight: 3 } }), `${fmt(margenPct)}%`] : `${fmt(margenPct)}%`)))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] font-medium mb-2", style: { color: C2.inkSoft } }, "Lo que se ha perdido (a coste)"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid grid-cols-2 md:grid-cols-4 gap-3 mb-4" }, /* @__PURE__ */ import_react4.default.createElement(Card, null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, "Mermas (caducidad, deterioro, roturas de proceso...)"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-lg font-semibold mono mt-1", style: { color: valorMermas > 0 ? C2.red : C2.ink } }, "\u20AC", fmt(valorMermas))), /* @__PURE__ */ import_react4.default.createElement(Card, null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, "Autoconsumo"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-lg font-semibold mono mt-1" }, "\u20AC", fmt(valorAutoconsumo))), /* @__PURE__ */ import_react4.default.createElement(Card, null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, "Roturas"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-lg font-semibold mono mt-1", style: { color: valorRoturas > 0 ? C2.red : C2.ink } }, "\u20AC", fmt(valorRoturas))), /* @__PURE__ */ import_react4.default.createElement(Card, null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, "Aceite de freidoras"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-lg font-semibold mono mt-1", style: { color: valorAceite > 0 ? C2.red : C2.ink } }, "\u20AC", fmt(valorAceite)))), mermasPorProducto.length > 0 && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] font-semibold mb-2" }, "D\xF3nde m\xE1s se pierde por mermas"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-1.5" }, mermasPorProducto.map((x3, i33) => /* @__PURE__ */ import_react4.default.createElement("div", { key: i33, className: "flex items-center justify-between text-[12.5px]" }, /* @__PURE__ */ import_react4.default.createElement("span", null, x3.producto.nombre), /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono font-semibold", style: { color: C2.red } }, "\u20AC", fmt(x3.valor)))))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between mb-2 no-imprimir" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] font-medium", style: { color: C2.inkSoft } }, "Gastos generales del negocio (mensuales)"), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => setShowGasto(true) }, /* @__PURE__ */ import_react4.default.createElement(Plus, { size: 13 }), " A\xF1adir gasto")), gastosFijos.length === 0 ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "no-imprimir" }, /* @__PURE__ */ import_react4.default.createElement(Empty, { text: "No has a\xF1adido gastos fijos (alquiler, luz, seguros\u2026)." })) : /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-1.5 mb-4 no-imprimir" }, gastosFijos.map((g2) => /* @__PURE__ */ import_react4.default.createElement(Card, { key: g2.id }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between" }, /* @__PURE__ */ import_react4.default.createElement("span", { className: "text-[12.5px]" }, g2.concepto), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center gap-3" }, /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono text-[12.5px]" }, "\u20AC", fmt(g2.importe), "/mes"), /* @__PURE__ */ import_react4.default.createElement("button", { onClick: () => deleteGasto(g2.id), "aria-label": "Eliminar gasto", className: "flex items-center justify-center shrink-0", style: { width: 44, height: 44 } }, /* @__PURE__ */ import_react4.default.createElement(Trash2, { size: 14, color: C2.inkSoft }))))))), gastosPuntuales.filter((g2) => g2.fecha >= desde && g2.fecha <= hasta).length > 0 && /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] font-medium mb-2 no-imprimir", style: { color: C2.inkSoft } }, "Facturas pagadas y ajustes de este periodo"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-1.5 mb-4 no-imprimir" }, gastosPuntuales.filter((g2) => g2.fecha >= desde && g2.fecha <= hasta).map((g2) => /* @__PURE__ */ import_react4.default.createElement(Card, { key: g2.id }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between" }, /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("span", { className: "text-[12.5px]" }, g2.concepto), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] mono", style: { color: C2.inkSoft } }, g2.fecha)), /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono text-[12.5px]" }, "\u20AC", fmt(g2.importe))))))), desgloseGastosPorCategoria.length > 0 && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] font-medium mb-2", style: { color: C2.inkSoft } }, "Desglose de gastos por categor\xEDa"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-1.5" }, desgloseGastosPorCategoria.map(({ categoria, importe }) => {
-    const totalDesglose = desgloseGastosPorCategoria.reduce((a22, x3) => a22 + x3.importe, 0);
-    const pct = totalDesglose > 0 ? importe / totalDesglose * 100 : 0;
-    return /* @__PURE__ */ import_react4.default.createElement("div", { key: categoria }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between text-[12.5px] mb-0.5" }, /* @__PURE__ */ import_react4.default.createElement("span", null, categoria), /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono" }, "\u20AC", fmt(importe), " ", /* @__PURE__ */ import_react4.default.createElement("span", { style: { color: C2.inkSoft } }, "(", fmt(pct), "%)"))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "w-full rounded-full overflow-hidden", style: { height: 5, background: C2.line } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "h-full rounded-full", style: { width: `${Math.min(100, pct)}%`, background: C2.accent } })));
-  }))), /* @__PURE__ */ import_react4.default.createElement(Card, { style: { background: C2.bg, border: `1px solid ${C2.line}` } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between mb-1" }, /* @__PURE__ */ import_react4.default.createElement("span", { className: "text-[12px]", style: { color: C2.inkSoft } }, "Gastos generales del periodo"), /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono" }, "\u20AC", fmt(gastosGeneralesMensual * (dias / 30) + gastosPuntualesPeriodo))), costePersonalPeriodo > 0 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between mb-1" }, /* @__PURE__ */ import_react4.default.createElement("span", { className: "text-[12px]", style: { color: C2.inkSoft } }, "Coste de personal del periodo", personalEsEstimado ? " (parte estimada)" : ""), /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono" }, "\u20AC", fmt(costePersonalPeriodo))), costeInventarioSinVenta > 0 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between mb-1" }, /* @__PURE__ */ import_react4.default.createElement("span", { className: "text-[12px]", style: { color: C2.inkSoft } }, "Mercanc\xEDa perdida sin venta (mermas, roturas, autoconsumo, aceite)"), /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono", style: { color: C2.red } }, "\u2212\u20AC", fmt(costeInventarioSinVenta))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between pt-2", style: { borderTop: `1px solid ${C2.line}` } }, /* @__PURE__ */ import_react4.default.createElement("span", { className: "font-semibold" }, "Resultado neto aproximado"), /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono font-bold text-[17px]", style: { color: resultadoNeto >= 0 ? C2.accent : C2.red } }, resultadoNeto >= 0 ? "" : "\u2212", "\u20AC", fmt(Math.abs(resultadoNeto)))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] mt-1", style: { color: C2.inkSoft } }, "Los gastos fijos se prorratean por d\xEDas. El personal se calcula solo por los d\xEDas comprendidos entre su alta y su baja dentro del periodo", personalEsEstimado ? "; cuando falta el coste exacto se estima con bruto por paga \xD7 pagas \xF7 12 \xD7 1,32." : "."), personalCosteIncompleto && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] mt-1", style: { color: C2.amber } }, "Coste de personal incompleto: hay fichas legadas o datos de coste/fechas insuficientes. No se han inventado importes para esas partes.")), gastosTotalMensual > 0 && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mt-4", style: { background: C2.chrome, color: "#fff" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px] tracking-wide uppercase", style: { color: "#9CB6A9" } }, "Punto de equilibrio"), margenParaPE > 0 ? /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mt-1 mb-2" }, "Con un margen ", esTeorico ? "medio del cat\xE1logo" : "real de este periodo", " del ", /* @__PURE__ */ import_react4.default.createElement("b", null, fmt(margenParaPE), "%"), ", necesitas facturar esto solo para cubrir tus gastos fijos", costePersonalMensual > 0 ? " y el personal" : "", ", sin ganar ni perder:"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid grid-cols-2 gap-3" }, /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px]", style: { color: "#9CB6A9" } }, "Al mes"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-xl font-bold mono" }, "\u20AC", fmt(peMensual))), /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px]", style: { color: "#9CB6A9" } }, "En este periodo (", dias, " d\xEDas)"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-xl font-bold mono" }, "\u20AC", fmt(pePeriodo)))), esTeorico && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] mt-2", style: { color: "#9CB6A9" } }, "Todav\xEDa no hay ventas registradas en este periodo, as\xED que se usa el margen medio de los productos que ya tienen precio en el cat\xE1logo. En cuanto registres ventas reales, se calcular\xE1 con datos de verdad.")) : /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mt-1" }, "Ponle precio de venta a tus productos (o registra alguna venta) para poder calcular esto."))), showGasto && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => setShowGasto(false), title: "A\xF1adir gasto general" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Concepto" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: gastoForm.concepto, onChange: (e2) => setGastoForm({ ...gastoForm, concepto: e2.target.value }), placeholder: "Alquiler, luz, agua, seguros\u2026" })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Importe mensual (\u20AC)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", step: "0.01", value: gastoForm.importe, onChange: (e2) => setGastoForm({ ...gastoForm, importe: e2.target.value }) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Categor\xEDa" }, /* @__PURE__ */ import_react4.default.createElement(CampoCategoria, { value: gastoForm.categoria, onChange: (v22) => setGastoForm({ ...gastoForm, categoria: v22 }), opciones: CATEGORIAS_GASTO })), gastoError && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2", style: { color: C2.red } }, gastoError), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: submitGasto }, "Guardar"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setShowGasto(false) }, "Cancelar"))));
+  const tonoColor = (tono) => tono === "bien" ? C2.accent : tono === "mal" ? C2.red : C2.inkSoft;
+  const lineaVariacion = (v22, id) => h("div", { className: "text-[12px] mt-1", "data-variacion": id, style: { color: tonoColor(v22.tono) } }, v22.texto);
+  const avisoDeshacer = deshacer && h(
+    "div",
+    { role: "status", className: "flex items-center justify-between gap-3 rounded-lg px-3 py-2 mb-3 no-imprimir", style: { background: C2.amberSoft } },
+    h("span", { className: "text-[13px]" }, `Gasto \xAB${deshacer.gasto.concepto}\xBB eliminado.`),
+    h(Btn, { small: true, variant: "ghost", onClick: deshacerEliminar }, "Deshacer")
+  );
+  const cifra = (id, etiqueta, valor, extra) => h(
+    Card,
+    { key: id },
+    h("div", { className: "text-[12px]", style: { color: C2.inkSoft } }, etiqueta),
+    h("div", { className: "text-[20px] font-semibold mono mt-1", "data-cifra": id }, valor),
+    extra
+  );
+  const gastosFijosLista = (gastosGenerales || []).filter((g2) => !g2.fecha);
+  const totalFijosMes = gastosFijosLista.reduce((a22, g2) => a22 + (Number(g2.importe) || 0), 0);
+  return h(
+    "div",
+    { "data-pantalla": "resultados-h59" },
+    h(SectionTitle, {
+      action: h(Btn, { small: true, variant: "ghost", onClick: () => window.print(), claseExtra: "no-imprimir" }, h(FileText, { size: 13 }), " Imprimir o guardar PDF")
+    }, "Resultados"),
+    h("div", { className: "text-[13px] -mt-3 mb-4", style: { color: C2.inkSoft }, "data-ambito": true }, nombreAmbito ? `${nombreAmbito} \xB7 calculado a las ${calculadoA}` : `Calculado a las ${calculadoA}`),
+    h(
+      "div",
+      { className: "mb-4 no-imprimir" },
+      h("div", { className: "flex flex-wrap gap-2", role: "group", "aria-label": "Periodo" }, PRESETS_RESULTADOS_H59.map(([id, texto]) => h("button", {
+        key: id,
+        type: "button",
+        "aria-pressed": preset === id,
+        onClick: () => elegirPreset(id),
+        className: "rounded-lg px-3 py-1.5 text-[13px] font-medium",
+        style: { minHeight: 36, background: preset === id ? C2.accentSoft : "transparent", color: preset === id ? C2.accent : C2.ink, border: `1px solid ${preset === id ? C2.accent : C2.line}` }
+      }, texto))),
+      preset === "personalizado" && h(
+        "div",
+        { className: "grid grid-cols-2 gap-x-3 mt-3" },
+        h(Field, { label: "Desde" }, h(Input, { type: "date", value: desde, max: hasta || void 0, onChange: (e2) => setDesde(e2.target.value), "aria-describedby": fechasValidas ? void 0 : "resultados-error-fechas" })),
+        h(Field, { label: "Hasta" }, h(Input, { type: "date", value: hasta, min: desde || void 0, onChange: (e2) => setHasta(e2.target.value), "aria-describedby": fechasValidas ? void 0 : "resultados-error-fechas" }))
+      ),
+      !fechasValidas && h("div", { id: "resultados-error-fechas", role: "alert", className: "text-[13px] mt-1", style: { color: C2.red } }, "La fecha final no puede ser anterior a la inicial. Cambia una de las dos para ver los resultados.")
+    ),
+    !fechasValidas ? null : h(
+      "div",
+      { className: "zona-impresion", style: ESTILO_IMPRESION_CLARO },
+      h(
+        "div",
+        { className: "hidden print:flex items-end justify-between mb-4 pb-3", style: { borderBottom: "2px solid #9C7A34" } },
+        h("div", null, h("div", { className: "text-[17px] font-semibold" }, "Resultados"), h("div", { className: "text-[12px]", style: { color: "#6B7A6E" } }, `${nombreAmbito ? nombreAmbito + " \xB7 " : ""}${fechaLargaH59(desde, hasta)} \xB7 generado el ${fechaLargaH59(todayISO(), todayISO())}`)),
+        h("img", { src: empresa && empresa.logo || LOGO_PROYECTO, alt: "", style: { height: 56, width: "auto" } })
+      ),
+      h("div", { className: "text-[14px] font-medium mb-3", "data-periodo": true }, fechaLargaH59(desde, hasta), preset === "mes" || preset === "semana" || preset === "anio" ? " (hasta hoy)" : ""),
+      huboLegacy && h(Card, { className: "mb-4 no-imprimir", style: { background: C2.amberSoft, border: "none" } }, h("div", { className: "text-[13px]" }, "Algunas salidas registradas antes de esta actualizaci\xF3n no tienen motivo ni precio de venta, as\xED que no entran en este c\xE1lculo. A partir de ahora, cada salida que registres desde Productos s\xED alimentar\xE1 estos resultados.")),
+      actual.ventas === 0 && Math.abs(actual.ingresos) < 5e-3 && h(
+        Card,
+        { className: "mb-4", style: { background: C2.accentSoft, border: "none" } },
+        h("div", { className: "text-[14px] font-medium", role: "status" }, "A\xFAn no hay ventas en este periodo"),
+        h("div", { className: "text-[13px] mt-1 mb-2", style: { color: C2.inkSoft } }, "Las ventas que registres en la caja aparecer\xE1n aqu\xED. Los gastos del periodo ya cuentan."),
+        preset !== "mesAnterior" && h(Btn, { small: true, variant: "ghost", onClick: () => elegirPreset("mesAnterior") }, "Ver mes anterior")
+      ),
+      h(
+        Card,
+        { className: "mb-4" },
+        h("div", { className: "text-[13px]", style: { color: C2.inkSoft } }, "Resultado neto aproximado"),
+        h("div", { className: "text-[30px] font-bold mono leading-tight mt-1", "data-cifra": "resultado", style: { color: actual.resultadoNeto < 0 ? C2.red : C2.ink } }, eurH59(actual.resultadoNeto)),
+        anterior && lineaVariacion(variacionH59(actual.resultadoNeto, anterior.resultadoNeto, etiquetaAnterior, true), "resultado"),
+        h(
+          "details",
+          { className: "mt-3 no-imprimir" },
+          h("summary", { className: "text-[13px] font-medium cursor-pointer", style: { color: C2.accent } }, "C\xF3mo se calcula"),
+          h(
+            "div",
+            { className: "text-[13px] mt-2 space-y-1", style: { color: C2.inkSoft } },
+            h("div", null, `Ingresos ${eurH59(actual.ingresos)} − coste de lo vendido ${eurH59(actual.costeVentas)} − gastos ${eurH59(actual.gastosPeriodo)} − p\xE9rdidas sin venta ${eurH59(actual.costeInventarioSinVenta)}.`),
+            h("div", null, "Los gastos fijos cuentan por mes natural: un mes completo cuenta una cuota entera, y un tramo, la parte de d\xEDas que cubre de su mes."),
+            h("div", null, "El personal se calcula solo por los d\xEDas entre su alta y su baja dentro del periodo", actual.personalEsEstimado ? "; cuando falta el coste exacto se estima con bruto por paga \xD7 pagas \xF7 12 \xD7 1,32." : "."),
+            h("div", null, "Las anulaciones y devoluciones restan en su propia fecha, con el coste de la venta original.")
+          )
+        ),
+        actual.personalCosteIncompleto && h("div", { className: "text-[12px] mt-2", style: { color: C2.amber } }, "Coste de personal incompleto: hay fichas legadas o datos de coste/fechas insuficientes. No se han inventado importes para esas partes.")
+      ),
+      h(
+        "div",
+        { className: "grid grid-cols-2 md:grid-cols-4 gap-3 mb-4" },
+        cifra("ingresos", "Ingresos", eurH59(actual.ingresos), anterior && lineaVariacion(variacionH59(actual.ingresos, anterior.ingresos, etiquetaAnterior, true), "ingresos")),
+        cifra(
+          "margen",
+          "Margen bruto",
+          actual.margenPct == null ? "—" : `${fmt(actual.margenPct)} %`,
+          h(
+            "div",
+            { className: "text-[12px] mt-1", style: { color: actual.margenPct != null && actual.margenPct < 15 ? C2.red : C2.inkSoft } },
+            actual.margenPct != null && actual.margenPct < 15 ? h(TriangleAlert, { size: 12, style: { display: "inline", verticalAlign: "-2px", marginRight: 3 } }) : null,
+            `${eurH59(actual.margenBruto)} sobre ventas`,
+            actual.margenPct != null && actual.margenPct < 15 ? " \xB7 margen bajo" : ""
+          )
+        ),
+        cifra("gastos", "Gastos", eurH59(actual.gastosPeriodo), anterior && lineaVariacion(variacionH59(actual.gastosPeriodo, anterior.gastosPeriodo, etiquetaAnterior, false), "gastos")),
+        cifra("perdidas", "P\xE9rdidas sin venta", eurH59(actual.costeInventarioSinVenta), anterior && lineaVariacion(variacionH59(actual.costeInventarioSinVenta, anterior.costeInventarioSinVenta, etiquetaAnterior, false), "perdidas"))
+      ),
+      (() => {
+        const filas = [...actual.desgloseGastosPorCategoria.map((x3) => ({ etiqueta: x3.categoria, importe: x3.importe }))];
+        if (actual.costePersonalPeriodo > 0) filas.push({ etiqueta: actual.personalEsEstimado ? "Personal (parte estimada)" : "Personal", importe: actual.costePersonalPeriodo });
+        if (actual.costeInventarioSinVenta > 0) filas.push({ etiqueta: "P\xE9rdidas sin venta", importe: actual.costeInventarioSinVenta });
+        filas.sort((a22, b2) => b2.importe - a22.importe);
+        const total = filas.reduce((a22, x3) => a22 + x3.importe, 0);
+        if (!filas.length) return null;
+        return h(
+          Card,
+          { className: "mb-4" },
+          h("div", { className: "text-[14px] font-semibold mb-3" }, "D\xF3nde se va el dinero"),
+          h("div", { className: "space-y-2" }, filas.map((x3) => {
+            const pct = total > 0 ? x3.importe / total * 100 : 0;
+            return h(
+              "div",
+              { key: x3.etiqueta },
+              h("div", { className: "flex items-center justify-between text-[13px] mb-1" }, h("span", null, x3.etiqueta), h("span", { className: "mono" }, eurH59(x3.importe), h("span", { style: { color: C2.inkSoft } }, ` \xB7 ${Math.round(pct)} %`))),
+              h("div", { className: "w-full rounded-full overflow-hidden", style: { height: 6, background: C2.line }, "aria-hidden": true }, h("div", { className: "h-full rounded-full", style: { width: `${Math.min(100, pct)}%`, background: C2.accent } }))
+            );
+          })),
+          actual.costeInventarioSinVenta > 0 && h(
+            "details",
+            { className: "mt-3" },
+            h("summary", { className: "text-[13px] font-medium cursor-pointer", style: { color: C2.accent } }, "Ver p\xE9rdidas por tipo"),
+            h(
+              "div",
+              { className: "text-[13px] mt-2 space-y-1" },
+              [["Mermas", actual.valorMermas], ["Roturas", actual.valorRoturas], ["Autoconsumo", actual.valorAutoconsumo], ["Aceite de freidoras", actual.valorAceite]].filter(([, v22]) => v22 > 0).map(([t2, v22]) => h("div", { key: t2, className: "flex justify-between" }, h("span", null, t2), h("span", { className: "mono" }, eurH59(v22)))),
+              actual.mermasPorProducto.length > 0 && h("div", { className: "pt-2 mt-2", style: { borderTop: `1px solid ${C2.line}` } }, h("div", { className: "font-medium mb-1" }, "D\xF3nde m\xE1s se pierde por mermas"), actual.mermasPorProducto.map((x3, i33) => h("div", { key: i33, className: "flex justify-between" }, h("span", null, x3.producto.nombre), h("span", { className: "mono" }, eurH59(x3.valor)))))
+            )
+          ),
+          actual.gastosPuntualesDelPeriodo.length > 0 && h(
+            "details",
+            { className: "mt-3" },
+            h("summary", { className: "text-[13px] font-medium cursor-pointer", style: { color: C2.accent } }, `Ver facturas pagadas y ajustes (${actual.gastosPuntualesDelPeriodo.length})`),
+            h("div", { className: "text-[13px] mt-2 space-y-1" }, actual.gastosPuntualesDelPeriodo.map((g2) => h("div", { key: g2.id, className: "flex justify-between gap-3" }, h("span", null, g2.concepto, h("span", { style: { color: C2.inkSoft } }, ` \xB7 ${fechaLargaH59(g2.fecha, g2.fecha)}`)), h("span", { className: "mono" }, eurH59(g2.importe)))))
+          )
+        );
+      })(),
+      actual.gastosTotalMensual > 0 && h(
+        Card,
+        { className: "mb-4", style: { background: C2.chrome, color: "#fff", border: "none" } },
+        h("div", { className: "text-[13px] font-semibold" }, "Punto de equilibrio"),
+        actual.margenParaPE > 0 ? (() => {
+          const cubierto = actual.pePeriodo > 0 ? Math.min(100, Math.max(0, actual.ingresos / actual.pePeriodo * 100)) : 0;
+          const falta = Math.max(0, actual.pePeriodo - actual.ingresos);
+          return h(
+            import_react4.default.Fragment,
+            null,
+            h("div", { className: "text-[15px] mt-1", "data-equilibrio": true }, falta > 5e-3 ? `Te faltan ${eurH59(falta)} de ventas para cubrir los gastos de este periodo` : "Ya cubres los gastos de este periodo"),
+            h("div", { className: "w-full rounded-full overflow-hidden mt-2", style: { height: 8, background: "rgba(255,255,255,.18)" }, role: "progressbar", "aria-label": "Gastos cubiertos", "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": Math.round(cubierto) }, h("div", { className: "h-full rounded-full", style: { width: `${cubierto}%`, background: "#9CB6A9" } })),
+            h("div", { className: "text-[13px] mt-2", style: { color: "#C9D8D0" } }, `Con un margen ${actual.esTeorico ? "medio del cat\xE1logo" : "real de este periodo"} del ${fmt(actual.margenParaPE)} %, hay que vender ${eurH59(actual.pePeriodo)} en este periodo (${eurH59(actual.peMensual)} al mes) para no ganar ni perder.`),
+            actual.esTeorico && h("div", { className: "text-[12px] mt-1", style: { color: "#C9D8D0" } }, "Todav\xEDa no hay ventas en este periodo, as\xED que se usa el margen medio de los productos que ya tienen precio en el cat\xE1logo.")
+          );
+        })() : h("div", { className: "text-[13px] mt-1" }, "Ponle precio de venta a tus productos (o registra alguna venta) para poder calcular esto.")
+      ),
+      !gestionar && avisoDeshacer,
+      h(
+        "div",
+        { className: "flex items-center justify-between gap-3 mb-2 no-imprimir" },
+        h("div", { className: "text-[13px]", style: { color: C2.inkSoft } }, gastosFijosLista.length ? `Gastos fijos: ${eurH59(totalFijosMes)} al mes (${gastosFijosLista.length})` : "Sin gastos fijos (alquiler, luz, seguros…)"),
+        h(Btn, { small: true, variant: "ghost", onClick: () => setGestionar(true) }, gastosFijosLista.length ? "Gestionar gastos" : h(import_react4.default.Fragment, null, h(Plus, { size: 13 }), " A\xF1adir gasto"))
+      )
+    ),
+    gestionar && h(
+      Modal,
+      { onClose: () => setGestionar(false), title: "Gastos fijos del negocio" },
+      avisoDeshacer,
+      gastosFijosLista.length === 0 ? h(Empty, { text: "A\xFAn no hay gastos fijos. A\xF1ade el alquiler, la luz o los seguros para ver el resultado real." }) : h("div", { className: "space-y-1.5 mb-4" }, gastosFijosLista.map((g2) => h(
+        "div",
+        { key: g2.id, className: "flex items-center justify-between gap-3", style: { borderBottom: `1px solid ${C2.line}` } },
+        h("span", { className: "text-[13px]" }, g2.concepto, g2.categoria ? h("span", { style: { color: C2.inkSoft } }, ` \xB7 ${g2.categoria}`) : null),
+        h(
+          "div",
+          { className: "flex items-center gap-1" },
+          h("span", { className: "mono text-[13px]" }, `${eurH59(g2.importe)} al mes`),
+          h("button", { type: "button", onClick: () => eliminarGasto(g2), "aria-label": `Eliminar ${g2.concepto}`, className: "flex items-center justify-center shrink-0", style: { width: 44, height: 44 } }, h(Trash2, { size: 14, color: C2.inkSoft }))
+        )
+      ))),
+      h("div", { className: "text-[14px] font-semibold mb-2" }, "A\xF1adir gasto"),
+      h(Field, { label: "Concepto" }, h(Input, { value: gastoForm.concepto, onChange: (e2) => setGastoForm({ ...gastoForm, concepto: e2.target.value }), placeholder: "Alquiler", "aria-describedby": gastoError ? "resultados-error-gasto" : void 0 })),
+      h(Field, { label: "Importe mensual (€)" }, h(Input, { type: "number", step: "0.01", value: gastoForm.importe, onChange: (e2) => setGastoForm({ ...gastoForm, importe: e2.target.value }), "aria-describedby": gastoError ? "resultados-error-gasto" : void 0 })),
+      h(Field, { label: "Categor\xEDa" }, h(CampoCategoria, { value: gastoForm.categoria, onChange: (v22) => setGastoForm({ ...gastoForm, categoria: v22 }), opciones: CATEGORIAS_GASTO })),
+      gastoError && h("div", { id: "resultados-error-gasto", role: "alert", className: "text-[13px] mb-2", style: { color: C2.red } }, gastoError),
+      h("div", { className: "flex gap-2" }, h(Btn, { onClick: submitGasto }, "Guardar gasto"), h(Btn, { variant: "ghost", onClick: () => setGestionar(false) }, "Cerrar"))
+    )
+  );
 }
+// ==== FIN RESULTADOS (H-59) ====
 function mensajeConfirmacionPagoPM15(factura, pendiente) {
   const proveedor = factura?.proveedor?.nombre || (factura?.origen === "directa" ? "Sin proveedor" : "Proveedor eliminado");
   const documento = factura?.numeroFactura ? `Factura ${factura.numeroFactura}` : factura?.concepto || "esta factura";
