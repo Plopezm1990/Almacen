@@ -36,6 +36,7 @@ async function bootstrap(db) {
     .sort();
   assert.equal(migrations.length, 17, 'C04 necesita el baseline F2/A03-A08 completo');
   for (const name of migrations) await db.query(await readFile(resolve(root, 'supabase/migrations', name), 'utf8'));
+  await db.query(await readFile(resolve(root, 'supabase/migrations/20260926203000_abc_f3_a02_operating_day_a11.sql'), 'utf8'));
   await db.query(await readFile(resolve(root, 'supabase/migrations/20260928223000_pm10_cierre_sesion_caja.sql'), 'utf8'));
   await db.query(await readFile(resolve(root, 'supabase/migrations/20261001140000_abc_f5_c04_close_reopen.sql'), 'utf8'));
   await db.query(await readFile(resolve(root, 'supabase/migrations/20261002190000_abc_config_pieza1_dia_cajas.sql'), 'utf8'));
