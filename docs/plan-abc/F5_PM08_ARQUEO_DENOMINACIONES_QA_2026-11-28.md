@@ -200,6 +200,28 @@ La fase de fiabilidad del conteo, la incorporación local de imágenes, la mejor
 
 No se marca como pendiente ningún test ya ejecutado ni la incorporación de imágenes, porque ambos trabajos están verificados en el estado actual.
 
+### Verificación interactiva responsive posterior (2026-11-30)
+
+La interfaz desplegada en QA se comprobó sin persistir ningún arqueo. La primera
+medición detectó que la cascada heredada imponía 44 px a varios controles pequeños.
+Se corrigió de forma localizada en `la-apariencia.css` y se publicó en el PR #228
+como commit `49a1bf8b`.
+
+Tras el nuevo deploy, las seis resoluciones `1440×900`, `1280×800`, `1024×768`,
+`834×1194`, `390×844` y `320×568` pasaron sin overflow horizontal, con todos los
+controles interactivos medidos en al menos `48×48` CSS px y con la barra de total y
+guardado en posición sticky. La pasada estrecha equivalente al zoom del 200 %
+también pasó.
+
+Se verificaron además las pestañas de billetes/monedas, el incremento táctil de una
+denominación, el recálculo del subtotal, el cambio de pestaña con teclado y la
+restauración a importe manual `0,00 €`. No se pulsó `Guardar arqueo`, no se inició ni
+cerró una sesión y no se modificó producción.
+
+Por tanto, la evidencia responsive de la Fase C queda cerrada. La prueba con teclado
+virtual real en un dispositivo físico sigue siendo una comprobación manual opcional,
+separada de esta validación de viewport y geometría CSS.
+
 ## Restricciones y seguridad de despliegue
 
 - El trabajo se limita a QA.
