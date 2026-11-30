@@ -133,8 +133,11 @@
       }
     }
 
+    // mfa_politica_leer es una lectura (SECURITY DEFINER, no escribe): la comprobación del segundo factor del arranque
+    // la necesita ANTES de que se valide la instalación. Sin esta excepción la barrera la corta (el RPC va por POST) y la
+    // aplicación queda bloqueada con «Verificación adicional requerida» (incidencia de producción del 29-30/11/2026).
     function rpcLecturaPermitido(pathname) {
-      return /^\/rest\/v1\/rpc\/(?:obtener_generacion_instalacion|obtener_contexto_operativo)\/?$/i.test(pathname || "");
+      return /^\/rest\/v1\/rpc\/(?:obtener_generacion_instalacion|obtener_contexto_operativo|mfa_politica_leer)\/?$/i.test(pathname || "");
     }
 
     if (typeof window.fetch === "function" && !window.fetch.__laPostResetNetworkGateV1) {
