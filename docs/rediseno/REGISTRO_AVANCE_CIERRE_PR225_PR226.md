@@ -833,3 +833,9 @@ El usuario pidió explicación de cada pendiente y delegó la recomendación («
 - #237 (Reportes) queda MERGEABLE/CLEAN y su diff se reduce a 8 archivos, solo de Reportes
 - #238 (impresión) queda en conflicto por los contadores del manifiesto de CI, como se esperaba. Se resuelve después de fusionar #237, para hacerlo una sola vez
 - Siguiente acción: el usuario fusiona #237; después Claude resuelve los contadores de #238
+
+## 2026-12-01 — PR #237 (H-60, Reportes) fusionado; #238 puesto al día
+
+- Hecho: el usuario fusionó #237 a las 22:29 UTC del 30/11 (merge `57706503`). Producción sirve el bloque `REPORTES (H-60)` al primer intento
+- #238: merge de `release` en `fix/impresion-pdf-global-h61-20261130` (`0e3aa1e2`). Solo chocaban los contadores del manifiesto de CI y se resolvieron tomando los de `release` y sumando H-61: manifiesto 430/413/node 362. El código se unió sin conflictos
+- Validación sobre el código unido: H-59, H-60 y H-61 en verde; batería sin BD en curso antes de subir
