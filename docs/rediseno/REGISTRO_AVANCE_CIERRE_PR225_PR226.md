@@ -592,3 +592,15 @@ Reglas que esta sesión (Claude, cierre de #226/#225) adopta, tal como se pidier
 - Decisiones pendientes: fusionar el PR a `release`; D3; E, D5, D6 y D8
 - Siguiente acción: abrir y fusionar el PR; recargar producción y comprobar
 - Responsable de la siguiente acción: el usuario; Claude (comprobación)
+
+## 2026-11-30 — Hotfix #230 fusionado; causa real del bloqueo MFA y arreglo H-54
+
+- Hecho: PR #230 (H-53, reintento de la comprobación) fusionado a `release` a las 04:41 UTC; producción ya sirve ese código. Al recargar con la sesión del usuario el aviso **seguía saliendo**: el reintento se agotaba y la comprobación fallaba en cada intento
+- Causa raíz (capturada instrumentando `fetch` en la página): la barrera temprana post-reset de `reset-pruebas-preview.js` rechaza con `POST_RESET_BARRIER_BLOCKED` todo POST hacia Supabase salvo dos RPC de lectura (`obtener_generacion_instalacion`, `obtener_contexto_operativo`) hasta validar la instalación. `mfa_politica_leer` es de solo lectura pero va por POST, así que se cortaba al arrancar. En Deploy Preview la barrera está desactivada (`esPreviewQA`), por eso QA nunca lo mostró. Esto corrige la hipótesis anterior («excepción no capturada»)
+- Arreglo H-54: se añade `mfa_politica_leer` a `rpcLecturaPermitido`. Contrato nuevo `tests/rediseno/h54-barrera-permite-politica-mfa-contract.mjs` (ejecuta el código real de la barrera): falla con el código anterior (B1) y pasa con el nuevo; comprueba que escrituras, tablas, nombres parecidos y `mfa_politica_guardar` siguen bloqueados
+- Validación: batería sin BD 356/356, `NODE_ACTIVE_FAIL=0`, `INFRA_FAIL=0`, árbol limpio; manifiesto 424/407/node 356. Rama `fix/mfa-barrera-rpc-lectura-20261130` subida
+- Resultado: listo para PR; **no verificado todavía en producción**
+- Riesgos o incidencias: el cambio solo amplía la lista de lecturas permitidas con un RPC SECURITY DEFINER que no escribe
+- Decisiones pendientes: fusionar el PR; D3; E, D5, D6, D8
+- Siguiente acción: abrir y fusionar el PR a `release`; recargar producción y comprobar
+- Responsable de la siguiente acción: el usuario; Claude (comprobación)
