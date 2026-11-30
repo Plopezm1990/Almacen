@@ -4445,6 +4445,19 @@ html[data-la-diseno="orbita"] #root main[data-la-orbita-module="caja"] [data-arq
 html[data-la-diseno="orbita"] #root main[data-la-orbita-module="caja"] [data-arqueo-responsive="1"] [data-arqueo-action-bar] button {
   min-height: 48px !important;
 }
+/* El arqueo necesita objetivos táctiles reales de 48 × 48 px. Esta regla
+   posterior corrige la cascada global de 44 px y .la-ui-button-small sin
+   alterar los demás módulos de Caja ni el tamaño natural de los campos. */
+html[data-la-diseno="orbita"] #root main[data-la-orbita-module="caja"] [data-arqueo-responsive="1"] button,
+html[data-la-diseno="orbita"] #root main[data-la-orbita-module="caja"] [data-arqueo-responsive="1"] input,
+html[data-la-diseno="orbita"] #root main[data-la-orbita-module="caja"] [data-arqueo-responsive="1"] select,
+html[data-la-diseno="orbita"] #root main[data-la-orbita-module="caja"] [data-arqueo-responsive="1"] textarea,
+html[data-la-diseno="orbita"] #root main[data-la-orbita-module="caja"] [data-arqueo-responsive="1"] [role="button"],
+html[data-la-diseno="orbita"] #root main[data-la-orbita-module="caja"] [data-arqueo-responsive="1"] [role="tab"] {
+  box-sizing: border-box;
+  min-width: 48px !important;
+  min-height: 48px !important;
+}
 html[data-la-diseno="orbita"] #root main[data-la-orbita-module="caja"] [data-arqueo-responsive="1"] .la-arqueo-tab:focus-visible {
   outline: 3px solid var(--c-focus-ring) !important;
   outline-offset: 2px;
