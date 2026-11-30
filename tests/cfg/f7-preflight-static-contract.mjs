@@ -246,6 +246,11 @@ const EXCLUIDAS = new Set([
   // Fase D de arqueo por denominaciones: contrato QA aditivo, pendiente de
   // validación/despliegue separado antes de decidir su promoción.
   '20261129140000_abc_f5_c04_denominaciones_arqueo.sql',
+  // Fase H del arqueo QA: liberar terminales auxiliares al cierre y bloquear
+  // movimientos posteriores al conteo. Se mantienen fuera de la foto F7 y
+  // se promueven únicamente con el paquete C04 y sus contratos propios.
+  '20261129150000_abc_f5_c04_liberar_terminales_auxiliares.sql',
+  '20261129160000_abc_f5_c04_bloquear_movimientos_post_conteo.sql',
   // H-04 / H-18 (Ola 2): encargos y pagos de encargo solo por funciones de servidor; quita TRUNCATE/REFERENCES/TRIGGER
   // sobrantes. Lo prueba, contra un Postgres de verdad:
   //   tests/rediseno/h04-h18-encargos-solo-funciones-pglite-contract.mjs
@@ -377,6 +382,14 @@ const JUSTIFICACION = {
     'tests/f5/c04/c04-security-contract.mjs',
     'tests/f5/c04/c04-postgres-contract.mjs',
   ],
+  '20261129150000_abc_f5_c04_liberar_terminales_auxiliares.sql': [
+    'tests/f5/c04/c04-close-implementation.mjs',
+    'tests/f5/c04/c04-close-contract.mjs',
+  ],
+  '20261129160000_abc_f5_c04_bloquear_movimientos_post_conteo.sql': [
+    'tests/f5/c04/c04-close-implementation.mjs',
+    'tests/f5/c04/c04-security-contract.mjs',
+  ],
 };
 
 const manifiesto = JSON.parse(
@@ -468,6 +481,11 @@ for (const f of archivos) for (const m of sinComentarios(leer(f)).matchAll(/crea
 // pero queda registrada en P4 para que su respaldo sea explícito si se promueve
 // en una ventana posterior.
 reemp.add('public.pm13_listar_pantallas_efectivas');
+// Las funciones C04 viven en migraciones QA excluidas de la foto F7, pero
+// deben seguir figurando en P4 para que la lista de reemplazos no oculte el
+// contrato de cierre que se revisará antes de una futura promoción.
+reemp.add('private.abc_c04_guard_movimiento_post_conteo');
+reemp.add('public.abc_finalizar_cierre_sesion_caja');
 const p4 = sql.slice(sql.indexOf('-- P4 ·'), sql.indexOf('-- P5 ·'));
 const enP4 = new Set([...p4.matchAll(/^\s+'((?:public|private)\.[a-z0-9_]+)'/gm)].map((m) => m[1]));
 assert.deepEqual([...reemp].sort(), [...enP4].sort(), 'P4: las funciones reemplazadas no coinciden con las de las migraciones');

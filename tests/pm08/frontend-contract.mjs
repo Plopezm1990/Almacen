@@ -138,7 +138,7 @@ const checks = {
   ui_arqueo_recuperacion_reimprimible: uiArqueo.includes('data-arqueo-conteo-recuperado') && uiArqueo.includes('Abrir resguardo recuperado') && source.includes('denominacionesRecuperadas') && source.includes('unidadesRecuperadas'),
   ui_arqueo_recupera_cierre_final: source.includes('permitirCerradaFinal') && source.includes('historico.data') && source.includes('hasta'),
   ui_arqueo_desglosa_medios_pago: uiArqueo.includes('data-arqueo-medios') && uiArqueo.includes('porMedio'),
-  ui_arqueo_muestra_contexto_sesion: uiArqueo.includes('data-arqueo-contexto') && uiArqueo.includes('sessionId') && uiArqueo.includes('operatingDay'),
+  ui_arqueo_muestra_contexto_sesion: uiArqueo.includes('data-arqueo-contexto') && uiArqueo.includes('sessionId') && uiArqueo.includes('operatingDay') && source.includes('localId: contexto.localId') && source.includes('cajaId: contexto.cajaId') && source.includes('terminalId: ["ABIERTA", "EN_CIERRE"].includes(contexto.sessionEstado) ? contexto.terminalId : null') && uiArqueo.includes('const claveContextoArqueo'),
   ui_arqueo_filtra_movimientos_por_sesion: uiArqueo.includes('movimientosCaja.filter') && uiArqueo.includes('sessionIdServidor'),
   ui_arqueo_marca_medios_informativos: uiArqueo.includes('data-arqueo-conciliacion-alcance') && uiArqueo.includes('No se utiliza para aprobar el cierre.'),
   ui_arqueo_deduplica_mixtos: source.includes('detallesMixtosAplicados') && source.includes('identidadVenta') && source.includes('detallePago.transferencia'),

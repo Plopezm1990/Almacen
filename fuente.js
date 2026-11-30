@@ -114713,7 +114713,18 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
   async function consultarCierreCajaA10({ soloEstado = false } = {}) {
     try {
       const contexto = await contextoCierreA10({ conDia: false, permitirCerradaFinal: true });
-      const base = { ok: true, sessionId: contexto.sessionId, sessionEstado: contexto.sessionEstado };
+      const base = {
+        ok: true,
+        localId: contexto.localId,
+        cajaId: contexto.cajaId,
+        // En un cierre histórico el terminal que consulta no demuestra ser el
+        // terminal que registró el conteo. Si el servidor no lo persiste en la
+        // respuesta histórica, la UI debe mostrar "No disponible" en vez de
+        // mezclar el terminal actual con el resguardo antiguo.
+        terminalId: ["ABIERTA", "EN_CIERRE"].includes(contexto.sessionEstado) ? contexto.terminalId : null,
+        sessionId: contexto.sessionId,
+        sessionEstado: contexto.sessionEstado
+      };
       if (soloEstado) return base;
       if (contexto.sessionEstado === "EN_CIERRE") {
         const { data, error } = await contexto.supabase.rpc("abc_previsualizar_arqueo_caja", {
@@ -126219,6 +126230,11 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
   const esperadoDelServidor = typeof consultarEsperadoServidor === "function";
   const [esperadoServidor, setEsperadoServidor] = (0, import_react4.useState)({ estado: esperadoDelServidor ? "cargando" : "local" });
   const [refrescoEsperado, setRefrescoEsperado] = (0, import_react4.useState)(0);
+  const claveContextoArqueo = [localId || "", fecha || "", estadoCierre?.sessionId || estadoCierre?.session_id || esperadoServidor.sessionId || ""].join("|");
+  (0, import_react4.useEffect)(() => {
+    setUltimoResguardo(null);
+    setResguardoEnVista(null);
+  }, [claveContextoArqueo]);
   const abrirResguardoEnVista = (datos) => {
     const resultado = abrirResguardoArqueoPM08(datos);
     if (!resultado.ok) {
@@ -126623,7 +126639,13 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
       h3(Btn, { small: true, className: "mt-2", onClick: () => {
         abrirResguardoEnVista({
           arqueo: { fecha: estadoCierre?.operating_day || esperadoServidor.operatingDay || fecha, efectivoEsperado: estadoCierre?.expected_amount, efectivoContado: conteoRecuperado.counted_amount, diferencia: estadoCierre?.difference, estado: estadoCierre?.sessionEstado || "CIERRE_PROVISIONAL" },
-          contexto: { localId, cajaId: estadoCierre?.caja_id || esperadoServidor.cajaId, terminalId: estadoCierre?.terminal_id || esperadoServidor.terminalId, sessionId: estadoCierre?.session_id || estadoCierre?.sessionId || esperadoServidor.sessionId, operatingDay: estadoCierre?.operating_day || esperadoServidor.operatingDay || fecha },
+          contexto: {
+            localId: estadoCierre?.local_id || estadoCierre?.localId || localId || null,
+            cajaId: estadoCierre?.caja_id || estadoCierre?.cajaId || null,
+            terminalId: estadoCierre?.terminal_id || estadoCierre?.terminalId || null,
+            sessionId: estadoCierre?.session_id || estadoCierre?.sessionId || null,
+            operatingDay: estadoCierre?.operating_day || estadoCierre?.operatingDay || fecha || null
+          },
           localNombre,
           denominaciones: unidadesRecuperadas,
           cierre: estadoCierre
@@ -126634,10 +126656,10 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
       h3("div", { className: "text-[12.5px] font-semibold mb-2" }, "Contexto del arqueo"),
       h3("div", { className: "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 text-[10.5px]" },
         h3("div", null, h3("div", { style: { color: C2.inkSoft } }, "Local"), h3("div", { className: "font-semibold" }, localNombre || esperadoServidor.localId || localId || "—")),
-        h3("div", null, h3("div", { style: { color: C2.inkSoft } }, "Caja"), h3("div", { className: "font-semibold mono" }, esperadoServidor.cajaId || "Pendiente")),
-        h3("div", null, h3("div", { style: { color: C2.inkSoft } }, "Terminal"), h3("div", { className: "font-semibold mono" }, esperadoServidor.terminalId || "Pendiente")),
-        h3("div", null, h3("div", { style: { color: C2.inkSoft } }, "Sesi\xF3n"), h3("div", { className: "font-semibold mono" }, esperadoServidor.sessionId || "Pendiente")),
-        h3("div", null, h3("div", { style: { color: C2.inkSoft } }, "D\xEDa operativo"), h3("div", { className: "font-semibold" }, esperadoServidor.operatingDay || fecha))
+        h3("div", null, h3("div", { style: { color: C2.inkSoft } }, "Caja"), h3("div", { className: "font-semibold mono" }, estadoCierre?.caja_id || estadoCierre?.cajaId || esperadoServidor.cajaId || "Pendiente")),
+        h3("div", null, h3("div", { style: { color: C2.inkSoft } }, "Terminal"), h3("div", { className: "font-semibold mono" }, estadoCierre?.terminal_id || estadoCierre?.terminalId || (estadoCierre?.sessionEstado === "ABIERTA" || estadoCierre?.sessionEstado === "EN_CIERRE" ? esperadoServidor.terminalId : null) || "No disponible")),
+        h3("div", null, h3("div", { style: { color: C2.inkSoft } }, "Sesi\xF3n"), h3("div", { className: "font-semibold mono" }, estadoCierre?.session_id || estadoCierre?.sessionId || esperadoServidor.sessionId || "Pendiente")),
+        h3("div", null, h3("div", { style: { color: C2.inkSoft } }, "D\xEDa operativo"), h3("div", { className: "font-semibold" }, estadoCierre?.operating_day || estadoCierre?.operatingDay || esperadoServidor.operatingDay || fecha))
       ),
       h3("div", { className: "text-[10.5px] mt-2", style: { color: C2.inkSoft } }, esperadoDelServidor ? "El servidor valida local, terminal, sesi\xF3n y d\xEDa operativo al guardar." : "Modo local: el contexto de sesi\xF3n se validar\xE1 al sincronizar.")
     ),
