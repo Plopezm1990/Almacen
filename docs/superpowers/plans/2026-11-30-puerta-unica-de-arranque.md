@@ -4,7 +4,7 @@
 
 **Objetivo:** que el arranque de la aplicación deje de depender de 13 scripts sueltos que se coordinan por avisos globales, de modo que un script no pueda bloquear a otro sin que una prueba lo detecte antes de producción.
 
-**Arquitectura:** un módulo pequeño `la-arranque.js` (se carga el primero) guarda como **datos** qué llamadas de lectura puede hacer el arranque antes de validar la instalación. La barrera de seguridad consulta esa lista en vez de llevarla escrita en una expresión regular. Un contrato de arranque fija el orden de carga, el único dueño de cada aviso compartido y la clasificación de cada llamada del arranque. Una prueba de ejecución arranca los scripts reales **con la barrera activa** (como producción, no como QA).
+**Arquitectura:** un módulo pequeño `puerta-arranque.js` (se carga el primero) guarda como **datos** qué llamadas de lectura puede hacer el arranque antes de validar la instalación. La barrera de seguridad consulta esa lista en vez de llevarla escrita en una expresión regular. Un contrato de arranque fija el orden de carga, el único dueño de cada aviso compartido y la clasificación de cada llamada del arranque. Una prueba de ejecución arranca los scripts reales **con la barrera activa** (como producción, no como QA).
 
 **Tecnología:** JavaScript de navegador sin build, pruebas Node (`tests/rediseno/*.mjs`), jsdom para las pruebas de ejecución (como `tests/plataforma/p06-arranque-plataforma-runtime.mjs`).
 
@@ -13,7 +13,7 @@
 ## Restricciones globales
 
 - **Sin cambio de comportamiento visible.** Cada tarea termina con la batería sin BD completa en verde (`NODE_ACTIVE_FAIL=0`, `INFRA_FAIL=0`, `ARBOL_LIMPIO_TRAS_EJECUCION=1`) antes de subir.
-- **La barrera sigue fallando cerrada.** Si `la-arranque.js` no carga, la barrera no permite ningún RPC (solo `auth`, GET/HEAD/OPTIONS como hoy).
+- **La barrera sigue fallando cerrada.** Si `puerta-arranque.js` no carga, la barrera no permite ningún RPC (solo `auth`, GET/HEAD/OPTIONS como hoy).
 - **No se toca el candado de `owner-bootstrap-prelock.js`** (el getter `bootstrapListo && syncSolicitada` de `__instalacionSyncPermitida`). Se pone a prueba, no se reescribe.
 - **CSP:** `script-src 'self'` — el módulo nuevo es del mismo origen, sin inline.
 - **Un PR por tarea, a `release`, fusión con merge commit, sin borrar la rama.** Cada PR se verifica en producción con la sesión del usuario antes de abrir el siguiente.
@@ -23,7 +23,7 @@
 ## Revisión: modos de fallo que ninguna tarea cubre por sí sola
 
 1. **La validación de la instalación nunca llega** (sin red, servidor lento): la app debe quedarse bloqueada con mensaje claro y sin bucle de recargas. *Prueba en la Tarea 3.*
-2. **`la-arranque.js` no carga** (404, caché, CSP): la barrera debe seguir cerrada y no abrir la app sin protección. *Prueba en la Tarea 2.*
+2. **`puerta-arranque.js` no carga** (404, caché, CSP): la barrera debe seguir cerrada y no abrir la app sin protección. *Prueba en la Tarea 2.*
 3. **Versiones mezcladas en caché** (barrera nueva con `edge-auth-patch.js` viejo): subir el `?v=` de los scripts tocados. *Comprobación en la Tarea 2.*
 4. **Nombre parecido** (`mfa_politica_leer_y_escribir`, `x_mfa_politica_leer`) no debe quedar permitido. *Ya cubierto por H-54 B5; la Tarea 2 lo conserva.*
 5. **QA ≠ producción**: en Deploy Preview la barrera está apagada (`esPreviewQA`), por eso QA no vio el fallo. *Toda prueba de arranque corre con `esPreviewQA=false`. Tareas 1 y 3.*
@@ -58,7 +58,7 @@ Fija el estado actual para que cualquier cambio futuro de orden, de dueño o de 
 ### Tarea 2: La lista de lecturas permitidas pasa a ser un dato
 
 **Ficheros:**
-- Crear: `la-arranque.js`
+- Crear: `puerta-arranque.js`
 - Modificar: `index.html` (primer `<script>`, antes de `owner-bootstrap-prelock.js`), `reset-pruebas-preview.js:136-138` (`rpcLecturaPermitido`), `.github/scripts/build-netlify-publish.mjs`, `?v=` de `reset-pruebas-preview.js`
 - Crear: `tests/rediseno/h56-arranque-lista-lecturas-contract.mjs`
 
@@ -71,9 +71,9 @@ Fija el estado actual para que cualquier cambio futuro de orden, de dueño o de 
 
 - [ ] **Paso 1: escribir el contrato `h56`.** Casos con el código real: (a) los tres RPC de serie pasan por la barrera; (b) `crear_venta`, `mfa_politica_guardar`, `mfa_politica_leer_y_escribir`, `x_mfa_politica_leer` siguen bloqueados; (c) **si `window.LaArranque` no existe, la barrera bloquea los tres RPC** (modo cerrado) y sigue dejando pasar `auth` y GET; (d) `registrarLecturaPermitida("Mal Nombre")` lanza; (e) `LaArranque` está congelado (`Object.isFrozen`).
 - [ ] **Paso 2: ejecutar y ver que falla** (no existe el módulo). Esperado: `FAIL`.
-- [ ] **Paso 3: crear `la-arranque.js`** con la interfaz anterior (IIFE, sin dependencias, `Object.freeze`).
+- [ ] **Paso 3: crear `puerta-arranque.js`** con la interfaz anterior (IIFE, sin dependencias, `Object.freeze`).
 - [ ] **Paso 4: la barrera consulta el módulo.** `rpcLecturaPermitido(pathname)` devuelve `!!(window.LaArranque && window.LaArranque.rpcLecturaPermitido(pathname))`. Se elimina la expresión regular con los tres nombres. Subir los `?v=` de los scripts tocados.
-- [ ] **Paso 5: añadir `la-arranque.js`** a `index.html` (primero), a la lista de publicación y a `ORDEN_ARRANQUE` del contrato `h55` (ahora 14 scripts).
+- [ ] **Paso 5: añadir `puerta-arranque.js`** a `index.html` (primero), a la lista de publicación y a `ORDEN_ARRANQUE` del contrato `h55` (ahora 14 scripts).
 - [ ] **Paso 6: ejecutar** `h54`, `h55`, `h56` y `tests/hotfix-barrera-reset-local.mjs` (su aserción sobre la expresión regular se actualiza para comprobar el comportamiento, no el texto). Esperado: todo `PASS`.
 - [ ] **Paso 7: batería completa, PR, verificación en producción** (abrir con la sesión del usuario: sin pantalla de verificación; consola sin `POST_RESET_BARRIER_BLOCKED` en el arranque). Commit: `refactor(arranque): lista de lecturas permitidas como dato (H-56)`.
 
@@ -92,7 +92,7 @@ La red de seguridad que habría detectado el fallo de hoy.
 **Interfaces:**
 - Consume: `arranque-rpc.json` (Tarea 1), `LaArranque` (Tarea 2).
 
-- [ ] **Paso 0 (exploración, 1 hora máxima):** comprobar si `owner-bootstrap-prelock.js`, `reset-pruebas-preview.js`, `la-arranque.js` y `edge-auth-patch.js` se pueden ejecutar juntos en jsdom con un `fetch` simulado. Si no, la prueba se limita a la comprobación estática de la Tarea 1 y se anota por qué.
+- [ ] **Paso 0 (exploración, 1 hora máxima):** comprobar si `owner-bootstrap-prelock.js`, `reset-pruebas-preview.js`, `puerta-arranque.js` y `edge-auth-patch.js` se pueden ejecutar juntos en jsdom con un `fetch` simulado. Si no, la prueba se limita a la comprobación estática de la Tarea 1 y se anota por qué.
 - [ ] **Paso 1: escribir la prueba.** Host `chic-entremet-9107cf.netlify.app` (no preview), sesión simulada de Propietario, `fetch` simulado que registra cada llamada a Supabase. Aserciones: (a) **ninguna llamada de clase `permitida_en_barrera` es rechazada** con `POST_RESET_BARRIER_BLOCKED` durante el arranque; (b) la comprobación del segundo factor termina **sin** pasar por el aviso de bloqueo; (c) una llamada de escritura hecha antes de validar **sí** es rechazada; (d) con el servidor de validación caído, la app queda bloqueada y el número de recargas de página es 0 o 1 (sin bucle).
 - [ ] **Paso 2: demostrar que detecta el fallo de hoy.** Con `H57_RESET` apuntando a la copia anterior a H-54 (`git show 3509d901:reset-pruebas-preview.js`), el punto (b) falla. Esperado: `FAIL`.
 - [ ] **Paso 3: ejecutar con el código actual.** Esperado: `H57_ARRANQUE_PRODUCCION_RUNTIME=PASS`.

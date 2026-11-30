@@ -626,3 +626,13 @@ Reglas que esta sesión (Claude, cierre de #226/#225) adopta, tal como se pidier
 - Decisiones pendientes: fusionar el PR de la Tarea 1; D3; E, D5, D6, D8
 - Siguiente acción: abrir y fusionar el PR; después Tarea 2
 - Responsable de la siguiente acción: el usuario (PR); Claude (Tarea 2)
+
+## 2026-11-30 — PR #232 (H-55) fusionado; Tarea 2 del plan (H-56) lista
+
+- Hecho: el usuario fusionó #232 (contrato H-55) a las 15:13 UTC. Tarea 2 en la rama `refactor/arranque-lista-lecturas-20261130`: módulo nuevo `puerta-arranque.js` (primer script de `index.html`) con `window.LaArranque` congelado (`registrarLecturaPermitida`, `rpcLecturaPermitido`, `instalacionValidada`); la barrera de `reset-pruebas-preview.js` consulta esa lista en vez de llevarla en una expresión regular. Si el módulo no carga, la barrera no permite ningún RPC (falla cerrada)
+- Cambio respecto al plan: el módulo se llamaba `la-arranque.js`; el contrato `p01` trata todo `la-*` como capa visual del rediseño, así que se renombró a `puerta-arranque.js` (plan actualizado)
+- Validación: contratos h54, h55, h56, hotfix-barrera-reset-local y p01 en verde; negativas detectadas (sin módulo, barrera cerrada; barrera anterior a H-54, h54 falla). Batería sin BD 358/358, `INFRA_FAIL=0`, árbol limpio; manifiesto 426/409/node 358
+- Incidencia: `gh pr create` sigue rechazado por el token (`Resource not accessible by personal access token`); el PR lo crea el usuario
+- Resultado: rama subida; **no verificado en producción**
+- Siguiente acción: crear y fusionar el PR; recargar producción con sesión y comprobar
+- Responsable de la siguiente acción: el usuario (PR); Claude (comprobación)
