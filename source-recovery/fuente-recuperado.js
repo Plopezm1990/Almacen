@@ -844,6 +844,7 @@ async function sincronizarStockPm07({ setProductos, setMovimientos, empresaId = 
     if (valor === "EFECTIVO") return "Efectivo";
     if (valor === "TARJETA") return "Tarjeta";
     if (valor === "TRANSFERENCIA") return "Transferencia";
+    if (["ONLINE", "PAGO_ONLINE", "PAGO ONLINE", "ONLINE_PAYMENT"].includes(valor)) return "Online";
     if (valor === "OTRO") return "Otro";
     return medio || null;
   };
@@ -863,7 +864,7 @@ async function sincronizarStockPm07({ setProductos, setMovimientos, empresaId = 
     const checkoutId = checkout?.id || null;
     const pagos = checkoutId ? pagosTicketPorCheckout.get(String(checkoutId)) || [] : [];
     const confirmados = pagos.filter((pago) => ["CONFIRMADO", "REEMBOLSADO"].includes(String(pago.estado || "").toUpperCase()));
-    const pagosValidos = confirmados.length ? confirmados : pagos;
+    const pagosValidos = confirmados;
     const medios = [...new Set(pagosValidos.map((pago) => String(pago.medio || "").toUpperCase()).filter(Boolean))];
     const pagoEfectivo = pagosValidos.find((pago) => String(pago.medio || "").toUpperCase() === "EFECTIVO") || null;
     const ventaFiscal = checkoutId ? ventaFiscalPorCheckout.get(String(checkoutId)) : null;
@@ -871,14 +872,19 @@ async function sincronizarStockPm07({ setProductos, setMovimientos, empresaId = 
       const medio = String(pago.medio || "").toUpperCase();
       if (medio === "EFECTIVO") acc.efectivo += Number(pago.importe_objetivo) || 0;
       if (medio === "TARJETA") acc.tarjeta += Number(pago.importe_objetivo) || 0;
+      if (medio === "TRANSFERENCIA") acc.transferencia += Number(pago.importe_objetivo) || 0;
+      if (["ONLINE", "PAGO_ONLINE", "PAGO ONLINE", "ONLINE_PAYMENT"].includes(medio)) acc.online += Number(pago.importe_objetivo) || 0;
+      if (medio === "OTRO") acc.otro += Number(pago.importe_objetivo) || 0;
       return acc;
-    }, { efectivo: 0, tarjeta: 0 }) : datos?.detallePago || null;
+    }, { efectivo: 0, tarjeta: 0, transferencia: 0, online: 0, otro: 0 }) : datos?.detallePago || null;
+    const pagoEstado = confirmados.length ? "CONFIRMADO" : pagos.length ? "PENDIENTE" : datos?.medioPago ? "DERIVADO" : "SIN_DATOS";
     return {
       cuentaId,
       checkoutId,
       ventaFiscalId: ventaFiscal?.venta_fiscal_id || null,
-      medioPago: datos?.medioPago || (medios.length > 1 ? "Mixto" : humanizarMedioPagoTicket(medios[0])) || null,
-      detallePago,
+      medioPago: pagoEstado === "PENDIENTE" ? null : datos?.medioPago || (medios.length > 1 ? "Mixto" : humanizarMedioPagoTicket(medios[0])) || null,
+      detallePago: pagoEstado === "PENDIENTE" ? null : detallePago,
+      pagoEstado,
       importeEntregado: datos?.importeEntregado ?? datos?.entregado ?? pagoEfectivo?.importe_recibido ?? null,
       cambioEntregado: datos?.cambioEntregado ?? datos?.cambio ?? pagoEfectivo?.cambio_entregado ?? null,
       importeVenta: ventaFiscal?.importe_objetivo ?? null
@@ -909,6 +915,8 @@ async function sincronizarStockPm07({ setProductos, setMovimientos, empresaId = 
         ...(ticketHistorico.ventaFiscalId ? { ventaFiscalId: ticketHistorico.ventaFiscalId, ventaId: ticketHistorico.ventaFiscalId } : ticketHistorico.cuentaId ? { cuentaId: ticketHistorico.cuentaId, ventaId: ticketHistorico.cuentaId } : {}),
         ...(ticketHistorico.medioPago ? { medioPago: ticketHistorico.medioPago } : {}),
         ...(ticketHistorico.detallePago ? { detallePago: ticketHistorico.detallePago } : {}),
+        ...(ticketHistorico.pagoEstado ? { pagoEstado: ticketHistorico.pagoEstado } : {}),
+        ...(ticketHistorico.pagoEstado === "PENDIENTE" ? { medioPago: null, detallePago: null } : {}),
         ...(ticketHistorico.importeEntregado != null ? { importeEntregado: Number(ticketHistorico.importeEntregado) } : {}),
         ...(ticketHistorico.cambioEntregado != null ? { cambioEntregado: Number(ticketHistorico.cambioEntregado) } : {}),
         ...(ticketHistorico.importeVenta != null ? { importeVenta: Number(ticketHistorico.importeVenta) } : {})
@@ -931,6 +939,7 @@ async function sincronizarStockPm07({ setProductos, setMovimientos, empresaId = 
         ivaVentaAplicado: Number.isFinite(ivaEnDatos) ? ivaEnDatos : 0,
         medioPago: datosEnriquecidos.medioPago || null,
         detallePago: datosEnriquecidos.detallePago || null,
+        pagoEstado: datosEnriquecidos.pagoEstado || null,
         cuentaId: datosEnriquecidos.cuentaId || null,
         checkoutId: datosEnriquecidos.checkoutId || null,
         ventaFiscalId: datosEnriquecidos.ventaFiscalId || null,
@@ -25676,27 +25685,74 @@ function esReversoVentaCajaPM09(m22) {
   if (esMovimientoNuevo(m22)) return m22.tipo === "REVERSO" && !!(m22.anulaVentaId || m22.ventaId || m22.documentoOrigenId || m22.movimientoOriginalId);
   return m22.tipo === "entrada" && Number(m22.ingresoUnitario) < 0 && !!m22.anulaVentaId;
 }
+<<<<<<< HEAD
 function resumenMediosVentaCajaPM09(movs = [], fecha = "") {
   const cero = () => ({ Efectivo: 0, Tarjeta: 0, Transferencia: 0, Otro: 0 });
+=======
+function clasificarMedioPagoPM09(medio) {
+  const valor = String(medio || "").trim().toUpperCase().replace(/\s+/g, "_");
+  if (valor === "EFECTIVO") return "Efectivo";
+  if (valor === "TARJETA") return "Tarjeta";
+  if (valor === "TRANSFERENCIA") return "Transferencia";
+  if (["ONLINE", "PAGO_ONLINE", "ONLINE_PAYMENT"].includes(valor)) return "Online";
+  if (["OTRO", "VALE", "VALES", "VALE_REGALO", "VALES_REGALO", "OTROS"].includes(valor)) return "Otro";
+  return null;
+}
+function resumenMediosVentaCajaPM09(movs = [], fecha = "", sessionId = null) {
+  const cero = () => ({ Efectivo: 0, Tarjeta: 0, Transferencia: 0, Online: 0, Otro: 0 });
+>>>>>>> c1404cd5 (feat(f5): clarify payment reconciliation by medium)
   const ventas = cero();
   const reversos = cero();
   let ventasIncluidas = 0;
   let reversosIncluidos = 0;
+<<<<<<< HEAD
   const sumar = (destino, m22, signo) => {
     const medio = String(m22.medioPago || "Efectivo").trim().toUpperCase();
     const bruto = Math.abs(Number(m22.cantidad) || 0) * Math.abs(Number(m22.ingresoUnitario) || 0) * (1 + (Number(m22.ivaVentaAplicado) || 0) / 100);
     if (medio === "MIXTO" && m22.detallePago) {
       destino.Efectivo += signo * (Number(m22.detallePago.efectivo) || 0);
       destino.Tarjeta += signo * (Number(m22.detallePago.tarjeta) || 0);
+=======
+  let ventasSinMedio = 0;
+  let ventasFueraSesion = 0;
+  const sumar = (destino, m22, signo, identidadVenta) => {
+    const medio = clasificarMedioPagoPM09(m22.medioPago);
+    const bruto = Math.abs(Number(m22.cantidad) || 0) * Math.abs(Number(m22.ingresoUnitario) || 0) * (1 + (Number(m22.ivaVentaAplicado) || 0) / 100);
+    if (String(m22.medioPago || "").trim().toUpperCase() === "MIXTO" && m22.detallePago) {
+      const claveDetalle = `${signo}:${identidadVenta}`;
+      if (detallesMixtosAplicados.has(claveDetalle)) return;
+      detallesMixtosAplicados.add(claveDetalle);
+      destino.Efectivo += signo * (Number(m22.detallePago.efectivo) || 0);
+      destino.Tarjeta += signo * (Number(m22.detallePago.tarjeta) || 0);
+      destino.Transferencia += signo * (Number(m22.detallePago.transferencia) || 0);
+      destino.Online += signo * (Number(m22.detallePago.online) || 0);
+      destino.Otro += signo * (Number(m22.detallePago.otro) || 0);
+>>>>>>> c1404cd5 (feat(f5): clarify payment reconciliation by medium)
       return;
     }
-    if (medio === "EFECTIVO") destino.Efectivo += signo * bruto;
-    else if (medio === "TARJETA") destino.Tarjeta += signo * bruto;
-    else if (medio === "TRANSFERENCIA") destino.Transferencia += signo * bruto;
-    else destino.Otro += signo * bruto;
+    if (!medio) {
+      ventasSinMedio++;
+      return;
+    }
+    destino[medio] += signo * bruto;
   };
   (movs || []).forEach((m22) => {
     if (!m22 || m22.fecha !== fecha || m22.encargoId) return;
+<<<<<<< HEAD
+=======
+    if (sessionId && m22.sessionId && String(m22.sessionId) !== String(sessionId)) {
+      ventasFueraSesion++;
+      return;
+    }
+    if (sessionId && !m22.sessionId) {
+      ventasSinSesion++;
+      return;
+    }
+    if (sessionId) {
+      if (m22.sessionId) ventasConSesion++;
+    }
+    const identidadVenta = String(m22.ventaFiscalId || m22.ventaId || m22.checkoutId || m22.cuentaId || m22.operationId || m22.id || `${m22.fecha}:${m22.productoId || "linea"}`);
+>>>>>>> c1404cd5 (feat(f5): clarify payment reconciliation by medium)
     if (esVenta(m22)) {
       sumar(ventas, m22, 1);
       ventasIncluidas++;
@@ -25710,7 +25766,11 @@ function resumenMediosVentaCajaPM09(movs = [], fecha = "") {
   Object.keys(neto).forEach((k) => neto[k] = redondearDineroPM08((ventas[k] || 0) + (reversos[k] || 0)));
   Object.keys(ventas).forEach((k) => ventas[k] = redondearDineroPM08(ventas[k] || 0));
   Object.keys(reversos).forEach((k) => reversos[k] = redondearDineroPM08(reversos[k] || 0));
+<<<<<<< HEAD
   return { ventas, reversos, neto, ventasIncluidas, reversosIncluidos };
+=======
+  return { ventas, reversos, neto, ventasIncluidas, reversosIncluidos, ventasConSesion, ventasSinSesion, ventasFueraSesion, ventasSinMedio };
+>>>>>>> c1404cd5 (feat(f5): clarify payment reconciliation by medium)
 }
 function escaparHtmlResguardoPM08(valor) {
   return String(valor ?? "").replace(/[&<>"']/g, (caracter) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[caracter]);
@@ -25792,26 +25852,47 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
   }, [esperadoDelServidor, fecha, refrescoEsperado, movimientos.length, movimientosCaja.length, arqueos.length]);
   const sessionIdServidor = esperadoServidor.estado === "ok" ? esperadoServidor.sessionId || null : null;
   const resumenVentasCaja = resumenMediosVentaCajaPM09(movimientos, fecha, sessionIdServidor);
-  const porMedioOtros = { Efectivo: 0, Tarjeta: 0, Transferencia: 0, Otro: 0 };
+  const porMedioOtros = { Efectivo: 0, Tarjeta: 0, Transferencia: 0, Online: 0, Otro: 0 };
   const cobrosEncargoAplicados = new Set();
   let cobrosEncargoSinSesion = 0;
+  let cobrosEncargoFueraSesion = 0;
   encargos.forEach((e2) => {
     (e2.cobros || []).forEach((c22) => {
       if (c22.fecha !== fecha) return;
-      if (sessionIdServidor && c22.sessionId && String(c22.sessionId) !== String(sessionIdServidor)) return;
-      if (sessionIdServidor && !c22.sessionId) cobrosEncargoSinSesion++;
+      if (sessionIdServidor && c22.sessionId && String(c22.sessionId) !== String(sessionIdServidor)) {
+        cobrosEncargoFueraSesion++;
+        return;
+      }
+      if (sessionIdServidor && !c22.sessionId) {
+        cobrosEncargoSinSesion++;
+        return;
+      }
       const claveCobro = String(c22.id || `${e2.id || "encargo"}:${c22.concepto || "cobro"}:${c22.fecha}:${c22.importe}:${c22.medioPago || "Efectivo"}`);
       if (cobrosEncargoAplicados.has(claveCobro)) return;
       cobrosEncargoAplicados.add(claveCobro);
       const medioRaw = String(c22.medioPago || "Efectivo").trim().toUpperCase();
+<<<<<<< HEAD
       const claveMedio = medioRaw === "EFECTIVO" ? "Efectivo" : medioRaw === "TARJETA" ? "Tarjeta" : medioRaw === "TRANSFERENCIA" ? "Transferencia" : "Otro";
       porMedioOtros[claveMedio] = (porMedioOtros[claveMedio] || 0) + (Number(c22.importe) || 0);
+=======
+      if (medioRaw === "MIXTO" && c22.detallePago) {
+        porMedioOtros.Efectivo += signoCobro * (Number(c22.detallePago.efectivo) || 0);
+        porMedioOtros.Tarjeta += signoCobro * (Number(c22.detallePago.tarjeta) || 0);
+        porMedioOtros.Transferencia += signoCobro * (Number(c22.detallePago.transferencia) || 0);
+        porMedioOtros.Online += signoCobro * (Number(c22.detallePago.online) || 0);
+        porMedioOtros.Otro += signoCobro * (Number(c22.detallePago.otro) || 0);
+        return;
+      }
+      const claveMedio = clasificarMedioPagoPM09(medioRaw) || "Otro";
+      porMedioOtros[claveMedio] = (porMedioOtros[claveMedio] || 0) + signoCobro * (Number(c22.importe) || 0);
+>>>>>>> c1404cd5 (feat(f5): clarify payment reconciliation by medium)
     });
   });
-  const porMedio = { Efectivo: 0, Tarjeta: 0, Transferencia: 0, Otro: 0 };
+  const porMedio = { Efectivo: 0, Tarjeta: 0, Transferencia: 0, Online: 0, Otro: 0 };
   Object.keys(porMedio).forEach((k) => porMedio[k] = redondearDineroPM08((resumenVentasCaja.neto[k] || 0) + (porMedioOtros[k] || 0)));
   const movimientosCajaDelDia = movimientosCaja.filter((m22) => m22.fecha === fecha && (!sessionIdServidor || String(m22.sessionId || "") === String(sessionIdServidor)));
-  const mediosVentaReconciliables = !sessionIdServidor || resumenVentasCaja.ventasSinSesion === 0 && cobrosEncargoSinSesion === 0;
+  const mediosVentaReconciliables = !!sessionIdServidor && resumenVentasCaja.ventasSinSesion === 0 && resumenVentasCaja.ventasFueraSesion === 0 && cobrosEncargoSinSesion === 0 && cobrosEncargoFueraSesion === 0;
+  const alcanceMedios = mediosVentaReconciliables ? "sesion" : "informativo";
   const netoCaja = movimientosCajaDelDia.reduce((acc, m22) => {
     const efecto = Number(m22.efectoEfectivo);
     if (Number.isFinite(efecto)) return acc + efecto;
@@ -26113,8 +26194,8 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
         h3("div", null, h3("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, "Efectivo esperado"), h3("div", { className: "text-xl font-semibold mono", "data-arqueo-esperado": esperadoDelServidor ? esperadoServidor.estado : "local" }, efectivoEsperado === null ? esperadoServidor.estado === "cargando" ? "Calculando\u2026" : "No disponible" : ["\u20AC", fmt(efectivoEsperado)])),
         h3("div", null, h3("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, "Otras ventas"), h3("div", { className: "text-xl font-semibold mono", style: { color: C2.inkSoft } }, "\u20AC", fmt((porMedio.Tarjeta || 0) + (porMedio.Transferencia || 0) + (porMedio.Otro || 0))))
       ),
-      h3("div", { className: "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 mb-3", "data-arqueo-medios": "1" }, Object.entries(porMedio).map(([medio, importe]) => h3("div", { key: medio, className: "p-2 rounded-lg", style: { background: C2.bg } }, h3("div", { className: "text-[10.5px]", style: { color: C2.inkSoft } }, medio), h3("div", { className: "mono font-semibold" }, "\u20AC", fmt(importe))))),
-      h3("div", { className: "text-[10.5px] mb-3 p-2 rounded-lg", style: { background: C2.accentSoft, color: C2.inkSoft }, "data-arqueo-conciliacion-alcance": mediosVentaReconciliables ? "completo" : "informativo" }, mediosVentaReconciliables ? "Solo el efectivo esperado se compara con el dinero f\xEDsico. Las ventas con tarjeta, transferencia y otros medios se muestran como resumen del contexto cargado." : "El efectivo esperado s\xED es autoritativo para esta sesi\xF3n. El resumen de tarjetas, transferencias y otros medios es informativo del d\xEDa/local porque parte de las ventas no trae session_id; no se utiliza para aprobar el cierre."),
+      h3("div", { className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 mb-3", "data-arqueo-medios": "1" }, Object.entries(porMedio).map(([medio, importe]) => h3("div", { key: medio, className: "p-2 rounded-lg", style: { background: C2.bg }, "data-arqueo-medio": medio.toLowerCase().replace(/\\s+/g, "-") }, h3("div", { className: "text-[10.5px] font-semibold", style: { color: C2.inkSoft } }, medio === "Otro" ? "Vales / otros" : medio), h3("div", { className: "mono font-semibold" }, "\u20AC", fmt(importe)), h3("div", { className: "text-[10px] mt-1", style: { color: C2.inkSoft } }, "Registrado"), h3("div", { className: "text-[10px]", style: { color: C2.inkSoft } }, medio === "Efectivo" ? "Comprobado: en arqueo" : "Comprobado: —"), h3("div", { className: "text-[10px]", style: { color: C2.inkSoft } }, medio === "Efectivo" ? "Diferencia: ver arqueo" : "Diferencia: —"), h3("div", { className: "text-[10px]", style: { color: C2.inkSoft } }, `Estado: ${alcanceMedios === "sesion" ? "Sesión" : "Informativo"}`)))),
+      h3("div", { className: "text-[10.5px] mb-3 p-2 rounded-lg", style: { background: C2.accentSoft, color: C2.inkSoft }, "data-arqueo-conciliacion-alcance": alcanceMedios }, mediosVentaReconciliables ? "El efectivo esperado del servidor se compara con el dinero f\xEDsico. Los dem\xE1s medios quedan identificados dentro de la sesi\xF3n, sin presentarse como conciliaci\xF3n bancaria." : "Resumen informativo de los datos cargados del d\xEDa/local: hay cobros sin sesi\xF3n, de otra sesi\xF3n o sin comprobaci\xF3n exhaustiva. No se utiliza para aprobar el cierre."),
       esperadoDelServidor ? h3(
         "div",
         { className: "text-[10.5px] mb-3", style: { color: esperadoServidor.estado === "error" ? C2.red : C2.inkSoft }, role: esperadoServidor.estado === "error" ? "alert" : void 0 },
