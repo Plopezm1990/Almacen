@@ -14,7 +14,7 @@
   "registrar_auditoria": { "clase": "tras_validar", "script": "index-storage-bootstrap.js" },
   "guardar_contexto_instalacion_ui": { "clase": "tras_validar", "script": "ui-context-bridge.js" },
   "p2_server_authority_capabilities": { "clase": "a_verificar", "script": "server-authority-storage-bridge.js" },
-  "obtener_contexto_instalacion_ui": { "clase": "a_verificar", "script": "ui-context-bridge.js" },
+  "obtener_contexto_instalacion_ui": { "clase": "permitida_en_barrera", "script": "ui-context-bridge.js" },
   "plataforma_estado": { "clase": "canal_bootstrap", "script": "plataforma-panel.js" },
   "plataforma_mi_estado_password": { "clase": "canal_bootstrap", "script": "plataforma-panel.js" },
   "plataforma_crear_empresa": { "clase": "canal_bootstrap", "script": "plataforma-panel.js" },

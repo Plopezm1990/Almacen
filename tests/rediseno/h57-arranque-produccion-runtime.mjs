@@ -96,7 +96,7 @@ function arranque({ servidor = {}, escalaTiempo = 1, trasRecargaValidada = false
     mfa_politica_leer: () => estado.mfa,
     obtener_generacion_instalacion: () => (estado.generacionCaida ? Object.assign(new Error('servicio no disponible'), { status: 503 }) : { generation: 'gen-1' }),
     obtener_estado_instalacion: () => ({ state: 'ready', generation: 'gen-1' }),
-    obtener_contexto_instalacion_ui: () => CONTEXTO_UI,
+    obtener_contexto_instalacion_ui: () => (servidor.contextoNoListo ? Object.assign(new Error('Instalación no preparada para la UI'), { status: 400 }) : CONTEXTO_UI),
     obtener_contexto_operativo: () => ({ rol: 'Propietario', empresaId: 'e1', localId: 'l1', permiteTodosLocales: true }),
     plataforma_estado: () => ({ es_admin: false, plataforma_activa: true }),
     plataforma_mi_estado_password: () => ({ ok: true, pendiente: false }),
@@ -278,9 +278,21 @@ function arranque({ servidor = {}, escalaTiempo = 1, trasRecargaValidada = false
   const a = arranque({ servidor: { generacionCaida: true }, escalaTiempo: 50 });
   let fallo = null, valor;
   try { valor = await a.w.storage.get('empresas'); } catch (e) { fallo = String(e && e.message); }
-  const rechazado = a.bloqueos.some((b) => b.nombre === 'obtener_contexto_instalacion_ui' && !b.validada);
-  informes.push(`E4d obtener_contexto_instalacion_ui antes de validar: ${rechazado ? 'RECHAZADO por la barrera; el respaldo de ui-context-bridge.js nunca llega al servidor (hallazgo para la tarea 4)' : 'pasa'}`);
-  ok('E4d sin validar y sin copia local, «empresas» falla cerrado (no responde una lista vacía inventada)', fallo !== null && valor === undefined, { fallo, valor });
+  const rechazado = a.bloqueos.some((b) => b.nombre === 'obtener_contexto_instalacion_ui');
+  // Tarea 4 (H-58): es una lectura (no escribe en el servidor) y está registrada en puerta-arranque.js, así que el respaldo
+  // de ui-context-bridge.js llega al servidor y responde lo que el servidor confirma.
+  ok('E4d sin validar y sin copia local, el respaldo de «empresas» llega al servidor (la barrera no lo rechaza)',
+    !rechazado && a.llamadasRed('obtener_contexto_instalacion_ui').some((r) => !r.validada), { bloqueos: a.bloqueos, fallo });
+  ok('E4e y responde las empresas que confirma el servidor', fallo === null && valor && valor.value === JSON.stringify(CONTEXTO_UI.empresas), { fallo, valor });
+  ok('E4f sin dejar escrita una copia local mientras la validación sigue pendiente', a.w.localStorage.getItem('almacen:empresas') === null && !a.validada());
+}
+
+// ---------- E4g: si el servidor no confirma la instalación, el respaldo sigue fallando cerrado ----------
+{
+  const a = arranque({ servidor: { generacionCaida: true, contextoNoListo: true }, escalaTiempo: 50 });
+  let fallo = null, valor;
+  try { valor = await a.w.storage.get('locales'); } catch (e) { fallo = String(e && e.message); }
+  ok('E4g si el servidor no confirma el contexto, «locales» falla cerrado (no responde una lista vacía inventada)', fallo !== null && valor === undefined, { fallo, valor });
 }
 
 // ---------- Resultado ----------
