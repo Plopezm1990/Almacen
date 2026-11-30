@@ -370,3 +370,19 @@ La comprobación remota anterior acredita el flujo real desplegado en QA, pero
 no sustituye la ejecución completa de ese script cuando exista un entorno de
 contrato disponible.
 
+### Contrato PostgreSQL automatizado — 2026-11-30 (actualización)
+
+La limitación anterior quedó resuelta en un entorno local desechable y aislado:
+
+- Se instaló temporalmente el cliente Node `pg`.
+- Se levantó PostgreSQL 17 en un contenedor local sobre `127.0.0.1:54329`.
+- El contrato `tests/f5/c04/c04-postgres-contract.mjs` ejecutó sus fixtures,
+  baseline y migraciones C04 completas.
+- Resultado: `ABC_F5_C04_POSTGRES_CONTRACT=PASS`.
+- Se verificaron concurrencia, bloqueo por efectos pendientes, cierre definitivo,
+  reapertura, validación EUR/precisión/desglose, recuperación e idempotencia.
+- El contenedor temporal se eliminó al finalizar.
+
+La evidencia combinada QA remoto + contrato PostgreSQL automatizado permite cerrar
+la validación técnica de Fase D. Producción no fue consultada ni modificada.
+

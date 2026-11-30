@@ -670,6 +670,20 @@ en QA. La ausencia del cliente `pg` y del servidor PostgreSQL local sigue siendo
 una limitación del entorno local, no un fallo de esta validación remota. No se
 tocó producción.
 
+### Actualización de cierre técnico de Fase D — 2026-11-30
+
+La limitación local anterior quedó resuelta con un PostgreSQL 17 desechable y
+aislado en `127.0.0.1:54329`, usando el cliente Node `pg` instalado de forma
+temporal. El contrato `tests/f5/c04/c04-postgres-contract.mjs` pasó con:
+
+`ABC_F5_C04_POSTGRES_CONTRACT=PASS`
+
+El contrato cubrió concurrencia, efectos pendientes, cierre definitivo,
+reapertura, validaciones de moneda/precisión/desglose, recuperación e
+idempotencia. El contenedor fue eliminado al terminar. Sumado al smoke real en
+Supabase QA, esto completa la validación técnica de Fase D. Producción no fue
+consultada ni modificada.
+
 ## 12. Evidencia de Fase C en preview QA (2026-11-30)
 
 La comprobación se ejecutó sobre el preview del PR #228, sin guardar arqueos,
