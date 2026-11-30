@@ -1011,6 +1011,12 @@ function modoLocalNoReclamado() {
   var challengeActual = null;
   var enrolamientoEnCurso = false;
   var observadorMfaReact = null;
+  // Incidencia de producción del 29/11/2026: al cargar, la comprobación fallaba una vez y su aviso de bloqueo se quedaba puesto aunque
+  // la comprobación posterior pasara. Se sigue fallando cerrado (la aplicación no se desbloquea sin una comprobación correcta), pero un fallo
+  // pasajero se reintenta solo, con espera creciente, antes de mostrar el error definitivo.
+  var fallosSeguidos = 0;
+  var temporizadorReintento = null;
+  var ESPERA_REINTENTO_MS = [600, 1500, 3500];
 
   function nodo(tag, texto) {
     var el = document.createElement(tag);
@@ -1191,6 +1197,7 @@ function modoLocalNoReclamado() {
 
   async function comprobarMfa() {
     var esta = ++ejecucion;
+    if (temporizadorReintento) { clearTimeout(temporizadorReintento); temporizadorReintento = null; }
     if (mfaGateReactActivo()) {
       if (overlay) limpiarOverlay();
       return;
@@ -1207,7 +1214,8 @@ function modoLocalNoReclamado() {
       if (!session) { limpiarOverlay(); return; }
       var perfil = await supabase.from("perfiles").select("rol,activo").eq("user_id", session.user.id).maybeSingle();
       if (esta !== ejecucion) return;
-      if (perfil.error || !perfil.data || perfil.data.activo !== true) {
+      if (perfil.error) throw perfil.error;
+      if (!perfil.data || perfil.data.activo !== true) {
         var bloqueado = crearOverlay();
         encabezado(bloqueado, "No se pudo validar el perfil activo en el servidor. La aplicación permanecerá bloqueada hasta que la sesión pueda comprobarse.");
         return;
@@ -1215,6 +1223,7 @@ function modoLocalNoReclamado() {
       var rol = perfil.data.rol;
       var exigida = await mfaExigidaPorElServidor(supabase, rol);
       if (esta !== ejecucion) return;
+      fallosSeguidos = 0;
       if (!exigida) { limpiarOverlay(); return; }
       var aal = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
       if (aal.error) throw aal.error;
@@ -1245,8 +1254,32 @@ function modoLocalNoReclamado() {
         renderVerificacion(tarjeta, rol);
       }
     } catch (e) {
+      // Una comprobación ya superada por otra más reciente no debe dejar su aviso puesto.
+      if (esta !== ejecucion) return;
+      if (mfaGateReactActivo()) { limpiarOverlay(); return; }
+      fallosSeguidos++;
+      // Solo el tipo de error: nunca sesión, factores ni códigos.
+      if (typeof console !== "undefined" && typeof console.warn === "function") {
+        console.warn("MFA_CHECK_FAILED", {
+          code: String(e && e.code || e && e.name || "").slice(0, 40),
+          status: Number(e && e.status) || 0,
+          intento: fallosSeguidos
+        });
+      }
       var errorTarjeta = crearOverlay();
-      encabezado(errorTarjeta, "No se pudo comprobar el segundo factor en el servidor. La aplicación permanecerá bloqueada hasta que la verificación esté disponible.");
+      if (fallosSeguidos <= ESPERA_REINTENTO_MS.length) {
+        // Sigue bloqueado mientras se reintenta: no se abre la aplicación sin una comprobación correcta.
+        encabezado(errorTarjeta, "Comprobando el segundo factor… un momento.");
+        temporizadorReintento = setTimeout(comprobarMfa, ESPERA_REINTENTO_MS[fallosSeguidos - 1]);
+      } else {
+        encabezado(errorTarjeta, "No se pudo comprobar el segundo factor en el servidor. La aplicación permanecerá bloqueada hasta que la verificación esté disponible.");
+        var reintentar = boton("Reintentar verificación");
+        reintentar.addEventListener("click", function () {
+          fallosSeguidos = 0;
+          comprobarMfa();
+        });
+        errorTarjeta.appendChild(reintentar);
+      }
     }
   }
 
