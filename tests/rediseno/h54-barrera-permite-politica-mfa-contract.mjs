@@ -12,6 +12,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 
 const raiz = path.resolve(fileURLToPath(new URL('../../', import.meta.url)));
 const src = await readFile(process.env.H54_RESET || path.join(raiz, 'reset-pruebas-preview.js'), 'utf8');
@@ -41,6 +42,10 @@ const ventana = {
   setInterval: () => 0
 };
 Object.assign(Storage.prototype, almacen());
+// Desde H-56 la lista de lecturas permitidas vive en puerta-arranque.js, que index.html carga antes que la barrera.
+// Con H54_RESET (barrera antigua, que llevaba la lista dentro) no se carga.
+const rutaArranque = path.join(raiz, 'puerta-arranque.js');
+if (!process.env.H54_RESET && existsSync(rutaArranque)) new Function('window', `${await readFile(rutaArranque, 'utf8')}\nreturn true;`)(ventana);
 new Function('window', `${cuerpo}\nreturn true;`)(ventana);
 
 // producción: sin __instalacionSyncPermitida, la barrera está activa

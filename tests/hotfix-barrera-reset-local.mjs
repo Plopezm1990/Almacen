@@ -51,7 +51,8 @@ assert.ok(resetPatch.includes('metodo === "POST"'));
 assert.ok(resetPatch.includes("prefiltro-candidato"));
 assert.ok(resetPatch.includes("return !sincronizacionValidada();"));
 assert.match(resetPatch, /\/auth\\\/v1\\\//);
-assert.match(resetPatch, /obtener_generacion_instalacion\|obtener_contexto_operativo/);
+// Desde H-56 la lista de RPC de lectura permitidos vive en puerta-arranque.js; la barrera la consulta (comportamiento probado en h56).
+assert.match(resetPatch, /window\.LaArranque/);
 assert.match(resetPatch, /metodo === "GET" \|\| metodo === "HEAD" \|\| metodo === "OPTIONS"/);
 
 // Para no dejar la UI construida sobre fallbacks vacíos, tras validar se
