@@ -736,3 +736,14 @@ El usuario pidió explicación de cada pendiente y delegó la recomendación («
 - Resultado: PR #236 actualizado; **no fusionado**
 - Siguiente acción: el usuario recarga el Deploy Preview #236 y decide si fusionar
 - Responsable de la siguiente acción: el usuario
+
+## 2026-11-30 — Pantalla «Reportes y rotación»: auditoría y propuesta implementada (H-60)
+
+- Auditoría: `docs/rediseno/auditoria-reportes/AUDITORIA_PANTALLA_REPORTES_2026-11-30.md` (13 hallazgos, H1-H10, criterios de aceptación)
+- Hallazgo de fondo: el gasto por proveedor sumaba todo el histórico aunque la pantalla dijera «Últimos 90 días»; ahora son 90 días por defecto (agregado con `total90`) y «Todo» a elección
+- Hecho: rama `feat/reportes-propuesta-h60-20261130`, apilada sobre la de #236 porque reutiliza `eurH59` y `fechaLargaH59`. Incluye cifras clave, listas en el móvil y tablas en pantallas anchas, estados con palabras, filtros de rotación con recuento, colores del tema en pantalla y de papel solo al imprimir, y botón «PDF». Los cálculos de margen, rotación y desviaciones no cambian
+- Pruebas: `tests/rediseno/h60-reportes-contract.mjs` 36/36 (falla con el `fuente.js` de `release`); H-59 sigue en verde; medido sin desbordes ni scroll horizontal a 320, 360, 430, 768, 1024 y 1280 px en claro y oscuro; batería sin BD 361/361, `INFRA_FAIL=0`, árbol limpio; manifiesto 429/412/node 361
+- Capturas antes y después en `output/LA-Suite-Traspaso-QA/capturas-reportes/`
+- Resultado: rama subida; **sin PR, no verificada en QA ni en producción**
+- Orden recomendado: fusionar primero #236 (Resultados) y después abrir el PR de H-60 a `release`, para que su diff solo contenga Reportes
+- Responsable de la siguiente acción: el usuario
