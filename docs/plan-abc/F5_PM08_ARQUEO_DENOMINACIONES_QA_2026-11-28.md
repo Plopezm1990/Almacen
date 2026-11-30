@@ -97,7 +97,7 @@ La investigación de Astra 6.0 se ha aplicado mediante recursos locales, sin dep
 
 - Cada denominación admite ahora edición directa de unidades con teclado numérico, además de los controles `+` y `−` táctiles.
 - El total contado queda en un bloque fijo durante el desplazamiento móvil para que el usuario no pierda el importe que va a guardar.
-- Después de confirmar un arqueo se ofrece un resguardo local imprimible. Abre una ventana aislada con el contexto operativo, esperado, contado, diferencia, desglose de denominaciones y medios cargados; el navegador permite imprimirlo o elegir «Guardar como PDF».
+- Después de confirmar un arqueo se ofrece un resguardo local imprimible dentro de un modal de la aplicación. Muestra el contexto operativo, esperado, contado, diferencia, desglose de denominaciones y medios cargados; el botón «Imprimir / Guardar PDF» no depende de ventanas emergentes.
 - El resguardo local es una ayuda operativa y no sustituye al resguardo autoritativo del cierre que debe persistir C04 con su identificador, actor, auditoría y estado definitivo.
 
 ## Verificación realizada
@@ -453,8 +453,9 @@ el servidor y mostró el cierre definitivo bloqueando el arqueo. El registro
 recuperado apareció como `Modo: denominaciones · Total: €100,00`, con la fila
 `100€ × 1`. No se creó ni guardó ningún dato durante esta prueba.
 
-El botón del resguardo recuperado quedó probado hasta su límite actual: el
-navegador embebido bloqueó la ventana emergente y la aplicación informó al
-usuario. Se registra como incidencia de impresión/pop-up del entorno de
-navegación; no afecta al cierre, al historial ni al desglose persistido.
+El botón del resguardo recuperado quedó corregido: ahora abre un modal React
+dentro de la aplicación y ya no llama a `window.open`. El contenido se renderiza
+como texto y tablas estructuradas, conserva el desglose persistido y permite
+«Imprimir / Guardar PDF» desde la vista interna. No afecta al cierre, al
+historial ni al desglose persistido y no requiere cambios de base de datos.
 

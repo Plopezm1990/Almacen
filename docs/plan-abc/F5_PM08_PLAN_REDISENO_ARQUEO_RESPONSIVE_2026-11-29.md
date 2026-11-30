@@ -874,9 +874,8 @@ La transacción aislada en QA comprobó el flujo completo con dos terminales:
 `movimiento_compensatorio_rechazado=true`. Todo el fixture se ejecutó dentro
 de una transacción y terminó en `ROLLBACK`, por lo que no dejó datos de prueba.
 
-Queda para el cierre de Fase F/G el smoke autenticado visual con una sesión
-real de usuario; el Preview actual está en modo local porque no hay una sesión
-autenticada disponible en el navegador.
+El smoke autenticado visual con una sesión real de usuario quedó completado en
+el Preview de QA; la prueba no creó ni modificó datos.
 
 ## 18. Smoke autenticado en Preview — 2026-11-30
 
@@ -887,10 +886,13 @@ bloqueado.` También recuperó el conteo autoritativo guardado por servidor:
 recuperación del desglose y la guarda de bloqueo tras el cierre definitivo sin
 crear ni modificar datos durante la prueba.
 
-El botón `Abrir resguardo recuperado` intentó abrir la ventana imprimible, pero
-el navegador embebido bloqueó la ventana emergente y la aplicación mostró el
-mensaje explícito para permitir pop-ups. Queda como incidencia de experiencia
-de impresión del navegador, no como fallo de persistencia o de cierre. Para
-una prueba manual completa hay que permitir ventanas emergentes para el
-dominio QA o convertir el resguardo en una vista interna en una iteración
-posterior.
+El botón `Abrir resguardo recuperado` ya no usa `window.open`: muestra el
+resguardo dentro de un modal React accesible, con contenido estructurado y sin
+HTML inyectado. El botón `Imprimir / Guardar PDF` imprime únicamente la zona
+del resguardo y funciona en ordenador, tablet y móvil sin depender de permitir
+ventanas emergentes. Se conserva la separación entre la vista imprimible y el
+registro autoritativo del servidor.
+
+La corrección quedó registrada en `18ff82f8` y su fuente recuperada se
+sincronizó con paridad exacta. No requiere migraciones ni cambios en
+producción.
