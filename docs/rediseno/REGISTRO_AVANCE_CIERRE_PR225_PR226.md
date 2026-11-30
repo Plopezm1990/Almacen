@@ -636,3 +636,15 @@ Reglas que esta sesión (Claude, cierre de #226/#225) adopta, tal como se pidier
 - Resultado: rama subida; **no verificado en producción**
 - Siguiente acción: crear y fusionar el PR; recargar producción con sesión y comprobar
 - Responsable de la siguiente acción: el usuario (PR); Claude (comprobación)
+
+## 2026-11-30 — PR #233 (H-56) fusionado y verificado en producción
+
+- Hecho: el usuario fusionó #233 a las 15:54 UTC. Producción sirve `puerta-arranque.js` y `index.html` lo carga primero
+- Verificación sin sesión (panel del navegador): `window.LaArranque` existe y está congelado; `mfa_politica_leer` permitido; `crear_venta` bloqueado; sin pantalla «Verificación adicional requerida» en más de 8 s
+- Verificación con sesión del Propietario (el usuario inició sesión en el panel; recarga completa, 9 s): entra directo al panel «Operación en vivo»; sin pantalla del segundo factor; `__instalacionSyncPermitida === true`; `mfa_politica_leer` salió a la red; ningún mensaje `POST_RESET_BARRIER_BLOCKED` en consola; una sola navegación (sin bucle de recargas)
+- RPC que salieron a la red en el arranque: `mfa_politica_leer`, `obtener_generacion_instalacion`, `plataforma_mi_estado_password`, `plataforma_estado`, `obtener_contexto_operativo`, `obtener_estado_instalacion`, `obtener_contexto_instalacion_ui`, `p2_server_authority_capabilities`, `abc_obtener_pantallas_rol`, `pm13_corte_dia_operativo`, `abc_obtener_dia_operativo_local`, `abc_apariencia_leer`, `abc_listar_comandas_estacion`, `abc_listar_mapa_sala`
+- Pista para la Tarea 3: los dos RPC «a verificar» (`obtener_contexto_instalacion_ui`, `p2_server_authority_capabilities`) llegaron al servidor en esta carga, así que con sesión se llaman después de validar o reintentan. Falta confirmar en la prueba de arranque si hay un primer intento bloqueado
+- Observación: la consola muestra 6 errores de CSP «inline script»; `index.html` no tiene scripts en línea, así que parecen venir de la inyección de las herramientas del panel, no de la aplicación (sin confirmar)
+- Resultado: **verificado en producción**
+- Siguiente acción: Tarea 3 (prueba de arranque en ejecución, H-57)
+- Responsable de la siguiente acción: Claude
