@@ -690,3 +690,18 @@ Reglas que esta sesión (Claude, cierre de #226/#225) adopta, tal como se pidier
 - Resultado: **verificado en producción**
 - Pendiente fuera del plan: D3 (revisar si basta con el factor ya inscrito o hay que exigirlo por política en `private.mfa_politica`), E, D5, D6, D8
 - Responsable de la siguiente acción: el usuario (decidir D3)
+
+## 2026-11-30 — Decisiones pendientes explicadas y recomendación experta
+
+El usuario pidió explicación de cada pendiente y delegó la recomendación («actúa como experto»). Ninguna se ejecuta sin su autorización expresa cuando escribe en producción.
+
+| Id | Qué es | Estado hoy | Recomendación |
+|---|---|---|---|
+| D3 | Política de segundo factor en el servidor (`private.mfa_politica`) | Vacía: el servidor no lo exige a nadie. El Propietario lo usa porque tiene TOTP inscrito (11/11); 1 Encargado o Cajero/a entra sin él (antes del 29/11 sí se le exigía) | Alta de la política «Propietario exige 2.º factor» con el script `02b` (escribe en producción: requiere autorización expresa). Encargado/Cajero/a en un segundo paso, avisando antes a esa persona |
+| E | Migración `20261017185011` (lectura de `empleados` por cargo `PM13_PERSONAL_CONSULTAR`) | No aplicada. La app ya aplica esa regla en su adaptador | No aplicar ahora; endurecimiento pendiente con prueba por cargo |
+| D5 | Contraseña inicial obligatoria (H-36) | Activa en el flujo de alta | Listar las cuentas con contraseña provisional pendiente y avisarlas antes de su próximo turno |
+| D6 | QR fiscal en el ticket | Solo existe en QA (`abc_preparar_ticket_fiscal_qa`); producción muestra «El QR fiscal solo se prepara en QA» | Confirmar con el usuario si sus tickets deben llevar QR; si sí, es una pieza nueva a construir |
+| D8 | Revisión humana de #225 y #226 | 0 revisiones humanas | El usuario revisa y aprueba (basta un vistazo) |
+
+- Siguiente acción: autorización del usuario para D3 (Propietario)
+- Responsable de la siguiente acción: el usuario
