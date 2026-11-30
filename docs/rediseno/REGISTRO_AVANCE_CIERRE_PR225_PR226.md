@@ -839,3 +839,5 @@ El usuario pidió explicación de cada pendiente y delegó la recomendación («
 - Hecho: el usuario fusionó #237 a las 22:29 UTC del 30/11 (merge `57706503`). Producción sirve el bloque `REPORTES (H-60)` al primer intento
 - #238: merge de `release` en `fix/impresion-pdf-global-h61-20261130` (`0e3aa1e2`). Solo chocaban los contadores del manifiesto de CI y se resolvieron tomando los de `release` y sumando H-61: manifiesto 430/413/node 362. El código se unió sin conflictos
 - Validación sobre el código unido: H-59, H-60 y H-61 en verde; batería sin BD en curso antes de subir
+- Batería sin BD sobre `0e3aa1e2`: 362/362, `NODE_ACTIVE_FAIL=0`, `INFRA_FAIL=0`, árbol limpio; H-59, H-60 y H-61 PASS. Subido a #238
+- Siguiente acción: el usuario fusiona #238; después Claude comprueba producción
