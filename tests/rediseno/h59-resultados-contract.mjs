@@ -78,7 +78,7 @@ const extras = new Set();
 const import_react4 = Object.assign({ default: React }, React);
 function fabricar() {
   const partes = [...base, ...extras].map((n) => { const t = extraer(n); if (!t) throw new Error('no se encuentra en el espejo: ' + n); return t; });
-  const codigo = partes.join('\n') + '\n' + bFuente + '\nreturn { Resultados, calcularResultadosPeriodoH59, prorrateoMesesH59, periodoAnteriorH59, fechaLargaH59, eurH59, rangoPresetH59, variacionH59 };';
+  const codigo = partes.join('\n') + '\n' + bFuente + '\nreturn { Resultados, calcularResultadosPeriodoH59, prorrateoMesesH59, periodoAnteriorH59, fechaLargaH59, eurH59, rangoPresetH59, variacionH59, cssImpresionResultadosH59 };';
   return new Function('import_react4', 'window', 'Date', ...Object.keys(ICONOS), codigo)(import_react4, dom.window, FechaFija, ...Object.values(ICONOS));
 }
 let M = fabricar();
@@ -100,6 +100,11 @@ let M = fabricar();
   const v1 = va(110, 100, '1–31 oct', true), v2 = va(90, 100, '1–31 oct', false), v3 = va(0, 0, 'x'), v4 = va(5, 0, 'x'), v5 = va(80, 100, 'x', true);
   check('P10 la variación se dice con signo y palabras; «mejor» depende de la cifra (subir gastos es malo)',
     v1.texto === '+10 % vs. 1–31 oct' && v1.tono === 'bien' && v2.texto === '−10 % vs. 1–31 oct' && v2.tono === 'bien' && v5.tono === 'mal' && v3.texto === 'igual que x' && v4.texto === 'sin dato en x', [v1, v2, v3, v4]);
+  // Visto en el Deploy Preview #236 con datos de QA: «−8937 %» y «+7555 %» no dicen nada. Pasado el 200 % o con cambio de signo, euros.
+  const g1 = va(103496.93, 1351.29, '1–31 oct', false), g2 = va(-103396.24, 1170.0, '1–31 oct', true), g3 = va(300, 100, 'x', true), g4 = va(-50, -40, 'x', true);
+  check('P11 con una variación de más del 200 % o un cambio de signo se da la diferencia en euros, no un porcentaje absurdo',
+    g1.texto === '+102.145,64 € vs. 1–31 oct' && g1.tono === 'mal' && g2.texto === '−104.566,24 € vs. 1–31 oct' && g2.tono === 'mal' && g3.texto === '+200 % vs. x' && g4.texto === '−25 % vs. x' && g4.tono === 'mal', [g1, g2, g3, g4]);
+  check('P12 los colores claros de papel solo se aplican al imprimir', /^@media print\{\.la-resultados-h59 \.zona-impresion\{--c-bg:#F7F3E9;.*background:#FFFFFF/.test(M.cssImpresionResultadosH59()), M.cssImpresionResultadosH59().slice(0, 120));
 }
 
 // ---------- R: la pantalla montada ----------
@@ -158,6 +163,25 @@ const MOVS = [venta('2026-11-10', 1000, 3, 1), venta('2026-11-20', 500, 3, 1), v
   check('R5 la comparación con octubre se dice en texto, con signo', p.texto(p.q('[data-variacion="ingresos"]')) === '+50 % vs. 1–31 oct' && p.texto(p.q('[data-variacion="gastos"]')) === 'igual que 1–31 oct', [p.texto(p.q('[data-variacion="ingresos"]')), p.texto(p.q('[data-variacion="gastos"]'))]);
   check('R6 punto de equilibrio en palabras de negocio', /Ya cubres los gastos de este periodo|Te faltan .* de ventas/.test(p.texto(p.q('[data-equilibrio]'))), p.texto(p.q('[data-equilibrio]')));
   check('R7 «Cómo se calcula» explica la fórmula con los importes', /Ingresos 4\.500,00 € − coste de lo vendido 1\.500,00 € − gastos 1\.200,00 €/.test(p.texto(p.q('details'))), p.texto(p.q('details')));
+  // Arreglos visuales tras ver el Deploy Preview #236 en tema oscuro.
+  const zona = p.q('.zona-impresion');
+  check('V1 en pantalla la zona del informe sigue el tema (no fuerza colores claros de papel)', !!zona && !/--c-bg/.test(zona.getAttribute('style') || '') && !/background/.test(zona.getAttribute('style') || ''), zona && zona.getAttribute('style'));
+  check('V2 los colores claros quedan en una regla @media print de la propia pantalla', /@media print\{\.la-resultados-h59 \.zona-impresion\{--c-bg:/.test(p.texto(p.q('.la-resultados-h59 > style'))));
+  const estiloCifra = (id) => p.q(`[data-cifra="${id}"]`).getAttribute('style') || '';
+  const claseCifra = (id) => p.q(`[data-cifra="${id}"]`).className;
+  // la-apariencia.css fija con !important las clases text-[19..28px] al tamaño de título del tema: las cifras usan clases propias.
+  check('V3 las cifras no se parten: sin salto de línea, números de ancho fijo y tamaño propio (no las clases que el tema fija con !important)', ['resultado', 'ingresos', 'margen', 'gastos', 'perdidas'].every((id) => /white-space: nowrap/.test(estiloCifra(id)) && /tabular-nums/.test(estiloCifra(id)) && /la-cifra(-principal)?-h59/.test(claseCifra(id)) && !/text-\[(19|20|22|24|26|28)px\]/.test(claseCifra(id)) && !/\bmono\b/.test(claseCifra(id))), claseCifra('gastos'));
+  check('V3b el tamaño se ajusta al ancho de la tarjeta y a la longitud de la cifra, con respaldo fijo', /\.la-cifra-h59\{font-size:18px[\s\S]*@supports \(font-size:1cqi\)\{\.la-resultados-h59 \.la-cifra-h59\{font-size:clamp\(14px,calc\(165cqi \/ var\(--h59-largo,15\)\),26px\)/.test(p.texto(p.q('.la-resultados-h59 > style'))));
+  const largoGrid = p.q('[data-cifra="ingresos"]').closest('.grid').style.getPropertyValue('--h59-largo');
+  check('V3c las cuatro tarjetas comparten tamaño según la cifra más larga que enseñan', largoGrid === String('4.500,00 €'.length), largoGrid);
+  check('V4 cada tarjeta de cifra es contenedor de su propio ancho', /container-type: inline-size/.test(p.q('[data-cifra="gastos"]').parentElement.getAttribute('style') || ''), p.q('[data-cifra="gastos"]').parentElement.getAttribute('style'));
+  check('V5 punto de equilibrio con los colores del tema y barra visible', !/#C9D8D0|#9CB6A9|rgba\(255, ?255, ?255/.test(p.q('[data-equilibrio]').parentElement.innerHTML) && /var\(--c-accent\)/.test(p.q('[data-barra-equilibrio]').getAttribute('style')) && /var\(--c-line\)/.test(p.q('[role="progressbar"]').getAttribute('style')) && /% cubierto/.test(p.texto(p.q('[data-equilibrio]').parentElement)));
+  check('V6 bajo el margen se dice «de margen»', /3\.000,00 € de margen/.test(p.texto(p.q('[data-cifra="margen"]').parentElement)), p.texto(p.q('[data-cifra="margen"]').parentElement));
+  const filaGastos = p.q('[data-gastos-fijos]');
+  check('V7 la fila de gastos fijos va dentro de su tarjeta, se apila si no cabe y el botón no se parte', !!filaGastos && /flex-wrap/.test(filaGastos.className) && /la-ui-card/.test(filaGastos.parentElement.className) && /whitespace-nowrap/.test(filaGastos.querySelector('button').className));
+  const pdf = p.boton('Imprimir o guardar en PDF');
+  check('V8 el botón de imprimir es corto («PDF») y conserva el nombre completo para lectores de pantalla', !!pdf && p.texto(pdf) === 'PDF');
+  check('V9 en pantallas grandes: cuatro cifras en fila, desglose y equilibrio lado a lado, ancho máximo', /lg:grid-cols-4/.test(p.q('[data-cifra="ingresos"]').closest('.grid').className) && /lg:grid-cols-2/.test(p.q('[data-equilibrio]').closest('.grid').className) && /max-width: 1120px/.test(p.q('.la-resultados-h59').getAttribute('style')));
 
   await p.clic(p.boton('Mes anterior'));
   check('R8 «Mes anterior» cambia el periodo y se recuerda para la próxima vez', p.texto(p.q('[data-periodo]')) === '1–31 oct 2026' && dom.window.localStorage.getItem('la_resultados_periodo_v1') === 'mesAnterior' && p.texto(p.q('[data-cifra="ingresos"]')) === '3.000,00 €');

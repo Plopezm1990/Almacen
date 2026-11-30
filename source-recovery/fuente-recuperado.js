@@ -21789,14 +21789,36 @@ function periodoAnteriorH59(desde, hasta) {
   const n2 = diasEntreH59(desde, hasta);
   return { desde: sumarDiasH59(desde, -n2), hasta: sumarDiasH59(desde, -1) };
 }
-// Texto de la diferencia con el periodo anterior: siempre con palabras y signo, nunca solo con color.
+// Texto de la diferencia con el periodo anterior: siempre con palabras y signo, nunca solo con color. Un porcentaje solo se enseña
+// cuando dice algo: si la base cambia de signo (de ganar a perder) o la variación pasa del 200 %, se da la diferencia en euros.
 function variacionH59(actual, anterior, etiqueta, masEsMejor = true) {
   const a2 = Number(actual) || 0, b2 = Number(anterior) || 0;
   if (Math.abs(b2) < 5e-3) return { texto: Math.abs(a2) < 5e-3 ? `igual que ${etiqueta}` : `sin dato en ${etiqueta}`, tono: "neutro" };
-  const pct = Math.round((a2 - b2) / Math.abs(b2) * 100);
+  const diferencia = a2 - b2;
+  const pctExacto = diferencia / Math.abs(b2) * 100;
+  const sube = diferencia > 0;
+  const tono = sube === masEsMejor ? "bien" : "mal";
+  if ((a2 < 0) !== (b2 < 0) || Math.abs(pctExacto) > 200) {
+    if (Math.abs(diferencia) < 5e-3) return { texto: `igual que ${etiqueta}`, tono: "neutro" };
+    return { texto: `${sube ? "+" : "−"}${eurH59(Math.abs(diferencia))} vs. ${etiqueta}`, tono };
+  }
+  const pct = Math.round(pctExacto);
   if (pct === 0) return { texto: `igual que ${etiqueta}`, tono: "neutro" };
-  const sube = pct > 0;
-  return { texto: `${sube ? "+" : "−"}${Math.abs(pct)} % vs. ${etiqueta}`, tono: sube === masEsMejor ? "bien" : "mal" };
+  return { texto: `${sube ? "+" : "−"}${Math.abs(pct)} % vs. ${etiqueta}`, tono };
+}
+// Los colores claros de papel (ESTILO_IMPRESION_CLARO) solo al imprimir o guardar en PDF; en pantalla manda el tema del usuario.
+function cssImpresionResultadosH59() {
+  const vars = Object.entries(ESTILO_IMPRESION_CLARO).filter(([k2]) => k2.indexOf("--") === 0).map(([k2, v22]) => `${k2}:${v22};`).join("");
+  return `@media print{.la-resultados-h59 .zona-impresion{${vars}background:#FFFFFF;color:#17241C}}`;
+}
+// Tamaño de las cifras: se ajusta al ancho de SU tarjeta (unidades cqi) y a la longitud del texto (--h59-largo, en caracteres; una cifra
+// ocupa unos 0,6 em por carácter) para no partirse nunca, de 320 px a un monitor; las cuatro tarjetas comparten tamaño. No se usan
+// las clases text-[19..28px] porque la-apariencia.css las fija con !important al tamaño de título del tema. Sin unidades de
+// contenedor (navegadores antiguos) queda un tamaño fijo prudente.
+function cssPantallaResultadosH59() {
+  return ".la-resultados-h59 .la-cifra-h59{font-size:18px;line-height:1.2}.la-resultados-h59 .la-cifra-principal-h59{font-size:26px;line-height:1.15}" +
+    "@supports (font-size:1cqi){.la-resultados-h59 .la-cifra-h59{font-size:clamp(14px,calc(165cqi / var(--h59-largo,15)),26px)}.la-resultados-h59 .la-cifra-principal-h59{font-size:clamp(22px,calc(165cqi / var(--h59-largo,15)),44px)}}" +
+    cssImpresionResultadosH59();
 }
 function leerPresetResultadosH59() {
   try {
@@ -22005,20 +22027,24 @@ function Resultados({ movimientos, productos, productoPorId, gastosGenerales, ad
     h("span", { className: "text-[13px]" }, `Gasto \xAB${deshacer.gasto.concepto}\xBB eliminado.`),
     h(Btn, { small: true, variant: "ghost", onClick: deshacerEliminar }, "Deshacer")
   );
+  // Las cifras se ajustan al ancho de SU tarjeta (unidades cqi): nunca se parten en dos líneas, en un móvil de 320 px o en un monitor.
+  // Sin soporte de unidades de contenedor se queda la talla fija de la clase. Números de ancho fijo para que las columnas cuadren.
+  const ESTILO_NUMERO = { fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap", letterSpacing: "-0.01em" };
   const cifra = (id, etiqueta, valor, extra) => h(
     Card,
-    { key: id },
+    { key: id, style: { containerType: "inline-size", minWidth: 0 } },
     h("div", { className: "text-[12px]", style: { color: C2.inkSoft } }, etiqueta),
-    h("div", { className: "text-[20px] font-semibold mono mt-1", "data-cifra": id }, valor),
+    h("div", { className: "la-cifra-h59 font-semibold mt-1", "data-cifra": id, style: ESTILO_NUMERO }, valor),
     extra
   );
   const gastosFijosLista = (gastosGenerales || []).filter((g2) => !g2.fecha);
   const totalFijosMes = gastosFijosLista.reduce((a22, g2) => a22 + (Number(g2.importe) || 0), 0);
   return h(
     "div",
-    { "data-pantalla": "resultados-h59" },
+    { "data-pantalla": "resultados-h59", className: "la-resultados-h59", style: { maxWidth: 1120, marginInline: "auto" } },
+    h("style", null, cssPantallaResultadosH59()),
     h(SectionTitle, {
-      action: h(Btn, { small: true, variant: "ghost", onClick: () => window.print(), claseExtra: "no-imprimir" }, h(FileText, { size: 13 }), " Imprimir o guardar PDF")
+      action: h(Btn, { small: true, variant: "ghost", onClick: () => window.print(), claseExtra: "no-imprimir whitespace-nowrap", ariaLabel: "Imprimir o guardar en PDF" }, h(FileText, { size: 13 }), " PDF")
     }, "Resultados"),
     h("div", { className: "text-[13px] -mt-3 mb-4", style: { color: C2.inkSoft }, "data-ambito": true }, nombreAmbito ? `${nombreAmbito} \xB7 calculado a las ${calculadoA}` : `Calculado a las ${calculadoA}`),
     h(
@@ -22042,7 +22068,7 @@ function Resultados({ movimientos, productos, productoPorId, gastosGenerales, ad
     ),
     !fechasValidas ? null : h(
       "div",
-      { className: "zona-impresion", style: ESTILO_IMPRESION_CLARO },
+      { className: "zona-impresion" },
       h(
         "div",
         { className: "hidden print:flex items-end justify-between mb-4 pb-3", style: { borderBottom: "2px solid #9C7A34" } },
@@ -22060,9 +22086,9 @@ function Resultados({ movimientos, productos, productoPorId, gastosGenerales, ad
       ),
       h(
         Card,
-        { className: "mb-4" },
+        { className: "mb-4", style: { containerType: "inline-size", minWidth: 0, "--h59-largo": String(Math.max(10, eurH59(actual.resultadoNeto).length)) } },
         h("div", { className: "text-[13px]", style: { color: C2.inkSoft } }, "Resultado neto aproximado"),
-        h("div", { className: "text-[30px] font-bold mono leading-tight mt-1", "data-cifra": "resultado", style: { color: actual.resultadoNeto < 0 ? C2.red : C2.ink } }, eurH59(actual.resultadoNeto)),
+        h("div", { className: "la-cifra-principal-h59 font-bold mt-1", "data-cifra": "resultado", style: { ...ESTILO_NUMERO, color: actual.resultadoNeto < 0 ? C2.red : C2.ink } }, eurH59(actual.resultadoNeto)),
         anterior && lineaVariacion(variacionH59(actual.resultadoNeto, anterior.resultadoNeto, etiquetaAnterior, true), "resultado"),
         h(
           "details",
@@ -22081,7 +22107,7 @@ function Resultados({ movimientos, productos, productoPorId, gastosGenerales, ad
       ),
       h(
         "div",
-        { className: "grid grid-cols-2 md:grid-cols-4 gap-3 mb-4" },
+        { className: "grid grid-cols-1 min-[340px]:grid-cols-2 lg:grid-cols-4 gap-3 mb-4", style: { "--h59-largo": String(Math.max(8, ...[eurH59(actual.ingresos), actual.margenPct == null ? "—" : `${fmt(actual.margenPct)} %`, eurH59(actual.gastosPeriodo), eurH59(actual.costeInventarioSinVenta)].map((s2) => s2.length))) } },
         cifra("ingresos", "Ingresos", eurH59(actual.ingresos), anterior && lineaVariacion(variacionH59(actual.ingresos, anterior.ingresos, etiquetaAnterior, true), "ingresos")),
         cifra(
           "margen",
@@ -22091,75 +22117,84 @@ function Resultados({ movimientos, productos, productoPorId, gastosGenerales, ad
             "div",
             { className: "text-[12px] mt-1", style: { color: actual.margenPct != null && actual.margenPct < 15 ? C2.red : C2.inkSoft } },
             actual.margenPct != null && actual.margenPct < 15 ? h(TriangleAlert, { size: 12, style: { display: "inline", verticalAlign: "-2px", marginRight: 3 } }) : null,
-            `${eurH59(actual.margenBruto)} sobre ventas`,
+            `${eurH59(actual.margenBruto)} de margen`,
             actual.margenPct != null && actual.margenPct < 15 ? " \xB7 margen bajo" : ""
           )
         ),
         cifra("gastos", "Gastos", eurH59(actual.gastosPeriodo), anterior && lineaVariacion(variacionH59(actual.gastosPeriodo, anterior.gastosPeriodo, etiquetaAnterior, false), "gastos")),
         cifra("perdidas", "P\xE9rdidas sin venta", eurH59(actual.costeInventarioSinVenta), anterior && lineaVariacion(variacionH59(actual.costeInventarioSinVenta, anterior.costeInventarioSinVenta, etiquetaAnterior, false), "perdidas"))
       ),
-      (() => {
-        const filas = [...actual.desgloseGastosPorCategoria.map((x3) => ({ etiqueta: x3.categoria, importe: x3.importe }))];
-        if (actual.costePersonalPeriodo > 0) filas.push({ etiqueta: actual.personalEsEstimado ? "Personal (parte estimada)" : "Personal", importe: actual.costePersonalPeriodo });
-        if (actual.costeInventarioSinVenta > 0) filas.push({ etiqueta: "P\xE9rdidas sin venta", importe: actual.costeInventarioSinVenta });
-        filas.sort((a22, b2) => b2.importe - a22.importe);
-        const total = filas.reduce((a22, x3) => a22 + x3.importe, 0);
-        if (!filas.length) return null;
-        return h(
-          Card,
-          { className: "mb-4" },
-          h("div", { className: "text-[14px] font-semibold mb-3" }, "D\xF3nde se va el dinero"),
-          h("div", { className: "space-y-2" }, filas.map((x3) => {
-            const pct = total > 0 ? x3.importe / total * 100 : 0;
-            return h(
-              "div",
-              { key: x3.etiqueta },
-              h("div", { className: "flex items-center justify-between text-[13px] mb-1" }, h("span", null, x3.etiqueta), h("span", { className: "mono" }, eurH59(x3.importe), h("span", { style: { color: C2.inkSoft } }, ` \xB7 ${Math.round(pct)} %`))),
-              h("div", { className: "w-full rounded-full overflow-hidden", style: { height: 6, background: C2.line }, "aria-hidden": true }, h("div", { className: "h-full rounded-full", style: { width: `${Math.min(100, pct)}%`, background: C2.accent } }))
-            );
-          })),
-          actual.costeInventarioSinVenta > 0 && h(
-            "details",
-            { className: "mt-3" },
-            h("summary", { className: "text-[13px] font-medium cursor-pointer", style: { color: C2.accent } }, "Ver p\xE9rdidas por tipo"),
-            h(
-              "div",
-              { className: "text-[13px] mt-2 space-y-1" },
-              [["Mermas", actual.valorMermas], ["Roturas", actual.valorRoturas], ["Autoconsumo", actual.valorAutoconsumo], ["Aceite de freidoras", actual.valorAceite]].filter(([, v22]) => v22 > 0).map(([t2, v22]) => h("div", { key: t2, className: "flex justify-between" }, h("span", null, t2), h("span", { className: "mono" }, eurH59(v22)))),
-              actual.mermasPorProducto.length > 0 && h("div", { className: "pt-2 mt-2", style: { borderTop: `1px solid ${C2.line}` } }, h("div", { className: "font-medium mb-1" }, "D\xF3nde m\xE1s se pierde por mermas"), actual.mermasPorProducto.map((x3, i33) => h("div", { key: i33, className: "flex justify-between" }, h("span", null, x3.producto.nombre), h("span", { className: "mono" }, eurH59(x3.valor)))))
-            )
-          ),
-          actual.gastosPuntualesDelPeriodo.length > 0 && h(
-            "details",
-            { className: "mt-3" },
-            h("summary", { className: "text-[13px] font-medium cursor-pointer", style: { color: C2.accent } }, `Ver facturas pagadas y ajustes (${actual.gastosPuntualesDelPeriodo.length})`),
-            h("div", { className: "text-[13px] mt-2 space-y-1" }, actual.gastosPuntualesDelPeriodo.map((g2) => h("div", { key: g2.id, className: "flex justify-between gap-3" }, h("span", null, g2.concepto, h("span", { style: { color: C2.inkSoft } }, ` \xB7 ${fechaLargaH59(g2.fecha, g2.fecha)}`)), h("span", { className: "mono" }, eurH59(g2.importe)))))
-          )
-        );
-      })(),
-      actual.gastosTotalMensual > 0 && h(
-        Card,
-        { className: "mb-4", style: { background: C2.chrome, color: "#fff", border: "none" } },
-        h("div", { className: "text-[13px] font-semibold" }, "Punto de equilibrio"),
-        actual.margenParaPE > 0 ? (() => {
-          const cubierto = actual.pePeriodo > 0 ? Math.min(100, Math.max(0, actual.ingresos / actual.pePeriodo * 100)) : 0;
-          const falta = Math.max(0, actual.pePeriodo - actual.ingresos);
+      h(
+        "div",
+        { className: "grid grid-cols-1 lg:grid-cols-2 gap-3 items-start mb-4" },
+        (() => {
+          const filas = [...actual.desgloseGastosPorCategoria.map((x3) => ({ etiqueta: x3.categoria, importe: x3.importe }))];
+          if (actual.costePersonalPeriodo > 0) filas.push({ etiqueta: actual.personalEsEstimado ? "Personal (parte estimada)" : "Personal", importe: actual.costePersonalPeriodo });
+          if (actual.costeInventarioSinVenta > 0) filas.push({ etiqueta: "P\xE9rdidas sin venta", importe: actual.costeInventarioSinVenta });
+          filas.sort((a22, b2) => b2.importe - a22.importe);
+          const total = filas.reduce((a22, x3) => a22 + x3.importe, 0);
+          if (!filas.length) return null;
           return h(
-            import_react4.default.Fragment,
-            null,
-            h("div", { className: "text-[15px] mt-1", "data-equilibrio": true }, falta > 5e-3 ? `Te faltan ${eurH59(falta)} de ventas para cubrir los gastos de este periodo` : "Ya cubres los gastos de este periodo"),
-            h("div", { className: "w-full rounded-full overflow-hidden mt-2", style: { height: 8, background: "rgba(255,255,255,.18)" }, role: "progressbar", "aria-label": "Gastos cubiertos", "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": Math.round(cubierto) }, h("div", { className: "h-full rounded-full", style: { width: `${cubierto}%`, background: "#9CB6A9" } })),
-            h("div", { className: "text-[13px] mt-2", style: { color: "#C9D8D0" } }, `Con un margen ${actual.esTeorico ? "medio del cat\xE1logo" : "real de este periodo"} del ${fmt(actual.margenParaPE)} %, hay que vender ${eurH59(actual.pePeriodo)} en este periodo (${eurH59(actual.peMensual)} al mes) para no ganar ni perder.`),
-            actual.esTeorico && h("div", { className: "text-[12px] mt-1", style: { color: "#C9D8D0" } }, "Todav\xEDa no hay ventas en este periodo, as\xED que se usa el margen medio de los productos que ya tienen precio en el cat\xE1logo.")
+            Card,
+            { style: { minWidth: 0 } },
+            h("div", { className: "text-[14px] font-semibold mb-3" }, "D\xF3nde se va el dinero"),
+            h("div", { className: "space-y-2" }, filas.map((x3) => {
+              const pct = total > 0 ? x3.importe / total * 100 : 0;
+              return h(
+                "div",
+                { key: x3.etiqueta },
+                h("div", { className: "flex flex-wrap items-baseline justify-between gap-x-3 text-[13px] mb-1" }, h("span", { style: { minWidth: 0 } }, x3.etiqueta), h("span", { style: ESTILO_NUMERO }, eurH59(x3.importe), h("span", { style: { color: C2.inkSoft } }, ` \xB7 ${Math.round(pct)} %`))),
+                h("div", { className: "w-full rounded-full overflow-hidden", style: { height: 6, background: C2.line }, "aria-hidden": true }, h("div", { className: "h-full rounded-full", style: { width: `${Math.min(100, pct)}%`, background: C2.accent } }))
+              );
+            })),
+            actual.costeInventarioSinVenta > 0 && h(
+              "details",
+              { className: "mt-3" },
+              h("summary", { className: "text-[13px] font-medium cursor-pointer", style: { color: C2.accent } }, "Ver p\xE9rdidas por tipo"),
+              h(
+                "div",
+                { className: "text-[13px] mt-2 space-y-1" },
+                [["Mermas", actual.valorMermas], ["Roturas", actual.valorRoturas], ["Autoconsumo", actual.valorAutoconsumo], ["Aceite de freidoras", actual.valorAceite]].filter(([, v22]) => v22 > 0).map(([t2, v22]) => h("div", { key: t2, className: "flex justify-between gap-3" }, h("span", null, t2), h("span", { style: ESTILO_NUMERO }, eurH59(v22)))),
+                actual.mermasPorProducto.length > 0 && h("div", { className: "pt-2 mt-2", style: { borderTop: `1px solid ${C2.line}` } }, h("div", { className: "font-medium mb-1" }, "D\xF3nde m\xE1s se pierde por mermas"), actual.mermasPorProducto.map((x3, i33) => h("div", { key: i33, className: "flex justify-between gap-3" }, h("span", null, x3.producto.nombre), h("span", { style: ESTILO_NUMERO }, eurH59(x3.valor)))))
+              )
+            ),
+            actual.gastosPuntualesDelPeriodo.length > 0 && h(
+              "details",
+              { className: "mt-3" },
+              h("summary", { className: "text-[13px] font-medium cursor-pointer", style: { color: C2.accent } }, `Ver facturas pagadas y ajustes (${actual.gastosPuntualesDelPeriodo.length})`),
+              h("div", { className: "text-[13px] mt-2 space-y-1" }, actual.gastosPuntualesDelPeriodo.map((g2) => h("div", { key: g2.id, className: "flex justify-between gap-3" }, h("span", null, g2.concepto, h("span", { style: { color: C2.inkSoft } }, ` \xB7 ${fechaLargaH59(g2.fecha, g2.fecha)}`)), h("span", { style: ESTILO_NUMERO }, eurH59(g2.importe)))))
+            )
           );
-        })() : h("div", { className: "text-[13px] mt-1" }, "Ponle precio de venta a tus productos (o registra alguna venta) para poder calcular esto.")
+        })(),
+        actual.gastosTotalMensual > 0 && h(
+          Card,
+          { style: { minWidth: 0 } },
+          h("div", { className: "text-[14px] font-semibold" }, "Punto de equilibrio"),
+          actual.margenParaPE > 0 ? (() => {
+            const cubierto = actual.pePeriodo > 0 ? Math.min(100, Math.max(0, actual.ingresos / actual.pePeriodo * 100)) : 0;
+            const falta = Math.max(0, actual.pePeriodo - actual.ingresos);
+            return h(
+              import_react4.default.Fragment,
+              null,
+              h("div", { className: "text-[15px] mt-1", "data-equilibrio": true, style: { color: falta > 5e-3 ? C2.ink : C2.accent } }, falta > 5e-3 ? `Te faltan ${eurH59(falta)} de ventas para cubrir los gastos de este periodo` : "Ya cubres los gastos de este periodo"),
+              h("div", { className: "w-full rounded-full overflow-hidden mt-2", style: { height: 8, background: C2.line }, role: "progressbar", "aria-label": "Gastos cubiertos con las ventas", "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": Math.round(cubierto), "aria-valuetext": `${Math.round(cubierto)} % cubierto` }, h("div", { className: "h-full rounded-full", "data-barra-equilibrio": true, style: { width: `${cubierto}%`, background: C2.accent } })),
+              h("div", { className: "text-[12px] mt-1", style: { color: C2.inkSoft } }, `${Math.round(cubierto)} % cubierto`),
+              h("div", { className: "text-[13px] mt-2", style: { color: C2.inkSoft } }, `Con un margen ${actual.esTeorico ? "medio del cat\xE1logo" : "real de este periodo"} del ${fmt(actual.margenParaPE)} %, hay que vender ${eurH59(actual.pePeriodo)} en este periodo (${eurH59(actual.peMensual)} al mes) para no ganar ni perder.`),
+              actual.esTeorico && h("div", { className: "text-[12px] mt-1", style: { color: C2.inkSoft } }, "Todav\xEDa no hay ventas en este periodo, as\xED que se usa el margen medio de los productos que ya tienen precio en el cat\xE1logo.")
+            );
+          })() : h("div", { className: "text-[13px] mt-1", style: { color: C2.inkSoft } }, "Ponle precio de venta a tus productos (o registra alguna venta) para poder calcular esto.")
+        )
       ),
       !gestionar && avisoDeshacer,
       h(
-        "div",
-        { className: "flex items-center justify-between gap-3 mb-2 no-imprimir" },
-        h("div", { className: "text-[13px]", style: { color: C2.inkSoft } }, gastosFijosLista.length ? `Gastos fijos: ${eurH59(totalFijosMes)} al mes (${gastosFijosLista.length})` : "Sin gastos fijos (alquiler, luz, seguros…)"),
-        h(Btn, { small: true, variant: "ghost", onClick: () => setGestionar(true) }, gastosFijosLista.length ? "Gestionar gastos" : h(import_react4.default.Fragment, null, h(Plus, { size: 13 }), " A\xF1adir gasto"))
+        Card,
+        { className: "no-imprimir", style: { minWidth: 0 } },
+        h(
+          "div",
+          { className: "flex flex-wrap items-center justify-between gap-3", "data-gastos-fijos": true },
+          h("div", { className: "text-[13px]", style: { color: C2.inkSoft, minWidth: 0, flex: "1 1 180px" } }, gastosFijosLista.length ? `Gastos fijos: ${eurH59(totalFijosMes)} al mes (${gastosFijosLista.length})` : "Sin gastos fijos (alquiler, luz, seguros…)"),
+          h(Btn, { small: true, variant: "ghost", claseExtra: "whitespace-nowrap", onClick: () => setGestionar(true) }, gastosFijosLista.length ? "Gestionar gastos" : h(import_react4.default.Fragment, null, h(Plus, { size: 13 }), " A\xF1adir gasto"))
+        )
       )
     ),
     gestionar && h(
@@ -22173,7 +22208,7 @@ function Resultados({ movimientos, productos, productoPorId, gastosGenerales, ad
         h(
           "div",
           { className: "flex items-center gap-1" },
-          h("span", { className: "mono text-[13px]" }, `${eurH59(g2.importe)} al mes`),
+          h("span", { className: "text-[13px]", style: ESTILO_NUMERO }, `${eurH59(g2.importe)} al mes`),
           h("button", { type: "button", onClick: () => eliminarGasto(g2), "aria-label": `Eliminar ${g2.concepto}`, className: "flex items-center justify-center shrink-0", style: { width: 44, height: 44 } }, h(Trash2, { size: 14, color: C2.inkSoft }))
         )
       ))),
