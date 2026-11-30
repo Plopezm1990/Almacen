@@ -648,3 +648,16 @@ Reglas que esta sesión (Claude, cierre de #226/#225) adopta, tal como se pidier
 - Resultado: **verificado en producción**
 - Siguiente acción: Tarea 3 (prueba de arranque en ejecución, H-57)
 - Responsable de la siguiente acción: Claude
+
+## 2026-11-30 — Plan «puerta única de arranque»: Tarea 3 (prueba de ejecución H-57)
+
+- Hecho: `tests/rediseno/h57-arranque-produccion-runtime.mjs` en la rama `test/arranque-runtime-h57-20261130` (commit `d5126025`, subida). Arranca en jsdom, con el host de producción y la barrera activa, los scripts reales del arranque en el orden de `index.html`; el cliente de Supabase simulado manda cada llamada por `window.fetch` (atraviesa la barrera). Sin cambios en código de producción
+- Comprueba: E1 el Propietario entra sin aviso del segundo factor, ninguna lectura permitida rechazada, `mfa_politica_leer` llega antes de validar, como mucho la recarga única prevista y 0 recargas en la página recargada; E2 escritura antes de validar rechazada y después no; E3 validación caída: app bloqueada con «Reintentar comprobación», sin bucle, escrituras cerradas; E4 los dos RPC «a_verificar»
+- Detecta: con la barrera anterior a H-54 falla en 6 comprobaciones y reproduce la pantalla del incidente («Verificación adicional requerida — Comprobando el segundo factor…»)
+- Aprendido: la recarga única tras validar es intencionada (la barrera recarga una vez si el primer render leyó la copia local antes de validar, y deja un permiso de un solo arranque en sessionStorage)
+- Hallazgos para la Tarea 4: (1) `p2_server_authority_capabilities` se rechaza si se pide antes de validar y cae al almacén antiguo, pero tras validar se lee del servidor (riesgo bajo); (2) `obtener_contexto_instalacion_ui`, respaldo de `ui-context-bridge.js` cuando la validación tarda más de 10 s, se rechaza siempre: el respaldo nunca llega al servidor aunque el comentario del código dice que está permitido. Falla cerrado, no inventa datos
+- Validación: 5 ejecuciones seguidas en verde (~6 s); batería sin BD 359/359, `NODE_ACTIVE_FAIL=0`, `INFRA_FAIL=0`, árbol limpio; manifiesto 427/410/node 359
+- Incidencia: `gh pr create` sigue rechazado por el token; descripción para pegar en `output/LA-Suite-Traspaso-QA/DESCRIPCION_PR_H57_PARA_PEGAR.md`
+- Resultado: rama subida; no cambia producción
+- Siguiente acción: crear y fusionar el PR; después decidir la Tarea 4 (registrar `obtener_contexto_instalacion_ui` como lectura permitida)
+- Responsable de la siguiente acción: el usuario (PR); Claude (Tarea 4)
