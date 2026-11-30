@@ -123192,10 +123192,48 @@ function variacionH59(actual, anterior, etiqueta, masEsMejor = true) {
   if (pct === 0) return { texto: `igual que ${etiqueta}`, tono: "neutro" };
   return { texto: `${sube ? "+" : "−"}${Math.abs(pct)} % vs. ${etiqueta}`, tono };
 }
-// Los colores claros de papel (ESTILO_IMPRESION_CLARO) solo al imprimir o guardar en PDF; en pantalla manda el tema del usuario.
-function cssImpresionResultadosH59() {
+// Impresión de los informes (Resultados, Reportes). La regla global de impresión de la app está pensada para tickets: oculta todo con
+// visibility:hidden (lo oculto sigue ocupando sitio: hueco en blanco arriba) y pone overflow:hidden en html/body/#root (todo lo que no
+// cabe en la primera hoja se pierde). Visto en los PDF del usuario el 30/11/2026. Mientras un informe está en pantalla, al imprimir:
+// los contenedores que lo rodean crecen y dejan de recortar, todo lo que no es el informe sale del flujo (display:none), las tarjetas
+// van planas con borde, las tablas no se convierten en fichas (la-tablas-fichas.js lo hace por debajo de 760 px, también en el papel
+// del móvil) y los colores son los claros de papel (ESTILO_IMPRESION_CLARO). Sin :has (navegadores antiguos) queda lo de antes.
+function cssImpresionInformeH59(raiz) {
   const vars = Object.entries(ESTILO_IMPRESION_CLARO).filter(([k2]) => k2.indexOf("--") === 0).map(([k2, v22]) => `${k2}:${v22};`).join("");
-  return `@media print{.la-resultados-h59 .zona-impresion{${vars}background:#FFFFFF;color:#17241C}}`;
+  const r2 = "." + raiz;
+  return "@media print{" +
+    `html:has(${r2}),body:has(${r2}),#root:has(${r2}),body *:has(${r2}){height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;position:static!important;transform:none!important;margin-top:0!important;padding-top:0!important}` +
+    `body *:has(${r2})>:not(:has(${r2})):not(${r2}){display:none!important}` +
+    `${r2}>:not(.zona-impresion){display:none!important}` +
+    `${r2}{max-width:none!important;margin:0!important;padding:0!important}` +
+    `${r2} .zona-impresion{${vars}background:#FFFFFF;color:#17241C}` +
+    `${r2} .la-ui-card,html[data-la-diseno] #root ${r2} .zona-impresion .la-ui-card{box-shadow:none!important;border:1px solid #E2DBC7!important;background:#FFFFFF!important;break-inside:auto;page-break-inside:auto}` +
+    `${r2} .la-ui-card:has(> [data-cifra]),${r2} .la-ui-card:has([role="progressbar"]),${r2} .space-y-1 > *,${r2} .space-y-2 > *,${r2} li{break-inside:avoid;page-break-inside:avoid}` +
+    `${r2} summary{list-style:none;font-weight:600;color:#17241C!important}${r2} summary::-webkit-details-marker{display:none}` +
+    `${r2} table,${r2} table.la-tabla-fichas{display:table!important;width:100%!important;border-collapse:collapse}${r2} thead{display:table-header-group!important}${r2} tbody{display:table-row-group!important}` +
+    `${r2} tr{display:table-row!important;margin:0!important;padding:0!important;border:0!important;border-bottom:1px solid #E2DBC7!important;border-radius:0!important;background:none!important;box-shadow:none!important;break-inside:avoid}` +
+    `${r2} td,${r2} th{display:table-cell!important;padding:5px 8px!important;border:0!important}${r2} td::before{content:none!important}` +
+    "}";
+}
+function cssImpresionResultadosH59() {
+  return cssImpresionInformeH59("la-resultados-h59");
+}
+// Lo plegado («Cómo se calcula», «Ver pérdidas por tipo»…) sale desplegado en el papel y se vuelve a plegar al terminar.
+function abrirDesplegablesH59(raiz) {
+  if (!raiz || typeof raiz.querySelectorAll !== "function") return () => {};
+  const cerrados = [...raiz.querySelectorAll("details")].filter((d2) => !d2.open);
+  cerrados.forEach((d2) => { d2.open = true; });
+  return () => cerrados.forEach((d2) => { d2.open = false; });
+}
+function useImpresionInformeH59(ref) {
+  (0, import_react4.useEffect)(() => {
+    let restaurar = null;
+    const antes = () => { if (!restaurar) restaurar = abrirDesplegablesH59(ref.current); };
+    const despues = () => { if (restaurar) { restaurar(); restaurar = null; } };
+    window.addEventListener("beforeprint", antes);
+    window.addEventListener("afterprint", despues);
+    return () => { window.removeEventListener("beforeprint", antes); window.removeEventListener("afterprint", despues); };
+  }, []);
 }
 // Tamaño de las cifras: se ajusta al ancho de SU tarjeta (unidades cqi) y a la longitud del texto (--h59-largo, en caracteres; una cifra
 // ocupa unos 0,6 em por carácter) para no partirse nunca, de 320 px a un monitor; las cuatro tarjetas comparten tamaño. No se usan
@@ -123355,6 +123393,8 @@ function Resultados({ movimientos, productos, productoPorId, gastosGenerales, ad
   const [gastoForm, setGastoForm] = (0, import_react4.useState)({ concepto: "", importe: "", categoria: "" });
   const [gastoError, setGastoError] = (0, import_react4.useState)("");
   const [deshacer, setDeshacer] = (0, import_react4.useState)(null);
+  const raizRef = (0, import_react4.useRef)(null);
+  useImpresionInformeH59(raizRef);
   (0, import_react4.useEffect)(() => {
     if (!deshacer) return void 0;
     const t2 = window.setTimeout(() => setDeshacer(null), 8e3);
@@ -123427,7 +123467,7 @@ function Resultados({ movimientos, productos, productoPorId, gastosGenerales, ad
   const totalFijosMes = gastosFijosLista.reduce((a22, g2) => a22 + (Number(g2.importe) || 0), 0);
   return h(
     "div",
-    { "data-pantalla": "resultados-h59", className: "la-resultados-h59", style: { maxWidth: 1120, marginInline: "auto" } },
+    { "data-pantalla": "resultados-h59", className: "la-resultados-h59", ref: raizRef, style: { maxWidth: 1120, marginInline: "auto" } },
     h("style", null, cssPantallaResultadosH59()),
     h(SectionTitle, {
       action: h(Btn, { small: true, variant: "ghost", onClick: () => window.print(), claseExtra: "no-imprimir whitespace-nowrap", ariaLabel: "Imprimir o guardar en PDF" }, h(FileText, { size: 13 }), " PDF")
@@ -123458,10 +123498,10 @@ function Resultados({ movimientos, productos, productoPorId, gastosGenerales, ad
       h(
         "div",
         { className: "hidden print:flex items-end justify-between mb-4 pb-3", style: { borderBottom: "2px solid #9C7A34" } },
-        h("div", null, h("div", { className: "text-[17px] font-semibold" }, "Resultados"), h("div", { className: "text-[12px]", style: { color: "#6B7A6E" } }, `${nombreAmbito ? nombreAmbito + " \xB7 " : ""}${fechaLargaH59(desde, hasta)} \xB7 generado el ${fechaLargaH59(todayISO(), todayISO())}`)),
+        h("div", null, h("div", { className: "text-[17px] font-semibold" }, "Resultados"), h("div", { className: "text-[12px]", style: { color: "#6B7A6E" } }, `${nombreAmbito ? nombreAmbito + " \xB7 " : ""}${fechaLargaH59(desde, hasta)}${preset === "mes" || preset === "semana" || preset === "anio" ? " (hasta hoy)" : ""} \xB7 generado el ${fechaLargaH59(todayISO(), todayISO())} a las ${calculadoA}`)),
         h("img", { src: empresa && empresa.logo || LOGO_PROYECTO, alt: "", style: { height: 56, width: "auto" } })
       ),
-      h("div", { className: "text-[14px] font-medium mb-3", "data-periodo": true }, fechaLargaH59(desde, hasta), preset === "mes" || preset === "semana" || preset === "anio" ? " (hasta hoy)" : ""),
+      h("div", { className: "text-[14px] font-medium mb-3 no-imprimir", "data-periodo": true },fechaLargaH59(desde, hasta), preset === "mes" || preset === "semana" || preset === "anio" ? " (hasta hoy)" : ""),
       huboLegacy && h(Card, { className: "mb-4 no-imprimir", style: { background: C2.amberSoft, border: "none" } }, h("div", { className: "text-[13px]" }, "Algunas salidas registradas antes de esta actualizaci\xF3n no tienen motivo ni precio de venta, as\xED que no entran en este c\xE1lculo. A partir de ahora, cada salida que registres desde Productos s\xED alimentar\xE1 estos resultados.")),
       actual.ventas === 0 && Math.abs(actual.ingresos) < 5e-3 && h(
         Card,
@@ -123478,7 +123518,7 @@ function Resultados({ movimientos, productos, productoPorId, gastosGenerales, ad
         anterior && lineaVariacion(variacionH59(actual.resultadoNeto, anterior.resultadoNeto, etiquetaAnterior, true), "resultado"),
         h(
           "details",
-          { className: "mt-3 no-imprimir" },
+          { className: "mt-3" },
           h("summary", { className: "text-[13px] font-medium cursor-pointer", style: { color: C2.accent } }, "C\xF3mo se calcula"),
           h(
             "div",
