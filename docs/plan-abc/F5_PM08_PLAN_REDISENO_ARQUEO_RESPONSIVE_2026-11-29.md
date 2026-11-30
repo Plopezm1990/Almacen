@@ -896,3 +896,12 @@ registro autoritativo del servidor.
 La corrección quedó registrada en `18ff82f8` y su fuente recuperada se
 sincronizó con paridad exacta. No requiere migraciones ni cambios en
 producción.
+
+### Validación visual post-deploy — 2026-11-30
+
+Tras recargar el deploy Preview correspondiente a `08967b8a`, se abrió Caja y
+se pulsó `Abrir resguardo recuperado`. El diálogo interno mostró `CERRADA_FINAL`,
+esperado `€100,00`, contado `€100,00`, diferencia `€0,00` y `100€ × 1`.
+También se pulsó `Imprimir / Guardar PDF`: el navegador inició su flujo nativo
+de impresión sin crear una ventana emergente ni mostrar el error anterior. La
+prueba fue solo de lectura y no guardó cambios.

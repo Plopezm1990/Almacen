@@ -459,3 +459,12 @@ como texto y tablas estructuradas, conserva el desglose persistido y permite
 «Imprimir / Guardar PDF» desde la vista interna. No afecta al cierre, al
 historial ni al desglose persistido y no requiere cambios de base de datos.
 
+### Validación visual post-deploy — 2026-11-30
+
+El Preview correspondiente a `08967b8a` se recargó y se probó en Caja. El
+resguardo apareció dentro del diálogo interno con `CERRADA_FINAL`, esperado y
+contado de `€100,00`, diferencia `€0,00` y `100€ × 1`. Al pulsar
+`Imprimir / Guardar PDF`, el navegador inició el flujo nativo de impresión y
+no apareció el mensaje de ventana emergente bloqueada. No se guardó ningún
+cambio durante la prueba.
+
