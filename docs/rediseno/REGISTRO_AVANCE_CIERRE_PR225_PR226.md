@@ -726,3 +726,13 @@ El usuario pidió explicación de cada pendiente y delegó la recomendación («
 - Entorno afectado: QA (escritura de una fila). Producción: no
 - Siguiente acción: el usuario recarga el Deploy Preview, revisa Resultados y decide si fusionar #236
 - Responsable de la siguiente acción: el usuario
+
+## 2026-11-30 — PR #236 (H-59): 8 arreglos visuales tras verlo en el Deploy Preview
+
+- Origen: capturas del usuario en el Deploy Preview #236 (tema oscuro, datos de QA): bloque blanco forzado, cifras partidas en dos líneas, punto de equilibrio ilegible, porcentajes absurdos («−8937 %»), «sobre ventas» confuso, fila de gastos descolgada, botón de imprimir grande y sin disposición para pantallas grandes
+- Causa raíz de las cifras partidas: `la-apariencia.css` fija con `!important` las clases `text-[19..28px]` al tamaño de título del tema, que pisaba cualquier ajuste en línea
+- Hecho (commit en la rama del PR, subido): colores de papel solo en `@media print`; cifras con clases propias, números de ancho fijo y tamaño según el ancho de la tarjeta (`cqi`) y la longitud del texto, con respaldo fijo; punto de equilibrio con colores del tema y «N % cubierto»; diferencia en euros si la variación pasa del 200 % o cambia de signo; «X € de margen»; gastos fijos en tarjeta; botón «PDF» con nombre completo accesible; en pantallas grandes, cuatro cifras en fila, desglose y equilibrio lado a lado y ancho máximo de 1120 px
+- Validación: H-59 ampliada a 49 comprobaciones (P11, P12, V1-V9); medido en vista previa local sin desbordes ni scroll horizontal a 320, 360, 430, 768, 1024 y 1280 px en tema claro y oscuro; batería sin BD 360/360, `INFRA_FAIL=0`, árbol limpio. Capturas en `output/LA-Suite-Traspaso-QA/capturas-resultados/` (5 a 8)
+- Resultado: PR #236 actualizado; **no fusionado**
+- Siguiente acción: el usuario recarga el Deploy Preview #236 y decide si fusionar
+- Responsable de la siguiente acción: el usuario
