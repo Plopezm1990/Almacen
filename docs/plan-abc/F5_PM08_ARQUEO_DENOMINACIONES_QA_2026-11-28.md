@@ -393,3 +393,23 @@ posteriores al baseline del fixture.
 La evidencia combinada QA remoto + contrato PostgreSQL automatizado permite cerrar
 la validación técnica de Fase D. Producción no fue consultada ni modificada.
 
+## Evidencia de Fase E — pagos y conciliación visual — 2026-11-30
+
+La implementación del commit `c1404cd5` se desplegó en el preview QA y se revisó
+visualmente en la pantalla de Caja. El resumen muestra las cinco categorías
+operativas: `Efectivo`, `Tarjeta`, `Transferencia`, `Online` y `Vales / otros`.
+
+Cada categoría expone `Registrado`, `Comprobado`, `Diferencia` y `Estado`. Los
+medios no efectivos conservan `—` cuando no existe una comprobación autoritativa;
+la UI no convierte esa ausencia en cero ni en una conciliación bancaria.
+
+También se verificó que el alcance se presenta como `Sesión` solo cuando los
+registros están atribuidos sin ambigüedad. Cuando no hay sesión abierta, hay
+registros sin sesión o la carga no acredita exhaustividad, la pantalla muestra
+`Resumen informativo` y no utiliza esos importes para aprobar el cierre.
+
+Los contratos PM09, seguridad, robustez, PM08 y C03 UI pasan. En el smoke visual
+QA no se crearon ventas artificiales: el proyecto no tenía una sesión abierta ni
+ventas nuevas de tarjeta/online y por eso los importes se mostraron en `0,00 €`,
+con el alcance informativo correctamente explicado.
+

@@ -3,7 +3,7 @@
 **Proyecto:** L&A Suite  
 **Ámbito:** QA exclusivamente  
 **PR relacionado:** [#228](https://github.com/Plopezm1990/Almacen/pull/228)  
-**Estado:** Fases A, B y C terminadas completamente; Fase D validada funcionalmente en QA el 2026-11-30; el cierre global del objetivo sigue abierto
+**Estado:** Fases A, B y C terminadas completamente; Fases D y E validadas funcionalmente en QA el 2026-11-30; el cierre global del objetivo sigue abierto
 **Base:** `rediseno/f0-base-qa`  
 **Última actualización:** 2026-11-30
 
@@ -375,6 +375,23 @@ mostrará:
 
 No se presentará como conciliación definitiva por sesión.
 
+**Implementación y cierre de Fase E — 2026-11-30:**
+
+- El resumen visual distingue `Efectivo`, `Tarjeta`, `Transferencia`, `Online` y
+  `Vales / otros`.
+- Los pagos mixtos distribuyen cada parte una sola vez entre sus medios y no crean
+  una categoría monetaria adicional `Mixto`.
+- Pagos pendientes, rechazados o sin confirmación no se presentan como cobros
+  confirmados en la reconstrucción histórica.
+- El alcance se marca como `Sesión` únicamente cuando los registros están
+  atribuidos sin ambigüedad; en caso contrario se muestra `Informativo`.
+- Cada tarjeta expone `Registrado`, `Comprobado`, `Diferencia` y `Estado`; los
+  campos no respaldados muestran `—` o una explicación textual, nunca un cero
+  inventado.
+- El efectivo esperado sigue siendo el valor autoritativo del servidor y no se
+  mezcla con la conciliación visual de tarjeta, transferencia u online.
+- No se añadieron migraciones ni cambios de servidor para esta fase.
+
 ### Fase F — Diferencias, incidencias y C04 [V]
 
 La diferencia se calculará como:
@@ -607,7 +624,7 @@ correctamente por sesión en el servidor.
 | B — Responsabilidades | Terminada completamente | Estados y navegación definidos y probados |
 | C — Responsive | Terminada completamente | Resoluciones, geometría y accesibilidad comprobadas |
 | D — Denominaciones | Validada funcionalmente en QA (2026-11-30) | Conteo, edición, guardado, recuperación, validación PostgreSQL y despliegue QA correctos |
-| E — Pagos | Pendiente | Resumen honesto y pagos mixtos sin duplicidad |
+| E — Pagos | Terminada completamente en QA (2026-11-30) | Resumen honesto, cinco medios, alcance explícito y pagos mixtos sin duplicidad |
 | F — Diferencias/C04 | Pendiente | Flujo integrado sin confundir guardar y cerrar |
 | G — QA | Pendiente | Tests y smoke autenticado correctos |
 | H — Documentación | En preparación | Evidencia, PR y coordinación actualizados |
@@ -616,6 +633,56 @@ correctamente por sesión en el servidor.
 La comunicación de avance seguirá esta regla: cuando una fase cumpla completamente
 sus criterios y pruebas, se informará explícitamente: **“Fase X terminada
 completamente”**. Hasta entonces permanecerá abierta.
+
+## 15. Evidencia de Fase E — pagos y conciliación visual (2026-11-30)
+
+**Commit:** `c1404cd5`  
+**Preview:** `https://deploy-preview-228--chic-entremet-9107cf.netlify.app/`  
+**Deploy Netlify:** `6b0d875888ec083dd616630e` · `ready`  
+**Entorno:** QA; producción no fue consultada ni modificada.
+
+### Cambios comprobados
+
+- Clasificación separada de efectivo, tarjeta, transferencia, online y
+  vales/otros.
+- Desglose mixto extendido a transferencia, online y otros medios.
+- Pagos históricos pendientes no se convierten en cobros confirmados.
+- Ventas y cobros fuera de sesión o sin sesión dejan el alcance como
+  `informativo`; no se afirma conciliación completa.
+- La pantalla muestra por medio: importe registrado, comprobación, diferencia y
+  estado de alcance.
+- El fallback de efectivo mantiene la fuente autoritativa del servidor y no
+  fabrica un esperado cuando la sesión no está abierta.
+
+### Pruebas ejecutadas
+
+- `node --check fuente.js`: OK.
+- `python -I source-recovery/recuperar_candidato.py --check`: `SOURCE_RECOVERY_CHECK=PASS`.
+- `tests/pm09/p10-caja-contract.mjs`: `PM09_P10_CAJA_CONTRACT_OK=1`, incluyendo
+  online, mixtos con cinco medios, pendientes y alcance de sesión.
+- `tests/pm09/p15-special-economic-contract.mjs`: OK.
+- `tests/pm09/p16-isolation-context-contract.mjs`: OK.
+- `tests/pm09/p17-robustness-contract.mjs`: OK.
+- `tests/f5/pm09/pm09-security-hardening-contract.mjs`: OK.
+- `tests/f5/pm09/pm09-security-hardening-negative-contract.mjs`: OK.
+- `tests/cfg/pm08-caja-ui-runtime.mjs`: 14/14.
+- `tests/cfg/c03-arqueo-ui-runtime.mjs`: 24/24.
+- Validador de manifiesto CI: 424 entradas, 407 contratos activos.
+- `git diff --check`: OK.
+
+### Smoke visual QA
+
+Tras recargar el deploy nuevo se verificó en `Caja` la presencia de las cinco
+categorías y de los textos `Registrado`, `Comprobado`, `Diferencia` y `Estado`.
+El proyecto QA no tenía en ese momento una sesión abierta ni ventas nuevas para
+forzar importes de tarjeta/online; por ello los importes visibles fueron `0,00 €`
+ y la propia UI mostró correctamente `Resumen informativo`, sin fabricar cifras ni
+ alterar datos operativos.
+
+La Fase E queda terminada completamente en su alcance visual y de clasificación.
+La conciliación autoritativa externa de tarjetas/online, comisiones, liquidaciones
+ y persistencia ampliada por sesión sigue perteneciendo a la ampliación de servidor
+ posterior y no se presenta como resuelta por esta fase.
 
 ## 13. Evidencia local de Fase D — 2026-11-30
 
