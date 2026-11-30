@@ -109328,8 +109328,14 @@ function crearLogicaGastos({ setGastosGenerales, localActivoId, empresaId }) {
   return { addGasto, deleteGasto };
 }
 function crearLogicaCaja({ arqueos, setArqueos, movimientosCaja, setMovimientosCaja, localActivoId, empresaId }) {
-  function leerBorradorArqueo(fecha) {
-    return leerPendientePM08(clavePendientePM08("arqueo", empresaId, localActivoId, fecha))?.payload || null;
+  function claveArqueoPM08(fecha, sessionId = null) {
+    return clavePendientePM08("arqueo", empresaId, localActivoId, sessionId ? `${fecha}:${sessionId}` : fecha);
+  }
+  function leerBorradorArqueo(fecha, sessionId = null) {
+    const payload = leerPendientePM08(claveArqueoPM08(fecha, sessionId))?.payload || null;
+    if (!payload) return null;
+    if (sessionId && String(payload.contextoCaja?.sessionId || "") !== String(sessionId)) return null;
+    return payload;
   }
   async function contextoArqueoCajaC03(supabase) {
     const { data: authData, error: authError } = await supabase.auth.getSession();
@@ -109395,7 +109401,7 @@ function crearLogicaCaja({ arqueos, setArqueos, movimientosCaja, setMovimientosC
       notas: String(data?.notas || "").trim(),
       snapshot: data?.snapshot || {}
     };
-    const clave = clavePendientePM08("arqueo", empresaId, localActivoId, fecha);
+    const clave = claveArqueoPM08(fecha, contextoEsperado?.sessionId || null);
     const preparado = prepararPendientePM08(clave, "pm08-arqueo", payload);
     if (!preparado.ok) return preparado;
     if (operacionesPM08EnCurso[clave]) return operacionesPM08EnCurso[clave];
@@ -127038,7 +127044,7 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
     setFamiliaDenominacion("billetes");
     historialDenominacionesRef.current = [];
     reemplazarDenominaciones({}, false);
-    const pendiente = typeof leerBorradorArqueo === "function" ? leerBorradorArqueo(fecha) : null;
+    const pendiente = typeof leerBorradorArqueo === "function" ? leerBorradorArqueo(fecha, sessionIdServidor) : null;
     if (!pendiente) {
       setBorradorRecuperado(false);
       setContado("");
@@ -127051,7 +127057,7 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
     setModoConteo(pendiente.modoConteo === "denominaciones" || Object.keys(pendiente.denominaciones || {}).length > 0 ? "denominaciones" : "manual");
     setNotas(pendiente.notas || "");
     setBorradorRecuperado(true);
-  }, [fecha]);
+  }, [fecha, sessionIdServidor]);
   (0, import_react4.useEffect)(() => {
     if (typeof leerBorradorMovimientoCaja === "function" && leerBorradorMovimientoCaja()) setMostrarMovimientosCaja(true);
   }, [fecha]);
