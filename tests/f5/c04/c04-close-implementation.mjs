@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 const doc = fs.readFileSync('docs/plan-abc/F5_C04_CONTRATO_CIERRE_SESION_2026-10-01.md', 'utf8');
 const sql = fs.readFileSync('supabase/migrations/20261001140000_abc_f5_c04_close_reopen.sql', 'utf8');
+const faseDSql = fs.readFileSync('supabase/migrations/20261129140000_abc_f5_c04_denominaciones_arqueo.sql', 'utf8');
 
 for (const fn of [
   'abc_iniciar_cierre_sesion_caja',
@@ -31,5 +32,15 @@ assert.doesNotMatch(sql, /grant execute on function public\.[^;]+ to service_rol
 assert.match(doc, /IMPLEMENTADO_Y_VERIFICADO_EN_QA/);
 assert.match(doc, /Desplegar en QA la interfaz consolidada/i);
 assert.match(doc, /Reabrir una\s+sesión `CERRADA_FINAL` queda fuera/i);
+
+for (const term of [
+  'abc_confirmar_cierre_provisional_v2',
+  'abc_obtener_conteo_cierre',
+  "'version',1",
+  "'modo',v_modo",
+  "'unidades',v_units",
+  'denominaciones_no_coinciden_contado',
+  'operating_day',
+]) assert.match(faseDSql, new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'), `Fase D falta ${term}`);
 
 console.log('ABC_F5_C04_CLOSE_IMPLEMENTATION=PASS');

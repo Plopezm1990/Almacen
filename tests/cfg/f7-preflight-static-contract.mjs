@@ -371,6 +371,7 @@ const JUSTIFICACION = {
     'tests/f5/c04/c04-security-contract.mjs',
     'tests/f5/c04/c04-postgres-contract.mjs',
   ],
+<<<<<<< HEAD
   '20261129150000_abc_f5_c04_liberar_terminales_auxiliares.sql': [
     'tests/f5/c04/c04-close-implementation.mjs',
     'tests/f5/c04/c04-close-contract.mjs',
@@ -384,6 +385,8 @@ const JUSTIFICACION = {
     'tests/f5/c04/c04-postgres-contract.mjs',
     'tests/f5/c04/c04-security-contract.mjs',
   ],
+=======
+>>>>>>> 621f22a0 (feat(f5): persist arqueo denominations through cash close)
 };
 
 const manifiesto = JSON.parse(
