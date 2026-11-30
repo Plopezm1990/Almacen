@@ -1,0 +1,28 @@
+{
+  "_leyenda": {
+    "permitida_en_barrera": "El RPC es de lectura y la barrera post-reset lo deja pasar antes de validar la instalación.",
+    "tras_validar": "El código solo lo llama con la instalación validada o con contexto de empresa/local ya resuelto (lectura de código; pendiente de comprobar en ejecución, tarea 3 del plan).",
+    "canal_bootstrap": "Sale por el canal estrecho de owner-bootstrap-prelock.js (__laOwnerBootstrapRpc), no por el cliente de Supabase.",
+    "a_verificar": "Riesgo: podría llamarse ANTES de validar y la barrera lo bloquea hoy. No se corrige en esta tarea; la tarea 3 lo comprueba en ejecución y la tarea 4 lo corrige si es real."
+  },
+  "obtener_generacion_instalacion": { "clase": "permitida_en_barrera", "script": "edge-auth-patch.js" },
+  "obtener_contexto_operativo": { "clase": "permitida_en_barrera", "script": "edge-auth-patch.js" },
+  "mfa_politica_leer": { "clase": "permitida_en_barrera", "script": "edge-auth-patch.js" },
+  "pm13_resolver_cargo_permiso": { "clase": "tras_validar", "script": "edge-auth-patch.js" },
+  "pm11_listar_empleados_modo": { "clase": "tras_validar", "script": "edge-auth-patch.js" },
+  "abc_productos_guardar_lista": { "clase": "tras_validar", "script": "index-storage-bootstrap.js" },
+  "registrar_auditoria": { "clase": "tras_validar", "script": "index-storage-bootstrap.js" },
+  "guardar_contexto_instalacion_ui": { "clase": "tras_validar", "script": "ui-context-bridge.js" },
+  "p2_server_authority_capabilities": { "clase": "a_verificar", "script": "server-authority-storage-bridge.js" },
+  "obtener_contexto_instalacion_ui": { "clase": "a_verificar", "script": "ui-context-bridge.js" },
+  "plataforma_estado": { "clase": "canal_bootstrap", "script": "plataforma-panel.js" },
+  "plataforma_mi_estado_password": { "clase": "canal_bootstrap", "script": "plataforma-panel.js" },
+  "plataforma_crear_empresa": { "clase": "canal_bootstrap", "script": "plataforma-panel.js" },
+  "plataforma_desactivar_empresa": { "clase": "canal_bootstrap", "script": "plataforma-panel.js" },
+  "plataforma_reactivar_empresa": { "clase": "canal_bootstrap", "script": "plataforma-panel.js" },
+  "plataforma_exportar_empresa": { "clase": "canal_bootstrap", "script": "plataforma-panel.js" },
+  "plataforma_resumen_eliminacion": { "clase": "canal_bootstrap", "script": "plataforma-panel.js" },
+  "plataforma_preparar_eliminacion": { "clase": "canal_bootstrap", "script": "plataforma-panel.js" },
+  "plataforma_eliminar_empresa": { "clase": "canal_bootstrap", "script": "plataforma-panel.js" },
+  "plataforma_listar_empresas": { "clase": "canal_bootstrap", "script": "plataforma-panel.js" }
+}
