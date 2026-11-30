@@ -19558,10 +19558,16 @@ function nivelMargenH60(pct) {
   return { texto: "margen bueno", tono: "bien" };
 }
 function cssPantallaReportesH60() {
-  const vars = Object.entries(ESTILO_IMPRESION_CLARO).filter(([k2]) => k2.indexOf("--") === 0).map(([k2, v22]) => `${k2}:${v22};`).join("");
   return ".la-reportes-h60 .la-cifra-h60{font-size:18px;line-height:1.2}" +
     "@supports (font-size:1cqi){.la-reportes-h60 .la-cifra-h60{font-size:clamp(14px,calc(165cqi / var(--h60-largo,15)),26px)}}" +
-    `@media print{.la-reportes-h60 .zona-impresion{${vars}background:#FFFFFF;color:#17241C}.la-reportes-h60 .solo-pantalla-h60{display:none!important}.la-reportes-h60 .solo-papel-h60{display:table!important}}`;
+    cssImpresionInformeH59("la-reportes-h60") +
+    // Lo de pantalla no sale en el papel (más específico que el reinicio de tablas, que gana a las fichas de la-tablas-fichas.js), y
+    // las tablas del papel con anchos fijos.
+    "@media print{.la-reportes-h60 .solo-pantalla-h60,.la-reportes-h60 table.solo-pantalla-h60,.la-reportes-h60 table.solo-pantalla-h60.la-tabla-fichas{display:none!important}" +
+    ".la-reportes-h60 table.solo-papel-h60,.la-reportes-h60 table.solo-papel-h60.la-tabla-fichas{display:table!important;table-layout:fixed!important}" +
+    ".la-reportes-h60 table.solo-papel-h60 td,.la-reportes-h60 table.solo-papel-h60 th{width:auto!important;overflow-wrap:break-word}" +
+    ".la-reportes-h60 table.solo-papel-h60 td.text-right,.la-reportes-h60 table.solo-papel-h60 th.text-right{text-align:right!important}" +
+    ".la-reportes-h60 table.solo-papel-h60 th{letter-spacing:0!important;text-transform:none!important}}";
 }
 function Reportes({ rotacionPorProducto, gastoPorProveedor, productosSinMovimiento, valorInventario, margenPorProducto = [], patronesDesviacionConteo = [], empresa = null, ambito = "" }) {
   const h = import_react4.default.createElement;
@@ -19572,6 +19578,8 @@ function Reportes({ rotacionPorProducto, gastoPorProveedor, productosSinMovimien
   const [verTodoMargen, setVerTodoMargen] = (0, import_react4.useState)(false);
   const [verTodoSinSalida, setVerTodoSinSalida] = (0, import_react4.useState)(false);
   const [periodoProveedor, setPeriodoProveedor] = (0, import_react4.useState)("90");
+  const raizRef = (0, import_react4.useRef)(null);
+  useImpresionInformeH59(raizRef);
   const calculadoA = (/* @__PURE__ */ new Date()).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
   const nombreAmbito = ambito || (empresa && (empresa.nombre || empresa.razonSocial)) || "";
   const beneficioTotal = margenPorProducto.reduce((a22, p22) => a22 + (Number(p22.beneficio) || 0), 0);
@@ -19595,15 +19603,41 @@ function Reportes({ rotacionPorProducto, gastoPorProveedor, productosSinMovimien
   const margenVisible = verTodoMargen ? margenPorProducto : margenPorProducto.slice(0, 10);
   const proveedores = (gastoPorProveedor || []).map((g2) => ({ nombre: g2.proveedor ? g2.proveedor.nombre : "Proveedor eliminado", importe: periodoProveedor === "90" ? Number(g2.total90 ?? g2.total) || 0 : Number(g2.total) || 0 })).filter((x3) => x3.importe > 0).sort((a22, b2) => b2.importe - a22.importe);
   const totalProveedores = proveedores.reduce((a22, x3) => a22 + x3.importe, 0);
-  const sinSalidaVisible = verTodoSinSalida ? sinSalida : sinSalida.slice(0, 8);
   const cabeceraTabla = (cols) => h("thead", null, h("tr", { style: { color: C2.inkSoft, borderTop: `1px solid ${C2.line}`, borderBottom: `1px solid ${C2.line}` } }, cols.map(([t2, derecha]) => h("th", { key: t2, scope: "col", className: `font-medium py-2 px-4 ${derecha ? "text-right" : "text-left"}` }, t2))));
   const botonFiltro = (activo, texto, onClick, extra = {}) => h("button", {
     type: "button", "aria-pressed": activo, onClick, className: "rounded-lg px-3 py-1.5 text-[13px] font-medium whitespace-nowrap",
     style: { minHeight: 36, background: activo ? C2.accentSoft : "transparent", color: activo ? C2.accent : C2.ink, border: `1px solid ${activo ? C2.accent : C2.line}` }, ...extra
   }, texto);
+  // En el papel las columnas llevan anchos fijos (colgroup + table-layout:fixed): con anchos automáticos el nombre del producto se
+  // quedaba en una columna estrechísima y se partía letra a letra.
+  const columnas = (anchos) => anchos ? h("colgroup", null, anchos.map((w2, i33) => h("col", { key: i33, style: { width: w2 } }))) : null;
+  const tablaMargen = (lista, props, anchos) => h("table", props, columnas(anchos), cabeceraTabla([["#", false], ["Producto", false], ["Vendido", true], ["Margen", true], ["Beneficio", true]]), h("tbody", null, lista.map((p22, i33) => {
+            const nivel = nivelMargenH60(p22.margenPct);
+            return h(
+              "tr",
+              { key: p22.id, style: { borderBottom: `1px solid ${C2.line}` } },
+              h("td", { className: "py-2 px-4", style: { color: C2.inkSoft, ...ESTILO_NUMERO } }, i33 + 1),
+              h("td", { className: "py-2 px-4" }, p22.nombre),
+              h("td", { className: "py-2 px-4 text-right", style: ESTILO_NUMERO }, `${numeroH60(p22.unidadesVendidas)} ${p22.unidad || "uds"}`),
+              h("td", { className: "py-2 px-4 text-right" }, h("span", { style: ESTILO_NUMERO }, p22.margenPct == null ? "—" : `${numeroH60(p22.margenPct, 1)} % `), nivel.tono === "mal" || nivel.tono === "aviso" ? etiqueta(nivel.tono, nivel.texto) : null),
+              h("td", { className: "py-2 px-4 text-right font-semibold", style: ESTILO_NUMERO }, eurH59(p22.beneficio))
+            );
+          })));
+  const tablaRotacion = (lista, props, anchos) => h("table", props, columnas(anchos), cabeceraTabla([["Producto", false], ["Stock", true], ["Gasta al d\xEDa", true], ["Dura", true], ["Estado", false]]), h("tbody", null, lista.map((p22) => {
+            const est = estadoRotacionH60(p22.dias);
+            return h(
+              "tr",
+              { key: p22.id, style: { borderBottom: `1px solid ${C2.line}` } },
+              h("td", { className: "py-2 px-4" }, p22.nombre),
+              h("td", { className: "py-2 px-4 text-right", style: ESTILO_NUMERO }, `${numeroH60(p22.stock)} ${p22.unidad || ""}`.trim()),
+              h("td", { className: "py-2 px-4 text-right", style: ESTILO_NUMERO }, p22.consumoDiario == null ? "—" : numeroH60(p22.consumoDiario)),
+              h("td", { className: "py-2 px-4 text-right font-semibold", style: { ...ESTILO_NUMERO, color: est.tono === "mal" ? C2.red : C2.ink } }, diasTextoH60(p22.dias)),
+              h("td", { className: "py-2 px-4" }, marcaEstado(est))
+            );
+          })));
   return h(
     "div",
-    { "data-pantalla": "reportes-h60", className: "la-reportes-h60", style: { maxWidth: 1120, marginInline: "auto" } },
+    { "data-pantalla": "reportes-h60", className: "la-reportes-h60", ref: raizRef, style: { maxWidth: 1120, marginInline: "auto" } },
     h("style", null, cssPantallaReportesH60()),
     h(SectionTitle, { action: h(Btn, { small: true, variant: "ghost", onClick: () => window.print(), claseExtra: "no-imprimir whitespace-nowrap", ariaLabel: "Imprimir o guardar en PDF" }, h(FileText, { size: 13 }), " PDF") }, "Reportes y rotaci\xF3n"),
     h("div", { className: "text-[13px] -mt-3 mb-4", style: { color: C2.inkSoft }, "data-ambito": true }, `${nombreAmbito ? nombreAmbito + " \xB7 " : ""}\xFAltimos 90 d\xEDas \xB7 calculado a las ${calculadoA}`),
@@ -19641,18 +19675,8 @@ function Reportes({ rotacionPorProducto, gastoPorProveedor, productosSinMovimien
               h("div", { className: "flex flex-wrap items-center gap-2 mt-1 text-[12px]", style: { color: C2.inkSoft } }, `${numeroH60(p22.unidadesVendidas)} ${p22.unidad || "uds"} vendidas`, p22.margenPct == null ? null : ` \xB7 ${numeroH60(p22.margenPct, 1)} %`, nivel.tono === "mal" || nivel.tono === "aviso" ? etiqueta(nivel.tono, nivel.texto) : null)
             );
           })),
-          h("table", { className: "hidden md:table solo-papel-h60 w-full text-[13px]", "data-tabla": "margen" }, cabeceraTabla([["#", false], ["Producto", false], ["Vendido", true], ["Margen", true], ["Beneficio", true]]), h("tbody", null, margenVisible.map((p22, i33) => {
-            const nivel = nivelMargenH60(p22.margenPct);
-            return h(
-              "tr",
-              { key: p22.id, style: { borderBottom: `1px solid ${C2.line}` } },
-              h("td", { className: "py-2 px-4", style: { color: C2.inkSoft, ...ESTILO_NUMERO } }, i33 + 1),
-              h("td", { className: "py-2 px-4" }, p22.nombre),
-              h("td", { className: "py-2 px-4 text-right", style: ESTILO_NUMERO }, `${numeroH60(p22.unidadesVendidas)} ${p22.unidad || "uds"}`),
-              h("td", { className: "py-2 px-4 text-right" }, h("span", { style: ESTILO_NUMERO }, p22.margenPct == null ? "—" : `${numeroH60(p22.margenPct, 1)} % `), nivel.tono === "mal" || nivel.tono === "aviso" ? etiqueta(nivel.tono, nivel.texto) : null),
-              h("td", { className: "py-2 px-4 text-right font-semibold", style: ESTILO_NUMERO }, eurH59(p22.beneficio))
-            );
-          }))),
+          tablaMargen(margenVisible, { className: "hidden md:table solo-pantalla-h60 w-full text-[13px]", "data-tabla": "margen" }),
+          tablaMargen(margenPorProducto, { className: "hidden solo-papel-h60 w-full text-[12px]", "data-tabla-papel": "margen" }, ["7%", "37%", "16%", "22%", "18%"]),
           margenPorProducto.length > 10 && h("div", { className: "mt-3 no-imprimir" }, h(Btn, { small: true, variant: "ghost", onClick: () => setVerTodoMargen(!verTodoMargen) }, verTodoMargen ? "Ver solo los 10 primeros" : `Ver los ${margenPorProducto.length}`))
         )
       ),
@@ -19662,7 +19686,7 @@ function Reportes({ rotacionPorProducto, gastoPorProveedor, productosSinMovimien
         h("div", { className: "text-[14px] font-semibold" }, "Rotaci\xF3n del inventario"),
         h(
           "details",
-          { className: "mt-1 mb-3 no-imprimir" },
+          { className: "mt-1 mb-3" },
           h("summary", { className: "text-[13px] font-medium cursor-pointer", style: { color: C2.accent } }, "C\xF3mo se calcula"),
           h("div", { className: "text-[13px] mt-2", style: { color: C2.inkSoft } }, `D\xEDas de stock = existencia actual \xF7 consumo diario real (desde la primera salida registrada de ese producto hasta hoy). Menos de ${UMBRALES_ROTACION_H60.seAcaba} d\xEDas: se acaba pronto; menos de ${UMBRALES_ROTACION_H60.vigilar}: vigilar; m\xE1s de ${UMBRALES_ROTACION_H60.sobra}: sobra stock. Con pocas semanas de historial el n\xFAmero mejora a medida que registras ventas.`)
         ),
@@ -19670,7 +19694,7 @@ function Reportes({ rotacionPorProducto, gastoPorProveedor, productosSinMovimien
           const n2 = id === "todos" ? rotacion.length : porEstado(id).length;
           return botonFiltro(filtro === id, `${texto} (${n2})`, () => setFiltro(id), { key: id, "data-filtro": id });
         })),
-        rotacion.length === 0 ? h(Empty, { text: "A\xF1ade productos para ver cu\xE1ntos d\xEDas te dura cada uno." }) : filasRotacion.length === 0 ? h("div", { className: "text-[13px] py-3", role: "status", style: { color: C2.inkSoft } }, filtro === "seAcaba" ? "Ning\xFAn producto se acaba en los pr\xF3ximos d\xEDas." : "Ning\xFAn producto en este grupo.") : h(
+        rotacion.length === 0 ? h(Empty, { text: "A\xF1ade productos para ver cu\xE1ntos d\xEDas te dura cada uno." }) : filasRotacion.length === 0 ? h("div", { className: "text-[13px] py-3 no-imprimir", role: "status", style: { color: C2.inkSoft } }, filtro === "seAcaba" ? "Ning\xFAn producto se acaba en los pr\xF3ximos d\xEDas." : "Ning\xFAn producto en este grupo.") : h(
           import_react4.default.Fragment,
           null,
           h("ul", { className: "md:hidden space-y-2 solo-pantalla-h60", "data-lista": "rotacion" }, filasRotacion.map((p22, i33) => {
@@ -19682,19 +19706,9 @@ function Reportes({ rotacionPorProducto, gastoPorProveedor, productosSinMovimien
               h("div", { className: "flex flex-wrap items-center gap-2 mt-1 text-[12px]", style: { color: C2.inkSoft } }, `Stock ${numeroH60(p22.stock)} ${p22.unidad || ""}`.trim(), p22.consumoDiario == null ? " \xB7 sin salidas" : ` \xB7 gasta ${numeroH60(p22.consumoDiario)} al d\xEDa`, marcaEstado(est))
             );
           })),
-          h("table", { className: "hidden md:table solo-papel-h60 w-full text-[13px]", "data-tabla": "rotacion" }, cabeceraTabla([["Producto", false], ["Stock", true], ["Gasta al d\xEDa", true], ["Dura", true], ["Estado", false]]), h("tbody", null, filasRotacion.map((p22) => {
-            const est = estadoRotacionH60(p22.dias);
-            return h(
-              "tr",
-              { key: p22.id, style: { borderBottom: `1px solid ${C2.line}` } },
-              h("td", { className: "py-2 px-4" }, p22.nombre),
-              h("td", { className: "py-2 px-4 text-right", style: ESTILO_NUMERO }, `${numeroH60(p22.stock)} ${p22.unidad || ""}`.trim()),
-              h("td", { className: "py-2 px-4 text-right", style: ESTILO_NUMERO }, p22.consumoDiario == null ? "—" : numeroH60(p22.consumoDiario)),
-              h("td", { className: "py-2 px-4 text-right font-semibold", style: { ...ESTILO_NUMERO, color: est.tono === "mal" ? C2.red : C2.ink } }, diasTextoH60(p22.dias)),
-              h("td", { className: "py-2 px-4" }, marcaEstado(est))
-            );
-          })))
-        )
+          tablaRotacion(filasRotacion, { className: "hidden md:table solo-pantalla-h60 w-full text-[13px]", "data-tabla": "rotacion" })
+        ),
+        rotacion.length > 0 && tablaRotacion([...rotacion].sort((a22, b2) => (a22.dias ?? Infinity) - (b2.dias ?? Infinity)), { className: "hidden solo-papel-h60 w-full text-[12px]", "data-tabla-papel": "rotacion" }, ["34%", "15%", "14%", "15%", "22%"])
       ),
       h(
         "div",
@@ -19719,7 +19733,7 @@ function Reportes({ rotacionPorProducto, gastoPorProveedor, productosSinMovimien
           { style: { minWidth: 0 } },
           h("div", { className: "text-[14px] font-semibold" }, `Productos sin ninguna salida (${sinSalida.length})`),
           h("div", { className: "text-[13px] mt-1 mb-3", style: { color: C2.inkSoft } }, sinSalida.length ? "No se han vendido ni gastado nunca. Revisa si siguen a la venta o si te sobra ese stock." : "Todos los productos han tenido alguna salida."),
-          sinSalida.length > 0 && h("ul", { className: "text-[13px] space-y-1", "data-lista": "sinSalida" }, sinSalidaVisible.map((p22) => h("li", { key: p22.id, className: "flex justify-between gap-3" }, h("span", { style: { minWidth: 0 } }, p22.nombre), h("span", { style: { ...ESTILO_NUMERO, color: C2.inkSoft } }, `${numeroH60(p22.stock)} ${p22.unidad || ""}`.trim())))),
+          sinSalida.length > 0 && h("ul", { className: "text-[13px] space-y-1", "data-lista": "sinSalida" }, sinSalida.map((p22, i33) => h("li", { key: p22.id, className: `flex justify-between gap-3${!verTodoSinSalida && i33 >= 8 ? " hidden print:flex" : ""}` }, h("span", { style: { minWidth: 0 } }, p22.nombre), h("span", { style: { ...ESTILO_NUMERO, color: C2.inkSoft } }, `${numeroH60(p22.stock)} ${p22.unidad || ""}`.trim())))),
           sinSalida.length > 8 && h("div", { className: "mt-3 no-imprimir" }, h(Btn, { small: true, variant: "ghost", onClick: () => setVerTodoSinSalida(!verTodoSinSalida) }, verTodoSinSalida ? "Ver menos" : `Ver los ${sinSalida.length}`))
         )
       ),

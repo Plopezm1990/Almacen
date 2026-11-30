@@ -116,7 +116,12 @@ async function montar(props) {
 {
   const p = await montar({ margenPorProducto: MARGEN, rotacionPorProducto: ROTACION, gastoPorProveedor: PROVEEDORES, productosSinMovimiento: SIN_SALIDA, patronesDesviacionConteo: DESV });
   const zona = p.q('.zona-impresion');
-  check('R1 en pantalla manda el tema; los colores de papel solo en @media print', !(zona.getAttribute('style') || '').includes('--c-bg') && /@media print\{\.la-reportes-h60 \.zona-impresion\{--c-bg:/.test(p.texto(p.q('.la-reportes-h60 > style'))));
+  check('R1 en pantalla manda el tema; los colores de papel solo en @media print', !(zona.getAttribute('style') || '').includes('--c-bg') && /@media print\{[\s\S]*\.la-reportes-h60 \.zona-impresion\{--c-bg:/.test(p.texto(p.q('.la-reportes-h60 > style'))));
+  // Impresión (PDF del usuario del 30/11/2026): mismas reglas que Resultados, y en el papel las listas completas.
+  const cssR = p.texto(p.q('.la-reportes-h60 > style'));
+  check('I1 al imprimir, el informe no se corta ni deja hueco arriba (reglas comunes de H-59)', cssR.includes('body *:has(.la-reportes-h60){height:auto!important') && cssR.includes('body *:has(.la-reportes-h60)>:not(:has(.la-reportes-h60)):not(.la-reportes-h60){display:none!important}') && cssR.includes('.la-reportes-h60 table.la-tabla-fichas{display:table!important'));
+  check('I2 en el papel van tablas con TODOS los productos, no solo los 10 primeros ni el filtro de pantalla', p.qa('[data-tabla-papel="margen"] tbody tr').length === 12 && p.qa('[data-tabla-papel="rotacion"] tbody tr').length === 5 && /solo-papel-h60/.test(p.q('[data-tabla-papel="margen"]').className) && /solo-pantalla-h60/.test(p.q('[data-tabla="margen"]').className) && /solo-pantalla-h60/.test(p.q('[data-lista="margen"]').className));
+  check('I3 «Cómo se calcula» también sale en el papel', !/no-imprimir/.test(p.qa('details').find((d) => /Cómo se calcula/.test(d.textContent)).className));
   check('R2 dice el local, el periodo y la hora', /^Local A1 · últimos 90 días · calculado a las \d{2}:\d{2}$/.test(p.texto(p.q('[data-ambito]'))), p.texto(p.q('[data-ambito]')));
   const cifra = (id) => p.texto(p.q(`[data-cifra="${id}"]`));
   const sumaBeneficio = MARGEN.reduce((a, x) => a + x.beneficio, 0);
@@ -147,7 +152,9 @@ async function montar(props) {
   check('R15 gasto por proveedor: por defecto los mismos 90 días que el resto; sin compras en 90 días no aparece', prov().length === 2 && /^Harinas del Sur ?2\.500,00 € · 68 %$/.test(prov()[0]) && /Pedidos de los últimos 90 días/.test(p.texto(p.q('[data-lista="proveedores"]').parentElement)), prov());
   await p.clic(p.q('[data-periodo-proveedor="todo"]'));
   check('R16 «Todo» enseña el histórico completo', prov().length === 3 && /^Lácteos Sierra ?5\.000,00 €/.test(prov()[0]), prov());
-  check('R17 productos sin salida: recuento en el título, 8 a la vista y «Ver los 10»', /Productos sin ninguna salida \(10\)/.test(p.texto(p.cont)) && p.qa('[data-lista="sinSalida"] li').length === 8 && !!p.boton('Ver los 10'));
+  check('R17 productos sin salida: recuento en el título, 8 a la vista y «Ver los 10»', /Productos sin ninguna salida \(10\)/.test(p.texto(p.cont)) && p.qa('[data-lista="sinSalida"] li').filter((li) => !/\bhidden\b/.test(li.className)).length === 8 && !!p.boton('Ver los 10'));
+  check('I5 en el papel las tablas llevan anchos fijos (el nombre no se parte) y los números a la derecha', p.qa('[data-tabla-papel="margen"] col').map((c) => c.style.width).join() === '7%,37%,16%,22%,18%' && p.qa('[data-tabla-papel="rotacion"] col').length === 5 && cssR.includes('table-layout:fixed!important') && cssR.includes('.la-reportes-h60 table.solo-papel-h60 td.text-right,.la-reportes-h60 table.solo-papel-h60 th.text-right{text-align:right!important}') && cssR.includes('.la-reportes-h60 table.solo-pantalla-h60.la-tabla-fichas{display:none!important}'));
+  check('I4 en el papel salen los 10 productos parados (los 2 de más solo se ocultan en pantalla)', p.qa('[data-lista="sinSalida"] li').length === 10 && p.qa('[data-lista="sinSalida"] li.hidden').every((li) => /print:flex/.test(li.className)));
   check('R18 desviaciones con palabras («falta 3 l en total») y fecha a la española', /falta 3 l en total/.test(p.texto(p.q('[data-lista="desviaciones"]'))) && /último el 20 nov 2026/.test(p.texto(p.q('[data-lista="desviaciones"]'))), p.texto(p.q('[data-lista="desviaciones"]')));
   const pdf = p.boton('Imprimir o guardar en PDF');
   check('R19 botón «PDF» corto con nombre completo para lectores de pantalla', !!pdf && p.texto(pdf) === 'PDF');
