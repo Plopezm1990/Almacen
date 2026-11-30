@@ -680,3 +680,13 @@ Reglas que esta sesión (Claude, cierre de #226/#225) adopta, tal como se pidier
 - Resultado: rama subida; **no verificado en producción**
 - Siguiente acción: crear y fusionar el PR (descripción en `output/LA-Suite-Traspaso-QA/DESCRIPCION_PR_H58_PARA_PEGAR.md`); recargar producción con sesión y comprobar
 - Responsable de la siguiente acción: el usuario (PR); Claude (comprobación)
+
+## 2026-11-30 — PR #235 (H-58) fusionado y verificado en producción
+
+- Hecho: el usuario fusionó #235 a las 18:09 UTC (merge `c8c9f73e`). Producción sirve `puerta-arranque.js` con `obtener_contexto_instalacion_ui` registrado
+- Verificación sin sesión (panel del navegador): `obtener_contexto_instalacion_ui` permitido; `guardar_contexto_instalacion_ui` y `crear_venta` no permitidos; `LaArranque` congelado; consola sin `POST_RESET_BARRIER_BLOCKED` ni `MFA_CHECK_FAILED`
+- Verificación con sesión (el usuario, al iniciar sesión): entra sin la pantalla «Verificación adicional requerida»; solo pide el código del autenticador. Es lo esperado: la cuenta del Propietario tiene un factor TOTP verificado desde el 11-12/11/2026 (consulta de solo lectura a `auth.mfa_factors`), y quien tiene factor inscrito completa el desafío en cada inicio de sesión
+- Estado del plan «puerta única de arranque»: Tareas 1-4 fusionadas (#232, #233, #234, #235). Plan cerrado
+- Resultado: **verificado en producción**
+- Pendiente fuera del plan: D3 (revisar si basta con el factor ya inscrito o hay que exigirlo por política en `private.mfa_politica`), E, D5, D6, D8
+- Responsable de la siguiente acción: el usuario (decidir D3)
