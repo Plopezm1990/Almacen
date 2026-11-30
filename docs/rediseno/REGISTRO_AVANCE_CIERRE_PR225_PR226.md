@@ -825,3 +825,11 @@ El usuario pidió explicación de cada pendiente y delegó la recomendación («
   - (3) Añadir su pantalla imprimible nueva a `ESPERADAS` en `tests/rediseno/h61-impresion-global-contract.mjs` (C1 lo exigirá a propósito); esa pantalla ya se beneficia de la regla global de H-61
   - (4) Pasar la batería completa
 - Responsable de la siguiente acción: el usuario (fusionar #236)
+
+## 2026-11-30 — PR #236 (H-59, Resultados) fusionado
+
+- Hecho: el usuario fusionó #236 a las 22:27 UTC (merge `50d56c46`). Producción sirve el bloque `RESULTADOS (H-59)` al primer intento
+- Comprobación en el panel, sin sesión: la app carga, `LaArranque` presente, sin «Verificación adicional requerida». En consola solo sale el aviso de CSP «inline script», que viene de la inyección de las herramientas del panel, no de la app. La pantalla Resultados con sesión la revisó el usuario en el Deploy Preview de #236/#237
+- #237 (Reportes) queda MERGEABLE/CLEAN y su diff se reduce a 8 archivos, solo de Reportes
+- #238 (impresión) queda en conflicto por los contadores del manifiesto de CI, como se esperaba. Se resuelve después de fusionar #237, para hacerlo una sola vez
+- Siguiente acción: el usuario fusiona #237; después Claude resuelve los contadores de #238
