@@ -759,3 +759,19 @@ El usuario pidió explicación de cada pendiente y delegó la recomendación («
 - Capturas: `output/LA-Suite-Traspaso-QA/capturas-reportes/` (6 y 7)
 - Pendiente: el usuario revisa y fusiona #236; después se abre el PR de H-60 y se revisa en su Deploy Preview con datos de QA y con el móvil del usuario
 - Responsable de la siguiente acción: el usuario
+
+## 2026-11-30 — Impresión y PDF de Resultados (#236) y Reportes (H-60)
+
+- Origen: los dos PDF que generó el usuario desde QA. En los dos había un hueco en blanco arriba, el informe se cortaba en la primera hoja, las tarjetas salían con sombras de pantalla y lo plegado («Cómo se calcula», «Ver pérdidas por tipo») no aparecía. En Reportes, además, la tabla salía en fichas sueltas que ocupaban mucho
+- Causas:
+  - La regla global de impresión de la app (pensada para tickets) oculta todo con `visibility:hidden`, que sigue ocupando sitio, y pone `overflow:hidden` en html/body/#root
+  - `la-tablas-fichas.js` convierte las tablas en fichas por debajo de 760 px, y eso incluye el papel del móvil
+  - En Reportes, esa misma regla de fichas volvía a mostrar la tabla de pantalla y la tabla salía duplicada
+- Hecho:
+  - `cssImpresionInformeH59(raiz)`, común a los dos informes: con `:has`, los contenedores crecen y dejan de recortar, lo que no es el informe sale del flujo, las tarjetas van planas con borde beige y se parten sin cortar filas, y las tablas siguen siendo tablas
+  - `useImpresionInformeH59` despliega lo plegado en `beforeprint` y lo deja como estaba en `afterprint`
+  - Resultados: cabecera impresa con periodo, «hasta hoy» y hora, sin repetir el periodo
+  - Reportes: tablas de papel con todos los productos, anchos fijos (`colgroup` + `table-layout:fixed`) y números a la derecha
+- Comprobación: PDF reales generados con Chrome sin interfaz, sobre una réplica de la app (cabecera, contenido con scroll, menú inferior, regla global de impresión y `la-tablas-fichas.js`). Antes, 1 página cortada con hueco arriba, como en los PDF del usuario. Después, Resultados en 2 páginas y Reportes en 3, completos. Los PDF están en `output/LA-Suite-Traspaso-QA/pdf-informes/`
+- Pruebas: H-59 51/51 y H-60 45/45. Batería sin BD: rama de #236 360/360 y rama de H-60 361/361, `INFRA_FAIL=0`, árbol limpio. Subidas: #236 (`896b1e0a`) y H-60 (`924f6c9b`)
+- Pendiente: que el usuario vuelva a generar el PDF desde su móvil en el Deploy Preview. Nota: el PDF del usuario salió en tamaño Carta (612×792); la app pide A4 (`@page size: A4`), pero en el móvil manda el tamaño que se elija en el diálogo de impresión
