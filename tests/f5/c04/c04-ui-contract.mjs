@@ -28,6 +28,10 @@ for (const { path, text } of sources) {
   assert.match(text, /CIERRE_PROVISIONAL/);
   assert.match(text, /Reabrir cierre provisional/);
   assert.match(text, /motivo_reapertura_requerido/);
+  assert.match(text, /abc_confirmar_cierre_provisional_v2/, `${path}: falta enviar el conteo por denominaciones al contrato v2`);
+  assert.match(text, /p_modo_conteo/);
+  assert.match(text, /p_denominaciones/);
+  assert.match(text, /abc_obtener_conteo_cierre/, `${path}: falta recuperar el conteo persistido del cierre`);
 }
 
 console.log('ABC_F5_C04_UI_CONTRACT=PASS');

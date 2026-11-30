@@ -3,7 +3,7 @@
 **Proyecto:** L&A Suite  
 **Ámbito:** QA exclusivamente  
 **PR relacionado:** [#228](https://github.com/Plopezm1990/Almacen/pull/228)  
-**Estado:** Fases A, B y C terminadas completamente; Fase D pendiente
+**Estado:** Fases A, B y C terminadas completamente; Fase D: implementación local corregida, pendiente de validación PostgreSQL/despliegue QA
 **Base:** `rediseno/f0-base-qa`  
 **Última actualización:** 2026-11-30
 
@@ -299,6 +299,54 @@ resguardo.
 También se corregirá la clasificación para que 1 € y 2 € sean monedas en pantalla,
 cálculo, resguardo y cualquier exportación.
 
+#### Estado de implementación local — no cierre completo
+
+La implementación local de Fase D queda registrada con estos elementos:
+
+- Catálogo completo de 15 denominaciones, independiente de la pestaña visible.
+- Imágenes locales de billetes y monedas.
+- Edición directa de unidades.
+- Deshacer de la última acción para añadir, quitar, editar y vaciar.
+- `Vaciar todo` con confirmación y posibilidad de deshacer.
+- Subtotales separados de billetes y monedas, más total general calculado sobre
+  todas las unidades.
+- Clasificación canónica: billetes `>= 5 €` y monedas `< 5 €`.
+- Borrador aislado por local, caja, terminal, sesión, moneda y día operativo.
+- Recuperación del borrador sin mezclar estados de conteo distintos.
+- Modo manual conservado sin arrastrar denominaciones antiguas.
+- Preparación del cierre provisional para pasar un objeto de conteo completo.
+- Candidato RPC v2 de C04 versionado localmente, pendiente de validación real.
+- Preflight estático y comprobaciones estáticas/UI ejecutadas en el entorno local.
+
+#### Segunda iteración documentada
+
+La segunda iteración corrige y deja preparados estos puntos adicionales:
+
+- Normalización del modo del arqueo al recuperar registros C03, para que los
+  registros manuales y los registros por denominaciones vuelvan a la UI con un
+  modo coherente.
+- Validación SQL del importe a céntimos exactos, evitando comparaciones basadas
+  en aritmética decimal aproximada.
+- EUR obligatorio cuando existen denominaciones; no se acepta otro código de
+  moneda para ese desglose.
+- Lector de C04 filtrado por moneda antes de calcular o recuperar el conteo.
+- Recuperación disponible también después del cierre final cuando el vínculo
+  entre el cierre y el arqueo lo permite.
+- Persistencia del cierre provisional preparada para conservar el mismo
+  `operation_id` y el mismo contexto operativo durante reintentos.
+- Recuperación visible en la UI y botón de `Abrir resguardo recuperado` cuando
+  existe un arqueo recuperado.
+- Fixture de C04 corregido para trabajar con JSONB y con un terminal
+  independiente, evitando que el contrato confunda el terminal del fixture con
+  otro contexto.
+- Las pruebas estáticas y UI continúan en verde.
+
+Este estado no se declara como **Fase D terminada completamente**. La prueba
+PostgreSQL no pudo ejecutarse en esta sesión por falta del cliente `pg` y de un
+servidor PostgreSQL local disponible. Tampoco se aplicó la migración ni ningún
+cambio al proyecto Supabase QA compartido. La validación contra Supabase QA y el
+despliegue del candidato quedan pendientes de autorización y coordinación.
+
 ### Fase E — Pagos y conciliación visual [V]
 
 El resumen separará:
@@ -559,7 +607,7 @@ correctamente por sesión en el servidor.
 | A — Maqueta | Terminada completamente | Maquetas y estados aprobados |
 | B — Responsabilidades | Terminada completamente | Estados y navegación definidos y probados |
 | C — Responsive | Terminada completamente | Resoluciones, geometría y accesibilidad comprobadas |
-| D — Denominaciones | Pendiente | Conteo, edición, guardado y recuperación correctos |
+| D — Denominaciones | Implementación local corregida, pendiente de validación PostgreSQL/despliegue QA | Conteo, edición, guardado, recuperación, validación PostgreSQL y despliegue QA correctos |
 | E — Pagos | Pendiente | Resumen honesto y pagos mixtos sin duplicidad |
 | F — Diferencias/C04 | Pendiente | Flujo integrado sin confundir guardar y cerrar |
 | G — QA | Pendiente | Tests y smoke autenticado correctos |
@@ -569,6 +617,29 @@ correctamente por sesión en el servidor.
 La comunicación de avance seguirá esta regla: cuando una fase cumpla completamente
 sus criterios y pruebas, se informará explícitamente: **“Fase X terminada
 completamente”**. Hasta entonces permanecerá abierta.
+
+## 13. Evidencia local de Fase D — 2026-11-30
+
+La evidencia disponible corresponde exclusivamente al worktree local del PR #228.
+Incluye la implementación de interfaz, recuperación de borradores, preflight y
+pruebas estáticas/UI indicadas en el estado del trabajo. No acredita todavía una
+ejecución SQL real ni un despliegue funcional en el Supabase QA compartido.
+
+| Área | Estado local | Límite pendiente |
+|---|---|---|
+| 15 denominaciones e imágenes | Implementado | Validación visual autenticada en QA |
+| Edición, `+`, `−`, deshacer y vaciado confirmado | Implementado | Smoke interactivo en QA |
+| Subtotales billetes/monedas y total general | Implementado | Comparación con persistencia SQL |
+| Borrador aislado por sesión | Implementado localmente | Confirmación contra sesiones reales en QA |
+| Recuperación | Cubierta por UI/runtime local | Confirmación tras recarga en preview |
+| RPC v2 C04 | Candidato versionado localmente | Ejecutar contrato PostgreSQL y decidir aplicación QA |
+| Preflight estático | Ejecutado localmente | Repetir sobre el candidato final antes de desplegar |
+| Pruebas estáticas/UI | Ejecutadas localmente | Validación PostgreSQL y smoke autenticado |
+
+La prueba PostgreSQL queda expresamente **pendiente**: no se pudo ejecutar porque
+el entorno no dispone del cliente Node `pg` ni de un servidor PostgreSQL local.
+No se utilizó el conector Supabase para aplicar migraciones y no se aplicó nada al
+proyecto QA compartido.
 
 ## 12. Evidencia de Fase C en preview QA (2026-11-30)
 

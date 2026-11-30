@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 
 const sql = fs.readFileSync('supabase/migrations/20261001140000_abc_f5_c04_close_reopen.sql', 'utf8');
+const faseDSql = fs.readFileSync('supabase/migrations/20261129140000_abc_f5_c04_denominaciones_arqueo.sql', 'utf8');
 const functions = [
   'abc_iniciar_cierre_sesion_caja',
   'abc_confirmar_cierre_provisional',
@@ -36,5 +37,13 @@ for (const name of functions) {
   assert.doesNotMatch(sql, new RegExp(`grant execute on function public\\.${name}\\([\\s\\S]*? to (anon|service_role);`, 'i'));
 }
 assert.match(sql, /revoke all on function private\.abc_c04_(bloqueos_cierre|guard_final_session)/i);
+
+for (const name of ['abc_confirmar_cierre_provisional_v2', 'abc_obtener_conteo_cierre']) {
+  assert.match(faseDSql, new RegExp(`function public\\.${name}[\\s\\S]*security definer`, 'i'), `${name}: falta SECURITY DEFINER`);
+  assert.match(faseDSql, new RegExp(`function public\\.${name}[\\s\\S]*set search_path=''`, 'i'), `${name}: falta search_path cerrado`);
+  assert.match(faseDSql, new RegExp(`revoke all on function public\\.${name}[\\s\\S]* from public,anon,authenticated,service_role;`, 'i'), `${name}: falta revoke global`);
+  assert.match(faseDSql, new RegExp(`grant execute on function public\\.${name}[\\s\\S]* to authenticated;`, 'i'), `${name}: falta grant authenticated`);
+  assert.doesNotMatch(faseDSql, new RegExp(`grant execute on function public\\.${name}[\\s\\S]* to (anon|service_role);`, 'i'));
+}
 
 console.log('ABC_F5_C04_SECURITY_CONTRACT=PASS');

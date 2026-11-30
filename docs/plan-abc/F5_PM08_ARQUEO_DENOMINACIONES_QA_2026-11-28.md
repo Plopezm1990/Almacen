@@ -3,7 +3,7 @@
 **Fecha:** 2026-11-29
 **Ámbito:** QA únicamente  
 **Worktree:** `Almacen-qa-cargos-permisos`  
-**Estado:** fase de conteo, contexto y separación del flujo implementada; verificación estructural del servidor completada en QA; las Fases B y la implementación cliente inicial de C están cubiertas por pruebas automatizadas; sigue pendiente la comprobación geométrica interactiva de C, la prueba autenticada y las ampliaciones de servidor indicadas en los límites
+**Estado:** Fase D: implementación local corregida, pendiente de validación PostgreSQL/despliegue QA; no se declara terminada completamente
 
 ## Objetivo de esta fase
 
@@ -245,4 +245,74 @@ separada de esta validación de viewport y geometría CSS.
 5. Persistir el desglose de denominaciones en C04 sin romper históricos y ampliar la lectura de movimientos más allá del límite actual de `2000`.
 6. Completar el resguardo autoritativo del arqueo/cierre en C04 y enlazarlo con el resguardo imprimible del cliente.
 7. Ejecutar la validación completa en QA, documentar resultados y preparar el PR para revisión sin tocar producción.
+
+## Actualización de Fase D — implementación local pendiente de SQL/QA (2026-11-30)
+
+La implementación local del worktree deja documentado el siguiente alcance de
+conteo, sin afirmar todavía que esté desplegado o validado en el Supabase QA
+compartido:
+
+- Catálogo completo de las 15 denominaciones, aunque la pestaña solo muestre una
+  familia cada vez.
+- Imágenes locales para los 7 billetes y las 8 monedas.
+- Edición directa de cantidades y acciones táctiles `+` y `−`.
+- Historial de edición para deshacer la última acción de suma, resta, edición o
+  vaciado.
+- Botón `Vaciar todo` con confirmación y recuperación mediante `Deshacer`.
+- Subtotales independientes de billetes y monedas y total general calculado sobre
+  todas las unidades.
+- Clasificación canónica de billetes `>= 5 €` y monedas `< 5 €`, incluidos 1 € y
+  2 € como monedas.
+- Borrador aislado por local, caja, terminal, sesión, moneda y día operativo.
+- Recuperación del borrador sin mezclar el importe ni las denominaciones de estados
+  de conteo distintos.
+- Modo manual conservado sin enviar denominaciones antiguas.
+- Preparación del cierre provisional para recibir un objeto de conteo completo:
+  `efectivoContado`, `denominaciones` y `modoConteo`.
+- Candidato RPC v2 de C04 versionado localmente para la futura persistencia del
+  desglose.
+- Preflight estático y comprobaciones estáticas/UI ejecutadas en local.
+
+### Segunda iteración de la implementación local
+
+La segunda iteración añade o deja documentadas estas correcciones de Fase D:
+
+- Normalización del modo del arqueo al recuperar registros C03, distinguiendo de
+  forma estable el modo manual del modo por denominaciones.
+- Validación SQL a céntimos exactos para el importe contado y sus comparaciones.
+- EUR obligatorio cuando el registro contiene denominaciones.
+- Lector C04 filtrado por moneda antes de recuperar el conteo o el cierre.
+- Recuperación disponible también después del cierre final cuando el vínculo entre
+  cierre y arqueo permite identificar el registro correcto.
+- Persistencia del cierre provisional preparada para conservar el mismo
+  `operation_id` y el mismo contexto de local, caja, terminal, sesión, moneda y
+  día durante reintentos.
+- Recuperación visible en la UI, incluyendo el botón `Abrir resguardo recuperado`
+  cuando existe un arqueo recuperado.
+- Fixture C04 corregido para usar JSONB y un terminal independiente.
+- Las pruebas estáticas y UI continúan verdes en el estado local documentado.
+
+### Validación que falta
+
+La prueba PostgreSQL de esta fase no se pudo ejecutar porque el entorno no dispone
+del cliente `pg` ni de un servidor PostgreSQL local disponible. Las comprobaciones
+locales de sintaxis, preflight y UI no sustituyen el contrato SQL.
+
+No se aplicó ninguna migración ni cambio al proyecto Supabase QA compartido. El
+candidato RPC v2 y cualquier migración relacionada permanecen pendientes de:
+
+1. Validación PostgreSQL en un entorno desechable o CI con el cliente y servidor
+   disponibles.
+2. Revisión del contrato, permisos, idempotencia y compatibilidad histórica.
+3. Preflight sobre el estado real de QA.
+4. Autorización expresa para desplegar en QA.
+5. Smoke autenticado de captura, recuperación y cierre en el preview/QA.
+
+Por tanto, Fase D queda en el estado **implementación local pendiente de validación
+SQL/despliegue QA** y no se marca como terminada completamente.
+
+La segunda iteración cambia la etiqueta operativa a **implementación local corregida,
+pendiente de validación PostgreSQL/despliegue QA**. La prueba PostgreSQL local sigue
+sin ejecutarse por falta del cliente `pg` y de un servidor PostgreSQL disponible.
+No se aplicó nada al Supabase QA compartido.
 

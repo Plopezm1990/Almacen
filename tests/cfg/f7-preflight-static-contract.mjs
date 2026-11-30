@@ -243,6 +243,9 @@ const EXCLUIDAS = new Set([
   // Configuración administrativa de salas y mesas sin sesión: QA únicamente,
   // con contrato propio; se promocionará después de decidir el paquete F6.
   '20261129130000_abc_f6_sala_configuracion_sin_sesion.sql',
+  // Fase D de arqueo por denominaciones: contrato QA aditivo, pendiente de
+  // validación/despliegue separado antes de decidir su promoción.
+  '20261129140000_abc_f5_c04_denominaciones_arqueo.sql',
   // H-04 / H-18 (Ola 2): encargos y pagos de encargo solo por funciones de servidor; quita TRUNCATE/REFERENCES/TRIGGER
   // sobrantes. Lo prueba, contra un Postgres de verdad:
   //   tests/rediseno/h04-h18-encargos-solo-funciones-pglite-contract.mjs
@@ -368,6 +371,11 @@ const JUSTIFICACION = {
   ],
   '20261129130000_abc_f6_sala_configuracion_sin_sesion.sql': [
     'tests/rediseno/org33-sala-contract.mjs',
+  ],
+  '20261129140000_abc_f5_c04_denominaciones_arqueo.sql': [
+    'tests/f5/c04/c04-close-implementation.mjs',
+    'tests/f5/c04/c04-security-contract.mjs',
+    'tests/f5/c04/c04-postgres-contract.mjs',
   ],
 };
 

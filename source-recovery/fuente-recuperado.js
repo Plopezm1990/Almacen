@@ -1100,6 +1100,8 @@ function normalizarMovimientoCajaPM08(fila) {
 function normalizarArqueoPM08(fila) {
   if (!fila) return null;
   const creado = String(fila.created_at || fila.createdAt || "");
+  const denominaciones = fila.denominaciones && typeof fila.denominaciones === "object" ? fila.denominaciones : {};
+  const modoConteo = fila.modo_conteo || fila.modoConteo || (Object.keys(denominaciones).length > 0 ? "denominaciones" : "manual");
   return {
     id: fila.operation_id || fila.operationId || fila.id,
     operationId: fila.operation_id || fila.operationId || fila.id,
@@ -1123,7 +1125,8 @@ function normalizarArqueoPM08(fila) {
     terminalId: fila.terminal_id || fila.terminalId || null,
     currencyCode: fila.currency_code || fila.currencyCode || "EUR",
     operatingDay: fila.operating_day || fila.operatingDay || fila.fecha || null,
-    denominaciones: fila.denominaciones && typeof fila.denominaciones === "object" ? fila.denominaciones : {},
+    modoConteo,
+    denominaciones,
     actorUserId: fila.actor_user_id || fila.actorUserId || null,
     createdAt: creado || null,
     _pm08Servidor: !!(fila.operation_id || fila.actor_user_id)
@@ -8144,8 +8147,14 @@ function crearLogicaGastos({ setGastosGenerales, localActivoId, empresaId }) {
   return { addGasto, deleteGasto };
 }
 function crearLogicaCaja({ arqueos, setArqueos, movimientosCaja, setMovimientosCaja, localActivoId, empresaId }) {
-  function leerBorradorArqueo(fecha) {
-    return leerPendientePM08(clavePendientePM08("arqueo", empresaId, localActivoId, fecha))?.payload || null;
+  function claveArqueoPM08(fecha, sessionId = null) {
+    return clavePendientePM08("arqueo", empresaId, localActivoId, sessionId ? `${fecha}:${sessionId}` : fecha);
+  }
+  function leerBorradorArqueo(fecha, sessionId = null) {
+    const payload = leerPendientePM08(claveArqueoPM08(fecha, sessionId))?.payload || null;
+    if (!payload) return null;
+    if (sessionId && String(payload.contextoCaja?.sessionId || "") !== String(sessionId)) return null;
+    return payload;
   }
   async function contextoArqueoCajaC03(supabase) {
     const { data: authData, error: authError } = await supabase.auth.getSession();
@@ -8213,7 +8222,7 @@ function crearLogicaCaja({ arqueos, setArqueos, movimientosCaja, setMovimientosC
       notas: String(data?.notas || "").trim(),
       snapshot: data?.snapshot || {}
     };
-    const clave = clavePendientePM08("arqueo", empresaId, localActivoId, fecha);
+    const clave = claveArqueoPM08(fecha, contextoEsperado?.sessionId || null);
     const preparado = prepararPendientePM08(clave, "pm08-arqueo", payload);
     if (!preparado.ok) return preparado;
     if (operacionesPM08EnCurso[clave]) return operacionesPM08EnCurso[clave];
@@ -11935,6 +11944,13 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
     if (modalidadNoHab) return "La modalidad «" + (MODALIDADES_ETIQUETA_A02[modalidadNoHab[1]] || modalidadNoHab[1]) + "» no está habilitada en este local. Elige otra o pide al Propietario que la habilite en Configuración.";
     if (msg.includes("modalidad_no_habilitada")) return "Esa modalidad no está habilitada en este local.";
     if (msg.includes("cierre_definitivo_diferencia_pendiente")) return "El cierre no se puede finalizar todavía: la diferencia de caja está sin tratar (falta el motivo o la aprobación del Propietario, o fue rechazada).";
+    if (msg.includes("abc_confirmar_cierre_provisional_v2") && (msg.includes("does not exist") || msg.includes("Could not find the function") || msg.includes("PGRST202"))) return "El servidor QA todavía no tiene desplegado el contrato de conteo por denominaciones. No se ha cerrado la caja ni se ha perdido el desglose.";
+    if (msg.includes("modo_conteo_invalido")) return "El modo de conteo no es válido.";
+    if (msg.includes("denominaciones_caja_invalidas")) return "Las denominaciones deben contener solo cantidades enteras no negativas de euros válidos.";
+    if (msg.includes("denominaciones_modo_incompatible")) return "El conteo manual no puede llevar denominaciones adjuntas.";
+    if (msg.includes("denominaciones_no_coinciden_contado")) return "El importe contado no coincide con la suma de las denominaciones.";
+    if (msg.includes("denominaciones_moneda_no_eur")) return "El conteo por denominaciones está disponible para euros (EUR).";
+    if (msg.includes("conteo_cierre_parametros_requeridos")) return "No se puede recuperar el conteo porque falta el cierre de caja.";
     if (msg.includes("diferencia_caja_motivo_requerido")) return "Escribe el motivo de la diferencia de caja.";
     if (msg.includes("diferencia_caja_motivo_invalido")) return "El motivo puede tener hasta 500 caracteres.";
     if (msg.includes("diferencia_caja_inexistente")) return "No hay ninguna diferencia de caja que registrar.";
@@ -13443,7 +13459,7 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
 
   // Cierre de caja (pieza 6d): el cierre localiza la sesión del terminal en cualquier estado del cierre y obtiene el día
   // operativo del servidor. No depende de la última cuenta abierta en este navegador ni de que la sesión esté ABIERTA.
-  async function contextoCierreA10({ conDia = true } = {}) {
+  async function contextoCierreA10({ conDia = true, permitirCerradaFinal = false } = {}) {
     if (!localActivoId) throw new Error("local_requerido");
     const empresaId = empresaDelLocalActivo?.id || null;
     if (!empresaId) throw new Error("empresa_requerida");
@@ -13451,15 +13467,28 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
     if (!hayConexion) throw new Error("a10_requiere_conexion");
     const supabase = await window.getSupabaseClient();
     const terminal = await contextoTerminalA02(supabase, empresaId, localActivoId, { permitirSinSesion: true });
-    const { data: vinculos, error: vinculosError } = await supabase
+    let consultaVinculos = supabase
       .from("caja_sesion_terminales")
-      .select("session_id,terminal_id,desde")
+      .select("session_id,terminal_id,desde,hasta")
       .eq("empresa_id", empresaId)
       .eq("local_id", localActivoId)
       .eq("terminal_id", terminal.terminalId)
       .is("hasta", null)
       .order("desde", { ascending: false })
       .limit(2);
+    let { data: vinculos, error: vinculosError } = await consultaVinculos;
+    if (permitirCerradaFinal && !vinculosError && (!Array.isArray(vinculos) || vinculos.length === 0)) {
+      const historico = await supabase
+        .from("caja_sesion_terminales")
+        .select("session_id,terminal_id,desde,hasta")
+        .eq("empresa_id", empresaId)
+        .eq("local_id", localActivoId)
+        .eq("terminal_id", terminal.terminalId)
+        .order("desde", { ascending: false })
+        .limit(1);
+      vinculos = historico.data;
+      vinculosError = historico.error;
+    }
     if (vinculosError) throw vinculosError;
     if (!Array.isArray(vinculos) || vinculos.length !== 1) throw new Error(vinculos && vinculos.length > 1 ? "terminal_sesion_ambigua" : "terminal_sin_sesion_abierta");
     const sessionId = vinculos[0].session_id;
@@ -13471,7 +13500,8 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
       .eq("id", sessionId)
       .maybeSingle();
     if (sesionError) throw sesionError;
-    if (!sesion || !["ABIERTA", "EN_CIERRE", "CIERRE_PROVISIONAL"].includes(sesion.estado)) throw new Error("terminal_sin_sesion_abierta");
+    const estadosPermitidos = permitirCerradaFinal ? ["ABIERTA", "EN_CIERRE", "CIERRE_PROVISIONAL", "CERRADA_FINAL"] : ["ABIERTA", "EN_CIERRE", "CIERRE_PROVISIONAL"];
+    if (!sesion || !estadosPermitidos.includes(sesion.estado)) throw new Error("terminal_sin_sesion_abierta");
     let operatingDay = null;
     if (conDia) {
       const { data: dia, error: diaError } = await supabase.rpc("abc_obtener_dia_operativo_local", { p_empresa_id: empresaId, p_local_id: localActivoId });
@@ -13484,7 +13514,7 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
 
   async function consultarCierreCajaA10({ soloEstado = false } = {}) {
     try {
-      const contexto = await contextoCierreA10({ conDia: false });
+      const contexto = await contextoCierreA10({ conDia: false, permitirCerradaFinal: true });
       const base = { ok: true, sessionId: contexto.sessionId, sessionEstado: contexto.sessionEstado };
       if (soloEstado) return base;
       if (contexto.sessionEstado === "EN_CIERRE") {
@@ -13498,14 +13528,26 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
         if (error) return { ...base, arqueoError: errorRpcA02(error) };
         return { ...base, arqueoPrevio: data || null };
       }
-      if (contexto.sessionEstado !== "CIERRE_PROVISIONAL") return base;
+      if (!["CIERRE_PROVISIONAL", "CERRADA_FINAL"].includes(contexto.sessionEstado)) return base;
       const { data, error } = await contexto.supabase.rpc("abc_obtener_diferencia_caja", {
         p_empresa_id: contexto.empresaId,
         p_local_id: contexto.localId,
         p_session_id: contexto.sessionId
       });
       if (error) return { ...base, diferenciaError: errorRpcA02(error) };
-      return { ...base, ...(data || {}), ok: true, sessionEstado: contexto.sessionEstado };
+      const cierre = data || {};
+      let conteo = null;
+      let conteoError = "";
+      if (cierre.cierre_id) {
+        const recuperado = await contexto.supabase.rpc("abc_obtener_conteo_cierre", {
+          p_empresa_id: contexto.empresaId,
+          p_local_id: contexto.localId,
+          p_cierre_id: cierre.cierre_id
+        });
+        if (recuperado?.error) conteoError = errorRpcA02(recuperado.error);
+        else conteo = recuperado?.data?.conteo || null;
+      }
+      return { ...base, ...cierre, ok: true, sessionEstado: contexto.sessionEstado, conteo, conteoError };
     } catch (error) {
       return respuestaErrorA06(error);
     }
@@ -13808,13 +13850,56 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
     }
   }
 
-  async function confirmarCierreProvisionalA10({ efectivoContado = 0 } = {}) {
+  async function confirmarCierreProvisionalA10({ efectivoContado = 0, denominaciones = {}, modoConteo = "manual" } = {}) {
     try {
-      const contexto = await contextoCierreA10();
+      const empresaId = empresaDelLocalActivo?.id || null;
+      const localId = localActivoId || null;
+      if (!empresaId || !localId) throw new Error("contexto_local_requerido");
       const contado = Number(efectivoContado);
       if (!Number.isFinite(contado) || contado < 0) throw new Error("efectivo_contado_invalido");
-      const operationId = `f5.ui.cash.close.provisional.${uuidA02()}`;
-      const resultado = await rpcA02ConRecuperacion(contexto.supabase, "abc_confirmar_cierre_provisional", {
+      if (modoConteo !== "manual" && modoConteo !== "denominaciones") throw new Error("modo_conteo_invalido");
+      const modo = modoConteo;
+      const desglose = denominaciones && typeof denominaciones === "object" && !Array.isArray(denominaciones) ? Object.fromEntries(Object.entries(denominaciones).sort(([a], [b]) => a.localeCompare(b, "en"))) : {};
+      const clavePendiente = clavePendientePM08("cierre-provisional", empresaId, localId);
+      const existente = leerPendientePM08(clavePendiente);
+      let contexto;
+      if (existente?.payload?.sessionId && existente.payload.empresaId === empresaId && existente.payload.localId === localId) {
+        const supabase = await window.getSupabaseClient();
+        contexto = { supabase, empresaId, localId, cajaId: existente.payload.cajaId || null, terminalId: existente.payload.terminalId, sessionId: existente.payload.sessionId, operatingDay: existente.payload.operatingDay };
+      } else {
+        contexto = await contextoCierreA10();
+      }
+      const payload = {
+        empresaId,
+        localId,
+        cajaId: contexto.cajaId || null,
+        terminalId: contexto.terminalId,
+        sessionId: contexto.sessionId,
+        currencyCode: "EUR",
+        efectivoContado: contado,
+        operatingDay: contexto.operatingDay,
+        modoConteo: modo,
+        denominaciones: desglose
+      };
+      if (existente && JSON.stringify(existente.payload) !== JSON.stringify(payload)) {
+        return { ok: false, pendiente: true, error: "Hay un cierre provisional anterior pendiente. Reinténtalo con el mismo conteo antes de iniciar otro." };
+      }
+      const preparado = prepararPendientePM08(clavePendiente, "f5.ui.cash.close.provisional", payload);
+      if (!preparado.ok) return preparado;
+      const operationId = preparado.pendiente.operationId;
+      const rpcNombre = modo === "denominaciones" ? "abc_confirmar_cierre_provisional_v2" : "abc_confirmar_cierre_provisional";
+      const parametros = modo === "denominaciones" ? {
+        p_operation_id: operationId,
+        p_empresa_id: contexto.empresaId,
+        p_local_id: contexto.localId,
+        p_session_id: contexto.sessionId,
+        p_terminal_id: contexto.terminalId,
+        p_currency_code: "EUR",
+        p_counted_amount: contado,
+        p_operating_day: contexto.operatingDay,
+        p_modo_conteo: modo,
+        p_denominaciones: desglose
+      } : {
         p_operation_id: operationId,
         p_empresa_id: contexto.empresaId,
         p_local_id: contexto.localId,
@@ -13823,10 +13908,14 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
         p_currency_code: "EUR",
         p_counted_amount: contado,
         p_operating_day: contexto.operatingDay
-      }, contexto.empresaId, contexto.localId, operationId);
+      };
+      const resultado = await rpcA02ConRecuperacion(contexto.supabase, rpcNombre, parametros, contexto.empresaId, contexto.localId, operationId);
+      limpiarPendientePM08(clavePendiente);
       return { ok: true, ...(resultado || {}) };
     } catch (error) {
-      return respuestaErrorA06(error);
+      const respuesta = respuestaErrorA06(error);
+      const mensaje = String(error?.message || error || "");
+      return /timeout|operacion_a02_|denominaciones_moneda_no_eur|abc_confirmar_cierre_provisional_v2|network|fetch failed/i.test(mensaje) ? { ...respuesta, pendiente: true } : respuesta;
     }
   }
 
@@ -13889,10 +13978,10 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
     }
   }
 
-  async function cerrarSesionCajaA10({ efectivoContado = 0 } = {}) {
+  async function cerrarSesionCajaA10({ efectivoContado = 0, denominaciones = {}, modoConteo = "manual" } = {}) {
     const iniciado = await iniciarCierreSesionCajaA10();
     if (!iniciado?.ok) return iniciado;
-    const provisional = await confirmarCierreProvisionalA10({ efectivoContado });
+    const provisional = await confirmarCierreProvisionalA10({ efectivoContado, denominaciones, modoConteo });
     if (!provisional?.ok) return provisional;
     return finalizarCierreSesionCajaA10();
   }
@@ -24795,7 +24884,7 @@ function abrirResguardoArqueoPM08({ arqueo, contexto = {}, localNombre = "", den
   const ventana = window.open("", "_blank", "noopener,noreferrer,width=820,height=920");
   if (!ventana) return { ok: false, error: "El navegador ha bloqueado la ventana del resguardo. Permite ventanas emergentes para este sitio." };
   const dinero = (valor) => `€${redondearDineroPM08(valor || 0).toFixed(2).replace(".", ",")}`;
-  const filasDenominaciones = Object.entries(denominaciones || {}).filter(([, cantidad]) => Number(cantidad) > 0).map(([valor, cantidad]) => `<tr><td>${escaparHtmlResguardoPM08(Number(valor) >= 1 ? `Billete de ${valor} €` : `Moneda de ${Number(valor).toFixed(2)} €`)}</td><td>${escaparHtmlResguardoPM08(cantidad)}</td><td>${dinero(Number(valor) * Number(cantidad))}</td></tr>`).join("");
+  const filasDenominaciones = Object.entries(denominaciones || {}).filter(([, cantidad]) => Number(cantidad) > 0).map(([valor, cantidad]) => `<tr><td>${escaparHtmlResguardoPM08(Number(valor) >= 5 ? `Billete de ${valor} €` : `Moneda de ${Number(valor).toFixed(2)} €`)}</td><td>${escaparHtmlResguardoPM08(cantidad)}</td><td>${dinero(Number(valor) * Number(cantidad))}</td></tr>`).join("");
   const filasMedios = Object.entries(medios || {}).filter(([, importe]) => Number(importe) !== 0).map(([medio, importe]) => `<tr><td>${escaparHtmlResguardoPM08(medio)}</td><td>${dinero(importe)}</td></tr>`).join("");
   const contextoHtml = [
     ["Local", localNombre || contexto.localId || "—"],
@@ -24819,6 +24908,9 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
   const [contado, setContado] = (0, import_react4.useState)("");
   const [notas, setNotas] = (0, import_react4.useState)("");
   const [denominaciones, setDenominaciones] = (0, import_react4.useState)({});
+  const denominacionesActualesRef = (0, import_react4.useRef)({});
+  const historialDenominacionesRef = (0, import_react4.useRef)([]);
+  const [, setVersionHistorialDenominaciones] = (0, import_react4.useState)(0);
   const [modoConteo, setModoConteo] = (0, import_react4.useState)("manual");
   const [familiaDenominacion, setFamiliaDenominacion] = (0, import_react4.useState)("billetes");
   const valoresDenominacion = valoresDenominacionCompleta.filter((valor) => familiaDenominacion === "billetes" ? valor >= 5 : valor < 5);
@@ -24917,18 +25009,41 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
   const efectivoEsperadoLocal = redondearDineroPM08(efectivoBase + ajustesVentaEfectivo + netoCaja);
   const efectivoEsperado = esperadoDelServidor ? esperadoServidor.estado === "ok" ? redondearDineroPM08(esperadoServidor.esperado) : null : efectivoEsperadoLocal;
   const MAX_UNIDADES_DENOMINACION = 100000;
-  const clavesDenominacionValidas = new Set(valoresDenominacion.map((valor) => String(valor)));
+  const clavesDenominacionValidas = new Set(valoresDenominacionCompleta.map((valor) => String(valor)));
   const denominacionesInvalidas = Object.entries(denominaciones).some(([valor, cantidad]) => !clavesDenominacionValidas.has(valor) || cantidad !== "" && (!Number.isInteger(Number(cantidad)) || Number(cantidad) < 0 || Number(cantidad) > MAX_UNIDADES_DENOMINACION));
   const denominacionesLimpias = Object.fromEntries(Object.entries(denominaciones).filter(([_22, cantidad]) => Number(cantidad) > 0).map(([valor, cantidad]) => [valor, Number(cantidad)]));
   const estaEnModoDenominaciones = modoConteo === "denominaciones";
   const totalDenominacionesCentimos = Object.entries(denominacionesLimpias).reduce((total, [valor, cantidad]) => total + Math.round(Number(valor) * 100) * cantidad, 0);
   const totalDenominaciones = totalDenominacionesCentimos / 100;
+  const totalBilletesCentimos = valoresDenominacionCompleta.filter((valor) => valor >= 5).reduce((total, valor) => total + Math.round(valor * 100) * (Number(denominacionesLimpias[String(valor)]) || 0), 0);
+  const totalMonedasCentimos = valoresDenominacionCompleta.filter((valor) => valor < 5).reduce((total, valor) => total + Math.round(valor * 100) * (Number(denominacionesLimpias[String(valor)]) || 0), 0);
+  const reemplazarDenominaciones = (siguiente, guardarDeshacer = true) => {
+    const actual = denominacionesActualesRef.current || {};
+    const normalizado = siguiente && typeof siguiente === "object" && !Array.isArray(siguiente) ? { ...siguiente } : {};
+    if (guardarDeshacer && JSON.stringify(actual) !== JSON.stringify(normalizado)) historialDenominacionesRef.current = [...historialDenominacionesRef.current, { ...actual }].slice(-50);
+    denominacionesActualesRef.current = normalizado;
+    setDenominaciones(normalizado);
+    setVersionHistorialDenominaciones((version) => version + 1);
+  };
+  const deshacerDenominacion = () => {
+    const historial = historialDenominacionesRef.current;
+    if (!historial.length) return;
+    const anterior = historial[historial.length - 1];
+    historialDenominacionesRef.current = historial.slice(0, -1);
+    denominacionesActualesRef.current = { ...anterior };
+    setDenominaciones({ ...anterior });
+    setVersionHistorialDenominaciones((version) => version + 1);
+  };
+  const vaciarDenominaciones = () => {
+    if (!Object.values(denominacionesActualesRef.current || {}).some((cantidad) => Number(cantidad) > 0)) return;
+    if (typeof window !== "undefined" && !window.confirm("¿Vaciar todas las cantidades de billetes y monedas? Podrás deshacerlo.")) return;
+    reemplazarDenominaciones({}, true);
+  };
   const ajustarDenominacion = (valor, delta) => {
     const clave = String(valor);
-    setDenominaciones((actual) => {
-      const siguiente = Math.min(MAX_UNIDADES_DENOMINACION, Math.max(0, (Number(actual[clave]) || 0) + delta));
-      return { ...actual, [clave]: siguiente ? String(siguiente) : "" };
-    });
+    const actual = denominacionesActualesRef.current || {};
+    const siguiente = Math.min(MAX_UNIDADES_DENOMINACION, Math.max(0, (Number(actual[clave]) || 0) + delta));
+    reemplazarDenominaciones({ ...actual, [clave]: siguiente ? String(siguiente) : "" }, true);
   };
   const cambiarModoConteo = (siguiente) => {
     if (siguiente === modoConteo) return;
@@ -24938,7 +25053,11 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
   const contadoNumero = estaEnModoDenominaciones ? totalDenominaciones : Number.isFinite(contadoManualNumero) ? redondearDineroPM08(contadoManualNumero) : NaN;
   const diferencia = Number.isFinite(contadoNumero) && efectivoEsperado !== null ? redondearDineroPM08(contadoNumero - efectivoEsperado) : null;
   const yaArqueado = arqueos.find((a22) => a22.fecha === fecha && a22.estado !== "ANULADO" && (!sessionIdServidor || String(a22.sessionId || "") === String(sessionIdServidor)));
-  const contadoParaCierre = yaArqueado && Number.isFinite(Number(yaArqueado.efectivoContado)) ? Number(yaArqueado.efectivoContado) : Number.isFinite(Number(conteoConfirmado)) ? Number(conteoConfirmado) : contadoNumero;
+  const conteoArqueado = yaArqueado && yaArqueado.efectivoContado !== null && yaArqueado.efectivoContado !== void 0 && yaArqueado.efectivoContado !== "" && Number.isFinite(Number(yaArqueado.efectivoContado)) ? { efectivoContado: Number(yaArqueado.efectivoContado), denominaciones: yaArqueado.denominaciones && typeof yaArqueado.denominaciones === "object" ? yaArqueado.denominaciones : {}, modoConteo: yaArqueado.modoConteo === "denominaciones" ? "denominaciones" : "manual" } : null;
+  const conteoConfirmadoValido = conteoConfirmado && conteoConfirmado.efectivoContado !== null && conteoConfirmado.efectivoContado !== void 0 && conteoConfirmado.efectivoContado !== "" && Number.isFinite(Number(conteoConfirmado.efectivoContado));
+  const conteoEnEdicion = Number.isFinite(contadoNumero) ? { efectivoContado: contadoNumero, denominaciones: estaEnModoDenominaciones ? denominacionesLimpias : {}, modoConteo } : null;
+  const conteoParaCierre = conteoArqueado || (conteoConfirmadoValido ? conteoConfirmado : conteoEnEdicion);
+  const contadoParaCierre = conteoParaCierre ? Number(conteoParaCierre.efectivoContado) : NaN;
   async function ejecutarAccionCierre(nombre, accion) {
     if (accionCierre || typeof accion !== "function") return;
     setError("");
@@ -24990,21 +25109,22 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
     setMotivoAnulacion("");
     setConteoConfirmado(null);
     setFamiliaDenominacion("billetes");
-    const pendiente = typeof leerBorradorArqueo === "function" ? leerBorradorArqueo(fecha) : null;
+    historialDenominacionesRef.current = [];
+    reemplazarDenominaciones({}, false);
+    const pendiente = typeof leerBorradorArqueo === "function" ? leerBorradorArqueo(fecha, sessionIdServidor) : null;
     if (!pendiente) {
       setBorradorRecuperado(false);
       setContado("");
-      setDenominaciones({});
       setModoConteo("manual");
       setNotas("");
       return;
     }
     setContado(String(pendiente.efectivoContado ?? ""));
-    setDenominaciones(pendiente.denominaciones || {});
+    reemplazarDenominaciones(pendiente.denominaciones || {}, false);
     setModoConteo(pendiente.modoConteo === "denominaciones" || Object.keys(pendiente.denominaciones || {}).length > 0 ? "denominaciones" : "manual");
     setNotas(pendiente.notas || "");
     setBorradorRecuperado(true);
-  }, [fecha]);
+  }, [fecha, sessionIdServidor]);
   (0, import_react4.useEffect)(() => {
     if (typeof leerBorradorMovimientoCaja === "function" && leerBorradorMovimientoCaja()) setMostrarMovimientosCaja(true);
   }, [fecha]);
@@ -25062,9 +25182,12 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
       }
       setExito(`Arqueo confirmado${r2.replayed ? " sin duplicar" : ""}: esperado \u20AC${fmt(r2.arqueo.efectivoEsperado)}, contado \u20AC${fmt(r2.arqueo.efectivoContado)}.`);
       setUltimoResguardo({ arqueo: r2.arqueo, contexto: esperadoServidor.estado === "ok" ? esperadoServidor : {}, localNombre, denominaciones: estaEnModoDenominaciones ? denominacionesLimpias : {}, medios: porMedio, cierre: estadoCierre });
-      setConteoConfirmado(Number(r2.arqueo?.efectivoContado));
+      const efectivoConfirmado = r2.arqueo?.efectivoContado;
+      const efectivoConfirmadoNumero = efectivoConfirmado === null || efectivoConfirmado === void 0 || efectivoConfirmado === "" ? NaN : Number(efectivoConfirmado);
+      setConteoConfirmado(Number.isFinite(efectivoConfirmadoNumero) ? { efectivoContado: efectivoConfirmadoNumero, denominaciones: estaEnModoDenominaciones ? denominacionesLimpias : {}, modoConteo } : null);
       setContado("");
-      setDenominaciones({});
+      historialDenominacionesRef.current = [];
+      reemplazarDenominaciones({}, false);
       setModoConteo("manual");
       setNotas("");
       setBorradorRecuperado(false);
@@ -25093,6 +25216,9 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
     }
   }
   const estadoDiferencia = (valor) => valor === 0 ? "Cuadra" : valor > 0 ? `+\u20AC${fmt(valor)}` : `\u2212\u20AC${fmt(Math.abs(valor))}`;
+  const conteoRecuperado = estadoCierre?.conteo?.denominaciones?.version === 1 ? estadoCierre.conteo : null;
+  const unidadesRecuperadas = conteoRecuperado?.denominaciones?.unidades && typeof conteoRecuperado.denominaciones.unidades === "object" ? conteoRecuperado.denominaciones.unidades : {};
+  const totalRecuperadoCentimos = Object.entries(unidadesRecuperadas).reduce((total, [valor, cantidad]) => total + Math.round(Number(valor) * 100) * (Number(cantidad) || 0), 0);
   const historial = arqueos.length === 0 ? h3(Empty, { text: "Todav\xEDa no has hecho ning\xFAn arqueo." }) : h3("div", { className: "space-y-1.5" }, arqueos.slice(0, 30).map((a22) => {
     const anulada = a22.estado === "ANULADO";
     const tieneAnulacionPosterior = movimientos.some((m22) => m22.origen === "anularVenta" && (() => {
@@ -25130,9 +25256,26 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
       h3("div", { className: "text-[11.5px] mb-2", style: { color: C2.inkSoft } }, "Guardar arqueo registra el conteo. El cierre provisional bloquea la sesión para revisión y el definitivo la deja cerrada; son acciones distintas."),
       h3("div", { className: "text-[11.5px] mb-2", "data-arqueo-cierre-estado": estadoCierre?.sessionEstado || "cargando" }, estadoCierre?.sessionEstado === "ABIERTA" ? "Sesión abierta: inicia el cierre cuando hayas terminado de operar." : estadoCierre?.sessionEstado === "EN_CIERRE" ? "Cierre iniciado: confirma el provisional con el importe contado." : estadoCierre?.sessionEstado === "CIERRE_PROVISIONAL" ? "Cierre provisional: revisa diferencias y finaliza cuando esté autorizado." : estadoCierre?.sessionEstado === "CERRADA_FINAL" ? "Sesión cerrada definitivamente. El arqueo queda bloqueado." : estadoCierre?.estado === "ERROR" ? `Estado no disponible: ${estadoCierre.error}` : "Consultando el estado de la sesión…"),
       estadoCierre?.sessionEstado === "ABIERTA" && h3(Btn, { small: true, disabled: accionCierre, onClick: () => ejecutarAccionCierre("inicio del cierre", iniciarCierreSesionCajaA10) }, accionCierre ? "Procesando…" : "Iniciar cierre provisional"),
-      estadoCierre?.sessionEstado === "EN_CIERRE" && h3(Btn, { small: true, disabled: accionCierre || !Number.isFinite(contadoParaCierre), onClick: () => ejecutarAccionCierre("cierre provisional", () => confirmarCierreProvisionalA10({ efectivoContado: contadoParaCierre })) }, accionCierre ? "Procesando…" : "Confirmar cierre provisional"),
+      estadoCierre?.sessionEstado === "EN_CIERRE" && h3(Btn, { small: true, disabled: accionCierre || !Number.isFinite(contadoParaCierre), onClick: () => ejecutarAccionCierre("cierre provisional", () => confirmarCierreProvisionalA10(conteoParaCierre || {})) }, accionCierre ? "Procesando…" : "Confirmar cierre provisional"),
       estadoCierre?.sessionEstado === "CIERRE_PROVISIONAL" && h3("div", { className: "flex flex-wrap gap-2" }, h3(Btn, { small: true, disabled: accionCierre, onClick: () => ejecutarAccionCierre("cierre definitivo", finalizarCierreSesionCajaA10) }, accionCierre ? "Procesando…" : "Finalizar cierre definitivo"), typeof reabrirCierreProvisionalA10 === "function" && h3(Btn, { small: true, variant: "ghost", disabled: accionCierre, onClick: () => ejecutarAccionCierre("reapertura", () => reabrirCierreProvisionalA10({ motivo: "Revisión solicitada desde Arqueo de caja" })) }, "Reabrir para revisar"))
     ) : null,
+    conteoRecuperado && h3(Card, { className: "mb-4", style: { background: C2.accentSoft, border: "none" }, "data-arqueo-conteo-recuperado": "1" },
+      h3("div", { className: "text-[12.5px] font-semibold mb-1" }, "Conteo recuperado del cierre"),
+      h3("div", { className: "text-[11.5px] mb-2", style: { color: C2.inkSoft } }, "Se ha recuperado desde el registro autoritativo del servidor; no se reutiliza un borrador de otra sesión."),
+      h3("div", { className: "text-[12px] mono" }, `Modo: ${conteoRecuperado.denominaciones.modo === "denominaciones" ? "denominaciones" : "manual"} · Total: €${fmt(totalRecuperadoCentimos / 100)}`),
+      Object.keys(unidadesRecuperadas).length ? h3("div", { className: "text-[11px] mt-1 mono" }, Object.entries(unidadesRecuperadas).map(([valor, cantidad]) => `${valor}€ × ${cantidad}`).join(" · ")) : h3("div", { className: "text-[11px] mt-1", style: { color: C2.inkSoft } }, "Sin unidades de denominación; el importe se registró como conteo manual o cero."),
+      estadoCierre?.conteoError ? h3("div", { className: "text-[11px] mt-2", role: "alert", style: { color: C2.amber } }, `No se pudo recuperar el desglose: ${estadoCierre.conteoError}`) : null,
+      h3(Btn, { small: true, className: "mt-2", onClick: () => {
+        const resultado = abrirResguardoArqueoPM08({
+          arqueo: { fecha: estadoCierre?.operating_day || esperadoServidor.operatingDay || fecha, efectivoEsperado: estadoCierre?.expected_amount, efectivoContado: conteoRecuperado.counted_amount, diferencia: estadoCierre?.difference, estado: estadoCierre?.sessionEstado || "CIERRE_PROVISIONAL" },
+          contexto: { localId, cajaId: esperadoServidor.cajaId, terminalId: esperadoServidor.terminalId, sessionId: esperadoServidor.sessionId, operatingDay: estadoCierre?.operating_day || esperadoServidor.operatingDay || fecha },
+          localNombre,
+          denominaciones: unidadesRecuperadas,
+          cierre: estadoCierre
+        });
+        if (!resultado.ok) setError(resultado.error);
+      } }, "Abrir resguardo recuperado")
+    ),
     h3(Card, { className: "mb-4", style: { background: C2.accentSoft, border: "none" }, "data-arqueo-contexto": "1" },
       h3("div", { className: "text-[12.5px] font-semibold mb-2" }, "Contexto del arqueo"),
       h3("div", { className: "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 text-[10.5px]" },
@@ -25212,11 +25355,11 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
             h3("button", { type: "button", disabled: enviando, onClick: () => ajustarDenominacion(valor, 1), "aria-label": `Añadir ${esMoneda ? "una moneda" : "un billete"} de ${etiqueta} euros`, className: "flex flex-col items-center justify-center gap-1 w-full rounded-lg touch-manipulation", style: { minHeight: 88 }, "data-denominacion-valor": clave }, h3("img", { src: imagenDenominacion(valor), alt: "", "aria-hidden": "true", loading: "lazy", decoding: "async", draggable: false, onError: (e2) => {
               e2.currentTarget.style.display = "none";
             }, style: { width: esMoneda ? 48 : 84, height: esMoneda ? 48 : 38, objectFit: "contain" } }), h3("span", { className: "font-semibold mono", style: { color: C2.ink } }, "\u20AC", etiqueta), h3("span", { className: "text-[10px]", style: { color: C2.inkSoft } }, esMoneda ? "Tocar para añadir moneda" : "Tocar para añadir billete")),
-            h3("div", { className: "flex items-center justify-center gap-2" }, h3("button", { type: "button", disabled: enviando || cantidad === 0, onClick: () => ajustarDenominacion(valor, -1), "aria-label": `Quitar ${esMoneda ? "una moneda" : "un billete"} de ${etiqueta} euros`, className: "rounded-md touch-manipulation", style: { minWidth: 48, minHeight: 48, border: `1px solid ${C2.line}` } }, "−"), h3(Input, { type: "number", min: "0", max: String(MAX_UNIDADES_DENOMINACION), step: "1", inputMode: "numeric", value: denominaciones[clave] ?? "", disabled: enviando, onChange: (e2) => setDenominaciones((actual) => ({ ...actual, [clave]: e2.target.value })), "aria-label": `Cantidad de ${esMoneda ? "monedas" : "billetes"} de ${etiqueta} euros`, className: "mono font-semibold text-center", style: { width: 64, minHeight: 48 } }), h3("button", { type: "button", disabled: enviando || cantidad >= MAX_UNIDADES_DENOMINACION, onClick: () => ajustarDenominacion(valor, 1), "aria-label": `Añadir ${esMoneda ? "una moneda" : "un billete"} de ${etiqueta} euros`, className: "rounded-md touch-manipulation", style: { minWidth: 48, minHeight: 48, border: `1px solid ${C2.line}` } }, "+")),
+            h3("div", { className: "flex items-center justify-center gap-2" }, h3("button", { type: "button", disabled: enviando || cantidad === 0, onClick: () => ajustarDenominacion(valor, -1), "aria-label": `Quitar ${esMoneda ? "una moneda" : "un billete"} de ${etiqueta} euros`, className: "rounded-md touch-manipulation", style: { minWidth: 48, minHeight: 48, border: `1px solid ${C2.line}` } }, "−"), h3(Input, { type: "number", min: "0", max: String(MAX_UNIDADES_DENOMINACION), step: "1", inputMode: "numeric", value: denominaciones[clave] ?? "", disabled: enviando, onChange: (e2) => reemplazarDenominaciones({ ...denominacionesActualesRef.current, [clave]: e2.target.value }, true), "aria-label": `Cantidad de ${esMoneda ? "monedas" : "billetes"} de ${etiqueta} euros`, className: "mono font-semibold text-center", style: { width: 64, minHeight: 48 } }), h3("button", { type: "button", disabled: enviando || cantidad >= MAX_UNIDADES_DENOMINACION, onClick: () => ajustarDenominacion(valor, 1), "aria-label": `Añadir ${esMoneda ? "una moneda" : "un billete"} de ${etiqueta} euros`, className: "rounded-md touch-manipulation", style: { minWidth: 48, minHeight: 48, border: `1px solid ${C2.line}` } }, "+")),
             h3("div", { className: "text-[10px] mono", style: { color: C2.inkSoft } }, `Subtotal: \u20AC${fmt(Math.round(valor * 100) * cantidad / 100)}`)
           );
         })),
-        h3("div", { className: "p-2 mb-3 rounded-lg", style: { background: C2.surface, border: `1px solid ${C2.line}`, position: "sticky", bottom: "calc(3.5rem + env(safe-area-inset-bottom))", zIndex: 2 }, "data-arqueo-total-fijo": "1", "data-arqueo-action-bar": "1" }, h3("div", { className: "text-xl font-semibold mono" }, estaEnModoDenominaciones ? `Total por denominaciones: \u20AC${fmt(contadoNumero)}` : `Total contado: \u20AC${fmt(contadoNumero)}`), estaEnModoDenominaciones && h3("div", { className: "text-[10.5px]", style: { color: C2.inkSoft } }, "Toca una imagen para añadir; también puedes editar las unidades."), h3(Btn, { claseExtra: "w-full sm:w-auto justify-center mt-2", disabled: enviando || Number.isFinite(diferencia) && Math.abs(diferencia) >= 0.01 && !notas.trim(), onClick: submit }, enviando ? "Confirmando\u2026" : "Guardar arqueo")),
+        h3("div", { className: "p-2 mb-3 rounded-lg", style: { background: C2.surface, border: `1px solid ${C2.line}`, position: "sticky", bottom: "calc(3.5rem + env(safe-area-inset-bottom))", zIndex: 2 }, "data-arqueo-total-fijo": "1", "data-arqueo-action-bar": "1" }, estaEnModoDenominaciones && h3("div", { className: "grid grid-cols-2 gap-2 mb-2 text-[11px] mono" }, h3("div", { className: "p-1.5 rounded", style: { background: C2.bg } }, "Billetes: ", `\u20AC${fmt(totalBilletesCentimos / 100)}`), h3("div", { className: "p-1.5 rounded", style: { background: C2.bg } }, "Monedas: ", `\u20AC${fmt(totalMonedasCentimos / 100)}`)), h3("div", { className: "text-xl font-semibold mono" }, estaEnModoDenominaciones ? `Total por denominaciones: \u20AC${fmt(contadoNumero)}` : `Total contado: \u20AC${fmt(contadoNumero)}`), estaEnModoDenominaciones && h3("div", { className: "text-[10.5px]", style: { color: C2.inkSoft } }, "Toca una imagen para añadir; también puedes editar las unidades."), estaEnModoDenominaciones && h3("div", { className: "flex flex-wrap gap-2 mt-2" }, h3(Btn, { small: true, variant: "ghost", disabled: enviando || !historialDenominacionesRef.current.length, onClick: deshacerDenominacion }, "Deshacer"), h3(Btn, { small: true, variant: "ghost", disabled: enviando || !Object.values(denominacionesActualesRef.current || {}).some((cantidad) => Number(cantidad) > 0), onClick: vaciarDenominaciones }, "Vaciar todo")), h3(Btn, { claseExtra: "w-full sm:w-auto justify-center mt-2", disabled: enviando || Number.isFinite(diferencia) && Math.abs(diferencia) >= 0.01 && !notas.trim(), onClick: submit }, enviando ? "Confirmando\u2026" : "Guardar arqueo")),
         diferencia !== null && h3("div", { className: "text-[12.5px] mb-2", style: { color: diferencia === 0 ? C2.accent : Math.abs(diferencia) < 1 ? C2.amber : C2.red } }, diferencia === 0 ? "Cuadra exacto." : diferencia > 0 ? `Sobran \u20AC${fmt(diferencia)}` : `Faltan \u20AC${fmt(Math.abs(diferencia))}`),
         diferencia !== null && Math.abs(diferencia) >= 0.01 && h3("div", { className: "text-[11.5px] mb-2", style: { color: C2.amber } }, "Para confirmar un cierre con diferencia, escribe el motivo y revisa el efectivo contado."),
         h3(Field, { label: diferencia !== null && Math.abs(diferencia) >= 0.01 ? "Motivo del descuadre (obligatorio)" : "Notas (opcional)" }, h3(Input, { value: notas, disabled: enviando, onChange: (e2) => setNotas(e2.target.value), placeholder: "Ej.: retirada no registrada, cambio inicial incorrecto…" }))
