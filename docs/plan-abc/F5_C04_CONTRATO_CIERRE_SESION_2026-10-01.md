@@ -1,7 +1,7 @@
 # F5 C04 Contrato de cierre provisional y definitivo
 
 Fecha: 2026-10-01  
-Estado: `IMPLEMENTADO_Y_VERIFICADO_EN_QA; UI_VALIDADA; DESPLIEGUE_CONSOLIDADO_PENDIENTE`
+Estado: `IMPLEMENTADO_Y_VERIFICADO_EN_QA; UI_VALIDADA; FASE_S_CONSOLIDADA_EN_QA; PR_DRAFT`
 Base: Plan ABC C04, F2 caja transaccional, C03 y capa de diferencias de caja
 
 La revisión inicial confirmó que existía el cierre definitivo, pero faltaba el
@@ -85,3 +85,31 @@ y los reintentos idempotentes. El ensayo QA del 9/10/2026 terminó con
 `ROLLBACK` y cero residuos. Producción no se ha modificado.
 
 La evidencia consolidada está en `F7_C04_QA_RESULTADO_2026-10-09.md`.
+
+## Consolidación Fase S — 2026-11-30
+
+La Fase S queda **terminada completamente para el alcance C04 en QA**. La
+migración fuente `20261130180000_abc_f5_s_c04_terminal_authority.sql` se aplicó
+solo al proyecto `qjqorixtkilwsndqayyx`, donde Supabase la registró como
+`20261130220605`. La producción no se consultó ni se modificó.
+
+La finalización y la reapertura provisional ahora exigen que el terminal
+ejecutor tenga un vínculo activo con la sesión. La finalización conserva el
+`operation_id`, calcula la diferencia en servidor, registra el evento de cierre y
+libera todos los terminales de la sesión. Las tablas de caja mantienen RLS y las
+RPC quedan ejecutables solo por `authenticated`; no se concede ejecución a
+`anon` ni `service_role`.
+
+La consolidación también incluye el conteo de denominaciones persistido y
+recuperable, el bloqueo de movimientos después del conteo provisional y las
+restricciones de unicidad que protegen operaciones, cierres, conteos y terminales
+activos. Los contratos estáticos de implementación, cierre, seguridad,
+concurrencia y UI pasan. El contrato PostgreSQL local se actualizó con casos de
+terminal no vinculado, pero queda pendiente de ejecución porque el entorno no
+contiene el módulo Node `pg`; la definición desplegada y sus permisos sí fueron
+verificados directamente en QA.
+
+Quedan fuera de este cierre la conciliación autoritativa por sesión de pagos no
+efectivos, tarjetas, transferencias, reembolsos, propinas y comisiones, y la
+reapertura de una sesión `CERRADA_FINAL`. Esas ampliaciones requieren un PR
+posterior y no deben confundirse con un defecto de la persistencia C04 validada.

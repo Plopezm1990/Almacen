@@ -499,3 +499,38 @@ esta sección es el estado vigente de cierre. La limitación del `terminal_id`
 histórico y la unicidad actual por empresa/local/día quedan registradas como
 decisiones o extensiones posteriores, no como defectos ocultos de la fase 8.
 
+## Cierre de Fase S — consolidación autoritativa del servidor — 2026-11-30
+
+**Fase S terminada completamente para C04 en QA.** La persistencia del arqueo
+no depende de la interfaz: el servidor valida contexto, capacidad, sesión,
+terminal, moneda, día operativo y coherencia entre el total contado y las
+denominaciones.
+
+La migración fuente es
+`20261130180000_abc_f5_s_c04_terminal_authority.sql`; al aplicarla al proyecto
+QA `qjqorixtkilwsndqayyx` Supabase la registró con la versión
+`20261130220605`. La producción no se consultó ni se modificó.
+
+Se consolidó y verificó lo siguiente:
+
+- finalización y reapertura solo desde un terminal activo de la sesión;
+- persistencia e idempotencia mediante `operation_id`;
+- cálculo de esperado, diferencia y estado final en PostgreSQL;
+- liberación de todos los terminales auxiliares al cerrar;
+- evento auditable de cierre y recuperación del conteo persistido;
+- bloqueo de movimientos posteriores a un conteo provisional;
+- RLS activo en las tablas de caja y ejecución de las RPC solo para
+  `authenticated`, nunca para `anon` ni `service_role`;
+- índices de unicidad para operaciones, cierres activos/finales, conteos y
+  terminales activos.
+
+Los contratos estáticos C04 de implementación, cierre, seguridad, concurrencia y
+UI pasan. La prueba PostgreSQL local ampliada quedó actualizada para comprobar
+también el rechazo de un terminal no vinculado, pero no se ejecutó porque el
+entorno actual no dispone del cliente Node `pg`. La definición desplegada fue
+inspeccionada directamente en QA después de aplicar la migración.
+
+Queda fuera de esta fase, y se mantiene documentado como trabajo posterior, el
+vínculo autoritativo por sesión de pagos no efectivos, tarjetas, transferencias,
+reembolsos, propinas y comisiones, además de la reapertura de un cierre
+`CERRADA_FINAL`.

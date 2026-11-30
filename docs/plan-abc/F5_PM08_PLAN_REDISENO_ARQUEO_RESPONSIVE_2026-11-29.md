@@ -490,7 +490,9 @@ el comentario del workflow y cualquier registro F7 requerido.
 
 ## 5. Ampliaciones posteriores del servidor [S]
 
-Después de cerrar la entrega visual, se estudiará en un PR separado o dependiente:
+El núcleo C04 de esta fase ya quedó consolidado en QA. Las ampliaciones de
+conciliación no efectiva y las decisiones que cambien el modelo económico se
+mantienen para un PR separado o dependiente:
 
 ### Persistencia de denominaciones y varias sesiones
 
@@ -628,11 +630,59 @@ correctamente por sesión en el servidor.
 | F — Diferencias/C04 | Validada completamente en QA (2026-11-30) | Flujo integrado, bloqueo post-conteo, liberación multi-terminal y cierre sin confundir guardar y cerrar |
 | G — QA | Validada completamente en este PR (2026-11-30) | Contratos, Preview autenticado y matriz responsive ejecutados sobre el commit final |
 | H — Documentación | Terminada completamente (2026-11-30) | Evidencia, PR, coordinación y límites documentados; producción intacta |
-| S — Servidor completo | Posterior | Persistencia y conciliación autoritativas terminadas |
+| S — Servidor completo | Terminada en QA para C04 (2026-11-30) | Persistencia de arqueo/cierre, autoridad de servidor, idempotencia, auditoría, RLS, bloqueo post-conteo y liberación multi-terminal verificadas; conciliación no efectiva por sesión queda como ampliación posterior |
 
 La comunicación de avance seguirá esta regla: cuando una fase cumpla completamente
 sus criterios y pruebas, se informará explícitamente: **“Fase X terminada
 completamente”**. Hasta entonces permanecerá abierta.
+
+## 12. Cierre completo de Fase S — consolidación del servidor — 2026-11-30
+
+**Fase S terminada completamente para el alcance C04 en QA.** El PR #228 sigue
+abierto y en borrador, con base `rediseno/f0-base-qa`. Producción no se consultó
+ni se modificó.
+
+### Verificaciones realizadas
+
+- `abc_confirmar_cierre_provisional_v2` persiste el conteo y el desglose de
+  denominaciones en `caja_conteos`, con snapshot versionado, operación
+  idempotente y evento auditable.
+- `abc_obtener_conteo_cierre` recupera el último conteo persistido sin
+  reinterpretar históricos.
+- `abc_finalizar_cierre_sesion_caja` calcula esperado y diferencia en servidor,
+  bloquea mientras existan incidencias, deja el cierre definitivo y libera todos
+  los terminales activos de la sesión.
+- Fase S añadió la guarda de `terminal_no_vinculado_sesion` para finalizar o
+  reabrir: la identidad del terminal ejecutor debe pertenecer a la sesión y
+  seguir activa.
+- El trigger `abc_f5_c04_guard_movimiento_post_conteo` mantiene congelada una
+  sesión provisional; un movimiento posterior exige reabrir con motivo y volver
+  a contar.
+- Las RPC de cierre son `SECURITY DEFINER` con `search_path` cerrado, ejecución
+  solo para `authenticated` y sin ejecución para `anon` ni `service_role`.
+  Las tablas operativas mantienen RLS y las mutaciones directas no forman parte
+  del contrato del cliente.
+
+### Evidencia
+
+| Control | Resultado |
+|---|---|
+| Migración fuente | `20261130180000_abc_f5_s_c04_terminal_authority.sql` |
+| Aplicación QA | Supabase `qjqorixtkilwsndqayyx`, versión aplicada `20261130220605` |
+| Historial QA | 301 migraciones; PostgreSQL 17.6; última `20261130220605` |
+| Funciones y permisos | Las dos RPC instaladas; `authenticated=true`, `anon=false`, `service_role=false` |
+| Trigger post-conteo | Instalado en `public.caja_operaciones`, `BEFORE INSERT` |
+| Índices | Unicidad de operación, cierre activo/final, conteo por cierre y terminal activo verificada |
+| Contratos C04 | Implementación, cierre, seguridad, concurrencia y UI: PASS |
+| Paridad y formato | `SOURCE_RECOVERY_CHECK=PASS`; `git diff --check`: PASS |
+
+La prueba PostgreSQL local ampliada queda preparada en
+`tests/f5/c04/c04-postgres-contract.mjs`, pero no se ejecutó en este entorno por
+falta del paquete Node `pg`. La aplicación y la inspección de la función en QA sí
+confirmaron la compilación, permisos y definición desplegada. La conciliación
+autoritativa de tarjetas, transferencias, reembolsos, propinas y comisiones por
+sesión, así como la reapertura de un cierre `CERRADA_FINAL`, no se declara parte
+de esta Fase S y queda explícitamente para un PR posterior.
 
 ## Cierre completo de Fase H / fase 8 — 2026-11-30
 

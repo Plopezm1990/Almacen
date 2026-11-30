@@ -251,6 +251,9 @@ const EXCLUIDAS = new Set([
   // se promueven únicamente con el paquete C04 y sus contratos propios.
   '20261129150000_abc_f5_c04_liberar_terminales_auxiliares.sql',
   '20261129160000_abc_f5_c04_bloquear_movimientos_post_conteo.sql',
+  // Fase S C04: guarda de terminal activo en finalización y reapertura; QA
+  // únicamente, con contrato C04 propio y sin promoción a producción.
+  '20261130180000_abc_f5_s_c04_terminal_authority.sql',
   // H-04 / H-18 (Ola 2): encargos y pagos de encargo solo por funciones de servidor; quita TRUNCATE/REFERENCES/TRIGGER
   // sobrantes. Lo prueba, contra un Postgres de verdad:
   //   tests/rediseno/h04-h18-encargos-solo-funciones-pglite-contract.mjs
@@ -390,6 +393,11 @@ const JUSTIFICACION = {
     'tests/f5/c04/c04-close-implementation.mjs',
     'tests/f5/c04/c04-security-contract.mjs',
   ],
+  '20261130180000_abc_f5_s_c04_terminal_authority.sql': [
+    'tests/f5/c04/c04-close-implementation.mjs',
+    'tests/f5/c04/c04-postgres-contract.mjs',
+    'tests/f5/c04/c04-security-contract.mjs',
+  ],
 };
 
 const manifiesto = JSON.parse(
@@ -486,6 +494,7 @@ reemp.add('public.pm13_listar_pantallas_efectivas');
 // contrato de cierre que se revisará antes de una futura promoción.
 reemp.add('private.abc_c04_guard_movimiento_post_conteo');
 reemp.add('public.abc_finalizar_cierre_sesion_caja');
+reemp.add('public.abc_reabrir_cierre_provisional');
 const p4 = sql.slice(sql.indexOf('-- P4 ·'), sql.indexOf('-- P5 ·'));
 const enP4 = new Set([...p4.matchAll(/^\s+'((?:public|private)\.[a-z0-9_]+)'/gm)].map((m) => m[1]));
 assert.deepEqual([...reemp].sort(), [...enP4].sort(), 'P4: las funciones reemplazadas no coinciden con las de las migraciones');
