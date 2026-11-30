@@ -840,3 +840,30 @@ implementación y seguridad; runtime C03 (24/24); runtime PM08 (14/14); PM09
 P15, P16 y P17; paridad de fuentes y `git diff --check`. Fase F queda en
 **progreso técnico**, no se declara terminada hasta resolver la limitación
 multi-terminal y completar el smoke integrado de la Fase G.
+
+## 17. Corrección multi-terminal aplicada en QA — 2026-11-30
+
+Se añadió `20261129150000_abc_f5_c04_liberar_terminales_auxiliares.sql`.
+La función `public.abc_finalizar_cierre_sesion_caja` conserva sus guardas,
+idempotencia, permisos y cálculo económico, pero al pasar a `CERRADA_FINAL`
+marca `hasta=now()` en todos los vínculos activos de
+`caja_sesion_terminales` de la sesión. El resultado y el evento
+`CAJA_SESION_CERRADA` incluyen `terminales_liberados` para dejar la operación
+auditable.
+
+La migración se aplicó únicamente al proyecto QA
+`qjqorixtkilwsndqayyx`, con versión de historial `20261130155722`.
+La verificación directa confirmó una única firma de la función, ausencia del
+filtro antiguo por `p_terminal_id`, ejecución permitida solo a
+`authenticated`, y comentario actualizado. Producción no fue consultada ni
+modificada.
+
+El contrato C04 ahora crea dos terminales para la misma sesión y comprueba que
+ambos quedan liberados al finalizar. La prueba estática pasa. El contrato
+PostgreSQL local queda pendiente de ejecutar en un runner con `pg` instalado;
+el entorno actual no contiene ese paquete.
+
+Queda para el cierre de Fase F/G la prueba autenticada del flujo completo y la
+reproducción de movimientos compensatorios. La migración resuelve el bloqueo
+multi-terminal; no se debe considerar validado un conteo antiguo solo porque
+el importe neto vuelva a coincidir después de nuevos movimientos.

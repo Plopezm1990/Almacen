@@ -39,6 +39,7 @@ async function bootstrap(db) {
   await db.query(await readFile(resolve(root, 'supabase/migrations/20260928223000_pm10_cierre_sesion_caja.sql'), 'utf8'));
   await db.query(await readFile(resolve(root, 'supabase/migrations/20261001140000_abc_f5_c04_close_reopen.sql'), 'utf8'));
   await db.query(await readFile(resolve(root, 'supabase/migrations/20261129140000_abc_f5_c04_denominaciones_arqueo.sql'), 'utf8'));
+  await db.query(await readFile(resolve(root, 'supabase/migrations/20261129150000_abc_f5_c04_liberar_terminales_auxiliares.sql'), 'utf8'));
   await db.query(`
     insert into auth.users(id) values ('${owner}') on conflict (id) do nothing;
     insert into public.empresas(id,nombre,activo) values ('${empresa}','Empresa C04',true);
@@ -55,6 +56,8 @@ async function bootstrap(db) {
       values ('${session}','${empresa}','${local}','30000000-0000-0000-0000-000000000098','ABIERTA',1,now(),'${owner}');
     insert into public.caja_sesion_terminales(empresa_id,local_id,session_id,terminal_id,desde)
       values ('${empresa}','${local}','${session}','${terminal}',now());
+    insert into public.caja_sesion_terminales(empresa_id,local_id,session_id,terminal_id,desde)
+      values ('${empresa}','${local}','${session}','${terminal3}',now());
     insert into public.caja_sesion_responsables(empresa_id,local_id,session_id,user_id,desde,asignado_por,motivo)
       values ('${empresa}','${local}','${session}','${owner}',now(),'${owner}','TEST_C04');
   `);
@@ -113,6 +116,12 @@ try {
   await admin.query(`update public.efectos_pendientes set estado='COMPLETADO',completed_at=now(),next_attempt_at=null where dedupe_key='c04.pg.effect.dedupe'`);
   const finalized = await call(first, 'abc_finalizar_cierre_sesion_caja', ['c04.pg.final.ok.0001', empresa, local, { type: 'uuid', value: session }, { type: 'uuid', value: terminal }, 'EUR', { type: 'date', value: day }]);
   assert.equal(finalized.estado, 'CERRADA_FINAL');
+  assert.equal(finalized.terminales_liberados, 2, 'el cierre debe liberar el terminal ejecutor y el auxiliar');
+  const terminalesLiberados = await admin.query(
+    'select count(*)::int as total from public.caja_sesion_terminales where session_id=$1::uuid and hasta is not null',
+    [session],
+  );
+  assert.equal(terminalesLiberados.rows[0].total, 2, 'ningún terminal de la sesión debe quedar activo tras el cierre');
 
   const session2 = '40000000-0000-0000-0000-000000000099';
   const caja2 = '30000000-0000-0000-0000-000000000099';

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 const doc = fs.readFileSync('docs/plan-abc/F5_C04_CONTRATO_CIERRE_SESION_2026-10-01.md', 'utf8');
 const sql = fs.readFileSync('supabase/migrations/20261001140000_abc_f5_c04_close_reopen.sql', 'utf8');
 const faseDSql = fs.readFileSync('supabase/migrations/20261129140000_abc_f5_c04_denominaciones_arqueo.sql', 'utf8');
+const terminalesAuxiliaresSql = fs.readFileSync('supabase/migrations/20261129150000_abc_f5_c04_liberar_terminales_auxiliares.sql', 'utf8');
 
 for (const fn of [
   'abc_iniciar_cierre_sesion_caja',
@@ -32,6 +33,11 @@ assert.doesNotMatch(sql, /grant execute on function public\.[^;]+ to service_rol
 assert.match(doc, /IMPLEMENTADO_Y_VERIFICADO_EN_QA/);
 assert.match(doc, /Desplegar en QA la interfaz consolidada/i);
 assert.match(doc, /Reabrir una\s+sesión `CERRADA_FINAL` queda fuera/i);
+assert.match(terminalesAuxiliaresSql, /create or replace function public\.abc_finalizar_cierre_sesion_caja\(/i);
+assert.match(terminalesAuxiliaresSql, /update public\.caja_sesion_terminales set hasta=now\(\)/i);
+assert.doesNotMatch(terminalesAuxiliaresSql, /terminal_id=p_terminal_id and hasta is null/i);
+assert.match(terminalesAuxiliaresSql, /terminales_liberados/i);
+assert.match(terminalesAuxiliaresSql, /get diagnostics v_terminales_liberados = row_count/i);
 
 for (const term of [
   'abc_confirmar_cierre_provisional_v2',

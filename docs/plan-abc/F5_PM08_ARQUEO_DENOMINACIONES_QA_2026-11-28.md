@@ -427,9 +427,17 @@ Pruebas: `ABC_F5_C04_UI_CONTRACT=PASS`, contratos C04 de cierre,
 implementación y seguridad en verde, runtime C03 24/24, runtime PM08 14/14,
 PM09 P15/P16/P17, paridad de fuentes y `git diff --check`.
 
-Fase F continúa en progreso. Queda pendiente la migración aditiva para cerrar
-los vínculos de todos los terminales auxiliares al finalizar una sesión, además
-de la prueba integrada de movimientos compensados y el smoke autenticado de la
-Fase G. No se ha aplicado ninguna migración adicional al QA compartido ni se ha
-modificado producción.
+Fase F continúa en progreso. La migración aditiva
+`20261129150000_abc_f5_c04_liberar_terminales_auxiliares.sql` ya está aplicada
+únicamente en QA, con historial remoto `20261130155722`. C04 libera ahora todos
+los vínculos activos de la sesión y registra `terminales_liberados` en el
+resultado y en la auditoría. La verificación SQL confirmó que la firma activa
+ya no filtra por el terminal ejecutor y que solo `authenticated` puede
+ejecutarla.
+
+El contrato estático de C04 incluye una sesión con terminal principal y
+auxiliar. El contrato PostgreSQL local queda pendiente de un runner con el
+paquete `pg`, ausente en este entorno. También queda pendiente la prueba
+integrada de movimientos compensados y el smoke autenticado de la Fase G. No
+se ha modificado producción.
 
