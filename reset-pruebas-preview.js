@@ -133,7 +133,7 @@
       }
     }
 
-    // La lista de RPC de solo lectura permitidos antes de validar la instalación vive en la-arranque.js (H-56), que se carga antes
+    // La lista de RPC de solo lectura permitidos antes de validar la instalación vive en puerta-arranque.js (H-56), que se carga antes
     // que este archivo. Si no cargó, no se permite ninguno: la barrera falla cerrada.
     function rpcLecturaPermitido(pathname) {
       var arranque = window.LaArranque;

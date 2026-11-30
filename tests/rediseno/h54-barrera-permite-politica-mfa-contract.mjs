@@ -42,9 +42,9 @@ const ventana = {
   setInterval: () => 0
 };
 Object.assign(Storage.prototype, almacen());
-// Desde H-56 la lista de lecturas permitidas vive en la-arranque.js, que index.html carga antes que la barrera.
+// Desde H-56 la lista de lecturas permitidas vive en puerta-arranque.js, que index.html carga antes que la barrera.
 // Con H54_RESET (barrera antigua, que llevaba la lista dentro) no se carga.
-const rutaArranque = path.join(raiz, 'la-arranque.js');
+const rutaArranque = path.join(raiz, 'puerta-arranque.js');
 if (!process.env.H54_RESET && existsSync(rutaArranque)) new Function('window', `${await readFile(rutaArranque, 'utf8')}\nreturn true;`)(ventana);
 new Function('window', `${cuerpo}\nreturn true;`)(ventana);
 

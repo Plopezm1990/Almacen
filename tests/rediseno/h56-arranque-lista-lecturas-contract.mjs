@@ -1,13 +1,13 @@
 /**
- * Contrato de H-56: la lista de lecturas que el arranque puede hacer antes de validar la instalación es un DATO de `la-arranque.js`,
+ * Contrato de H-56: la lista de lecturas que el arranque puede hacer antes de validar la instalación es un DATO de `puerta-arranque.js`,
  * no una expresión regular escondida en la barrera.
  *
  *   node tests/rediseno/h56-arranque-lista-lecturas-contract.mjs
- *   H56_ARRANQUE=/ruta/la-arranque.js H56_RESET=/ruta/reset-pruebas-preview.js node tests/rediseno/h56-...
+ *   H56_ARRANQUE=/ruta/puerta-arranque.js H56_RESET=/ruta/reset-pruebas-preview.js node tests/rediseno/h56-...
  *
  * Tarea 2 del plan «puerta única de arranque» (docs/superpowers/plans/2026-11-30-puerta-unica-de-arranque.md). Se ejecuta el código REAL de
- * `la-arranque.js` y de la barrera temprana de `reset-pruebas-preview.js` con un `window` simulado y la protección activa (host de producción).
- * Si `la-arranque.js` no carga, la barrera tiene que seguir CERRADA: ningún RPC pasa.
+ * `puerta-arranque.js` y de la barrera temprana de `reset-pruebas-preview.js` con un `window` simulado y la protección activa (host de producción).
+ * Si `puerta-arranque.js` no carga, la barrera tiene que seguir CERRADA: ningún RPC pasa.
  */
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,7 +15,7 @@ import { readFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 
 const raiz = path.resolve(fileURLToPath(new URL('../../', import.meta.url)));
-const rutaArranque = process.env.H56_ARRANQUE || path.join(raiz, 'la-arranque.js');
+const rutaArranque = process.env.H56_ARRANQUE || path.join(raiz, 'puerta-arranque.js');
 const rutaReset = process.env.H56_RESET || path.join(raiz, 'reset-pruebas-preview.js');
 
 let fallos = 0;
@@ -30,7 +30,7 @@ const fin = reset.indexOf('// PM11 P10');
 const barrera = ini >= 0 && fin > ini ? reset.slice(ini, fin) : null;
 check('A0 se localiza la barrera temprana', !!barrera);
 const arranque = existsSync(rutaArranque) ? await readFile(rutaArranque, 'utf8') : null;
-check('A1 existe la-arranque.js', !!arranque, rutaArranque);
+check('A1 existe puerta-arranque.js', !!arranque, rutaArranque);
 if (!barrera) { console.log(`H56_ARRANQUE_LISTA_LECTURAS_CONTRACT=FAIL (${fallos})`); process.exit(1); }
 
 function nuevaVentana() {
@@ -55,7 +55,7 @@ async function intenta(v, ruta, metodo) {
 const BLOQ = 'POST_RESET_BARRIER_BLOCKED';
 const DE_SERIE = ['obtener_generacion_instalacion', 'obtener_contexto_operativo', 'mfa_politica_leer'];
 
-// ---------- B: con la-arranque.js ----------
+// ---------- B: con puerta-arranque.js ----------
 {
   const v = montar({ conArranque: true });
   const LA = v.LaArranque;
@@ -77,11 +77,11 @@ const DE_SERIE = ['obtener_generacion_instalacion', 'obtener_contexto_operativo'
   check('B10 instalacionValidada() refleja el aviso global', LA && LA.instalacionValidada() === false);
 }
 
-// ---------- C: sin la-arranque.js la barrera queda cerrada ----------
+// ---------- C: sin puerta-arranque.js la barrera queda cerrada ----------
 {
   const v = montar({ conArranque: false });
-  for (const n of DE_SERIE) check(`C1 sin la-arranque.js, ${n} queda BLOQUEADO (falla cerrado)`, (await intenta(v, `/rest/v1/rpc/${n}`, 'POST')) === BLOQ);
-  check('C2 sin la-arranque.js, auth y GET siguen pasando', (await intenta(v, '/auth/v1/user', 'GET')) === 'pasa' && (await intenta(v, '/rest/v1/perfiles', 'GET')) === 'pasa');
+  for (const n of DE_SERIE) check(`C1 sin puerta-arranque.js, ${n} queda BLOQUEADO (falla cerrado)`, (await intenta(v, `/rest/v1/rpc/${n}`, 'POST')) === BLOQ);
+  check('C2 sin puerta-arranque.js, auth y GET siguen pasando', (await intenta(v, '/auth/v1/user', 'GET')) === 'pasa' && (await intenta(v, '/rest/v1/perfiles', 'GET')) === 'pasa');
 }
 
 // ---------- D: la barrera ya no lleva la lista escrita ----------
