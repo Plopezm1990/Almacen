@@ -438,6 +438,11 @@ ejecutarla.
 El contrato estático de C04 incluye una sesión con terminal principal y
 auxiliar. El contrato PostgreSQL local queda pendiente de un runner con el
 paquete `pg`, ausente en este entorno. También queda pendiente la prueba
-integrada de movimientos compensados y el smoke autenticado de la Fase G. No
-se ha modificado producción.
+integrada de movimientos compensados y el smoke autenticado de la Fase G. La
+migración `20261129160000_abc_f5_c04_bloquear_movimientos_post_conteo.sql` ya
+está aplicada en QA y rechaza server-side los movimientos posteriores al
+conteo provisional con `cierre_conteo_desactualizado`, incluidos los
+compensatorios. La transacción aislada confirmó ese rechazo y el cierre
+multi-terminal, y terminó con `ROLLBACK` sin dejar datos. No se ha modificado
+producción.
 

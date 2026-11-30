@@ -863,7 +863,17 @@ ambos quedan liberados al finalizar. La prueba estática pasa. El contrato
 PostgreSQL local queda pendiente de ejecutar en un runner con `pg` instalado;
 el entorno actual no contiene ese paquete.
 
-Queda para el cierre de Fase F/G la prueba autenticada del flujo completo y la
-reproducción de movimientos compensatorios. La migración resuelve el bloqueo
-multi-terminal; no se debe considerar validado un conteo antiguo solo porque
-el importe neto vuelva a coincidir después de nuevos movimientos.
+También se añadió `20261129160000_abc_f5_c04_bloquear_movimientos_post_conteo.sql`.
+El trigger server-side rechaza con `cierre_conteo_desactualizado` cualquier
+movimiento de una sesión en `CIERRE_PROVISIONAL`, incluso si el movimiento
+compensaría otro y dejaría el mismo importe neto. Para continuar hay que
+reabrir con motivo, volver a contar y guardar un nuevo arqueo.
+
+La transacción aislada en QA comprobó el flujo completo con dos terminales:
+`CERRADA_FINAL`, `terminales_liberados=2`, `terminales_activos_despues=0` y
+`movimiento_compensatorio_rechazado=true`. Todo el fixture se ejecutó dentro
+de una transacción y terminó en `ROLLBACK`, por lo que no dejó datos de prueba.
+
+Queda para el cierre de Fase F/G el smoke autenticado visual con una sesión
+real de usuario; el Preview actual está en modo local porque no hay una sesión
+autenticada disponible en el navegador.
