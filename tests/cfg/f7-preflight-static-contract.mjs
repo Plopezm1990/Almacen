@@ -254,6 +254,9 @@ const EXCLUIDAS = new Set([
   // Fase S C04: guarda de terminal activo en finalización y reapertura; QA
   // únicamente, con contrato C04 propio y sin promoción a producción.
   '20261130180000_abc_f5_s_c04_terminal_authority.sql',
+  // Endurecimiento final C04 QA: lectura económica por permiso, validación
+  // legacy delegada al v2 y recuperación con día operativo persistido.
+  '20261130190000_abc_f5_c04_final_hardening.sql',
   // H-04 / H-18 (Ola 2): encargos y pagos de encargo solo por funciones de servidor; quita TRUNCATE/REFERENCES/TRIGGER
   // sobrantes. Lo prueba, contra un Postgres de verdad:
   //   tests/rediseno/h04-h18-encargos-solo-funciones-pglite-contract.mjs
@@ -398,6 +401,11 @@ const JUSTIFICACION = {
     'tests/f5/c04/c04-postgres-contract.mjs',
     'tests/f5/c04/c04-security-contract.mjs',
   ],
+  '20261130190000_abc_f5_c04_final_hardening.sql': [
+    'tests/f5/c04/c04-close-implementation.mjs',
+    'tests/f5/c04/c04-postgres-contract.mjs',
+    'tests/f5/c04/c04-security-contract.mjs',
+  ],
 };
 
 const manifiesto = JSON.parse(
@@ -495,6 +503,9 @@ reemp.add('public.pm13_listar_pantallas_efectivas');
 reemp.add('private.abc_c04_guard_movimiento_post_conteo');
 reemp.add('public.abc_finalizar_cierre_sesion_caja');
 reemp.add('public.abc_reabrir_cierre_provisional');
+reemp.add('private.abc_puede_leer_caja');
+reemp.add('public.abc_confirmar_cierre_provisional');
+reemp.add('public.abc_obtener_conteo_cierre');
 const p4 = sql.slice(sql.indexOf('-- P4 ·'), sql.indexOf('-- P5 ·'));
 const enP4 = new Set([...p4.matchAll(/^\s+'((?:public|private)\.[a-z0-9_]+)'/gm)].map((m) => m[1]));
 assert.deepEqual([...reemp].sort(), [...enP4].sort(), 'P4: las funciones reemplazadas no coinciden con las de las migraciones');

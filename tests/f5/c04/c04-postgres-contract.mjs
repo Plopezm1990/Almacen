@@ -38,6 +38,8 @@ async function bootstrap(db) {
   for (const name of migrations) await db.query(await readFile(resolve(root, 'supabase/migrations', name), 'utf8'));
   await db.query(await readFile(resolve(root, 'supabase/migrations/20260928223000_pm10_cierre_sesion_caja.sql'), 'utf8'));
   await db.query(await readFile(resolve(root, 'supabase/migrations/20261001140000_abc_f5_c04_close_reopen.sql'), 'utf8'));
+  await db.query(await readFile(resolve(root, 'supabase/migrations/20261002190000_abc_config_pieza1_dia_cajas.sql'), 'utf8'));
+  await db.query(await readFile(resolve(root, 'supabase/migrations/20261002210000_abc_config_pieza2_diferencia_caja.sql'), 'utf8'));
   await db.query(await readFile(resolve(root, 'supabase/migrations/20261129140000_abc_f5_c04_denominaciones_arqueo.sql'), 'utf8'));
   await db.query(await readFile(resolve(root, 'supabase/migrations/20261129150000_abc_f5_c04_liberar_terminales_auxiliares.sql'), 'utf8'));
   await db.query(await readFile(resolve(root, 'supabase/migrations/20261129160000_abc_f5_c04_bloquear_movimientos_post_conteo.sql'), 'utf8'));
@@ -176,6 +178,11 @@ try {
   const replayed = await call(first, 'abc_confirmar_cierre_provisional_v2', ['c04.pg.provisional.v2.0001', empresa, local, { type: 'uuid', value: session3 }, { type: 'uuid', value: terminal3 }, 'EUR', 52.5, { type: 'date', value: day }, 'denominaciones', { type: 'jsonb', value: unidades }]);
   assert.equal(replayed.conteo_id, provisional3.conteo_id, 'la repetición idempotente debe devolver el mismo conteo');
   await rejects(call(first, 'abc_finalizar_cierre_sesion_caja', ['c04.pg.final.wrong-terminal', empresa, local, { type: 'uuid', value: session3 }, { type: 'uuid', value: terminal }, 'EUR', { type: 'date', value: day }]), 'terminal_no_vinculado_sesion');
+  const differenceRegistered = await call(first, 'abc_registrar_diferencia_caja', ['c04.pg.difference.register.0001', empresa, local, { type: 'uuid', value: session3 }, 'Diferencia detectada en el recuento de prueba']);
+  assert.equal(differenceRegistered.estado, 'REGISTRADA');
+  assert.equal(differenceRegistered.requiere_aprobacion, true);
+  const differenceApproved = await call(first, 'abc_decidir_diferencia_caja', ['c04.pg.difference.approve.0001', empresa, local, { type: 'uuid', value: session3 }, 'APROBAR', 'Aprobación del propietario en prueba C04']);
+  assert.equal(differenceApproved.estado, 'APROBADA');
   const finalized3 = await call(first, 'abc_finalizar_cierre_sesion_caja', ['c04.pg.final.0003', empresa, local, { type: 'uuid', value: session3 }, { type: 'uuid', value: terminal3 }, 'EUR', { type: 'date', value: day }]);
   assert.equal(finalized3.estado, 'CERRADA_FINAL');
   assert.equal(finalized3.terminales_liberados, 1);

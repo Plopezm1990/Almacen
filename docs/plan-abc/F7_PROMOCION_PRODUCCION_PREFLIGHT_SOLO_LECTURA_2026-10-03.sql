@@ -245,7 +245,7 @@ select e.migracion, e.firma,
  order by e.migracion, e.firma;
 
 -- ============================================================================================================================
--- P4 · Copia de seguridad de las 83 funciones registradas para las migraciones candidatas y ventanas posteriores (create or replace). Es la base de la recuperación:
+-- P4 · Copia de seguridad de las 86 funciones registradas para las migraciones candidatas y ventanas posteriores (create or replace). Es la base de la recuperación:
 --      guardar la salida completa (definición incluida) ANTES de aplicar nada. Solo lectura de catálogo.
 -- ============================================================================================================================
 select n.nspname as esquema, p.proname as funcion, pg_get_function_identity_arguments(p.oid) as argumentos,
@@ -265,6 +265,7 @@ select n.nspname as esquema, p.proname as funcion, pg_get_function_identity_argu
     'private.abc_cap_catalogo',
     'private.abc_cap_techo_permite',
     'private.abc_descuento_politica',
+    'private.abc_puede_leer_caja',
     'private.abc_tiene_capacidad',
     'private.pm07_inicializar_stock_desde_productos_kv',
     'private.pm07_numero_catalogo',
@@ -279,6 +280,7 @@ select n.nspname as esquema, p.proname as funcion, pg_get_function_identity_argu
     'public.abc_catalogo_guardar_productos',
     'public.abc_configurar_ajuste',
     'public.abc_configurar_pantalla_rol',
+    'public.abc_confirmar_cierre_provisional',
     'public.abc_confirmar_efectivo',
     'public.abc_confirmar_entrega_comanda',
     'public.abc_confirmar_reembolso_efectivo',
@@ -288,6 +290,7 @@ select n.nspname as esquema, p.proname as funcion, pg_get_function_identity_argu
     'public.abc_listar_responsables_cuenta',
     'public.abc_mover_cantidad_linea_cuenta',
     'public.abc_obtener_ajustes',
+    'public.abc_obtener_conteo_cierre',
     'public.abc_reabrir_cierre_provisional',
     'public.abc_registrar_arqueo_caja',
     'public.abc_recuperar_cuenta',

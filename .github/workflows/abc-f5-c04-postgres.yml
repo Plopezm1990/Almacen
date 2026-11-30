@@ -8,6 +8,8 @@ on:
       - "supabase/migrations/20260924*.sql"
       - "supabase/migrations/20260928223000_pm10_cierre_sesion_caja.sql"
       - "supabase/migrations/20261001140000_abc_f5_c04_close_reopen.sql"
+      - "supabase/migrations/20261130180000_abc_f5_s_c04_terminal_authority.sql"
+      - "supabase/migrations/20261130190000_abc_f5_c04_final_hardening.sql"
       - "tests/f3/a08/fixture-a08.sql"
       - "tests/f3/a07/fixture-a07.sql"
       - "tests/f3/a06/fixture-a06.sql"
@@ -18,12 +20,14 @@ on:
       - "tests/f5/c04/c04-postgres-contract.mjs"
       - ".github/workflows/abc-f5-c04-postgres.yml"
   pull_request:
-    branches: [release]
+    branches: [release, rediseno/f0-base-qa]
     paths:
       - "supabase/migrations/20260923*.sql"
       - "supabase/migrations/20260924*.sql"
       - "supabase/migrations/20260928223000_pm10_cierre_sesion_caja.sql"
       - "supabase/migrations/20261001140000_abc_f5_c04_close_reopen.sql"
+      - "supabase/migrations/20261130180000_abc_f5_s_c04_terminal_authority.sql"
+      - "supabase/migrations/20261130190000_abc_f5_c04_final_hardening.sql"
       - "tests/f3/a08/fixture-a08.sql"
       - "tests/f3/a07/fixture-a07.sql"
       - "tests/f3/a06/fixture-a06.sql"

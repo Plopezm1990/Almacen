@@ -13893,6 +13893,7 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
   }
 
   async function confirmarCierreProvisionalA10({ efectivoContado = 0, denominaciones = {}, modoConteo = "manual" } = {}) {
+    let clavePendiente = null;
     try {
       const empresaId = empresaDelLocalActivo?.id || null;
       const localId = localActivoId || null;
@@ -13902,7 +13903,7 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
       if (modoConteo !== "manual" && modoConteo !== "denominaciones") throw new Error("modo_conteo_invalido");
       const modo = modoConteo;
       const desglose = denominaciones && typeof denominaciones === "object" && !Array.isArray(denominaciones) ? Object.fromEntries(Object.entries(denominaciones).sort(([a], [b]) => a.localeCompare(b, "en"))) : {};
-      const clavePendiente = clavePendientePM08("cierre-provisional", empresaId, localId);
+      clavePendiente = clavePendientePM08("cierre-provisional", empresaId, localId);
       const existente = leerPendientePM08(clavePendiente);
       let contexto;
       if (existente?.payload?.sessionId && existente.payload.empresaId === empresaId && existente.payload.localId === localId) {
@@ -25415,7 +25416,9 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
   const estadoDiferencia = (valor) => valor === 0 ? "Cuadra" : valor > 0 ? `+\u20AC${fmt(valor)}` : `\u2212\u20AC${fmt(Math.abs(valor))}`;
   const conteoRecuperado = estadoCierre?.conteo && typeof estadoCierre.conteo === "object" ? estadoCierre.conteo : null;
   const denominacionesRecuperadas = conteoRecuperado?.denominaciones && typeof conteoRecuperado.denominaciones === "object" ? conteoRecuperado.denominaciones : {};
-  const unidadesRecuperadas = denominacionesRecuperadas.unidades && typeof denominacionesRecuperadas.unidades === "object" ? denominacionesRecuperadas.unidades : denominacionesRecuperadas;
+  const unidadesRecuperadas = denominacionesRecuperadas.unidades && typeof denominacionesRecuperadas.unidades === "object" ? denominacionesRecuperadas.unidades : Object.fromEntries(Object.entries(denominacionesRecuperadas).filter(([valor]) => /^(500|200|100|50|20|10|5|2|1|0\.5|0\.2|0\.1|0\.05|0\.02|0\.01)$/.test(valor)));
+  const modoConteoRecuperado = conteoRecuperado?.modo_conteo || conteoRecuperado?.modoConteo || denominacionesRecuperadas.modo || "manual";
+  const diaConteoRecuperado = conteoRecuperado?.operating_day || estadoCierre?.operating_day || esperadoServidor.operatingDay || fecha;
   const totalRecuperadoCentimos = Number.isFinite(Number(conteoRecuperado?.counted_amount)) ? Math.round(Number(conteoRecuperado.counted_amount) * 100) : Object.entries(unidadesRecuperadas).reduce((total, [valor, cantidad]) => total + Math.round(Number(valor) * 100) * (Number(cantidad) || 0), 0);
   const historial = arqueos.length === 0 ? h3(Empty, { text: "Todav\xEDa no has hecho ning\xFAn arqueo." }) : h3("div", { className: "space-y-1.5" }, arqueos.slice(0, 30).map((a22) => {
     const anulada = a22.estado === "ANULADO";
@@ -25466,18 +25469,18 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
     conteoRecuperado && h3(Card, { className: "mb-4", style: { background: C2.accentSoft, border: "none" }, "data-arqueo-conteo-recuperado": "1" },
       h3("div", { className: "text-[12.5px] font-semibold mb-1" }, "Conteo recuperado del cierre"),
       h3("div", { className: "text-[11.5px] mb-2", style: { color: C2.inkSoft } }, "Se ha recuperado desde el registro autoritativo del servidor; no se reutiliza un borrador de otra sesión."),
-      h3("div", { className: "text-[12px] mono" }, `Modo: ${conteoRecuperado.denominaciones.modo === "denominaciones" ? "denominaciones" : "manual"} · Total: €${fmt(totalRecuperadoCentimos / 100)}`),
+      h3("div", { className: "text-[12px] mono" }, `Modo: ${modoConteoRecuperado === "denominaciones" ? "denominaciones" : "manual"} · Día: ${diaConteoRecuperado} · Total: €${fmt(totalRecuperadoCentimos / 100)}`),
       Object.keys(unidadesRecuperadas).length ? h3("div", { className: "text-[11px] mt-1 mono" }, Object.entries(unidadesRecuperadas).map(([valor, cantidad]) => `${valor}€ × ${cantidad}`).join(" · ")) : h3("div", { className: "text-[11px] mt-1", style: { color: C2.inkSoft } }, "Sin unidades de denominación; el importe se registró como conteo manual o cero."),
       estadoCierre?.conteoError ? h3("div", { className: "text-[11px] mt-2", role: "alert", style: { color: C2.amber } }, `No se pudo recuperar el desglose: ${estadoCierre.conteoError}`) : null,
       h3(Btn, { small: true, className: "mt-2", onClick: () => {
         abrirResguardoEnVista({
-          arqueo: { fecha: estadoCierre?.operating_day || esperadoServidor.operatingDay || fecha, efectivoEsperado: estadoCierre?.expected_amount, efectivoContado: conteoRecuperado.counted_amount, diferencia: estadoCierre?.difference, estado: estadoCierre?.sessionEstado || "CIERRE_PROVISIONAL" },
+          arqueo: { fecha: diaConteoRecuperado, efectivoEsperado: estadoCierre?.expected_amount, efectivoContado: conteoRecuperado.counted_amount, diferencia: estadoCierre?.difference, estado: estadoCierre?.sessionEstado || "CIERRE_PROVISIONAL" },
           contexto: {
             localId: estadoCierre?.local_id || estadoCierre?.localId || localId || null,
             cajaId: estadoCierre?.caja_id || estadoCierre?.cajaId || null,
             terminalId: estadoCierre?.terminal_id || estadoCierre?.terminalId || null,
             sessionId: estadoCierre?.session_id || estadoCierre?.sessionId || null,
-            operatingDay: estadoCierre?.operating_day || estadoCierre?.operatingDay || fecha || null
+            operatingDay: diaConteoRecuperado || null
           },
           localNombre,
           denominaciones: unidadesRecuperadas,
