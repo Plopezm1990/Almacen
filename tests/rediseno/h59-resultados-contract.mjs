@@ -78,7 +78,7 @@ const extras = new Set();
 const import_react4 = Object.assign({ default: React }, React);
 function fabricar() {
   const partes = [...base, ...extras].map((n) => { const t = extraer(n); if (!t) throw new Error('no se encuentra en el espejo: ' + n); return t; });
-  const codigo = partes.join('\n') + '\n' + bFuente + '\nreturn { Resultados, calcularResultadosPeriodoH59, prorrateoMesesH59, periodoAnteriorH59, fechaLargaH59, eurH59, rangoPresetH59, variacionH59, cssImpresionResultadosH59 };';
+  const codigo = partes.join('\n') + '\n' + bFuente + '\nreturn { Resultados, calcularResultadosPeriodoH59, prorrateoMesesH59, periodoAnteriorH59, fechaLargaH59, eurH59, rangoPresetH59, variacionH59, cssImpresionResultadosH59, cssImpresionInformeH59, abrirDesplegablesH59 };';
   return new Function('import_react4', 'window', 'Date', ...Object.keys(ICONOS), codigo)(import_react4, dom.window, FechaFija, ...Object.values(ICONOS));
 }
 let M = fabricar();
@@ -104,7 +104,21 @@ let M = fabricar();
   const g1 = va(103496.93, 1351.29, '1–31 oct', false), g2 = va(-103396.24, 1170.0, '1–31 oct', true), g3 = va(300, 100, 'x', true), g4 = va(-50, -40, 'x', true);
   check('P11 con una variación de más del 200 % o un cambio de signo se da la diferencia en euros, no un porcentaje absurdo',
     g1.texto === '+102.145,64 € vs. 1–31 oct' && g1.tono === 'mal' && g2.texto === '−104.566,24 € vs. 1–31 oct' && g2.tono === 'mal' && g3.texto === '+200 % vs. x' && g4.texto === '−25 % vs. x' && g4.tono === 'mal', [g1, g2, g3, g4]);
-  check('P12 los colores claros de papel solo se aplican al imprimir', /^@media print\{\.la-resultados-h59 \.zona-impresion\{--c-bg:#F7F3E9;.*background:#FFFFFF/.test(M.cssImpresionResultadosH59()), M.cssImpresionResultadosH59().slice(0, 120));
+  const css = M.cssImpresionResultadosH59();
+  check('P12 los colores claros de papel solo se aplican al imprimir', /^@media print\{/.test(css) && /\.la-resultados-h59 \.zona-impresion\{--c-bg:#F7F3E9;[^}]*background:#FFFFFF/.test(css), css.slice(0, 160));
+  // PDF del usuario (30/11/2026): hueco en blanco arriba e informe cortado en la primera hoja por la regla global de impresión de tickets.
+  check('P13 al imprimir, los contenedores del informe crecen y dejan de recortar', css.includes('html:has(.la-resultados-h59),body:has(.la-resultados-h59),#root:has(.la-resultados-h59),body *:has(.la-resultados-h59){height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;position:static!important'));
+  check('P14 al imprimir, lo que no es el informe sale del flujo (sin hueco arriba)', css.includes('body *:has(.la-resultados-h59)>:not(:has(.la-resultados-h59)):not(.la-resultados-h59){display:none!important}') && css.includes('.la-resultados-h59>:not(.zona-impresion){display:none!important}'));
+  check('P15 al imprimir, tarjetas planas y tablas como tablas (no fichas)', /\.la-resultados-h59 \.la-ui-card,html\[data-la-diseno\] #root \.la-resultados-h59 \.zona-impresion \.la-ui-card\{box-shadow:none!important/.test(css) && css.includes('.la-resultados-h59 table.la-tabla-fichas{display:table!important') && css.includes('.la-resultados-h59 td::before{content:none!important}'));
+  {
+    const raiz = dom.window.document.createElement('div');
+    raiz.innerHTML = '<details><summary>a</summary>x</details><details open><summary>b</summary>y</details>';
+    const [d1, d2] = raiz.querySelectorAll('details');
+    const restaurar = M.abrirDesplegablesH59(raiz);
+    const abiertos = d1.open && d2.open;
+    restaurar();
+    check('P16 al imprimir se despliega lo plegado y al terminar vuelve como estaba', abiertos && !d1.open && d2.open && typeof M.abrirDesplegablesH59(null) === 'function');
+  }
 }
 
 // ---------- R: la pantalla montada ----------
@@ -166,7 +180,8 @@ const MOVS = [venta('2026-11-10', 1000, 3, 1), venta('2026-11-20', 500, 3, 1), v
   // Arreglos visuales tras ver el Deploy Preview #236 en tema oscuro.
   const zona = p.q('.zona-impresion');
   check('V1 en pantalla la zona del informe sigue el tema (no fuerza colores claros de papel)', !!zona && !/--c-bg/.test(zona.getAttribute('style') || '') && !/background/.test(zona.getAttribute('style') || ''), zona && zona.getAttribute('style'));
-  check('V2 los colores claros quedan en una regla @media print de la propia pantalla', /@media print\{\.la-resultados-h59 \.zona-impresion\{--c-bg:/.test(p.texto(p.q('.la-resultados-h59 > style'))));
+  check('V2 los colores claros quedan en una regla @media print de la propia pantalla', /@media print\{[\s\S]*\.la-resultados-h59 \.zona-impresion\{--c-bg:/.test(p.texto(p.q('.la-resultados-h59 > style'))));
+  check('V2b en el papel no se repite el periodo: la línea de pantalla no se imprime y la cabecera impresa dice periodo, «hasta hoy» y hora', /no-imprimir/.test(p.q('[data-periodo]').className) && /1–30 nov 2026 \(hasta hoy\) · generado el 30 nov 2026 a las 12:00/.test(p.texto(p.q('.zona-impresion'))));
   const estiloCifra = (id) => p.q(`[data-cifra="${id}"]`).getAttribute('style') || '';
   const claseCifra = (id) => p.q(`[data-cifra="${id}"]`).className;
   // la-apariencia.css fija con !important las clases text-[19..28px] al tamaño de título del tema: las cifras usan clases propias.
