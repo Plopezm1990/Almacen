@@ -5794,11 +5794,15 @@ function GestionAlmacen() {
   const patronesDesviacionConteoDelLocalActivo = (0, import_react4.useMemo)(() => patronesDesviacionConteo.filter((x3) => idsProductosDelLocalActivo.has(x3.productoId)), [patronesDesviacionConteo, idsProductosDelLocalActivo]);
   const gastoPorProveedorDelLocalActivo = (0, import_react4.useMemo)(() => {
     const map = {};
+    // H-60: además del total histórico, el de los últimos 90 días (el periodo del resto de «Reportes y rotación»).
+    const map90 = {};
+    const hace90 = aISO(new Date(Date.now() - 90 * 864e5));
     pedidosDelLocalActivo.forEach((pe2) => {
       const total = (pe2.items || []).reduce((a22, it2) => a22 + (Number(it2.cantidad) || 0) * (Number(it2.costoUnitario) || 0), 0);
       map[pe2.proveedorId] = (map[pe2.proveedorId] || 0) + total;
+      if (String(pe2.fecha || "").slice(0, 10) >= hace90) map90[pe2.proveedorId] = (map90[pe2.proveedorId] || 0) + total;
     });
-    return Object.entries(map).map(([proveedorId, total]) => ({ proveedor: proveedorPorId(proveedorId), total })).sort((a22, b2) => b2.total - a22.total);
+    return Object.entries(map).map(([proveedorId, total]) => ({ proveedor: proveedorPorId(proveedorId), total, total90: map90[proveedorId] || 0 })).sort((a22, b2) => b2.total - a22.total);
   }, [pedidosDelLocalActivo, proveedores]);
   if (!ready) {
     return /* @__PURE__ */ import_react4.default.createElement("div", { style: { background: C2.bg, color: C2.ink }, className: "w-full h-full min-h-[600px] flex items-center justify-center font-sans" }, /* @__PURE__ */ import_react4.default.createElement(LoaderCircle, { className: "animate-spin", size: 22 }), /* @__PURE__ */ import_react4.default.createElement("span", { className: "ml-2 text-sm" }, "Cargando almac\xE9n\u2026"));
@@ -5979,6 +5983,7 @@ function GestionAlmacen() {
     Reportes,
     {
       empresa: empresaDelLocalActivo,
+      ambito: localInformeId ? ((locales.find((l22) => l22.id === localInformeId) || {}).nombre || "Local activo") : "Todos los locales",
       rotacionPorProducto: rotacionPorProductoDelLocalActivo,
       gastoPorProveedor: gastoPorProveedorDelLocalActivo,
       productosSinMovimiento: productosSinMovimientoDelLocalActivo,
@@ -5990,6 +5995,7 @@ function GestionAlmacen() {
     Resultados,
     {
       empresa: empresaDelLocalActivo,
+      ambito: localInformeId ? ((locales.find((l22) => l22.id === localInformeId) || {}).nombre || "Local activo") : "Todos los locales",
       movimientos: movimientosInforme,
       productos: productosInforme,
       productoPorId: (id) => productosInforme.find((p22) => p22.id === id),
@@ -19586,9 +19592,237 @@ ${cuerpo}`;
     procesandoEliminar ? "Procesando\u2026" : "Confirmar"
   ))));
 }
-function Reportes({ rotacionPorProducto, gastoPorProveedor, productosSinMovimiento, valorInventario, margenPorProducto = [], patronesDesviacionConteo = [], empresa = null }) {
-  return /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between mb-1" }, /* @__PURE__ */ import_react4.default.createElement(SectionTitle, null, "Reportes y rotaci\xF3n"), /* @__PURE__ */ /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Pill2, { color: C2.inkSoft }, /* @__PURE__ */ import_react4.default.createElement(CalendarRange, { size: 11, style: { verticalAlign: "middle", marginRight: 3 } }), "\xDAltimos 90 d\xEDas"), import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => window.print(), className: "no-imprimir" }, /* @__PURE__ */ import_react4.default.createElement(FileText, { size: 13 }), " Imprimir / Guardar PDF"))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "zona-impresion", style: ESTILO_IMPRESION_CLARO }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-end justify-between mb-4 pb-3", style: { borderBottom: "2px solid #9C7A34" } }, /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[17px] font-semibold" }, "Reportes y rotaci\xF3n"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px]", style: { color: "#6B7A6E" } }, "Generado el ", todayISO())), /* @__PURE__ */ import_react4.default.createElement("img", { src: (empresa && empresa.logo) || LOGO_PROYECTO, alt: "", style: { height: 56, width: "auto" } })), /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { padding: 0 } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "p-4 pb-2 text-[13px] font-semibold" }, "Qu\xE9 te da m\xE1s beneficio de verdad"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "px-4 pb-2 text-[11.5px]", style: { color: C2.inkSoft } }, "\xDAltimos 90 d\xEDas. Ordenado por beneficio bruto generado, no solo por % de margen \u2014 un producto con margen alt\xEDsimo pero que apenas se vende importa menos que uno normal que se vende sin parar."), margenPorProducto.length === 0 ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "p-4" }, /* @__PURE__ */ import_react4.default.createElement(Empty, { text: "Todav\xEDa no hay ventas registradas en los \xFAltimos 90 d\xEDas." })) : /* @__PURE__ */ /* @__PURE__ */ import_react4.default.createElement("div", { style: { overflowX: "auto" } }, /* @__PURE__ */ import_react4.default.createElement("div", { style: { overflowX: "auto" } }, import_react4.default.createElement("table", { className: "w-full text-[12.5px]" }, /* @__PURE__ */ import_react4.default.createElement("thead", null, /* @__PURE__ */ import_react4.default.createElement("tr", { style: { color: C2.inkSoft, borderTop: `1px solid ${C2.line}`, borderBottom: `1px solid ${C2.line}` } }, /* @__PURE__ */ import_react4.default.createElement("th", { className: "text-left font-medium py-2 px-4" }, "Producto"), /* @__PURE__ */ import_react4.default.createElement("th", { className: "text-left font-medium py-2 px-4" }, "Unidades (90d)"), /* @__PURE__ */ import_react4.default.createElement("th", { className: "text-left font-medium py-2 px-4" }, "Margen"), /* @__PURE__ */ import_react4.default.createElement("th", { className: "text-left font-medium py-2 px-4" }, "Beneficio (90d)"))), /* @__PURE__ */ import_react4.default.createElement("tbody", null, margenPorProducto.map((p22, i33) => /* @__PURE__ */ import_react4.default.createElement("tr", { key: p22.id, style: { borderBottom: `1px solid ${C2.line}` } }, /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-2 px-4" }, p22.nombre, i33 === 0 && /* @__PURE__ */ import_react4.default.createElement("span", { className: "ml-1.5", title: "El que m\xE1s beneficio genera" }, "\u{1F3C6}")), /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-2 px-4 mono" }, fmt(p22.unidadesVendidas)), /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-2 px-4 mono", style: { color: p22.margenPct == null ? C2.inkSoft : p22.margenPct < 20 ? C2.red : p22.margenPct < 40 ? C2.amber : C2.accent } }, p22.margenPct == null ? "\u2014" : `${fmt(p22.margenPct)}%`), /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-2 px-4 mono font-semibold" }, "\u20AC", fmt(p22.beneficio))))))))), /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { padding: 0 } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "p-4 pb-2 text-[13px] font-semibold" }, "Rotaci\xF3n de inventario por producto"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "px-4 pb-2 text-[11.5px]", style: { color: C2.inkSoft } }, "D\xEDas de stock = existencia actual \xF7 consumo diario real (desde la primera salida registrada de ese producto hasta hoy). Con pocas semanas de historial, el n\xFAmero mejora seg\xFAn vayas registrando m\xE1s ventas."), /* @__PURE__ */ import_react4.default.createElement("table", { className: "w-full text-[12.5px]" }, /* @__PURE__ */ import_react4.default.createElement("thead", null, /* @__PURE__ */ import_react4.default.createElement("tr", { style: { color: C2.inkSoft, borderTop: `1px solid ${C2.line}`, borderBottom: `1px solid ${C2.line}` } }, /* @__PURE__ */ import_react4.default.createElement("th", { className: "text-left font-medium py-2 px-4" }, "Producto"), /* @__PURE__ */ import_react4.default.createElement("th", { className: "text-left font-medium py-2 px-4" }, "Salidas registradas"), /* @__PURE__ */ import_react4.default.createElement("th", { className: "text-left font-medium py-2 px-4" }, "Consumo diario"), /* @__PURE__ */ import_react4.default.createElement("th", { className: "text-left font-medium py-2 px-4" }, "D\xEDas de stock"))), /* @__PURE__ */ import_react4.default.createElement("tbody", null, [...rotacionPorProducto].sort((a22, b2) => (a22.dias ?? Infinity) - (b2.dias ?? Infinity)).map((p22) => /* @__PURE__ */ import_react4.default.createElement("tr", { key: p22.id, style: { borderBottom: `1px solid ${C2.line}` } }, /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-2 px-4" }, p22.nombre), /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-2 px-4 mono" }, p22.cantSalidas), /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-2 px-4 mono" }, p22.consumoDiario == null ? "\u2014" : fmt(p22.consumoDiario), " /d\xEDa"), /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-2 px-4 mono font-semibold", style: { color: p22.dias == null ? C2.inkSoft : p22.dias < 7 ? C2.red : p22.dias < 21 ? C2.amber : C2.accent } }, p22.dias == null ? "\u2014" : Math.round(p22.dias)))))), rotacionPorProducto.length === 0 && /* @__PURE__ */ import_react4.default.createElement(Empty, { text: "A\xF1ade productos para ver su rotaci\xF3n." })), /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid md:grid-cols-2 gap-4" }, /* @__PURE__ */ import_react4.default.createElement(Card, null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] font-semibold mb-3" }, "Gasto total por proveedor"), gastoPorProveedor.length === 0 ? /* @__PURE__ */ import_react4.default.createElement(Empty, { text: "A\xFAn no hay pedidos registrados." }) : /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-2" }, gastoPorProveedor.map((g2, i33) => /* @__PURE__ */ import_react4.default.createElement("div", { key: i33, className: "flex items-center justify-between" }, /* @__PURE__ */ import_react4.default.createElement("span", null, g2.proveedor ? g2.proveedor.nombre : "Proveedor eliminado"), /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono font-medium" }, "\u20AC", fmt(g2.total)))))), /* @__PURE__ */ import_react4.default.createElement(Card, null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] font-semibold mb-3" }, "Productos sin ninguna salida"), productosSinMovimiento.length === 0 ? /* @__PURE__ */ import_react4.default.createElement(Empty, { text: "Todos los productos tienen movimiento de salida." }) : /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-1.5" }, productosSinMovimiento.map((p22) => /* @__PURE__ */ import_react4.default.createElement("div", { key: p22.id, className: "flex items-center justify-between text-[12.5px]" }, /* @__PURE__ */ import_react4.default.createElement("span", null, p22.nombre), /* @__PURE__ */ import_react4.default.createElement(Pill2, { color: C2.amber }, /* @__PURE__ */ import_react4.default.createElement(TriangleAlert, { size: 11, style: { verticalAlign: "middle", marginRight: 3 } }), "sin rotaci\xF3n"))))), patronesDesviacionConteo.length > 0 && /* @__PURE__ */ import_react4.default.createElement(Card, null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] font-semibold mb-1" }, "Desviaciones que se repiten en conteos"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mb-3", style: { color: C2.inkSoft } }, "Estos productos llevan varios conteos desvi\xE1ndose casi siempre para el mismo lado \u2014 la se\xF1al real de un problema recurrente (merma, receta mal calculada), no de un descuadre suelto."), /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-2" }, patronesDesviacionConteo.map((p22) => /* @__PURE__ */ import_react4.default.createElement("div", { key: p22.productoId, className: "flex items-center justify-between text-[12.5px]" }, /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("div", null, p22.nombre), /* @__PURE__ */ import_react4.default.createElement("div", { style: { color: C2.inkSoft, fontSize: 11 } }, p22.numAjustes, " ajustes \xB7 \xFAltimo el ", p22.ultimaFecha)), /* @__PURE__ */ import_react4.default.createElement(Pill2, { color: p22.direccion === "falta" ? C2.red : C2.amber }, p22.direccion === "falta" ? "\u2212" : "+", fmt(Math.abs(p22.acumulado)), " ", p22.unidad, " acumulado"))))))));
+// ==== REPORTES (H-60) ====
+// «Reportes y rotación» rehecha tras la auditoría del 30/11/2026 (docs/rediseno/auditoria-reportes/AUDITORIA_PANTALLA_REPORTES_2026-11-30.md):
+// cifras clave arriba, listas que caben en el móvil (tabla solo en pantallas anchas), estado de rotación y de margen con palabras y no
+// solo con color, filtros de rotación con recuento, gasto por proveedor con el MISMO periodo que el resto (90 días, o todo el histórico
+// a elección), colores del tema en pantalla y colores de papel solo al imprimir. Los cálculos (margen, rotación, desviaciones) no cambian.
+// La etiqueta de margen solo sale cuando hay algo que vigilar (medio o bajo): repetir «margen bueno» en cada fila era ruido.
+// Usa eurH59 y fechaLargaH59 del bloque de Resultados (H-59). Contrato: tests/rediseno/h60-reportes-contract.mjs
+var UMBRALES_ROTACION_H60 = { seAcaba: 7, vigilar: 21, sobra: 90 };
+function numeroH60(valor, decimales = 2) {
+  const n2 = Number(valor) || 0;
+  const [entera, dec] = Math.abs(n2).toFixed(decimales).split(".");
+  const conPuntos = entera.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  const decLimpios = dec ? dec.replace(/0+$/, "") : "";
+  return (n2 < 0 && Math.abs(n2) >= Math.pow(10, -decimales) / 2 ? "−" : "") + conPuntos + (decLimpios ? "," + decLimpios : "");
 }
+function estadoRotacionH60(dias) {
+  if (dias == null || !Number.isFinite(Number(dias))) return { id: "sinDatos", texto: "sin datos", tono: "neutro" };
+  if (dias < UMBRALES_ROTACION_H60.seAcaba) return { id: "seAcaba", texto: "se acaba pronto", tono: "mal" };
+  if (dias < UMBRALES_ROTACION_H60.vigilar) return { id: "vigilar", texto: "vigilar", tono: "aviso" };
+  if (dias > UMBRALES_ROTACION_H60.sobra) return { id: "sobra", texto: "sobra stock", tono: "aviso" };
+  return { id: "bien", texto: "bien", tono: "bien" };
+}
+function diasTextoH60(dias) {
+  if (dias == null || !Number.isFinite(Number(dias))) return "—";
+  if (dias < 1) return "menos de 1 d\xEDa";
+  if (dias > 365) return "m\xE1s de 1 a\xF1o";
+  const r2 = Math.round(dias);
+  return r2 === 1 ? "1 d\xEDa" : `${r2} d\xEDas`;
+}
+function nivelMargenH60(pct) {
+  if (pct == null || !Number.isFinite(Number(pct))) return { texto: "sin dato", tono: "neutro" };
+  if (pct < 20) return { texto: "margen bajo", tono: "mal" };
+  if (pct < 40) return { texto: "margen medio", tono: "aviso" };
+  return { texto: "margen bueno", tono: "bien" };
+}
+function cssPantallaReportesH60() {
+  return ".la-reportes-h60 .la-cifra-h60{font-size:18px;line-height:1.2}" +
+    "@supports (font-size:1cqi){.la-reportes-h60 .la-cifra-h60{font-size:clamp(14px,calc(165cqi / var(--h60-largo,15)),26px)}}" +
+    cssImpresionInformeH59("la-reportes-h60") +
+    // Lo de pantalla no sale en el papel (más específico que el reinicio de tablas, que gana a las fichas de la-tablas-fichas.js), y
+    // las tablas del papel con anchos fijos.
+    "@media print{.la-reportes-h60 .solo-pantalla-h60,.la-reportes-h60 table.solo-pantalla-h60,.la-reportes-h60 table.solo-pantalla-h60.la-tabla-fichas{display:none!important}" +
+    ".la-reportes-h60 table.solo-papel-h60,.la-reportes-h60 table.solo-papel-h60.la-tabla-fichas{display:table!important;table-layout:fixed!important}" +
+    ".la-reportes-h60 table.solo-papel-h60 td,.la-reportes-h60 table.solo-papel-h60 th{width:auto!important;overflow-wrap:break-word}" +
+    ".la-reportes-h60 table.solo-papel-h60 td.text-right,.la-reportes-h60 table.solo-papel-h60 th.text-right{text-align:right!important}" +
+    ".la-reportes-h60 table.solo-papel-h60 th{letter-spacing:0!important;text-transform:none!important}}";
+}
+function Reportes({ rotacionPorProducto, gastoPorProveedor, productosSinMovimiento, valorInventario, margenPorProducto = [], patronesDesviacionConteo = [], empresa = null, ambito = "" }) {
+  const h = import_react4.default.createElement;
+  const rotacion = rotacionPorProducto || [];
+  const porEstado = (id) => rotacion.filter((p22) => estadoRotacionH60(p22.dias).id === id);
+  const seAcaban = porEstado("seAcaba");
+  const [filtro, setFiltro] = (0, import_react4.useState)(() => seAcaban.length ? "seAcaba" : "todos");
+  const [verTodoMargen, setVerTodoMargen] = (0, import_react4.useState)(false);
+  const [verTodoSinSalida, setVerTodoSinSalida] = (0, import_react4.useState)(false);
+  const [periodoProveedor, setPeriodoProveedor] = (0, import_react4.useState)("90");
+  const raizRef = (0, import_react4.useRef)(null);
+  useImpresionInformeH59(raizRef);
+  const calculadoA = (/* @__PURE__ */ new Date()).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+  const nombreAmbito = ambito || (empresa && (empresa.nombre || empresa.razonSocial)) || "";
+  const beneficioTotal = margenPorProducto.reduce((a22, p22) => a22 + (Number(p22.beneficio) || 0), 0);
+  const sinSalida = productosSinMovimiento || [];
+  const ESTILO_NUMERO = { fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" };
+  const colorTono = (tono) => tono === "mal" ? C2.red : tono === "aviso" ? C2.amber : tono === "bien" ? C2.accent : C2.inkSoft;
+  const fondoTono = (tono) => tono === "mal" ? C2.redSoft : tono === "aviso" ? C2.amberSoft : tono === "bien" ? C2.accentSoft : "transparent";
+  const etiqueta = (tono, texto, extra = {}) => h("span", { className: "inline-block rounded-full px-2 py-0.5 text-[12px] font-medium whitespace-nowrap", "data-tono": tono, style: { color: colorTono(tono), background: fondoTono(tono), border: `1px solid ${tono === "neutro" ? C2.line : "transparent"}` }, ...extra }, texto);
+  // Solo lo que pide atención lleva etiqueta de color; «bien» va en texto discreto (repetido en cada fila sería ruido).
+  const marcaEstado = (est) => est.tono === "bien" ? h("span", { className: "text-[12px]", "data-tono": "bien", style: { color: C2.inkSoft } }, est.texto) : etiqueta(est.tono, est.texto);
+  const cifra = (id, titulo, valor, nota, tono) => h(
+    Card,
+    { key: id, style: { containerType: "inline-size", minWidth: 0 } },
+    h("div", { className: "text-[12px]", style: { color: C2.inkSoft } }, titulo),
+    h("div", { className: "la-cifra-h60 font-semibold mt-1", "data-cifra": id, style: { ...ESTILO_NUMERO, color: tono === "mal" ? C2.red : C2.ink } }, valor),
+    h("div", { className: "text-[12px] mt-1", style: { color: C2.inkSoft } }, nota)
+  );
+  const textosCifras = [eurH59(beneficioTotal), eurH59(valorInventario), String(seAcaban.length), String(sinSalida.length)];
+  const FILTROS = [["seAcaba", "Se acaban pronto"], ["vigilar", "Vigilar"], ["sobra", "Sobra stock"], ["todos", "Todos"]];
+  const filasRotacion = (filtro === "todos" ? [...rotacion] : porEstado(filtro)).sort((a22, b2) => (a22.dias ?? Infinity) - (b2.dias ?? Infinity));
+  const margenVisible = verTodoMargen ? margenPorProducto : margenPorProducto.slice(0, 10);
+  const proveedores = (gastoPorProveedor || []).map((g2) => ({ nombre: g2.proveedor ? g2.proveedor.nombre : "Proveedor eliminado", importe: periodoProveedor === "90" ? Number(g2.total90 ?? g2.total) || 0 : Number(g2.total) || 0 })).filter((x3) => x3.importe > 0).sort((a22, b2) => b2.importe - a22.importe);
+  const totalProveedores = proveedores.reduce((a22, x3) => a22 + x3.importe, 0);
+  const cabeceraTabla = (cols) => h("thead", null, h("tr", { style: { color: C2.inkSoft, borderTop: `1px solid ${C2.line}`, borderBottom: `1px solid ${C2.line}` } }, cols.map(([t2, derecha]) => h("th", { key: t2, scope: "col", className: `font-medium py-2 px-4 ${derecha ? "text-right" : "text-left"}` }, t2))));
+  const botonFiltro = (activo, texto, onClick, extra = {}) => h("button", {
+    type: "button", "aria-pressed": activo, onClick, className: "rounded-lg px-3 py-1.5 text-[13px] font-medium whitespace-nowrap",
+    style: { minHeight: 36, background: activo ? C2.accentSoft : "transparent", color: activo ? C2.accent : C2.ink, border: `1px solid ${activo ? C2.accent : C2.line}` }, ...extra
+  }, texto);
+  // En el papel las columnas llevan anchos fijos (colgroup + table-layout:fixed): con anchos automáticos el nombre del producto se
+  // quedaba en una columna estrechísima y se partía letra a letra.
+  const columnas = (anchos) => anchos ? h("colgroup", null, anchos.map((w2, i33) => h("col", { key: i33, style: { width: w2 } }))) : null;
+  const tablaMargen = (lista, props, anchos) => h("table", props, columnas(anchos), cabeceraTabla([["#", false], ["Producto", false], ["Vendido", true], ["Margen", true], ["Beneficio", true]]), h("tbody", null, lista.map((p22, i33) => {
+            const nivel = nivelMargenH60(p22.margenPct);
+            return h(
+              "tr",
+              { key: p22.id, style: { borderBottom: `1px solid ${C2.line}` } },
+              h("td", { className: "py-2 px-4", style: { color: C2.inkSoft, ...ESTILO_NUMERO } }, i33 + 1),
+              h("td", { className: "py-2 px-4" }, p22.nombre),
+              h("td", { className: "py-2 px-4 text-right", style: ESTILO_NUMERO }, `${numeroH60(p22.unidadesVendidas)} ${p22.unidad || "uds"}`),
+              h("td", { className: "py-2 px-4 text-right" }, h("span", { style: ESTILO_NUMERO }, p22.margenPct == null ? "—" : `${numeroH60(p22.margenPct, 1)} % `), nivel.tono === "mal" || nivel.tono === "aviso" ? etiqueta(nivel.tono, nivel.texto) : null),
+              h("td", { className: "py-2 px-4 text-right font-semibold", style: ESTILO_NUMERO }, eurH59(p22.beneficio))
+            );
+          })));
+  const tablaRotacion = (lista, props, anchos) => h("table", props, columnas(anchos), cabeceraTabla([["Producto", false], ["Stock", true], ["Gasta al d\xEDa", true], ["Dura", true], ["Estado", false]]), h("tbody", null, lista.map((p22) => {
+            const est = estadoRotacionH60(p22.dias);
+            return h(
+              "tr",
+              { key: p22.id, style: { borderBottom: `1px solid ${C2.line}` } },
+              h("td", { className: "py-2 px-4" }, p22.nombre),
+              h("td", { className: "py-2 px-4 text-right", style: ESTILO_NUMERO }, `${numeroH60(p22.stock)} ${p22.unidad || ""}`.trim()),
+              h("td", { className: "py-2 px-4 text-right", style: ESTILO_NUMERO }, p22.consumoDiario == null ? "—" : numeroH60(p22.consumoDiario)),
+              h("td", { className: "py-2 px-4 text-right font-semibold", style: { ...ESTILO_NUMERO, color: est.tono === "mal" ? C2.red : C2.ink } }, diasTextoH60(p22.dias)),
+              h("td", { className: "py-2 px-4" }, marcaEstado(est))
+            );
+          })));
+  return h(
+    "div",
+    { "data-pantalla": "reportes-h60", className: "la-reportes-h60", ref: raizRef, style: { maxWidth: 1120, marginInline: "auto" } },
+    h("style", null, cssPantallaReportesH60()),
+    h(SectionTitle, { action: h(Btn, { small: true, variant: "ghost", onClick: () => window.print(), claseExtra: "no-imprimir whitespace-nowrap", ariaLabel: "Imprimir o guardar en PDF" }, h(FileText, { size: 13 }), " PDF") }, "Reportes y rotaci\xF3n"),
+    h("div", { className: "text-[13px] -mt-3 mb-4", style: { color: C2.inkSoft }, "data-ambito": true }, `${nombreAmbito ? nombreAmbito + " \xB7 " : ""}\xFAltimos 90 d\xEDas \xB7 calculado a las ${calculadoA}`),
+    h(
+      "div",
+      { className: "zona-impresion" },
+      h(
+        "div",
+        { className: "hidden print:flex items-end justify-between mb-4 pb-3", style: { borderBottom: "2px solid #9C7A34" } },
+        h("div", null, h("div", { className: "text-[17px] font-semibold" }, "Reportes y rotaci\xF3n"), h("div", { className: "text-[12px]", style: { color: "#6B7A6E" } }, `${nombreAmbito ? nombreAmbito + " \xB7 " : ""}\xFAltimos 90 d\xEDas \xB7 generado el ${fechaLargaH59(todayISO(), todayISO())}`)),
+        h("img", { src: empresa && empresa.logo || LOGO_PROYECTO, alt: "", style: { height: 56, width: "auto" } })
+      ),
+      h(
+        "div",
+        { className: "grid grid-cols-1 min-[340px]:grid-cols-2 lg:grid-cols-4 gap-3 mb-4", style: { "--h60-largo": String(Math.max(8, ...textosCifras.map((s2) => s2.length))) } },
+        cifra("beneficio", "Beneficio bruto", eurH59(beneficioTotal), `${margenPorProducto.length} ${margenPorProducto.length === 1 ? "producto vendido" : "productos vendidos"}`),
+        cifra("inventario", "Valor del inventario", eurH59(valorInventario), "a precio de coste"),
+        cifra("seAcaban", "Se acaban pronto", String(seAcaban.length), `menos de ${UMBRALES_ROTACION_H60.seAcaba} d\xEDas de stock`, seAcaban.length ? "mal" : "neutro"),
+        cifra("sinSalida", "Sin ninguna salida", String(sinSalida.length), sinSalida.length === 1 ? "producto parado" : "productos parados")
+      ),
+      h(
+        Card,
+        { className: "mb-4", style: { minWidth: 0 } },
+        h("div", { className: "text-[14px] font-semibold" }, "Qu\xE9 te da m\xE1s beneficio"),
+        h("div", { className: "text-[13px] mt-1 mb-3", style: { color: C2.inkSoft } }, "Ordenado por beneficio en euros, no solo por porcentaje: un producto que se vende mucho pesa m\xE1s que uno con mucho margen que apenas sale."),
+        margenPorProducto.length === 0 ? h(Empty, { text: "Todav\xEDa no hay ventas en los \xFAltimos 90 d\xEDas. Cuando vendas, aqu\xED ver\xE1s qu\xE9 te deja m\xE1s dinero." }) : h(
+          import_react4.default.Fragment,
+          null,
+          h("ol", { className: "md:hidden space-y-2 solo-pantalla-h60", "data-lista": "margen" }, margenVisible.map((p22, i33) => {
+            const nivel = nivelMargenH60(p22.margenPct);
+            return h(
+              "li",
+              { key: p22.id, className: "py-2", style: { borderTop: i33 ? `1px solid ${C2.line}` : "none" } },
+              h("div", { className: "flex items-baseline justify-between gap-3" }, h("span", { className: "font-medium", style: { minWidth: 0 } }, `${i33 + 1}. ${p22.nombre}`), h("span", { className: "font-semibold", style: ESTILO_NUMERO }, eurH59(p22.beneficio))),
+              h("div", { className: "flex flex-wrap items-center gap-2 mt-1 text-[12px]", style: { color: C2.inkSoft } }, `${numeroH60(p22.unidadesVendidas)} ${p22.unidad || "uds"} vendidas`, p22.margenPct == null ? null : ` \xB7 ${numeroH60(p22.margenPct, 1)} %`, nivel.tono === "mal" || nivel.tono === "aviso" ? etiqueta(nivel.tono, nivel.texto) : null)
+            );
+          })),
+          tablaMargen(margenVisible, { className: "hidden md:table solo-pantalla-h60 w-full text-[13px]", "data-tabla": "margen" }),
+          tablaMargen(margenPorProducto, { className: "hidden solo-papel-h60 w-full text-[12px]", "data-tabla-papel": "margen" }, ["7%", "37%", "16%", "22%", "18%"]),
+          margenPorProducto.length > 10 && h("div", { className: "mt-3 no-imprimir" }, h(Btn, { small: true, variant: "ghost", onClick: () => setVerTodoMargen(!verTodoMargen) }, verTodoMargen ? "Ver solo los 10 primeros" : `Ver los ${margenPorProducto.length}`))
+        )
+      ),
+      h(
+        Card,
+        { className: "mb-4", style: { minWidth: 0 } },
+        h("div", { className: "text-[14px] font-semibold" }, "Rotaci\xF3n del inventario"),
+        h(
+          "details",
+          { className: "mt-1 mb-3" },
+          h("summary", { className: "text-[13px] font-medium cursor-pointer", style: { color: C2.accent } }, "C\xF3mo se calcula"),
+          h("div", { className: "text-[13px] mt-2", style: { color: C2.inkSoft } }, `D\xEDas de stock = existencia actual \xF7 consumo diario real (desde la primera salida registrada de ese producto hasta hoy). Menos de ${UMBRALES_ROTACION_H60.seAcaba} d\xEDas: se acaba pronto; menos de ${UMBRALES_ROTACION_H60.vigilar}: vigilar; m\xE1s de ${UMBRALES_ROTACION_H60.sobra}: sobra stock. Con pocas semanas de historial el n\xFAmero mejora a medida que registras ventas.`)
+        ),
+        h("div", { className: "flex flex-wrap gap-2 mb-3 no-imprimir", role: "group", "aria-label": "Filtrar por estado de rotaci\xF3n" }, FILTROS.map(([id, texto]) => {
+          const n2 = id === "todos" ? rotacion.length : porEstado(id).length;
+          return botonFiltro(filtro === id, `${texto} (${n2})`, () => setFiltro(id), { key: id, "data-filtro": id });
+        })),
+        rotacion.length === 0 ? h(Empty, { text: "A\xF1ade productos para ver cu\xE1ntos d\xEDas te dura cada uno." }) : filasRotacion.length === 0 ? h("div", { className: "text-[13px] py-3 no-imprimir", role: "status", style: { color: C2.inkSoft } }, filtro === "seAcaba" ? "Ning\xFAn producto se acaba en los pr\xF3ximos d\xEDas." : "Ning\xFAn producto en este grupo.") : h(
+          import_react4.default.Fragment,
+          null,
+          h("ul", { className: "md:hidden space-y-2 solo-pantalla-h60", "data-lista": "rotacion" }, filasRotacion.map((p22, i33) => {
+            const est = estadoRotacionH60(p22.dias);
+            return h(
+              "li",
+              { key: p22.id, className: "py-2", style: { borderTop: i33 ? `1px solid ${C2.line}` : "none" } },
+              h("div", { className: "flex items-baseline justify-between gap-3" }, h("span", { className: "font-medium", style: { minWidth: 0 } }, p22.nombre), h("span", { className: "font-semibold", style: { ...ESTILO_NUMERO, color: est.tono === "mal" ? C2.red : C2.ink } }, diasTextoH60(p22.dias))),
+              h("div", { className: "flex flex-wrap items-center gap-2 mt-1 text-[12px]", style: { color: C2.inkSoft } }, `Stock ${numeroH60(p22.stock)} ${p22.unidad || ""}`.trim(), p22.consumoDiario == null ? " \xB7 sin salidas" : ` \xB7 gasta ${numeroH60(p22.consumoDiario)} al d\xEDa`, marcaEstado(est))
+            );
+          })),
+          tablaRotacion(filasRotacion, { className: "hidden md:table solo-pantalla-h60 w-full text-[13px]", "data-tabla": "rotacion" })
+        ),
+        rotacion.length > 0 && tablaRotacion([...rotacion].sort((a22, b2) => (a22.dias ?? Infinity) - (b2.dias ?? Infinity)), { className: "hidden solo-papel-h60 w-full text-[12px]", "data-tabla-papel": "rotacion" }, ["34%", "15%", "14%", "15%", "22%"])
+      ),
+      h(
+        "div",
+        { className: "grid grid-cols-1 lg:grid-cols-2 gap-3 items-start mb-4" },
+        h(
+          Card,
+          { style: { minWidth: 0 } },
+          h("div", { className: "flex flex-wrap items-center justify-between gap-2 mb-3" }, h("div", { className: "text-[14px] font-semibold" }, "Gasto por proveedor"), h("div", { className: "flex gap-2 no-imprimir", role: "group", "aria-label": "Periodo del gasto por proveedor" }, botonFiltro(periodoProveedor === "90", "90 d\xEDas", () => setPeriodoProveedor("90"), { "data-periodo-proveedor": "90" }), botonFiltro(periodoProveedor === "todo", "Todo", () => setPeriodoProveedor("todo"), { "data-periodo-proveedor": "todo" }))),
+          h("div", { className: "text-[12px] mb-2", style: { color: C2.inkSoft } }, periodoProveedor === "90" ? "Pedidos de los \xFAltimos 90 d\xEDas, a precio de pedido." : "Todos los pedidos registrados, a precio de pedido."),
+          proveedores.length === 0 ? h(Empty, { text: periodoProveedor === "90" ? "Sin pedidos en los \xFAltimos 90 d\xEDas." : "A\xFAn no hay pedidos registrados." }) : h("div", { className: "space-y-2", "data-lista": "proveedores" }, proveedores.map((x3, i33) => {
+            const pct = totalProveedores > 0 ? x3.importe / totalProveedores * 100 : 0;
+            return h(
+              "div",
+              { key: i33 },
+              h("div", { className: "flex flex-wrap items-baseline justify-between gap-x-3 text-[13px] mb-1" }, h("span", { style: { minWidth: 0 } }, x3.nombre), h("span", { style: ESTILO_NUMERO }, eurH59(x3.importe), h("span", { style: { color: C2.inkSoft } }, ` \xB7 ${Math.round(pct)} %`))),
+              h("div", { className: "w-full rounded-full overflow-hidden", style: { height: 6, background: C2.accentSoft }, "aria-hidden": true }, h("div", { className: "h-full rounded-full", style: { width: `${Math.min(100, pct)}%`, background: C2.accent } }))
+            );
+          }))
+        ),
+        h(
+          Card,
+          { style: { minWidth: 0 } },
+          h("div", { className: "text-[14px] font-semibold" }, `Productos sin ninguna salida (${sinSalida.length})`),
+          h("div", { className: "text-[13px] mt-1 mb-3", style: { color: C2.inkSoft } }, sinSalida.length ? "No se han vendido ni gastado nunca. Revisa si siguen a la venta o si te sobra ese stock." : "Todos los productos han tenido alguna salida."),
+          sinSalida.length > 0 && h("ul", { className: "text-[13px] space-y-1", "data-lista": "sinSalida" }, sinSalida.map((p22, i33) => h("li", { key: p22.id, className: `flex justify-between gap-3${!verTodoSinSalida && i33 >= 8 ? " hidden print:flex" : ""}` }, h("span", { style: { minWidth: 0 } }, p22.nombre), h("span", { style: { ...ESTILO_NUMERO, color: C2.inkSoft } }, `${numeroH60(p22.stock)} ${p22.unidad || ""}`.trim())))),
+          sinSalida.length > 8 && h("div", { className: "mt-3 no-imprimir" }, h(Btn, { small: true, variant: "ghost", onClick: () => setVerTodoSinSalida(!verTodoSinSalida) }, verTodoSinSalida ? "Ver menos" : `Ver los ${sinSalida.length}`))
+        )
+      ),
+      patronesDesviacionConteo.length > 0 && h(
+        Card,
+        { className: "mb-4", style: { minWidth: 0 } },
+        h("div", { className: "text-[14px] font-semibold" }, "Desviaciones que se repiten en los conteos"),
+        h("div", { className: "text-[13px] mt-1 mb-3", style: { color: C2.inkSoft } }, "Varios conteos seguidos se desv\xEDan casi siempre hacia el mismo lado: suele ser una merma o una receta mal calculada, no un descuadre suelto."),
+        h("ul", { className: "space-y-2 text-[13px]", "data-lista": "desviaciones" }, patronesDesviacionConteo.map((p22) => h(
+          "li",
+          { key: p22.productoId, className: "flex flex-wrap items-center justify-between gap-2" },
+          h("div", { style: { minWidth: 0 } }, h("div", { className: "font-medium" }, p22.nombre), h("div", { className: "text-[12px]", style: { color: C2.inkSoft } }, `${p22.numAjustes} ajustes \xB7 \xFAltimo el ${fechaLargaH59(p22.ultimaFecha, p22.ultimaFecha) || p22.ultimaFecha}`)),
+          etiqueta(p22.direccion === "falta" ? "mal" : "aviso", `${p22.direccion === "falta" ? "falta" : "sobra"} ${numeroH60(Math.abs(p22.acumulado))} ${p22.unidad || ""} en total`.trim())
+        )))
+      )
+    )
+  );
+}
+// ==== FIN REPORTES (H-60) ====
 function fichaVacia() {
   return {
     nombre: "",
@@ -21759,26 +21993,188 @@ function Albaranes({
     setFotoRevisionIA("");
   } }, "Cancelar")));
 }
-function Resultados({ movimientos, productos, productoPorId, gastosGenerales, addGasto, deleteGasto, empleados = [], empresa = null }) {
-  const [desde, setDesde] = (0, import_react4.useState)(primerDiaMes(/* @__PURE__ */ new Date()));
-  const [hasta, setHasta] = (0, import_react4.useState)(ultimoDiaMes(/* @__PURE__ */ new Date()));
-  const [showGasto, setShowGasto] = (0, import_react4.useState)(false);
-  const [gastoForm, setGastoForm] = (0, import_react4.useState)({ concepto: "", importe: "", categoria: "" });
-  const [gastoError, setGastoError] = (0, import_react4.useState)("");
-  function irMesActual() {
-    setDesde(primerDiaMes(/* @__PURE__ */ new Date()));
-    setHasta(ultimoDiaMes(/* @__PURE__ */ new Date()));
+// ==== RESULTADOS (H-59) ====
+// Resultados por periodo, rehecho tras la auditoría del 30/11/2026 (docs/rediseno/auditoria-resultados/AUDITORIA_PANTALLA_RESULTADOS_2026-11-30.md):
+// lo importante arriba (resultado neto), comparación con el periodo anterior en texto, fechas e importes a la española, gastos fijos
+// prorrateados por mes natural (un mes completo cuenta una cuota entera), fechas al revés bloqueadas y borrado de gastos con «Deshacer».
+// Las fórmulas de ingresos, coste, correcciones y personal son las de antes (contratos pm09 LA-007, pm09 P12 y pm13 P06).
+// Contrato: tests/rediseno/h59-resultados-contract.mjs
+var MESES_CORTOS_H59 = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+var PRESETS_RESULTADOS_H59 = [["hoy", "Hoy"], ["semana", "Esta semana"], ["mes", "Este mes"], ["mesAnterior", "Mes anterior"], ["anio", "Este a\xF1o"], ["personalizado", "Otras fechas"]];
+var CLAVE_PERIODO_RESULTADOS_H59 = "la_resultados_periodo_v1";
+function partesFechaH59(iso) {
+  const m2 = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ""));
+  if (!m2) return null;
+  const anio = Number(m2[1]), mes = Number(m2[2]), dia = Number(m2[3]);
+  const d2 = new Date(Date.UTC(anio, mes - 1, dia));
+  if (d2.getUTCFullYear() !== anio || d2.getUTCMonth() !== mes - 1 || d2.getUTCDate() !== dia) return null;
+  return { anio, mes, dia };
+}
+function isoH59(anio, mes, dia) {
+  return new Date(Date.UTC(anio, mes - 1, dia)).toISOString().slice(0, 10);
+}
+function diasDelMesH59(anio, mes) {
+  return new Date(Date.UTC(anio, mes, 0)).getUTCDate();
+}
+function sumarDiasH59(iso, n2) {
+  const p2 = partesFechaH59(iso);
+  return isoH59(p2.anio, p2.mes, p2.dia + n2);
+}
+function diasEntreH59(desde, hasta) {
+  const a2 = partesFechaH59(desde), b2 = partesFechaH59(hasta);
+  if (!a2 || !b2) return 0;
+  return Math.round((Date.UTC(b2.anio, b2.mes - 1, b2.dia) - Date.UTC(a2.anio, a2.mes - 1, a2.dia)) / 864e5) + 1;
+}
+// Un gasto fijo es una cuota MENSUAL: cada tramo del periodo cuenta los días que cubre de su mes natural. Un mes completo cuenta 1
+// (28, 30 o 31 días); antes se dividía entre 30 y un mes de 31 días contaba la cuota un 3,3 % de más y febrero un 6,7 % de menos.
+function prorrateoMesesH59(desde, hasta) {
+  const a2 = partesFechaH59(desde), b2 = partesFechaH59(hasta);
+  if (!a2 || !b2 || desde > hasta) return 0;
+  let total = 0;
+  let anio = a2.anio, mes = a2.mes, dia = a2.dia;
+  for (let vueltas = 0; vueltas < 1200; vueltas++) {
+    const dm = diasDelMesH59(anio, mes);
+    const esUltimo = anio === b2.anio && mes === b2.mes;
+    const fin = esUltimo ? b2.dia : dm;
+    total += (fin - dia + 1) / dm;
+    if (esUltimo) break;
+    mes += 1;
+    if (mes > 12) { mes = 1; anio += 1; }
+    dia = 1;
   }
-  function irMesAnterior() {
-    const d2 = /* @__PURE__ */ new Date();
-    d2.setMonth(d2.getMonth() - 1);
-    setDesde(primerDiaMes(d2));
-    setHasta(ultimoDiaMes(d2));
+  return total;
+}
+function eurH59(valor) {
+  const n2 = Number(valor) || 0;
+  const [entera, decimales] = Math.abs(n2).toFixed(2).split(".");
+  const conPuntos = entera.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  return (n2 < 0 && Math.abs(n2) >= 5e-3 ? "−" : "") + conPuntos + "," + decimales + "\xA0€";
+}
+function fechaLargaH59(desde, hasta, conAnio = true) {
+  const a2 = partesFechaH59(desde), b2 = partesFechaH59(hasta);
+  if (!a2 || !b2) return "";
+  const mesA = MESES_CORTOS_H59[a2.mes - 1], mesB = MESES_CORTOS_H59[b2.mes - 1];
+  const anio = conAnio ? " " + b2.anio : "";
+  if (desde === hasta) return `${b2.dia} ${mesB}${anio}`;
+  if (a2.anio === b2.anio && a2.mes === b2.mes) return `${a2.dia}–${b2.dia} ${mesB}${anio}`;
+  if (a2.anio === b2.anio) return `${a2.dia} ${mesA} – ${b2.dia} ${mesB}${anio}`;
+  return `${a2.dia} ${mesA} ${a2.anio} – ${b2.dia} ${mesB} ${b2.anio}`;
+}
+function rangoPresetH59(preset, hoy) {
+  const p2 = partesFechaH59(hoy);
+  if (!p2) return { desde: hoy, hasta: hoy };
+  if (preset === "hoy") return { desde: hoy, hasta: hoy };
+  if (preset === "semana") {
+    const diaSemana = (new Date(Date.UTC(p2.anio, p2.mes - 1, p2.dia)).getUTCDay() + 6) % 7;
+    return { desde: sumarDiasH59(hoy, -diaSemana), hasta: hoy };
   }
-  const salidasPeriodo = (0, import_react4.useMemo)(
-    () => movimientos.filter((m22) => esSalida(m22) && m22.motivo && m22.fecha >= desde && m22.fecha <= hasta),
-    [movimientos, desde, hasta]
-  );
+  if (preset === "mesAnterior") {
+    const mes = p2.mes === 1 ? 12 : p2.mes - 1, anio = p2.mes === 1 ? p2.anio - 1 : p2.anio;
+    return { desde: isoH59(anio, mes, 1), hasta: isoH59(anio, mes, diasDelMesH59(anio, mes)) };
+  }
+  if (preset === "anio") return { desde: isoH59(p2.anio, 1, 1), hasta: hoy };
+  return { desde: isoH59(p2.anio, p2.mes, 1), hasta: hoy };
+}
+// El periodo con el que se compara: el mismo tramo del mes (o del año) anterior; si no, los mismos días justo antes.
+function periodoAnteriorH59(desde, hasta) {
+  const a2 = partesFechaH59(desde), b2 = partesFechaH59(hasta);
+  if (!a2 || !b2 || desde > hasta) return null;
+  if (a2.dia === 1 && a2.anio === b2.anio && a2.mes === b2.mes) {
+    const mes = a2.mes === 1 ? 12 : a2.mes - 1, anio = a2.mes === 1 ? a2.anio - 1 : a2.anio;
+    const dm = diasDelMesH59(anio, mes);
+    const fin = b2.dia === diasDelMesH59(b2.anio, b2.mes) ? dm : Math.min(b2.dia, dm);
+    return { desde: isoH59(anio, mes, 1), hasta: isoH59(anio, mes, fin) };
+  }
+  if (a2.dia === 1 && a2.mes === 1 && a2.anio === b2.anio) {
+    const dia = Math.min(b2.dia, diasDelMesH59(b2.anio - 1, b2.mes));
+    return { desde: isoH59(a2.anio - 1, 1, 1), hasta: isoH59(b2.anio - 1, b2.mes, dia) };
+  }
+  const n2 = diasEntreH59(desde, hasta);
+  return { desde: sumarDiasH59(desde, -n2), hasta: sumarDiasH59(desde, -1) };
+}
+// Texto de la diferencia con el periodo anterior: siempre con palabras y signo, nunca solo con color. Un porcentaje solo se enseña
+// cuando dice algo: si la base cambia de signo (de ganar a perder) o la variación pasa del 200 %, se da la diferencia en euros.
+function variacionH59(actual, anterior, etiqueta, masEsMejor = true) {
+  const a2 = Number(actual) || 0, b2 = Number(anterior) || 0;
+  if (Math.abs(b2) < 5e-3) return { texto: Math.abs(a2) < 5e-3 ? `igual que ${etiqueta}` : `sin dato en ${etiqueta}`, tono: "neutro" };
+  const diferencia = a2 - b2;
+  const pctExacto = diferencia / Math.abs(b2) * 100;
+  const sube = diferencia > 0;
+  const tono = sube === masEsMejor ? "bien" : "mal";
+  if ((a2 < 0) !== (b2 < 0) || Math.abs(pctExacto) > 200) {
+    if (Math.abs(diferencia) < 5e-3) return { texto: `igual que ${etiqueta}`, tono: "neutro" };
+    return { texto: `${sube ? "+" : "−"}${eurH59(Math.abs(diferencia))} vs. ${etiqueta}`, tono };
+  }
+  const pct = Math.round(pctExacto);
+  if (pct === 0) return { texto: `igual que ${etiqueta}`, tono: "neutro" };
+  return { texto: `${sube ? "+" : "−"}${Math.abs(pct)} % vs. ${etiqueta}`, tono };
+}
+// Impresión de los informes (Resultados, Reportes). La regla global de impresión de la app está pensada para tickets: oculta todo con
+// visibility:hidden (lo oculto sigue ocupando sitio: hueco en blanco arriba) y pone overflow:hidden en html/body/#root (todo lo que no
+// cabe en la primera hoja se pierde). Visto en los PDF del usuario el 30/11/2026. Mientras un informe está en pantalla, al imprimir:
+// los contenedores que lo rodean crecen y dejan de recortar, todo lo que no es el informe sale del flujo (display:none), las tarjetas
+// van planas con borde, las tablas no se convierten en fichas (la-tablas-fichas.js lo hace por debajo de 760 px, también en el papel
+// del móvil) y los colores son los claros de papel (ESTILO_IMPRESION_CLARO). Sin :has (navegadores antiguos) queda lo de antes.
+// Los contenedores pasan a bloque: la carcasa (.la-orbita-shell) es una rejilla con una primera fila de 150 px para la cabecera y,
+// al ocultarla, esa fila quedaba vacía arriba (visto en el PDF del móvil del PR #238; la regla global de H-61 hace lo mismo).
+function cssImpresionInformeH59(raiz) {
+  const vars = Object.entries(ESTILO_IMPRESION_CLARO).filter(([k2]) => k2.indexOf("--") === 0).map(([k2, v22]) => `${k2}:${v22};`).join("");
+  const r2 = "." + raiz;
+  return "@media print{" +
+    `html:has(${r2}),body:has(${r2}),#root:has(${r2}),body *:has(${r2}){height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;position:static!important;transform:none!important;display:block!important;grid-row:auto!important;grid-column:auto!important;margin-top:0!important;padding-top:0!important}` +
+    `body *:has(${r2})>:not(:has(${r2})):not(${r2}){display:none!important}` +
+    `${r2}>:not(.zona-impresion){display:none!important}` +
+    `${r2}{max-width:none!important;margin:0!important;padding:0!important}` +
+    `${r2} .zona-impresion{${vars}background:#FFFFFF;color:#17241C}` +
+    `${r2} .la-ui-card,html[data-la-diseno] #root ${r2} .zona-impresion .la-ui-card{box-shadow:none!important;border:1px solid #E2DBC7!important;background:#FFFFFF!important;break-inside:auto;page-break-inside:auto}` +
+    `${r2} .la-ui-card:has(> [data-cifra]),${r2} .la-ui-card:has([role="progressbar"]),${r2} .space-y-1 > *,${r2} .space-y-2 > *,${r2} li{break-inside:avoid;page-break-inside:avoid}` +
+    `${r2} summary{list-style:none;font-weight:600;color:#17241C!important}${r2} summary::-webkit-details-marker{display:none}` +
+    `${r2} table,${r2} table.la-tabla-fichas{display:table!important;width:100%!important;border-collapse:collapse}${r2} thead{display:table-header-group!important}${r2} tbody{display:table-row-group!important}` +
+    `${r2} tr{display:table-row!important;margin:0!important;padding:0!important;border:0!important;border-bottom:1px solid #E2DBC7!important;border-radius:0!important;background:none!important;box-shadow:none!important;break-inside:avoid}` +
+    `${r2} td,${r2} th{display:table-cell!important;padding:5px 8px!important;border:0!important}${r2} td::before{content:none!important}` +
+    "}";
+}
+function cssImpresionResultadosH59() {
+  return cssImpresionInformeH59("la-resultados-h59");
+}
+// Lo plegado («Cómo se calcula», «Ver pérdidas por tipo»…) sale desplegado en el papel y se vuelve a plegar al terminar.
+function abrirDesplegablesH59(raiz) {
+  if (!raiz || typeof raiz.querySelectorAll !== "function") return () => {};
+  const cerrados = [...raiz.querySelectorAll("details")].filter((d2) => !d2.open);
+  cerrados.forEach((d2) => { d2.open = true; });
+  return () => cerrados.forEach((d2) => { d2.open = false; });
+}
+function useImpresionInformeH59(ref) {
+  (0, import_react4.useEffect)(() => {
+    let restaurar = null;
+    const antes = () => { if (!restaurar) restaurar = abrirDesplegablesH59(ref.current); };
+    const despues = () => { if (restaurar) { restaurar(); restaurar = null; } };
+    window.addEventListener("beforeprint", antes);
+    window.addEventListener("afterprint", despues);
+    return () => { window.removeEventListener("beforeprint", antes); window.removeEventListener("afterprint", despues); };
+  }, []);
+}
+// Tamaño de las cifras: se ajusta al ancho de SU tarjeta (unidades cqi) y a la longitud del texto (--h59-largo, en caracteres; una cifra
+// ocupa unos 0,6 em por carácter) para no partirse nunca, de 320 px a un monitor; las cuatro tarjetas comparten tamaño. No se usan
+// las clases text-[19..28px] porque la-apariencia.css las fija con !important al tamaño de título del tema. Sin unidades de
+// contenedor (navegadores antiguos) queda un tamaño fijo prudente.
+function cssPantallaResultadosH59() {
+  return ".la-resultados-h59 .la-cifra-h59{font-size:18px;line-height:1.2}.la-resultados-h59 .la-cifra-principal-h59{font-size:26px;line-height:1.15}" +
+    "@supports (font-size:1cqi){.la-resultados-h59 .la-cifra-h59{font-size:clamp(14px,calc(165cqi / var(--h59-largo,15)),26px)}.la-resultados-h59 .la-cifra-principal-h59{font-size:clamp(22px,calc(165cqi / var(--h59-largo,15)),44px)}}" +
+    cssImpresionResultadosH59();
+}
+function leerPresetResultadosH59() {
+  try {
+    const v22 = window.localStorage.getItem(CLAVE_PERIODO_RESULTADOS_H59);
+    if (PRESETS_RESULTADOS_H59.some(([id]) => id === v22) && v22 !== "personalizado") return v22;
+  } catch (e2) {}
+  return "mes";
+}
+function guardarPresetResultadosH59(preset) {
+  try { window.localStorage.setItem(CLAVE_PERIODO_RESULTADOS_H59, preset); } catch (e2) {}
+}
+function calcularResultadosPeriodoH59({ movimientos, productos, productoPorId, gastosGenerales, empleados = [], desde, hasta }) {
+  const salidasPeriodo = movimientos.filter((m22) => esSalida(m22) && m22.motivo && m22.fecha >= desde && m22.fecha <= hasta);
   const ventas = salidasPeriodo.filter((m22) => esVenta(m22));
   // PM-09 / LA-007 + Punto 12: Resultados trabaja con hechos económicos
   // trazables. La venta original permanece; REVERSO y DEVOLUCION_CLIENTE
@@ -21797,28 +22193,26 @@ function Resultados({ movimientos, productos, productoPorId, gastosGenerales, ad
   const valorAutoconsumo = autoconsumo.reduce((a22, m22) => a22 + Math.abs(Number(m22.cantidad) || 0) * (Number(m22.costoUnitario) || 0), 0);
   const valorRoturas = roturas.reduce((a22, m22) => a22 + Math.abs(Number(m22.cantidad) || 0) * (Number(m22.costoUnitario) || 0), 0);
   const valorAceite = aceite.reduce((a22, m22) => a22 + Math.abs(Number(m22.cantidad) || 0) * (Number(m22.costoUnitario) || 0), 0);
-  const mermasPorProducto = (0, import_react4.useMemo)(() => {
-    const mapa = {};
-    mermas.forEach((m22) => {
-      mapa[m22.productoId] = (mapa[m22.productoId] || 0) + Math.abs(Number(m22.cantidad) || 0) * (Number(m22.costoUnitario) || 0);
-    });
-    return Object.entries(mapa).map(([id, valor]) => ({ producto: productoPorId(id), valor })).filter((x3) => x3.producto && x3.valor > 0).sort((a22, b2) => b2.valor - a22.valor).slice(0, 5);
-  }, [mermas, productoPorId]);
-  const dias = Math.max(1, Math.round((new Date(hasta) - new Date(desde)) / 864e5) + 1);
+  const mapaMermas = {};
+  mermas.forEach((m22) => {
+    mapaMermas[m22.productoId] = (mapaMermas[m22.productoId] || 0) + Math.abs(Number(m22.cantidad) || 0) * (Number(m22.costoUnitario) || 0);
+  });
+  const mermasPorProducto = Object.entries(mapaMermas).map(([id, valor]) => ({ producto: typeof productoPorId === "function" ? productoPorId(id) : null, valor })).filter((x3) => x3.producto && x3.valor > 0).sort((a22, b2) => b2.valor - a22.valor).slice(0, 5);
+  const dias = Math.max(1, diasEntreH59(desde, hasta));
+  const mesesFijos = prorrateoMesesH59(desde, hasta);
   const gastosFijos = gastosGenerales.filter((g2) => !g2.fecha);
   const gastosPuntuales = gastosGenerales.filter((g2) => g2.fecha);
+  const gastosPuntualesDelPeriodo = gastosPuntuales.filter((g2) => g2.fecha >= desde && g2.fecha <= hasta);
   const gastosGeneralesMensual = gastosFijos.reduce((a22, g2) => a22 + (Number(g2.importe) || 0), 0);
-  const gastosPuntualesPeriodo = gastosPuntuales.filter((g2) => g2.fecha >= desde && g2.fecha <= hasta).reduce((a22, g2) => a22 + (Number(g2.importe) || 0), 0);
-  const desgloseGastosPorCategoria = (() => {
-    const mapa = {};
-    const suma = (cat, importe) => {
-      const clave = cat && cat.trim() ? cat : "Sin categor\xEDa";
-      mapa[clave] = (mapa[clave] || 0) + importe;
-    };
-    gastosFijos.forEach((g2) => suma(g2.categoria, (Number(g2.importe) || 0) * (dias / 30)));
-    gastosPuntuales.filter((g2) => g2.fecha >= desde && g2.fecha <= hasta).forEach((g2) => suma(g2.categoria, Number(g2.importe) || 0));
-    return Object.entries(mapa).map(([categoria, importe]) => ({ categoria, importe })).sort((a22, b2) => b2.importe - a22.importe);
-  })();
+  const gastosPuntualesPeriodo = gastosPuntualesDelPeriodo.reduce((a22, g2) => a22 + (Number(g2.importe) || 0), 0);
+  const mapaCategorias = {};
+  const sumaCategoria = (cat, importe) => {
+    const clave = cat && cat.trim() ? cat : "Sin categor\xEDa";
+    mapaCategorias[clave] = (mapaCategorias[clave] || 0) + importe;
+  };
+  gastosFijos.forEach((g2) => sumaCategoria(g2.categoria, (Number(g2.importe) || 0) * mesesFijos));
+  gastosPuntualesDelPeriodo.forEach((g2) => sumaCategoria(g2.categoria, Number(g2.importe) || 0));
+  const desgloseGastosPorCategoria = Object.entries(mapaCategorias).map(([categoria, importe]) => ({ categoria, importe })).filter((x3) => x3.importe > 0).sort((a22, b2) => b2.importe - a22.importe);
   const parseFechaCostePersonalPM13 = (valor) => {
     const fecha = String(valor || "").trim();
     const m2 = /^(\d{4})-(\d{2})-(\d{2})$/.exec(fecha);
@@ -21889,23 +22283,74 @@ function Resultados({ movimientos, productos, productoPorId, gastosGenerales, ad
   const costePersonalPeriodoInfo = resumenCostePersonalPeriodoPM13(empleados, desde, hasta);
   const costePersonalPeriodo = costePersonalPeriodoInfo.total;
   const costePersonalMensual = dias > 0 ? costePersonalPeriodo * 30 / dias : 0;
-  const personalEsEstimado = costePersonalPeriodoInfo.estimado;
-  const personalCosteIncompleto = costePersonalPeriodoInfo.incompleto;
   const gastosTotalMensual = gastosGeneralesMensual + costePersonalMensual;
-  const gastosPeriodo = gastosGeneralesMensual * (dias / 30) + costePersonalPeriodo + gastosPuntualesPeriodo;
+  const gastosFijosPeriodo = gastosGeneralesMensual * mesesFijos;
+  const gastosPeriodo = gastosFijosPeriodo + costePersonalPeriodo + gastosPuntualesPeriodo;
   const costeInventarioSinVenta = valorMermas + valorAutoconsumo + valorRoturas + valorAceite;
   const resultadoNeto = margenBruto - gastosPeriodo - costeInventarioSinVenta;
-  const huboLegacy = movimientos.some((m22) => m22.tipo === "salida" && !m22.motivo);
-  const margenTeorico = (0, import_react4.useMemo)(() => {
-    const conPrecio = productos.filter((p22) => Number(p22.precioVenta) > 0);
-    if (!conPrecio.length) return null;
-    const total = conPrecio.reduce((a22, p22) => a22 + (margenDe(p22) || 0), 0);
-    return total / conPrecio.length;
-  }, [productos]);
+  const conPrecio = (productos || []).filter((p22) => Number(p22.precioVenta) > 0);
+  const margenTeorico = conPrecio.length ? conPrecio.reduce((a22, p22) => a22 + (margenDe(p22) || 0), 0) / conPrecio.length : null;
   const margenParaPE = ingresos > 0 ? margenPct : margenTeorico;
   const esTeorico = !(ingresos > 0);
   const peMensual = margenParaPE > 0 ? gastosTotalMensual / (margenParaPE / 100) : null;
   const pePeriodo = margenParaPE > 0 ? gastosPeriodo / (margenParaPE / 100) : null;
+  return {
+    desde, hasta, dias, mesesFijos, ventas: ventas.length, ingresos, costeVentas, margenBruto, margenPct,
+    valorMermas, valorAutoconsumo, valorRoturas, valorAceite, mermasPorProducto, costeInventarioSinVenta,
+    gastosFijos, gastosPuntualesDelPeriodo, gastosGeneralesMensual, gastosFijosPeriodo, gastosPuntualesPeriodo, desgloseGastosPorCategoria,
+    costePersonalPeriodo, costePersonalMensual, personalEsEstimado: costePersonalPeriodoInfo.estimado, personalCosteIncompleto: costePersonalPeriodoInfo.incompleto,
+    gastosTotalMensual, gastosPeriodo, resultadoNeto, margenParaPE, esTeorico, peMensual, pePeriodo
+  };
+}
+function Resultados({ movimientos, productos, productoPorId, gastosGenerales, addGasto, deleteGasto, empleados = [], empresa = null, ambito = "" }) {
+  const h = import_react4.default.createElement;
+  const [preset, setPreset] = (0, import_react4.useState)(() => leerPresetResultadosH59());
+  const inicial = rangoPresetH59(preset, todayISO());
+  const [desde, setDesde] = (0, import_react4.useState)(inicial.desde);
+  const [hasta, setHasta] = (0, import_react4.useState)(inicial.hasta);
+  const [gestionar, setGestionar] = (0, import_react4.useState)(false);
+  const [gastoForm, setGastoForm] = (0, import_react4.useState)({ concepto: "", importe: "", categoria: "" });
+  const [gastoError, setGastoError] = (0, import_react4.useState)("");
+  const [deshacer, setDeshacer] = (0, import_react4.useState)(null);
+  const raizRef = (0, import_react4.useRef)(null);
+  useImpresionInformeH59(raizRef);
+  (0, import_react4.useEffect)(() => {
+    if (!deshacer) return void 0;
+    const t2 = window.setTimeout(() => setDeshacer(null), 8e3);
+    return () => window.clearTimeout(t2);
+  }, [deshacer]);
+  const fechasValidas = !!partesFechaH59(desde) && !!partesFechaH59(hasta) && desde <= hasta;
+  const anteriorRango = fechasValidas ? periodoAnteriorH59(desde, hasta) : null;
+  const actual = (0, import_react4.useMemo)(
+    () => fechasValidas ? calcularResultadosPeriodoH59({ movimientos, productos, productoPorId, gastosGenerales, empleados, desde, hasta }) : null,
+    [movimientos, productos, productoPorId, gastosGenerales, empleados, desde, hasta, fechasValidas]
+  );
+  const anterior = (0, import_react4.useMemo)(
+    () => anteriorRango ? calcularResultadosPeriodoH59({ movimientos, productos, productoPorId, gastosGenerales, empleados, desde: anteriorRango.desde, hasta: anteriorRango.hasta }) : null,
+    [movimientos, productos, productoPorId, gastosGenerales, empleados, anteriorRango && anteriorRango.desde, anteriorRango && anteriorRango.hasta]
+  );
+  const etiquetaAnterior = anteriorRango ? fechaLargaH59(anteriorRango.desde, anteriorRango.hasta, anteriorRango.desde.slice(0, 4) !== desde.slice(0, 4)) : "";
+  const huboLegacy = movimientos.some((m22) => m22.tipo === "salida" && !m22.motivo);
+  const calculadoA = (/* @__PURE__ */ new Date()).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+  const nombreAmbito = ambito || (empresa && (empresa.nombre || empresa.razonSocial)) || "";
+  function elegirPreset(id) {
+    setPreset(id);
+    if (id === "personalizado") return;
+    guardarPresetResultadosH59(id);
+    const r2 = rangoPresetH59(id, todayISO());
+    setDesde(r2.desde);
+    setHasta(r2.hasta);
+  }
+  function eliminarGasto(g2) {
+    deleteGasto(g2.id);
+    setDeshacer({ gasto: g2 });
+  }
+  function deshacerEliminar() {
+    if (!deshacer) return;
+    const g2 = deshacer.gasto;
+    addGasto({ concepto: g2.concepto, importe: Number(g2.importe), categoria: g2.categoria || "" });
+    setDeshacer(null);
+  }
   function submitGasto() {
     if (!gastoForm.concepto.trim()) {
       setGastoError("Escribe el concepto del gasto.");
@@ -21918,14 +22363,210 @@ function Resultados({ movimientos, productos, productoPorId, gastosGenerales, ad
     setGastoError("");
     addGasto({ concepto: gastoForm.concepto.trim(), importe: Number(gastoForm.importe), categoria: gastoForm.categoria });
     setGastoForm({ concepto: "", importe: "", categoria: "" });
-    setShowGasto(false);
   }
-  return /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between mb-1" }, /* @__PURE__ */ import_react4.default.createElement(SectionTitle, null, "Resultados"), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => window.print(), className: "no-imprimir" }, /* @__PURE__ */ import_react4.default.createElement(FileText, { size: 13 }), " Imprimir / Guardar PDF")), /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4 no-imprimir" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex flex-wrap gap-2 mb-3" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: irMesActual }, "Este mes"), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: irMesAnterior }, "Mes anterior")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid grid-cols-2 gap-x-3" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Desde" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "date", value: desde, onChange: (e2) => setDesde(e2.target.value) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Hasta" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "date", value: hasta, onChange: (e2) => setHasta(e2.target.value) })))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "zona-impresion", style: ESTILO_IMPRESION_CLARO }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-end justify-between mb-4 pb-3", style: { borderBottom: "2px solid #9C7A34" } }, /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[17px] font-semibold" }, "Resultados"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px]", style: { color: "#6B7A6E" } }, "Del ", desde, " al ", hasta, " \xB7 generado el ", todayISO())), /* @__PURE__ */ import_react4.default.createElement("img", { src: (empresa && empresa.logo) || LOGO_PROYECTO, alt: "", style: { height: 56, width: "auto" } })), huboLegacy && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4 no-imprimir", style: { background: C2.amberSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px]" }, "Algunas salidas registradas antes de esta actualizaci\xF3n no tienen motivo ni precio de venta, as\xED que no entran en este c\xE1lculo. A partir de ahora, cada salida que registres desde Productos s\xED alimentar\xE1 estos resultados.")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid grid-cols-2 gap-3 mb-4" }, /* @__PURE__ */ import_react4.default.createElement(Card, null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, "Ingresos por ventas"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-xl font-semibold mono mt-1", style: { color: C2.accent } }, "\u20AC", fmt(ingresos))), /* @__PURE__ */ import_react4.default.createElement(Card, null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, "Coste de lo vendido"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-xl font-semibold mono mt-1" }, "\u20AC", fmt(costeVentas)))), /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: C2.accentSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between" }, /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, "Margen bruto"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-2xl font-bold mono" }, "\u20AC", fmt(margenBruto))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-right" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, "Sobre ventas"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-xl font-semibold mono", style: { color: margenPct == null ? C2.ink : margenPct < 15 ? C2.red : C2.accent } }, margenPct == null ? "\u2014" : margenPct < 15 ? [/* @__PURE__ */ import_react4.default.createElement(TriangleAlert, { key: "mg3", size: 12, style: { display: "inline", verticalAlign: "-2px", marginRight: 3 } }), `${fmt(margenPct)}%`] : `${fmt(margenPct)}%`)))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] font-medium mb-2", style: { color: C2.inkSoft } }, "Lo que se ha perdido (a coste)"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid grid-cols-2 md:grid-cols-4 gap-3 mb-4" }, /* @__PURE__ */ import_react4.default.createElement(Card, null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, "Mermas (caducidad, deterioro, roturas de proceso...)"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-lg font-semibold mono mt-1", style: { color: valorMermas > 0 ? C2.red : C2.ink } }, "\u20AC", fmt(valorMermas))), /* @__PURE__ */ import_react4.default.createElement(Card, null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, "Autoconsumo"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-lg font-semibold mono mt-1" }, "\u20AC", fmt(valorAutoconsumo))), /* @__PURE__ */ import_react4.default.createElement(Card, null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, "Roturas"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-lg font-semibold mono mt-1", style: { color: valorRoturas > 0 ? C2.red : C2.ink } }, "\u20AC", fmt(valorRoturas))), /* @__PURE__ */ import_react4.default.createElement(Card, null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, "Aceite de freidoras"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-lg font-semibold mono mt-1", style: { color: valorAceite > 0 ? C2.red : C2.ink } }, "\u20AC", fmt(valorAceite)))), mermasPorProducto.length > 0 && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] font-semibold mb-2" }, "D\xF3nde m\xE1s se pierde por mermas"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-1.5" }, mermasPorProducto.map((x3, i33) => /* @__PURE__ */ import_react4.default.createElement("div", { key: i33, className: "flex items-center justify-between text-[12.5px]" }, /* @__PURE__ */ import_react4.default.createElement("span", null, x3.producto.nombre), /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono font-semibold", style: { color: C2.red } }, "\u20AC", fmt(x3.valor)))))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between mb-2 no-imprimir" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] font-medium", style: { color: C2.inkSoft } }, "Gastos generales del negocio (mensuales)"), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => setShowGasto(true) }, /* @__PURE__ */ import_react4.default.createElement(Plus, { size: 13 }), " A\xF1adir gasto")), gastosFijos.length === 0 ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "no-imprimir" }, /* @__PURE__ */ import_react4.default.createElement(Empty, { text: "No has a\xF1adido gastos fijos (alquiler, luz, seguros\u2026)." })) : /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-1.5 mb-4 no-imprimir" }, gastosFijos.map((g2) => /* @__PURE__ */ import_react4.default.createElement(Card, { key: g2.id }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between" }, /* @__PURE__ */ import_react4.default.createElement("span", { className: "text-[12.5px]" }, g2.concepto), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center gap-3" }, /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono text-[12.5px]" }, "\u20AC", fmt(g2.importe), "/mes"), /* @__PURE__ */ import_react4.default.createElement("button", { onClick: () => deleteGasto(g2.id), "aria-label": "Eliminar gasto", className: "flex items-center justify-center shrink-0", style: { width: 44, height: 44 } }, /* @__PURE__ */ import_react4.default.createElement(Trash2, { size: 14, color: C2.inkSoft }))))))), gastosPuntuales.filter((g2) => g2.fecha >= desde && g2.fecha <= hasta).length > 0 && /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] font-medium mb-2 no-imprimir", style: { color: C2.inkSoft } }, "Facturas pagadas y ajustes de este periodo"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-1.5 mb-4 no-imprimir" }, gastosPuntuales.filter((g2) => g2.fecha >= desde && g2.fecha <= hasta).map((g2) => /* @__PURE__ */ import_react4.default.createElement(Card, { key: g2.id }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between" }, /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("span", { className: "text-[12.5px]" }, g2.concepto), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] mono", style: { color: C2.inkSoft } }, g2.fecha)), /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono text-[12.5px]" }, "\u20AC", fmt(g2.importe))))))), desgloseGastosPorCategoria.length > 0 && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] font-medium mb-2", style: { color: C2.inkSoft } }, "Desglose de gastos por categor\xEDa"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-1.5" }, desgloseGastosPorCategoria.map(({ categoria, importe }) => {
-    const totalDesglose = desgloseGastosPorCategoria.reduce((a22, x3) => a22 + x3.importe, 0);
-    const pct = totalDesglose > 0 ? importe / totalDesglose * 100 : 0;
-    return /* @__PURE__ */ import_react4.default.createElement("div", { key: categoria }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between text-[12.5px] mb-0.5" }, /* @__PURE__ */ import_react4.default.createElement("span", null, categoria), /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono" }, "\u20AC", fmt(importe), " ", /* @__PURE__ */ import_react4.default.createElement("span", { style: { color: C2.inkSoft } }, "(", fmt(pct), "%)"))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "w-full rounded-full overflow-hidden", style: { height: 5, background: C2.line } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "h-full rounded-full", style: { width: `${Math.min(100, pct)}%`, background: C2.accent } })));
-  }))), /* @__PURE__ */ import_react4.default.createElement(Card, { style: { background: C2.bg, border: `1px solid ${C2.line}` } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between mb-1" }, /* @__PURE__ */ import_react4.default.createElement("span", { className: "text-[12px]", style: { color: C2.inkSoft } }, "Gastos generales del periodo"), /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono" }, "\u20AC", fmt(gastosGeneralesMensual * (dias / 30) + gastosPuntualesPeriodo))), costePersonalPeriodo > 0 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between mb-1" }, /* @__PURE__ */ import_react4.default.createElement("span", { className: "text-[12px]", style: { color: C2.inkSoft } }, "Coste de personal del periodo", personalEsEstimado ? " (parte estimada)" : ""), /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono" }, "\u20AC", fmt(costePersonalPeriodo))), costeInventarioSinVenta > 0 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between mb-1" }, /* @__PURE__ */ import_react4.default.createElement("span", { className: "text-[12px]", style: { color: C2.inkSoft } }, "Mercanc\xEDa perdida sin venta (mermas, roturas, autoconsumo, aceite)"), /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono", style: { color: C2.red } }, "\u2212\u20AC", fmt(costeInventarioSinVenta))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between pt-2", style: { borderTop: `1px solid ${C2.line}` } }, /* @__PURE__ */ import_react4.default.createElement("span", { className: "font-semibold" }, "Resultado neto aproximado"), /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono font-bold text-[17px]", style: { color: resultadoNeto >= 0 ? C2.accent : C2.red } }, resultadoNeto >= 0 ? "" : "\u2212", "\u20AC", fmt(Math.abs(resultadoNeto)))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] mt-1", style: { color: C2.inkSoft } }, "Los gastos fijos se prorratean por d\xEDas. El personal se calcula solo por los d\xEDas comprendidos entre su alta y su baja dentro del periodo", personalEsEstimado ? "; cuando falta el coste exacto se estima con bruto por paga \xD7 pagas \xF7 12 \xD7 1,32." : "."), personalCosteIncompleto && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] mt-1", style: { color: C2.amber } }, "Coste de personal incompleto: hay fichas legadas o datos de coste/fechas insuficientes. No se han inventado importes para esas partes.")), gastosTotalMensual > 0 && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mt-4", style: { background: C2.chrome, color: "#fff" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px] tracking-wide uppercase", style: { color: "#9CB6A9" } }, "Punto de equilibrio"), margenParaPE > 0 ? /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mt-1 mb-2" }, "Con un margen ", esTeorico ? "medio del cat\xE1logo" : "real de este periodo", " del ", /* @__PURE__ */ import_react4.default.createElement("b", null, fmt(margenParaPE), "%"), ", necesitas facturar esto solo para cubrir tus gastos fijos", costePersonalMensual > 0 ? " y el personal" : "", ", sin ganar ni perder:"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid grid-cols-2 gap-3" }, /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px]", style: { color: "#9CB6A9" } }, "Al mes"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-xl font-bold mono" }, "\u20AC", fmt(peMensual))), /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px]", style: { color: "#9CB6A9" } }, "En este periodo (", dias, " d\xEDas)"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-xl font-bold mono" }, "\u20AC", fmt(pePeriodo)))), esTeorico && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] mt-2", style: { color: "#9CB6A9" } }, "Todav\xEDa no hay ventas registradas en este periodo, as\xED que se usa el margen medio de los productos que ya tienen precio en el cat\xE1logo. En cuanto registres ventas reales, se calcular\xE1 con datos de verdad.")) : /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mt-1" }, "Ponle precio de venta a tus productos (o registra alguna venta) para poder calcular esto."))), showGasto && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => setShowGasto(false), title: "A\xF1adir gasto general" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Concepto" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: gastoForm.concepto, onChange: (e2) => setGastoForm({ ...gastoForm, concepto: e2.target.value }), placeholder: "Alquiler, luz, agua, seguros\u2026" })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Importe mensual (\u20AC)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", step: "0.01", value: gastoForm.importe, onChange: (e2) => setGastoForm({ ...gastoForm, importe: e2.target.value }) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Categor\xEDa" }, /* @__PURE__ */ import_react4.default.createElement(CampoCategoria, { value: gastoForm.categoria, onChange: (v22) => setGastoForm({ ...gastoForm, categoria: v22 }), opciones: CATEGORIAS_GASTO })), gastoError && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2", style: { color: C2.red } }, gastoError), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: submitGasto }, "Guardar"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setShowGasto(false) }, "Cancelar"))));
+  const tonoColor = (tono) => tono === "bien" ? C2.accent : tono === "mal" ? C2.red : C2.inkSoft;
+  const lineaVariacion = (v22, id) => h("div", { className: "text-[12px] mt-1", "data-variacion": id, style: { color: tonoColor(v22.tono) } }, v22.texto);
+  const avisoDeshacer = deshacer && h(
+    "div",
+    { role: "status", className: "flex items-center justify-between gap-3 rounded-lg px-3 py-2 mb-3 no-imprimir", style: { background: C2.amberSoft } },
+    h("span", { className: "text-[13px]" }, `Gasto \xAB${deshacer.gasto.concepto}\xBB eliminado.`),
+    h(Btn, { small: true, variant: "ghost", onClick: deshacerEliminar }, "Deshacer")
+  );
+  // Las cifras se ajustan al ancho de SU tarjeta (unidades cqi): nunca se parten en dos líneas, en un móvil de 320 px o en un monitor.
+  // Sin soporte de unidades de contenedor se queda la talla fija de la clase. Números de ancho fijo para que las columnas cuadren.
+  const ESTILO_NUMERO = { fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap", letterSpacing: "-0.01em" };
+  const cifra = (id, etiqueta, valor, extra) => h(
+    Card,
+    { key: id, style: { containerType: "inline-size", minWidth: 0 } },
+    h("div", { className: "text-[12px]", style: { color: C2.inkSoft } }, etiqueta),
+    h("div", { className: "la-cifra-h59 font-semibold mt-1", "data-cifra": id, style: ESTILO_NUMERO }, valor),
+    extra
+  );
+  const gastosFijosLista = (gastosGenerales || []).filter((g2) => !g2.fecha);
+  const totalFijosMes = gastosFijosLista.reduce((a22, g2) => a22 + (Number(g2.importe) || 0), 0);
+  return h(
+    "div",
+    { "data-pantalla": "resultados-h59", className: "la-resultados-h59", ref: raizRef, style: { maxWidth: 1120, marginInline: "auto" } },
+    h("style", null, cssPantallaResultadosH59()),
+    h(SectionTitle, {
+      action: h(Btn, { small: true, variant: "ghost", onClick: () => window.print(), claseExtra: "no-imprimir whitespace-nowrap", ariaLabel: "Imprimir o guardar en PDF" }, h(FileText, { size: 13 }), " PDF")
+    }, "Resultados"),
+    h("div", { className: "text-[13px] -mt-3 mb-4", style: { color: C2.inkSoft }, "data-ambito": true }, nombreAmbito ? `${nombreAmbito} \xB7 calculado a las ${calculadoA}` : `Calculado a las ${calculadoA}`),
+    h(
+      "div",
+      { className: "mb-4 no-imprimir" },
+      h("div", { className: "flex flex-wrap gap-2", role: "group", "aria-label": "Periodo" }, PRESETS_RESULTADOS_H59.map(([id, texto]) => h("button", {
+        key: id,
+        type: "button",
+        "aria-pressed": preset === id,
+        onClick: () => elegirPreset(id),
+        className: "rounded-lg px-3 py-1.5 text-[13px] font-medium",
+        style: { minHeight: 36, background: preset === id ? C2.accentSoft : "transparent", color: preset === id ? C2.accent : C2.ink, border: `1px solid ${preset === id ? C2.accent : C2.line}` }
+      }, texto))),
+      preset === "personalizado" && h(
+        "div",
+        { className: "grid grid-cols-2 gap-x-3 mt-3" },
+        h(Field, { label: "Desde" }, h(Input, { type: "date", value: desde, max: hasta || void 0, onChange: (e2) => setDesde(e2.target.value), "aria-describedby": fechasValidas ? void 0 : "resultados-error-fechas" })),
+        h(Field, { label: "Hasta" }, h(Input, { type: "date", value: hasta, min: desde || void 0, onChange: (e2) => setHasta(e2.target.value), "aria-describedby": fechasValidas ? void 0 : "resultados-error-fechas" }))
+      ),
+      !fechasValidas && h("div", { id: "resultados-error-fechas", role: "alert", className: "text-[13px] mt-1", style: { color: C2.red } }, "La fecha final no puede ser anterior a la inicial. Cambia una de las dos para ver los resultados.")
+    ),
+    !fechasValidas ? null : h(
+      "div",
+      { className: "zona-impresion" },
+      h(
+        "div",
+        { className: "hidden print:flex items-end justify-between mb-4 pb-3", style: { borderBottom: "2px solid #9C7A34" } },
+        h("div", null, h("div", { className: "text-[17px] font-semibold" }, "Resultados"), h("div", { className: "text-[12px]", style: { color: "#6B7A6E" } }, `${nombreAmbito ? nombreAmbito + " \xB7 " : ""}${fechaLargaH59(desde, hasta)}${preset === "mes" || preset === "semana" || preset === "anio" ? " (hasta hoy)" : ""} \xB7 generado el ${fechaLargaH59(todayISO(), todayISO())} a las ${calculadoA}`)),
+        h("img", { src: empresa && empresa.logo || LOGO_PROYECTO, alt: "", style: { height: 56, width: "auto" } })
+      ),
+      h("div", { className: "text-[14px] font-medium mb-3 no-imprimir", "data-periodo": true },fechaLargaH59(desde, hasta), preset === "mes" || preset === "semana" || preset === "anio" ? " (hasta hoy)" : ""),
+      huboLegacy && h(Card, { className: "mb-4 no-imprimir", style: { background: C2.amberSoft, border: "none" } }, h("div", { className: "text-[13px]" }, "Algunas salidas registradas antes de esta actualizaci\xF3n no tienen motivo ni precio de venta, as\xED que no entran en este c\xE1lculo. A partir de ahora, cada salida que registres desde Productos s\xED alimentar\xE1 estos resultados.")),
+      actual.ventas === 0 && Math.abs(actual.ingresos) < 5e-3 && h(
+        Card,
+        { className: "mb-4", style: { background: C2.accentSoft, border: "none" } },
+        h("div", { className: "text-[14px] font-medium", role: "status" }, "A\xFAn no hay ventas en este periodo"),
+        h("div", { className: "text-[13px] mt-1 mb-2", style: { color: C2.inkSoft } }, "Las ventas que registres en la caja aparecer\xE1n aqu\xED. Los gastos del periodo ya cuentan."),
+        preset !== "mesAnterior" && h(Btn, { small: true, variant: "ghost", onClick: () => elegirPreset("mesAnterior") }, "Ver mes anterior")
+      ),
+      h(
+        Card,
+        { className: "mb-4", style: { containerType: "inline-size", minWidth: 0, "--h59-largo": String(Math.max(10, eurH59(actual.resultadoNeto).length)) } },
+        h("div", { className: "text-[13px]", style: { color: C2.inkSoft } }, "Resultado neto aproximado"),
+        h("div", { className: "la-cifra-principal-h59 font-bold mt-1", "data-cifra": "resultado", style: { ...ESTILO_NUMERO, color: actual.resultadoNeto < 0 ? C2.red : C2.ink } }, eurH59(actual.resultadoNeto)),
+        anterior && lineaVariacion(variacionH59(actual.resultadoNeto, anterior.resultadoNeto, etiquetaAnterior, true), "resultado"),
+        h(
+          "details",
+          { className: "mt-3" },
+          h("summary", { className: "text-[13px] font-medium cursor-pointer", style: { color: C2.accent } }, "C\xF3mo se calcula"),
+          h(
+            "div",
+            { className: "text-[13px] mt-2 space-y-1", style: { color: C2.inkSoft } },
+            h("div", null, `Ingresos ${eurH59(actual.ingresos)} − coste de lo vendido ${eurH59(actual.costeVentas)} − gastos ${eurH59(actual.gastosPeriodo)} − p\xE9rdidas sin venta ${eurH59(actual.costeInventarioSinVenta)}.`),
+            h("div", null, "Los gastos fijos cuentan por mes natural: un mes completo cuenta una cuota entera, y un tramo, la parte de d\xEDas que cubre de su mes."),
+            h("div", null, "El personal se calcula solo por los d\xEDas entre su alta y su baja dentro del periodo", actual.personalEsEstimado ? "; cuando falta el coste exacto se estima con bruto por paga \xD7 pagas \xF7 12 \xD7 1,32." : "."),
+            h("div", null, "Las anulaciones y devoluciones restan en su propia fecha, con el coste de la venta original.")
+          )
+        ),
+        actual.personalCosteIncompleto && h("div", { className: "text-[12px] mt-2", style: { color: C2.amber } }, "Coste de personal incompleto: hay fichas legadas o datos de coste/fechas insuficientes. No se han inventado importes para esas partes.")
+      ),
+      h(
+        "div",
+        { className: "grid grid-cols-1 min-[340px]:grid-cols-2 lg:grid-cols-4 gap-3 mb-4", style: { "--h59-largo": String(Math.max(8, ...[eurH59(actual.ingresos), actual.margenPct == null ? "—" : `${fmt(actual.margenPct)} %`, eurH59(actual.gastosPeriodo), eurH59(actual.costeInventarioSinVenta)].map((s2) => s2.length))) } },
+        cifra("ingresos", "Ingresos", eurH59(actual.ingresos), anterior && lineaVariacion(variacionH59(actual.ingresos, anterior.ingresos, etiquetaAnterior, true), "ingresos")),
+        cifra(
+          "margen",
+          "Margen bruto",
+          actual.margenPct == null ? "—" : `${fmt(actual.margenPct)} %`,
+          h(
+            "div",
+            { className: "text-[12px] mt-1", style: { color: actual.margenPct != null && actual.margenPct < 15 ? C2.red : C2.inkSoft } },
+            actual.margenPct != null && actual.margenPct < 15 ? h(TriangleAlert, { size: 12, style: { display: "inline", verticalAlign: "-2px", marginRight: 3 } }) : null,
+            `${eurH59(actual.margenBruto)} de margen`,
+            actual.margenPct != null && actual.margenPct < 15 ? " \xB7 margen bajo" : ""
+          )
+        ),
+        cifra("gastos", "Gastos", eurH59(actual.gastosPeriodo), anterior && lineaVariacion(variacionH59(actual.gastosPeriodo, anterior.gastosPeriodo, etiquetaAnterior, false), "gastos")),
+        cifra("perdidas", "P\xE9rdidas sin venta", eurH59(actual.costeInventarioSinVenta), anterior && lineaVariacion(variacionH59(actual.costeInventarioSinVenta, anterior.costeInventarioSinVenta, etiquetaAnterior, false), "perdidas"))
+      ),
+      h(
+        "div",
+        { className: "grid grid-cols-1 lg:grid-cols-2 gap-3 items-start mb-4" },
+        (() => {
+          const filas = [...actual.desgloseGastosPorCategoria.map((x3) => ({ etiqueta: x3.categoria, importe: x3.importe }))];
+          if (actual.costePersonalPeriodo > 0) filas.push({ etiqueta: actual.personalEsEstimado ? "Personal (parte estimada)" : "Personal", importe: actual.costePersonalPeriodo });
+          if (actual.costeInventarioSinVenta > 0) filas.push({ etiqueta: "P\xE9rdidas sin venta", importe: actual.costeInventarioSinVenta });
+          filas.sort((a22, b2) => b2.importe - a22.importe);
+          const total = filas.reduce((a22, x3) => a22 + x3.importe, 0);
+          if (!filas.length) return null;
+          return h(
+            Card,
+            { style: { minWidth: 0 } },
+            h("div", { className: "text-[14px] font-semibold mb-3" }, "D\xF3nde se va el dinero"),
+            h("div", { className: "space-y-2" }, filas.map((x3) => {
+              const pct = total > 0 ? x3.importe / total * 100 : 0;
+              return h(
+                "div",
+                { key: x3.etiqueta },
+                h("div", { className: "flex flex-wrap items-baseline justify-between gap-x-3 text-[13px] mb-1" }, h("span", { style: { minWidth: 0 } }, x3.etiqueta), h("span", { style: ESTILO_NUMERO }, eurH59(x3.importe), h("span", { style: { color: C2.inkSoft } }, ` \xB7 ${Math.round(pct)} %`))),
+                h("div", { className: "w-full rounded-full overflow-hidden", style: { height: 6, background: C2.accentSoft }, "aria-hidden": true }, h("div", { className: "h-full rounded-full", style: { width: `${Math.min(100, pct)}%`, background: C2.accent } }))
+              );
+            })),
+            actual.costeInventarioSinVenta > 0 && h(
+              "details",
+              { className: "mt-3" },
+              h("summary", { className: "text-[13px] font-medium cursor-pointer", style: { color: C2.accent } }, "Ver p\xE9rdidas por tipo"),
+              h(
+                "div",
+                { className: "text-[13px] mt-2 space-y-1" },
+                [["Mermas", actual.valorMermas], ["Roturas", actual.valorRoturas], ["Autoconsumo", actual.valorAutoconsumo], ["Aceite de freidoras", actual.valorAceite]].filter(([, v22]) => v22 > 0).map(([t2, v22]) => h("div", { key: t2, className: "flex justify-between gap-3" }, h("span", null, t2), h("span", { style: ESTILO_NUMERO }, eurH59(v22)))),
+                actual.mermasPorProducto.length > 0 && h("div", { className: "pt-2 mt-2", style: { borderTop: `1px solid ${C2.line}` } }, h("div", { className: "font-medium mb-1" }, "D\xF3nde m\xE1s se pierde por mermas"), actual.mermasPorProducto.map((x3, i33) => h("div", { key: i33, className: "flex justify-between gap-3" }, h("span", null, x3.producto.nombre), h("span", { style: ESTILO_NUMERO }, eurH59(x3.valor)))))
+              )
+            ),
+            actual.gastosPuntualesDelPeriodo.length > 0 && h(
+              "details",
+              { className: "mt-3" },
+              h("summary", { className: "text-[13px] font-medium cursor-pointer", style: { color: C2.accent } }, `Ver facturas pagadas y ajustes (${actual.gastosPuntualesDelPeriodo.length})`),
+              h("div", { className: "text-[13px] mt-2 space-y-1" }, actual.gastosPuntualesDelPeriodo.map((g2) => h("div", { key: g2.id, className: "flex justify-between gap-3" }, h("span", null, g2.concepto, h("span", { style: { color: C2.inkSoft } }, ` \xB7 ${fechaLargaH59(g2.fecha, g2.fecha)}`)), h("span", { style: ESTILO_NUMERO }, eurH59(g2.importe)))))
+            )
+          );
+        })(),
+        actual.gastosTotalMensual > 0 && h(
+          Card,
+          { style: { minWidth: 0 } },
+          h("div", { className: "text-[14px] font-semibold" }, "Punto de equilibrio"),
+          actual.margenParaPE > 0 ? (() => {
+            const cubierto = actual.pePeriodo > 0 ? Math.min(100, Math.max(0, actual.ingresos / actual.pePeriodo * 100)) : 0;
+            const falta = Math.max(0, actual.pePeriodo - actual.ingresos);
+            return h(
+              import_react4.default.Fragment,
+              null,
+              h("div", { className: "text-[15px] mt-1", "data-equilibrio": true, style: { color: falta > 5e-3 ? C2.ink : C2.accent } }, falta > 5e-3 ? `Te faltan ${eurH59(falta)} de ventas para cubrir los gastos de este periodo` : "Ya cubres los gastos de este periodo"),
+              h("div", { className: "w-full rounded-full overflow-hidden mt-2", style: { height: 8, background: C2.accentSoft }, role: "progressbar", "aria-label": "Gastos cubiertos con las ventas", "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": Math.round(cubierto), "aria-valuetext": `${Math.round(cubierto)} % cubierto` }, h("div", { className: "h-full rounded-full", "data-barra-equilibrio": true, style: { width: `${cubierto}%`, background: C2.accent } })),
+              h("div", { className: "text-[12px] mt-1", style: { color: C2.inkSoft } }, `${Math.round(cubierto)} % cubierto`),
+              h("div", { className: "text-[13px] mt-2", style: { color: C2.inkSoft } }, `Con un margen ${actual.esTeorico ? "medio del cat\xE1logo" : "real de este periodo"} del ${fmt(actual.margenParaPE)} %, hay que vender ${eurH59(actual.pePeriodo)} en este periodo (${eurH59(actual.peMensual)} al mes) para no ganar ni perder.`),
+              actual.esTeorico && h("div", { className: "text-[12px] mt-1", style: { color: C2.inkSoft } }, "Todav\xEDa no hay ventas en este periodo, as\xED que se usa el margen medio de los productos que ya tienen precio en el cat\xE1logo.")
+            );
+          })() : h("div", { className: "text-[13px] mt-1", style: { color: C2.inkSoft } }, "Ponle precio de venta a tus productos (o registra alguna venta) para poder calcular esto.")
+        )
+      ),
+      !gestionar && avisoDeshacer,
+      h(
+        Card,
+        { className: "no-imprimir", style: { minWidth: 0 } },
+        h(
+          "div",
+          { className: "flex flex-wrap items-center justify-between gap-3", "data-gastos-fijos": true },
+          h("div", { className: "text-[13px]", style: { color: C2.inkSoft, minWidth: 0, flex: "1 1 180px" } }, gastosFijosLista.length ? `Gastos fijos: ${eurH59(totalFijosMes)} al mes (${gastosFijosLista.length})` : "Sin gastos fijos (alquiler, luz, seguros…)"),
+          h(Btn, { small: true, variant: "ghost", claseExtra: "whitespace-nowrap", onClick: () => setGestionar(true) }, gastosFijosLista.length ? "Gestionar gastos" : h(import_react4.default.Fragment, null, h(Plus, { size: 13 }), " A\xF1adir gasto"))
+        )
+      )
+    ),
+    gestionar && h(
+      Modal,
+      { onClose: () => setGestionar(false), title: "Gastos fijos del negocio" },
+      avisoDeshacer,
+      gastosFijosLista.length === 0 ? h(Empty, { text: "A\xFAn no hay gastos fijos. A\xF1ade el alquiler, la luz o los seguros para ver el resultado real." }) : h("div", { className: "space-y-1.5 mb-4" }, gastosFijosLista.map((g2) => h(
+        "div",
+        { key: g2.id, className: "flex items-center justify-between gap-3", style: { borderBottom: `1px solid ${C2.line}` } },
+        h("span", { className: "text-[13px]" }, g2.concepto, g2.categoria ? h("span", { style: { color: C2.inkSoft } }, ` \xB7 ${g2.categoria}`) : null),
+        h(
+          "div",
+          { className: "flex items-center gap-1" },
+          h("span", { className: "text-[13px]", style: ESTILO_NUMERO }, `${eurH59(g2.importe)} al mes`),
+          h("button", { type: "button", onClick: () => eliminarGasto(g2), "aria-label": `Eliminar ${g2.concepto}`, className: "flex items-center justify-center shrink-0", style: { width: 44, height: 44 } }, h(Trash2, { size: 14, color: C2.inkSoft }))
+        )
+      ))),
+      h("div", { className: "text-[14px] font-semibold mb-2" }, "A\xF1adir gasto"),
+      h(Field, { label: "Concepto" }, h(Input, { value: gastoForm.concepto, onChange: (e2) => setGastoForm({ ...gastoForm, concepto: e2.target.value }), placeholder: "Alquiler", "aria-describedby": gastoError ? "resultados-error-gasto" : void 0 })),
+      h(Field, { label: "Importe mensual (€)" }, h(Input, { type: "number", step: "0.01", value: gastoForm.importe, onChange: (e2) => setGastoForm({ ...gastoForm, importe: e2.target.value }), "aria-describedby": gastoError ? "resultados-error-gasto" : void 0 })),
+      h(Field, { label: "Categor\xEDa" }, h(CampoCategoria, { value: gastoForm.categoria, onChange: (v22) => setGastoForm({ ...gastoForm, categoria: v22 }), opciones: CATEGORIAS_GASTO })),
+      gastoError && h("div", { id: "resultados-error-gasto", role: "alert", className: "text-[13px] mb-2", style: { color: C2.red } }, gastoError),
+      h("div", { className: "flex gap-2" }, h(Btn, { onClick: submitGasto }, "Guardar gasto"), h(Btn, { variant: "ghost", onClick: () => setGestionar(false) }, "Cerrar"))
+    )
+  );
 }
+// ==== FIN RESULTADOS (H-59) ====
 function mensajeConfirmacionPagoPM15(factura, pendiente) {
   const proveedor = factura?.proveedor?.nombre || (factura?.origen === "directa" ? "Sin proveedor" : "Proveedor eliminado");
   const documento = factura?.numeroFactura ? `Factura ${factura.numeroFactura}` : factura?.concepto || "esta factura";
