@@ -114634,15 +114634,28 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
     if (!hayConexion) throw new Error("a10_requiere_conexion");
     const supabase = await window.getSupabaseClient();
     const terminal = await contextoTerminalA02(supabase, empresaId, localActivoId, { permitirSinSesion: true });
-    const { data: vinculos, error: vinculosError } = await supabase
+    let consultaVinculos = supabase
       .from("caja_sesion_terminales")
-      .select("session_id,terminal_id,desde")
+      .select("session_id,terminal_id,desde,hasta")
       .eq("empresa_id", empresaId)
       .eq("local_id", localActivoId)
       .eq("terminal_id", terminal.terminalId)
       .is("hasta", null)
       .order("desde", { ascending: false })
       .limit(2);
+    let { data: vinculos, error: vinculosError } = await consultaVinculos;
+    if (permitirCerradaFinal && !vinculosError && (!Array.isArray(vinculos) || vinculos.length === 0)) {
+      const historico = await supabase
+        .from("caja_sesion_terminales")
+        .select("session_id,terminal_id,desde,hasta")
+        .eq("empresa_id", empresaId)
+        .eq("local_id", localActivoId)
+        .eq("terminal_id", terminal.terminalId)
+        .order("desde", { ascending: false })
+        .limit(1);
+      vinculos = historico.data;
+      vinculosError = historico.error;
+    }
     if (vinculosError) throw vinculosError;
     if (!Array.isArray(vinculos) || vinculos.length !== 1) throw new Error(vinculos && vinculos.length > 1 ? "terminal_sesion_ambigua" : "terminal_sin_sesion_abierta");
     const sessionId = vinculos[0].session_id;
