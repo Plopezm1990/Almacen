@@ -107667,6 +107667,8 @@ function GestionAlmacen() {
              con --ticket-print-height), mientras haya una .zona-impresion en pantalla: sus contenedores crecen y dejan de recortar,
              lo que no la contiene sale del flujo, las tarjetas van planas, las tablas no se convierten en fichas (la-tablas-fichas.js
              lo hace por debajo de 760 px, también en el papel del móvil) y ni filas ni etiquetas se parten entre páginas.
+             Los contenedores pasan a bloque: la carcasa (.la-orbita-shell) es una rejilla con una primera fila de 150 px para la
+             cabecera; ocultar la cabecera dejaba esa fila vacía (el hueco en blanco que se vio en el PDF del móvil, PR #238).
              Contrato: tests/rediseno/h61-impresion-global-contract.mjs */
           html:not(.ticket-printing):has(.zona-impresion),
           html:not(.ticket-printing) body:has(.zona-impresion),
@@ -107674,6 +107676,7 @@ function GestionAlmacen() {
           html:not(.ticket-printing) body *:has(.zona-impresion) {
             height: auto !important; min-height: 0 !important; max-height: none !important;
             overflow: visible !important; position: static !important; transform: none !important;
+            display: block !important; grid-row: auto !important; grid-column: auto !important;
             margin-top: 0 !important; padding-top: 0 !important;
           }
           html:not(.ticket-printing) body *:has(.zona-impresion) > :not(:has(.zona-impresion)):not(.zona-impresion) { display: none !important; }

@@ -43,6 +43,9 @@ for (const [nombre, t] of [['fuente.js', fuente], ['espejo', espejo]]) {
   check(`A0 [${nombre}] existe la regla global de impresión`, !!css);
   tiene(1, 'html:not(.ticket-printing) body *:has(.zona-impresion) {\n            height: auto !important; min-height: 0 !important; max-height: none !important;\n            overflow: visible !important; position: static !important;', 'los contenedores del informe crecen y dejan de recortar (adiós al corte en la primera hoja)');
   tiene(2, 'html:not(.ticket-printing) body *:has(.zona-impresion) > :not(:has(.zona-impresion)):not(.zona-impresion) { display: none !important; }', 'lo que no es el informe sale del flujo (adiós al hueco arriba)');
+  // PDF del móvil en el PR #238: la carcasa (.la-orbita-shell) es una rejilla con una primera fila de 150 px para la cabecera; al
+  // ocultarla, la fila seguía vacía arriba. Los contenedores pasan a bloque y pierden su fila de rejilla.
+  tiene('2b', 'display: block !important; grid-row: auto !important; grid-column: auto !important;', 'los contenedores del informe pasan a bloque (sin la fila vacía de 150 px de la carcasa)');
   tiene(3, 'html:not(.ticket-printing) .zona-impresion .la-ui-card,\n          html[data-la-diseno]:not(.ticket-printing) #root .zona-impresion .la-ui-card { box-shadow: none !important;', 'tarjetas planas, sin sombras de pantalla');
   tiene(4, 'html:not(.ticket-printing) .zona-impresion table.la-tabla-fichas > tbody > tr > td::before { content: none !important; }', 'las tablas siguen siendo tablas (no fichas) en el papel del móvil');
   tiene(5, 'html:not(.ticket-printing) .zona-impresion .grid.grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }', 'las etiquetas salen de 3 en 3 (el tema las ponía en una columna)');
