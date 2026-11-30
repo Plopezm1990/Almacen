@@ -604,3 +604,13 @@ Reglas que esta sesión (Claude, cierre de #226/#225) adopta, tal como se pidier
 - Decisiones pendientes: fusionar el PR; D3; E, D5, D6, D8
 - Siguiente acción: abrir y fusionar el PR a `release`; recargar producción y comprobar
 - Responsable de la siguiente acción: el usuario; Claude (comprobación)
+
+## 2026-11-30 — PR #231 (H-54) fusionado; producción abre correctamente
+
+- Hecho: el usuario fusionó el PR #231 (`fix/mfa-barrera-rpc-lectura-20261130` → `release`, merge commit); a los pocos segundos producción servía `reset-pruebas-preview.js` con `mfa_politica_leer` permitido
+- Verificación: el usuario abrió producción desde su móvil con su sesión (captura de las 15:20): la aplicación carga («Inicio», CHOCOLOYOS S.L · CHOCOLATERIA SAN GINES, Producción) **sin** la pantalla «Verificación adicional requerida». El panel del navegador de Claude quedó en la pantalla de inicio de sesión (la sesión se perdió al reiniciarse el panel), por lo que **no** se pudo medir con instrumentación en el panel; la comprobación se apoya en la captura del usuario
+- Resultado: incidencia de arranque en producción resuelta (H-53 + H-54); servidor migrado el 29/11 y cliente corregido
+- Riesgos o incidencias: el segundo factor del Propietario sigue sin exigirse (política vacía, D3). Codex conserva cambios sin commitear en `edge-auth-patch.js` (copia `Almacen-mfa-prod-recovery`) que conviene descartar
+- Decisiones pendientes: D3 (activar segundo factor del Propietario, escritura en producción con autorización explícita); E, D5, D6, D8
+- Siguiente acción: decidir D3
+- Responsable de la siguiente acción: el usuario
