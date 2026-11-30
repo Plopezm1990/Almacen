@@ -717,3 +717,12 @@ El usuario pidió explicación de cada pendiente y delegó la recomendación («
 - Resultado: rama subida; **no fusionada ni verificada en QA ni en producción**
 - Siguiente acción: el usuario revisa las capturas y decide abrir el PR (descripción en `output/LA-Suite-Traspaso-QA/DESCRIPCION_PR_H59_PARA_PEGAR.md`) para verla en el Deploy Preview con datos de QA
 - Responsable de la siguiente acción: el usuario
+
+## 2026-11-30 — PR #236 (H-59) abierto; acceso de QA reactivado
+
+- Hecho: el usuario abrió #236 (Resultados rehecha). CI 34 en verde y 2 omitidas por Netlify; el Deploy Preview `deploy-preview-236` sirve el bloque H-59
+- Incidencia al probar en el Deploy Preview: «Instalación bloqueada de forma segura · Contexto empresarial incompleto». Causa (lectura en QA): la membresía 216 de la cuenta de QA del usuario (Propietario, «QA Empresa A, S.L.») estaba desactivada desde el 26/11/2026 17:57 UTC, el mismo segundo que la última sesión de otra cuenta de prueba de QA; `obtener_contexto_instalacion_ui` no encuentra acceso activo y lanza ese error. No lo causa #236
+- Cambio en QA (autorizado por el usuario: «Reactiva»): `update public.membresias_usuario set activo = true where id = 216` (19:41 UTC). Comprobado: empresa activa y local activo resolubles para esa membresía. Vuelta atrás: `activo = false`
+- Entorno afectado: QA (escritura de una fila). Producción: no
+- Siguiente acción: el usuario recarga el Deploy Preview, revisa Resultados y decide si fusionar #236
+- Responsable de la siguiente acción: el usuario
