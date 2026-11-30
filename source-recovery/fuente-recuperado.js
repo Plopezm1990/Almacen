@@ -21812,11 +21812,13 @@ function variacionH59(actual, anterior, etiqueta, masEsMejor = true) {
 // los contenedores que lo rodean crecen y dejan de recortar, todo lo que no es el informe sale del flujo (display:none), las tarjetas
 // van planas con borde, las tablas no se convierten en fichas (la-tablas-fichas.js lo hace por debajo de 760 px, también en el papel
 // del móvil) y los colores son los claros de papel (ESTILO_IMPRESION_CLARO). Sin :has (navegadores antiguos) queda lo de antes.
+// Los contenedores pasan a bloque: la carcasa (.la-orbita-shell) es una rejilla con una primera fila de 150 px para la cabecera y,
+// al ocultarla, esa fila quedaba vacía arriba (visto en el PDF del móvil del PR #238; la regla global de H-61 hace lo mismo).
 function cssImpresionInformeH59(raiz) {
   const vars = Object.entries(ESTILO_IMPRESION_CLARO).filter(([k2]) => k2.indexOf("--") === 0).map(([k2, v22]) => `${k2}:${v22};`).join("");
   const r2 = "." + raiz;
   return "@media print{" +
-    `html:has(${r2}),body:has(${r2}),#root:has(${r2}),body *:has(${r2}){height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;position:static!important;transform:none!important;margin-top:0!important;padding-top:0!important}` +
+    `html:has(${r2}),body:has(${r2}),#root:has(${r2}),body *:has(${r2}){height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;position:static!important;transform:none!important;display:block!important;grid-row:auto!important;grid-column:auto!important;margin-top:0!important;padding-top:0!important}` +
     `body *:has(${r2})>:not(:has(${r2})):not(${r2}){display:none!important}` +
     `${r2}>:not(.zona-impresion){display:none!important}` +
     `${r2}{max-width:none!important;margin:0!important;padding:0!important}` +
