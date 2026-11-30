@@ -107707,6 +107707,28 @@ function GestionAlmacen() {
             padding: 0 !important;
             background: #fff !important;
           }
+          .modal-arqueo-impresion {
+            position: absolute !important;
+            inset: auto !important;
+            left: 0 !important;
+            top: 0 !important;
+            display: block !important;
+            visibility: visible !important;
+            overflow: visible !important;
+            padding: 0 !important;
+            background: transparent !important;
+          }
+          .modal-arqueo-impresion-dialog {
+            position: static !important;
+            width: 100% !important;
+            max-width: none !important;
+            max-height: none !important;
+            visibility: visible !important;
+            overflow: visible !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            background: #fff !important;
+          }
           .zona-impresion {
             position: static !important;
             left: auto !important; top: auto !important; width: 100% !important;
@@ -126078,24 +126100,80 @@ function escaparHtmlResguardoPM08(valor) {
 }
 function abrirResguardoArqueoPM08({ arqueo, contexto = {}, localNombre = "", denominaciones = {}, medios = {}, cierre = null } = {}) {
   if (typeof window === "undefined" || !arqueo) return { ok: false, error: "El resguardo todavía no está disponible." };
-  const ventana = window.open("", "_blank", "noopener,noreferrer,width=820,height=920");
-  if (!ventana) return { ok: false, error: "El navegador ha bloqueado la ventana del resguardo. Permite ventanas emergentes para este sitio." };
-  const dinero = (valor) => `€${redondearDineroPM08(valor || 0).toFixed(2).replace(".", ",")}`;
-  const filasDenominaciones = Object.entries(denominaciones || {}).filter(([, cantidad]) => Number(cantidad) > 0).map(([valor, cantidad]) => `<tr><td>${escaparHtmlResguardoPM08(Number(valor) >= 5 ? `Billete de ${valor} €` : `Moneda de ${Number(valor).toFixed(2)} €`)}</td><td>${escaparHtmlResguardoPM08(cantidad)}</td><td>${dinero(Number(valor) * Number(cantidad))}</td></tr>`).join("");
-  const filasMedios = Object.entries(medios || {}).filter(([, importe]) => Number(importe) !== 0).map(([medio, importe]) => `<tr><td>${escaparHtmlResguardoPM08(medio)}</td><td>${dinero(importe)}</td></tr>`).join("");
-  const contextoHtml = [
-    ["Local", localNombre || contexto.localId || "—"],
-    ["Caja", contexto.cajaId || "—"],
-    ["Terminal", contexto.terminalId || "—"],
-    ["Sesión", contexto.sessionId || "—"],
-    ["Día operativo", contexto.operatingDay || arqueo.fecha || "—"]
-  ].map(([etiqueta, valor]) => `<div><small>${escaparHtmlResguardoPM08(etiqueta)}</small><strong>${escaparHtmlResguardoPM08(valor)}</strong></div>`).join("");
-  ventana.document.open();
-  ventana.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Resguardo de arqueo ${escaparHtmlResguardoPM08(arqueo.fecha || "")}</title><style>body{font:14px system-ui,sans-serif;color:#20232a;margin:28px;max-width:760px}h1{font-size:22px;margin:0 0 4px}h2{font-size:15px;margin:24px 0 8px;border-bottom:1px solid #ccd1d8;padding-bottom:5px}p{margin:5px 0;color:#59616d}.contexto{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;background:#f2f4f7;padding:12px;border-radius:8px}.contexto small,.contexto strong{display:block}.contexto small{color:#66717e;font-size:11px}.contexto strong{margin-top:3px;overflow-wrap:anywhere}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:7px 5px;border-bottom:1px solid #e1e5ea}th:last-child,td:last-child{text-align:right}.total{font-size:19px;font-weight:700;margin-top:12px}.nota{white-space:pre-wrap;background:#fff7df;padding:10px;border-radius:8px}@media print{body{margin:12mm}.no-print{display:none}.contexto{break-inside:avoid}}</style></head><body><h1>Resguardo de arqueo de caja</h1><p>Generado desde L&amp;A Suite · ${escaparHtmlResguardoPM08(new Date().toLocaleString("es-ES"))}</p><h2>Contexto operativo</h2><div class="contexto">${contextoHtml}</div><h2>Resultado</h2><p>Estado: <strong>${escaparHtmlResguardoPM08(arqueo.estado || "ACTIVO")}</strong></p><p>Esperado: <strong>${dinero(arqueo.efectivoEsperado)}</strong> · Contado: <strong>${dinero(arqueo.efectivoContado)}</strong> · Diferencia: <strong>${dinero(arqueo.diferencia)}</strong></p>${arqueo.notas ? `<div class="nota"><strong>Notas / motivo:</strong><br>${escaparHtmlResguardoPM08(arqueo.notas)}</div>` : ""}${filasDenominaciones ? `<h2>Desglose de efectivo</h2><table><thead><tr><th>Denominación</th><th>Unidades</th><th>Subtotal</th></tr></thead><tbody>${filasDenominaciones}</tbody></table>` : ""}${filasMedios ? `<h2>Medios de pago del contexto cargado</h2><table><thead><tr><th>Medio</th><th>Importe</th></tr></thead><tbody>${filasMedios}</tbody></table>` : ""}${cierre ? `<h2>Estado del cierre de sesión</h2><p>${escaparHtmlResguardoPM08(cierre.sessionEstado || cierre.estado || "Registrado")}</p>` : ""}<p class="no-print" style="margin-top:28px;color:#66717e">Usa la opción de imprimir del navegador y selecciona «Guardar como PDF» si necesitas un archivo.</p></body></html>`);
-  ventana.document.close();
-  ventana.focus();
-  window.setTimeout(() => ventana.print(), 80);
-  return { ok: true };
+  const importe = (valor) => valor === null || valor === void 0 || valor === "" || !Number.isFinite(Number(valor)) ? null : redondearDineroPM08(Number(valor));
+  const filasDenominaciones = Object.entries(denominaciones || {}).filter(([, cantidad]) => Number(cantidad) > 0).map(([valor, cantidad]) => ({
+    valor: Number(valor),
+    cantidad: Number(cantidad),
+    subtotal: redondearDineroPM08(Number(valor) * Number(cantidad))
+  }));
+  const filasMedios = Object.entries(medios || {}).filter(([, importeMedio]) => Number(importeMedio) !== 0).map(([medio, importeMedio]) => ({ medio, importe: importe(importeMedio) }));
+  return {
+    ok: true,
+    data: {
+      generadoEn: new Date().toLocaleString("es-ES"),
+      fecha: arqueo.fecha || null,
+      contexto: {
+        local: localNombre || contexto.localId || null,
+        caja: contexto.cajaId || null,
+        terminal: contexto.terminalId || null,
+        session: contexto.sessionId || null,
+        operatingDay: contexto.operatingDay || arqueo.fecha || null
+      },
+      estado: arqueo.estado || "ACTIVO",
+      esperado: importe(arqueo.efectivoEsperado),
+      contado: importe(arqueo.efectivoContado),
+      diferencia: importe(arqueo.diferencia),
+      notas: arqueo.notas || "",
+      denominaciones: filasDenominaciones,
+      medios: filasMedios,
+      cierre: cierre ? cierre.sessionEstado || cierre.estado || "Registrado" : null
+    }
+  };
+}
+function ResguardoArqueoPM08({ resguardo, onClose }) {
+  const h3 = import_react4.default.createElement;
+  const importe = (valor) => valor === null || valor === void 0 ? "No disponible" : `€${fmt(valor)}`;
+  const contexto = resguardo.contexto || {};
+  const estiloCelda = { borderBottom: "1px solid #e1e5ea" };
+  const filasDenominaciones = (resguardo.denominaciones || []).map((fila) => h3("tr", { key: String(fila.valor), style: { breakInside: "avoid" } },
+    h3("td", { className: "py-1.5 px-1", style: estiloCelda }, fila.valor >= 5 ? `Billete de ${fila.valor} €` : `Moneda de ${fila.valor.toFixed(2)} €`),
+    h3("td", { className: "py-1.5 px-1 mono", style: estiloCelda }, fila.cantidad),
+    h3("td", { className: "py-1.5 px-1 mono text-right", style: estiloCelda }, importe(fila.subtotal))
+  ));
+  const tablaDenominaciones = filasDenominaciones.length ? h3("div", null,
+    h3("h3", { className: "text-[14px] font-semibold mt-5 mb-2" }, "Desglose de efectivo"),
+    h3("table", { className: "w-full text-[12px]", style: { borderCollapse: "collapse" } },
+      h3("thead", null, h3("tr", null, ["Denominación", "Unidades", "Subtotal"].map((titulo) => h3("th", { key: titulo, className: "py-2 px-1 text-left", style: { borderBottom: "1px solid #ccd1d8" } }, titulo)))),
+      h3("tbody", null, filasDenominaciones)
+    )
+  ) : null;
+  const filasMedios = (resguardo.medios || []).map((fila) => h3("tr", { key: fila.medio },
+    h3("td", { className: "py-1.5 px-1", style: estiloCelda }, fila.medio),
+    h3("td", { className: "py-1.5 px-1 mono text-right", style: estiloCelda }, importe(fila.importe))
+  ));
+  const tablaMedios = filasMedios.length ? h3("div", null,
+    h3("h3", { className: "text-[14px] font-semibold mt-5 mb-2" }, "Medios de pago del contexto cargado"),
+    h3("table", { className: "w-full text-[12px]", style: { borderCollapse: "collapse" } },
+      h3("thead", null, h3("tr", null, ["Medio", "Importe"].map((titulo) => h3("th", { key: titulo, className: "py-2 px-1 text-left", style: { borderBottom: "1px solid #ccd1d8" } }, titulo)))),
+      h3("tbody", null, filasMedios)
+    )
+  ) : null;
+  return h3(
+    Modal,
+    { onClose, title: "Resguardo de arqueo", ancho: "max-w-4xl", claseImpresion: "modal-arqueo-impresion" },
+    h3("div", { className: "flex flex-wrap gap-2 mb-3 no-imprimir" }, h3(Btn, { small: true, onClick: () => window.print() }, "Imprimir / Guardar PDF"), h3(Btn, { small: true, variant: "ghost", onClick: onClose }, "Cerrar")),
+    h3("div", { className: "zona-impresion", style: { background: "#fff", color: "#20232a", padding: 4, maxWidth: 820, margin: "0 auto" } },
+      h3("div", { className: "flex items-start justify-between gap-3 mb-3 pb-3", style: { borderBottom: "2px solid #9C7A34" } }, h3("div", null, h3("div", { className: "text-[18px] font-semibold" }, "Resguardo de arqueo de caja"), h3("div", { className: "text-[11px]", style: { color: "#66717e" } }, "Generado desde L&A Suite · ", resguardo.generadoEn)), h3("div", { className: "text-[11px] text-right", style: { color: "#66717e" } }, resguardo.fecha || "Fecha no disponible")),
+      h3("h3", { className: "text-[14px] font-semibold mt-4 mb-2" }, "Contexto operativo"),
+      h3("div", { className: "grid grid-cols-2 sm:grid-cols-3 gap-2 p-3 rounded-lg", style: { background: "#f2f4f7" } }, [["Local", contexto.local], ["Caja", contexto.caja], ["Terminal", contexto.terminal], ["Sesión", contexto.session], ["Día operativo", contexto.operatingDay]].map(([etiqueta, valor]) => h3("div", { key: etiqueta }, h3("div", { className: "text-[10px]", style: { color: "#66717e" } }, etiqueta), h3("div", { className: "text-[12px] font-semibold break-all" }, valor || "No disponible")))),
+      h3("h3", { className: "text-[14px] font-semibold mt-5 mb-2" }, "Resultado"),
+      h3("div", { className: "space-y-1 text-[12.5px]" }, h3("div", null, "Estado: ", h3("strong", null, resguardo.estado || "No disponible")), h3("div", null, "Esperado: ", h3("strong", null, importe(resguardo.esperado)), " · Contado: ", h3("strong", null, importe(resguardo.contado)), " · Diferencia: ", h3("strong", null, importe(resguardo.diferencia)))),
+      resguardo.notas ? h3("div", { className: "mt-3 p-3 rounded-lg whitespace-pre-wrap", style: { background: "#fff7df" } }, h3("strong", null, "Notas / motivo:"), h3("br"), resguardo.notas) : null,
+      tablaDenominaciones,
+      tablaMedios,
+      resguardo.cierre ? h3("div", { className: "mt-5 text-[12.5px]" }, h3("strong", null, "Estado del cierre de sesión: "), resguardo.cierre) : null
+    )
+  );
 }
 function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, encargos = [], movimientosCaja = [], registrarMovimientoCaja, eliminarMovimientoCaja, leerBorradorArqueo, leerBorradorMovimientoCaja, abrirSesionCajaA10, consultarEsperadoServidor, iniciarCierreSesionCajaA10, confirmarCierreProvisionalA10, finalizarCierreSesionCajaA10, reabrirCierreProvisionalA10, consultarCierreCajaA10, registrarDiferenciaCajaA10, decidirDiferenciaCajaA10, localId = "", localNombre = "" }) {
   const h3 = import_react4.default.createElement;
@@ -126135,11 +126213,21 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
   const [motivoDecisionDiferenciaCierre, setMotivoDecisionDiferenciaCierre] = (0, import_react4.useState)("");
   const [motivoReaperturaCierre, setMotivoReaperturaCierre] = (0, import_react4.useState)("");
   const [ultimoResguardo, setUltimoResguardo] = (0, import_react4.useState)(null);
+  const [resguardoEnVista, setResguardoEnVista] = (0, import_react4.useState)(null);
   const [conteoConfirmado, setConteoConfirmado] = (0, import_react4.useState)(null);
   // H-24: con la cuenta sincronizada el esperado es el del servidor; sin él no se enseña ninguna cifra estimada.
   const esperadoDelServidor = typeof consultarEsperadoServidor === "function";
   const [esperadoServidor, setEsperadoServidor] = (0, import_react4.useState)({ estado: esperadoDelServidor ? "cargando" : "local" });
   const [refrescoEsperado, setRefrescoEsperado] = (0, import_react4.useState)(0);
+  const abrirResguardoEnVista = (datos) => {
+    const resultado = abrirResguardoArqueoPM08(datos);
+    if (!resultado.ok) {
+      setError(resultado.error);
+      return;
+    }
+    setError("");
+    setResguardoEnVista(resultado.data);
+  };
   (0, import_react4.useEffect)(() => {
     if (!esperadoDelServidor) return void 0;
     let vigente = true;
@@ -126533,14 +126621,13 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
       Object.keys(unidadesRecuperadas).length ? h3("div", { className: "text-[11px] mt-1 mono" }, Object.entries(unidadesRecuperadas).map(([valor, cantidad]) => `${valor}€ × ${cantidad}`).join(" · ")) : h3("div", { className: "text-[11px] mt-1", style: { color: C2.inkSoft } }, "Sin unidades de denominación; el importe se registró como conteo manual o cero."),
       estadoCierre?.conteoError ? h3("div", { className: "text-[11px] mt-2", role: "alert", style: { color: C2.amber } }, `No se pudo recuperar el desglose: ${estadoCierre.conteoError}`) : null,
       h3(Btn, { small: true, className: "mt-2", onClick: () => {
-        const resultado = abrirResguardoArqueoPM08({
+        abrirResguardoEnVista({
           arqueo: { fecha: estadoCierre?.operating_day || esperadoServidor.operatingDay || fecha, efectivoEsperado: estadoCierre?.expected_amount, efectivoContado: conteoRecuperado.counted_amount, diferencia: estadoCierre?.difference, estado: estadoCierre?.sessionEstado || "CIERRE_PROVISIONAL" },
-          contexto: { localId, cajaId: esperadoServidor.cajaId, terminalId: esperadoServidor.terminalId, sessionId: esperadoServidor.sessionId, operatingDay: estadoCierre?.operating_day || esperadoServidor.operatingDay || fecha },
+          contexto: { localId, cajaId: estadoCierre?.caja_id || esperadoServidor.cajaId, terminalId: estadoCierre?.terminal_id || esperadoServidor.terminalId, sessionId: estadoCierre?.session_id || estadoCierre?.sessionId || esperadoServidor.sessionId, operatingDay: estadoCierre?.operating_day || esperadoServidor.operatingDay || fecha },
           localNombre,
           denominaciones: unidadesRecuperadas,
           cierre: estadoCierre
         });
-        if (!resultado.ok) setError(resultado.error);
       } }, "Abrir resguardo recuperado")
     ),
     h3(Card, { className: "mb-4", style: { background: C2.accentSoft, border: "none" }, "data-arqueo-contexto": "1" },
@@ -126637,8 +126724,9 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
     ultimoResguardo && h3(Card, { className: "mb-4", style: { background: C2.accentSoft, border: "none" }, "data-arqueo-resguardo": "1" },
       h3("div", { className: "text-[12.5px] font-semibold mb-1" }, "Resguardo preparado"),
       h3("div", { className: "text-[11.5px] mb-2", style: { color: C2.inkSoft } }, "Puedes abrirlo para imprimirlo o elegir «Guardar como PDF». El resguardo refleja el arqueo confirmado y no sustituye al registro del servidor."),
-      h3(Btn, { small: true, onClick: () => { const resultado = abrirResguardoArqueoPM08(ultimoResguardo); if (!resultado.ok) setError(resultado.error); } }, "Abrir resguardo / imprimir")
+      h3(Btn, { small: true, onClick: () => abrirResguardoEnVista(ultimoResguardo) }, "Abrir resguardo / imprimir")
     ),
+    resguardoEnVista && h3(ResguardoArqueoPM08, { resguardo: resguardoEnVista, onClose: () => setResguardoEnVista(null) }),
     h3(
       "div",
       { className: "mt-2", "data-arqueo-historial": "1" },
