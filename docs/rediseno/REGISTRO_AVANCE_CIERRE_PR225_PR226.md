@@ -614,3 +614,15 @@ Reglas que esta sesión (Claude, cierre de #226/#225) adopta, tal como se pidier
 - Decisiones pendientes: D3 (activar segundo factor del Propietario, escritura en producción con autorización explícita); E, D5, D6, D8
 - Siguiente acción: decidir D3
 - Responsable de la siguiente acción: el usuario
+
+## 2026-11-30 — Plan «puerta única de arranque»: Tarea 1 (contrato H-55)
+
+- Hecho: plan en `docs/superpowers/plans/2026-11-30-puerta-unica-de-arranque.md`. Tarea 1 ejecutada: contrato `tests/rediseno/h55-arranque-contrato.mjs` + `tests/rediseno/fixtures/arranque-rpc.json` en la rama `test/arranque-contrato-20261130` (sin cambios en código de producción)
+- Qué fija: orden exacto de los 13 scripts previos a `fuente.js`; únicos escritores de `__instalacionSyncPermitida`, `__modoPruebasQA` y `__nubeActiva`; clasificación de las 20 llamadas `rpc()` del arranque (3 permitidas en la barrera, 5 tras validar, 10 por el canal bootstrap, 2 a verificar), comprobada contra la barrera real con la protección activa
+- Detecta: orden cambiado, barrera anterior a H-54 (reproduce el incidente de hoy: falla `mfa_politica_leer`) y un RPC nuevo sin clasificar. Las tres mutaciones fallan; el código actual pasa
+- Validación: batería sin BD 357/357, `NODE_ACTIVE_FAIL=0`, `INFRA_FAIL=0`, árbol limpio; manifiesto 425/408/node 357
+- Hallazgo (sin verificar): `p2_server_authority_capabilities` y `obtener_contexto_instalacion_ui` podrían llamarse antes de validar y la barrera los bloquea hoy; un comentario de `ui-context-bridge.js` dice que su RPC de contexto está permitida antes de la barrera, pero no está en la lista. Se comprueban en la Tarea 3 (ejecución) y se corrigen en la Tarea 4 si es real
+- Resultado: lista para PR; **no verificado en producción** (no cambia producción)
+- Decisiones pendientes: fusionar el PR de la Tarea 1; D3; E, D5, D6, D8
+- Siguiente acción: abrir y fusionar el PR; después Tarea 2
+- Responsable de la siguiente acción: el usuario (PR); Claude (Tarea 2)
