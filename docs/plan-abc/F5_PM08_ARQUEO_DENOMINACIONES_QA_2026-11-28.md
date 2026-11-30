@@ -446,3 +446,15 @@ compensatorios. La transacción aislada confirmó ese rechazo y el cierre
 multi-terminal, y terminó con `ROLLBACK` sin dejar datos. No se ha modificado
 producción.
 
+### Smoke autenticado del Preview — 2026-11-30
+
+Con una sesión de usuario introducida manualmente en el Preview, Caja consultó
+el servidor y mostró el cierre definitivo bloqueando el arqueo. El registro
+recuperado apareció como `Modo: denominaciones · Total: €100,00`, con la fila
+`100€ × 1`. No se creó ni guardó ningún dato durante esta prueba.
+
+El botón del resguardo recuperado quedó probado hasta su límite actual: el
+navegador embebido bloqueó la ventana emergente y la aplicación informó al
+usuario. Se registra como incidencia de impresión/pop-up del entorno de
+navegación; no afecta al cierre, al historial ni al desglose persistido.
+

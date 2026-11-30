@@ -877,3 +877,20 @@ de una transacción y terminó en `ROLLBACK`, por lo que no dejó datos de prueb
 Queda para el cierre de Fase F/G el smoke autenticado visual con una sesión
 real de usuario; el Preview actual está en modo local porque no hay una sesión
 autenticada disponible en el navegador.
+
+## 18. Smoke autenticado en Preview — 2026-11-30
+
+Tras iniciar sesión manualmente en QA, la pestaña Caja consultó el estado real
+del servidor y mostró `Sesión cerrada definitivamente. El arqueo queda
+bloqueado.` También recuperó el conteo autoritativo guardado por servidor:
+`Modo: denominaciones · Total: €100,00` y `100€ × 1`. Esto confirma la
+recuperación del desglose y la guarda de bloqueo tras el cierre definitivo sin
+crear ni modificar datos durante la prueba.
+
+El botón `Abrir resguardo recuperado` intentó abrir la ventana imprimible, pero
+el navegador embebido bloqueó la ventana emergente y la aplicación mostró el
+mensaje explícito para permitir pop-ups. Queda como incidencia de experiencia
+de impresión del navegador, no como fallo de persistencia o de cierre. Para
+una prueba manual completa hay que permitir ventanas emergentes para el
+dominio QA o convertir el resguardo en una vista interna en una iteración
+posterior.
