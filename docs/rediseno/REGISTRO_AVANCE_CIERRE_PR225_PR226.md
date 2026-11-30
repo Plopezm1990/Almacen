@@ -668,3 +668,15 @@ Reglas que esta sesión (Claude, cierre de #226/#225) adopta, tal como se pidier
 - Estado del plan «puerta única de arranque»: Tareas 1, 2 y 3 fusionadas. La Tarea 4 es opcional: registrar `obtener_contexto_instalacion_ui` como lectura permitida (respaldo de `ui-context-bridge.js` que hoy nunca llega al servidor)
 - Siguiente acción: decidir la Tarea 4
 - Responsable de la siguiente acción: el usuario
+
+## 2026-11-30 — Plan «puerta única de arranque»: Tarea 4 (H-58)
+
+- Hecho: rama `fix/arranque-contexto-ui-lectura-20261130` (commit `9e99b7ba`, subida). `puerta-arranque.js` registra `obtener_contexto_instalacion_ui` como lectura permitida antes de validar: el respaldo de `ui-context-bridge.js` (validación de más de 10 s y sin copia local) ya llega al servidor
+- Comprobación previa en producción (solo lectura): `obtener_contexto_instalacion_ui` y `obtener_estado_instalacion` no contienen escrituras
+- Pruebas primero: fixture reclasificada a `permitida_en_barrera`; h56 (de serie + `guardar_contexto_instalacion_ui` sigue bloqueado) y h57 (E4d llega al servidor, E4e responde las empresas confirmadas, E4f no deja copia local sin validar, E4g falla cerrado si el servidor no confirma). Fallaron antes del cambio y pasan después
+- Decisión: se registra en `puerta-arranque.js` (lista única) y no desde `ui-context-bridge.js` como decía el plan, para que toda la lista se audite en un solo sitio
+- `p2_server_authority_capabilities` no se toca: tras validar funciona y el rechazo previo no deja la app en el camino antiguo (h57 E4c)
+- Validación: batería sin BD 359/359, `NODE_ACTIVE_FAIL=0`, `INFRA_FAIL=0`, árbol limpio; manifiesto OK
+- Resultado: rama subida; **no verificado en producción**
+- Siguiente acción: crear y fusionar el PR (descripción en `output/LA-Suite-Traspaso-QA/DESCRIPCION_PR_H58_PARA_PEGAR.md`); recargar producción con sesión y comprobar
+- Responsable de la siguiente acción: el usuario (PR); Claude (comprobación)
