@@ -3,9 +3,9 @@
 **Proyecto:** L&A Suite  
 **Ámbito:** QA exclusivamente  
 **PR relacionado:** [#228](https://github.com/Plopezm1990/Almacen/pull/228)  
-**Estado:** Fases A y B terminadas completamente; Fase C en verificación responsive
+**Estado:** Fases A, B y C terminadas completamente; Fase D pendiente
 **Base:** `rediseno/f0-base-qa`  
-**Última actualización:** 2026-11-29
+**Última actualización:** 2026-11-30
 
 ## 1. Objetivo
 
@@ -558,7 +558,7 @@ correctamente por sesión en el servidor.
 |---|---|---|
 | A — Maqueta | Terminada completamente | Maquetas y estados aprobados |
 | B — Responsabilidades | Terminada completamente | Estados y navegación definidos y probados |
-| C — Responsive | En verificación | Resoluciones, geometría y accesibilidad comprobadas |
+| C — Responsive | Terminada completamente | Resoluciones, geometría y accesibilidad comprobadas |
 | D — Denominaciones | Pendiente | Conteo, edición, guardado y recuperación correctos |
 | E — Pagos | Pendiente | Resumen honesto y pagos mixtos sin duplicidad |
 | F — Diferencias/C04 | Pendiente | Flujo integrado sin confundir guardar y cerrar |
@@ -569,3 +569,44 @@ correctamente por sesión en el servidor.
 La comunicación de avance seguirá esta regla: cuando una fase cumpla completamente
 sus criterios y pruebas, se informará explícitamente: **“Fase X terminada
 completamente”**. Hasta entonces permanecerá abierta.
+
+## 12. Evidencia de Fase C en preview QA (2026-11-30)
+
+La comprobación se ejecutó sobre el preview del PR #228, sin guardar arqueos,
+abrir/cerrar sesiones, registrar movimientos ni modificar datos de caja:
+
+- Preview: `https://deploy-preview-228--chic-entremet-9107cf.netlify.app/`
+- Rama QA: `codex/qa-suite-fixes-20261127`
+- Commit de la corrección táctil: `49a1bf8b`
+- Entorno: QA; producción no fue consultada ni modificada.
+
+Matriz ejecutada mediante viewport explícito y medición de geometría CSS:
+
+| Viewport | Overflow horizontal | Controles mínimos | Barra total/guardar |
+|---|---:|---:|---|
+| 1440 × 900 | No | 48 × 48 | Sticky |
+| 1280 × 800 | No | 48 × 48 | Sticky |
+| 1024 × 768 | No | 48 × 48 | Sticky |
+| 834 × 1194 | No | 48 × 48 | Sticky |
+| 390 × 844 | No | 48 × 48 | Sticky |
+| 320 × 568 | No | 48 × 48 | Sticky |
+
+También se comprobó una pasada estrecha equivalente al estrés de zoom del 200 %:
+sin overflow y con controles mínimos de 48 × 48 CSS px.
+
+Comportamientos verificados sin persistencia:
+
+- Billetes y monedas se exponen como pestañas accesibles con `aria-selected` y
+  paneles `tabpanel` diferenciados.
+- El toque sobre una denominación incrementa la unidad y recalcula subtotal y
+  total; el cambio a monedas conserva el flujo correcto.
+- La navegación lateral de pestañas con teclado cambia la selección y mantiene
+  el foco visible.
+- La barra de total y `Guardar arqueo` permanece accesible durante el scroll.
+- El formulario se restauró a importe manual `0,00 €` y no se pulsó `Guardar arqueo`.
+
+La cascada global de 44 px se corrigió únicamente dentro de
+`[data-arqueo-responsive="1"]` para botones, campos, roles de botón y pestañas.
+Los contratos C03 (21/21) y PM08 frontend (71/71) pasan después de la corrección.
+La prueba de teclado físico/virtual de un dispositivo real queda como validación
+manual opcional posterior; no bloquea la evidencia CSS responsive ejecutada aquí.
