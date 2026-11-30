@@ -53,7 +53,7 @@ async function intenta(v, ruta, metodo) {
   catch (e) { return String(e && e.message); }
 }
 const BLOQ = 'POST_RESET_BARRIER_BLOCKED';
-const DE_SERIE = ['obtener_generacion_instalacion', 'obtener_contexto_operativo', 'mfa_politica_leer'];
+const DE_SERIE = ['obtener_generacion_instalacion', 'obtener_contexto_operativo', 'mfa_politica_leer', 'obtener_contexto_instalacion_ui'];
 
 // ---------- B: con puerta-arranque.js ----------
 {
@@ -63,7 +63,7 @@ const DE_SERIE = ['obtener_generacion_instalacion', 'obtener_contexto_operativo'
   check('B1 la barrera está activa (sin instalación validada)', v.fetch.__laPostResetNetworkGateV1 === true && v.__instalacionSyncPermitida !== true);
   for (const n of DE_SERIE) check(`B2 ${n} (de serie) pasa la barrera`, (await intenta(v, `/rest/v1/rpc/${n}`, 'POST')) === 'pasa');
   check('B3 con barra final y mayúsculas también pasa', (await intenta(v, '/rest/v1/rpc/MFA_Politica_Leer/', 'POST')) === 'pasa');
-  for (const n of ['crear_venta', 'mfa_politica_guardar', 'mfa_politica_leer_y_escribir', 'x_mfa_politica_leer', 'obtener_contexto_instalacion_ui']) {
+  for (const n of ['crear_venta', 'mfa_politica_guardar', 'mfa_politica_leer_y_escribir', 'x_mfa_politica_leer', 'guardar_contexto_instalacion_ui']) {
     check(`B4 ${n} sigue bloqueado`, (await intenta(v, `/rest/v1/rpc/${n}`, 'POST')) === BLOQ);
   }
   check('B5 una mutación de tabla sigue bloqueada', (await intenta(v, '/rest/v1/pedidos', 'PATCH')) === BLOQ);

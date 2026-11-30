@@ -35,6 +35,10 @@
   registrarLecturaPermitida("obtener_generacion_instalacion");
   registrarLecturaPermitida("obtener_contexto_operativo");
   registrarLecturaPermitida("mfa_politica_leer");
+  // H-58: respaldo de ui-context-bridge.js cuando la validación tarda más de 10 s y no hay copia local. Antes la barrera lo
+  // rechazaba siempre y el respaldo nunca llegaba al servidor. Solo lee (comprobado en producción el 30/11/2026: ni esta función
+  // ni obtener_estado_instalacion, a la que llama, escriben); la respuesta no se guarda en localStorage hasta validar.
+  registrarLecturaPermitida("obtener_contexto_instalacion_ui");
 
   var api = Object.freeze({
     registrarLecturaPermitida: registrarLecturaPermitida,
