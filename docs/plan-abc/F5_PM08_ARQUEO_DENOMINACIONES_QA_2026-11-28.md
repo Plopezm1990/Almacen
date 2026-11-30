@@ -413,3 +413,23 @@ QA no se crearon ventas artificiales: el proyecto no tenía una sesión abierta 
 ventas nuevas de tarjeta/online y por eso los importes se mostraron en `0,00 €`,
 con el alcance informativo correctamente explicado.
 
+## Avance de Fase F — diferencias, incidencias y C04 — 2026-11-30
+
+Astra 6.0 revisó la fase y detectó siete riesgos. Este PR corrige los cuatro
+riesgos de cliente que no necesitan migración: C04 ya exige un conteo confirmado
+antes de avanzar; un esperado cambiado marca el arqueo para revisión; la pantalla
+de Arqueo integra motivo, aprobación/rechazo y bloqueos de diferencia; la
+reapertura pide un motivo real; los rechazos deterministas liberan el pendiente
+sin perder la protección frente a timeouts; y la recuperación manual usa
+`counted_amount` como total persistido.
+
+Pruebas: `ABC_F5_C04_UI_CONTRACT=PASS`, contratos C04 de cierre,
+implementación y seguridad en verde, runtime C03 24/24, runtime PM08 14/14,
+PM09 P15/P16/P17, paridad de fuentes y `git diff --check`.
+
+Fase F continúa en progreso. Queda pendiente la migración aditiva para cerrar
+los vínculos de todos los terminales auxiliares al finalizar una sesión, además
+de la prueba integrada de movimientos compensados y el smoke autenticado de la
+Fase G. No se ha aplicado ninguna migración adicional al QA compartido ni se ha
+modificado producción.
+

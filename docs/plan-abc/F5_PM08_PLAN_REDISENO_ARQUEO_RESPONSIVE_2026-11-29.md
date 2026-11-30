@@ -797,3 +797,46 @@ La cascada global de 44 px se corrigió únicamente dentro de
 Los contratos C03 (21/21) y PM08 frontend (71/71) pasan después de la corrección.
 La prueba de teclado físico/virtual de un dispositivo real queda como validación
 manual opcional posterior; no bloquea la evidencia CSS responsive ejecutada aquí.
+
+## 16. Avance de Fase F — diferencias, incidencias y C04 — 2026-11-30
+
+La revisión profunda de Astra 6.0 encontró siete riesgos. Se corrigieron en este
+PR los cuatro que no requieren modificar el esquema ni aplicar una migración:
+
+- El cierre provisional ya no puede iniciarse si solo existe un importe o un
+  desglose en edición. Requiere un arqueo confirmado del contexto actual.
+- Si el esperado del servidor cambia después de un arqueo guardado, la pantalla
+  lo marca como pendiente de revisión y no reutiliza ese conteo para C04.
+- Arqueo integra el registro del motivo, la aprobación/rechazo por umbral y la
+  lectura de bloqueos de diferencia mediante las RPC C04/F6 ya existentes.
+- Una reapertura exige el motivo escrito por el usuario; «Anular arqueo» queda
+  identificado como la anulación trazable de C03.
+- Un rechazo determinista de validación libera el borrador pendiente del cierre;
+  los timeouts y estados desconocidos conservan el mismo identificador para
+  reintentar sin duplicar.
+- La recuperación del conteo manual usa `counted_amount` como total y conserva
+  el desglose cuando existe, incluyendo registros históricos sin unidades.
+
+Commits de esta parte: `07ae1ce8` y `360c2111`. La paridad entre `fuente.js` y
+`source-recovery/fuente-recuperado.js` queda verificada con
+`SOURCE_RECOVERY_CHECK=PASS`.
+
+### Limitaciones que siguen abiertas antes de cerrar F
+
+- La liberación de todos los terminales auxiliares al finalizar una sesión
+  requiere una migración SQL aditiva. No se ha aplicado ni desplegado porque el
+  entorno QA es compartido y el cierre coordinado exige avisar antes de cambiar
+  su base de datos.
+- La detección en cliente de cambios posteriores cubre el cambio del esperado
+  servido por la sesión. La prueba completa de movimientos compensados y la
+  garantía multi-terminal deben quedar demostradas con el contrato SQL/QA
+  específico, no con una inferencia del navegador.
+- La lista completa de pagos, efectos y documentos pendientes continúa siendo
+  autoritativa del servidor C04; la pantalla bloquea si no puede verificar la
+  diferencia, pero la validación final la hace la RPC de cierre.
+
+Pruebas ejecutadas después de los cambios: contratos C04 UI, cierre,
+implementación y seguridad; runtime C03 (24/24); runtime PM08 (14/14); PM09
+P15, P16 y P17; paridad de fuentes y `git diff --check`. Fase F queda en
+**progreso técnico**, no se declara terminada hasta resolver la limitación
+multi-terminal y completar el smoke integrado de la Fase G.
