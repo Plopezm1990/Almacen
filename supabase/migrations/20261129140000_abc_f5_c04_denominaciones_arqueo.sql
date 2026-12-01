@@ -1,4 +1,4 @@
--- Fase D QA: persistencia autoritativa del desglose de denominaciones en C04.
+-- Fase D: persistencia autoritativa del desglose de denominaciones en C04.
 -- Es aditiva: conserva abc_confirmar_cierre_provisional(...) para clientes
 -- históricos y añade un contrato versionado para conteos completos.
 
@@ -231,6 +231,6 @@ grant execute on function public.abc_obtener_conteo_cierre(text,text,uuid)
 
 comment on function public.abc_confirmar_cierre_provisional_v2(
   text,text,text,uuid,uuid,text,numeric,date,text,jsonb
-) is 'Fase D QA: confirma un cierre provisional con modo y desglose de denominaciones versionado, idempotente y persistido en caja_conteos.';
+) is 'Fase D: confirma un cierre provisional con modo y desglose de denominaciones versionado, idempotente y persistido en caja_conteos.';
 comment on function public.abc_obtener_conteo_cierre(text,text,uuid)
-  is 'Fase D QA: recupera el último conteo persistido de un cierre sin reinterpretar históricos.';
+  is 'Fase D: recupera el último conteo persistido de un cierre sin reinterpretar históricos.';

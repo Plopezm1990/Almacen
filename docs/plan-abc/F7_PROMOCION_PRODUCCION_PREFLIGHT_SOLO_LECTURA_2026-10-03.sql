@@ -245,7 +245,6 @@ select e.migracion, e.firma,
  order by e.migracion, e.firma;
 
 -- ============================================================================================================================
--- P4 · Copia de seguridad de las 80 funciones que las migraciones candidatas REEMPLAZAN (create or replace). Es la base de la recuperación:
 -- P4 · Copia de seguridad de las 83 funciones registradas para las migraciones candidatas y ventanas posteriores (create or replace). Es la base de la recuperación:
 --      guardar la salida completa (definición incluida) ANTES de aplicar nada. Solo lectura de catálogo.
 -- ============================================================================================================================

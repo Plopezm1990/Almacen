@@ -1,6 +1,6 @@
 -- ABC F5 Fase S. Refuerza la autoridad del servidor en operaciones de cierre.
--- QA candidate: el terminal que finaliza o reabre debe seguir vinculado a la
--- sesión. No aplicar a producción en este PR.
+-- Candidato de promoción revisado: el terminal que finaliza o reabre debe seguir
+-- vinculado a la sesión.
 
 do $$
 begin
@@ -174,6 +174,6 @@ revoke all on function public.abc_reabrir_cierre_provisional(text,text,text,uuid
 grant execute on function public.abc_reabrir_cierre_provisional(text,text,text,uuid,uuid,text,date) to authenticated;
 
 comment on function public.abc_finalizar_cierre_sesion_caja(text,text,text,uuid,uuid,text,date)
-  is 'F5 Fase S QA: finaliza de forma idempotente y solo desde un terminal activo de la sesión; libera todos los terminales.';
+  is 'F5 Fase S: finaliza de forma idempotente y solo desde un terminal activo de la sesión; libera todos los terminales.';
 comment on function public.abc_reabrir_cierre_provisional(text,text,text,uuid,uuid,text,date)
-  is 'F5 Fase S QA: reabre con motivo, idempotencia y terminal activo vinculado a la sesión.';
+  is 'F5 Fase S: reabre con motivo, idempotencia y terminal activo vinculado a la sesión.';

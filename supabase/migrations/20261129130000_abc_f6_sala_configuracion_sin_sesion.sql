@@ -3,7 +3,7 @@
 -- Permite al Propietario preparar el plano de un local antes de abrir la primera
 -- caja. Mantiene las RPC A07 operativas sin cambios: mapa de TPV, asignaciones,
 -- traslados y liberaciones siguen exigiendo terminal + sesión ABIERTA.
--- No aplicar directamente en QA compartido ni en producción durante este cierre.
+-- Candidato de promoción revisado para `release`; ejecutar tras el preflight F7.
 
 do $$
 declare

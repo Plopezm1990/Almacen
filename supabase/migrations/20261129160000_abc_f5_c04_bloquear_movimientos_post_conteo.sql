@@ -1,6 +1,6 @@
 -- ABC F5 C04. Una sesión con conteo provisional queda congelada.
--- QA candidate: un movimiento posterior, aunque compense el importe, exige
--- reabrir el cierre y repetir el arqueo. No aplicar a producción en este PR.
+-- Candidato de promoción revisado: un movimiento posterior, aunque compense el
+-- importe, exige reabrir el cierre y repetir el arqueo.
 
 do $$
 begin

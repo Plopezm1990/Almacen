@@ -1,6 +1,6 @@
 -- ABC F5 C04. Corrección aditiva para sesiones con varios terminales.
--- QA candidate: al finalizar una sesión se liberan todos sus vínculos activos,
--- no únicamente el terminal que envía la RPC. No aplicar a producción en este PR.
+-- Candidato de promoción revisado: al finalizar una sesión se liberan todos sus
+-- vínculos activos, no únicamente el terminal que envía la RPC.
 
 do $$
 begin
