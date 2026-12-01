@@ -235,6 +235,10 @@ const EXCLUIDAS = new Set([
   // H-35: funcion de solo lectura con lo reembolsado por venta fiscal (el navegador no puede leer reembolso_aplicaciones). Lo prueba, contra un Postgres de verdad:
   //   tests/rediseno/h35-reembolsos-por-venta-pglite-contract.mjs
   '20261128160000_abc_f6_reembolsos_por_venta.sql',
+  // Cargos personalizados: los contratos PM13 verifican este paquete fuera de la foto F7.
+  '20261129100000_abc_f6_cargos_propietario_permisos_libres.sql',
+  '20261129110000_abc_f6_cargos_nombres_navegacion_excepciones.sql',
+  '20261129120000_abc_f6_cargos_estado_eliminacion.sql',
   // Configuración administrativa de salas y mesas sin sesión: se incluye en
   // esta promoción tras revisar su contrato y privilegios.
   '20261129130000_abc_f6_sala_configuracion_sin_sesion.sql',
@@ -362,6 +366,15 @@ const JUSTIFICACION = {
   ],
   '20261128160000_abc_f6_reembolsos_por_venta.sql': [
     'tests/rediseno/h35-reembolsos-por-venta-pglite-contract.mjs',
+  ],
+  '20261129100000_abc_f6_cargos_propietario_permisos_libres.sql': [
+    'tests/pm13/p18-cargo-action-resolver-contract.mjs',
+  ],
+  '20261129110000_abc_f6_cargos_nombres_navegacion_excepciones.sql': [
+    'tests/pm13/p12-cargo-propietario-contract.mjs',
+  ],
+  '20261129120000_abc_f6_cargos_estado_eliminacion.sql': [
+    'tests/pm13/p11-cargo-estado-contract.mjs',
   ],
   '20261129130000_abc_f6_sala_configuracion_sin_sesion.sql': [
     'tests/rediseno/org33-sala-contract.mjs',
