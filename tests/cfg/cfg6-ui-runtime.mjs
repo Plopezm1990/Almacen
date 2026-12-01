@@ -63,8 +63,8 @@ async function parte1() {
   const componente = textoOrigen.slice(i0, i1);
 
   const import_react4 = Object.assign({ default: React }, React);
-  const fabrica = new Function('import_react4', 'window', ayudas + '\n' + componente + '\nreturn { ConfiguracionLocal, CONFIG_ERRORES, CONFIG_CAPACIDADES, CONFIG_MODALIDADES, CONFIG_TIPOS_EQUIPO, CONFIG_PANTALLAS_ROL, configMensajeError };');
-  const { ConfiguracionLocal, CONFIG_ERRORES, CONFIG_CAPACIDADES, CONFIG_PANTALLAS_ROL, configMensajeError } = fabrica(import_react4, dom.window);
+  const fabrica = new Function('import_react4', 'window', ayudas + '\n' + componente + '\nreturn { ConfiguracionLocal, ConfigPermisos, CONFIG_ERRORES, CONFIG_CAPACIDADES, CONFIG_MODALIDADES, CONFIG_TIPOS_EQUIPO, CONFIG_PANTALLAS_ROL, configMensajeError };');
+  const { ConfiguracionLocal, ConfigPermisos, CONFIG_ERRORES, CONFIG_CAPACIDADES, CONFIG_PANTALLAS_ROL, configMensajeError } = fabrica(import_react4, dom.window);
 
   // ---------- servidor falso ----------
   let llamadas = [];
@@ -93,12 +93,12 @@ async function parte1() {
   function ok(nombre, cond, det) { resultados.push({ nombre, ok: !!cond, det: cond ? undefined : det }); }
   async function esperar(ms = 0) { await act(async () => { await new Promise((r) => setTimeout(r, ms)); }); }
   let raizActual = null;
-  async function montar(props) {
+  async function montar(props, Componente = ConfiguracionLocal) {
     if (raizActual) { await act(async () => { raizActual.unmount(); }); raizActual = null; }
     document.getElementById('raiz').innerHTML = '';
     const raiz = createRoot(document.getElementById('raiz'));
     raizActual = raiz;
-    await act(async () => { raiz.render(React.createElement(ConfiguracionLocal, props)); });
+    await act(async () => { raiz.render(React.createElement(Componente, props)); });
     await esperar(5);
     return raiz;
   }
@@ -311,10 +311,10 @@ async function parte1() {
   await clic(boton('Guardar equipo'));
   ok('S5.11 nombre duplicado traducido y el formulario sigue abierto', texto().includes('Ya hay un equipo con ese nombre') && !!boton('Guardar equipo'), texto().slice(0, 300));
 
-  // S6: Permisos
+  // S6: contrato heredado de la matriz técnica, conservado fuera de la navegación
+  // principal; los permisos de cargos nuevos se verifican en PM13.
   reset(); respuestas = { abc_obtener_capacidades_rol: () => capacidades(), abc_listar_roles_retirados: { personas: [] } };
-  await montar(props);
-  await clic(boton('Permisos'));
+  await montar({ empresaId: 'EMP-1', localId: 'LOC-1' }, ConfigPermisos);
   ok('S6.1 carga la matriz con los parámetros exactos', llamadas.some((c) => c.nombre === 'abc_obtener_capacidades_rol' && c.params.p_empresa_id === 'EMP-1' && c.params.p_local_id === 'LOC-1'), llamadas);
   const filas = [...document.querySelectorAll('tbody tr')].filter((tr) => tr.querySelectorAll('input[type=checkbox]').length === 3);
   ok('S6.2 31 filas de permisos con 3 casillas cada una', filas.length === 31, filas.length);
@@ -364,8 +364,7 @@ async function parte1() {
   ok('S6.14 si falla el segundo se explica cuántos se guardaron y se traduce el error', texto().includes('1 cambio ya guardado; el siguiente falló') && texto().includes('Por seguridad, ese permiso no se puede dar a ese rol'), texto().slice(0, 400));
   // Propietario de un solo local
   respuestas.abc_obtener_capacidades_rol = () => capacidades({}, false);
-  await montar(props);
-  await clic(boton('Permisos'));
+  await montar({ empresaId: 'EMP-1', localId: 'LOC-1' }, ConfigPermisos);
   ok('S6.15 sin acceso a toda la empresa la opción queda desactivada con su explicación', [...document.querySelectorAll('option')].find((o) => o.value === 'EMPRESA').disabled === true && texto().includes('hace falta ser Propietario de todos los locales'), texto().slice(0, 300));
   // roles retirados
   respuestas.abc_listar_roles_retirados = { personas: [{ user_id: 'u1', nombre: 'Ana', rol: 'Churrero/a', activo: true, todos_locales: false, local_id: 'LOC-1' }, { user_id: 'u2', nombre: null, rol: 'Básico', activo: false, todos_locales: true, local_id: null }] };

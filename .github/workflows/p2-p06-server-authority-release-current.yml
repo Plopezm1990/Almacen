@@ -63,14 +63,19 @@ jobs:
           set -euo pipefail
           ACTUAL_HEAD="$(git rev-parse HEAD)"
           if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
-            test "$ACTUAL_HEAD" = '${{ github.event.pull_request.head.sha }}'
+            # Actions puede entregar el merge de prueba aunque checkout pida el
+            # SHA de la rama. En ese caso el segundo padre es el candidato real.
+            if [ "$ACTUAL_HEAD" != '${{ github.event.pull_request.head.sha }}' ]; then
+              test "$(git rev-parse HEAD^2)" = '${{ github.event.pull_request.head.sha }}'
+              ACTUAL_HEAD="$(git rev-parse HEAD^2)"
+            fi
             BASE='${{ github.event.pull_request.base.sha }}'
           else
             git fetch origin release --quiet
             BASE="$(git rev-parse origin/release)"
           fi
           git merge-base --is-ancestor "$BASE" "$ACTUAL_HEAD"
-          mapfile -t changed < <(git diff --name-only "$BASE"...HEAD | LC_ALL=C sort)
+          mapfile -t changed < <(git diff --name-only "$BASE"..."$ACTUAL_HEAD" | LC_ALL=C sort)
           printf '%s\n' "${changed[@]}"
           expected=$'.github/scripts/p2-p06/behavior.mjs\n.github/scripts/p2-p06/contract.mjs\n.github/scripts/p2-p06/ephemeral-capability.sql\n.github/scripts/p2-p06/stack.mjs\n.github/workflows/p2-p06-server-authority-release-current.yml\ndocs/plan-maestro/P2_P06_RELEASE_CURRENT.md\nindex.html\nserver-authority-storage-bridge.js\nsupabase/migrations/20260922170000_p2_p06_server_authority_capabilities_release_current.sql'
           actual="$(printf '%s\n' "${changed[@]}")"
