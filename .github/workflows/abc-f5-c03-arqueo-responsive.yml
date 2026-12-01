@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   arqueo-responsive:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -26,7 +26,7 @@ jobs:
       - name: Instalar build y navegador aislados
         run: |
           npm install --no-save --no-package-lock --no-audit --no-fund tailwindcss@3.4.17 playwright@1.55.0
-          npx playwright install chromium
+          npx playwright install --with-deps chromium
       - name: Construir copia publicable de QA
         run: node .github/scripts/build-netlify-publish.mjs
       - name: Auditar arqueo en Chromium real
