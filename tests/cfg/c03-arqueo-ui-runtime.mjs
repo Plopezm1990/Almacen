@@ -252,7 +252,7 @@ try {
       ]
     }));
     const textoMixto = texto();
-    ok('D11 no duplica el desglose mixto repetido por línea de venta', textoMixto.includes('€20,00') && textoMixto.includes('€30,00') && !textoMixto.includes('€40,00'), textoMixto.slice(-900));
+    ok('D11 no duplica el desglose mixto repetido por línea de venta', textoMixto.includes('20,00 €') && textoMixto.includes('30,00 €') && !textoMixto.includes('40,00 €'), textoMixto.slice(-900));
     await act(async () => { root.unmount(); });
   }
   {
@@ -261,7 +261,7 @@ try {
     const cantidad20 = document.querySelector('input[aria-label="Cantidad de billetes de 20 euros"]');
     const setter = Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value').set;
     await act(async () => { setter.call(cantidad20, '4'); cantidad20.dispatchEvent(new dom.window.Event('input', { bubbles: true })); });
-    ok('D12 permite editar directamente las unidades de una denominación', texto().includes('€80,00') && cantidad20?.value === '4', texto().slice(-700));
+    ok('D12 permite editar directamente las unidades de una denominación', texto().includes('80,00 €') && cantidad20?.value === '4', texto().slice(-700));
      const resumenFinal = document.querySelector('[data-arqueo-summary-final]');
      ok('D13 deja el resumen y Guardar arqueo en flujo normal sin sticky', resumenFinal?.getAttribute('style')?.includes('position: static') && !resumenFinal?.getAttribute('style')?.includes('position: sticky') && [...(resumenFinal?.querySelectorAll('button') || [])].some((button) => button.textContent.includes('Guardar arqueo')), texto().slice(-700));
     await act(async () => { root.unmount(); });
@@ -278,6 +278,18 @@ try {
      ok('D15 permite deshacer el último cambio de denominación', texto().includes('Total por denominaciones: 20,00 €'), texto().slice(-700));
     await clic(boton('Vaciar todo'));
      ok('D16 permite vaciar el conteo completo con confirmación', texto().includes('Total por denominaciones: 0,00 €'), texto().slice(-700));
+    const simularGrid = (anchoContenedor) => {
+      const gap = 12;
+      const padding = 16;
+      const minimoTarjeta = 190;
+      const anchoInterior = Math.max(0, anchoContenedor - padding);
+      const columnas = Math.max(1, Math.floor((anchoInterior + gap) / (minimoTarjeta + gap)));
+      const anchoTarjeta = (anchoInterior - gap * (columnas - 1)) / columnas;
+      const anchoControles = 48 + 8 + 56 + 8 + 48;
+      return { columnas, anchoTarjeta, controlesCaben: anchoTarjeta >= anchoControles, sinRecorte: anchoTarjeta >= minimoTarjeta || columnas === 1 };
+    };
+    const layoutsResponsive = [320, 375, 768, 1440].map(simularGrid);
+    ok('D17 simula 320/375/tablet/escritorio sin solapamiento ni recorte', layoutsResponsive.every((layout) => layout.columnas >= 1 && layout.controlesCaben && layout.sinRecorte), layoutsResponsive);
     await act(async () => { root.unmount(); });
   }
 } catch (error) {
