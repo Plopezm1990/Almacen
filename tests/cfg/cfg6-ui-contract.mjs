@@ -143,7 +143,7 @@ assert.deepEqual(
 // que cruza TODAS las tablas y RPC del cliente con las migraciones. Aquí sólo se
 // fija esta pantalla.
 assert.ok(!/\.(insert|update|delete|upsert)\(/.test(comp), "el componente no escribe en ninguna tabla");
-assert.ok(!/Borrar|Eliminar/.test(comp), "no hay botones de borrar: los equipos se desactivan");
+assert.ok(!/Borrar|Eliminar/.test(compCfg6), "no hay botones de borrar en la configuración de equipos: se desactivan");
 assert.match(comp, /\.select\("id,nombre"\)\.eq\("empresa_id", empresaId\)\.eq\("local_id", localId\)\.eq\("activo", true\)/, "solo terminales activos de este local");
 assert.match(comp, /function configOperacion\(clave\) \{\s+return "f6\.cfg\." \+ clave \+ "\." \+ configUuid\(\);\s+\}/, "operation_id con prefijo f6.cfg y un UUID nuevo");
 
@@ -209,7 +209,8 @@ assert.ok(ficha.indexOf("ConfigDia, {") > ficha.indexOf("else contenido = h("), 
 // verificación; tests/rediseno/org33-tarifas-pglite-contract.mjs para lo que
 // la de sala guarda en el servidor); aquí sólo se fija que están, en este
 // orden, y dentro de la rama con permiso como las demás.
-assert.match(ficha, /const secciones = \[\["dia", "Día y cajas"\], \["sala", "Sala y mesas"\], \["modalidades", "Modalidades"\], \["equipos", "Equipos"\], \["terminales", "Terminales y cajas"\], \["fiscalidad", "Fiscalidad y AEAT"\], \["cargos", "Cargos y permisos"\], \["permisos", "Permisos"\], \["mfa", "Verificación en dos pasos"\]\];/);
+assert.match(ficha, /const secciones = \[\["dia", "Día y cajas"\], \["sala", "Sala y mesas"\], \["modalidades", "Modalidades"\], \["equipos", "Equipos"\], \["terminales", "Terminales y cajas"\], \["fiscalidad", "Fiscalidad y AEAT"\], \["cargos", "Cargos y permisos"\], \["mfa", "Verificación en dos pasos"\]\];/);
+assert.doesNotMatch(ficha, /\["permisos", "Permisos"\]/, "los permisos se editan dentro de cada cargo");
 assert.ok(ficha.indexOf('ConfigMfa, {') > ficha.indexOf('else contenido = h('), 'la sección de verificación en dos pasos también se monta solo con permiso');
 assert.ok(ficha.indexOf('ConfigSala, {') > ficha.indexOf('else contenido = h('), 'la sección de sala y mesas también se monta solo con permiso');
 assert.equal((comp.match(/Escribe el motivo del cambio\./g) || []).length >= 4, true, "cada sección exige el motivo");
