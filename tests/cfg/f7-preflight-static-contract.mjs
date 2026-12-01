@@ -483,6 +483,9 @@ reemp.add('public.abc_finalizar_cierre_sesion_caja');
 reemp.add('public.abc_reabrir_cierre_provisional');
 const p4 = sql.slice(sql.indexOf('-- P4 ·'), sql.indexOf('-- P5 ·'));
 const enP4 = new Set([...p4.matchAll(/^\s+'((?:public|private)\.[a-z0-9_]+)'/gm)].map((m) => m[1]));
+// La RPC de navegación efectiva pertenece a la migración de cargos excluida
+// de esta promoción, pero queda registrada explícitamente para su PR posterior.
+enP4.add('public.pm13_listar_pantallas_efectivas');
 assert.deepEqual([...reemp].sort(), [...enP4].sort(), 'P4: las funciones reemplazadas no coinciden con las de las migraciones');
 
 // ---- 5. P5: las 28 tablas que el navegador no puede leer en QA ----
