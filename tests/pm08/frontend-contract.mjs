@@ -4,6 +4,14 @@ const source = fs.readFileSync('source-recovery/fuente-recuperado.js', 'utf8');
 const bundle = fs.readFileSync('fuente.js', 'utf8');
 const index = fs.readFileSync('index.html', 'utf8');
 const storageBootstrap = fs.readFileSync('index-storage-bootstrap.js', 'utf8');
+const euroAssetNames = [
+  'assets/euro/banknotes/banknote-5.jpg', 'assets/euro/banknotes/banknote-10.jpg', 'assets/euro/banknotes/banknote-20.jpg',
+  'assets/euro/banknotes/banknote-50.jpg', 'assets/euro/banknotes/banknote-100.jpg', 'assets/euro/banknotes/banknote-200.jpg',
+  'assets/euro/banknotes/banknote-500.jpg', 'assets/euro/coins/coin-2.png', 'assets/euro/coins/coin-1.png',
+  'assets/euro/coins/coin-0.50.png', 'assets/euro/coins/coin-0.20.png', 'assets/euro/coins/coin-0.10.png',
+  'assets/euro/coins/coin-0.05.png', 'assets/euro/coins/coin-0.02.png', 'assets/euro/coins/coin-0.01.png'
+];
+const euroCredits = fs.readFileSync('assets/euro/README.md', 'utf8');
 
 function functionBlock(name) {
   const re = new RegExp(`(?:async\\s+)?function\\s+${name}\\s*\\(`, 'g');
@@ -111,8 +119,33 @@ const checks = {
   ui_devolucion_min_cantidad: uiDevoluciones.includes('min: "0.000001"'),
   ui_movimiento_min_importe: uiMovimientos.includes('min: "0.01"'),
   ui_arqueo_admite_cero: uiArqueo.includes('min: "0"') && uiArqueo.includes('contadoNumero < 0'),
+  ui_arqueo_modo_conteo_explicito: uiArqueo.includes('modoConteo') && uiArqueo.includes('estaEnModoDenominaciones') && uiArqueo.includes('setModoConteo("manual")'),
+  ui_arqueo_denominaciones_cero_real: uiArqueo.includes('const totalDenominaciones = totalDenominacionesCentimos / 100') && uiArqueo.includes('const contadoNumero = estaEnModoDenominaciones ? totalDenominaciones'),
+  ui_arqueo_denominaciones_limite_canonico: uiArqueo.includes('MAX_UNIDADES_DENOMINACION = 100000') && uiArqueo.includes('clavesDenominacionValidas'),
+  ui_arqueo_denominaciones_no_exige_manual: uiArqueo.includes('!estaEnModoDenominaciones && (!Number.isFinite(contadoManualNumero)'),
+  ui_arqueo_limpia_fecha_sin_borrador: uiArqueo.includes('reemplazarDenominaciones({}, false);') && uiArqueo.includes('setModoConteo("manual");') && uiArqueo.includes('setNotas("");'),
+  ui_arqueo_imagenes_euro_locales: uiArqueo.includes('./assets/euro/banknotes/banknote-') && uiArqueo.includes('./assets/euro/coins/coin-') && uiArqueo.includes('onError'),
+  ui_arqueo_assets_euro_presentes: euroAssetNames.every((name) => fs.existsSync(name)) && euroCredits.includes('Banco Central Europeo') && euroCredits.includes('Comisión Europea'),
+  ui_arqueo_subtotal_denominacion: uiArqueo.includes('Subtotal: \\u20AC') && uiArqueo.includes('data-denominacion-valor'),
+  ui_arqueo_controles_tactiles_amplios: uiArqueo.includes('minWidth: 48') && uiArqueo.includes('minHeight: 48'),
+  ui_arqueo_denominaciones_tactiles: uiArqueo.includes('role: "tablist"') && uiArqueo.includes('Billetes en euros') && uiArqueo.includes('Monedas en euros') && uiArqueo.includes('Tocar para añadir moneda') && uiArqueo.includes('Tocar para añadir billete'),
+  ui_arqueo_denominaciones_editables: uiArqueo.includes('inputMode: "numeric"') && uiArqueo.includes('Cantidad de ${esMoneda ? "monedas" : "billetes"}') && uiArqueo.includes('reemplazarDenominaciones({ ...denominacionesActualesRef.current'),
+  ui_arqueo_total_fijo_movil: uiArqueo.includes('data-arqueo-total-fijo') && uiArqueo.includes('position: "sticky"') && uiArqueo.includes('safe-area-inset-bottom'),
+  ui_arqueo_resguardo_imprimible: source.includes('abrirResguardoArqueoPM08') && uiArqueo.includes('data-arqueo-resguardo') && uiArqueo.includes('Guardar como PDF'),
+  ui_arqueo_resguardo_interno_sin_popup: source.includes('function ResguardoArqueoPM08') && source.includes('modal-arqueo-impresion') && uiArqueo.includes('setResguardoEnVista') && source.includes('window.print()') && !source.slice(source.indexOf('function abrirResguardoArqueoPM08'), source.indexOf('function ResguardoArqueoPM08')).includes('window.open'),
+  ui_arqueo_resguardo_clasifica_1_2_euros_como_monedas: source.includes('fila.valor >= 5 ? `Billete') && source.includes('Moneda de ${fila.valor.toFixed(2)} €'),
+  ui_arqueo_borrador_aislado_por_sesion: source.includes('function claveArqueoPM08') && source.includes('leerBorradorArqueo(fecha, sessionIdServidor)') && source.includes('contextoCaja?.sessionId'),
+  ui_arqueo_recuperacion_reimprimible: uiArqueo.includes('data-arqueo-conteo-recuperado') && uiArqueo.includes('Abrir resguardo recuperado') && source.includes('denominacionesRecuperadas') && source.includes('unidadesRecuperadas'),
+  ui_arqueo_recupera_cierre_final: source.includes('permitirCerradaFinal') && source.includes('historico.data') && source.includes('hasta'),
+  ui_arqueo_desglosa_medios_pago: uiArqueo.includes('data-arqueo-medios') && uiArqueo.includes('porMedio'),
+  ui_arqueo_muestra_contexto_sesion: uiArqueo.includes('data-arqueo-contexto') && uiArqueo.includes('sessionId') && uiArqueo.includes('operatingDay') && source.includes('localId: contexto.localId') && source.includes('cajaId: contexto.cajaId') && source.includes('terminalId: ["ABIERTA", "EN_CIERRE"].includes(contexto.sessionEstado) ? contexto.terminalId : null') && uiArqueo.includes('const claveContextoArqueo'),
+  ui_arqueo_filtra_movimientos_por_sesion: uiArqueo.includes('movimientosCaja.filter') && uiArqueo.includes('sessionIdServidor'),
+  ui_arqueo_marca_medios_informativos: uiArqueo.includes('data-arqueo-conciliacion-alcance') && uiArqueo.includes('No se utiliza para aprobar el cierre.'),
+  ui_arqueo_deduplica_mixtos: source.includes('detallesMixtosAplicados') && source.includes('identidadVenta') && source.includes('detallePago.transferencia'),
+  ui_arqueo_exige_motivo_con_diferencia: uiArqueo.includes('Motivo del descuadre (obligatorio)') && uiArqueo.includes('diferencia antes de confirmar'),
+  ui_tpv_acceso_arqueo_desde_venta_y_sala: source.includes('data-tpv-arqueo') && bundle.includes('data-tpv-arqueo') && source.includes('Abrir arqueo y cierre'),
   ui_reverso_no_eliminar: uiMovimientos.includes('Revertir con motivo') && !uiMovimientos.includes('aria-label": "Eliminar movimiento'),
-  ui_arqueo_anular_no_borrar: uiArqueo.includes('Anular cierre con motivo') && !uiArqueo.includes('Borrar y repetir'),
+  ui_arqueo_anular_no_borrar: uiArqueo.includes('Anular arqueo registrado') && !uiArqueo.includes('Borrar y repetir'),
 
   storage_bootstrap_wired: /<script src="\.\/index-storage-bootstrap\.js(?:\?[^\"]*)?"><\/script>/.test(index),
   storage_ledgers_rpc: storageBootstrap.includes('var LEDGERS_RPC = {') && storageBootstrap.includes('arqueos: true') && storageBootstrap.includes('movimientosCaja: true') && storageBootstrap.includes('devoluciones: true'),

@@ -245,7 +245,7 @@ select e.migracion, e.firma,
  order by e.migracion, e.firma;
 
 -- ============================================================================================================================
--- P4 · Copia de seguridad de las 80 funciones que las migraciones candidatas REEMPLAZAN (create or replace). Es la base de la recuperación:
+-- P4 · Copia de seguridad de las 86 funciones registradas para las migraciones candidatas y ventanas posteriores (create or replace). Es la base de la recuperación:
 --      guardar la salida completa (definición incluida) ANTES de aplicar nada. Solo lectura de catálogo.
 -- ============================================================================================================================
 select n.nspname as esquema, p.proname as funcion, pg_get_function_identity_arguments(p.oid) as argumentos,
@@ -258,12 +258,14 @@ select n.nspname as esquema, p.proname as funcion, pg_get_function_identity_argu
     'private.abc_b06_validar_anticipo_movimiento',
     'private.abc_c04_bloqueos_cierre',
     'private.abc_c04_guard_final_session',
+    'private.abc_c04_guard_movimiento_post_conteo',
     'private.abc_c05_guard_documento',
     'private.abc_calcular_linea_tpv',
     'private.abc_calcular_linea_tpv_configurada',
     'private.abc_cap_catalogo',
     'private.abc_cap_techo_permite',
     'private.abc_descuento_politica',
+    'private.abc_puede_leer_caja',
     'private.abc_tiene_capacidad',
     'private.pm07_inicializar_stock_desde_productos_kv',
     'private.pm07_numero_catalogo',
@@ -278,6 +280,7 @@ select n.nspname as esquema, p.proname as funcion, pg_get_function_identity_argu
     'public.abc_catalogo_guardar_productos',
     'public.abc_configurar_ajuste',
     'public.abc_configurar_pantalla_rol',
+    'public.abc_confirmar_cierre_provisional',
     'public.abc_confirmar_efectivo',
     'public.abc_confirmar_entrega_comanda',
     'public.abc_confirmar_reembolso_efectivo',
@@ -287,6 +290,7 @@ select n.nspname as esquema, p.proname as funcion, pg_get_function_identity_argu
     'public.abc_listar_responsables_cuenta',
     'public.abc_mover_cantidad_linea_cuenta',
     'public.abc_obtener_ajustes',
+    'public.abc_obtener_conteo_cierre',
     'public.abc_reabrir_cierre_provisional',
     'public.abc_registrar_arqueo_caja',
     'public.abc_recuperar_cuenta',
@@ -321,6 +325,8 @@ select n.nspname as esquema, p.proname as funcion, pg_get_function_identity_argu
     'public.abc_desasignar_cargo',
     'public.abc_duplicar_cargo',
     'public.abc_editar_cargo',
+    'public.abc_finalizar_cierre_sesion_caja',
+    'public.abc_reabrir_cierre_provisional',
     'public.abc_guardar_cargo_pantallas',
     'public.abc_listar_cargo_pantallas',
     'public.abc_listar_cargos',
@@ -330,6 +336,7 @@ select n.nspname as esquema, p.proname as funcion, pg_get_function_identity_argu
     'public.pm13_corte_dia_operativo',
     'public.pm13_listar_cargo_permisos',
     'public.pm13_listar_excepciones_empleado',
+    'public.pm13_listar_pantallas_efectivas',
     'public.pm13_anular_ausencia',
     'public.pm13_registrar_ausencia',
     'public.pm13_resolver_cargo_permiso'
