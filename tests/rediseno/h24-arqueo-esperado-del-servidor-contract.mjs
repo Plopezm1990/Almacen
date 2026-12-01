@@ -50,7 +50,7 @@ for (const [nombre, codigo] of fuentes) {
   // 2. La pantalla.
   const arqueo = bloque(codigo, 'function ArqueoCaja({', '\nvar PLANTILLAS_TURNO', nombre);
   arqueos.push(arqueo);
-  assert.match(arqueo, /abrirSesionCajaA10, consultarEsperadoServidor, iniciarCierreSesionCajaA10, confirmarCierreProvisionalA10, finalizarCierreSesionCajaA10, reabrirCierreProvisionalA10, consultarCierreCajaA10, localId = "", localNombre = "" \}\) \{/, `${nombre}: ArqueoCaja recibe la consulta, el cierre y el contexto opcional`);
+  assert.match(arqueo, /abrirSesionCajaA10, consultarEsperadoServidor, iniciarCierreSesionCajaA10, confirmarCierreProvisionalA10, finalizarCierreSesionCajaA10, reabrirCierreProvisionalA10, consultarCierreCajaA10, registrarDiferenciaCajaA10, decidirDiferenciaCajaA10, irACierreCaja = null, localId = "", localNombre = "" \}\) \{/, `${nombre}: ArqueoCaja recibe la consulta, el cierre y el contexto opcional`);
   assert.match(arqueo,
     /const efectivoEsperado = esperadoDelServidor \? esperadoServidor\.estado === "ok" \? redondearDineroPM08\(esperadoServidor\.esperado\) : null : efectivoEsperadoLocal;/,
     `${nombre}: con el servidor, el esperado es el suyo y, si no lo da, NO hay cifra (no cae al cálculo local)`);
