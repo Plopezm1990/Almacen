@@ -94,7 +94,7 @@ for (const [nombre, t] of [['fuente.js', src], ['source-recovery/fuente-recupera
   // H-13 / H-10
   tiene('B10 el botón de tema no se muestra en el modo caja de Órbita', 'typeof setTemaOscuro === "function" && !cajaOrbita ?');
   tiene('B11 «Salir del modo caja» lleva su clase (fija a la vista en móvil)', 'claseExtra: modoCajaTpv ? "tpv-caja-salir" : void 0, onClick: () => setModoCajaTpv(!modoCajaTpv) }, modoCajaTpv ? "Salir del modo caja" : "Modo caja")');
-  tiene('B12 Btn admite una clase extra', 'ariaLabel, claseExtra }) {');
+  tiene('B12 Btn admite una clase extra', 'ariaLabel, ariaPressed, ariaExpanded, ariaControls, claseExtra }) {');
   tiene('B13 Btn la añade a su clase', '${claseExtra ? " " + claseExtra : ""}`');
   // H-12 / H-01
   tiene('B14 «Cobrar» solo es principal con una cuenta con saldo', 'const cobroPrincipalCaja = !!(cajaOrbita && lineasCarrito.length === 0 && cuentaConSaldoParaCobrarTpv(pedidoOperativoA05, estadoCobroF4));');

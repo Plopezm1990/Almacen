@@ -213,7 +213,7 @@ try {
     env = await preparar(entorno());
     env.s.sesiones[0].estado = 'CERRADA_FINAL';
     r = await env.A.consultarCierreCajaA10();
-    ok('A8.4 una sesión ya cerrada no se trata como activa', r.ok === false, r);
+    ok('A8.4 una sesión ya cerrada se muestra como cerrada y no se trata como activa', r.ok === true && r.sessionEstado === 'CERRADA_FINAL', r);
     env = await preparar(entorno());
     env.s.fallos.abc_obtener_dia_operativo_local = 'dia_operativo_local_no_disponible';
     r = await env.A.iniciarCierreSesionCajaA10();

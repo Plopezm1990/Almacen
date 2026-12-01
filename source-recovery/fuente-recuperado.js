@@ -13666,6 +13666,7 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
       .order("desde", { ascending: false })
       .limit(2);
     let { data: vinculos, error: vinculosError } = await consultaVinculos;
+    let vinculoHistorico = false;
     if (permitirCerradaFinal && !vinculosError && (!Array.isArray(vinculos) || vinculos.length === 0)) {
       const historico = await supabase
         .from("caja_sesion_terminales")
@@ -13677,6 +13678,7 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
         .limit(1);
       vinculos = historico.data;
       vinculosError = historico.error;
+      vinculoHistorico = true;
     }
     if (vinculosError) throw vinculosError;
     if (!Array.isArray(vinculos) || vinculos.length !== 1) throw new Error(vinculos && vinculos.length > 1 ? "terminal_sesion_ambigua" : "terminal_sin_sesion_abierta");
@@ -13691,6 +13693,7 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
     if (sesionError) throw sesionError;
     const estadosPermitidos = permitirCerradaFinal ? ["ABIERTA", "EN_CIERRE", "CIERRE_PROVISIONAL", "CERRADA_FINAL"] : ["ABIERTA", "EN_CIERRE", "CIERRE_PROVISIONAL"];
     if (!sesion || !estadosPermitidos.includes(sesion.estado)) throw new Error("terminal_sin_sesion_abierta");
+    if (vinculoHistorico && sesion.estado !== "CERRADA_FINAL") throw new Error("terminal_sin_sesion_abierta");
     let operatingDay = null;
     if (conDia) {
       const { data: dia, error: diaError } = await supabase.rpc("abc_obtener_dia_operativo_local", { p_empresa_id: empresaId, p_local_id: localActivoId });
@@ -14047,6 +14050,7 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
   }
 
   async function confirmarCierreProvisionalA10({ efectivoContado = 0, denominaciones = {}, modoConteo = "manual" } = {}) {
+    let clavePendiente = null;
     try {
       const empresaId = empresaDelLocalActivo?.id || null;
       const localId = localActivoId || null;
@@ -14056,7 +14060,7 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
       if (modoConteo !== "manual" && modoConteo !== "denominaciones") throw new Error("modo_conteo_invalido");
       const modo = modoConteo;
       const desglose = denominaciones && typeof denominaciones === "object" && !Array.isArray(denominaciones) ? Object.fromEntries(Object.entries(denominaciones).sort(([a], [b]) => a.localeCompare(b, "en"))) : {};
-      const clavePendiente = clavePendientePM08("cierre-provisional", empresaId, localId);
+      clavePendiente = clavePendientePM08("cierre-provisional", empresaId, localId);
       const existente = leerPendientePM08(clavePendiente);
       let contexto;
       if (existente?.payload?.sessionId && existente.payload.empresaId === empresaId && existente.payload.localId === localId) {
@@ -15285,8 +15289,7 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
   listarEstacionesA10.listarPedidosTurno = listarPedidosTurnoRediseno;
   listarEstacionesA10.registrarDiferenciaCajaA10 = registrarDiferenciaCajaA10;
   listarEstacionesA10.decidirDiferenciaCajaA10 = decidirDiferenciaCajaA10;
-  return { venderCarrito, venderLocal, anularVenta, venderLineas, venderLote, devolverLote, venderCarritoA02, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, listarResponsablesCuentaA07, asignarMesaCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, listarEstacionesA10, abrirSesionCajaA10, consultarEsperadoCajaA24, consultarSesionCajaC01, vincularTerminalCajaC01, desvincularTerminalCajaC01, listarComandasA10, crearEstacionA10, actualizarEstacionA10, asignarProductoEstacionA10, enviarCambioComandaA10, reimprimirComandaA10, resolverMermaComandaA10, iniciarCobroCuentaF4, reintentarCobroF4, leerEstadoCobroF4, emitirCheckoutFiscalC07D, cerrarCuentaPagadaF4, resolverTarjetaSimuladaQa, cerrarCuentasSinActividadA06, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, procesarColaFiscalQaC07D, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCategoriasTpv, configurarCategoriasTpv, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, listarCuentasAparcadasA06, unirCuentasA08, ensayarCierreSesionCajaC12 };
-  return { venderCarrito, venderLocal, anularVenta, venderLineas, venderLote, devolverLote, venderCarritoA02, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, cargarMapaConfiguracionSalaA07, listarResponsablesCuentaA07, asignarMesaCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, listarEstacionesA10, abrirSesionCajaA10, consultarEsperadoCajaA24, consultarSesionCajaC01, vincularTerminalCajaC01, desvincularTerminalCajaC01, listarComandasA10, crearEstacionA10, actualizarEstacionA10, asignarProductoEstacionA10, enviarCambioComandaA10, reimprimirComandaA10, resolverMermaComandaA10, iniciarCobroCuentaF4, reintentarCobroF4, leerEstadoCobroF4, emitirCheckoutFiscalC07D, cerrarCuentaPagadaF4, resolverTarjetaSimuladaQa, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, procesarColaFiscalQaC07D, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCategoriasTpv, configurarCategoriasTpv, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, listarCuentasAparcadasA06, unirCuentasA08, ensayarCierreSesionCajaC12 };
+  return { venderCarrito, venderLocal, anularVenta, venderLineas, venderLote, devolverLote, venderCarritoA02, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, cargarMapaConfiguracionSalaA07, listarResponsablesCuentaA07, asignarMesaCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, listarEstacionesA10, abrirSesionCajaA10, consultarEsperadoCajaA24, consultarSesionCajaC01, vincularTerminalCajaC01, desvincularTerminalCajaC01, listarComandasA10, crearEstacionA10, actualizarEstacionA10, asignarProductoEstacionA10, enviarCambioComandaA10, reimprimirComandaA10, resolverMermaComandaA10, iniciarCobroCuentaF4, reintentarCobroF4, leerEstadoCobroF4, emitirCheckoutFiscalC07D, cerrarCuentaPagadaF4, resolverTarjetaSimuladaQa, cerrarCuentasSinActividadA06, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, procesarColaFiscalQaC07D, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCategoriasTpv, configurarCategoriasTpv, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, listarCuentasAparcadasA06, unirCuentasA08, ensayarCierreSesionCajaC12 };
 }
 function crearLogicaTraspasos({ productos, setProductos, movimientos, setMovimientos, setTraspasos, registrarAuditoria, localActivoId, locales = [] }) {
   function productoEsDelLocalActivoTraspaso(prod) {
