@@ -109435,7 +109435,8 @@ function crearLogicaCaja({ arqueos, setArqueos, movimientosCaja, setMovimientosC
       notas: String(data?.notas || "").trim(),
       snapshot: data?.snapshot || {}
     };
-    const clave = claveArqueoPM08(fecha, contextoEsperado?.sessionId || null);
+    const contextoCaja = data?.contextoCaja && typeof data.contextoCaja === "object" ? data.contextoCaja : null;
+    const clave = claveArqueoPM08(fecha, contextoCaja?.sessionId || null);
     const preparado = prepararPendientePM08(clave, "pm08-arqueo", payload);
     if (!preparado.ok) return preparado;
     if (operacionesPM08EnCurso[clave]) return operacionesPM08EnCurso[clave];
@@ -126905,6 +126906,7 @@ function resumenMediosVentaCajaPM09(movs = [], fecha = "", sessionId = null) {
   let ventasSinMedio = 0;
   let ventasConSesion = 0;
   let ventasFueraSesion = 0;
+  let ventasSinSesion = 0;
   const detallesMixtosAplicados = new Set();
   const sumar = (destino, m22, signo, identidadVenta) => {
     const medio = clasificarMedioPagoPM09(m22.medioPago);
