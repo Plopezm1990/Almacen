@@ -25942,6 +25942,19 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
       vigente = false;
     };
   }, [esperadoDelServidor, fecha, refrescoEsperado, movimientos.length, movimientosCaja.length, arqueos.length]);
+  (0, import_react4.useEffect)(() => {
+    if (typeof consultarCierreCajaA10 !== "function") return void 0;
+    let vigente = true;
+    Promise.resolve().then(() => consultarCierreCajaA10()).then((r2) => {
+      if (!vigente) return;
+      setEstadoCierre(r2?.ok ? r2 : { estado: "ERROR", error: r2?.error || "No se ha podido consultar el estado del cierre." });
+    }).catch((e2) => {
+      if (vigente) setEstadoCierre({ estado: "ERROR", error: String(e2?.message || "No se ha podido consultar el estado del cierre.") });
+    });
+    return () => {
+      vigente = false;
+    };
+  }, [fecha, refrescoEsperado, movimientos.length, movimientosCaja.length, arqueos.length]);
   const sessionIdServidor = esperadoServidor.estado === "ok" ? esperadoServidor.sessionId || null : null;
   const resumenVentasCaja = resumenMediosVentaCajaPM09(movimientos, fecha, sessionIdServidor);
   const porMedioOtros = { Efectivo: 0, Tarjeta: 0, Transferencia: 0, Online: 0, Otro: 0 };
