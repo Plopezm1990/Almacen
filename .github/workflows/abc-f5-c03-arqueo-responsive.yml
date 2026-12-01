@@ -1,0 +1,39 @@
+name: "ABC F5 C03 -- arqueo responsive en Chromium"
+
+on:
+  pull_request:
+    paths:
+      - ".github/scripts/auditar-arqueo-responsive.mjs"
+      - ".github/workflows/abc-f5-c03-arqueo-responsive.yml"
+      - ".github/scripts/build-netlify-publish.mjs"
+      - "fuente.js"
+      - "source-recovery/fuente-recuperado.js"
+      - "la-apariencia.css"
+      - "package.json"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  arqueo-responsive:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Instalar build y navegador aislados
+        run: |
+          npm install --no-save --no-package-lock --no-audit --no-fund tailwindcss@3.4.17 playwright@1.55.0
+          npx playwright install --with-deps chromium
+      - name: Construir copia publicable de QA
+        run: node .github/scripts/build-netlify-publish.mjs
+      - name: Auditar arqueo en Chromium real
+        run: node .github/scripts/auditar-arqueo-responsive.mjs | tee arqueo-responsive-report.json
+      - name: Conservar informe de geometría
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: arqueo-responsive-report
+          path: arqueo-responsive-report.json
