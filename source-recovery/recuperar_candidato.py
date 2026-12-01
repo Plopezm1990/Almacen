@@ -89,7 +89,7 @@ def sync_from_local_suffix():
     current_body = "\n".join(lines[starts[0]:]) + "\n"
     require_markers(current_body)
     recovered_text = "\n".join(cabecera) + "\n" + current_body
-    OUT.write_text(recovered_text, encoding="utf-8")
+    OUT.write_text(recovered_text, encoding="utf-8", newline="\n")
     written_body = recovered_body(OUT.read_text(encoding="utf-8"))
     if written_body != current_body or not bundle_text.endswith(written_body):
         raise SystemExit("SOURCE_RECOVERY_LOCAL_INVALID: el espejo no conserva el sufijo del bundle")
@@ -214,7 +214,7 @@ if args.sync_current:
     require_markers(current_body)
 
     recovered_text = "\n".join(cabecera) + "\n" + current_body
-    OUT.write_text(recovered_text, encoding="utf-8")
+    OUT.write_text(recovered_text, encoding="utf-8", newline="\n")
 
     # Comprobación inmediata: el cuerpo recién escrito debe ser exactamente el
     # sufijo del bundle actual y conservar el mismo SHA.
@@ -281,7 +281,7 @@ if app[2].strip() != esperado_dom:
 cuerpo = app[3:]
 texto_cuerpo = "\n".join(cuerpo) + "\n"
 texto_recuperado = "\n".join(cabecera + cuerpo) + "\n"
-OUT.write_text(texto_recuperado, encoding="utf-8")
+OUT.write_text(texto_recuperado, encoding="utf-8", newline="\n")
 
 recuperado = OUT.read_text(encoding="utf-8").splitlines()
 cuerpo_recuperado = "\n".join(recuperado[len(cabecera):]) + "\n"

@@ -3,28 +3,43 @@ import vm from 'node:vm';
 
 const codigo = fs.readFileSync('reset-pruebas-preview.js', 'utf8');
 
+function documentFake() {
+  const head = { appendChild() {} };
+  return { head, documentElement: head, createElement() { return { setAttribute() {} }; } };
+}
+
+class StorageFake {
+  constructor(inicial = {}) { this.mapa = new Map(Object.entries(inicial)); }
+  get length() { return this.mapa.size; }
+  key(i) { return [...this.mapa.keys()][i] ?? null; }
+  getItem(k) { return this.mapa.has(k) ? this.mapa.get(k) : null; }
+  setItem(k, v) { this.mapa.set(String(k), String(v)); }
+  removeItem(k) { this.mapa.delete(k); }
+  dump() { return Object.fromEntries(this.mapa.entries()); }
+}
+
 function crearStorage(inicial = {}) {
-  const mapa = new Map(Object.entries(inicial));
-  return {
-    get length() { return mapa.size; },
-    key(i) { return [...mapa.keys()][i] ?? null; },
-    getItem(k) { return mapa.has(k) ? mapa.get(k) : null; },
-    setItem(k, v) { mapa.set(String(k), String(v)); },
-    removeItem(k) { mapa.delete(k); },
-    dump() { return Object.fromEntries(mapa.entries()); }
-  };
+  return new StorageFake(inicial);
 }
 
 async function ejecutar(hostname, inicial) {
   const localStorage = crearStorage(inicial);
+  const sessionStorage = crearStorage();
   let red = 0;
   const window = {
     location: { hostname, href: `https://${hostname}/` },
     localStorage,
+    sessionStorage,
+    Storage: StorageFake,
+    setInterval() { return 0; },
+    clearInterval() {},
     fetch: async () => { red += 1; return { ok: true }; },
     URL
   };
-  const contexto = vm.createContext({ window, localStorage, URL, console, Promise });
+  const document = documentFake();
+  window.window = window;
+  window.document = document;
+  const contexto = vm.createContext({ window, localStorage, URL, document, Storage: StorageFake, console, Promise });
   vm.runInContext(codigo, contexto);
   return { window, localStorage, red };
 }
@@ -52,13 +67,17 @@ for (const host of [
 ]) {
   const r = await ejecutar(host, datos);
   const fin = r.localStorage.dump();
-  const prohibidas = Object.keys(fin).filter(k => k.startsWith('almacen:') || k.startsWith('almacen__') || k.startsWith('la_suite_reset_pruebas_'));
+  const bootstrap = ['almacen:empresas', 'almacen:locales', 'almacen:localActivoId', 'almacen:productos', 'almacen:movimientos'];
+  const prohibidas = Object.keys(fin).filter(k =>
+    ((k.startsWith('almacen:') || k.startsWith('almacen__')) && !bootstrap.includes(k)) ||
+    k.startsWith('la_suite_reset_pruebas_')
+  );
   if (prohibidas.length) throw new Error(`${host}: quedaron claves antiguas: ${prohibidas.join(', ')}`);
   if (fin['sb-flqercbgpgmmfaakrwkc-auth-token'] !== 'SESION_TECNICA') throw new Error(`${host}: se perdió la sesión técnica`);
   if (fin['otra-app'] !== 'NO_TOCAR') throw new Error(`${host}: se tocó una clave ajena`);
-  if (fin['la_suite_reset_total_20260904_v2'] !== '1') throw new Error(`${host}: falta marcador v2`);
-  if (r.window.__reinicioLocalSeguroVersion !== '20260904-v2') throw new Error(`${host}: no quedó versión de reinicio`);
-  if (!r.window.__modoPruebasLocal || !r.window.__qaFetchProduccionBloqueado) throw new Error(`${host}: faltan barreras QA`);
+  if (fin['la_suite_reset_total_20260904_v6_qa'] !== '1') throw new Error(`${host}: falta marcador v6 QA`);
+  if (r.window.__reinicioLocalSeguroVersion !== '20260904-v6-qa') throw new Error(`${host}: no quedó versión de reinicio`);
+  if (r.window.__modoPruebasQA !== true || r.window.__modoPruebasLocal === true || !r.window.__qaFetchProduccionBloqueado) throw new Error(`${host}: faltan barreras QA`);
 
   let bloqueo = '';
   try { await r.window.fetch('https://flqercbgpgmmfaakrwkc.supabase.co/rest/v1/almacen_kv'); }

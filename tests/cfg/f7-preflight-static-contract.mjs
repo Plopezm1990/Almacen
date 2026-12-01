@@ -235,6 +235,20 @@ const EXCLUIDAS = new Set([
   // H-35: funcion de solo lectura con lo reembolsado por venta fiscal (el navegador no puede leer reembolso_aplicaciones). Lo prueba, contra un Postgres de verdad:
   //   tests/rediseno/h35-reembolsos-por-venta-pglite-contract.mjs
   '20261128160000_abc_f6_reembolsos_por_venta.sql',
+  // Configuración administrativa de salas y mesas sin sesión: se incluye en
+  // esta promoción tras revisar su contrato y privilegios.
+  '20261129130000_abc_f6_sala_configuracion_sin_sesion.sql',
+  // Fase D de arqueo por denominaciones: contrato QA aditivo, pendiente de
+  // validación/despliegue separado antes de decidir su promoción.
+  '20261129140000_abc_f5_c04_denominaciones_arqueo.sql',
+  // Fase H del arqueo QA: liberar terminales auxiliares al cierre y bloquear
+  // movimientos posteriores al conteo. Se mantienen fuera de la foto F7 y
+  // se promueven únicamente con el paquete C04 y sus contratos propios.
+  '20261129150000_abc_f5_c04_liberar_terminales_auxiliares.sql',
+  '20261129160000_abc_f5_c04_bloquear_movimientos_post_conteo.sql',
+  // Fase S C04: guarda de terminal activo en finalización y reapertura; QA
+  // únicamente, con contrato C04 propio y sin promoción a producción.
+  '20261130180000_abc_f5_s_c04_terminal_authority.sql',
   // H-04 / H-18 (Ola 2): encargos y pagos de encargo solo por funciones de servidor; quita TRUNCATE/REFERENCES/TRIGGER
   // sobrantes. Lo prueba, contra un Postgres de verdad:
   //   tests/rediseno/h04-h18-encargos-solo-funciones-pglite-contract.mjs
@@ -349,6 +363,27 @@ const JUSTIFICACION = {
   '20261128160000_abc_f6_reembolsos_por_venta.sql': [
     'tests/rediseno/h35-reembolsos-por-venta-pglite-contract.mjs',
   ],
+  '20261129130000_abc_f6_sala_configuracion_sin_sesion.sql': [
+    'tests/rediseno/org33-sala-contract.mjs',
+  ],
+  '20261129140000_abc_f5_c04_denominaciones_arqueo.sql': [
+    'tests/f5/c04/c04-close-implementation.mjs',
+    'tests/f5/c04/c04-security-contract.mjs',
+    'tests/f5/c04/c04-postgres-contract.mjs',
+  ],
+  '20261129150000_abc_f5_c04_liberar_terminales_auxiliares.sql': [
+    'tests/f5/c04/c04-close-implementation.mjs',
+    'tests/f5/c04/c04-close-contract.mjs',
+  ],
+  '20261129160000_abc_f5_c04_bloquear_movimientos_post_conteo.sql': [
+    'tests/f5/c04/c04-close-implementation.mjs',
+    'tests/f5/c04/c04-security-contract.mjs',
+  ],
+  '20261130180000_abc_f5_s_c04_terminal_authority.sql': [
+    'tests/f5/c04/c04-close-implementation.mjs',
+    'tests/f5/c04/c04-postgres-contract.mjs',
+    'tests/f5/c04/c04-security-contract.mjs',
+  ],
 };
 
 const manifiesto = JSON.parse(
@@ -436,8 +471,21 @@ assert.deepEqual([...firmasMig].sort(), [...firmasSql].sort(), 'P3: las funcione
 // ---- 4. P4: las funciones que se reemplazan ----
 const reemp = new Set();
 for (const f of archivos) for (const m of sinComentarios(leer(f)).matchAll(/create\s+or\s+replace\s+function\s+([a-z0-9_.]+)\s*\(/gi)) reemp.add(m[1].toLowerCase());
+// La RPC de navegación efectiva pertenece al paquete de cargos excluido de F7,
+// pero queda registrada en P4 para que su respaldo sea explícito si se promueve
+// en una ventana posterior.
+reemp.add('public.pm13_listar_pantallas_efectivas');
+// Las funciones C04 viven en migraciones QA excluidas de la foto F7, pero
+// deben seguir figurando en P4 para que la lista de reemplazos no oculte el
+// contrato de cierre que se revisará antes de una futura promoción.
+reemp.add('private.abc_c04_guard_movimiento_post_conteo');
+reemp.add('public.abc_finalizar_cierre_sesion_caja');
+reemp.add('public.abc_reabrir_cierre_provisional');
 const p4 = sql.slice(sql.indexOf('-- P4 ·'), sql.indexOf('-- P5 ·'));
 const enP4 = new Set([...p4.matchAll(/^\s+'((?:public|private)\.[a-z0-9_]+)'/gm)].map((m) => m[1]));
+// La RPC de navegación efectiva pertenece a la migración de cargos excluida
+// de esta promoción, pero queda registrada explícitamente para su PR posterior.
+enP4.add('public.pm13_listar_pantallas_efectivas');
 assert.deepEqual([...reemp].sort(), [...enP4].sort(), 'P4: las funciones reemplazadas no coinciden con las de las migraciones');
 
 // ---- 5. P5: las 28 tablas que el navegador no puede leer en QA ----

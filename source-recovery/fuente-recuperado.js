@@ -844,6 +844,7 @@ async function sincronizarStockPm07({ setProductos, setMovimientos, empresaId = 
     if (valor === "EFECTIVO") return "Efectivo";
     if (valor === "TARJETA") return "Tarjeta";
     if (valor === "TRANSFERENCIA") return "Transferencia";
+    if (["ONLINE", "PAGO_ONLINE", "PAGO ONLINE", "ONLINE_PAYMENT"].includes(valor)) return "Online";
     if (valor === "OTRO") return "Otro";
     return medio || null;
   };
@@ -863,7 +864,7 @@ async function sincronizarStockPm07({ setProductos, setMovimientos, empresaId = 
     const checkoutId = checkout?.id || null;
     const pagos = checkoutId ? pagosTicketPorCheckout.get(String(checkoutId)) || [] : [];
     const confirmados = pagos.filter((pago) => ["CONFIRMADO", "REEMBOLSADO"].includes(String(pago.estado || "").toUpperCase()));
-    const pagosValidos = confirmados.length ? confirmados : pagos;
+    const pagosValidos = confirmados;
     const medios = [...new Set(pagosValidos.map((pago) => String(pago.medio || "").toUpperCase()).filter(Boolean))];
     const pagoEfectivo = pagosValidos.find((pago) => String(pago.medio || "").toUpperCase() === "EFECTIVO") || null;
     const ventaFiscal = checkoutId ? ventaFiscalPorCheckout.get(String(checkoutId)) : null;
@@ -871,14 +872,19 @@ async function sincronizarStockPm07({ setProductos, setMovimientos, empresaId = 
       const medio = String(pago.medio || "").toUpperCase();
       if (medio === "EFECTIVO") acc.efectivo += Number(pago.importe_objetivo) || 0;
       if (medio === "TARJETA") acc.tarjeta += Number(pago.importe_objetivo) || 0;
+      if (medio === "TRANSFERENCIA") acc.transferencia += Number(pago.importe_objetivo) || 0;
+      if (["ONLINE", "PAGO_ONLINE", "PAGO ONLINE", "ONLINE_PAYMENT"].includes(medio)) acc.online += Number(pago.importe_objetivo) || 0;
+      if (medio === "OTRO") acc.otro += Number(pago.importe_objetivo) || 0;
       return acc;
-    }, { efectivo: 0, tarjeta: 0 }) : datos?.detallePago || null;
+    }, { efectivo: 0, tarjeta: 0, transferencia: 0, online: 0, otro: 0 }) : datos?.detallePago || null;
+    const pagoEstado = confirmados.length ? "CONFIRMADO" : pagos.length ? "PENDIENTE" : datos?.medioPago ? "DERIVADO" : "SIN_DATOS";
     return {
       cuentaId,
       checkoutId,
       ventaFiscalId: ventaFiscal?.venta_fiscal_id || null,
-      medioPago: datos?.medioPago || (medios.length > 1 ? "Mixto" : humanizarMedioPagoTicket(medios[0])) || null,
-      detallePago,
+      medioPago: pagoEstado === "PENDIENTE" ? null : datos?.medioPago || (medios.length > 1 ? "Mixto" : humanizarMedioPagoTicket(medios[0])) || null,
+      detallePago: pagoEstado === "PENDIENTE" ? null : detallePago,
+      pagoEstado,
       importeEntregado: datos?.importeEntregado ?? datos?.entregado ?? pagoEfectivo?.importe_recibido ?? null,
       cambioEntregado: datos?.cambioEntregado ?? datos?.cambio ?? pagoEfectivo?.cambio_entregado ?? null,
       importeVenta: ventaFiscal?.importe_objetivo ?? null
@@ -909,6 +915,8 @@ async function sincronizarStockPm07({ setProductos, setMovimientos, empresaId = 
         ...(ticketHistorico.ventaFiscalId ? { ventaFiscalId: ticketHistorico.ventaFiscalId, ventaId: ticketHistorico.ventaFiscalId } : ticketHistorico.cuentaId ? { cuentaId: ticketHistorico.cuentaId, ventaId: ticketHistorico.cuentaId } : {}),
         ...(ticketHistorico.medioPago ? { medioPago: ticketHistorico.medioPago } : {}),
         ...(ticketHistorico.detallePago ? { detallePago: ticketHistorico.detallePago } : {}),
+        ...(ticketHistorico.pagoEstado ? { pagoEstado: ticketHistorico.pagoEstado } : {}),
+        ...(ticketHistorico.pagoEstado === "PENDIENTE" ? { medioPago: null, detallePago: null } : {}),
         ...(ticketHistorico.importeEntregado != null ? { importeEntregado: Number(ticketHistorico.importeEntregado) } : {}),
         ...(ticketHistorico.cambioEntregado != null ? { cambioEntregado: Number(ticketHistorico.cambioEntregado) } : {}),
         ...(ticketHistorico.importeVenta != null ? { importeVenta: Number(ticketHistorico.importeVenta) } : {})
@@ -931,6 +939,7 @@ async function sincronizarStockPm07({ setProductos, setMovimientos, empresaId = 
         ivaVentaAplicado: Number.isFinite(ivaEnDatos) ? ivaEnDatos : 0,
         medioPago: datosEnriquecidos.medioPago || null,
         detallePago: datosEnriquecidos.detallePago || null,
+        pagoEstado: datosEnriquecidos.pagoEstado || null,
         cuentaId: datosEnriquecidos.cuentaId || null,
         checkoutId: datosEnriquecidos.checkoutId || null,
         ventaFiscalId: datosEnriquecidos.ventaFiscalId || null,
@@ -1098,6 +1107,8 @@ function normalizarMovimientoCajaPM08(fila) {
 function normalizarArqueoPM08(fila) {
   if (!fila) return null;
   const creado = String(fila.created_at || fila.createdAt || "");
+  const denominaciones = fila.denominaciones && typeof fila.denominaciones === "object" ? fila.denominaciones : {};
+  const modoConteo = fila.modo_conteo || fila.modoConteo || (Object.keys(denominaciones).length > 0 ? "denominaciones" : "manual");
   return {
     id: fila.operation_id || fila.operationId || fila.id,
     operationId: fila.operation_id || fila.operationId || fila.id,
@@ -1121,7 +1132,8 @@ function normalizarArqueoPM08(fila) {
     terminalId: fila.terminal_id || fila.terminalId || null,
     currencyCode: fila.currency_code || fila.currencyCode || "EUR",
     operatingDay: fila.operating_day || fila.operatingDay || fila.fecha || null,
-    denominaciones: fila.denominaciones && typeof fila.denominaciones === "object" ? fila.denominaciones : {},
+    modoConteo,
+    denominaciones,
     actorUserId: fila.actor_user_id || fila.actorUserId || null,
     createdAt: creado || null,
     _pm08Servidor: !!(fila.operation_id || fila.actor_user_id)
@@ -1202,7 +1214,7 @@ function SelectorLocalInformes({ locales = [], valor = "", onChange, empresas = 
   const variasEmpresasPM32 = empresasActivasPM32.length > 1;
   const nombreEmpresaPM32 = (e3) => e3 && (e3.razonSocial || e3.marca) || "Empresa";
   const empresaActualPM32 = empresasActivasPM32.find((e3) => String(e3.id) === String(empresaActivaId || ""));
-  return /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4 no-imprimir" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid grid-cols-1 gap-3 items-end " + (variasEmpresasPM32 ? "md:grid-cols-3" : "md:grid-cols-2") }, variasEmpresasPM32 && /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Empresa" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: empresaActivaId || "", onChange: (e2) => onCambiarEmpresa && onCambiarEmpresa(e2.target.value), className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: `1px solid ${C2.line}`, background: C2.surface } }, empresasActivasPM32.map((e3) => /* @__PURE__ */ import_react4.default.createElement("option", { key: e3.id, value: e3.id }, nombreEmpresaPM32(e3))))), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Local" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: valor, onChange: (e2) => onChange(e2.target.value), className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: `1px solid ${C2.line}`, background: C2.surface } }, /* @__PURE__ */ import_react4.default.createElement("option", { value: "" }, variasEmpresasPM32 ? "Todos los locales de esta empresa" : "Todos los locales"), activos.map((l22) => /* @__PURE__ */ import_react4.default.createElement("option", { key: l22.id, value: l22.id }, l22.nombre)))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] pb-2", style: { color: C2.inkSoft } }, seleccionado ? variasEmpresasPM32 ? `Mostrando solo ${seleccionado.nombre} \xB7 ${nombreEmpresaPM32(empresaActualPM32)}.` : `Mostrando solo ${seleccionado.nombre}.` : variasEmpresasPM32 ? `Mostrando datos consolidados de ${nombreEmpresaPM32(empresaActualPM32)}.` : "Mostrando datos consolidados de todos los locales.")));
+  return /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4 no-imprimir", style: { display: "none" }, "data-la-orbita-context-source": "" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid grid-cols-1 gap-3 items-end " + (variasEmpresasPM32 ? "md:grid-cols-3" : "md:grid-cols-2") }, variasEmpresasPM32 && /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Empresa" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: empresaActivaId || "", onChange: (e2) => onCambiarEmpresa && onCambiarEmpresa(e2.target.value), className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: `1px solid ${C2.line}`, background: C2.surface } }, empresasActivasPM32.map((e3) => /* @__PURE__ */ import_react4.default.createElement("option", { key: e3.id, value: e3.id }, nombreEmpresaPM32(e3))))), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Local" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: valor, onChange: (e2) => onChange(e2.target.value), className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: `1px solid ${C2.line}`, background: C2.surface } }, /* @__PURE__ */ import_react4.default.createElement("option", { value: "" }, variasEmpresasPM32 ? "Todos los locales de esta empresa" : "Todos los locales"), activos.map((l22) => /* @__PURE__ */ import_react4.default.createElement("option", { key: l22.id, value: l22.id }, l22.nombre)))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] pb-2", style: { color: C2.inkSoft } }, seleccionado ? variasEmpresasPM32 ? `Mostrando solo ${seleccionado.nombre} \xB7 ${nombreEmpresaPM32(empresaActualPM32)}.` : `Mostrando solo ${seleccionado.nombre}.` : variasEmpresasPM32 ? `Mostrando datos consolidados de ${nombreEmpresaPM32(empresaActualPM32)}.` : "Mostrando datos consolidados de todos los locales.")));
 }
 function decidirCambioTabPM15(formularioAbierto, confirmar) {
   if (!formularioAbierto) return true;
@@ -1271,6 +1283,23 @@ var CONFIG_CAPACIDADES = [
 ];
 var CONFIG_ERRORES = {
   abc_config_no_autorizado: "Solo el Propietario puede cambiar esta configuración en este local.",
+  sala_configurar_no_autorizada: "Solo el Propietario puede configurar las salas y mesas de este local.",
+  mapa_configuracion_sala_respuesta_invalida: "El servidor devolvió un plano de sala no válido.",
+  zona_parametros_requeridos: "Faltan datos obligatorios de la zona.",
+  zona_codigo_nombre_requeridos: "Indica código y nombre para la zona.",
+  zona_datos_invalidos: "Revisa los datos de la zona.",
+  zona_tipo_invalido: "El tipo de zona no es válido.",
+  zona_orden_invalido: "El orden de la zona no es válido.",
+  zona_no_encontrada: "No se encontró la zona solicitada.",
+  zona_version_conflict: "La zona cambió en otra sesión. Actualiza antes de volver a guardar.",
+  zona_con_ocupacion_activa: "No se puede cambiar esa zona mientras haya una cuenta asignada a sus mesas.",
+  zona_con_mesas_activas: "Desactiva primero las mesas activas de esta zona.",
+  mesa_parametros_requeridos: "Faltan datos obligatorios de la mesa.",
+  mesa_datos_invalidos: "Revisa los datos de la mesa.",
+  mesa_no_encontrada: "No se encontró la mesa solicitada.",
+  mesa_version_conflict: "La mesa cambió en otra sesión. Actualiza antes de volver a guardar.",
+  mesa_ocupada_no_reconfigurable: "No se puede desactivar o trasladar una mesa con una cuenta asignada.",
+  zona_no_activa: "La zona seleccionada no está activa.",
   abc_no_autenticado: "Tu sesión ha caducado. Vuelve a entrar.",
   contexto_no_autorizado: "No tienes acceso a este local.",
   operation_id_conflict: "Esta operación ya se había enviado con otros datos. Inténtalo de nuevo.",
@@ -3272,12 +3301,6 @@ function ConfigSala({ empresaId = "", localId = "", cargarMapaSala = null }) {
     }
   };
   (0, import_react4.useEffect)(() => { cargar(); }, [empresaId, localId]);
-  const contextoOperativo = () => {
-    if (!mapa?.terminalId || !mapa?.sessionId || !/^\d{4}-\d{2}-\d{2}$/.test(String(mapa?.operatingDay || ""))) {
-      throw new Error("La sala necesita un terminal con sesión de caja abierta y día operativo.");
-    }
-    return { p_terminal_id: mapa.terminalId, p_session_id: mapa.sessionId, p_operating_day: mapa.operatingDay };
-  };
   const abrirNuevaZona = () => {
     setZonaForm({ id: "", codigo: "", nombre: "", tipo: "SALA", orden: String(zonas.length), activo: true, version: 1 });
     setModalZona("crear");
@@ -3323,12 +3346,11 @@ function ConfigSala({ empresaId = "", localId = "", cargarMapaSala = null }) {
     if (!codigo || !nombre || !Number.isInteger(orden) || orden < 0) { setError("Indica código, nombre y un orden válido para la zona."); return; }
     setGuardando(true); setError(""); setConfirmacion("");
     try {
-      const contexto = contextoOperativo();
-      const parametros = { p_operation_id: configOperacion(`sala.zona.${modalZona}`), p_empresa_id: empresaId, p_local_id: localId, p_codigo: codigo, p_nombre: nombre, p_tipo: zonaForm.tipo, p_orden: orden, ...contexto };
+      const parametros = { p_operation_id: configOperacion(`sala.zona.${modalZona}`), p_empresa_id: empresaId, p_local_id: localId, p_codigo: codigo, p_nombre: nombre, p_tipo: zonaForm.tipo, p_orden: orden };
       if (modalZona === "crear") {
-        await configRpc("abc_crear_zona", { ...parametros, p_zona_id: configUuid() });
+        await configRpc("abc_config_crear_zona", { ...parametros, p_zona_id: configUuid() });
       } else {
-        await configRpc("abc_actualizar_zona", { ...parametros, p_zona_id: zonaForm.id, p_activo: zonaForm.activo, p_expected_version: Number(zonaForm.version) });
+        await configRpc("abc_config_actualizar_zona", { ...parametros, p_zona_id: zonaForm.id, p_activo: zonaForm.activo, p_expected_version: Number(zonaForm.version) });
       }
       setModalZona(null); setConfirmacion(modalZona === "crear" ? "Zona creada en el servidor." : "Zona actualizada en el servidor."); await cargar();
     } catch (e2) { setError(configMensajeError(e2)); } finally { setGuardando(false); }
@@ -3342,12 +3364,11 @@ function ConfigSala({ empresaId = "", localId = "", cargarMapaSala = null }) {
     if (!mesaForm.zonaId || !codigo || !nombre || !Number.isInteger(capacidad) || capacidad < 1 || capacidad > 999 || !Number.isInteger(orden) || orden < 0) { setError("Indica zona, código, nombre, capacidad y orden válidos para la mesa."); return; }
     setGuardando(true); setError(""); setConfirmacion("");
     try {
-      const contexto = contextoOperativo();
-      const parametros = { p_operation_id: configOperacion(`sala.mesa.${modalMesa}`), p_empresa_id: empresaId, p_local_id: localId, p_zona_id: mesaForm.zonaId, p_codigo: codigo, p_nombre: nombre, p_capacidad: capacidad, p_orden: orden, ...contexto };
+      const parametros = { p_operation_id: configOperacion(`sala.mesa.${modalMesa}`), p_empresa_id: empresaId, p_local_id: localId, p_zona_id: mesaForm.zonaId, p_codigo: codigo, p_nombre: nombre, p_capacidad: capacidad, p_orden: orden };
       if (modalMesa === "crear") {
-        await configRpc("abc_crear_mesa", { ...parametros, p_mesa_id: configUuid() });
+        await configRpc("abc_config_crear_mesa", { ...parametros, p_mesa_id: configUuid() });
       } else {
-        await configRpc("abc_actualizar_mesa", { ...parametros, p_mesa_id: mesaForm.id, p_activo: mesaForm.activo, p_notas: String(mesaForm.notas || "").trim() || null, p_expected_version: Number(mesaForm.version) });
+        await configRpc("abc_config_actualizar_mesa", { ...parametros, p_mesa_id: mesaForm.id, p_activo: mesaForm.activo, p_notas: String(mesaForm.notas || "").trim() || null, p_expected_version: Number(mesaForm.version) });
       }
       setModalMesa(null); setConfirmacion(modalMesa === "crear" ? "Mesa creada en el servidor." : "Mesa actualizada en el servidor."); await cargar();
     } catch (e2) { setError(configMensajeError(e2)); } finally { setGuardando(false); }
@@ -3381,7 +3402,7 @@ function ConfigSala({ empresaId = "", localId = "", cargarMapaSala = null }) {
     h(ConfigAviso, { error, confirmacion }),
     h(Card, { className: "mb-4", style: { background: C2.accentSoft } },
       h("div", { className: "text-[13px] font-semibold" }, "Configuración de sala"),
-      h("div", { className: "text-[12px] mt-1", style: { color: C2.inkSoft } }, "Las zonas y mesas se guardan en el servidor y alimentan Pase y TPV. Cada edición usa versión esperada para evitar pisar cambios de otro terminal."),
+      h("div", { className: "text-[12px] mt-1", style: { color: C2.inkSoft } }, "Las zonas y mesas se guardan en el servidor y alimentan Pase y TPV. Puedes preparar el plano antes de abrir caja; cada edición usa versión esperada para evitar pisar cambios de otra sesión."),
       h("div", { className: "flex flex-wrap gap-2 mt-3" }, h(Btn, { small: true, onClick: abrirNuevaZona, disabled: cargando || !mapa }, "Nueva zona"), h("span", { className: "inline-flex items-center rounded-lg px-2.5 py-1.5 text-[12px]", style: { border: `1px solid ${C2.line}`, color: C2.inkSoft } }, `${zonas.length} zona(s) · día ${mapa?.operatingDay || "—"}`))
     ),
     h(Card, { className: "mb-4" },
@@ -3404,7 +3425,7 @@ function ConfigSala({ empresaId = "", localId = "", cargarMapaSala = null }) {
         );
       }) : null
     ),
-    !mapa && !cargando ? h(Card, null, "No hay mapa de sala cargado. Comprueba que el local tenga un terminal con sesión de caja abierta.") : null,
+    !mapa && !cargando ? h(Card, null, "No se pudo cargar el plano de este local. Comprueba la conexión y pulsa Actualizar.") : null,
     zonas.map((zona) => h(
       Card,
       { key: zona.zona_id || zona.id, className: "mb-3" },
@@ -3441,7 +3462,7 @@ function ConfigSala({ empresaId = "", localId = "", cargarMapaSala = null }) {
   );
 }
 // ==== FIN CONFIG_SALA ====
-function ConfiguracionLocal({ empresa = null, localId = "", localNombre = "", esPropietario = false, empleados = [], procesarColaFiscalQaC07D = null, cargarMapaSala = null }) {
+function ConfiguracionLocal({ empresa = null, localId = "", localNombre = "", esPropietario = false, empleados = [], procesarColaFiscalQaC07D = null, cargarMapaConfiguracionSala = null }) {
   const h = import_react4.default.createElement;
   const empresaId = empresa?.id || "";
   const [seccion, setSeccion] = (0, import_react4.useState)("dia");
@@ -3454,7 +3475,7 @@ function ConfiguracionLocal({ empresa = null, localId = "", localNombre = "", es
     null,
     h("div", { className: "flex gap-2 flex-wrap mb-4" }, secciones.map(([id, texto]) => h(Btn, { key: id, small: true, variant: seccion === id ? "primary" : "ghost", onClick: () => setSeccion(id) }, texto))),
     seccion === "dia" ? h(ConfigDia, { empresaId, localId }) : null,
-    seccion === "sala" ? h(ConfigSala, { empresaId, localId, cargarMapaSala }) : null,
+    seccion === "sala" ? h(ConfigSala, { empresaId, localId, cargarMapaSala: cargarMapaConfiguracionSala }) : null,
     seccion === "modalidades" ? h(ConfigModalidades, { empresaId, localId }) : null,
     seccion === "equipos" ? h(ConfigEquipos, { empresaId, localId }) : null,
     seccion === "terminales" ? h(ConfigTerminalesCajas, { empresaId, localId }) : null,
@@ -4968,8 +4989,8 @@ function GestionAlmacen() {
   const { addEmpleado, updateEmpleado, deleteEmpleado, reactivarEmpleado, anonimizarEmpleado, registrarAusencia, eliminarAusencia, registrarEpi, eliminarEpi, crearCuentaEmpleado } = crearLogicaPersonal({ empleados, setEmpleados, registrarAuditoria, setNominas, setEstadoCuentasPM11, localActivoId, locales, empresaId: empresaDelLocalActivo?.id || null });
   const { addTurno, updateTurno, deleteTurno, copiarSemana } = crearLogicaTurnos({ turnos, setTurnos, empleados, localActivoId });
   const { producir, anularProduccion } = crearLogicaProduccion({ fichasCosto, productos, setProductos, movimientos, setMovimientos, setOrdenesProduccion, registrarAuditoria, localActivoId, locales });
-  const { listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, venderCarrito, venderLocal, anularVenta, cerrarCuentasSinActividadA06, venderLineas, venderLote, devolverLote, venderCarritoA02, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, asignarMesaCuentaA07, listarResponsablesCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, listarEstacionesA10, listarComandasA10, crearEstacionA10, actualizarEstacionA10, asignarProductoEstacionA10, enviarCambioComandaA10, reimprimirComandaA10, resolverMermaComandaA10, iniciarCobroCuentaF4, reintentarCobroF4, leerEstadoCobroF4, emitirCheckoutFiscalC07D, cerrarCuentaPagadaF4, resolverTarjetaSimuladaQa, prepararTicketFiscalQa, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, procesarColaFiscalQaC07D, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCategoriasTpv, configurarCategoriasTpv, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, listarCuentasAparcadasA06, unirCuentasA08 } = crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos, arqueos, localActivoId, empresaDelLocalActivo, registrarAuditoria });
-  const { abrirSesionCajaA10, consultarEsperadoCajaA24 } = crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos, arqueos, localActivoId, empresaDelLocalActivo, registrarAuditoria });
+  const { listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, venderCarrito, venderLocal, anularVenta, cerrarCuentasSinActividadA06, venderLineas, venderLote, devolverLote, venderCarritoA02, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, cargarMapaConfiguracionSalaA07, asignarMesaCuentaA07, listarResponsablesCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, listarEstacionesA10, listarComandasA10, crearEstacionA10, actualizarEstacionA10, asignarProductoEstacionA10, enviarCambioComandaA10, reimprimirComandaA10, resolverMermaComandaA10, iniciarCobroCuentaF4, reintentarCobroF4, leerEstadoCobroF4, emitirCheckoutFiscalC07D, cerrarCuentaPagadaF4, resolverTarjetaSimuladaQa, prepararTicketFiscalQa, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, procesarColaFiscalQaC07D, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCategoriasTpv, configurarCategoriasTpv, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, listarCuentasAparcadasA06, unirCuentasA08 } = crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos, arqueos, localActivoId, empresaDelLocalActivo, registrarAuditoria });
+  const { abrirSesionCajaA10, consultarEsperadoCajaA24, iniciarCierreSesionCajaA10, confirmarCierreProvisionalA10, finalizarCierreSesionCajaA10, reabrirCierreProvisionalA10, consultarCierreCajaA10, registrarDiferenciaCajaA10, decidirDiferenciaCajaA10 } = crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos, arqueos, localActivoId, empresaDelLocalActivo, registrarAuditoria });
   const { addCliente, updateCliente, deleteCliente, anonimizarCliente } = crearLogicaClientes({ clientes, setClientes, registrarAuditoria, empresaId: empresaDelLocalActivo?.id || null, actorNombre: nombreActivoEmpleado || "Propietario/a" });
   const { addEncargo, updateEncargo, deleteEncargo, cancelarEncargo, entregarEncargo, devolverEncargo, registrarAnticipoEncargo, revertirAnticipoEncargo, devolverAnticipoEncargo } = crearLogicaEncargos({ encargos, setEncargos, registrarAuditoria, productos, clientes, setProductos, setMovimientos, venderLote, devolverLote, localActivoId, empresaId: empresaDelLocalActivo?.id || null, locales });
   const { traspasarStock, traspasarEntreLocales } = crearLogicaTraspasos({ productos, setProductos, movimientos, setMovimientos, setTraspasos, registrarAuditoria, localActivoId, locales });
@@ -6188,7 +6209,7 @@ function GestionAlmacen() {
         setTab("pagos");
       }
     }
-  ), tab === "libroiva" && /* @__PURE__ */ import_react4.default.createElement(LibroIva, { movimientos: movimientosInforme, productos: productosInforme, albaranes: albaranesInforme, proveedorPorId, facturasDirectas: facturasDirectasInforme }), tab === "caja" && /* @__PURE__ */ import_react4.default.createElement(ArqueoCaja, { key: localActivoId || "todos", movimientos: movimientosDelLocalActivo, arqueos: arqueosDelLocalActivo, addArqueo, deleteArqueo, encargos: encargosDelLocalActivo, movimientosCaja: movimientosCajaDelLocalActivo, registrarMovimientoCaja, eliminarMovimientoCaja, leerBorradorArqueo, leerBorradorMovimientoCaja, abrirSesionCajaA10, consultarEsperadoServidor: modoSincronizadoPM08() ? consultarEsperadoCajaA24 : null, irACierreCaja: () => {
+  ), tab === "libroiva" && /* @__PURE__ */ import_react4.default.createElement(LibroIva, { movimientos: movimientosInforme, productos: productosInforme, albaranes: albaranesInforme, proveedorPorId, facturasDirectas: facturasDirectasInforme }), tab === "caja" && /* @__PURE__ */ import_react4.default.createElement(ArqueoCaja, { key: localActivoId || "todos", movimientos: movimientosDelLocalActivo, arqueos: arqueosDelLocalActivo, addArqueo, deleteArqueo, encargos: encargosDelLocalActivo, movimientosCaja: movimientosCajaDelLocalActivo, registrarMovimientoCaja, eliminarMovimientoCaja, leerBorradorArqueo, leerBorradorMovimientoCaja, abrirSesionCajaA10, consultarEsperadoServidor: modoSincronizadoPM08() ? consultarEsperadoCajaA24 : null, iniciarCierreSesionCajaA10, confirmarCierreProvisionalA10, finalizarCierreSesionCajaA10, reabrirCierreProvisionalA10, consultarCierreCajaA10, registrarDiferenciaCajaA10, decidirDiferenciaCajaA10, irACierreCaja: () => {
       try {
         window.sessionStorage.setItem("la_suite_abrir_gestion_cocina_v1", "1");
       } catch (error) {
@@ -6237,7 +6258,7 @@ function GestionAlmacen() {
       establecerPin,
       activarModoEmpleado
     }
-  ), tab === "auditoria" && /* @__PURE__ */ import_react4.default.createElement(Auditoria, { auditoria, cargarPaginaAuditoria, auditoriaDesdeServidor, auditoriaHayMas, auditoriaCargando, auditoriaError }), tab === "diagnostico" && /* @__PURE__ */ import_react4.default.createElement(DiagnosticoStock, { diagnostico: diagnosticoStockDelLocalActivo, corregirProducto, movimientosParaReconciliar }), tab === "notificaciones" && /* @__PURE__ */ import_react4.default.createElement(Notificaciones, { localActivoId }), tab === "errores_sistema" && /* @__PURE__ */ import_react4.default.createElement(ErroresSistema, { diagnosticoLegadosPM10 }), tab === "locales" && /* @__PURE__ */ import_react4.default.createElement(Locales, { locales, localActivoId, esPropietario: esPropietarioPM29, fallosGuardado, registrarAuditoria, crearLocal, actualizarLocal, desactivarLocal, cambiarLocalActivo: cambiarLocalActivoConVista, configEmpresa, empresas, setEmpresas, marcarFormularioAbiertoPM15 }), tab === "descuentos" && /* @__PURE__ */ import_react4.default.createElement(PoliticasDescuentos, { empresa: empresaDelLocalActivo, localId: localActivoId, localNombre: locales.find((l22) => l22.id === localActivoId)?.nombre || "", esPropietario: esPropietarioPM29 }), tab === "configuracion" && /* @__PURE__ */ import_react4.default.createElement(ConfiguracionLocal, { empresa: empresaDelLocalActivo, localId: localActivoId, localNombre: locales.find((l22) => l22.id === localActivoId)?.nombre || "", esPropietario: esPropietarioPM29, empleados, procesarColaFiscalQaC07D, cargarMapaSala: cargarMapaSalaA07 }));
+  ), tab === "auditoria" && /* @__PURE__ */ import_react4.default.createElement(Auditoria, { auditoria, cargarPaginaAuditoria, auditoriaDesdeServidor, auditoriaHayMas, auditoriaCargando, auditoriaError }), tab === "diagnostico" && /* @__PURE__ */ import_react4.default.createElement(DiagnosticoStock, { diagnostico: diagnosticoStockDelLocalActivo, corregirProducto, movimientosParaReconciliar }), tab === "notificaciones" && /* @__PURE__ */ import_react4.default.createElement(Notificaciones, { localActivoId }), tab === "errores_sistema" && /* @__PURE__ */ import_react4.default.createElement(ErroresSistema, { diagnosticoLegadosPM10 }), tab === "locales" && /* @__PURE__ */ import_react4.default.createElement(Locales, { locales, localActivoId, esPropietario: esPropietarioPM29, fallosGuardado, registrarAuditoria, crearLocal, actualizarLocal, desactivarLocal, cambiarLocalActivo: cambiarLocalActivoConVista, configEmpresa, empresas, setEmpresas, marcarFormularioAbiertoPM15 }), tab === "descuentos" && /* @__PURE__ */ import_react4.default.createElement(PoliticasDescuentos, { empresa: empresaDelLocalActivo, localId: localActivoId, localNombre: locales.find((l22) => l22.id === localActivoId)?.nombre || "", esPropietario: esPropietarioPM29 }), tab === "configuracion" && /* @__PURE__ */ import_react4.default.createElement(ConfiguracionLocal, { empresa: empresaDelLocalActivo, localId: localActivoId, localNombre: locales.find((l22) => l22.id === localActivoId)?.nombre || "", esPropietario: esPropietarioPM29, empleados, procesarColaFiscalQaC07D, cargarMapaConfiguracionSala: cargarMapaConfiguracionSalaA07 }));
   // PM13-P04.2: claves estables de capacidad de consulta, separadas del texto visible y de la navegacion.
   const CAPACIDADES_CONSULTA_PANTALLA = Object.freeze({
     dashboard: "ABC_PANTALLA_DASHBOARD_CONSULTAR",
@@ -6482,6 +6503,28 @@ function GestionAlmacen() {
             max-width: none !important;
             max-height: none !important;
      visibility: visible !important;
+            overflow: visible !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            background: #fff !important;
+          }
+          .modal-arqueo-impresion {
+            position: absolute !important;
+            inset: auto !important;
+            left: 0 !important;
+            top: 0 !important;
+            display: block !important;
+            visibility: visible !important;
+            overflow: visible !important;
+            padding: 0 !important;
+            background: transparent !important;
+          }
+          .modal-arqueo-impresion-dialog {
+            position: static !important;
+            width: 100% !important;
+            max-width: none !important;
+            max-height: none !important;
+            visibility: visible !important;
             overflow: visible !important;
             margin: 0 !important;
             padding: 0 !important;
@@ -8152,8 +8195,14 @@ function crearLogicaGastos({ setGastosGenerales, localActivoId, empresaId }) {
   return { addGasto, deleteGasto };
 }
 function crearLogicaCaja({ arqueos, setArqueos, movimientosCaja, setMovimientosCaja, localActivoId, empresaId }) {
-  function leerBorradorArqueo(fecha) {
-    return leerPendientePM08(clavePendientePM08("arqueo", empresaId, localActivoId, fecha))?.payload || null;
+  function claveArqueoPM08(fecha, sessionId = null) {
+    return clavePendientePM08("arqueo", empresaId, localActivoId, sessionId ? `${fecha}:${sessionId}` : fecha);
+  }
+  function leerBorradorArqueo(fecha, sessionId = null) {
+    const payload = leerPendientePM08(claveArqueoPM08(fecha, sessionId))?.payload || null;
+    if (!payload) return null;
+    if (sessionId && String(payload.contextoCaja?.sessionId || "") !== String(sessionId)) return null;
+    return payload;
   }
   async function contextoArqueoCajaC03(supabase) {
     const { data: authData, error: authError } = await supabase.auth.getSession();
@@ -8192,7 +8241,7 @@ function crearLogicaCaja({ arqueos, setArqueos, movimientosCaja, setMovimientosC
     if (diaError) throw diaError;
     const operatingDay = /^\d{4}-\d{2}-\d{2}$/.test(String(dia?.operating_day || "")) ? String(dia.operating_day) : null;
     if (!operatingDay) throw new Error("operating_day_servidor_ausente");
-    return { terminalId, sessionId, cajaId: sesion.caja_id, currencyCode: "EUR", operatingDay };
+    return { empresaId, localId: localActivoId, terminalId, sessionId, cajaId: sesion.caja_id, currencyCode: "EUR", operatingDay };
   }
   async function addArqueo(data) {
     if (!empresaId || !localActivoId) return { ok: false, error: "Selecciona un local concreto antes de guardar el arqueo." };
@@ -8214,11 +8263,13 @@ function crearLogicaCaja({ arqueos, setArqueos, movimientosCaja, setMovimientosC
       efectivoBase,
       ajustesVentaEfectivo,
       efectivoContado,
+      modoConteo: data?.modoConteo === "denominaciones" ? "denominaciones" : "manual",
       denominaciones,
       notas: String(data?.notas || "").trim(),
       snapshot: data?.snapshot || {}
     };
-    const clave = clavePendientePM08("arqueo", empresaId, localActivoId, fecha);
+    const contextoCaja = data?.contextoCaja && typeof data.contextoCaja === "object" ? data.contextoCaja : null;
+    const clave = claveArqueoPM08(fecha, contextoCaja?.sessionId || null);
     const preparado = prepararPendientePM08(clave, "pm08-arqueo", payload);
     if (!preparado.ok) return preparado;
     if (operacionesPM08EnCurso[clave]) return operacionesPM08EnCurso[clave];
@@ -12074,6 +12125,13 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
     if (modalidadNoHab) return "La modalidad «" + (MODALIDADES_ETIQUETA_A02[modalidadNoHab[1]] || modalidadNoHab[1]) + "» no está habilitada en este local. Elige otra o pide al Propietario que la habilite en Configuración.";
     if (msg.includes("modalidad_no_habilitada")) return "Esa modalidad no está habilitada en este local.";
     if (msg.includes("cierre_definitivo_diferencia_pendiente")) return "El cierre no se puede finalizar todavía: la diferencia de caja está sin tratar (falta el motivo o la aprobación del Propietario, o fue rechazada).";
+    if (msg.includes("abc_confirmar_cierre_provisional_v2") && (msg.includes("does not exist") || msg.includes("Could not find the function") || msg.includes("PGRST202"))) return "El servidor QA todavía no tiene desplegado el contrato de conteo por denominaciones. No se ha cerrado la caja ni se ha perdido el desglose.";
+    if (msg.includes("modo_conteo_invalido")) return "El modo de conteo no es válido.";
+    if (msg.includes("denominaciones_caja_invalidas")) return "Las denominaciones deben contener solo cantidades enteras no negativas de euros válidos.";
+    if (msg.includes("denominaciones_modo_incompatible")) return "El conteo manual no puede llevar denominaciones adjuntas.";
+    if (msg.includes("denominaciones_no_coinciden_contado")) return "El importe contado no coincide con la suma de las denominaciones.";
+    if (msg.includes("denominaciones_moneda_no_eur")) return "El conteo por denominaciones está disponible para euros (EUR).";
+    if (msg.includes("conteo_cierre_parametros_requeridos")) return "No se puede recuperar el conteo porque falta el cierre de caja.";
     if (msg.includes("diferencia_caja_motivo_requerido")) return "Escribe el motivo de la diferencia de caja.";
     if (msg.includes("diferencia_caja_motivo_invalido")) return "El motivo puede tener hasta 500 caracteres.";
     if (msg.includes("diferencia_caja_inexistente")) return "No hay ninguna diferencia de caja que registrar.";
@@ -13590,7 +13648,7 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
 
   // Cierre de caja (pieza 6d): el cierre localiza la sesión del terminal en cualquier estado del cierre y obtiene el día
   // operativo del servidor. No depende de la última cuenta abierta en este navegador ni de que la sesión esté ABIERTA.
-  async function contextoCierreA10({ conDia = true } = {}) {
+  async function contextoCierreA10({ conDia = true, permitirCerradaFinal = false } = {}) {
     if (!localActivoId) throw new Error("local_requerido");
     const empresaId = empresaDelLocalActivo?.id || null;
     if (!empresaId) throw new Error("empresa_requerida");
@@ -13598,15 +13656,30 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
     if (!hayConexion) throw new Error("a10_requiere_conexion");
     const supabase = await window.getSupabaseClient();
     const terminal = await contextoTerminalA02(supabase, empresaId, localActivoId, { permitirSinSesion: true });
-    const { data: vinculos, error: vinculosError } = await supabase
+    let consultaVinculos = supabase
       .from("caja_sesion_terminales")
-      .select("session_id,terminal_id,desde")
+      .select("session_id,terminal_id,desde,hasta")
       .eq("empresa_id", empresaId)
       .eq("local_id", localActivoId)
       .eq("terminal_id", terminal.terminalId)
       .is("hasta", null)
       .order("desde", { ascending: false })
       .limit(2);
+    let { data: vinculos, error: vinculosError } = await consultaVinculos;
+    let vinculoHistorico = false;
+    if (permitirCerradaFinal && !vinculosError && (!Array.isArray(vinculos) || vinculos.length === 0)) {
+      const historico = await supabase
+        .from("caja_sesion_terminales")
+        .select("session_id,terminal_id,desde,hasta")
+        .eq("empresa_id", empresaId)
+        .eq("local_id", localActivoId)
+        .eq("terminal_id", terminal.terminalId)
+        .order("desde", { ascending: false })
+        .limit(1);
+      vinculos = historico.data;
+      vinculosError = historico.error;
+      vinculoHistorico = true;
+    }
     if (vinculosError) throw vinculosError;
     if (!Array.isArray(vinculos) || vinculos.length !== 1) throw new Error(vinculos && vinculos.length > 1 ? "terminal_sesion_ambigua" : "terminal_sin_sesion_abierta");
     const sessionId = vinculos[0].session_id;
@@ -13618,7 +13691,9 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
       .eq("id", sessionId)
       .maybeSingle();
     if (sesionError) throw sesionError;
-    if (!sesion || !["ABIERTA", "EN_CIERRE", "CIERRE_PROVISIONAL"].includes(sesion.estado)) throw new Error("terminal_sin_sesion_abierta");
+    const estadosPermitidos = permitirCerradaFinal ? ["ABIERTA", "EN_CIERRE", "CIERRE_PROVISIONAL", "CERRADA_FINAL"] : ["ABIERTA", "EN_CIERRE", "CIERRE_PROVISIONAL"];
+    if (!sesion || !estadosPermitidos.includes(sesion.estado)) throw new Error("terminal_sin_sesion_abierta");
+    if (vinculoHistorico && sesion.estado !== "CERRADA_FINAL") throw new Error("terminal_sin_sesion_abierta");
     let operatingDay = null;
     if (conDia) {
       const { data: dia, error: diaError } = await supabase.rpc("abc_obtener_dia_operativo_local", { p_empresa_id: empresaId, p_local_id: localActivoId });
@@ -13631,8 +13706,19 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
 
   async function consultarCierreCajaA10({ soloEstado = false } = {}) {
     try {
-      const contexto = await contextoCierreA10({ conDia: false });
-      const base = { ok: true, sessionId: contexto.sessionId, sessionEstado: contexto.sessionEstado };
+      const contexto = await contextoCierreA10({ conDia: false, permitirCerradaFinal: true });
+      const base = {
+        ok: true,
+        localId: contexto.localId,
+        cajaId: contexto.cajaId,
+        // En un cierre histórico el terminal que consulta no demuestra ser el
+        // terminal que registró el conteo. Si el servidor no lo persiste en la
+        // respuesta histórica, la UI debe mostrar "No disponible" en vez de
+        // mezclar el terminal actual con el resguardo antiguo.
+        terminalId: ["ABIERTA", "EN_CIERRE"].includes(contexto.sessionEstado) ? contexto.terminalId : null,
+        sessionId: contexto.sessionId,
+        sessionEstado: contexto.sessionEstado
+      };
       if (soloEstado) return base;
       if (contexto.sessionEstado === "EN_CIERRE") {
         const { data, error } = await contexto.supabase.rpc("abc_previsualizar_arqueo_caja", {
@@ -13645,14 +13731,26 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
         if (error) return { ...base, arqueoError: errorRpcA02(error) };
         return { ...base, arqueoPrevio: data || null };
       }
-      if (contexto.sessionEstado !== "CIERRE_PROVISIONAL") return base;
+      if (!["CIERRE_PROVISIONAL", "CERRADA_FINAL"].includes(contexto.sessionEstado)) return base;
       const { data, error } = await contexto.supabase.rpc("abc_obtener_diferencia_caja", {
         p_empresa_id: contexto.empresaId,
         p_local_id: contexto.localId,
         p_session_id: contexto.sessionId
       });
       if (error) return { ...base, diferenciaError: errorRpcA02(error) };
-      return { ...base, ...(data || {}), ok: true, sessionEstado: contexto.sessionEstado };
+      const cierre = data || {};
+      let conteo = null;
+      let conteoError = "";
+      if (cierre.cierre_id) {
+        const recuperado = await contexto.supabase.rpc("abc_obtener_conteo_cierre", {
+          p_empresa_id: contexto.empresaId,
+          p_local_id: contexto.localId,
+          p_cierre_id: cierre.cierre_id
+        });
+        if (recuperado?.error) conteoError = errorRpcA02(recuperado.error);
+        else conteo = recuperado?.data?.conteo || null;
+      }
+      return { ...base, ...cierre, ok: true, sessionEstado: contexto.sessionEstado, conteo, conteoError };
     } catch (error) {
       return respuestaErrorA06(error);
     }
@@ -13662,7 +13760,7 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
   // de la sesión (el mismo cálculo que guarda abc_registrar_arqueo_caja). La pantalla no lo reconstruye con el historial local.
   async function consultarEsperadoCajaA24() {
     try {
-      const contexto = await contextoCierreA10({ conDia: false });
+      const contexto = await contextoCierreA10({ conDia: true });
       const { data, error } = await contexto.supabase.rpc("abc_previsualizar_arqueo_caja", {
         p_empresa_id: contexto.empresaId,
         p_local_id: contexto.localId,
@@ -13951,13 +14049,57 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
     }
   }
 
-  async function confirmarCierreProvisionalA10({ efectivoContado = 0 } = {}) {
+  async function confirmarCierreProvisionalA10({ efectivoContado = 0, denominaciones = {}, modoConteo = "manual" } = {}) {
+    let clavePendiente = null;
     try {
-      const contexto = await contextoCierreA10();
+      const empresaId = empresaDelLocalActivo?.id || null;
+      const localId = localActivoId || null;
+      if (!empresaId || !localId) throw new Error("contexto_local_requerido");
       const contado = Number(efectivoContado);
       if (!Number.isFinite(contado) || contado < 0) throw new Error("efectivo_contado_invalido");
-      const operationId = `f5.ui.cash.close.provisional.${uuidA02()}`;
-      const resultado = await rpcA02ConRecuperacion(contexto.supabase, "abc_confirmar_cierre_provisional", {
+      if (modoConteo !== "manual" && modoConteo !== "denominaciones") throw new Error("modo_conteo_invalido");
+      const modo = modoConteo;
+      const desglose = denominaciones && typeof denominaciones === "object" && !Array.isArray(denominaciones) ? Object.fromEntries(Object.entries(denominaciones).sort(([a], [b]) => a.localeCompare(b, "en"))) : {};
+      clavePendiente = clavePendientePM08("cierre-provisional", empresaId, localId);
+      const existente = leerPendientePM08(clavePendiente);
+      let contexto;
+      if (existente?.payload?.sessionId && existente.payload.empresaId === empresaId && existente.payload.localId === localId) {
+        const supabase = await window.getSupabaseClient();
+        contexto = { supabase, empresaId, localId, cajaId: existente.payload.cajaId || null, terminalId: existente.payload.terminalId, sessionId: existente.payload.sessionId, operatingDay: existente.payload.operatingDay };
+      } else {
+        contexto = await contextoCierreA10();
+      }
+      const payload = {
+        empresaId,
+        localId,
+        cajaId: contexto.cajaId || null,
+        terminalId: contexto.terminalId,
+        sessionId: contexto.sessionId,
+        currencyCode: "EUR",
+        efectivoContado: contado,
+        operatingDay: contexto.operatingDay,
+        modoConteo: modo,
+        denominaciones: desglose
+      };
+      if (existente && JSON.stringify(existente.payload) !== JSON.stringify(payload)) {
+        return { ok: false, pendiente: true, error: "Hay un cierre provisional anterior pendiente. Reinténtalo con el mismo conteo antes de iniciar otro." };
+      }
+      const preparado = prepararPendientePM08(clavePendiente, "f5.ui.cash.close.provisional", payload);
+      if (!preparado.ok) return preparado;
+      const operationId = preparado.pendiente.operationId;
+      const rpcNombre = modo === "denominaciones" ? "abc_confirmar_cierre_provisional_v2" : "abc_confirmar_cierre_provisional";
+      const parametros = modo === "denominaciones" ? {
+        p_operation_id: operationId,
+        p_empresa_id: contexto.empresaId,
+        p_local_id: contexto.localId,
+        p_session_id: contexto.sessionId,
+        p_terminal_id: contexto.terminalId,
+        p_currency_code: "EUR",
+        p_counted_amount: contado,
+        p_operating_day: contexto.operatingDay,
+        p_modo_conteo: modo,
+        p_denominaciones: desglose
+      } : {
         p_operation_id: operationId,
         p_empresa_id: contexto.empresaId,
         p_local_id: contexto.localId,
@@ -13966,10 +14108,16 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
         p_currency_code: "EUR",
         p_counted_amount: contado,
         p_operating_day: contexto.operatingDay
-      }, contexto.empresaId, contexto.localId, operationId);
+      };
+      const resultado = await rpcA02ConRecuperacion(contexto.supabase, rpcNombre, parametros, contexto.empresaId, contexto.localId, operationId);
+      limpiarPendientePM08(clavePendiente);
       return { ok: true, ...(resultado || {}) };
     } catch (error) {
-      return respuestaErrorA06(error);
+      const respuesta = respuestaErrorA06(error);
+      const mensaje = String(error?.message || error || "");
+      const rechazoDeterminista = /efectivo_contado_invalido|modo_conteo_invalido|denominaciones_caja_invalidas|denominaciones_modo_incompatible|denominaciones_no_coinciden_contado|denominaciones_moneda_no_eur|cierre_provisional_parametros_requeridos|contexto_arqueo_cambio|arqueo_caja_dia_no_operativo/i.test(mensaje);
+      if (rechazoDeterminista) limpiarPendientePM08(clavePendiente);
+      return /timeout|operacion_a02_|abc_confirmar_cierre_provisional_v2|network|fetch failed/i.test(mensaje) && !rechazoDeterminista ? { ...respuesta, pendiente: true } : respuesta;
     }
   }
 
@@ -14032,10 +14180,10 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
     }
   }
 
-  async function cerrarSesionCajaA10({ efectivoContado = 0 } = {}) {
+  async function cerrarSesionCajaA10({ efectivoContado = 0, denominaciones = {}, modoConteo = "manual" } = {}) {
     const iniciado = await iniciarCierreSesionCajaA10();
     if (!iniciado?.ok) return iniciado;
-    const provisional = await confirmarCierreProvisionalA10({ efectivoContado });
+    const provisional = await confirmarCierreProvisionalA10({ efectivoContado, denominaciones, modoConteo });
     if (!provisional?.ok) return provisional;
     return finalizarCierreSesionCajaA10();
   }
@@ -14186,6 +14334,23 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
       p_comanda_linea_id: id,
       p_decision: decisionLimpia
     });
+  }
+
+  async function cargarMapaConfiguracionSalaA07() {
+    if (!localActivoId) return { ok: false, error: "Selecciona un local para configurar la sala." };
+    const empresaId = empresaDelLocalActivo?.id || null;
+    if (!empresaId) return { ok: false, error: "No se pudo determinar la empresa activa." };
+    const hayConexion = typeof window !== "undefined" && window.__nubeActiva && typeof window.getSupabaseClient === "function";
+    if (!hayConexion) return { ok: false, error: "La configuración de sala necesita conexión con el servidor." };
+    try {
+      const supabase = await window.getSupabaseClient();
+      const { data, error } = await supabase.rpc("abc_config_listar_plano_sala", { p_empresa_id: empresaId, p_local_id: localActivoId });
+      if (error) throw error;
+      if (!data?.ok || !Array.isArray(data.zonas)) throw new Error("mapa_configuracion_sala_respuesta_invalida");
+      return { ok: true, configuracion: true, zonas: data.zonas, operatingDay: data.operating_day || null };
+    } catch (error) {
+      return respuestaErrorA06(error);
+    }
   }
 
   async function cargarMapaSalaA07({ paraPanel = false } = {}) {
@@ -15124,7 +15289,7 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
   listarEstacionesA10.listarPedidosTurno = listarPedidosTurnoRediseno;
   listarEstacionesA10.registrarDiferenciaCajaA10 = registrarDiferenciaCajaA10;
   listarEstacionesA10.decidirDiferenciaCajaA10 = decidirDiferenciaCajaA10;
-  return { venderCarrito, venderLocal, anularVenta, venderLineas, venderLote, devolverLote, venderCarritoA02, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, listarResponsablesCuentaA07, asignarMesaCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, listarEstacionesA10, abrirSesionCajaA10, consultarEsperadoCajaA24, consultarSesionCajaC01, vincularTerminalCajaC01, desvincularTerminalCajaC01, listarComandasA10, crearEstacionA10, actualizarEstacionA10, asignarProductoEstacionA10, enviarCambioComandaA10, reimprimirComandaA10, resolverMermaComandaA10, iniciarCobroCuentaF4, reintentarCobroF4, leerEstadoCobroF4, emitirCheckoutFiscalC07D, cerrarCuentaPagadaF4, resolverTarjetaSimuladaQa, cerrarCuentasSinActividadA06, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, procesarColaFiscalQaC07D, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCategoriasTpv, configurarCategoriasTpv, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, listarCuentasAparcadasA06, unirCuentasA08, ensayarCierreSesionCajaC12 };
+  return { venderCarrito, venderLocal, anularVenta, venderLineas, venderLote, devolverLote, venderCarritoA02, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, cargarMapaConfiguracionSalaA07, listarResponsablesCuentaA07, asignarMesaCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, listarEstacionesA10, abrirSesionCajaA10, consultarEsperadoCajaA24, consultarSesionCajaC01, vincularTerminalCajaC01, desvincularTerminalCajaC01, listarComandasA10, crearEstacionA10, actualizarEstacionA10, asignarProductoEstacionA10, enviarCambioComandaA10, reimprimirComandaA10, resolverMermaComandaA10, iniciarCobroCuentaF4, reintentarCobroF4, leerEstadoCobroF4, emitirCheckoutFiscalC07D, cerrarCuentaPagadaF4, resolverTarjetaSimuladaQa, cerrarCuentasSinActividadA06, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, procesarColaFiscalQaC07D, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCategoriasTpv, configurarCategoriasTpv, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, listarCuentasAparcadasA06, unirCuentasA08, ensayarCierreSesionCajaC12 };
 }
 function crearLogicaTraspasos({ productos, setProductos, movimientos, setMovimientos, setTraspasos, registrarAuditoria, localActivoId, locales = [] }) {
   function productoEsDelLocalActivoTraspaso(prod) {
@@ -17436,13 +17601,13 @@ function NavInferior({ tab, setTab, grupos, pestanasFijas, mostrarEnlaceDevoluci
     hayBadgeEnOtros && /* @__PURE__ */ import_react4.default.createElement("span", { className: "absolute top-1.5 right-[28%] w-2 h-2 rounded-full", style: { background: C2.red } })
   )), abierto && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => setAbierto(false), title: "M\xE1s" }, orbitaMenu.map(renderOrbitaGrupo), accionesHerramientas.length > 0 && renderHerramientas()));
 }
-function Card({ children, className = "", style = {} }) {
-  return /* @__PURE__ */ import_react4.default.createElement("div", { className: `la-ui-card rounded-xl p-4 ${className}`, style: { background: C2.surface, border: `1px solid ${C2.line}`, ...style } }, children);
+function Card({ children, className = "", style = {}, ...props }) {
+  return /* @__PURE__ */ import_react4.default.createElement("div", { className: `la-ui-card rounded-xl p-4 ${className}`, style: { background: C2.surface, border: `1px solid ${C2.line}`, ...style }, ...props }, children);
 }
 function SectionTitle({ children, action }) {
   return /* @__PURE__ */ import_react4.default.createElement("div", { className: "la-ui-section-title flex items-center justify-between mb-4" }, /* @__PURE__ */ import_react4.default.createElement("h2", { className: "la-ui-section-title-heading text-[18px] font-semibold" }, children), action);
 }
-function Btn({ children, onClick, variant = "primary", type = "button", small, disabled = false, ariaLabel, claseExtra }) {
+function Btn({ children, onClick, variant = "primary", type = "button", small, disabled = false, ariaLabel, ariaPressed, ariaExpanded, ariaControls, claseExtra }) {
   const styles = {
     primary: { background: C2.accentFill, color: C2.onAccent },
     ghost: { background: "transparent", color: C2.ink, border: `1px solid ${C2.line}` },
@@ -17455,6 +17620,9 @@ function Btn({ children, onClick, variant = "primary", type = "button", small, d
       onClick,
       disabled,
       "aria-label": ariaLabel,
+      "aria-pressed": ariaPressed,
+      "aria-expanded": ariaExpanded,
+      "aria-controls": ariaControls,
       className: `la-ui-button la-ui-button-${variant} inline-flex items-center gap-1.5 rounded-lg font-medium ${small ? "la-ui-button-small px-2.5 py-1.5 text-[12px]" : "px-3.5 py-2 text-[13px]"}${claseExtra ? " " + claseExtra : ""}`,
       "data-ui-variant": variant,
       style: { ...styles[variant], minHeight: small ? void 0 : 44, opacity: disabled ? 0.45 : 1, cursor: disabled ? "not-allowed" : "pointer" }
@@ -25556,33 +25724,66 @@ function esReversoVentaCajaPM09(m22) {
   if (esMovimientoNuevo(m22)) return m22.tipo === "REVERSO" && !!(m22.anulaVentaId || m22.ventaId || m22.documentoOrigenId || m22.movimientoOriginalId);
   return m22.tipo === "entrada" && Number(m22.ingresoUnitario) < 0 && !!m22.anulaVentaId;
 }
-function resumenMediosVentaCajaPM09(movs = [], fecha = "") {
-  const cero = () => ({ Efectivo: 0, Tarjeta: 0, Transferencia: 0, Otro: 0 });
+function clasificarMedioPagoPM09(medio) {
+  const valor = String(medio || "").trim().toUpperCase().replace(/\s+/g, "_");
+  if (valor === "EFECTIVO") return "Efectivo";
+  if (valor === "TARJETA") return "Tarjeta";
+  if (valor === "TRANSFERENCIA") return "Transferencia";
+  if (["ONLINE", "PAGO_ONLINE", "ONLINE_PAYMENT"].includes(valor)) return "Online";
+  if (["OTRO", "VALE", "VALES", "VALE_REGALO", "VALES_REGALO", "OTROS"].includes(valor)) return "Otro";
+  return null;
+}
+function resumenMediosVentaCajaPM09(movs = [], fecha = "", sessionId = null) {
+  const cero = () => ({ Efectivo: 0, Tarjeta: 0, Transferencia: 0, Online: 0, Otro: 0 });
   const ventas = cero();
   const reversos = cero();
   let ventasIncluidas = 0;
   let reversosIncluidos = 0;
-  const sumar = (destino, m22, signo) => {
-    const medio = String(m22.medioPago || "Efectivo").trim().toUpperCase();
+  let ventasSinMedio = 0;
+  let ventasConSesion = 0;
+  let ventasFueraSesion = 0;
+  let ventasSinSesion = 0;
+  const detallesMixtosAplicados = new Set();
+  const sumar = (destino, m22, signo, identidadVenta) => {
+    const medio = clasificarMedioPagoPM09(m22.medioPago);
     const bruto = Math.abs(Number(m22.cantidad) || 0) * Math.abs(Number(m22.ingresoUnitario) || 0) * (1 + (Number(m22.ivaVentaAplicado) || 0) / 100);
-    if (medio === "MIXTO" && m22.detallePago) {
+    if (String(m22.medioPago || "").trim().toUpperCase() === "MIXTO" && m22.detallePago) {
+      const claveDetalle = `${signo}:${identidadVenta}`;
+      if (detallesMixtosAplicados.has(claveDetalle)) return;
+      detallesMixtosAplicados.add(claveDetalle);
       destino.Efectivo += signo * (Number(m22.detallePago.efectivo) || 0);
       destino.Tarjeta += signo * (Number(m22.detallePago.tarjeta) || 0);
+      destino.Transferencia += signo * (Number(m22.detallePago.transferencia) || 0);
+      destino.Online += signo * (Number(m22.detallePago.online) || 0);
+      destino.Otro += signo * (Number(m22.detallePago.otro) || 0);
       return;
     }
-    if (medio === "EFECTIVO") destino.Efectivo += signo * bruto;
-    else if (medio === "TARJETA") destino.Tarjeta += signo * bruto;
-    else if (medio === "TRANSFERENCIA") destino.Transferencia += signo * bruto;
-    else destino.Otro += signo * bruto;
+    if (!medio) {
+      ventasSinMedio++;
+      return;
+    }
+    destino[medio] += signo * bruto;
   };
   (movs || []).forEach((m22) => {
     if (!m22 || m22.fecha !== fecha || m22.encargoId) return;
+    if (sessionId && m22.sessionId && String(m22.sessionId) !== String(sessionId)) {
+      ventasFueraSesion++;
+      return;
+    }
+    if (sessionId && !m22.sessionId) {
+      ventasSinSesion++;
+      return;
+    }
+    if (sessionId) {
+      if (m22.sessionId) ventasConSesion++;
+    }
+    const identidadVenta = String(m22.ventaFiscalId || m22.ventaId || m22.checkoutId || m22.cuentaId || m22.operationId || m22.id || `${m22.fecha}:${m22.productoId || "linea"}`);
     if (esVenta(m22)) {
-      sumar(ventas, m22, 1);
+      sumar(ventas, m22, 1, identidadVenta);
       ventasIncluidas++;
     } else if (esReversoVentaCajaPM09(m22)) {
       // Se guarda ya con signo negativo para que el consumidor solo tenga que sumar.
-      sumar(reversos, m22, -1);
+      sumar(reversos, m22, -1, identidadVenta);
       reversosIncluidos++;
     }
   });
@@ -25590,16 +25791,107 @@ function resumenMediosVentaCajaPM09(movs = [], fecha = "") {
   Object.keys(neto).forEach((k) => neto[k] = redondearDineroPM08((ventas[k] || 0) + (reversos[k] || 0)));
   Object.keys(ventas).forEach((k) => ventas[k] = redondearDineroPM08(ventas[k] || 0));
   Object.keys(reversos).forEach((k) => reversos[k] = redondearDineroPM08(reversos[k] || 0));
-  return { ventas, reversos, neto, ventasIncluidas, reversosIncluidos };
+  return { ventas, reversos, neto, ventasIncluidas, reversosIncluidos, ventasConSesion, ventasSinSesion, ventasFueraSesion, ventasSinMedio };
 }
-function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, encargos = [], movimientosCaja = [], registrarMovimientoCaja, eliminarMovimientoCaja, leerBorradorArqueo, leerBorradorMovimientoCaja, abrirSesionCajaA10, consultarEsperadoServidor, irACierreCaja = null }) {
+function escaparHtmlResguardoPM08(valor) {
+  return String(valor ?? "").replace(/[&<>"']/g, (caracter) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[caracter]);
+}
+function abrirResguardoArqueoPM08({ arqueo, contexto = {}, localNombre = "", denominaciones = {}, medios = {}, cierre = null } = {}) {
+  if (typeof window === "undefined" || !arqueo) return { ok: false, error: "El resguardo todavía no está disponible." };
+  const importe = (valor) => valor === null || valor === void 0 || valor === "" || !Number.isFinite(Number(valor)) ? null : redondearDineroPM08(Number(valor));
+  const filasDenominaciones = Object.entries(denominaciones || {}).filter(([, cantidad]) => Number(cantidad) > 0).map(([valor, cantidad]) => ({
+    valor: Number(valor),
+    cantidad: Number(cantidad),
+    subtotal: redondearDineroPM08(Number(valor) * Number(cantidad))
+  }));
+  const filasMedios = Object.entries(medios || {}).filter(([, importeMedio]) => Number(importeMedio) !== 0).map(([medio, importeMedio]) => ({ medio, importe: importe(importeMedio) }));
+  return {
+    ok: true,
+    data: {
+      generadoEn: new Date().toLocaleString("es-ES"),
+      fecha: arqueo.fecha || null,
+      contexto: {
+        local: localNombre || contexto.localId || null,
+        caja: contexto.cajaId || null,
+        terminal: contexto.terminalId || null,
+        session: contexto.sessionId || null,
+        operatingDay: contexto.operatingDay || arqueo.fecha || null
+      },
+      estado: arqueo.estado || "ACTIVO",
+      esperado: importe(arqueo.efectivoEsperado),
+      contado: importe(arqueo.efectivoContado),
+      diferencia: importe(arqueo.diferencia),
+      notas: arqueo.notas || "",
+      denominaciones: filasDenominaciones,
+      medios: filasMedios,
+      cierre: cierre ? cierre.sessionEstado || cierre.estado || "Registrado" : null
+    }
+  };
+}
+function ResguardoArqueoPM08({ resguardo, onClose }) {
   const h3 = import_react4.default.createElement;
-  const valoresDenominacion = [500, 200, 100, 50, 20, 10, 5, 2, 1, 0.5, 0.2, 0.1, 0.05, 0.02, 0.01];
+  const importe = (valor) => valor === null || valor === void 0 ? "No disponible" : `€${fmt(valor)}`;
+  const contexto = resguardo.contexto || {};
+  const estiloCelda = { borderBottom: "1px solid #e1e5ea" };
+  const filasDenominaciones = (resguardo.denominaciones || []).map((fila) => h3("tr", { key: String(fila.valor), style: { breakInside: "avoid" } },
+    h3("td", { className: "py-1.5 px-1", style: estiloCelda }, fila.valor >= 5 ? `Billete de ${fila.valor} €` : `Moneda de ${fila.valor.toFixed(2)} €`),
+    h3("td", { className: "py-1.5 px-1 mono", style: estiloCelda }, fila.cantidad),
+    h3("td", { className: "py-1.5 px-1 mono text-right", style: estiloCelda }, importe(fila.subtotal))
+  ));
+  const tablaDenominaciones = filasDenominaciones.length ? h3("div", null,
+    h3("h3", { className: "text-[14px] font-semibold mt-5 mb-2" }, "Desglose de efectivo"),
+    h3("table", { className: "w-full text-[12px]", style: { borderCollapse: "collapse" } },
+      h3("thead", null, h3("tr", null, ["Denominación", "Unidades", "Subtotal"].map((titulo) => h3("th", { key: titulo, className: "py-2 px-1 text-left", style: { borderBottom: "1px solid #ccd1d8" } }, titulo)))),
+      h3("tbody", null, filasDenominaciones)
+    )
+  ) : null;
+  const filasMedios = (resguardo.medios || []).map((fila) => h3("tr", { key: fila.medio },
+    h3("td", { className: "py-1.5 px-1", style: estiloCelda }, fila.medio),
+    h3("td", { className: "py-1.5 px-1 mono text-right", style: estiloCelda }, importe(fila.importe))
+  ));
+  const tablaMedios = filasMedios.length ? h3("div", null,
+    h3("h3", { className: "text-[14px] font-semibold mt-5 mb-2" }, "Medios de pago del contexto cargado"),
+    h3("table", { className: "w-full text-[12px]", style: { borderCollapse: "collapse" } },
+      h3("thead", null, h3("tr", null, ["Medio", "Importe"].map((titulo) => h3("th", { key: titulo, className: "py-2 px-1 text-left", style: { borderBottom: "1px solid #ccd1d8" } }, titulo)))),
+      h3("tbody", null, filasMedios)
+    )
+  ) : null;
+  return h3(
+    Modal,
+    { onClose, title: "Resguardo de arqueo", ancho: "max-w-4xl", claseImpresion: "modal-arqueo-impresion" },
+    h3("div", { className: "flex flex-wrap gap-2 mb-3 no-imprimir" }, h3(Btn, { small: true, onClick: () => window.print() }, "Imprimir / Guardar PDF"), h3(Btn, { small: true, variant: "ghost", onClick: onClose }, "Cerrar")),
+    h3("div", { className: "zona-impresion", style: { background: "#fff", color: "#20232a", padding: 4, maxWidth: 820, margin: "0 auto" } },
+      h3("div", { className: "flex items-start justify-between gap-3 mb-3 pb-3", style: { borderBottom: "2px solid #9C7A34" } }, h3("div", null, h3("div", { className: "text-[18px] font-semibold" }, "Resguardo de arqueo de caja"), h3("div", { className: "text-[11px]", style: { color: "#66717e" } }, "Generado desde L&A Suite · ", resguardo.generadoEn)), h3("div", { className: "text-[11px] text-right", style: { color: "#66717e" } }, resguardo.fecha || "Fecha no disponible")),
+      h3("h3", { className: "text-[14px] font-semibold mt-4 mb-2" }, "Contexto operativo"),
+      h3("div", { className: "grid grid-cols-2 sm:grid-cols-3 gap-2 p-3 rounded-lg", style: { background: "#f2f4f7" } }, [["Local", contexto.local], ["Caja", contexto.caja], ["Terminal", contexto.terminal], ["Sesión", contexto.session], ["Día operativo", contexto.operatingDay]].map(([etiqueta, valor]) => h3("div", { key: etiqueta }, h3("div", { className: "text-[10px]", style: { color: "#66717e" } }, etiqueta), h3("div", { className: "text-[12px] font-semibold break-all" }, valor || "No disponible")))),
+      h3("h3", { className: "text-[14px] font-semibold mt-5 mb-2" }, "Resultado"),
+      h3("div", { className: "space-y-1 text-[12.5px]" }, h3("div", null, "Estado: ", h3("strong", null, resguardo.estado || "No disponible")), h3("div", null, "Esperado: ", h3("strong", null, importe(resguardo.esperado)), " · Contado: ", h3("strong", null, importe(resguardo.contado)), " · Diferencia: ", h3("strong", null, importe(resguardo.diferencia)))),
+      resguardo.notas ? h3("div", { className: "mt-3 p-3 rounded-lg whitespace-pre-wrap", style: { background: "#fff7df" } }, h3("strong", null, "Notas / motivo:"), h3("br"), resguardo.notas) : null,
+      tablaDenominaciones,
+      tablaMedios,
+      resguardo.cierre ? h3("div", { className: "mt-5 text-[12.5px]" }, h3("strong", null, "Estado del cierre de sesión: "), resguardo.cierre) : null
+    )
+  );
+}
+function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, encargos = [], movimientosCaja = [], registrarMovimientoCaja, eliminarMovimientoCaja, leerBorradorArqueo, leerBorradorMovimientoCaja, abrirSesionCajaA10, consultarEsperadoServidor, iniciarCierreSesionCajaA10, confirmarCierreProvisionalA10, finalizarCierreSesionCajaA10, reabrirCierreProvisionalA10, consultarCierreCajaA10, registrarDiferenciaCajaA10, decidirDiferenciaCajaA10, irACierreCaja = null, localId = "", localNombre = "" }) {
+  const h3 = import_react4.default.createElement;
+  const valoresDenominacionCompleta = [500, 200, 100, 50, 20, 10, 5, 2, 1, 0.5, 0.2, 0.1, 0.05, 0.02, 0.01];
+  const imagenDenominacion = (valor) => valor >= 5 ? `./assets/euro/banknotes/banknote-${valor}.jpg` : `./assets/euro/coins/coin-${valor < 1 ? valor.toFixed(2) : valor}.png`;
   const [fecha, setFecha] = (0, import_react4.useState)(todayISO());
   const [contado, setContado] = (0, import_react4.useState)("");
   const [notas, setNotas] = (0, import_react4.useState)("");
   const [denominaciones, setDenominaciones] = (0, import_react4.useState)({});
-  const [mostrarDenominaciones, setMostrarDenominaciones] = (0, import_react4.useState)(false);
+  const denominacionesActualesRef = (0, import_react4.useRef)({});
+  const historialDenominacionesRef = (0, import_react4.useRef)([]);
+  const [, setVersionHistorialDenominaciones] = (0, import_react4.useState)(0);
+  const [modoConteo, setModoConteo] = (0, import_react4.useState)("manual");
+  const [familiaDenominacion, setFamiliaDenominacion] = (0, import_react4.useState)("billetes");
+  const valoresDenominacion = valoresDenominacionCompleta.filter((valor) => familiaDenominacion === "billetes" ? valor >= 5 : valor < 5);
+  const cambiarFamiliaConTeclado = (evento) => {
+    if (evento.key !== "ArrowLeft" && evento.key !== "ArrowRight") return;
+    evento.preventDefault();
+    setFamiliaDenominacion((actual) => actual === "billetes" ? "monedas" : "billetes");
+  };
   const [error, setError] = (0, import_react4.useState)("");
   const [exito, setExito] = (0, import_react4.useState)("");
   const [enviando, setEnviando] = (0, import_react4.useState)(false);
@@ -25613,10 +25905,32 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
   const [exitoSesion, setExitoSesion] = (0, import_react4.useState)("");
   const [mostrarMovimientosCaja, setMostrarMovimientosCaja] = (0, import_react4.useState)(false);
   const [mostrarHistorialCaja, setMostrarHistorialCaja] = (0, import_react4.useState)(false);
+  const [estadoCierre, setEstadoCierre] = (0, import_react4.useState)(null);
+  const [accionCierre, setAccionCierre] = (0, import_react4.useState)(false);
+  const [motivoDiferenciaCierre, setMotivoDiferenciaCierre] = (0, import_react4.useState)("");
+  const [motivoDecisionDiferenciaCierre, setMotivoDecisionDiferenciaCierre] = (0, import_react4.useState)("");
+  const [motivoReaperturaCierre, setMotivoReaperturaCierre] = (0, import_react4.useState)("");
+  const [ultimoResguardo, setUltimoResguardo] = (0, import_react4.useState)(null);
+  const [resguardoEnVista, setResguardoEnVista] = (0, import_react4.useState)(null);
+  const [conteoConfirmado, setConteoConfirmado] = (0, import_react4.useState)(null);
   // H-24: con la cuenta sincronizada el esperado es el del servidor; sin él no se enseña ninguna cifra estimada.
   const esperadoDelServidor = typeof consultarEsperadoServidor === "function";
   const [esperadoServidor, setEsperadoServidor] = (0, import_react4.useState)({ estado: esperadoDelServidor ? "cargando" : "local" });
   const [refrescoEsperado, setRefrescoEsperado] = (0, import_react4.useState)(0);
+  const claveContextoArqueo = [localId || "", fecha || "", estadoCierre?.sessionId || estadoCierre?.session_id || esperadoServidor.sessionId || ""].join("|");
+  (0, import_react4.useEffect)(() => {
+    setUltimoResguardo(null);
+    setResguardoEnVista(null);
+  }, [claveContextoArqueo]);
+  const abrirResguardoEnVista = (datos) => {
+    const resultado = abrirResguardoArqueoPM08(datos);
+    if (!resultado.ok) {
+      setError(resultado.error);
+      return;
+    }
+    setError("");
+    setResguardoEnVista(resultado.data);
+  };
   (0, import_react4.useEffect)(() => {
     if (!esperadoDelServidor) return void 0;
     let vigente = true;
@@ -25631,19 +25945,58 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
       vigente = false;
     };
   }, [esperadoDelServidor, fecha, refrescoEsperado, movimientos.length, movimientosCaja.length, arqueos.length]);
-  const resumenVentasCaja = resumenMediosVentaCajaPM09(movimientos, fecha);
-  const porMedioOtros = { Efectivo: 0, Tarjeta: 0, Transferencia: 0, Otro: 0 };
+  (0, import_react4.useEffect)(() => {
+    if (typeof consultarCierreCajaA10 !== "function") return void 0;
+    let vigente = true;
+    Promise.resolve().then(() => consultarCierreCajaA10()).then((r2) => {
+      if (!vigente) return;
+      setEstadoCierre(r2?.ok ? r2 : { estado: "ERROR", error: r2?.error || "No se ha podido consultar el estado del cierre." });
+    }).catch((e2) => {
+      if (vigente) setEstadoCierre({ estado: "ERROR", error: String(e2?.message || "No se ha podido consultar el estado del cierre.") });
+    });
+    return () => {
+      vigente = false;
+    };
+  }, [fecha, refrescoEsperado, movimientos.length, movimientosCaja.length, arqueos.length]);
+  const sessionIdServidor = esperadoServidor.estado === "ok" ? esperadoServidor.sessionId || null : null;
+  const resumenVentasCaja = resumenMediosVentaCajaPM09(movimientos, fecha, sessionIdServidor);
+  const porMedioOtros = { Efectivo: 0, Tarjeta: 0, Transferencia: 0, Online: 0, Otro: 0 };
+  const cobrosEncargoAplicados = new Set();
+  let cobrosEncargoSinSesion = 0;
+  let cobrosEncargoFueraSesion = 0;
   encargos.forEach((e2) => {
     (e2.cobros || []).forEach((c22) => {
       if (c22.fecha !== fecha) return;
+      if (sessionIdServidor && c22.sessionId && String(c22.sessionId) !== String(sessionIdServidor)) {
+        cobrosEncargoFueraSesion++;
+        return;
+      }
+      if (sessionIdServidor && !c22.sessionId) {
+        cobrosEncargoSinSesion++;
+        return;
+      }
+      const claveCobro = String(c22.id || `${e2.id || "encargo"}:${c22.concepto || "cobro"}:${c22.fecha}:${c22.importe}:${c22.medioPago || "Efectivo"}`);
+      if (cobrosEncargoAplicados.has(claveCobro)) return;
+      cobrosEncargoAplicados.add(claveCobro);
       const medioRaw = String(c22.medioPago || "Efectivo").trim().toUpperCase();
-      const claveMedio = medioRaw === "EFECTIVO" ? "Efectivo" : medioRaw === "TARJETA" ? "Tarjeta" : medioRaw === "TRANSFERENCIA" ? "Transferencia" : "Otro";
-      porMedioOtros[claveMedio] = (porMedioOtros[claveMedio] || 0) + (Number(c22.importe) || 0);
+      const signoCobro = String(c22.estado || "CONFIRMADO").toUpperCase() === "REVERSO" ? -1 : 1;
+      if (medioRaw === "MIXTO" && c22.detallePago) {
+        porMedioOtros.Efectivo += signoCobro * (Number(c22.detallePago.efectivo) || 0);
+        porMedioOtros.Tarjeta += signoCobro * (Number(c22.detallePago.tarjeta) || 0);
+        porMedioOtros.Transferencia += signoCobro * (Number(c22.detallePago.transferencia) || 0);
+        porMedioOtros.Online += signoCobro * (Number(c22.detallePago.online) || 0);
+        porMedioOtros.Otro += signoCobro * (Number(c22.detallePago.otro) || 0);
+        return;
+      }
+      const claveMedio = clasificarMedioPagoPM09(medioRaw) || "Otro";
+      porMedioOtros[claveMedio] = (porMedioOtros[claveMedio] || 0) + signoCobro * (Number(c22.importe) || 0);
     });
   });
-  const porMedio = { Efectivo: 0, Tarjeta: 0, Transferencia: 0, Otro: 0 };
+  const porMedio = { Efectivo: 0, Tarjeta: 0, Transferencia: 0, Online: 0, Otro: 0 };
   Object.keys(porMedio).forEach((k) => porMedio[k] = redondearDineroPM08((resumenVentasCaja.neto[k] || 0) + (porMedioOtros[k] || 0)));
-  const movimientosCajaDelDia = movimientosCaja.filter((m22) => m22.fecha === fecha);
+  const movimientosCajaDelDia = movimientosCaja.filter((m22) => m22.fecha === fecha && (!sessionIdServidor || String(m22.sessionId || "") === String(sessionIdServidor)));
+  const mediosVentaReconciliables = !!sessionIdServidor && resumenVentasCaja.ventasSinSesion === 0 && resumenVentasCaja.ventasFueraSesion === 0 && cobrosEncargoSinSesion === 0 && cobrosEncargoFueraSesion === 0;
+  const alcanceMedios = mediosVentaReconciliables ? "sesion" : "informativo";
   const netoCaja = movimientosCajaDelDia.reduce((acc, m22) => {
     const efecto = Number(m22.efectoEfectivo);
     if (Number.isFinite(efecto)) return acc + efecto;
@@ -25656,13 +26009,127 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
   const ajustesVentaEfectivo = redondearDineroPM08(resumenVentasCaja.reversos.Efectivo || 0);
   const efectivoEsperadoLocal = redondearDineroPM08(efectivoBase + ajustesVentaEfectivo + netoCaja);
   const efectivoEsperado = esperadoDelServidor ? esperadoServidor.estado === "ok" ? redondearDineroPM08(esperadoServidor.esperado) : null : efectivoEsperadoLocal;
-  const denominacionesInvalidas = Object.values(denominaciones).some((cantidad) => cantidad !== "" && (!Number.isInteger(Number(cantidad)) || Number(cantidad) < 0));
+  const MAX_UNIDADES_DENOMINACION = 100000;
+  const clavesDenominacionValidas = new Set(valoresDenominacionCompleta.map((valor) => String(valor)));
+  const denominacionesInvalidas = Object.entries(denominaciones).some(([valor, cantidad]) => !clavesDenominacionValidas.has(valor) || cantidad !== "" && (!Number.isInteger(Number(cantidad)) || Number(cantidad) < 0 || Number(cantidad) > MAX_UNIDADES_DENOMINACION));
   const denominacionesLimpias = Object.fromEntries(Object.entries(denominaciones).filter(([_22, cantidad]) => Number(cantidad) > 0).map(([valor, cantidad]) => [valor, Number(cantidad)]));
-  const hayDesglose = Object.keys(denominacionesLimpias).length > 0;
-  const totalDenominaciones = redondearDineroPM08(Object.entries(denominacionesLimpias).reduce((total, [valor, cantidad]) => total + Number(valor) * Number(cantidad), 0));
-  const contadoNumero = hayDesglose ? totalDenominaciones : contado === "" ? NaN : redondearDineroPM08(contado);
+  const estaEnModoDenominaciones = modoConteo === "denominaciones";
+  const totalDenominacionesCentimos = Object.entries(denominacionesLimpias).reduce((total, [valor, cantidad]) => total + Math.round(Number(valor) * 100) * cantidad, 0);
+  const totalDenominaciones = totalDenominacionesCentimos / 100;
+  const totalBilletesCentimos = valoresDenominacionCompleta.filter((valor) => valor >= 5).reduce((total, valor) => total + Math.round(valor * 100) * (Number(denominacionesLimpias[String(valor)]) || 0), 0);
+  const totalMonedasCentimos = valoresDenominacionCompleta.filter((valor) => valor < 5).reduce((total, valor) => total + Math.round(valor * 100) * (Number(denominacionesLimpias[String(valor)]) || 0), 0);
+  const reemplazarDenominaciones = (siguiente, guardarDeshacer = true) => {
+    const actual = denominacionesActualesRef.current || {};
+    const normalizado = siguiente && typeof siguiente === "object" && !Array.isArray(siguiente) ? { ...siguiente } : {};
+    if (guardarDeshacer && JSON.stringify(actual) !== JSON.stringify(normalizado)) historialDenominacionesRef.current = [...historialDenominacionesRef.current, { ...actual }].slice(-50);
+    denominacionesActualesRef.current = normalizado;
+    setDenominaciones(normalizado);
+    setVersionHistorialDenominaciones((version) => version + 1);
+  };
+  const deshacerDenominacion = () => {
+    const historial = historialDenominacionesRef.current;
+    if (!historial.length) return;
+    const anterior = historial[historial.length - 1];
+    historialDenominacionesRef.current = historial.slice(0, -1);
+    denominacionesActualesRef.current = { ...anterior };
+    setDenominaciones({ ...anterior });
+    setVersionHistorialDenominaciones((version) => version + 1);
+  };
+  const vaciarDenominaciones = () => {
+    if (!Object.values(denominacionesActualesRef.current || {}).some((cantidad) => Number(cantidad) > 0)) return;
+    if (typeof window !== "undefined" && !window.confirm("¿Vaciar todas las cantidades de billetes y monedas? Podrás deshacerlo.")) return;
+    reemplazarDenominaciones({}, true);
+  };
+  const ajustarDenominacion = (valor, delta) => {
+    const clave = String(valor);
+    const actual = denominacionesActualesRef.current || {};
+    const siguiente = Math.min(MAX_UNIDADES_DENOMINACION, Math.max(0, (Number(actual[clave]) || 0) + delta));
+    reemplazarDenominaciones({ ...actual, [clave]: siguiente ? String(siguiente) : "" }, true);
+  };
+  const cambiarModoConteo = (siguiente) => {
+    if (siguiente === modoConteo) return;
+    setModoConteo(siguiente);
+  };
+  const contadoManualNumero = contado === "" ? NaN : Number(contado);
+  const contadoNumero = estaEnModoDenominaciones ? totalDenominaciones : Number.isFinite(contadoManualNumero) ? redondearDineroPM08(contadoManualNumero) : NaN;
   const diferencia = Number.isFinite(contadoNumero) && efectivoEsperado !== null ? redondearDineroPM08(contadoNumero - efectivoEsperado) : null;
-  const yaArqueado = arqueos.find((a22) => a22.fecha === fecha && a22.estado !== "ANULADO");
+  const yaArqueado = arqueos.find((a22) => a22.fecha === fecha && a22.estado !== "ANULADO" && (!sessionIdServidor || String(a22.sessionId || "") === String(sessionIdServidor)));
+  const conteoGuardadoDesactualizado = !!yaArqueado && esperadoServidor.estado === "ok" && Number.isFinite(Number(yaArqueado.efectivoEsperado)) && Math.abs(redondearDineroPM08(Number(esperadoServidor.esperado) - Number(yaArqueado.efectivoEsperado))) >= 0.01;
+  const conteoArqueado = yaArqueado && yaArqueado.efectivoContado !== null && yaArqueado.efectivoContado !== void 0 && yaArqueado.efectivoContado !== "" && Number.isFinite(Number(yaArqueado.efectivoContado)) ? { efectivoContado: Number(yaArqueado.efectivoContado), denominaciones: yaArqueado.denominaciones && typeof yaArqueado.denominaciones === "object" ? yaArqueado.denominaciones : {}, modoConteo: yaArqueado.modoConteo === "denominaciones" ? "denominaciones" : "manual" } : null;
+  const conteoConfirmadoValido = conteoConfirmado && conteoConfirmado.efectivoContado !== null && conteoConfirmado.efectivoContado !== void 0 && conteoConfirmado.efectivoContado !== "" && Number.isFinite(Number(conteoConfirmado.efectivoContado));
+  const conteoEnEdicion = Number.isFinite(contadoNumero) ? { efectivoContado: contadoNumero, denominaciones: estaEnModoDenominaciones ? denominacionesLimpias : {}, modoConteo } : null;
+  // C04 solo puede avanzar con un conteo confirmado por C03 o por el resultado
+  // confirmado de este mismo formulario. Nunca se envía un borrador en edición.
+  const conteoParaCierre = conteoGuardadoDesactualizado ? null : conteoArqueado || (conteoConfirmadoValido ? conteoConfirmado : null);
+  const contadoParaCierre = conteoParaCierre ? Number(conteoParaCierre.efectivoContado) : NaN;
+  async function ejecutarAccionCierre(nombre, accion) {
+    if (accionCierre || typeof accion !== "function") return { ok: false, error: "Hay otra acción de cierre en curso." };
+    setError("");
+    setExito("");
+    setAccionCierre(true);
+    try {
+      const r2 = await accion();
+      if (!r2?.ok) {
+        setError(r2?.error || `No se pudo ${nombre}.`);
+        return r2;
+      }
+      setEstadoCierre(r2);
+      setExito(`${nombre.charAt(0).toUpperCase()}${nombre.slice(1)} confirmado.`);
+      setRefrescoEsperado((n2) => n2 + 1);
+      return r2;
+    } catch (e2) {
+      setError(String(e2?.message || `No se pudo ${nombre}.`));
+      return { ok: false, error: String(e2?.message || `No se pudo ${nombre}.`) };
+    } finally {
+      setAccionCierre(false);
+    }
+  }
+  async function registrarDiferenciaCierre() {
+    const motivo = motivoDiferenciaCierre.trim();
+    if (!motivo) {
+      setError("Escribe el motivo de la diferencia de caja.");
+      return;
+    }
+    if (typeof registrarDiferenciaCajaA10 !== "function") return;
+    const resultado = await ejecutarAccionCierre("registro de diferencia", () => registrarDiferenciaCajaA10({ motivo }));
+    if (resultado?.ok) setMotivoDiferenciaCierre("");
+  }
+  async function decidirDiferenciaCierre(decision) {
+    const motivo = motivoDecisionDiferenciaCierre.trim();
+    if (!motivo) {
+      setError("Escribe el motivo de la decisión sobre la diferencia.");
+      return;
+    }
+    if (typeof decidirDiferenciaCajaA10 !== "function") return;
+    const resultado = await ejecutarAccionCierre("decisión de diferencia", () => decidirDiferenciaCajaA10({ decision, motivo }));
+    if (resultado?.ok) setMotivoDecisionDiferenciaCierre("");
+  }
+  async function reabrirCierreDesdeArqueo() {
+    const motivo = motivoReaperturaCierre.trim();
+    if (!motivo) {
+      setError("Indica el motivo para reabrir el cierre provisional.");
+      return;
+    }
+    const resultado = await ejecutarAccionCierre("reapertura", () => reabrirCierreProvisionalA10({ motivo }));
+    if (resultado?.ok) setMotivoReaperturaCierre("");
+  }
+  const renderDiferenciaCierre = () => {
+    const diferenciaCierre = Number(estadoCierre?.difference);
+    if (!Number.isFinite(diferenciaCierre) || Math.abs(diferenciaCierre) < 0.01) return null;
+    const registro = estadoCierre?.registro && typeof estadoCierre.registro === "object" ? estadoCierre.registro : null;
+    const estadoRegistro = String(registro?.estado || "").toUpperCase();
+    const bloqueos = Array.isArray(estadoCierre?.bloqueos) ? estadoCierre.bloqueos : [];
+    const necesitaMotivo = !registro || estadoRegistro === "" || bloqueos.includes("DIFERENCIA_SIN_MOTIVO") || bloqueos.includes("DIFERENCIA_CAMBIADA");
+    const requiereAprobacion = estadoCierre?.requiere_aprobacion === true || bloqueos.includes("DIFERENCIA_PENDIENTE_APROBACION");
+    return h3(Card, { className: "mb-4", "data-arqueo-diferencia": "1", style: { background: C2.amberSoft, border: "none" } },
+      h3("div", { className: "text-[12.5px] font-semibold mb-1" }, diferenciaCierre < 0 ? `Faltan €${fmt(Math.abs(diferenciaCierre))}` : `Sobran €${fmt(diferenciaCierre)}`),
+      h3("div", { className: "text-[11.5px] mb-2", style: { color: C2.inkSoft } }, `Esperado €${fmt(estadoCierre?.expected_amount)} · contado €${fmt(estadoCierre?.counted_amount)} · diferencia €${fmt(diferenciaCierre)}.`),
+      h3("div", { className: "text-[11.5px] mb-2" }, estadoRegistro === "APROBADA" ? "Diferencia aprobada por el Propietario." : estadoRegistro === "RECHAZADA" ? "Diferencia rechazada: reabre el cierre y vuelve a contar." : requiereAprobacion ? "La diferencia necesita la aprobación del Propietario." : "La diferencia necesita un motivo antes de finalizar el cierre."),
+      necesitaMotivo && typeof registrarDiferenciaCajaA10 === "function" ? h3("div", { className: "mb-2" }, h3(Field, { label: "Motivo de la diferencia (obligatorio)" }, h3(Input, { value: motivoDiferenciaCierre, maxLength: 500, disabled: accionCierre, onChange: (e2) => setMotivoDiferenciaCierre(e2.target.value), placeholder: "Ej.: retirada no registrada" })), h3(Btn, { small: true, disabled: accionCierre || !motivoDiferenciaCierre.trim(), onClick: registrarDiferenciaCierre }, accionCierre ? "Guardando…" : "Registrar motivo")) : null,
+      !necesitaMotivo && requiereAprobacion && estadoRegistro === "REGISTRADA" && typeof decidirDiferenciaCajaA10 === "function" ? h3("div", { className: "mt-2" }, h3(Field, { label: "Motivo de la decisión (obligatorio)" }, h3(Input, { value: motivoDecisionDiferenciaCierre, maxLength: 500, disabled: accionCierre, onChange: (e2) => setMotivoDecisionDiferenciaCierre(e2.target.value), placeholder: "Ej.: revisado con el responsable" })), h3("div", { className: "flex flex-wrap gap-2 mt-2" }, h3(Btn, { small: true, disabled: accionCierre || !motivoDecisionDiferenciaCierre.trim(), onClick: () => decidirDiferenciaCierre("APROBAR") }, accionCierre ? "Guardando…" : "Aprobar diferencia"), h3(Btn, { small: true, variant: "danger", disabled: accionCierre || !motivoDecisionDiferenciaCierre.trim(), onClick: () => decidirDiferenciaCierre("RECHAZAR") }, "Rechazar diferencia"))) : null,
+      registro?.motivo ? h3("div", { className: "text-[10.5px] mt-2", style: { color: C2.inkSoft } }, "Motivo registrado: ", registro.motivo) : null
+    );
+  };
   async function abrirSesion() {
     if (abriendoSesion || typeof abrirSesionCajaA10 !== "function") return;
     setErrorSesion("");
@@ -25692,28 +26159,39 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
     setExito("");
     setMostrarAnulacion(false);
     setMotivoAnulacion("");
-    const pendiente = typeof leerBorradorArqueo === "function" ? leerBorradorArqueo(fecha) : null;
+    setConteoConfirmado(null);
+    setFamiliaDenominacion("billetes");
+    historialDenominacionesRef.current = [];
+    reemplazarDenominaciones({}, false);
+    const pendiente = typeof leerBorradorArqueo === "function" ? leerBorradorArqueo(fecha, sessionIdServidor) : null;
     if (!pendiente) {
       setBorradorRecuperado(false);
+      setContado("");
+      setModoConteo("manual");
+      setNotas("");
       return;
     }
     setContado(String(pendiente.efectivoContado ?? ""));
-    setDenominaciones(pendiente.denominaciones || {});
-    setMostrarDenominaciones(Object.keys(pendiente.denominaciones || {}).length > 0);
+    reemplazarDenominaciones(pendiente.denominaciones || {}, false);
+    setModoConteo(pendiente.modoConteo === "denominaciones" || Object.keys(pendiente.denominaciones || {}).length > 0 ? "denominaciones" : "manual");
     setNotas(pendiente.notas || "");
     setBorradorRecuperado(true);
-  }, [fecha]);
+  }, [fecha, sessionIdServidor]);
   (0, import_react4.useEffect)(() => {
     if (typeof leerBorradorMovimientoCaja === "function" && leerBorradorMovimientoCaja()) setMostrarMovimientosCaja(true);
   }, [fecha]);
   async function submit() {
     if (enviando || yaArqueado) return;
-    if (denominacionesInvalidas) {
+    if (estaEnModoDenominaciones && denominacionesInvalidas) {
       setError("Las cantidades de billetes y monedas deben ser n\xFAmeros enteros iguales o mayores que cero.");
       return;
     }
-    if (contado === "" || !Number.isFinite(contadoNumero) || contadoNumero < 0) {
+    if ((!estaEnModoDenominaciones && (!Number.isFinite(contadoManualNumero) || contadoManualNumero < 0)) || !Number.isFinite(contadoNumero) || contadoNumero < 0) {
       setError("Escribe un efectivo contado igual o mayor que cero.");
+      return;
+    }
+    if (Number.isFinite(diferencia) && Math.abs(diferencia) >= 0.01 && !notas.trim()) {
+      setError("Indica el motivo de la diferencia antes de confirmar el arqueo.");
       return;
     }
     setError("");
@@ -25724,7 +26202,8 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
         fecha,
         efectivoBase,
         efectivoContado: contadoNumero,
-        denominaciones: hayDesglose ? denominacionesLimpias : {},
+        modoConteo,
+        denominaciones: estaEnModoDenominaciones ? denominacionesLimpias : {},
         notas,
         ajustesVentaEfectivo,
         snapshot: {
@@ -25747,11 +26226,18 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
         return;
       }
       setExito(`Arqueo confirmado${r2.replayed ? " sin duplicar" : ""}: esperado \u20AC${fmt(r2.arqueo.efectivoEsperado)}, contado \u20AC${fmt(r2.arqueo.efectivoContado)}.`);
+      setUltimoResguardo({ arqueo: r2.arqueo, contexto: esperadoServidor.estado === "ok" ? esperadoServidor : {}, localNombre, denominaciones: estaEnModoDenominaciones ? denominacionesLimpias : {}, medios: porMedio, cierre: estadoCierre });
+      const efectivoConfirmado = r2.arqueo?.efectivoContado;
+      const efectivoConfirmadoNumero = efectivoConfirmado === null || efectivoConfirmado === void 0 || efectivoConfirmado === "" ? NaN : Number(efectivoConfirmado);
+      setConteoConfirmado(Number.isFinite(efectivoConfirmadoNumero) ? { efectivoContado: efectivoConfirmadoNumero, denominaciones: estaEnModoDenominaciones ? denominacionesLimpias : {}, modoConteo } : null);
       setContado("");
-      setDenominaciones({});
-      setMostrarDenominaciones(false);
+      historialDenominacionesRef.current = [];
+      reemplazarDenominaciones({}, false);
+      setModoConteo("manual");
       setNotas("");
       setBorradorRecuperado(false);
+    } catch (e2) {
+      setError(String(e2?.message || "No se ha podido guardar el arqueo."));
     } finally {
       setEnviando(false);
     }
@@ -25775,6 +26261,10 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
     }
   }
   const estadoDiferencia = (valor) => valor === 0 ? "Cuadra" : valor > 0 ? `+\u20AC${fmt(valor)}` : `\u2212\u20AC${fmt(Math.abs(valor))}`;
+  const conteoRecuperado = estadoCierre?.conteo && typeof estadoCierre.conteo === "object" ? estadoCierre.conteo : null;
+  const denominacionesRecuperadas = conteoRecuperado?.denominaciones && typeof conteoRecuperado.denominaciones === "object" ? conteoRecuperado.denominaciones : {};
+  const unidadesRecuperadas = denominacionesRecuperadas.unidades && typeof denominacionesRecuperadas.unidades === "object" ? denominacionesRecuperadas.unidades : denominacionesRecuperadas;
+  const totalRecuperadoCentimos = Number.isFinite(Number(conteoRecuperado?.counted_amount)) ? Math.round(Number(conteoRecuperado.counted_amount) * 100) : Object.entries(unidadesRecuperadas).reduce((total, [valor, cantidad]) => total + Math.round(Number(valor) * 100) * (Number(cantidad) || 0), 0);
   const historial = arqueos.length === 0 ? h3(Empty, { text: "Todav\xEDa no has hecho ning\xFAn arqueo." }) : h3("div", { className: "space-y-1.5" }, arqueos.slice(0, 30).map((a22) => {
     const anulada = a22.estado === "ANULADO";
     const tieneAnulacionPosterior = movimientos.some((m22) => m22.origen === "anularVenta" && (() => {
@@ -25791,13 +26281,14 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
         h3("span", { className: "mono font-semibold", style: { color: anulada ? C2.inkSoft : a22.diferencia === 0 ? C2.accent : Math.abs(a22.diferencia) < 1 ? C2.amber : C2.red } }, estadoDiferencia(Number(a22.diferencia) || 0))
       ),
       h3("div", { className: "text-[10.5px] mt-1", style: { color: C2.inkSoft } }, `Base \u20AC${fmt(a22.efectivoBase)} \xB7 esperado \u20AC${fmt(a22.efectivoEsperado)} \xB7 contado \u20AC${fmt(a22.efectivoContado)}`),
+      conteoGuardadoDesactualizado && a22.operationId === yaArqueado.operationId && h3("div", { role: "alert", className: "text-[11px] mt-2 p-2 rounded-lg", style: { background: C2.redSoft, color: C2.red } }, "El efectivo esperado del servidor ha cambiado desde este conteo. Revisa los movimientos y anula este arqueo antes de volver a contar."),
       anulada && a22.anuladoMotivo && h3("div", { className: "text-[10.5px] mt-1", style: { color: C2.inkSoft } }, "Motivo de anulaci\xF3n: ", a22.anuladoMotivo),
       !anulada && tieneAnulacionPosterior && h3("div", { className: "text-[11px] mt-1 flex items-start gap-1", style: { color: C2.red } }, h3(TriangleAlert, { size: 12, style: { marginTop: 1, flexShrink: 0 } }), "Se anul\xF3 una venta de este d\xEDa despu\xE9s de cerrar; revisa y, si procede, anula este arqueo de forma trazable.")
     );
   }));
   return h3(
     "div",
-    null,
+    { className: "w-full max-w-[1440px] mx-auto", "data-arqueo-responsive": "1" },
     h3(SectionTitle, null, "Arqueo de caja"),
     typeof abrirSesionCajaA10 === "function" ? h3(Card, { className: "mb-4", "data-c01-apertura-sesion": "1", style: { background: C2.accentSoft, border: "none" } },
       h3("div", { className: "text-[12.5px] font-semibold mb-1" }, "Apertura de sesión de caja"),
@@ -25813,17 +26304,65 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
       h3("div", { className: "text-[11.5px] mb-3", style: { color: C2.inkSoft } }, "El cierre de la sesi\u00f3n de caja del turno (contar, justificar diferencias y cerrar) se hace en Cocina y comandas, en la gesti\u00f3n avanzada. Este bot\u00f3n te lleva directo."),
       h3(Btn, { small: true, variant: "ghost", onClick: irACierreCaja }, "Ir al cierre de la sesi\u00f3n de caja")
     ) : null,
-    h3(Card, { className: "mb-4", style: { background: C2.accentSoft, border: "none" } }, h3("div", { className: "text-[12.5px]" }, "El cierre es diario y pertenece a un solo local. El servidor calcula el efectivo esperado con la base declarada y el libro de caja; el contado admite 0 \u20AC y nunca se borra f\xEDsicamente.")),
+    typeof iniciarCierreSesionCajaA10 === "function" ? h3(Card, { className: "mb-4", "data-arqueo-cierre-flujo": "1", style: { background: C2.bg } },
+      h3("div", { className: "text-[12.5px] font-semibold mb-1" }, "Flujo de cierre de sesión"),
+      h3("div", { className: "text-[11.5px] mb-2", style: { color: C2.inkSoft } }, "Guardar arqueo registra el conteo. El cierre provisional bloquea la sesión para revisión y el definitivo la deja cerrada; son acciones distintas."),
+      h3("div", { className: "text-[11.5px] mb-2", "data-arqueo-cierre-estado": estadoCierre?.sessionEstado || "cargando" }, estadoCierre?.sessionEstado === "ABIERTA" ? "Sesión abierta: inicia el cierre cuando hayas terminado de operar." : estadoCierre?.sessionEstado === "EN_CIERRE" ? "Cierre iniciado: confirma el provisional con el importe contado." : estadoCierre?.sessionEstado === "CIERRE_PROVISIONAL" ? "Cierre provisional: revisa diferencias y finaliza cuando esté autorizado." : estadoCierre?.sessionEstado === "CERRADA_FINAL" ? "Sesión cerrada definitivamente. El arqueo queda bloqueado." : estadoCierre?.estado === "ERROR" ? `Estado no disponible: ${estadoCierre.error}` : "Consultando el estado de la sesión…"),
+      estadoCierre?.sessionEstado === "ABIERTA" && !conteoParaCierre && h3("div", { className: "text-[11.5px] mb-2", style: { color: C2.amber } }, "Guarda primero el arqueo confirmado de esta sesión. El cierre no acepta un importe que solo esté en edición."),
+      estadoCierre?.sessionEstado === "ABIERTA" && h3(Btn, { small: true, disabled: accionCierre || !conteoParaCierre, onClick: () => ejecutarAccionCierre("inicio del cierre", iniciarCierreSesionCajaA10) }, accionCierre ? "Procesando…" : "Iniciar cierre provisional"),
+      estadoCierre?.sessionEstado === "EN_CIERRE" && h3(Btn, { small: true, disabled: accionCierre || !Number.isFinite(contadoParaCierre), onClick: () => ejecutarAccionCierre("cierre provisional", () => confirmarCierreProvisionalA10(conteoParaCierre || {})) }, accionCierre ? "Procesando…" : "Confirmar cierre provisional"),
+      estadoCierre?.sessionEstado === "CIERRE_PROVISIONAL" && h3("div", null,
+        estadoCierre?.diferenciaError && h3("div", { role: "alert", className: "text-[11.5px] mb-2 p-2 rounded-lg", style: { background: C2.redSoft, color: C2.red } }, "No se ha podido verificar la diferencia en el servidor. Actualiza antes de finalizar el cierre."),
+        h3("div", { className: "flex flex-wrap gap-2 items-end" }, h3(Btn, { small: true, disabled: accionCierre || !!estadoCierre?.diferenciaError, onClick: () => ejecutarAccionCierre("cierre definitivo", finalizarCierreSesionCajaA10) }, accionCierre ? "Procesando…" : "Finalizar cierre definitivo"), typeof reabrirCierreProvisionalA10 === "function" && h3(Field, { label: "Motivo de reapertura" }, h3(Input, { value: motivoReaperturaCierre, maxLength: 500, disabled: accionCierre, onChange: (e2) => setMotivoReaperturaCierre(e2.target.value), placeholder: "Ej.: revisar una retirada" })), typeof reabrirCierreProvisionalA10 === "function" && h3(Btn, { small: true, variant: "ghost", disabled: accionCierre || !motivoReaperturaCierre.trim(), onClick: reabrirCierreDesdeArqueo }, accionCierre ? "Procesando…" : "Reabrir para revisar"))
+      )
+    ) : null,
+    renderDiferenciaCierre(),
+    conteoRecuperado && h3(Card, { className: "mb-4", style: { background: C2.accentSoft, border: "none" }, "data-arqueo-conteo-recuperado": "1" },
+      h3("div", { className: "text-[12.5px] font-semibold mb-1" }, "Conteo recuperado del cierre"),
+      h3("div", { className: "text-[11.5px] mb-2", style: { color: C2.inkSoft } }, "Se ha recuperado desde el registro autoritativo del servidor; no se reutiliza un borrador de otra sesión."),
+      h3("div", { className: "text-[12px] mono" }, `Modo: ${conteoRecuperado.denominaciones.modo === "denominaciones" ? "denominaciones" : "manual"} · Total: €${fmt(totalRecuperadoCentimos / 100)}`),
+      Object.keys(unidadesRecuperadas).length ? h3("div", { className: "text-[11px] mt-1 mono" }, Object.entries(unidadesRecuperadas).map(([valor, cantidad]) => `${valor}€ × ${cantidad}`).join(" · ")) : h3("div", { className: "text-[11px] mt-1", style: { color: C2.inkSoft } }, "Sin unidades de denominación; el importe se registró como conteo manual o cero."),
+      estadoCierre?.conteoError ? h3("div", { className: "text-[11px] mt-2", role: "alert", style: { color: C2.amber } }, `No se pudo recuperar el desglose: ${estadoCierre.conteoError}`) : null,
+      h3(Btn, { small: true, className: "mt-2", onClick: () => {
+        abrirResguardoEnVista({
+          arqueo: { fecha: estadoCierre?.operating_day || esperadoServidor.operatingDay || fecha, efectivoEsperado: estadoCierre?.expected_amount, efectivoContado: conteoRecuperado.counted_amount, diferencia: estadoCierre?.difference, estado: estadoCierre?.sessionEstado || "CIERRE_PROVISIONAL" },
+          contexto: {
+            localId: estadoCierre?.local_id || estadoCierre?.localId || localId || null,
+            cajaId: estadoCierre?.caja_id || estadoCierre?.cajaId || null,
+            terminalId: estadoCierre?.terminal_id || estadoCierre?.terminalId || null,
+            sessionId: estadoCierre?.session_id || estadoCierre?.sessionId || null,
+            operatingDay: estadoCierre?.operating_day || estadoCierre?.operatingDay || fecha || null
+          },
+          localNombre,
+          denominaciones: unidadesRecuperadas,
+          cierre: estadoCierre
+        });
+      } }, "Abrir resguardo recuperado")
+    ),
+    h3(Card, { className: "mb-4", style: { background: C2.accentSoft, border: "none" }, "data-arqueo-contexto": "1" },
+      h3("div", { className: "text-[12.5px] font-semibold mb-2" }, "Contexto del arqueo"),
+      h3("div", { className: "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 text-[10.5px]" },
+        h3("div", null, h3("div", { style: { color: C2.inkSoft } }, "Local"), h3("div", { className: "font-semibold" }, localNombre || estadoCierre?.local_id || estadoCierre?.localId || esperadoServidor.localId || localId || "—")),
+        h3("div", null, h3("div", { style: { color: C2.inkSoft } }, "Caja"), h3("div", { className: "font-semibold mono" }, estadoCierre?.caja_id || estadoCierre?.cajaId || esperadoServidor.cajaId || "Pendiente")),
+        h3("div", null, h3("div", { style: { color: C2.inkSoft } }, "Terminal"), h3("div", { className: "font-semibold mono" }, estadoCierre?.terminal_id || estadoCierre?.terminalId || (estadoCierre?.sessionEstado === "ABIERTA" || estadoCierre?.sessionEstado === "EN_CIERRE" ? esperadoServidor.terminalId : null) || "No disponible")),
+        h3("div", null, h3("div", { style: { color: C2.inkSoft } }, "Sesi\xF3n"), h3("div", { className: "font-semibold mono" }, estadoCierre?.session_id || estadoCierre?.sessionId || esperadoServidor.sessionId || "Pendiente")),
+        h3("div", null, h3("div", { style: { color: C2.inkSoft } }, "D\xEDa operativo"), h3("div", { className: "font-semibold" }, estadoCierre?.operating_day || estadoCierre?.operatingDay || esperadoServidor.operatingDay || fecha))
+      ),
+      h3("div", { className: "text-[10.5px] mt-2", style: { color: C2.inkSoft } }, esperadoDelServidor ? "El servidor valida local, terminal, sesi\xF3n y d\xEDa operativo al guardar." : "Modo local: el contexto de sesi\xF3n se validar\xE1 al sincronizar.")
+    ),
+    h3(Card, { className: "mb-4", style: { background: C2.accentSoft, border: "none" }, "data-arqueo-info": "1" }, h3("div", { className: "text-[12.5px]" }, "El efectivo esperado se calcula con la sesi\xF3n activa y el libro de caja; el contado admite 0 \u20AC y nunca se borra f\xEDsicamente.")),
     h3(
       Card,
-      { className: "mb-4" },
+      { className: "mb-4", "data-arqueo-resumen": "1" },
       h3(Field, { label: "Fecha" }, h3(Input, { type: "date", value: fecha, disabled: enviando || anulando, onChange: (e2) => setFecha(e2.target.value) })),
       h3(
         "div",
-        { className: "grid grid-cols-2 gap-3 my-3" },
+        { className: "grid grid-cols-1 sm:grid-cols-2 gap-3 my-3" },
         h3("div", null, h3("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, "Efectivo esperado"), h3("div", { className: "text-xl font-semibold mono", "data-arqueo-esperado": esperadoDelServidor ? esperadoServidor.estado : "local" }, efectivoEsperado === null ? esperadoServidor.estado === "cargando" ? "Calculando\u2026" : "No disponible" : ["\u20AC", fmt(efectivoEsperado)])),
         h3("div", null, h3("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, "Otras ventas"), h3("div", { className: "text-xl font-semibold mono", style: { color: C2.inkSoft } }, "\u20AC", fmt((porMedio.Tarjeta || 0) + (porMedio.Transferencia || 0) + (porMedio.Otro || 0))))
       ),
+      h3("div", { className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 mb-3", "data-arqueo-medios": "1" }, Object.entries(porMedio).map(([medio, importe]) => h3("div", { key: medio, className: "p-2 rounded-lg", style: { background: C2.bg }, "data-arqueo-medio": medio.toLowerCase().replace(/\\s+/g, "-") }, h3("div", { className: "text-[10.5px] font-semibold", style: { color: C2.inkSoft } }, medio === "Otro" ? "Vales / otros" : medio), h3("div", { className: "mono font-semibold" }, "\u20AC", fmt(importe)), h3("div", { className: "text-[10px] mt-1", style: { color: C2.inkSoft } }, "Registrado"), h3("div", { className: "text-[10px]", style: { color: C2.inkSoft } }, medio === "Efectivo" ? "Comprobado: en arqueo" : "Comprobado: —"), h3("div", { className: "text-[10px]", style: { color: C2.inkSoft } }, medio === "Efectivo" ? "Diferencia: ver arqueo" : "Diferencia: —"), h3("div", { className: "text-[10px]", style: { color: C2.inkSoft } }, `Estado: ${alcanceMedios === "sesion" ? "Sesión" : "Informativo"}`)))),
+      h3("div", { className: "text-[10.5px] mb-3 p-2 rounded-lg", style: { background: C2.accentSoft, color: C2.inkSoft }, "data-arqueo-conciliacion-alcance": alcanceMedios }, mediosVentaReconciliables ? "El efectivo esperado del servidor se compara con el dinero f\xEDsico. Los dem\xE1s medios quedan identificados dentro de la sesi\xF3n, sin presentarse como conciliaci\xF3n bancaria." : "Resumen informativo de los datos cargados del d\xEDa/local: hay cobros sin sesi\xF3n, de otra sesi\xF3n o sin comprobaci\xF3n exhaustiva. No se utiliza para aprobar el cierre."),
       esperadoDelServidor ? h3(
         "div",
         { className: "text-[10.5px] mb-3", style: { color: esperadoServidor.estado === "error" ? C2.red : C2.inkSoft }, role: esperadoServidor.estado === "error" ? "alert" : void 0 },
@@ -25843,11 +26382,12 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
       yaArqueado ? h3(
         "div",
         { className: "p-2 rounded-lg text-[12.5px]", style: { background: C2.bg } },
-        `D\xEDa cerrado: contado \u20AC${fmt(yaArqueado.efectivoContado)} (${estadoDiferencia(Number(yaArqueado.diferencia) || 0)}).`,
+        `Arqueo registrado: contado \u20AC${fmt(yaArqueado.efectivoContado)} (${estadoDiferencia(Number(yaArqueado.diferencia) || 0)}).`,
+        h3("div", { className: "text-[11px] mt-1", style: { color: C2.inkSoft } }, estadoCierre?.sessionEstado === "CERRADA_FINAL" ? "La sesión está cerrada definitivamente." : estadoCierre?.sessionEstado === "CIERRE_PROVISIONAL" ? "La sesión está en cierre provisional." : "La sesión continúa abierta; el arqueo registrado no la cierra."),
         !mostrarAnulacion && h3("div", { className: "mt-2" }, h3(Btn, { small: true, variant: "danger", disabled: anulando, onClick: () => {
           setMostrarAnulacion(true);
           setError("");
-        } }, "Anular cierre con motivo")),
+        } }, "Anular arqueo registrado")),
         mostrarAnulacion && h3(
           "div",
           { className: "mt-2" },
@@ -25866,26 +26406,39 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
         import_react4.default.Fragment,
         null,
         borradorRecuperado && h3("div", { className: "text-[11.5px] mb-2 p-2 rounded-lg", style: { background: C2.amberSoft } }, "Borrador de arqueo recuperado. El reintento conserva el mismo identificador."),
-        h3(Field, { label: "Efectivo contado en caja (\u20AC)" }, h3(Input, { type: "number", min: "0", step: "0.01", value: hayDesglose ? String(totalDenominaciones) : contado, disabled: enviando || hayDesglose, onChange: (e2) => setContado(e2.target.value), autoFocus: true })),
-        h3("div", { className: "mb-3" }, h3(Btn, { small: true, variant: "ghost", disabled: enviando, onClick: () => setMostrarDenominaciones((v) => !v) }, mostrarDenominaciones ? "Ocultar denominaciones" : "Contar por denominaciones")),
-        mostrarDenominaciones && h3("div", { className: "grid grid-cols-3 gap-2 mb-3 p-2 rounded-lg", style: { background: C2.bg } }, valoresDenominacion.map((valor) => {
+        h3(Field, { label: estaEnModoDenominaciones ? "Efectivo contado por denominaciones (\u20AC)" : "Efectivo contado en caja (\u20AC)" }, h3(Input, { type: "number", min: "0", step: "0.01", value: estaEnModoDenominaciones ? String(totalDenominaciones) : contado, disabled: enviando || estaEnModoDenominaciones, onChange: (e2) => setContado(e2.target.value) })),
+        h3("div", { className: "mb-3" }, h3(Btn, { small: true, variant: "ghost", disabled: enviando, ariaPressed: estaEnModoDenominaciones, onClick: () => cambiarModoConteo(estaEnModoDenominaciones ? "manual" : "denominaciones") }, estaEnModoDenominaciones ? "Volver a importe manual" : "Contar por denominaciones")),
+        estaEnModoDenominaciones && h3("div", { className: "mb-2", role: "tablist", "aria-label": "Tipo de denominación" }, h3("div", { className: "grid grid-cols-2 gap-2" }, h3("button", { type: "button", role: "tab", "aria-selected": familiaDenominacion === "billetes", "aria-controls": "arqueo-panel-billetes", className: "la-arqueo-tab rounded-lg px-3 py-2 font-medium", style: { minHeight: 48, background: familiaDenominacion === "billetes" ? C2.accentSoft : C2.bg, color: familiaDenominacion === "billetes" ? C2.accent : C2.inkSoft, border: `1px solid ${familiaDenominacion === "billetes" ? C2.accentFill : C2.line}` }, onClick: () => setFamiliaDenominacion("billetes"), onKeyDown: cambiarFamiliaConTeclado }, "Billetes"), h3("button", { type: "button", role: "tab", "aria-selected": familiaDenominacion === "monedas", "aria-controls": "arqueo-panel-monedas", className: "la-arqueo-tab rounded-lg px-3 py-2 font-medium", style: { minHeight: 48, background: familiaDenominacion === "monedas" ? C2.accentSoft : C2.bg, color: familiaDenominacion === "monedas" ? C2.accent : C2.inkSoft, border: `1px solid ${familiaDenominacion === "monedas" ? C2.accentFill : C2.line}` }, onClick: () => setFamiliaDenominacion("monedas"), onKeyDown: cambiarFamiliaConTeclado }, "Monedas"))),
+        estaEnModoDenominaciones && h3("div", { id: `arqueo-panel-${familiaDenominacion}`, className: "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 mb-3 p-2 rounded-lg", style: { background: C2.bg }, role: "tabpanel", "aria-label": familiaDenominacion === "billetes" ? "Billetes en euros" : "Monedas en euros" }, valoresDenominacion.map((valor) => {
           const clave = String(valor);
-          return h3(Field, { key: clave, label: `\u20AC${clave}` }, h3(Input, { type: "number", min: "0", step: "1", value: denominaciones[clave] ?? "", disabled: enviando, onChange: (e2) => {
-            const siguiente = e2.target.value;
-            setDenominaciones((actual) => ({ ...actual, [clave]: siguiente }));
-          } }));
+          const cantidad = Number(denominaciones[clave]) || 0;
+          const esMoneda = valor < 5;
+          const etiqueta = valor < 1 ? valor.toFixed(2) : valor.toFixed(0);
+          return h3("div", { key: clave, className: "flex flex-col items-center gap-1.5 p-1.5 rounded-lg", style: { border: `1px solid ${C2.line}` } },
+            h3("button", { type: "button", disabled: enviando, onClick: () => ajustarDenominacion(valor, 1), "aria-label": `Añadir ${esMoneda ? "una moneda" : "un billete"} de ${etiqueta} euros`, className: "flex flex-col items-center justify-center gap-1 w-full rounded-lg touch-manipulation", style: { minHeight: 88 }, "data-denominacion-valor": clave }, h3("img", { src: imagenDenominacion(valor), alt: "", "aria-hidden": "true", loading: "lazy", decoding: "async", draggable: false, onError: (e2) => {
+              e2.currentTarget.style.display = "none";
+            }, style: { width: esMoneda ? 48 : 84, height: esMoneda ? 48 : 38, objectFit: "contain" } }), h3("span", { className: "font-semibold mono", style: { color: C2.ink } }, "\u20AC", etiqueta), h3("span", { className: "text-[10px]", style: { color: C2.inkSoft } }, esMoneda ? "Tocar para añadir moneda" : "Tocar para añadir billete")),
+            h3("div", { className: "flex items-center justify-center gap-2" }, h3("button", { type: "button", disabled: enviando || cantidad === 0, onClick: () => ajustarDenominacion(valor, -1), "aria-label": `Quitar ${esMoneda ? "una moneda" : "un billete"} de ${etiqueta} euros`, className: "rounded-md touch-manipulation", style: { minWidth: 48, minHeight: 48, border: `1px solid ${C2.line}` } }, "−"), h3(Input, { type: "number", min: "0", max: String(MAX_UNIDADES_DENOMINACION), step: "1", inputMode: "numeric", value: denominaciones[clave] ?? "", disabled: enviando, onChange: (e2) => reemplazarDenominaciones({ ...denominacionesActualesRef.current, [clave]: e2.target.value }, true), "aria-label": `Cantidad de ${esMoneda ? "monedas" : "billetes"} de ${etiqueta} euros`, className: "mono font-semibold text-center", style: { width: 64, minHeight: 48 } }), h3("button", { type: "button", disabled: enviando || cantidad >= MAX_UNIDADES_DENOMINACION, onClick: () => ajustarDenominacion(valor, 1), "aria-label": `Añadir ${esMoneda ? "una moneda" : "un billete"} de ${etiqueta} euros`, className: "rounded-md touch-manipulation", style: { minWidth: 48, minHeight: 48, border: `1px solid ${C2.line}` } }, "+")),
+            h3("div", { className: "text-[10px] mono", style: { color: C2.inkSoft } }, `Subtotal: \u20AC${fmt(Math.round(valor * 100) * cantidad / 100)}`)
+          );
         })),
-        mostrarDenominaciones && h3("div", { className: "text-[11.5px] mb-3", style: { color: C2.inkSoft } }, hayDesglose ? `Total por denominaciones: \u20AC${fmt(totalDenominaciones)}` : "Introduce la cantidad de billetes y monedas; el total se calcular\xE1 autom\xE1ticamente."),
+        h3("div", { className: "p-2 mb-3 rounded-lg", style: { background: C2.surface, border: `1px solid ${C2.line}`, position: "sticky", bottom: "calc(3.5rem + env(safe-area-inset-bottom))", zIndex: 2 }, "data-arqueo-total-fijo": "1", "data-arqueo-action-bar": "1" }, estaEnModoDenominaciones && h3("div", { className: "grid grid-cols-2 gap-2 mb-2 text-[11px] mono" }, h3("div", { className: "p-1.5 rounded", style: { background: C2.bg } }, "Billetes: ", `\u20AC${fmt(totalBilletesCentimos / 100)}`), h3("div", { className: "p-1.5 rounded", style: { background: C2.bg } }, "Monedas: ", `\u20AC${fmt(totalMonedasCentimos / 100)}`)), h3("div", { className: "text-xl font-semibold mono" }, estaEnModoDenominaciones ? `Total por denominaciones: \u20AC${fmt(contadoNumero)}` : `Total contado: \u20AC${fmt(contadoNumero)}`), estaEnModoDenominaciones && h3("div", { className: "text-[10.5px]", style: { color: C2.inkSoft } }, "Toca una imagen para añadir; también puedes editar las unidades."), estaEnModoDenominaciones && h3("div", { className: "flex flex-wrap gap-2 mt-2" }, h3(Btn, { small: true, variant: "ghost", disabled: enviando || !historialDenominacionesRef.current.length, onClick: deshacerDenominacion }, "Deshacer"), h3(Btn, { small: true, variant: "ghost", disabled: enviando || !Object.values(denominacionesActualesRef.current || {}).some((cantidad) => Number(cantidad) > 0), onClick: vaciarDenominaciones }, "Vaciar todo")), h3(Btn, { claseExtra: "w-full sm:w-auto justify-center mt-2", disabled: enviando || Number.isFinite(diferencia) && Math.abs(diferencia) >= 0.01 && !notas.trim(), onClick: submit }, enviando ? "Confirmando\u2026" : "Guardar arqueo")),
         diferencia !== null && h3("div", { className: "text-[12.5px] mb-2", style: { color: diferencia === 0 ? C2.accent : Math.abs(diferencia) < 1 ? C2.amber : C2.red } }, diferencia === 0 ? "Cuadra exacto." : diferencia > 0 ? `Sobran \u20AC${fmt(diferencia)}` : `Faltan \u20AC${fmt(Math.abs(diferencia))}`),
-        h3(Field, { label: "Notas (opcional)" }, h3(Input, { value: notas, disabled: enviando, onChange: (e2) => setNotas(e2.target.value), placeholder: "Motivo del descuadre, si lo sabes" })),
-        h3(Btn, { disabled: enviando, onClick: submit }, enviando ? "Confirmando\u2026" : "Guardar arqueo")
+        diferencia !== null && Math.abs(diferencia) >= 0.01 && h3("div", { className: "text-[11.5px] mb-2", style: { color: C2.amber } }, "Para confirmar un cierre con diferencia, escribe el motivo y revisa el efectivo contado."),
+        h3(Field, { label: diferencia !== null && Math.abs(diferencia) >= 0.01 ? "Motivo del descuadre (obligatorio)" : "Notas (opcional)" }, h3(Input, { value: notas, disabled: enviando, onChange: (e2) => setNotas(e2.target.value), placeholder: "Ej.: retirada no registrada, cambio inicial incorrecto…" }))
       ),
-      error && h3("div", { className: "text-[12px] mt-2", style: { color: C2.red } }, error),
-      exito && h3("div", { className: "text-[12px] mt-2", style: { color: C2.accent } }, exito)
+      error && h3("div", { role: "alert", className: "text-[12px] mt-2", style: { color: C2.red } }, error),
+      exito && h3("div", { role: "status", className: "text-[12px] mt-2", style: { color: C2.accent } }, exito)
     ),
+    ultimoResguardo && h3(Card, { className: "mb-4", style: { background: C2.accentSoft, border: "none" }, "data-arqueo-resguardo": "1" },
+      h3("div", { className: "text-[12.5px] font-semibold mb-1" }, "Resguardo preparado"),
+      h3("div", { className: "text-[11.5px] mb-2", style: { color: C2.inkSoft } }, "Puedes abrirlo para imprimirlo o elegir «Guardar como PDF». El resguardo refleja el arqueo confirmado y no sustituye al registro del servidor."),
+      h3(Btn, { small: true, onClick: () => abrirResguardoEnVista(ultimoResguardo) }, "Abrir resguardo / imprimir")
+    ),
+    resguardoEnVista && h3(ResguardoArqueoPM08, { resguardo: resguardoEnVista, onClose: () => setResguardoEnVista(null) }),
     h3(
       "div",
-      { className: "mt-2" },
+      { className: "mt-2", "data-arqueo-historial": "1" },
       h3("div", { className: "flex items-center justify-between gap-2 mb-2" },
         h3("div", { className: "text-[12px] font-medium", style: { color: C2.inkSoft } }, "Historial de arqueos"),
         h3(Btn, { small: true, variant: "ghost", onClick: () => setMostrarHistorialCaja((v) => !v) }, mostrarHistorialCaja ? "Ocultar historial" : "Mostrar historial")
@@ -30378,7 +30931,8 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
           className: "rounded-lg px-3 py-2 text-[12px] font-semibold",
           style: { minHeight: 44, background: !esRapida ? C2.chrome : "transparent", color: !esRapida ? "#fff" : C2.ink, border: `1px solid ${!esRapida ? C2.chrome : C2.line}` }
         }, "Sala / restaurante")
-      )
+      ),
+      typeof irACaja === "function" ? h3("button", { type: "button", "data-tpv-arqueo": "1", onClick: irACaja, className: "w-full rounded-lg px-3 py-2 mt-2 text-[12px] font-semibold", style: { minHeight: 44, background: C2.accentSoft, color: C2.ink, border: `1px solid ${C2.accent}` } }, "Abrir arqueo y cierre") : null
     );
   }
 

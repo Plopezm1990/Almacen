@@ -93,7 +93,7 @@ lineas.forEach((l, i) => {
   if (!l.includes('zona-impresion') || l.includes('html:not(') || /^\s*(\.zona-impresion|\/\*|html|\.modal)/.test(l)) return;
   for (let k = i; k >= 0; k--) { const m = /^function ([A-Za-z0-9_]+)\(/.exec(lineas[k]); if (m) { pantallas.add(m[1]); break; } }
 });
-const ESPERADAS = ['Appcc', 'EtiquetasCatalogo', 'InventarioCiego', 'Reportes', 'Resultados', 'SaldoAlmacen', 'VentaRapida'];
+const ESPERADAS = ['Appcc', 'EtiquetasCatalogo', 'InventarioCiego', 'Reportes', 'ResguardoArqueoPM08', 'Resultados', 'SaldoAlmacen', 'VentaRapida'];
 const encontradas = [...pantallas].filter((n) => !/^css|^abrir|^GestionAlmacen$/.test(n)).sort();
 check('C1 las pantallas imprimibles son las revisadas en H-61 (una nueva obliga a revisar esta regla y a añadirla aquí)', JSON.stringify(encontradas) === JSON.stringify(ESPERADAS), encontradas.join(', '));
 

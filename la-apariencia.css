@@ -4401,6 +4401,90 @@ html[data-la-diseno="orbita"] #root main[data-la-orbita-module="inicio"] [data-l
     .la-panel-indicadores button { padding: 7px; }
   }
 }
+
+@media (min-width: 900px) and (orientation: landscape) {
+  html[data-la-diseno="orbita"] #root main[data-la-orbita-module="caja"] [data-arqueo-responsive="1"] {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(320px, .85fr);
+    align-items: start;
+    gap: var(--la-space-4);
+  }
+  html[data-la-diseno="orbita"] #root main[data-la-orbita-module="caja"] [data-arqueo-responsive="1"] > .la-ui-section-title,
+  html[data-la-diseno="orbita"] #root main[data-la-orbita-module="caja"] [data-arqueo-responsive="1"] > [data-c01-apertura-sesion],
+  html[data-la-diseno="orbita"] #root main[data-la-orbita-module="caja"] [data-arqueo-responsive="1"] > [data-arqueo-cierre-flujo],
+  html[data-la-diseno="orbita"] #root main[data-la-orbita-module="caja"] [data-arqueo-responsive="1"] > [data-arqueo-contexto],
+  html[data-la-diseno="orbita"] #root main[data-la-orbita-module="caja"] [data-arqueo-responsive="1"] > [data-arqueo-info] {
+    grid-column: 1 / -1;
+  }
+  html[data-la-diseno="orbita"] #root main[data-la-orbita-module="caja"] [data-arqueo-responsive="1"] > [data-arqueo-resumen] {
+    grid-column: 1;
+  }
+  html[data-la-diseno="orbita"] #root main[data-la-orbita-module="caja"] [data-arqueo-responsive="1"] > [data-arqueo-resguardo],
+  html[data-la-diseno="orbita"] #root main[data-la-orbita-module="caja"] [data-arqueo-responsive="1"] > [data-arqueo-historial] {
+    grid-column: 2;
+  }
+}
+
+/* F5/PM08 — arqueo responsive (QA).
+   Estas reglas están acotadas al contenedor del arqueo porque el módulo Caja
+   conserva una regla móvil histórica que convierte todas sus rejillas en una
+   sola columna. El conteo necesita dos tarjetas desde 361 px, pero vuelve a
+   una columna en móviles estrechos para no comprimir la fila de edición. */
+html[data-la-diseno="orbita"] #root main[data-la-orbita-module="caja"] [data-arqueo-responsive="1"] {
+  min-width: 0;
+  container-type: inline-size;
+}
+html[data-la-diseno="orbita"] #root main[data-la-orbita-module="caja"] [data-arqueo-responsive="1"] > * {
+  min-width: 0;
+}
+html[data-la-diseno="orbita"] #root main[data-la-orbita-module="caja"] [data-arqueo-responsive="1"] [data-arqueo-action-bar] {
+  min-width: 0;
+  box-shadow: 0 -6px 18px color-mix(in srgb, var(--c-bg) 34%, transparent);
+  backdrop-filter: blur(8px);
+}
+html[data-la-diseno="orbita"] #root main[data-la-orbita-module="caja"] [data-arqueo-responsive="1"] [data-arqueo-action-bar] button {
+  min-height: 48px !important;
+}
+/* El arqueo necesita objetivos táctiles reales de 48 × 48 px. Esta regla
+   posterior corrige la cascada global de 44 px y .la-ui-button-small sin
+   alterar los demás módulos de Caja ni el tamaño natural de los campos. */
+html[data-la-diseno="orbita"] #root main[data-la-orbita-module="caja"] [data-arqueo-responsive="1"] button,
+html[data-la-diseno="orbita"] #root main[data-la-orbita-module="caja"] [data-arqueo-responsive="1"] input,
+html[data-la-diseno="orbita"] #root main[data-la-orbita-module="caja"] [data-arqueo-responsive="1"] select,
+html[data-la-diseno="orbita"] #root main[data-la-orbita-module="caja"] [data-arqueo-responsive="1"] textarea,
+html[data-la-diseno="orbita"] #root main[data-la-orbita-module="caja"] [data-arqueo-responsive="1"] [role="button"],
+html[data-la-diseno="orbita"] #root main[data-la-orbita-module="caja"] [data-arqueo-responsive="1"] [role="tab"] {
+  box-sizing: border-box;
+  min-width: 48px !important;
+  min-height: 48px !important;
+}
+html[data-la-diseno="orbita"] #root main[data-la-orbita-module="caja"] [data-arqueo-responsive="1"] .la-arqueo-tab:focus-visible {
+  outline: 3px solid var(--c-focus-ring) !important;
+  outline-offset: 2px;
+}
+@media (min-width: 1024px) {
+  html[data-la-diseno="orbita"] #root main[data-la-orbita-module="caja"] [data-arqueo-responsive="1"] > [data-arqueo-contexto],
+  html[data-la-diseno="orbita"] #root main[data-la-orbita-module="caja"] [data-arqueo-responsive="1"] > [data-arqueo-cierre-flujo] {
+    width: min(100%, 1200px);
+    justify-self: center;
+  }
+}
+@media (max-width: 767px) {
+  html[data-la-diseno="orbita"] #root main[data-la-orbita-module="caja"] [data-arqueo-responsive="1"] .grid.grid-cols-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  html[data-la-diseno="orbita"] #root main[data-la-orbita-module="caja"] [data-arqueo-responsive="1"] [role="group"][aria-label="Billetes y monedas en euros"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  html[data-la-diseno="orbita"] #root main[data-la-orbita-module="caja"] [data-arqueo-responsive="1"] [data-arqueo-total-fijo] {
+    margin-inline: -2px;
+  }
+}
+@media (max-width: 360px) {
+  html[data-la-diseno="orbita"] #root main[data-la-orbita-module="caja"] [data-arqueo-responsive="1"] [role="group"][aria-label="Billetes y monedas en euros"] {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
 html[data-la-diseno="orbita"]:not([data-la-paleta]):not([data-la-personalizada]) #root [data-la-panel="orbita"] h2 em {
   background: linear-gradient(105deg,#d0abff,#b0a6ff 45%,#8cc3ff);
   background-clip: text;

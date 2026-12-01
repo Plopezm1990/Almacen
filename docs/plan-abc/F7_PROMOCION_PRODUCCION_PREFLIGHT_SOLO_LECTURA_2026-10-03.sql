@@ -245,7 +245,7 @@ select e.migracion, e.firma,
  order by e.migracion, e.firma;
 
 -- ============================================================================================================================
--- P4 · Copia de seguridad de las 80 funciones que las migraciones candidatas REEMPLAZAN (create or replace). Es la base de la recuperación:
+-- P4 · Copia de seguridad de las 83 funciones registradas para las migraciones candidatas y ventanas posteriores (create or replace). Es la base de la recuperación:
 --      guardar la salida completa (definición incluida) ANTES de aplicar nada. Solo lectura de catálogo.
 -- ============================================================================================================================
 select n.nspname as esquema, p.proname as funcion, pg_get_function_identity_arguments(p.oid) as argumentos,
@@ -258,6 +258,7 @@ select n.nspname as esquema, p.proname as funcion, pg_get_function_identity_argu
     'private.abc_b06_validar_anticipo_movimiento',
     'private.abc_c04_bloqueos_cierre',
     'private.abc_c04_guard_final_session',
+    'private.abc_c04_guard_movimiento_post_conteo',
     'private.abc_c05_guard_documento',
     'private.abc_calcular_linea_tpv',
     'private.abc_calcular_linea_tpv_configurada',
@@ -321,6 +322,8 @@ select n.nspname as esquema, p.proname as funcion, pg_get_function_identity_argu
     'public.abc_desasignar_cargo',
     'public.abc_duplicar_cargo',
     'public.abc_editar_cargo',
+    'public.abc_finalizar_cierre_sesion_caja',
+    'public.abc_reabrir_cierre_provisional',
     'public.abc_guardar_cargo_pantallas',
     'public.abc_listar_cargo_pantallas',
     'public.abc_listar_cargos',
