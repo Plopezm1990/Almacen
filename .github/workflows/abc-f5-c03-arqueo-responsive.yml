@@ -30,7 +30,9 @@ jobs:
       - name: Construir copia publicable de QA
         run: node .github/scripts/build-netlify-publish.mjs
       - name: Auditar arqueo en Chromium real
-        run: node .github/scripts/auditar-arqueo-responsive.mjs | tee arqueo-responsive-report.json
+        run: |
+          set -o pipefail
+          node .github/scripts/auditar-arqueo-responsive.mjs | tee arqueo-responsive-report.json
       - name: Conservar informe de geometría
         if: always()
         uses: actions/upload-artifact@v4
