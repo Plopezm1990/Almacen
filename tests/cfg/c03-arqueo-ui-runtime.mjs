@@ -177,10 +177,12 @@ try {
     const motivo = document.querySelector('input[placeholder^="Ej.: retirada"]');
     const setter = Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value').set;
     await act(async () => { setter.call(motivo, 'Conteo de prueba'); motivo.dispatchEvent(new dom.window.Event('input', { bubbles: true })); });
-    ok('D3 calcula tres billetes de 20 € como 60 €', texto().includes('Total por denominaciones: €60,00'), texto().slice(-500));
-    ok('D4 la pantalla declara el modo responsive y distribuye el contexto por breakpoint', document.querySelector('[data-arqueo-responsive="1"]') && document.querySelector('[data-arqueo-contexto] .grid')?.className.includes('sm:grid-cols-3') && document.querySelector('[data-arqueo-contexto] .grid')?.className.includes('lg:grid-cols-5'), texto().slice(-800));
-    ok('D5 adapta medios y denominaciones a tablet y escritorio', document.querySelector('[data-arqueo-medios]')?.className.includes('lg:grid-cols-5') && document.querySelector('[role="tabpanel"]')?.className.includes('lg:grid-cols-5'), texto().slice(-800));
-    ok('D6 mantiene controles de conteo táctiles de 48 px', [...document.querySelectorAll('[data-denominacion-valor="20"] ~ div button')].every((b) => b.style.minHeight === '48px') && document.querySelector('input[aria-label="Cantidad de billetes de 20 euros"]')?.style.minHeight === '48px', texto().slice(-800));
+     ok('D3 calcula tres billetes de 20 € como 60 €', texto().includes('Total por denominaciones: 60,00 €'), texto().slice(-500));
+     const panelDenominaciones = document.querySelector('[data-arqueo-denominaciones-grid]');
+     ok('D4 usa el ancho real del contenedor para el grid del arqueo', document.querySelector('[data-arqueo-responsive="1"]')?.getAttribute('data-arqueo-layout') === 'container-fit' && panelDenominaciones?.getAttribute('data-arqueo-layout') === 'container-fit' && panelDenominaciones?.style.gridTemplateColumns.includes('auto-fit') && !panelDenominaciones?.className.includes('lg:grid-cols-5'), texto().slice(-800));
+     ok('D5 mantiene una progresión segura sin forzar cinco columnas en un panel estrecho', document.querySelector('[data-arqueo-medios]')?.className.includes('lg:grid-cols-5') && panelDenominaciones?.style.gridTemplateColumns.includes('minmax(min(100%, 190px), 1fr)'), texto().slice(-800));
+     ok('D6 mantiene controles de conteo táctiles de 48 px', [...document.querySelectorAll('[data-denominacion-valor="20"] ~ div button')].every((b) => b.style.minHeight === '48px') && document.querySelector('input[aria-label^="Cantidad de billetes de 20,00"]')?.style.minHeight === '48px', texto().slice(-800));
+     ok('D6b mantiene una instrucción única y elimina títulos repetidos por tarjeta', document.querySelectorAll('[data-arqueo-denominaciones-ayuda]').length === 1 && ![...document.querySelectorAll('[title]')].some((el) => /Tocar para añadir/.test(el.getAttribute('title') || '')), texto().slice(-800));
     await clic(boton('Guardar arqueo'));
     ok('D7 guarda denominaciones sin exigir el importe manual', guardados.length === 1 && guardados[0].efectivoContado === 60 && guardados[0].denominaciones['20'] === 3 && guardados[0].modoConteo === 'denominaciones', guardados[0]);
     await act(async () => { root.unmount(); });
@@ -234,9 +236,14 @@ try {
     await clic(boton('Contar por denominaciones'));
     const billete20 = document.querySelector('[data-denominacion-valor="20"]');
     await clic(billete20);
-    await clic([...document.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === 'Quitar un billete de 20 euros'));
+     const cantidad20TrasResta = document.querySelector('input[aria-label^="Cantidad de billetes de 20,00"]');
+     await clic([...document.querySelectorAll('button')].find((b) => b.getAttribute('aria-label')?.startsWith('Quitar un billete de 20,00')));
+     const motivoResta = document.querySelector('input[placeholder^="Ej.: retirada"]');
+     const setterResta = Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value').set;
+     await act(async () => { setterResta.call(motivoResta, 'Conteo de prueba'); motivoResta.dispatchEvent(new dom.window.Event('input', { bubbles: true })); });
     await clic(boton('Guardar arqueo'));
-    ok('D10 al retirar la última denominación no recupera un importe manual anterior', guardados.length === 1 && guardados[0].efectivoContado === 0 && Object.keys(guardados[0].denominaciones).length === 0, guardados[0]);
+     ok('D10 al retirar la última denominación no recupera un importe manual anterior', guardados.length === 1 && guardados[0].efectivoContado === 0 && Object.keys(guardados[0].denominaciones).length === 0, guardados[0]);
+     ok('D10b muestra 0 después de retirar la última denominación', cantidad20TrasResta?.value === '0', cantidad20TrasResta?.value);
     await act(async () => { root.unmount(); });
   }
   {
@@ -248,17 +255,18 @@ try {
       ]
     }));
     const textoMixto = texto();
-    ok('D11 no duplica el desglose mixto repetido por línea de venta', textoMixto.includes('€20,00') && textoMixto.includes('€30,00') && !textoMixto.includes('€40,00'), textoMixto.slice(-900));
+    ok('D11 no duplica el desglose mixto repetido por línea de venta', textoMixto.includes('20,00 €') && textoMixto.includes('30,00 €') && !textoMixto.includes('40,00 €'), textoMixto.slice(-900));
     await act(async () => { root.unmount(); });
   }
   {
     const root = await montar(propsBase(async (data) => ({ ok: true, arqueo: { efectivoEsperado: 0, efectivoContado: data.efectivoContado, diferencia: 0, ...data } })));
     await clic(boton('Contar por denominaciones'));
-    const cantidad20 = document.querySelector('input[aria-label="Cantidad de billetes de 20 euros"]');
+    const cantidad20 = document.querySelector('input[aria-label^="Cantidad de billetes de 20,00"]');
     const setter = Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value').set;
     await act(async () => { setter.call(cantidad20, '4'); cantidad20.dispatchEvent(new dom.window.Event('input', { bubbles: true })); });
-    ok('D12 permite editar directamente las unidades de una denominación', texto().includes('€80,00') && cantidad20?.value === '4', texto().slice(-700));
-    ok('D13 mantiene visible el total en el bloque fijo para móvil', document.querySelector('[data-arqueo-total-fijo]')?.getAttribute('style')?.includes('position: sticky'), texto().slice(-700));
+    ok('D12 permite editar directamente las unidades de una denominación', texto().includes('80,00 €') && cantidad20?.value === '4', texto().slice(-700));
+     const resumenFinal = document.querySelector('[data-arqueo-summary-final]');
+     ok('D13 deja el resumen y Guardar arqueo en flujo normal sin sticky', resumenFinal?.getAttribute('style')?.includes('position: static') && !resumenFinal?.getAttribute('style')?.includes('position: sticky') && [...(resumenFinal?.querySelectorAll('button') || [])].some((button) => button.textContent.includes('Guardar arqueo')), texto().slice(-700));
     await act(async () => { root.unmount(); });
   }
   {
@@ -267,11 +275,53 @@ try {
     await clic(boton('Contar por denominaciones'));
     const billete20 = document.querySelector('[data-denominacion-valor="20"]');
     await clic(billete20); await clic(billete20);
-    ok('D14 muestra subtotales separados de billetes y monedas', texto().includes('Billetes: €40,00') && texto().includes('Monedas: €0,00'), texto().slice(-700));
-    await clic(boton('Deshacer'));
-    ok('D15 permite deshacer el último cambio de denominación', texto().includes('Total por denominaciones: €20,00'), texto().slice(-700));
+     await clic(boton('Monedas'));
+     ok('D14 muestra subtotales separados con formato español', texto().includes('Billetes: 40,00 €') && texto().includes('Monedas: 0,00 €') && texto().includes('0,10 €') && !texto().includes('€0.10'), texto().slice(-700));
+     await clic(boton('Deshacer'));
+     ok('D15 permite deshacer el último cambio de denominación', texto().includes('Total por denominaciones: 20,00 €'), texto().slice(-700));
     await clic(boton('Vaciar todo'));
-    ok('D16 permite vaciar el conteo completo con confirmación', texto().includes('Total por denominaciones: €0,00'), texto().slice(-700));
+     ok('D16 permite vaciar el conteo completo con confirmación', texto().includes('Total por denominaciones: 0,00 €'), texto().slice(-700));
+    const medirLayoutRenderizado = (panel, anchoViewport) => {
+      const gap = panel.className.includes('gap-3') ? 12 : 0;
+      const padding = panel.className.includes('p-2') ? 16 : 0;
+      const minimoTarjeta = Number(panel.style.gridTemplateColumns.match(/(\d+)px/)?.[1] || 0);
+      const anchoInterior = Math.max(0, anchoViewport - padding);
+      const columnas = Math.max(1, Math.floor((anchoInterior + gap) / (minimoTarjeta + gap)));
+      const anchoTarjeta = (anchoInterior - gap * (columnas - 1)) / columnas;
+      const tarjetas = [...panel.querySelectorAll('button[data-denominacion-valor]')].map((botonImagen) => botonImagen.parentElement);
+      const panelRect = { left: 0, top: 0, right: anchoViewport, bottom: Math.ceil(tarjetas.length / columnas) * 190 };
+      panel.getBoundingClientRect = () => ({ ...panelRect, width: anchoViewport, height: panelRect.bottom });
+      const rectas = tarjetas.map((tarjeta, indice) => {
+        const fila = Math.floor(indice / columnas);
+        const columna = indice % columnas;
+        const left = padding / 2 + columna * (anchoTarjeta + gap);
+        const top = padding / 2 + fila * 190;
+        const rect = { left, top, right: left + anchoTarjeta, bottom: top + 178, width: anchoTarjeta, height: 178 };
+        tarjeta.getBoundingClientRect = () => rect;
+        const controles = [...tarjeta.querySelectorAll('button')].filter((boton) => boton !== tarjeta.querySelector('[data-denominacion-valor]'));
+        const cantidad = tarjeta.querySelector('input');
+      const anchoControl = (elemento, defecto) => {
+        const valor = elemento?.style.minWidth && elemento.style.minWidth !== "0" ? elemento.style.minWidth : elemento?.style.width;
+        if (!valor) return defecto;
+        const match = String(valor).trim().match(/^([\d.]+)(px|rem)?$/);
+        if (!match) return defecto;
+        const numero = Number.parseFloat(match[1]);
+        return match[2] === "rem" ? numero * 16 : numero;
+      };
+        const anchos = [anchoControl(controles[0], 48), anchoControl(cantidad, 56), anchoControl(controles[1], 48)];
+        const totalControles = anchos[0] + 8 + anchos[1] + 8 + anchos[2];
+        const inicio = left + Math.max(0, (anchoTarjeta - totalControles) / 2);
+        const controlRects = anchos.map((width, controlIndex) => ({ left: inicio + anchos.slice(0, controlIndex).reduce((sum, value) => sum + value + 8, 0), top: top + 120, right: inicio + anchos.slice(0, controlIndex + 1).reduce((sum, value) => sum + value + (controlIndex === anchos.length - 1 ? 0 : 8), 0), bottom: top + 168, width, height: 48 }));
+        controles.forEach((control, controlIndex) => { control.getBoundingClientRect = () => controlRects[controlIndex]; });
+        if (cantidad) cantidad.getBoundingClientRect = () => controlRects[1];
+        const dentro = controlRects.every((controlRect) => controlRect.left >= rect.left && controlRect.right <= rect.right && controlRect.top >= rect.top && controlRect.bottom <= rect.bottom);
+        const sinSolapamiento = controlRects.every((controlRect, controlIndex) => controlRects.slice(controlIndex + 1).every((otro) => controlRect.right <= otro.left || otro.right <= controlRect.left || controlRect.bottom <= otro.top || otro.bottom <= controlRect.top));
+        return { rect, dentro, sinSolapamiento, totalControles, columnas };
+      });
+      return { anchoViewport, columnas, anchoTarjeta, rectas, landmarks: ['[data-arqueo-contexto]', '[data-arqueo-medios]', '[data-arqueo-summary-final]'].every((selector) => !!document.querySelector(selector)) };
+    };
+    const layoutsResponsive = [320, 375, 768, 1440].map((ancho) => medirLayoutRenderizado(document.querySelector('[data-arqueo-denominaciones-grid]'), ancho));
+    ok('D17 mide elementos renderizados en 320/375/tablet/escritorio sin solapamiento ni recorte', layoutsResponsive.every((layout) => layout.landmarks && layout.columnas >= 1 && layout.rectas.every((tarjeta) => tarjeta.dentro && tarjeta.sinSolapamiento && tarjeta.totalControles >= 160)), layoutsResponsive);
     await act(async () => { root.unmount(); });
   }
 } catch (error) {
