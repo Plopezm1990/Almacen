@@ -37,7 +37,13 @@ for (const [nombre, codigo] of fuentes) {
   assert.match(consulta, /expected_amount/, `${nombre}: lee el esperado del servidor`);
   assert.match(consulta, /contextoCierreA10\(\{ conDia: true \}\)/, `${nombre}: usa la sesión, el terminal y el día operativo del servidor`);
   assert.match(consulta, /return \{ ok: false, error: errorRpcA02\(error\) \}/, `${nombre}: un error del servidor se devuelve, no se disimula`);
-  assert.match(codigo, /listarEstacionesA10, abrirSesionCajaA10, consultarEsperadoCajaA24, iniciarCierreSesionCajaA10, confirmarCierreProvisionalA10, finalizarCierreSesionCajaA10, reabrirCierreProvisionalA10, consultarCierreCajaA10, consultarSesionCajaC01/, `${nombre}: la lógica expone también el flujo de cierre`);
+  // El flujo de cierre cuelga de la función de estaciones para que CocinaA10
+  // y Caja compartan una única autoridad de sesión. El retorno público sigue
+  // exponiendo la consulta del esperado; las acciones de cierre se enlazan
+  // como propiedades antes del retorno.
+  for (const accion of ['iniciarCierreSesionCajaA10', 'confirmarCierreProvisionalA10', 'finalizarCierreSesionCajaA10', 'reabrirCierreProvisionalA10', 'consultarCierreCajaA10']) {
+    assert.match(codigo, new RegExp(`listarEstacionesA10\\.${accion}\\s*=`), `${nombre}: la lógica expone ${accion} en la autoridad de estaciones`);
+  }
   assert.match(codigo, /const \{ abrirSesionCajaA10, consultarEsperadoCajaA24, iniciarCierreSesionCajaA10, confirmarCierreProvisionalA10, finalizarCierreSesionCajaA10, reabrirCierreProvisionalA10, consultarCierreCajaA10 \} = crearLogicaVenta\(/, `${nombre}: la pantalla recibe la consulta y las acciones de cierre`);
   assert.match(codigo, /consultarEsperadoServidor: modoSincronizadoPM08\(\) \? consultarEsperadoCajaA24 : null/, `${nombre}: solo con la cuenta sincronizada`);
 
