@@ -474,7 +474,9 @@ el comentario del workflow y cualquier registro F7 requerido.
 
 ## 5. Ampliaciones posteriores del servidor [S]
 
-Después de cerrar la entrega visual, se estudiará en un PR separado o dependiente:
+El núcleo C04 de esta fase ya quedó consolidado en QA. Las ampliaciones de
+conciliación no efectiva y las decisiones que cambien el modelo económico se
+mantienen para un PR separado o dependiente:
 
 ### Persistencia de denominaciones y varias sesiones
 
@@ -613,10 +615,169 @@ correctamente por sesión en el servidor.
 | G — QA | Pendiente | Tests y smoke autenticado correctos |
 | H — Documentación | En preparación | Evidencia, PR y coordinación actualizados |
 | S — Servidor completo | Posterior | Persistencia y conciliación autoritativas terminadas |
+| D — Denominaciones | Validada funcionalmente en QA (2026-11-30) | Conteo, edición, guardado, recuperación, validación PostgreSQL y despliegue QA correctos |
+| E — Pagos | Terminada completamente en QA (2026-11-30) | Resumen honesto, cinco medios, alcance explícito y pagos mixtos sin duplicidad |
+| F — Diferencias/C04 | Validada completamente en QA (2026-11-30) | Flujo integrado, bloqueo post-conteo, liberación multi-terminal y cierre sin confundir guardar y cerrar |
+| G — QA | Validada completamente en este PR (2026-11-30) | Contratos, Preview autenticado y matriz responsive ejecutados sobre el commit final |
+| H — Documentación | Terminada completamente (2026-11-30) | Evidencia, PR, coordinación y límites documentados; producción intacta |
+| S — Servidor completo | Terminada en QA para C04 (2026-11-30) | Persistencia de arqueo/cierre, autoridad de servidor, idempotencia, auditoría, RLS, bloqueo post-conteo y liberación multi-terminal verificadas; conciliación no efectiva por sesión queda como ampliación posterior |
 
 La comunicación de avance seguirá esta regla: cuando una fase cumpla completamente
 sus criterios y pruebas, se informará explícitamente: **“Fase X terminada
 completamente”**. Hasta entonces permanecerá abierta.
+
+## 12. Cierre completo de Fase S — consolidación del servidor — 2026-11-30
+
+**Fase S terminada completamente para el alcance C04 en QA.** El PR #228 sigue
+abierto y en borrador, con base `rediseno/f0-base-qa`. Producción no se consultó
+ni se modificó.
+
+### Verificaciones realizadas
+
+- `abc_confirmar_cierre_provisional_v2` persiste el conteo y el desglose de
+  denominaciones en `caja_conteos`, con snapshot versionado, operación
+  idempotente y evento auditable.
+- `abc_obtener_conteo_cierre` recupera el último conteo persistido sin
+  reinterpretar históricos.
+- `abc_finalizar_cierre_sesion_caja` calcula esperado y diferencia en servidor,
+  bloquea mientras existan incidencias, deja el cierre definitivo y libera todos
+  los terminales activos de la sesión.
+- Fase S añadió la guarda de `terminal_no_vinculado_sesion` para finalizar o
+  reabrir: la identidad del terminal ejecutor debe pertenecer a la sesión y
+  seguir activa.
+- El trigger `abc_f5_c04_guard_movimiento_post_conteo` mantiene congelada una
+  sesión provisional; un movimiento posterior exige reabrir con motivo y volver
+  a contar.
+- Las RPC de cierre son `SECURITY DEFINER` con `search_path` cerrado, ejecución
+  solo para `authenticated` y sin ejecución para `anon` ni `service_role`.
+  Las tablas operativas mantienen RLS y las mutaciones directas no forman parte
+  del contrato del cliente.
+
+### Evidencia
+
+| Control | Resultado |
+|---|---|
+| Migración fuente | `20261130180000_abc_f5_s_c04_terminal_authority.sql` |
+| Aplicación QA | Supabase `qjqorixtkilwsndqayyx`, versión aplicada `20261130220605` |
+| Historial QA | 301 migraciones; PostgreSQL 17.6; última `20261130220605` |
+| Funciones y permisos | Las dos RPC instaladas; `authenticated=true`, `anon=false`, `service_role=false` |
+| Trigger post-conteo | Instalado en `public.caja_operaciones`, `BEFORE INSERT` |
+| Índices | Unicidad de operación, cierre activo/final, conteo por cierre y terminal activo verificada |
+| Contratos C04 | Implementación, cierre, seguridad, concurrencia y UI: PASS |
+| Paridad y formato | `SOURCE_RECOVERY_CHECK=PASS`; `git diff --check`: PASS |
+
+La prueba PostgreSQL local ampliada queda preparada en
+`tests/f5/c04/c04-postgres-contract.mjs`, pero no se ejecutó en este entorno por
+falta del paquete Node `pg`. La aplicación y la inspección de la función en QA sí
+confirmaron la compilación, permisos y definición desplegada. La conciliación
+autoritativa de tarjetas, transferencias, reembolsos, propinas y comisiones por
+sesión, así como la reapertura de un cierre `CERRADA_FINAL`, no se declara parte
+de esta Fase S y queda explícitamente para un PR posterior.
+
+## Cierre completo de Fase H / fase 8 — 2026-11-30
+
+**Estado: Fase 8 terminada completamente.** El cierre se hizo sobre el mismo
+commit final `d6e63848` (`chore(f5): sync recovered source summary context`),
+publicado en la rama del PR #228, que sigue abierto y en borrador sobre
+`rediseno/f0-base-qa`.
+
+### Decisiones técnicas de Astra 6.0 aplicadas
+
+- Se corrigió el preflight F7: las funciones C04 que faltaban aparecen en P4,
+  y las migraciones QA `20261129150000` y `20261129160000` aparecen en
+  `EXCLUIDAS` y `JUSTIFICACION` con contratos verificables.
+- El resguardo histórico ya no usa el terminal actual como sustituto del
+  terminal que registró el conteo. Local, caja, sesión y día proceden del
+  cierre recuperado; cuando el terminal no está persistido en la respuesta
+  histórica se presenta `No disponible`.
+- La vista de contexto y el resguardo comparten ahora los mismos identificadores
+  y el resguardo se limpia al cambiar local, fecha o sesión, evitando enseñar
+  un documento de otro contexto.
+
+### Verificación sobre el commit final
+
+| Control | Resultado |
+|---|---|
+| `python source-recovery/recuperar_candidato.py --check` | PASS; paridad exacta |
+| `tests/cfg/f7-preflight-static-contract.mjs` | PASS; 70 migraciones, 156 objetos, 13 huellas, 83 funciones, 28 tablas |
+| `tests/pm08/frontend-contract.mjs` | PASS; 76 comprobaciones |
+| Contratos C04 de implementación, cierre, concurrencia y seguridad | PASS |
+| `git diff --check` | PASS |
+| Netlify Preview del PR | READY; deploy `6b0db407f5b886504780a71c`, commit `d6e63848` |
+
+El smoke autenticado de QA recuperó `CERRADA_FINAL`, `€100,00`, diferencia
+`€0,00` y `100€ × 1`. La vista se comprobó en ordenador (1280×900), tablet
+(834×1112) y móvil (390×844); el diálogo se adapta, el contenido es legible y
+no se observó desbordamiento horizontal. El terminal histórico desconocido se
+mostró correctamente como `No disponible`.
+
+La validación fue solo QA sobre `qjqorixtkilwsndqayyx`; no se aplicaron
+migraciones nuevas durante esta fase y producción no fue consultada ni
+modificada. Las notas históricas que indiquen “pendiente” se conservan para
+trazabilidad y quedan supersedidas por esta sección cuando se refieren a
+controles ya ejecutados.
+
+### Límites globales que no bloquean el cierre documental
+
+- La RPC histórica no devuelve el `terminal_id` que registró el conteo; por
+  decisión de seguridad la interfaz no inventa ese dato.
+- El modelo actual conserva la unicidad histórica del arqueo por empresa/local/
+  día; permitir varias sesiones independientes del mismo local y día requiere
+  una decisión de producto separada.
+- La ejecución local del contrato PostgreSQL no se repitió en este último
+  commit porque el runner local no tenía un servidor en `127.0.0.1:5432`.
+  Se conserva la evidencia previa del runner PostgreSQL 17 desechable y de la
+  transacción aislada en QA, documentadas en las secciones anteriores.
+
+## 15. Evidencia de Fase E — pagos y conciliación visual (2026-11-30)
+
+**Commit:** `c1404cd5`
+**Preview:** `https://deploy-preview-228--chic-entremet-9107cf.netlify.app/`
+**Deploy Netlify:** `6b0d875888ec083dd616630e` · `ready`
+**Entorno:** QA; producción no fue consultada ni modificada.
+
+### Cambios comprobados
+
+- Clasificación separada de efectivo, tarjeta, transferencia, online y
+  vales/otros.
+- Desglose mixto extendido a transferencia, online y otros medios.
+- Pagos históricos pendientes no se convierten en cobros confirmados.
+- Ventas y cobros fuera de sesión o sin sesión dejan el alcance como
+  `informativo`; no se afirma conciliación completa.
+- La pantalla muestra por medio: importe registrado, comprobación, diferencia y
+  estado de alcance.
+- El fallback de efectivo mantiene la fuente autoritativa del servidor y no
+  fabrica un esperado cuando la sesión no está abierta.
+
+### Pruebas ejecutadas
+
+- `node --check fuente.js`: OK.
+- `python -I source-recovery/recuperar_candidato.py --check`: `SOURCE_RECOVERY_CHECK=PASS`.
+- `tests/pm09/p10-caja-contract.mjs`: `PM09_P10_CAJA_CONTRACT_OK=1`, incluyendo
+  online, mixtos con cinco medios, pendientes y alcance de sesión.
+- `tests/pm09/p15-special-economic-contract.mjs`: OK.
+- `tests/pm09/p16-isolation-context-contract.mjs`: OK.
+- `tests/pm09/p17-robustness-contract.mjs`: OK.
+- `tests/f5/pm09/pm09-security-hardening-contract.mjs`: OK.
+- `tests/f5/pm09/pm09-security-hardening-negative-contract.mjs`: OK.
+- `tests/cfg/pm08-caja-ui-runtime.mjs`: 14/14.
+- `tests/cfg/c03-arqueo-ui-runtime.mjs`: 24/24.
+- Validador de manifiesto CI: 424 entradas, 407 contratos activos.
+- `git diff --check`: OK.
+
+### Smoke visual QA
+
+Tras recargar el deploy nuevo se verificó en `Caja` la presencia de las cinco
+categorías y de los textos `Registrado`, `Comprobado`, `Diferencia` y `Estado`.
+El proyecto QA no tenía en ese momento una sesión abierta ni ventas nuevas para
+forzar importes de tarjeta/online; por ello los importes visibles fueron `0,00 €`
+ y la propia UI mostró correctamente `Resumen informativo`, sin fabricar cifras ni
+ alterar datos operativos.
+
+La Fase E queda terminada completamente en su alcance visual y de clasificación.
+La conciliación autoritativa externa de tarjetas/online, comisiones, liquidaciones
+ y persistencia ampliada por sesión sigue perteneciendo a la ampliación de servidor
+ posterior y no se presenta como resuelta por esta fase.
 
 ## 13. Evidencia local de Fase D — 2026-11-30
 

@@ -324,6 +324,7 @@ select n.nspname as esquema, p.proname as funcion, pg_get_function_identity_argu
     'public.abc_duplicar_cargo',
     'public.abc_editar_cargo',
     'public.abc_finalizar_cierre_sesion_caja',
+    'public.abc_reabrir_cierre_provisional',
     'public.abc_guardar_cargo_pantallas',
     'public.abc_listar_cargo_pantallas',
     'public.abc_listar_cargos',

@@ -42,6 +42,7 @@ async function bootstrap(db) {
   await db.query(await readFile(resolve(root, 'supabase/migrations/20261129140000_abc_f5_c04_denominaciones_arqueo.sql'), 'utf8'));
   await db.query(await readFile(resolve(root, 'supabase/migrations/20261129150000_abc_f5_c04_liberar_terminales_auxiliares.sql'), 'utf8'));
   await db.query(await readFile(resolve(root, 'supabase/migrations/20261129160000_abc_f5_c04_bloquear_movimientos_post_conteo.sql'), 'utf8'));
+  await db.query(await readFile(resolve(root, 'supabase/migrations/20261130180000_abc_f5_s_c04_terminal_authority.sql'), 'utf8'));
   await db.query(`
     insert into auth.users(id) values ('${owner}') on conflict (id) do nothing;
     insert into public.empresas(id,nombre,activo) values ('${empresa}','Empresa C04',true);
@@ -139,6 +140,7 @@ try {
   assert.equal(started2.estado, 'EN_CIERRE');
   const provisional2 = await call(first, 'abc_confirmar_cierre_provisional', ['c04.pg.provisional.0003', empresa, local, { type: 'uuid', value: session2 }, { type: 'uuid', value: terminal }, 'EUR', 0, { type: 'date', value: day }]);
   assert.equal(provisional2.estado, 'CIERRE_PROVISIONAL');
+  await rejects(call(first, 'abc_reabrir_cierre_provisional', ['c04.pg.reopen.wrong-terminal', empresa, local, { type: 'uuid', value: session2 }, { type: 'uuid', value: terminal3 }, 'Terminal no vinculado', { type: 'date', value: day }]), 'terminal_no_vinculado_sesion');
   const reopened = await call(first, 'abc_reabrir_cierre_provisional', ['c04.pg.reopen.0001', empresa, local, { type: 'uuid', value: session2 }, { type: 'uuid', value: terminal }, 'Ajuste de arqueo', { type: 'date', value: day }]);
   assert.equal(reopened.estado, 'ABIERTA');
   await rejects(first.query(`update public.caja_sesiones set estado='CERRADA_FINAL' where id=$1`, [session2]), 'cierre_definitivo_requiere_provisional');
@@ -174,6 +176,10 @@ try {
   assert.deepEqual(recovered.conteo.denominaciones, persisted.rows[0].denominaciones);
   const replayed = await call(first, 'abc_confirmar_cierre_provisional_v2', ['c04.pg.provisional.v2.0001', empresa, local, { type: 'uuid', value: session3 }, { type: 'uuid', value: terminal3 }, 'EUR', 52.5, { type: 'date', value: day }, 'denominaciones', { type: 'jsonb', value: unidades }]);
   assert.equal(replayed.conteo_id, provisional3.conteo_id, 'la repetición idempotente debe devolver el mismo conteo');
+  await rejects(call(first, 'abc_finalizar_cierre_sesion_caja', ['c04.pg.final.wrong-terminal', empresa, local, { type: 'uuid', value: session3 }, { type: 'uuid', value: terminal }, 'EUR', { type: 'date', value: day }]), 'terminal_no_vinculado_sesion');
+  const finalized3 = await call(first, 'abc_finalizar_cierre_sesion_caja', ['c04.pg.final.0003', empresa, local, { type: 'uuid', value: session3 }, { type: 'uuid', value: terminal3 }, 'EUR', { type: 'date', value: day }]);
+  assert.equal(finalized3.estado, 'CERRADA_FINAL');
+  assert.equal(finalized3.terminales_liberados, 1);
 
   console.log('ABC_F5_C04_POSTGRES_CONTRACT=PASS');
 } finally {
