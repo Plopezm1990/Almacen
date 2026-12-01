@@ -44,7 +44,7 @@ for (const [nombre, codigo] of fuentes) {
   for (const accion of ['iniciarCierreSesionCajaA10', 'confirmarCierreProvisionalA10', 'finalizarCierreSesionCajaA10', 'reabrirCierreProvisionalA10', 'consultarCierreCajaA10']) {
     assert.match(codigo, new RegExp(`listarEstacionesA10\\.${accion}\\s*=`), `${nombre}: la lógica expone ${accion} en la autoridad de estaciones`);
   }
-  assert.match(codigo, /const \{ abrirSesionCajaA10, consultarEsperadoCajaA24, iniciarCierreSesionCajaA10, confirmarCierreProvisionalA10, finalizarCierreSesionCajaA10, reabrirCierreProvisionalA10, consultarCierreCajaA10 \} = crearLogicaVenta\(/, `${nombre}: la pantalla recibe la consulta y las acciones de cierre`);
+  assert.match(codigo, /const \{ abrirSesionCajaA10, consultarEsperadoCajaA24, iniciarCierreSesionCajaA10, confirmarCierreProvisionalA10, finalizarCierreSesionCajaA10, reabrirCierreProvisionalA10, consultarCierreCajaA10, registrarDiferenciaCajaA10, decidirDiferenciaCajaA10 \} = crearLogicaVenta\(/, `${nombre}: la pantalla recibe la consulta y las acciones de cierre`);
   assert.match(codigo, /consultarEsperadoServidor: modoSincronizadoPM08\(\) \? consultarEsperadoCajaA24 : null/, `${nombre}: solo con la cuenta sincronizada`);
 
   // 2. La pantalla.
