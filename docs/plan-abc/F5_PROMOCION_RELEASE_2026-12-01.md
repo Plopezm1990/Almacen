@@ -7,7 +7,7 @@ modificado Supabase de producción. La rama remota reservada para el PR es
 `promocion/f5-c04-release-20261201`.
 
 - Base de producción: `release` en `b92732efcd42fe85e9605a32a0be94ce55beaaf5`.
-- Rama local curada: `promotion/f5-c04-release-20261201-curated`.
+- Rama local de trabajo: `promotion/f5-c04-release-20261201-safe`.
 - QA de referencia: `rediseno/f0-base-qa` y sus fusiones de #228 y #239.
 - La rama curada se construyó desde `release` y selecciona únicamente los cambios
   de operación de salas, arqueo, cierre C04, conciliación y terminales que tienen
@@ -63,16 +63,24 @@ promoverá hasta corregir sus grants y añadir pruebas RLS ejecutadas como
 
 ## Verificaciones ejecutadas
 
-- Paridad de fuentes: `python -I source-recovery/recuperar_candidato.py --check`.
-- Inventario CI y pruebas negativas del manifiesto.
-- Preflight estático F7, incluyendo objetos, huellas, funciones reemplazadas,
-  migraciones excluidas y justificaciones.
-- Contratos C01, C02, C03 y C04.
-- PostgreSQL efímero.
-- Auditoría responsive de arqueo para móvil, tablet y escritorio.
-- Revisión de seguridad de producción: ausencia de cambios de CSP/deploy QA y
-  exclusión explícita del endurecimiento RLS bloqueado.
+- Paridad de fuentes: `python -I source-recovery/recuperar_candidato.py --check` —
+  `SOURCE_RECOVERY_CHECK=PASS`.
+- Inventario CI: `total_inventory=430`, `active_contract=413`; el validador del
+  manifiesto pasa.
+- Preflight estático F7: pasa con 70 migraciones, 156 objetos, 13 huellas, 83
+  funciones reemplazadas y 28 tablas.
+- Contratos C01/C02/C03/C04, PM08, CSP y reset de preview: pasan.
+- Auditoría funcional/responsive: C03 `24/24`, H38/H24 `67/67` y H61 de
+  impresión `PASS`; se cubren móvil, tablet y escritorio mediante runtime y
+  contratos estáticos existentes.
+- Revisión de seguridad: la producción no entra en modo QA, las peticiones al
+  Supabase productivo quedan bloqueadas desde Preview, no hay cambios de CSP ni
+  de reconocimiento de hosts de despliegue, y las migraciones de cargos están
+  ausentes de la diferencia contra `release`.
+- PostgreSQL efímero: pendiente de ejecutar en CI. El cliente `pg` está instalado,
+  pero en este entorno no hay servidor en `127.0.0.1:5432` y Docker no está
+  disponible. No se sustituye esta prueba por una falsa aprobación.
 
-El resultado de cada comprobación, con su comando y salida resumida, se añadirá a
-este documento antes de crear el PR. El PR se dejará abierto, con CI verde y listo
-para revisión; no se fusionará automáticamente.
+El PR se dejará abierto, con CI verde y listo para revisión; no se fusionará
+automáticamente. La verificación PostgreSQL y el estado verde de todos los jobs
+son condición previa para declarar completados los ocho puntos.
