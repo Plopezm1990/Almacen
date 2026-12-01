@@ -104931,6 +104931,27 @@ function PoliticasDescuentos({ empresa = null, localId = "", localNombre = "", e
     )
   );
 }
+// ==== IMPRESION INFORMES (H-61) ====
+// Al imprimir cualquier informe (no el ticket), lo plegado dentro de la zona de impresión (<details>: «Cómo se calcula», «Ver
+// pérdidas por tipo»...) sale desplegado en el papel y vuelve como estaba al terminar. Contrato: tests/rediseno/h61-impresion-global-contract.mjs
+function abrirDesplegablesImpresionH61(doc) {
+  if (!doc || typeof doc.querySelectorAll !== "function") return () => {};
+  if (doc.documentElement && doc.documentElement.classList && doc.documentElement.classList.contains("ticket-printing")) return () => {};
+  const cerrados = [...doc.querySelectorAll(".zona-impresion details")].filter((d2) => !d2.open);
+  cerrados.forEach((d2) => { d2.open = true; });
+  return () => cerrados.forEach((d2) => { d2.open = false; });
+}
+if (typeof window !== "undefined" && typeof window.addEventListener === "function" && !window.__laImpresionInformesH61) {
+  window.__laImpresionInformesH61 = true;
+  let restaurarDesplegablesH61 = null;
+  window.addEventListener("beforeprint", () => {
+    if (!restaurarDesplegablesH61) restaurarDesplegablesH61 = abrirDesplegablesImpresionH61(document);
+  });
+  window.addEventListener("afterprint", () => {
+    if (restaurarDesplegablesH61) { restaurarDesplegablesH61(); restaurarDesplegablesH61 = null; }
+  });
+}
+// ==== FIN IMPRESION INFORMES (H-61) ====
 function GestionAlmacen() {
   const [ready, setReady] = (0, import_react4.useState)(false);
   const [fallosGuardado, setFallosGuardado] = (0, import_react4.useState)([]);
@@ -107646,6 +107667,55 @@ function GestionAlmacen() {
           .zona-impresion table { page-break-inside: auto; }
           .zona-impresion tr { page-break-inside: avoid; page-break-after: auto; }
           .zona-impresion thead { display: table-header-group; }
+          /* H-61 (30/11/2026): informes en PDF completos. Esta regla global se pensó para el ticket: oculta la app con
+             visibility:hidden (lo oculto sigue ocupando sitio: hueco en blanco arriba) y pone overflow:hidden en html/body/#root
+             (lo que no cabe en la primera hoja se pierde). Para todo lo que NO es el ticket (html.ticket-printing, que fija su altura
+             con --ticket-print-height), mientras haya una .zona-impresion en pantalla: sus contenedores crecen y dejan de recortar,
+             lo que no la contiene sale del flujo, las tarjetas van planas, las tablas no se convierten en fichas (la-tablas-fichas.js
+             lo hace por debajo de 760 px, también en el papel del móvil) y ni filas ni etiquetas se parten entre páginas.
+             Los contenedores pasan a bloque: la carcasa (.la-orbita-shell) es una rejilla con una primera fila de 150 px para la
+             cabecera; ocultar la cabecera dejaba esa fila vacía (el hueco en blanco que se vio en el PDF del móvil, PR #238).
+             Contrato: tests/rediseno/h61-impresion-global-contract.mjs */
+          html:not(.ticket-printing):has(.zona-impresion),
+          html:not(.ticket-printing) body:has(.zona-impresion),
+          html:not(.ticket-printing) #root:has(.zona-impresion),
+          html:not(.ticket-printing) body *:has(.zona-impresion) {
+            height: auto !important; min-height: 0 !important; max-height: none !important;
+            overflow: visible !important; position: static !important; transform: none !important;
+            display: block !important; grid-row: auto !important; grid-column: auto !important;
+            margin-top: 0 !important; padding-top: 0 !important;
+          }
+          html:not(.ticket-printing) body *:has(.zona-impresion) > :not(:has(.zona-impresion)):not(.zona-impresion) { display: none !important; }
+          html:not(.ticket-printing) .zona-impresion .la-ui-card,
+          html[data-la-diseno]:not(.ticket-printing) #root .zona-impresion .la-ui-card { box-shadow: none !important; border: 1px solid #E2DBC7 !important; background: #FFFFFF !important; }
+          html:not(.ticket-printing) .zona-impresion .grid > *,
+          html:not(.ticket-printing) .zona-impresion li,
+          html:not(.ticket-printing) .zona-impresion tr { break-inside: avoid; page-break-inside: avoid; }
+          html:not(.ticket-printing) .zona-impresion table,
+          html:not(.ticket-printing) .zona-impresion table.la-tabla-fichas { display: table !important; width: 100% !important; border-collapse: collapse; }
+          html:not(.ticket-printing) .zona-impresion table.la-tabla-fichas > thead { display: table-header-group !important; }
+          html:not(.ticket-printing) .zona-impresion table.la-tabla-fichas > tbody { display: table-row-group !important; }
+          html:not(.ticket-printing) .zona-impresion table.la-tabla-fichas > tbody > tr { display: table-row !important; margin: 0 !important; padding: 0 !important; border: 0 !important; border-bottom: 1px solid #E2DBC7 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; }
+          html:not(.ticket-printing) .zona-impresion table.la-tabla-fichas > tbody > tr > td { display: table-cell !important; padding: 5px 8px !important; border: 0 !important; }
+          html:not(.ticket-printing) .zona-impresion table.la-tabla-fichas > tbody > tr > td::before { content: none !important; }
+          html:not(.ticket-printing) .zona-impresion summary { list-style: none; font-weight: 600; }
+          html:not(.ticket-printing) .zona-impresion summary::-webkit-details-marker { display: none; }
+          /* El tema pone una sola columna en los módulos por debajo de 760 px y el papel cuenta como estrecho: en el papel se respetan
+             las columnas que pide la pantalla (etiquetas de 3 en 3, tarjetas de 2 en 2...). */
+          html:not(.ticket-printing) .zona-impresion .grid.grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+          html:not(.ticket-printing) .zona-impresion .grid.grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+          html:not(.ticket-printing) .zona-impresion .grid.grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+          html:not(.ticket-printing) .zona-impresion thead tr,
+          html:not(.ticket-printing) .zona-impresion thead th { background: #F1E7CE !important; color: #17241C !important; letter-spacing: 0 !important; text-transform: none !important; }
+          /* Las cabeceras de tabla del tema usan --c-chrome (verde/negro de marca) con !important: en el papel, tono claro. */
+          html:not(.ticket-printing) .zona-impresion { --c-chrome: #F1E7CE; --c-on-chrome: #17241C; }
+          html[data-la-diseno]:not(.ticket-printing) #root main[data-la-orbita-module] .zona-impresion table thead th { background: #F1E7CE !important; color: #17241C !important; letter-spacing: 0 !important; text-transform: none !important; }
+          html:not(.ticket-printing) .zona-impresion td.text-right,
+          html:not(.ticket-printing) .zona-impresion th.text-right { text-align: right !important; }
+          html:not(.ticket-printing) .zona-impresion td.text-center,
+          html:not(.ticket-printing) .zona-impresion th.text-center { text-align: center !important; }
+          /* Cajas con scroll propio dentro del informe (p. ej. la tabla del inventario ciego): en el papel no hay scroll, se ve todo. */
+          html:not(.ticket-printing) .zona-impresion [style*="overflow"] { overflow: visible !important; max-height: none !important; }
           /* Lo impreso siempre en claro, sin importar el tema activo en pantalla */
           :root, [data-tema="oscuro"], [data-tema="claro"] {
             --c-bg: #F7F3E9 !important;
