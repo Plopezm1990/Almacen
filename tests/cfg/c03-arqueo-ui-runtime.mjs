@@ -181,7 +181,7 @@ try {
      const panelDenominaciones = document.querySelector('[data-arqueo-denominaciones-grid]');
      ok('D4 usa el ancho real del contenedor para el grid del arqueo', document.querySelector('[data-arqueo-responsive="1"]')?.getAttribute('data-arqueo-layout') === 'container-fit' && panelDenominaciones?.getAttribute('data-arqueo-layout') === 'container-fit' && panelDenominaciones?.style.gridTemplateColumns.includes('auto-fit') && !panelDenominaciones?.className.includes('lg:grid-cols-5'), texto().slice(-800));
      ok('D5 mantiene una progresión segura sin forzar cinco columnas en un panel estrecho', document.querySelector('[data-arqueo-medios]')?.className.includes('lg:grid-cols-5') && panelDenominaciones?.style.gridTemplateColumns.includes('minmax(min(100%, 190px), 1fr)'), texto().slice(-800));
-    ok('D6 mantiene controles de conteo táctiles de 48 px', [...document.querySelectorAll('[data-denominacion-valor="20"] ~ div button')].every((b) => b.style.minHeight === '48px') && document.querySelector('input[aria-label="Cantidad de billetes de 20 euros"]')?.style.minHeight === '48px', texto().slice(-800));
+     ok('D6 mantiene controles de conteo táctiles de 48 px', [...document.querySelectorAll('[data-denominacion-valor="20"] ~ div button')].every((b) => b.style.minHeight === '48px') && document.querySelector('input[aria-label^="Cantidad de billetes de 20,00"]')?.style.minHeight === '48px', texto().slice(-800));
      ok('D6b mantiene una instrucción única y elimina títulos repetidos por tarjeta', document.querySelectorAll('[data-arqueo-denominaciones-ayuda]').length === 1 && ![...document.querySelectorAll('[title]')].some((el) => /Tocar para añadir/.test(el.getAttribute('title') || '')), texto().slice(-800));
     await clic(boton('Guardar arqueo'));
     ok('D7 guarda denominaciones sin exigir el importe manual', guardados.length === 1 && guardados[0].efectivoContado === 60 && guardados[0].denominaciones['20'] === 3 && guardados[0].modoConteo === 'denominaciones', guardados[0]);
@@ -236,10 +236,13 @@ try {
     await clic(boton('Contar por denominaciones'));
     const billete20 = document.querySelector('[data-denominacion-valor="20"]');
     await clic(billete20);
-     const cantidad20TrasResta = document.querySelector('input[aria-label="Cantidad de billetes de 20 euros"]');
-     await clic([...document.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === 'Quitar un billete de 20 euros'));
+     const cantidad20TrasResta = document.querySelector('input[aria-label^="Cantidad de billetes de 20,00"]');
+     await clic([...document.querySelectorAll('button')].find((b) => b.getAttribute('aria-label')?.startsWith('Quitar un billete de 20,00')));
+     const motivoResta = document.querySelector('input[placeholder^="Ej.: retirada"]');
+     const setterResta = Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value').set;
+     await act(async () => { setterResta.call(motivoResta, 'Conteo de prueba'); motivoResta.dispatchEvent(new dom.window.Event('input', { bubbles: true })); });
     await clic(boton('Guardar arqueo'));
-    ok('D10 al retirar la última denominación no recupera un importe manual anterior', guardados.length === 1 && guardados[0].efectivoContado === 0 && Object.keys(guardados[0].denominaciones).length === 0, guardados[0]);
+     ok('D10 al retirar la última denominación no recupera un importe manual anterior', guardados.length === 1 && guardados[0].efectivoContado === 0 && Object.keys(guardados[0].denominaciones).length === 0, guardados[0]);
      ok('D10b muestra 0 después de retirar la última denominación', cantidad20TrasResta?.value === '0', cantidad20TrasResta?.value);
     await act(async () => { root.unmount(); });
   }
@@ -258,7 +261,7 @@ try {
   {
     const root = await montar(propsBase(async (data) => ({ ok: true, arqueo: { efectivoEsperado: 0, efectivoContado: data.efectivoContado, diferencia: 0, ...data } })));
     await clic(boton('Contar por denominaciones'));
-    const cantidad20 = document.querySelector('input[aria-label="Cantidad de billetes de 20 euros"]');
+    const cantidad20 = document.querySelector('input[aria-label^="Cantidad de billetes de 20,00"]');
     const setter = Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value').set;
     await act(async () => { setter.call(cantidad20, '4'); cantidad20.dispatchEvent(new dom.window.Event('input', { bubbles: true })); });
     ok('D12 permite editar directamente las unidades de una denominación', texto().includes('80,00 €') && cantidad20?.value === '4', texto().slice(-700));
