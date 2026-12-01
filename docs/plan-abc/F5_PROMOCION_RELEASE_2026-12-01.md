@@ -77,10 +77,10 @@ promoverá hasta corregir sus grants y añadir pruebas RLS ejecutadas como
   Supabase productivo quedan bloqueadas desde Preview, no hay cambios de CSP ni
   de reconocimiento de hosts de despliegue, y las migraciones de cargos están
   ausentes de la diferencia contra `release`.
-- PostgreSQL efímero: pendiente de ejecutar en CI. El cliente `pg` está instalado,
-  pero en este entorno no hay servidor en `127.0.0.1:5432` y Docker no está
-  disponible. No se sustituye esta prueba por una falsa aprobación.
+- PostgreSQL efímero: PASS en CI; el cliente `pg` y el servicio PostgreSQL
+  efímero ejecutaron los contratos C04-C12, `a09_postgres17`, `pm12-p08` y
+  `pm33-p05` sin fallos.
 
-El PR se dejará abierto, con CI verde y listo para revisión; no se fusionará
-automáticamente. La verificación PostgreSQL y el estado verde de todos los jobs
-son condición previa para declarar completados los ocho puntos.
+El PR queda abierto, con CI completamente verde y listo para revisión final; no
+se fusionará automáticamente. La revisión humana final sigue siendo el único
+paso externo antes de que el propietario decida fusionar.
