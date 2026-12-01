@@ -114923,7 +114923,7 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
   // de la sesión (el mismo cálculo que guarda abc_registrar_arqueo_caja). La pantalla no lo reconstruye con el historial local.
   async function consultarEsperadoCajaA24() {
     try {
-      const contexto = await contextoCierreA10({ conDia: false });
+      const contexto = await contextoCierreA10({ conDia: true });
       const { data, error } = await contexto.supabase.rpc("abc_previsualizar_arqueo_caja", {
         p_empresa_id: contexto.empresaId,
         p_local_id: contexto.localId,
