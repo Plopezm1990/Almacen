@@ -20,10 +20,27 @@ function check(condicion, mensaje) {
   else { console.error(`[FAIL] ${mensaje}`); fallos++; }
 }
 
+function documentFake() {
+  const head = { appendChild() {} };
+  return { head, documentElement: head, createElement() { return { setAttribute() {} }; } };
+}
+
 function ejecutar(hostname, inicial) {
   const localStorage = new LocalStorageFake(inicial);
-  const window = { location: { hostname } };
-  const contexto = vm.createContext({ window, localStorage, console });
+  const sessionStorage = new LocalStorageFake();
+  const document = documentFake();
+  const window = {
+    location: { hostname, href: `https://${hostname}/`, hash: '' },
+    localStorage,
+    sessionStorage,
+    Storage: LocalStorageFake,
+    setInterval() { return 0; },
+    clearInterval() {},
+    fetch: async () => ({ ok: true })
+  };
+  window.window = window;
+  window.document = document;
+  const contexto = vm.createContext({ window, localStorage, document, Storage: LocalStorageFake, console });
   vm.runInContext(codigo, contexto, { filename: 'reset-pruebas-preview.js' });
   return { window, localStorage, contexto };
 }
@@ -60,18 +77,23 @@ const operativos = {
 const previewHost = 'deploy-preview-10--chic-entremet-9107cf.netlify.app';
 const prodHost = 'chic-entremet-9107cf.netlify.app';
 
-// PREVIEW: debe limpiar todo lo operativo y conservar estructura + auth ajena al almacén.
+// PREVIEW: debe limpiar la copia anterior, dejar el bootstrap QA mínimo y
+// conservar la autenticación ajena al almacén.
 const preview = ejecutar(previewHost, { ...estructura, ...operativos });
 const snapPreview = preview.localStorage.snapshot();
-check(preview.window.__modoPruebasLocal === true, 'Preview entra en modo de pruebas local');
+check(preview.window.__modoPruebasQA === true, 'Preview entra en modo QA');
+check(preview.window.__modoPruebasLocal === false, 'Preview conectado no se marca como modo local');
 check(preview.window.__resetPruebasEjecutado === true, 'Preview ejecuta el reset en la primera carga');
-for (const k of Object.keys(estructura)) check(k in snapPreview, `Conserva estructura: ${k}`);
-for (const k of Object.keys(operativos).filter(k => k.startsWith('almacen:'))) check(!(k in snapPreview), `Borra dato operativo: ${k}`);
+const bootstrap = ['almacen:empresas', 'almacen:locales', 'almacen:localActivoId', 'almacen:productos', 'almacen:movimientos'];
+for (const k of bootstrap) check(k in snapPreview, `Deja bootstrap QA: ${k}`);
+for (const k of Object.keys(estructura).concat(Object.keys(operativos)).filter(k => k.startsWith('almacen:') && !bootstrap.includes(k))) {
+  check(!(k in snapPreview), `Borra dato anterior: ${k}`);
+}
 check(!('almacen__pendientes' in snapPreview), 'Elimina cola de pendientes anterior');
 check(!('almacen__borrados:movimientos' in snapPreview) && !('almacen__borrados:productos' in snapPreview), 'Elimina marcadores de borrados anteriores');
 check(!('almacen__caducidades_avisadas' in snapPreview), 'Elimina avisos de caducidad de datos antiguos');
 check(snapPreview['sb-auth-token-de-prueba'] === 'NO_TOCAR', 'No toca almacenamiento de autenticación ajeno a almacen:');
-check(snapPreview['la_suite_reset_pruebas_multilocal_v1'] === '1', 'Deja marcador de reset realizado');
+check(snapPreview['la_suite_reset_total_20260904_v6_qa'] === '1', 'Deja marcador de reset QA realizado');
 
 // Una sola vez: los datos creados DESPUÉS del reset deben sobrevivir a una recarga.
 preview.localStorage.setItem('almacen:productos', '[{"id":"nuevo-test"}]');
@@ -86,12 +108,12 @@ check(prod.window.__modoPruebasLocal !== true, 'Producción no entra en modo de 
 check(JSON.stringify(snapProd) === JSON.stringify(inicialProd), 'Producción queda byte-a-byte sin modificaciones');
 check(!('la_suite_reset_pruebas_multilocal_v1' in snapProd), 'Producción no recibe marcador del reset');
 
-// Integración estática: el reset se carga antes de nube y el puente no crea pendientes en modo pruebas.
+// Integración estática: el reset se carga antes de la aplicación.
 const posReset = index.indexOf('src="./reset-pruebas-preview.js"');
-const posNube = index.indexOf('var NUBE_URL =');
-check(posReset >= 0 && posReset < posNube, 'index carga el reset antes de inicializar la nube');
-check(index.includes('if (window.__modoPruebasLocal) {') && index.includes('window.NUBE_URL = "";') && index.includes('window.NUBE_CLAVE = "";'), 'Preview bloquea credenciales de nube en memoria');
-check(index.includes('else if (!window.__modoPruebasLocal) {\n        marcarPendiente(key);'), 'Preview no acumula una cola para subir datos de prueba después');
+const fuente = fs.readFileSync('fuente.js', 'utf8');
+check(index.includes('src="./reset-pruebas-preview.js"></script>') && index.indexOf('src="./reset-pruebas-preview.js"></script>') < index.indexOf('src="./fuente.js?v='), 'index carga el reset antes de la aplicación');
+check(codigo.includes('window.__modoPruebasQA = true;') && codigo.includes('QA_BLOCKED_PRODUCTION_SUPABASE'), 'Preview activa QA y bloquea Supabase productivo');
+check(posReset >= 0 && fuente.includes('window.__modoPruebasLocal') && fuente.includes('!window.__modoPruebasLocal'), 'La aplicación distingue modo local y sincronización');
 
 if (fallos) {
   console.error(`\n${fallos} comprobación(es) fallaron.`);
