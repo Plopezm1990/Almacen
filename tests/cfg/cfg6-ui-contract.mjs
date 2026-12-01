@@ -167,7 +167,14 @@ for (const c of ["abc_no_autenticado", "contexto_no_autorizado", "operation_id_c
 for (const c of lanzados) assert.ok(clavesErrores.includes(c), "falta el mensaje del error " + c);
 let todasLasMig = "";
 for (const n of await readdir(new URL("supabase/migrations/", root))) if (n.endsWith(".sql")) todasLasMig += lf(await read("supabase/migrations/" + n)) + "\n";
-for (const c of clavesErrores) assert.ok(todasLasMig.includes(`'${c}'`), "el mensaje " + c + " corresponde a un error real del servidor");
+// Este código describe una respuesta remota que el cliente valida antes de
+// traducirla; no es una excepción que el servidor lance. El resto del mapa sí
+// debe corresponder uno a uno con errores declarados por las RPC/migraciones.
+const erroresRespuestaCliente = new Set(["mapa_configuracion_sala_respuesta_invalida"]);
+for (const c of clavesErrores) {
+  if (erroresRespuestaCliente.has(c)) continue;
+  assert.ok(todasLasMig.includes(`'${c}'`), "el mensaje " + c + " corresponde a un error real del servidor");
+}
 assert.match(erroresDelComp, /abc_config_no_autorizado: "Solo el Propietario puede cambiar esta configuración en este local\."/);
 assert.match(comp, /function configMensajeError\(e2\) \{[\s\S]*?Object\.keys\(CONFIG_ERRORES\)\.find\(\(c3\) => texto\.includes\(c3\)\)[\s\S]*?return "No se pudo completar la operación\."/);
 
