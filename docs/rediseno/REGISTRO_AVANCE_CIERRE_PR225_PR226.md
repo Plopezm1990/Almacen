@@ -841,3 +841,12 @@ El usuario pidió explicación de cada pendiente y delegó la recomendación («
 - Validación sobre el código unido: H-59, H-60 y H-61 en verde; batería sin BD en curso antes de subir
 - Batería sin BD sobre `0e3aa1e2`: 362/362, `NODE_ACTIVE_FAIL=0`, `INFRA_FAIL=0`, árbol limpio; H-59, H-60 y H-61 PASS. Subido a #238
 - Siguiente acción: el usuario fusiona #238; después Claude comprueba producción
+
+## 2026-12-01 — PR #238 (H-61, impresión en PDF) fusionado
+
+- Hecho: el usuario fusionó #238 a las 04:43 UTC (merge `b92732ef`). Producción sirve los tres bloques (`RESULTADOS (H-59)`, `REPORTES (H-60)` e `IMPRESION INFORMES (H-61)`), el último al segundo intento
+- Con esto queda cerrada la mejora de Resultados, Reportes e impresión (#236, #237 y #238 en `release`) y el plan «puerta única de arranque» (#232 a #235)
+- Verificación en el Deploy Preview de #238 (usuario, móvil): el PDF de Resultados sale en A4, sin hueco arriba, completo y con tarjetas planas. **No verificado en producción con sesión**: en el panel de Claude solo se llega a la pantalla de acceso
+- Pendiente: que el usuario imprima en producción Resultados, Reportes, Etiquetas, Inventario ciego, APPCC y Saldo de almacén, y un ticket de venta, y confirme
+- Pendientes de decisión, sin cambios: D3 (política de segundo factor), E, D5, D6 y D8
+- Pendiente de Codex: #228 (nota en `output/LA-Suite-Traspaso-QA/NOTA_PARA_CODEX_PR228.md`)
