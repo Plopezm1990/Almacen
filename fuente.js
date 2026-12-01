@@ -101528,7 +101528,7 @@ function valorCF(item) {
 }
 var fmt = (n2) => (Number(n2) || 0).toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 var formatearImporteArqueoPM08 = (valor) => valor === null || valor === void 0 || valor === "" || !Number.isFinite(Number(valor)) ? "No disponible" : `${fmt(Number(valor))} €`;
-var formatearDenominacionArqueoPM08 = (valor) => Number(valor) < 5 ? `${Number(valor).toFixed(2).replace(".", ",")} €` : `${Number(valor).toFixed(0)} €`;
+var formatearDenominacionArqueoPM08 = (valor) => `${Number(valor).toFixed(2).replace(".", ",")} €`;
 async function hashPinPropietarioLocal(pin) {
   if (!pin) return "";
   const datos = new TextEncoder().encode("chocoloyos-pin-v1-" + pin);
@@ -126198,7 +126198,7 @@ function ResguardoArqueoPM08({ resguardo, onClose }) {
 function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, encargos = [], movimientosCaja = [], registrarMovimientoCaja, eliminarMovimientoCaja, leerBorradorArqueo, leerBorradorMovimientoCaja, abrirSesionCajaA10, consultarEsperadoServidor, iniciarCierreSesionCajaA10, confirmarCierreProvisionalA10, finalizarCierreSesionCajaA10, reabrirCierreProvisionalA10, consultarCierreCajaA10, registrarDiferenciaCajaA10, decidirDiferenciaCajaA10, localId = "", localNombre = "" }) {
   const h3 = import_react4.default.createElement;
   const valoresDenominacionCompleta = [500, 200, 100, 50, 20, 10, 5, 2, 1, 0.5, 0.2, 0.1, 0.05, 0.02, 0.01];
-  const formatearDenominacion = (valor) => valor < 5 ? valor.toFixed(2).replace(".", ",") : valor.toFixed(0);
+  const formatearDenominacion = (valor) => valor.toFixed(2).replace(".", ",");
   const imagenDenominacion = (valor) => valor >= 5 ? `./assets/euro/banknotes/banknote-${valor}.jpg` : `./assets/euro/coins/coin-${valor < 1 ? valor.toFixed(2) : valor}.png`;
   const [fecha, setFecha] = (0, import_react4.useState)(todayISO());
   const [contado, setContado] = (0, import_react4.useState)("");

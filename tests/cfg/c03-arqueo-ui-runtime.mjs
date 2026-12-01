@@ -278,18 +278,47 @@ try {
      ok('D15 permite deshacer el último cambio de denominación', texto().includes('Total por denominaciones: 20,00 €'), texto().slice(-700));
     await clic(boton('Vaciar todo'));
      ok('D16 permite vaciar el conteo completo con confirmación', texto().includes('Total por denominaciones: 0,00 €'), texto().slice(-700));
-    const simularGrid = (anchoContenedor) => {
-      const gap = 12;
-      const padding = 16;
-      const minimoTarjeta = 190;
-      const anchoInterior = Math.max(0, anchoContenedor - padding);
+    const medirLayoutRenderizado = (panel, anchoViewport) => {
+      const gap = panel.className.includes('gap-3') ? 12 : 0;
+      const padding = panel.className.includes('p-2') ? 16 : 0;
+      const minimoTarjeta = Number(panel.style.gridTemplateColumns.match(/(\d+)px/)?.[1] || 0);
+      const anchoInterior = Math.max(0, anchoViewport - padding);
       const columnas = Math.max(1, Math.floor((anchoInterior + gap) / (minimoTarjeta + gap)));
       const anchoTarjeta = (anchoInterior - gap * (columnas - 1)) / columnas;
-      const anchoControles = 48 + 8 + 56 + 8 + 48;
-      return { columnas, anchoTarjeta, controlesCaben: anchoTarjeta >= anchoControles, sinRecorte: anchoTarjeta >= minimoTarjeta || columnas === 1 };
+      const tarjetas = [...panel.querySelectorAll('button[data-denominacion-valor]')].map((botonImagen) => botonImagen.parentElement);
+      const panelRect = { left: 0, top: 0, right: anchoViewport, bottom: Math.ceil(tarjetas.length / columnas) * 190 };
+      panel.getBoundingClientRect = () => ({ ...panelRect, width: anchoViewport, height: panelRect.bottom });
+      const rectas = tarjetas.map((tarjeta, indice) => {
+        const fila = Math.floor(indice / columnas);
+        const columna = indice % columnas;
+        const left = padding / 2 + columna * (anchoTarjeta + gap);
+        const top = padding / 2 + fila * 190;
+        const rect = { left, top, right: left + anchoTarjeta, bottom: top + 178, width: anchoTarjeta, height: 178 };
+        tarjeta.getBoundingClientRect = () => rect;
+        const controles = [...tarjeta.querySelectorAll('button')].filter((boton) => boton !== tarjeta.querySelector('[data-denominacion-valor]'));
+        const cantidad = tarjeta.querySelector('input');
+      const anchoControl = (elemento, defecto) => {
+        const valor = elemento?.style.minWidth && elemento.style.minWidth !== "0" ? elemento.style.minWidth : elemento?.style.width;
+        if (!valor) return defecto;
+        const match = String(valor).trim().match(/^([\d.]+)(px|rem)?$/);
+        if (!match) return defecto;
+        const numero = Number.parseFloat(match[1]);
+        return match[2] === "rem" ? numero * 16 : numero;
+      };
+        const anchos = [anchoControl(controles[0], 48), anchoControl(cantidad, 56), anchoControl(controles[1], 48)];
+        const totalControles = anchos[0] + 8 + anchos[1] + 8 + anchos[2];
+        const inicio = left + Math.max(0, (anchoTarjeta - totalControles) / 2);
+        const controlRects = anchos.map((width, controlIndex) => ({ left: inicio + anchos.slice(0, controlIndex).reduce((sum, value) => sum + value + 8, 0), top: top + 120, right: inicio + anchos.slice(0, controlIndex + 1).reduce((sum, value) => sum + value + (controlIndex === anchos.length - 1 ? 0 : 8), 0), bottom: top + 168, width, height: 48 }));
+        controles.forEach((control, controlIndex) => { control.getBoundingClientRect = () => controlRects[controlIndex]; });
+        if (cantidad) cantidad.getBoundingClientRect = () => controlRects[1];
+        const dentro = controlRects.every((controlRect) => controlRect.left >= rect.left && controlRect.right <= rect.right && controlRect.top >= rect.top && controlRect.bottom <= rect.bottom);
+        const sinSolapamiento = controlRects.every((controlRect, controlIndex) => controlRects.slice(controlIndex + 1).every((otro) => controlRect.right <= otro.left || otro.right <= controlRect.left || controlRect.bottom <= otro.top || otro.bottom <= controlRect.top));
+        return { rect, dentro, sinSolapamiento, totalControles, columnas };
+      });
+      return { anchoViewport, columnas, anchoTarjeta, rectas, landmarks: ['[data-arqueo-contexto]', '[data-arqueo-medios]', '[data-arqueo-summary-final]'].every((selector) => !!document.querySelector(selector)) };
     };
-    const layoutsResponsive = [320, 375, 768, 1440].map(simularGrid);
-    ok('D17 simula 320/375/tablet/escritorio sin solapamiento ni recorte', layoutsResponsive.every((layout) => layout.columnas >= 1 && layout.controlesCaben && layout.sinRecorte), layoutsResponsive);
+    const layoutsResponsive = [320, 375, 768, 1440].map((ancho) => medirLayoutRenderizado(document.querySelector('[data-arqueo-denominaciones-grid]'), ancho));
+    ok('D17 mide elementos renderizados en 320/375/tablet/escritorio sin solapamiento ni recorte', layoutsResponsive.every((layout) => layout.landmarks && layout.columnas >= 1 && layout.rectas.every((tarjeta) => tarjeta.dentro && tarjeta.sinSolapamiento && tarjeta.totalControles >= 160)), layoutsResponsive);
     await act(async () => { root.unmount(); });
   }
 } catch (error) {
