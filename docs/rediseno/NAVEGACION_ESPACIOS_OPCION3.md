@@ -163,7 +163,32 @@ También pasan sintaxis, modelo, UI y móvil. Falta completar la matriz práctic
 
 ### Fase 5, pruebas y regresiones
 
-Estado: pendiente.
+Estado: terminada para los contratos y gates locales disponibles; runner `.sh` bloqueado en este Windows por `bash.exe` y runtime UI que requiere dependencias externas.
+
+Fecha: 2026-12-03.
+
+Inventario CI actualizado:
+
+- `tests/ci/manifiesto_clasificacion.json`: 436 entradas, 419 activas; Node activo 368. Se dieron de alta los cuatro contratos nuevos de navegación.
+- `.github/scripts/validar-manifiesto-ci.mjs`: constantes globales y de Node ajustadas a esos totales.
+- `.github/workflows/puerta-ci-release.yml`: comentario del inventario actualizado a `436 entradas: 419 activas`.
+- `index.html` y `tests/rediseno/p01-capas-y-migraciones-contract.mjs`: se actualizaron las marcas/huellas cache-busting de `la-apariencia.css` y `la-orbita-shell.js`, que sí cambiaron en esta implementación.
+
+Verificaciones PASS:
+
+```text
+python -I source-recovery/recuperar_candidato.py --check
+node .github/scripts/validar-manifiesto-ci.mjs
+node --check fuente.js
+node --check la-orbita-shell.js
+node tests/rediseno/orbita-espacios-modelo-contract.mjs
+node tests/rediseno/orbita-espacios-ui-contract.mjs
+node tests/rediseno/orbita-espacios-mobile-contract.mjs
+node tests/rediseno/orbita-espacios-busqueda-preferencias-contract.mjs
+node tests/rediseno/p01-capas-y-migraciones-contract.mjs
+```
+
+La batería Node completa del manifiesto se intentó: `368` contratos se ejecutaron y `345` terminaron correctamente. Los `23` fallos no son del cambio de navegación: son contratos preexistentes que requieren `CFG6_UI_DEPS`/`jsdom`, `CFG_SCOPE_DEPS`, `.netlify-dist` de build o recursos del runner no disponibles en este checkout. El runner oficial no pudo arrancar porque Windows devolvió acceso denegado al `bash.exe` de WindowsApps. Se mantienen como bloqueos explícitos para que CI remoto sea la autoridad antes del PR final; no se marcarán como verdes por inferencia.
 
 ### Fase 6, preview QA y revisión visual
 
