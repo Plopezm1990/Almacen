@@ -438,6 +438,10 @@ html[data-la-diseno="orbita"][data-tpv-caja="1"] #root .tpv-capa-volver {
 .la-orbita-espacios-sidebar[data-la-navegacion-contraida="true"] .la-orbita-espacios-module-main, .la-orbita-espacios-sidebar[data-la-navegacion-contraida="true"] .la-orbita-espacios-directory { justify-content: center; padding-inline: 0; }
 .la-orbita-espacios-sidebar[data-la-navegacion-contraida="true"] .la-orbita-espacios-chevron { width: 24px; }
 .la-orbita-espacios-sidebar[data-la-navegacion-contraida="true"] .la-orbita-espacios-screens, .la-orbita-espacios-sidebar[data-la-navegacion-contraida="true"] .la-orbita-espacios-directory-view { display: none; }
+/* Las acciones de cuenta viven en el menú AV; se conservan en el DOM para
+   que ese menú pueda reutilizar sus manejadores, pero no se duplican en el
+   lateral de espacios. */
+.la-orbita-espacios-sidebar[data-la-navegacion="espacios-v1"] .la-orbita-espacios-tools { display: none !important; }
 @media (min-width: 768px) and (max-width: 1199px) {
   .la-orbita-shell:has(> aside[data-la-navegacion="espacios-v1"]) { --la-shell-width: 160px; }
   .la-orbita-shell:has(> aside[data-la-navegacion="espacios-v1"] [data-la-navegacion-contraida="true"]) { --la-shell-width: 72px; }
