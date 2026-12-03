@@ -188,15 +188,54 @@ node tests/rediseno/orbita-espacios-busqueda-preferencias-contract.mjs
 node tests/rediseno/p01-capas-y-migraciones-contract.mjs
 ```
 
-La batería Node completa del manifiesto terminó con `368/368` contratos en verde usando `CFG6_UI_DEPS`, `CFG6E_UI_DEPS` y `CFG_SCOPE_DEPS` apuntando a dependencias temporales, además de `.netlify-dist` generado mediante el build oficial. Durante la primera pasada aparecieron dos contratos de caché con huellas antiguas (`marco-orbita` y `componentes-orbita`); se actualizaron para las marcas reales de `index.html` y ambos pasan ahora. El runner oficial `.sh` no pudo arrancar porque Windows devolvió acceso denegado al `bash.exe` de WindowsApps; el CI remoto sigue siendo la autoridad final.
+La batería Node completa del manifiesto terminó con `368/368` contratos en verde usando `CFG6_UI_DEPS`, `CFG6E_UI_DEPS` y `CFG_SCOPE_DEPS` apuntando a dependencias temporales, además de `.netlify-dist` generado mediante el build oficial. La reproducción local fue:
+
+```text
+$env:CFG6_UI_DEPS='C:\Users\pedro\AppData\Local\Temp\c03-ui-deps'
+$env:CFG6E_UI_DEPS=$env:CFG6_UI_DEPS
+$env:CFG_SCOPE_DEPS=$env:CFG6_UI_DEPS
+node --input-type=module -e "import fs from 'node:fs'; import {spawnSync} from 'node:child_process'; const m=JSON.parse(fs.readFileSync('tests/ci/manifiesto_clasificacion.json','utf8')); const tests=m.entries.filter(e=>e.classification==='active_contract'&&e.environment==='node').map(e=>e.path); const fails=[]; for(const p of tests){const r=spawnSync(process.execPath,[p],{encoding:'utf8',env:process.env}); if(r.status!==0) fails.push({p,status:r.status});} console.log(JSON.stringify({total:tests.length,failed:fails.length,fails},null,2)); process.exitCode=fails.length?1:0;"
+NODE_ACTIVE_BATTERY={"total":368,"failed":0,"fails":[]}
+```
+
+Durante la primera pasada aparecieron dos contratos de caché con huellas antiguas (`marco-orbita` y `componentes-orbita`); se actualizaron para las marcas reales de `index.html` y ambos pasan ahora. El runner oficial `.sh` no pudo arrancar porque Windows devolvió acceso denegado al `bash.exe` de WindowsApps; el CI remoto sigue siendo la autoridad final.
 
 ### Fase 6, preview QA y revisión visual
 
-Estado: pendiente.
+Estado: terminada.
+
+Fecha: 2026-12-03.
+
+Preview verificado en el mismo SHA de la rama:
+
+- PR: [#243 — navegación por espacios Órbita opción 3](https://github.com/Plopezm1990/Almacen/pull/243).
+- Preview QA: [deploy-preview-243--chic-entremet-9107cf.netlify.app](https://deploy-preview-243--chic-entremet-9107cf.netlify.app/).
+- Deploy Netlify: estado `ready`, contexto `deploy-preview`, commit `ca355160adcd2847403c35b173e3d3786a2d1c1c`, sin coincidencias del escáner de secretos.
+- Captura automática del deploy: [screenshot del preview](https://d33wubrfki0l68.cloudfront.net/6b114a1bb2f6fc8e5c18e129/screenshot_2026-12-03-10-53-32-0000_cecb595f.webp).
+
+Matriz práctica realizada con la sesión QA `pm07.smoke@qa.invalid`, sin acciones de escritura de datos:
+
+| Vista | Evidencia comprobada | Resultado |
+|---|---|---|
+| Ordenador `1440×900` | Lateral completo; Global; selector Operación/Gestión; subpantallas de Informes; búsqueda global con módulos de ambos espacios | PASS |
+| Tablet `1024×768` | Rail compacto de 160 px; colapso a 72 px; apertura del panel superpuesto de 280 px con etiquetas y subpantallas | PASS |
+| Tablet vertical `834×1112` | Panel superpuesto, lectura de módulos y ausencia de scroll horizontal | PASS |
+| Móvil `390×844` | Sin lateral; cabecera y navegación inferior; «Más» abre el directorio por espacios | PASS |
+| Móvil `360×800` y `320×568` | Navegación inferior, modal legible, contenido desplazable verticalmente y sin overflow horizontal | PASS |
+| Segunda vista móvil | `Inventario` abre `‹ Volver`, `Abrir módulo` y sus pantallas permitidas | PASS |
+| Límites responsive | Consultas CSS de móvil/tablet, overflow horizontal y visibilidad de lateral/barra en `766`, `768`, `1199` y `1200` px | PASS |
+
+Observación no bloqueante: en el rail tablet de 160 px algunas etiquetas largas se acortan visualmente; al abrir el panel superpuesto de 280 px se muestran completas. No se modificó porque la fase pide validar la opción aprobada, no introducir un rediseño adicional.
 
 ### Fase 7, entrega para aprobación
 
-Estado: pendiente.
+Estado: preparada para revisión; pendiente únicamente de que termine el CI remoto general.
+
+- PR creado como borrador contra `release`; base confirmada por GitHub: `12f8fac595fd476cd25add17da193d924deaf58b`.
+- El PR contiene 17 archivos y el preview está asociado automáticamente a la revisión #243.
+- Deploy Preview de Netlify: verde.
+- En el momento de esta actualización, la puerta de CI general sigue `in_progress`; los contratos específicos completados reportan éxito. Hay una ejecución histórica `P2-P06` fallida que no pertenece a esta implementación y no se ha reinterpretado como fallo de navegación.
+- No se ha marcado el PR como listo para revisión, no se ha fusionado y no se ha publicado producción.
 
 ### Fase 8, publicación
 
