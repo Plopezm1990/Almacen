@@ -28,5 +28,9 @@ assert.match(css, /\.la-orbita-espacios-brand img\s*\{[^}]*width: 128px; height:
 assert.match(css, /\.la-orbita-espacios-brand \.la-orbita-espacios-label\s*\{\s*display: none;/, 'css: el lateral no duplica el nombre junto al logotipo maestro');
 assert.match(css, /@media \(min-width: 768px\) and \(max-width: 1199px\)[\s\S]*?--la-shell-width: 160px/, 'css: tablet expandida mide 160 px');
 assert.match(css, /data-la-navegacion="espacios-v1"[^}]*display: none !important/, 'css: móvil no reserva lateral');
+assert.match(css, /\.la-orbita-espacios-sidebar\s*\{[\s\S]*?display: flex;[\s\S]*?overflow: hidden;[\s\S]*?overscroll-behavior: contain;/, 'css: el lateral nuevo no compite con su lista por el desplazamiento');
+assert.match(css, /\.la-orbita-espacios-nav\s*\{[\s\S]*?overflow-x: hidden;[\s\S]*?overflow-y: auto;[\s\S]*?overscroll-behavior: contain;/, 'css: la lista del lateral es la única zona vertical desplazable');
+assert.match(css, /\.la-orbita-main\s*\{[\s\S]*?overflow-x: hidden !important;[\s\S]*?overflow-y: auto !important;[\s\S]*?overscroll-behavior: contain;/, 'css: el contenido central no arrastra el viewport ni crea scroll horizontal');
+assert.match(css, /\.la-orbita-shell\s*\{[\s\S]*?max-width: 100vw;[\s\S]*?overscroll-behavior: none;/, 'css: el shell queda contenido en el viewport');
 
 console.log('REDISENO_ORBITA_ESPACIOS_UI=OK');

@@ -283,6 +283,37 @@ Estado: preparada para revisión; pendiente únicamente de que termine el CI rem
 
 Estado: no autorizada para esta ejecución. El usuario ha pedido detenerse antes de fusionar o publicar.
 
+### Ajuste posterior a Fase 6, viewport fijo y desplazamiento contenido
+
+Estado: terminado en código; pendiente de publicar el nuevo deploy Preview para la comprobación live.
+
+Solicitud: toda la suite debe ajustarse al viewport y no debe desplazarse como página completa al usar el cursor o la rueda. El contenido largo sigue siendo accesible mediante desplazamiento dentro de la superficie que lo contiene.
+
+Decisión técnica validada por la auditoría Astra 6.0:
+
+- No se bloquea indiscriminadamente `html`, `body` ni `#root`: el acceso, el buscador, la impresión multipágina y el TPV tienen ciclos de vida y superficies de desplazamiento propios.
+- El shell Órbita ya limita la altura a `100dvh`; se refuerza con `min-width: 0`, `max-width: 100vw` y `overscroll-behavior: none` para evitar arrastre del viewport y desbordamiento horizontal.
+- El lateral nuevo pasa a ser una columna flex con `overflow: hidden`; su cabecera queda fija y `.la-orbita-espacios-nav` es la única zona vertical desplazable. Esto evita que el lateral completo y la lista compitan por la rueda.
+- El panel central mantiene su desplazamiento interno vertical para que Inicio, tablas, arqueo y formularios largos sigan siendo utilizables; se oculta el desbordamiento horizontal accidental y se contiene el desplazamiento al llegar a los límites.
+- No se cambia ningún handler, permiso, ruta, dato, migración ni comportamiento de producción.
+
+Archivos y protección:
+
+- `la-apariencia.css`: ajuste de viewport, contención del overscroll y jerarquía de scroll del lateral/panel central.
+- `index.html`: caché de la hoja actualizada a `qa-orbita-shell-v99-20261203`.
+- `tests/rediseno/orbita-espacios-ui-contract.mjs`: protege la columna flex del lateral, la lista como única zona desplazable, el panel central sin scroll horizontal y el shell contenido en el viewport.
+- `tests/rediseno/componentes-orbita-contract.mjs`, `tests/rediseno/marco-orbita-contract.mjs` y `tests/rediseno/p01-capas-y-migraciones-contract.mjs`: actualizan la marca y la huella de caché (`ea4728e95123a96b`).
+
+Criterio de aceptación QA:
+
+1. En ordenador, tablet y móvil `document.documentElement` no debe crecer por encima del viewport ni mostrar scroll global.
+2. La rueda sobre la cabecera debe dejar la pantalla quieta; sobre el panel central debe mover solo el contenido central; sobre el lateral debe mover solo la lista de navegación.
+3. Al llegar al inicio o al final de una lista, el desplazamiento no debe encadenarse a otra superficie ni mover el viewport.
+4. No debe existir overflow horizontal en `1440×900`, `1024×768`, `768×1024`, `390×844` ni `360×800`.
+5. Deben seguir accesibles el buscador, el menú AV, el arqueo por denominaciones, tablas anchas mediante su scroll propio, teclado, zoom al 200 % e impresión.
+
+La rama permanece en el PR #243, en borrador, sin fusión ni publicación en producción.
+
 ## Alcance no negociable
 
 No rediseñar el panel principal, TPV, arqueo, cargos, editor de permisos o selector de locales. No cambiar base de datos ni permisos. No eliminar destinos porque no encajen en la ilustración. No fusionar ni publicar sin autorización específica posterior.

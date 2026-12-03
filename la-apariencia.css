@@ -206,7 +206,10 @@ html[data-la-diseno] #root main[data-la-orbita-module="inventario"] [style*="#dc
   grid-template-rows: var(--la-shell-header-height) minmax(0, 1fr) auto;
   min-height: 100dvh !important;
   height: 100dvh;
+  min-width: 0;
+  max-width: 100vw;
   overflow: hidden;
+  overscroll-behavior: none;
   background: var(--c-bg) !important;
 }
 .la-orbita-shell > .la-orbita-alert { position: fixed !important; inset: 0 0 auto; z-index: 10050; }
@@ -383,7 +386,15 @@ html[data-la-diseno="orbita"][data-tpv-caja="1"] #root .tpv-capa-volver {
 .la-orbita-shell:has(> aside.la-orbita-sidebar.la-orbita-colapsada) { --la-shell-width: 76px; }
 .la-orbita-shell:has(> aside[data-la-navegacion="espacios-v1"][data-la-navegacion-contraida="true"]) { --la-shell-width: 72px; }
 .la-orbita-shell:has(> aside[data-la-navegacion="espacios-v1"]) .la-orbita-pestanas { display: none !important; }
-.la-orbita-espacios-sidebar { padding: 16px 12px !important; gap: 8px; }
+.la-orbita-espacios-sidebar {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  padding: 16px 12px !important;
+  gap: 8px;
+}
+.la-orbita-espacios-head { flex: 0 0 auto; }
 .la-orbita-espacios-head { position: relative; display: grid; gap: 10px; min-width: 0; padding: 0 4px 12px; border-bottom: 1px solid color-mix(in srgb, var(--c-on-chrome, #fff) 16%, transparent); }
 .la-orbita-espacios-brand { display: flex; align-items: center; gap: 10px; min-height: 94px; padding-inline-end: 46px; color: var(--c-on-chrome, #fff); font: 700 15px/1.1 var(--la-font); }
 .la-orbita-espacios-brand img { width: 128px; height: 94px; object-fit: contain; object-position: left center; flex: none; }
@@ -391,7 +402,14 @@ html[data-la-diseno="orbita"][data-tpv-caja="1"] #root .tpv-capa-volver {
 .la-orbita-espacios-toggle { position: absolute; inset-block-start: 0; inset-inline-end: 0; width: 44px; height: 44px; border: 1px solid color-mix(in srgb, var(--c-on-chrome, #fff) 24%, transparent); border-radius: 10px; background: color-mix(in srgb, var(--c-on-chrome, #fff) 8%, transparent); color: var(--c-on-chrome, #fff); font-size: 20px; cursor: pointer; }
 .la-orbita-espacios-context { color: color-mix(in srgb, var(--c-on-chrome, #fff) 72%, transparent); font-size: 11px; line-height: 1.25; }
 .la-orbita-espacios-tools { display: flex; flex-wrap: wrap; gap: 6px; }
-.la-orbita-espacios-nav { min-height: 0; overflow: auto; padding-block: 4px; }
+.la-orbita-espacios-nav {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-block: 4px;
+}
 .la-orbita-espacios-heading { padding: 9px 10px 5px; color: color-mix(in srgb, var(--c-on-chrome, #fff) 54%, transparent); font: 700 10.5px/1.2 var(--la-font); letter-spacing: .1em; text-transform: uppercase; }
 .la-orbita-espacios-switcher { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; margin: 8px 0 12px; padding: 4px; border-radius: 10px; background: color-mix(in srgb, var(--c-on-chrome, #fff) 7%, transparent); }
 .la-orbita-espacios-switcher button { min-height: 44px; padding: 7px 8px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: color-mix(in srgb, var(--c-on-chrome, #fff) 72%, transparent); font: 650 12px/1.15 var(--la-font); cursor: pointer; }
@@ -633,7 +651,17 @@ html[data-la-diseno="orbita"] .la-orbita-pestana:focus-visible {
 .la-orbita-profile-menu { position: absolute; inset-block-start: calc(var(--la-shell-header-height) - 4px); inset-inline-end: clamp(14px, 2vw, 28px); z-index: 10020; display: grid; gap: 3px; width: min(230px, calc(100vw - 28px)); padding: 7px; border: 1px solid var(--c-border-control); border-radius: 12px; background: var(--c-surface); box-shadow: var(--la-shadow-2); }
 .la-orbita-profile-menu button { min-height: 44px; padding: 8px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--c-ink); font: 600 12.5px/1.2 var(--la-font); text-align: left; cursor: pointer; }
 .la-orbita-profile-menu button:hover { background: var(--c-accent-soft); color: var(--c-accent); }
-.la-orbita-main { grid-column: 2; grid-row: 2; min-height: 0; max-height: none !important; padding: clamp(14px, 2.2vw, 30px) !important; overflow: auto !important; }
+.la-orbita-main {
+  grid-column: 2;
+  grid-row: 2;
+  min-width: 0;
+  min-height: 0;
+  max-height: none !important;
+  padding: clamp(14px, 2.2vw, 30px) !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain;
+}
 .la-orbita-main[data-la-orbita-surface] { container-type: inline-size; }
 .la-orbita-main[data-la-orbita-surface="general"] > :is(h1, h2),
 .la-orbita-main[data-la-orbita-surface="inicio"] > :is(h1, h2) {
