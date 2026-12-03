@@ -248,6 +248,27 @@ Prueba práctica sobre el preview actualizado:
 - El menú AV muestra `Cuenta y seguridad`, `Cambiar tema`, `Modo empleado` y `Cerrar sesión`.
 - La comprobación se realizó sobre el commit `6f0a9024d43573e9167a48260af5ea64d7f62956`, deploy `6b1164744c98e5f439783c0b`, sin escritura de datos.
 
+### Ajuste posterior a Fase 6, colapso del lateral y logotipo maestro
+
+Estado: terminado en código y verificado en el preview QA actualizado.
+
+Hallazgo: al contraer el lateral, el `<aside>` reducía su ancho visual, pero la columna del `grid` conservaba el ancho expandido. El selector anterior buscaba `data-la-navegacion-contraida` en un descendiente del `<aside>`; el atributo vive en el propio `<aside>`, por lo que no se activaba y quedaba una franja negra entre el lateral y el contenido.
+
+Corrección:
+
+- `la-apariencia.css`: el estado nuevo usa `aside[data-la-navegacion="espacios-v1"][data-la-navegacion-contraida="true"]` y fija la columna en `72px`.
+- `la-apariencia.css`: el camino legacy usa `aside.la-orbita-sidebar.la-orbita-colapsada` y fija la columna en `76px`, evitando que el arreglo dependa de qué ruta de renderizado haya producido el lateral.
+- `la-apariencia.css`: el lateral usa el mismo `la-suite-logo.svg` que la cabecera principal. En escritorio expandido usa `128×94`, en tablet `98×80` y en estado contraído `56×48`; se oculta el texto duplicado `L&A Suite` junto al logotipo.
+- `tests/rediseno/orbita-espacios-ui-contract.mjs`: protege ambos selectores de columna, impide que vuelva el selector de descendiente incorrecto y fija la proporción del logotipo.
+- `index.html` y `tests/rediseno/p01-capas-y-migraciones-contract.mjs`: la hoja pasa a `qa-orbita-shell-v98-20261203`, huella `32c380b9203cbe1e`.
+
+Evidencia QA:
+
+- Commit funcional: `36fa2e2bbc059d66957cc604ec5f3de62f3363bb`.
+- Deploy: [deploy `6b117b38c2c39ba0db6efe64`](https://6b117b38c2c39ba0db6efe64--chic-entremet-9107cf.netlify.app/), estado `ready`, contexto `deploy-preview`.
+- El navegador sirvió `la-apariencia.css?v=qa-orbita-shell-v98-20261203` y el lateral montó `./la-suite-logo.svg`.
+- La verificación práctica se realizó sin escritura de datos. La superficie IAB disponible en esta sesión era móvil; la corrección de escritorio queda además cubierta por el contrato estructural exacto de las columnas `224→72` y `264/248→76`.
+
 ### Fase 7, entrega para aprobación
 
 Estado: preparada para revisión; pendiente únicamente de que termine el CI remoto general.
