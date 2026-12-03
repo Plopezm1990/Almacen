@@ -140,7 +140,26 @@ También pasan el modelo de espacios, el contrato de UI de escritorio y la compr
 
 ### Fase 4, búsqueda, preferencias y casos límite
 
-Estado: pendiente.
+Estado: terminada en código; la comprobación sobre preview QA se mantiene para Fase 6.
+
+Fecha: 2026-12-03.
+
+Archivos y decisiones:
+
+- `fuente.js`: el menú React publica un puente de catálogo permitido con todos los módulos, globales y «Otros», incluido el espacio que no esté visible. Cada resultado conserva su identificador real y navega mediante el guard existente.
+- `la-orbita-shell.js`: la búsqueda usa el puente cuando el menú nuevo está activo y solo usa el catálogo DOM para otros modos. Si el guard rechaza por permisos o formulario pendiente, el diálogo permanece abierto.
+- `fuente.js`: la preferencia `la-navegacion-espacios:v1:<ámbito>` guarda espacio explorado y contracción usando el ámbito existente de usuario/empresa/local. JSON corrupto, almacenamiento bloqueado o ausencia de ámbito dejan la navegación operativa en memoria.
+- La ruta real y sus permisos tienen prioridad sobre la preferencia: al cambiar usuario/local o abrir una pantalla desde otro acceso, se recalcula la ubicación y no se reutiliza el catálogo anterior.
+- No se añadió una consulta, permiso, rol, RPC o migración.
+
+Prueba de cierre:
+
+```text
+node tests/rediseno/orbita-espacios-busqueda-preferencias-contract.mjs
+REDISENO_ORBITA_BUSQUEDA_PREFERENCIAS=OK
+```
+
+También pasan sintaxis, modelo, UI y móvil. Falta completar la matriz práctica con el preview QA y registrar evidencias visuales, que corresponde a Fase 6.
 
 ### Fase 5, pruebas y regresiones
 

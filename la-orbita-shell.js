@@ -207,7 +207,14 @@
     var input = h("input", { type: "search", class: "la-orbita-search-input", placeholder: "Busca una pantalla, módulo o tarea", autocomplete: "off", "aria-label": "Buscar en la suite" });
     var lista = h("div", { class: "la-orbita-search-list", role: "listbox" });
     var vistos = new Set();
-    var items = botonesNavegacion().map(function (button) {
+    var puenteEspacios = window.__laNavegacionEspacios;
+    var items = puenteEspacios && typeof puenteEspacios.listar === "function" ? puenteEspacios.listar().map(function (item) {
+      return { label: item.label + " · " + item.modulo, navegar: function () { return puenteEspacios.navegar(item.id); } };
+    }).filter(function (item) {
+      if (!item.label || vistos.has(item.label)) return false;
+      vistos.add(item.label);
+      return true;
+    }) : botonesNavegacion().map(function (button) {
       return { label: textoVisible(button), button: button };
     }).filter(function (item) {
       if (!item.label || vistos.has(item.label)) return false;
@@ -220,7 +227,7 @@
       var encontrados = items.filter(function (item) { return !consulta || item.label.toLocaleLowerCase("es").includes(consulta); });
       encontrados.slice(0, 24).forEach(function (item) {
         var option = h("button", { type: "button", role: "option", class: "la-orbita-search-option", texto: item.label });
-        option.addEventListener("click", function () { item.button.click(); dialogo.close(); });
+        option.addEventListener("click", function () { var aceptada = item.navegar ? item.navegar() : (item.button.click(), true); if (aceptada !== false) dialogo.close(); });
         lista.appendChild(option);
       });
       if (!encontrados.length) lista.appendChild(h("p", { class: "la-orbita-context-empty", texto: "No hay pantallas que coincidan." }));
