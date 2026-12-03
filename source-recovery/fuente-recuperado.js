@@ -6795,7 +6795,8 @@ function GestionAlmacen() {
       contextoActivoPM15,
       mostrarEnlaceDevolucionProveedor,
       irADevolucionProveedor,
-      origenDevolucion: origenDevolucionOrbita
+      origenDevolucion: origenDevolucionOrbita,
+      ambitoNavegacion: ambitoRumbo
     }
   ), /* @__PURE__ */ import_react4.default.createElement("main", { className: "flex-1 min-w-0 p-4 md:p-7 overflow-y-auto", style: { maxHeight: "900px" } }, disenoNavegacion === "orbita" && /* @__PURE__ */ import_react4.default.createElement(PestanasAreaOrbita, { grupos: GRUPOS, tab, setTab: cambiarTabPM15, origenDevolucion: origenDevolucionOrbita, mostrarEnlaceDevolucionProveedor, irADevolucionProveedor }), disenoNavegacion === "rumbo" && (!window.__nubeActiva || miPerfil) && /* @__PURE__ */ import_react4.default.createElement(BuscadorRumbo, { grupos: gruposBase, tab, ambito: ambitoRumbo, puedeNavegar: puedeNavegarRediseno, navegar: navegarRediseno }), contenido), /* @__PURE__ */ import_react4.default.createElement(NavInferior, { tab, setTab: cambiarTabPM15, grupos: GRUPOS, pestanasFijas: pestanasFijasMovil, mostrarEnlaceDevolucionProveedor, irADevolucionProveedor, origenDevolucion: origenDevolucionOrbita })), showBackupView && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => setShowBackupView(false), title: "Tu respaldo" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-2", style: { color: C2.ink } }, 'Copia este texto y gu\xE1rdalo en alg\xFAn lugar seguro (notas, correo, Google Drive). Para restaurarlo m\xE1s adelante, p\xE9galo en "Restaurar respaldo".'), /* @__PURE__ */ import_react4.default.createElement(
     "textarea",
@@ -17676,14 +17677,19 @@ function PestanasAreaOrbita({ grupos, tab, setTab, origenDevolucion = "cliente",
     }, etiqueta)));
 }
 function SidebarOrbitaEspacios(props) {
-  const { grupos, tab, setTab, temaOscuro, setTemaOscuro, modoEmpleado, salirModoEmpleado, empleados, usuarioActivoId, entrarComoEmpleado, pinPropietario, miPerfil, contextoActivoPM15 = "", mostrarEnlaceDevolucionProveedor = false, irADevolucionProveedor, origenDevolucion = "cliente" } = props;
+  const { grupos, tab, setTab, temaOscuro, setTemaOscuro, modoEmpleado, salirModoEmpleado, empleados, usuarioActivoId, entrarComoEmpleado, pinPropietario, miPerfil, contextoActivoPM15 = "", mostrarEnlaceDevolucionProveedor = false, irADevolucionProveedor, origenDevolucion = "cliente", ambitoNavegacion = null } = props;
   const modelo = crearModeloEspaciosOrbita(grupos, { mostrarEnlaceDevolucionProveedor });
   const ubicacion = resolverUbicacionOrbita(modelo, tab, origenDevolucion);
-  const [espacioExplorado, setEspacioExplorado] = (0, import_react4.useState)(() => ubicacion?.espacioId === "gestion" ? "gestion" : "operacion");
+  const leerPreferencia = () => {
+    if (!ambitoNavegacion || typeof window === "undefined") return {};
+    try { const valor = JSON.parse(window.localStorage.getItem("la-navegacion-espacios:v1:" + ambitoNavegacion) || "{}"); return valor && typeof valor === "object" ? valor : {}; } catch (error) { return {}; }
+  };
+  const preferenciaInicial = leerPreferencia();
+  const [espacioExplorado, setEspacioExplorado] = (0, import_react4.useState)(() => ubicacion?.espacioId === "gestion" ? "gestion" : preferenciaInicial.espacio === "gestion" ? "gestion" : "operacion");
   const [moduloAbierto, setModuloAbierto] = (0, import_react4.useState)(() => ubicacion?.moduloId || null);
   const [directorioAbierto, setDirectorioAbierto] = (0, import_react4.useState)(false);
   const [moduloDirectorio, setModuloDirectorio] = (0, import_react4.useState)(null);
-  const [contraido, setContraido] = (0, import_react4.useState)(false);
+  const [contraido, setContraido] = (0, import_react4.useState)(() => preferenciaInicial.contraido === true);
   const [panelTabletAbierto, setPanelTabletAbierto] = (0, import_react4.useState)(false);
   const h = import_react4.default.createElement;
   (0, import_react4.useEffect)(() => {
@@ -17693,6 +17699,16 @@ function SidebarOrbitaEspacios(props) {
     setDirectorioAbierto(false);
     setModuloDirectorio(null);
   }, [tab, origenDevolucion, ubicacion?.espacioId, ubicacion?.moduloId]);
+  (0, import_react4.useEffect)(() => {
+    if (!ambitoNavegacion || typeof window === "undefined") return;
+    try { window.localStorage.setItem("la-navegacion-espacios:v1:" + ambitoNavegacion, JSON.stringify({ espacio: espacioExplorado, contraido })); } catch (error) {}
+  }, [ambitoNavegacion, espacioExplorado, contraido]);
+  (0, import_react4.useEffect)(() => {
+    const preferencia = leerPreferencia();
+    if ((!ubicacion || ubicacion.espacioId === "global") && (preferencia.espacio === "operacion" || preferencia.espacio === "gestion")) setEspacioExplorado(preferencia.espacio);
+    if (!ubicacion || ubicacion.espacioId === "global") setContraido(preferencia.contraido === true);
+    setPanelTabletAbierto(false);
+  }, [ambitoNavegacion, ubicacion?.espacioId]);
   const espacios = modelo.espacios;
   const espacioActual = espacios.find((espacio) => espacio.id === espacioExplorado) || espacios[0] || null;
   const navegar = (pantalla) => {
@@ -17702,6 +17718,19 @@ function SidebarOrbitaEspacios(props) {
     if (!aceptada) return false;
     return true;
   };
+  (0, import_react4.useEffect)(() => {
+    if (typeof window === "undefined") return undefined;
+    window.__laNavegacionEspacios = {
+      version: 1,
+      listar: () => modelo.todosLosModulos.flatMap((item) => item.pantallas.map((pantalla) => ({ id: pantalla.id, label: pantalla.label, modulo: item.titulo, accion: pantalla.accion || null }))),
+      navegar: (id) => {
+        const pantalla = modelo.todosLosModulos.flatMap((item) => item.pantallas).find((candidata) => candidata.id === id);
+        return navegar(pantalla);
+      }
+    };
+    try { window.dispatchEvent(new CustomEvent("la-navegacion-espacios:actualizada")); } catch (error) {}
+    return () => { if (window.__laNavegacionEspacios?.version === 1) delete window.__laNavegacionEspacios; };
+  }, [grupos, tab, origenDevolucion, mostrarEnlaceDevolucionProveedor]);
   const abrirModulo = (modulo) => {
     const destino = resolverDestinoModuloOrbita(modulo);
     if (modulo.id === moduloAbierto && (!destino || ubicacion?.moduloId === modulo.id)) {
