@@ -285,7 +285,7 @@ Estado: no autorizada para esta ejecución. El usuario ha pedido detenerse antes
 
 ### Ajuste posterior a Fase 6, viewport fijo y desplazamiento contenido
 
-Estado: terminado en código; pendiente de publicar el nuevo deploy Preview para la comprobación live.
+Estado: terminado en código y comprobado en el nuevo deploy Preview.
 
 Solicitud: toda la suite debe ajustarse al viewport y no debe desplazarse como página completa al usar el cursor o la rueda. El contenido largo sigue siendo accesible mediante desplazamiento dentro de la superficie que lo contiene.
 
@@ -311,6 +311,14 @@ Criterio de aceptación QA:
 3. Al llegar al inicio o al final de una lista, el desplazamiento no debe encadenarse a otra superficie ni mover el viewport.
 4. No debe existir overflow horizontal en `1440×900`, `1024×768`, `768×1024`, `390×844` ni `360×800`.
 5. Deben seguir accesibles el buscador, el menú AV, el arqueo por denominaciones, tablas anchas mediante su scroll propio, teclado, zoom al 200 % e impresión.
+
+Evidencia live del ajuste:
+
+- Commit: `edc988a46dbc0ddb69ba161f2ce5c08eebf850c1`.
+- Deploy Preview: [deploy `6b11d211134e9d5c72aadccd`](https://6b11d211134e9d5c72aadccd--chic-entremet-9107cf.netlify.app/), estado `ready`, commit coincidente y escáner de secretos sin coincidencias.
+- CSS servido: `la-apariencia.css?v=qa-orbita-shell-v99-20261203`.
+- En móvil `758×678`, el documento permanece en `758×678`, `scrollX=0`, `scrollY=0` y el shell ocupa exactamente el viewport. La rueda sobre la cabecera dejó `window.scrollY=0`; la rueda sobre el panel central movió solo `.la-orbita-main` (`scrollTop=427.2`) y mantuvo `window.scrollY=0`.
+- Las comprobaciones estáticas cubren además las reglas de ordenador/tablet: lateral nuevo como flex con cabecera fija y navegación como única zona desplazable; sin overflow horizontal accidental.
 
 La rama permanece en el PR #243, en borrador, sin fusión ni publicación en producción.
 
