@@ -1,0 +1,98 @@
+# Navegación por espacios, opción 3
+
+Estado: en ejecución en QA. No fusionar ni publicar desde este documento.
+
+Plan de referencia ilustrado: `output/plan-opcion-3/PLAN_IMPLEMENTACION.md` en el proyecto de trabajo de ChatGPT. El paquete contiene cuatro figuras: concepto elegido, distribución responsive, flujo de navegación y estados de permisos. La imagen es referencia visual; las rutas reales y este registro son la autoridad.
+
+## Registro de fases
+
+### Fase 0, base y contratos
+
+Estado: terminada.
+
+Fecha: 2026-12-03.
+
+Base registrada:
+
+- Repositorio: `Plopezm1990/Almacen`.
+- Rama de trabajo: `codex/navegacion-espacios-opcion-3`.
+- Checkout local inicial: `34ee23949abb37b248ea3104833ce56638d7d54a`.
+- `release` remoto verificado mediante GitHub: `12f8fac595fd476cd25add17da193d924deaf58b`.
+- Comparación remota `release` contra `34ee2394`: el único desfase es el commit de fusión, sin cambios de archivos; el árbol de trabajo es equivalente para iniciar esta rama.
+- Estado inicial del checkout: limpio.
+- No se modificaron Supabase, migraciones, permisos, dominios, CSP ni producción.
+
+Contratos encontrados:
+
+- `AREAS_ORBITA`, `areaOrbitaDeTab`, `agruparNavegacionOrbita` y `PestanasAreaOrbita` ya describen las diez áreas y sus destinos reales.
+- `SidebarGrupos` sigue renderizando el lateral React histórico; `NavInferior` y `BotonItemSheet` controlan la navegación móvil.
+- `la-orbita-shell.js` añade y sincroniza la capa visual, compactación, zonas, cabecera, búsqueda y navegación móvil mediante un `MutationObserver`.
+- La búsqueda del shell actual obtiene opciones desde botones visibles del DOM; esto no cubre por sí solo un módulo que esté en el espacio no mostrado.
+- La prueba de navegación protegida y el comportamiento de devoluciones a proveedor ya están cubiertos por los contratos existentes. Se conservarán.
+- `source-recovery/fuente-recuperado.js` mantiene paridad exacta con `fuente.js`.
+- La vista de cargos y permisos del PR #242, el selector de locales y el acceso al arqueo estaban presentes en la base; no se reabrirá su lógica en este trabajo.
+
+Línea base ejecutada, todo correcto:
+
+```text
+node --check fuente.js
+node --check la-orbita-shell.js
+python -I source-recovery/recuperar_candidato.py --check
+node tests/rediseno/orbita-pestanas-area-contract.mjs
+node tests/rediseno/marco-orbita-contract.mjs
+node tests/rediseno/marco-orbita-rutas-contract.mjs
+node tests/rediseno/movil-recorridos-orbita-contract.mjs
+node tests/rediseno/componentes-orbita-contract.mjs
+node tests/rediseno/css-orbita-legacy-contract.mjs
+node tests/pm13/p24-cargo-navigation-effective-access-contract.mjs
+node .github/scripts/validar-manifiesto-ci.mjs
+git diff --check
+```
+
+Resultados de referencia: paridad de fuentes PASS, 20 rutas Órbita PASS, 38/38 contrato de marco, navegación móvil PASS con controles táctiles de 44 px, P24 de navegación efectiva por cargo PASS, manifiesto CI 432 entradas y 415 activas.
+
+Discrepancias y decisiones antes de editar:
+
+1. El objeto local del commit de fusión de `release` no está en el clon; la comparación mediante GitHub confirma que la rama local usada tiene el mismo árbol que `release` y solo difiere en el commit de merge. La rama nueva parte de ese árbol equivalente.
+2. No se añadirá una migración ni se tocará autorización. Los espacios filtrarán grupos ya autorizados; no serán roles.
+3. La implementación debe tener un único propietario del estado de navegación. React será propietario del nuevo menú Órbita; el shell dejará de aplicar compactación y selección al nuevo menú mediante un atributo de modo explícito.
+4. El cambio de Operación a Gestión solo explorará otro grupo de módulos. No cambiará la pantalla ni descartará formularios. Elegir una pantalla sí usará el guard existente.
+5. Se mantendrá el mapa real de `AREAS_ORBITA`, incluyendo `devolucion_proveedor` con `irADevolucionProveedor` y el comportamiento de origen de devolución.
+
+Siguiente fase: construir el modelo puro de espacios y permisos y sus pruebas, antes de conectar las vistas.
+
+### Fase 1, modelo de espacios y permisos
+
+Estado: pendiente.
+
+### Fase 2, escritorio y shell
+
+Estado: pendiente.
+
+### Fase 3, tablet y móvil
+
+Estado: pendiente.
+
+### Fase 4, búsqueda, preferencias y casos límite
+
+Estado: pendiente.
+
+### Fase 5, pruebas y regresiones
+
+Estado: pendiente.
+
+### Fase 6, preview QA y revisión visual
+
+Estado: pendiente.
+
+### Fase 7, entrega para aprobación
+
+Estado: pendiente.
+
+### Fase 8, publicación
+
+Estado: no autorizada para esta ejecución. El usuario ha pedido detenerse antes de fusionar o publicar.
+
+## Alcance no negociable
+
+No rediseñar el panel principal, TPV, arqueo, cargos, editor de permisos o selector de locales. No cambiar base de datos ni permisos. No eliminar destinos porque no encajen en la ilustración. No fusionar ni publicar sin autorización específica posterior.
