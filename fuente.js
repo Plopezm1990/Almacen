@@ -118851,6 +118851,7 @@ function SidebarOrbitaEspacios(props) {
   const [directorioAbierto, setDirectorioAbierto] = (0, import_react4.useState)(false);
   const [moduloDirectorio, setModuloDirectorio] = (0, import_react4.useState)(null);
   const [contraido, setContraido] = (0, import_react4.useState)(false);
+  const [panelTabletAbierto, setPanelTabletAbierto] = (0, import_react4.useState)(false);
   const h = import_react4.default.createElement;
   (0, import_react4.useEffect)(() => {
     if (!ubicacion) return;
@@ -118875,6 +118876,15 @@ function SidebarOrbitaEspacios(props) {
       return;
     }
     if (navegar(destino)) setModuloAbierto(modulo.id);
+  };
+  const alternarContraido = () => {
+    const tablet = typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(min-width: 768px) and (max-width: 1199px)").matches;
+    if (tablet && contraido) {
+      setPanelTabletAbierto((valor) => !valor);
+      return;
+    }
+    setContraido((valor) => !valor);
+    setPanelTabletAbierto(false);
   };
   const renderPantalla = (pantalla, modulo) => {
     const Icon2 = pantalla.icon || Boxes;
@@ -118902,10 +118912,10 @@ function SidebarOrbitaEspacios(props) {
   };
   const renderGlobal = (modulo) => h("div", { key: modulo.id, className: "la-orbita-espacios-global" }, renderModulo(modulo));
   const listaDirectorio = moduloDirectorio ? [moduloDirectorio] : modelo.todosLosModulos;
-  return h("aside", { className: `la-orbita-sidebar la-orbita-espacios-sidebar${contraido ? " la-orbita-colapsada" : ""}`, "data-la-navegacion": "espacios-v1", "data-la-navegacion-contraida": contraido ? "true" : "false", "aria-label": "Navegación principal" },
+  return h("aside", { className: `la-orbita-sidebar la-orbita-espacios-sidebar${contraido ? " la-orbita-colapsada" : ""}`, "data-la-navegacion": "espacios-v1", "data-la-navegacion-contraida": contraido ? "true" : "false", "data-la-panel-tablet": panelTabletAbierto ? "true" : "false", "aria-label": "Navegación principal" },
     h("div", { className: "la-orbita-espacios-head" },
       h("div", { className: "la-orbita-espacios-brand" }, h("img", { src: LOGO_PROYECTO, alt: "L&A Suite" }), h("span", { className: "la-orbita-espacios-label" }, NOMBRE_PROYECTO)),
-      h("button", { type: "button", className: "la-orbita-espacios-toggle", "aria-label": contraido ? "Expandir navegación" : "Contraer navegación", "aria-expanded": !contraido, onClick: () => setContraido((valor) => !valor) }, contraido ? "»" : "«"),
+      h("button", { type: "button", className: "la-orbita-espacios-toggle", "aria-label": contraido ? (panelTabletAbierto ? "Cerrar menú de navegación" : "Abrir menú de navegación") : "Contraer navegación", "aria-expanded": !contraido || panelTabletAbierto, onClick: alternarContraido }, contraido ? (panelTabletAbierto ? "×" : "»") : "«"),
       contextoActivoPM15 && h("div", { className: "la-orbita-espacios-context la-orbita-espacios-label" }, contextoActivoPM15),
       h("div", { className: "la-orbita-espacios-tools" }, h(BotonTema, { temaOscuro, setTemaOscuro }), h(BotonSeguridadCuenta, null), h(BotonModoEmpleado, { modoEmpleado, salirModoEmpleado, empleados, usuarioActivoId, entrarComoEmpleado, pinPropietario, miPerfil }))
     ),
@@ -118979,7 +118989,48 @@ function BotonItemSheet({ it: it2, tab, onPick }) {
     !!it2.badge && /* @__PURE__ */ import_react4.default.createElement("span", { className: "ml-auto text-[13px] font-semibold px-2 py-1 rounded-full mono", style: { background: it2.badgeColor || C2.accentFill, color: it2.badgeTextColor || C2.onAccent, boxShadow: `0 0 0 1px ${C2.badgeRing}` } }, it2.badge)
   );
 }
+function NavInferiorOrbitaEspacios({ tab, setTab, grupos, pestanasFijas, mostrarEnlaceDevolucionProveedor = false, irADevolucionProveedor, origenDevolucion = "cliente" }) {
+  const [abierto, setAbierto] = (0, import_react4.useState)(false);
+  const [vista, setVista] = (0, import_react4.useState)("espacios");
+  const [espacioId, setEspacioId] = (0, import_react4.useState)("operacion");
+  const [modulo, setModulo] = (0, import_react4.useState)(null);
+  const modelo = crearModeloEspaciosOrbita(grupos, { mostrarEnlaceDevolucionProveedor });
+  const ubicacion = resolverUbicacionOrbita(modelo, tab, origenDevolucion);
+  const ETIQUETA_PESTANA = { dashboard: "Inicio", venta: "Sala", caja: "Caja", fichaje: "Fichaje" };
+  const h = import_react4.default.createElement;
+  (0, import_react4.useEffect)(() => {
+    if (ubicacion?.espacioId && ubicacion.espacioId !== "global") setEspacioId(ubicacion.espacioId);
+    if (ubicacion?.moduloId) setModulo(modelo.todosLosModulos.find((item) => item.id === ubicacion.moduloId) || null);
+  }, [tab, origenDevolucion, ubicacion?.espacioId, ubicacion?.moduloId]);
+  const navegar = (pantalla) => {
+    if (!pantalla) return false;
+    if (pantalla.accion === "devolucionProveedor") return !!irADevolucionProveedor?.();
+    const aceptada = setTab(pantalla.id);
+    if (aceptada) setAbierto(false);
+    return !!aceptada;
+  };
+  const abrirDirectorio = () => { setVista("espacios"); setModulo(null); setAbierto(true); };
+  const renderPantalla = (pantalla) => {
+    const Icon2 = pantalla.icon || Boxes;
+    const actual = pantalla.id === (ubicacion?.pantallaId || tab) || pantalla.id === "devolucion_proveedor" && origenDevolucion === "proveedor";
+    return h("button", { key: pantalla.id, type: "button", className: "la-orbita-mobile-screen", "aria-current": actual ? "page" : undefined, onClick: () => navegar(pantalla) }, h(Icon2, { size: 19, "aria-hidden": true }), h("span", null, pantalla.label), !!pantalla.badge && h("span", { className: "la-orbita-espacios-badge" }, pantalla.badge));
+  };
+  const renderModulo = (item) => h("button", { key: item.id, type: "button", className: "la-orbita-mobile-module", onClick: () => { setModulo(item); setVista("modulo"); } }, h(item.pantallas[0]?.icon || Boxes, { size: 21, "aria-hidden": true }), h("span", null, item.titulo), h(ChevronRight, { size: 18, "aria-hidden": true }));
+  const contenido = vista === "modulo" && modulo ? h("section", { className: "la-orbita-mobile-directory-detail", "aria-label": `Pantallas de ${modulo.titulo}` }, h("button", { type: "button", className: "la-orbita-mobile-back", onClick: () => { setVista("espacios"); setModulo(null); } }, "‹ Volver"), h("div", { className: "la-orbita-mobile-directory-title" }, modulo.titulo), h("button", { type: "button", className: "la-orbita-mobile-open-module", onClick: () => navegar(resolverDestinoModuloOrbita(modulo)) }, "Abrir módulo"), modulo.pantallas.map(renderPantalla)) : h("section", { className: "la-orbita-mobile-directory-home", "aria-label": "Directorio por espacios" },
+    modelo.globales.length > 0 && h("div", { className: "la-orbita-mobile-directory-group" }, h("div", { className: "la-orbita-mobile-directory-title" }, "Global"), modelo.globales.map((item) => renderModulo(item))),
+    modelo.espacios.filter((espacio) => espacio.id === espacioId || !espacioId).map((espacio) => h("div", { key: espacio.id, className: "la-orbita-mobile-directory-group" }, h("div", { className: "la-orbita-mobile-directory-title" }, espacio.titulo), espacio.modulos.map(renderModulo))),
+    h("div", { className: "la-orbita-mobile-directory-group" }, h("div", { className: "la-orbita-mobile-directory-title" }, "Explorar"), h("button", { type: "button", className: "la-orbita-mobile-module", onClick: () => { setEspacioId(null); setVista("todos"); } }, h(Files, { size: 21, "aria-hidden": true }), h("span", null, "Todos los módulos"), h(ChevronRight, { size: 18, "aria-hidden": true })))
+  );
+  const contenidoTodos = vista === "todos" ? h("section", { className: "la-orbita-mobile-directory-detail", "aria-label": "Todos los módulos" }, h("button", { type: "button", className: "la-orbita-mobile-back", onClick: () => setVista("espacios") }, "‹ Volver"), h("div", { className: "la-orbita-mobile-directory-title" }, "Todos los módulos"), modelo.todosLosModulos.map(renderModulo)) : contenido;
+  const selectorEspacios = h("div", { className: "la-orbita-mobile-space-switcher", role: "group", "aria-label": "Espacio" }, modelo.espacios.map((espacio) => h("button", { key: espacio.id, type: "button", "aria-pressed": espacio.id === espacioId, className: espacio.id === espacioId ? "is-active" : "", onClick: () => { setEspacioId(espacio.id); setVista("espacios"); setModulo(null); } }, espacio.titulo)));
+  const contenidoModal = vista === "espacios" ? h(import_react4.default.Fragment, null, selectorEspacios, contenidoTodos) : contenidoTodos;
+  return h(import_react4.default.Fragment, null,
+    h("div", { "data-la-barra-inferior": "", className: "md:hidden flex shrink-0 la-orbita-bottom-nav", style: { background: C2.surface, borderTop: `1px solid ${C2.line}` } }, pestanasFijas.map((it2) => { const Icon2 = it2.icon; const active = tab === it2.id; return h("button", { key: it2.id, type: "button", "aria-current": active ? "page" : undefined, onClick: () => setTab(it2.id), className: "flex-1 flex flex-col items-center gap-0.5 py-2 relative", style: { minHeight: 48 } }, active && h("span", { className: "absolute top-0 left-1/2 -translate-x-1/2 rounded-b", style: { width: 22, height: 2.5, background: C2.accentFill } }), h(Icon2, { size: 20, color: active ? C2.accent : C2.inkSoft }), h("span", { className: "text-[10.5px] font-medium", style: { color: active ? C2.accent : C2.inkSoft } }, ETIQUETA_PESTANA[it2.id] || it2.label)); }), h("button", { type: "button", onClick: abrirDirectorio, className: "flex-1 flex flex-col items-center gap-0.5 py-2", style: { minHeight: 48 } }, h(Ellipsis, { size: 20, color: C2.inkSoft }), h("span", { className: "text-[10.5px] font-medium", style: { color: C2.inkSoft } }, "Más"))),
+    abierto && h(Modal, { onClose: () => { setAbierto(false); setVista("espacios"); setModulo(null); }, title: vista === "modulo" && modulo ? modulo.titulo : vista === "todos" ? "Todos los módulos" : "Más" }, contenidoModal)
+  );
+}
 function NavInferior({ tab, setTab, grupos, pestanasFijas, mostrarEnlaceDevolucionProveedor = false, irADevolucionProveedor, origenDevolucion = "cliente", diseno = (typeof document !== "undefined" && document.querySelector("[data-la-contenedor]")?.getAttribute("data-la-contenedor")) || "" }) {
+  if (diseno === "orbita") return import_react4.default.createElement(NavInferiorOrbitaEspacios, { tab, setTab, grupos, pestanasFijas, mostrarEnlaceDevolucionProveedor, irADevolucionProveedor, origenDevolucion });
   const [abierto, setAbierto] = (0, import_react4.useState)(false);
   const idsFijos = new Set(pestanasFijas.map((it2) => it2.id));
   const ETIQUETA_PESTANA = { dashboard: "Inicio", venta: "Sala", caja: "Caja", fichaje: "Fichaje" };

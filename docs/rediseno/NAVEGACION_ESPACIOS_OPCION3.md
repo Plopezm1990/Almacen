@@ -118,7 +118,25 @@ Regresión ejecutada: modelo de espacios, mapa de 20 rutas, marco 38/38, recorri
 
 ### Fase 3, tablet y móvil
 
-Estado: pendiente.
+Estado: terminada en código; los recorridos con tamaños reales quedan en la revisión QA de Fase 6.
+
+Fecha: 2026-12-03.
+
+Archivos y decisiones:
+
+- `fuente.js`: `NavInferiorOrbitaEspacios` sustituye el menú «Más» de Órbita. Presenta selector de espacios, globales, módulos permitidos, «Todos los módulos» y una segunda vista de pantallas con «Volver».
+- `fuente.js`: explorar un módulo desde el directorio no cambia `tab`; «Abrir módulo» y las pantallas sí pasan por `setTab`/`cambiarTabPM15`, cerrando el modal solo cuando el guard acepta.
+- `fuente.js`: la barra inferior conserva los accesos autorizados actuales y sus etiquetas funcionales; el cambio no altera Sala/TPV, Caja ni Resultados.
+- `fuente.js` y `la-apariencia.css`: el lateral no reserva espacio en móvil; los controles táctiles tienen 48 px, el modal respeta `100dvh`/safe-area y el selector tablet puede abrir un panel superpuesto de 280 px mientras la columna queda en 72 px.
+
+Prueba de cierre:
+
+```text
+node tests/rediseno/orbita-espacios-mobile-contract.mjs
+REDISENO_ORBITA_ESPACIOS_MOVIL=OK
+```
+
+También pasan el modelo de espacios, el contrato de UI de escritorio y la comprobación de sintaxis. La captura en cada ancho y la prueba con puntero/teclado no se declaran realizadas hasta la Fase 6 sobre preview QA.
 
 ### Fase 4, búsqueda, preferencias y casos límite
 
