@@ -210,8 +210,9 @@ Preview verificado en el mismo SHA de la rama:
 
 - PR: [#243 — navegación por espacios Órbita opción 3](https://github.com/Plopezm1990/Almacen/pull/243).
 - Preview QA: [deploy-preview-243--chic-entremet-9107cf.netlify.app](https://deploy-preview-243--chic-entremet-9107cf.netlify.app/).
-- Deploy Netlify: estado `ready`, contexto `deploy-preview`, commit `a3028fdfc48fb593f2b14b9672fd66a54ab22e76`, sin coincidencias del escáner de secretos.
-- Captura automática del deploy: [screenshot del preview](https://d33wubrfki0l68.cloudfront.net/6b114b656a2255df0d9b0dbb/screenshot_2026-12-03-10-59-02-0000_d63570aa.webp).
+- Deploy Netlify: estado `ready`, contexto `deploy-preview`, commit `6f0a9024d43573e9167a48260af5ea64d7f62956`, sin coincidencias del escáner de secretos.
+- Permalink del deploy comprobado: [deploy `6b1164744c98e5f439783c0b`](https://6b1164744c98e5f439783c0b--chic-entremet-9107cf.netlify.app/).
+- Captura automática del deploy: [screenshot del preview](https://d33wubrfki0l68.cloudfront.net/6b1164744c98e5f439783c0b/screenshot_2026-12-03-12-45-56-0000_987jdd9czd04yrrppso798tuq.webp).
 
 Matriz práctica realizada con la sesión QA `pm07.smoke@qa.invalid`, sin acciones de escritura de datos:
 
@@ -227,12 +228,32 @@ Matriz práctica realizada con la sesión QA `pm07.smoke@qa.invalid`, sin accion
 
 Observación no bloqueante: en el rail tablet de 160 px algunas etiquetas largas se acortan visualmente; al abrir el panel superpuesto de 280 px se muestran completas. No se modificó porque la fase pide validar la opción aprobada, no introducir un rediseño adicional.
 
+### Ajuste posterior a Fase 6, acciones de cuenta ya disponibles en AV
+
+Estado: terminado en código y verificado en preview QA.
+
+Motivo: el lateral de espacios estaba mostrando cuatro acciones que ya existen en el menú de perfil AV: `Oscuro`, `Seguridad`, `Modo empleado` y `Cerrar sesión`. Se retiró la duplicación visual sin eliminar la lógica existente.
+
+Implementación:
+
+- `la-apariencia.css`: oculta únicamente `.la-orbita-espacios-tools` cuando está dentro del lateral nuevo con `data-la-navegacion="espacios-v1"`.
+- `fuente.js`: conserva montados `BotonTema`, `BotonSeguridadCuenta` y `BotonModoEmpleado`, incluidos sus manejadores, para que el shell pueda reutilizarlos desde AV.
+- `la-orbita-shell.js`: no se modifica; el menú AV sigue construyendo sus cuatro acciones y ejecuta los manejadores existentes.
+- `tests/rediseno/componentes-orbita-contract.mjs`: comprueba el alcance específico del selector, evita una regla global y protege la presencia de los componentes en el DOM.
+- `index.html` y `tests/rediseno/p01-capas-y-migraciones-contract.mjs`: se actualizan la marca y la huella de caché de `la-apariencia.css` a `qa-orbita-shell-v97-20261203` / `cdcb02d7cd807c01`.
+
+Prueba práctica sobre el preview actualizado:
+
+- El lateral de espacios no muestra ninguna de las cuatro acciones; el nodo conserva `display: none` solo en ese lateral.
+- El menú AV muestra `Cuenta y seguridad`, `Cambiar tema`, `Modo empleado` y `Cerrar sesión`.
+- La comprobación se realizó sobre el commit `6f0a9024d43573e9167a48260af5ea64d7f62956`, deploy `6b1164744c98e5f439783c0b`, sin escritura de datos.
+
 ### Fase 7, entrega para aprobación
 
 Estado: preparada para revisión; pendiente únicamente de que termine el CI remoto general.
 
 - PR creado como borrador contra `release`; base confirmada por GitHub: `12f8fac595fd476cd25add17da193d924deaf58b`.
-- El PR contiene 17 archivos y el preview está asociado automáticamente a la revisión #243.
+- El ajuste posterior de no duplicación visual está incluido en la rama del PR y el preview sigue asociado automáticamente a la revisión #243.
 - Deploy Preview de Netlify: verde.
 - En el momento de esta actualización, la puerta de CI general sigue `in_progress`; los contratos específicos completados reportan éxito. Hay una ejecución histórica `P2-P06` fallida que no pertenece a esta implementación y no se ha reinterpretado como fallo de navegación.
 - No se ha marcado el PR como listo para revisión, no se ha fusionado y no se ha publicado producción.
