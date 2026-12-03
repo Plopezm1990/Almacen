@@ -163,7 +163,7 @@ También pasan sintaxis, modelo, UI y móvil. Falta completar la matriz práctic
 
 ### Fase 5, pruebas y regresiones
 
-Estado: terminada para los contratos y gates locales disponibles; runner `.sh` bloqueado en este Windows por `bash.exe` y runtime UI que requiere dependencias externas.
+Estado: terminada para los contratos y gates locales disponibles. El runner `.sh` sigue sin poder arrancar en este Windows por `bash.exe`, pero se completó la batería Node con sus dependencias UI temporales y con el publish dir generado localmente.
 
 Fecha: 2026-12-03.
 
@@ -188,7 +188,7 @@ node tests/rediseno/orbita-espacios-busqueda-preferencias-contract.mjs
 node tests/rediseno/p01-capas-y-migraciones-contract.mjs
 ```
 
-La batería Node completa del manifiesto se intentó: `368` contratos se ejecutaron y `345` terminaron correctamente. Los `23` fallos no son del cambio de navegación: son contratos preexistentes que requieren `CFG6_UI_DEPS`/`jsdom`, `CFG_SCOPE_DEPS`, `.netlify-dist` de build o recursos del runner no disponibles en este checkout. El runner oficial no pudo arrancar porque Windows devolvió acceso denegado al `bash.exe` de WindowsApps. Se mantienen como bloqueos explícitos para que CI remoto sea la autoridad antes del PR final; no se marcarán como verdes por inferencia.
+La batería Node completa del manifiesto terminó con `368/368` contratos en verde usando `CFG6_UI_DEPS`, `CFG6E_UI_DEPS` y `CFG_SCOPE_DEPS` apuntando a dependencias temporales, además de `.netlify-dist` generado mediante el build oficial. Durante la primera pasada aparecieron dos contratos de caché con huellas antiguas (`marco-orbita` y `componentes-orbita`); se actualizaron para las marcas reales de `index.html` y ambos pasan ahora. El runner oficial `.sh` no pudo arrancar porque Windows devolvió acceso denegado al `bash.exe` de WindowsApps; el CI remoto sigue siendo la autoridad final.
 
 ### Fase 6, preview QA y revisión visual
 
