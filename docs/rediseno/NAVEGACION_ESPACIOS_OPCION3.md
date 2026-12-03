@@ -210,8 +210,8 @@ Preview verificado en el mismo SHA de la rama:
 
 - PR: [#243 — navegación por espacios Órbita opción 3](https://github.com/Plopezm1990/Almacen/pull/243).
 - Preview QA: [deploy-preview-243--chic-entremet-9107cf.netlify.app](https://deploy-preview-243--chic-entremet-9107cf.netlify.app/).
-- Deploy Netlify: estado `ready`, contexto `deploy-preview`, commit `ca355160adcd2847403c35b173e3d3786a2d1c1c`, sin coincidencias del escáner de secretos.
-- Captura automática del deploy: [screenshot del preview](https://d33wubrfki0l68.cloudfront.net/6b114a1bb2f6fc8e5c18e129/screenshot_2026-12-03-10-53-32-0000_cecb595f.webp).
+- Deploy Netlify: estado `ready`, contexto `deploy-preview`, commit `a3028fdfc48fb593f2b14b9672fd66a54ab22e76`, sin coincidencias del escáner de secretos.
+- Captura automática del deploy: [screenshot del preview](https://d33wubrfki0l68.cloudfront.net/6b114b656a2255df0d9b0dbb/screenshot_2026-12-03-10-59-02-0000_d63570aa.webp).
 
 Matriz práctica realizada con la sesión QA `pm07.smoke@qa.invalid`, sin acciones de escritura de datos:
 
