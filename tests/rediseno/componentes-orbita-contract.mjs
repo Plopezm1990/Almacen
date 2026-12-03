@@ -49,7 +49,7 @@ assert.match(source, /function entrarSinNube\(\)[\s\S]*__modoPruebasLocal = true
 assert.equal(localAccessBlock(source), localAccessBlock(recovery),
   'el acceso local debe conservar paridad entre fuente y recuperación');
 
-assert.match(index, /la-apariencia\.css\?v=qa-orbita-shell-v97-20261203/);
+assert.match(index, /la-apariencia\.css\?v=qa-orbita-shell-v98-20261203/);
 assert.match(index, /fuente\.js\?v=qa-orbita-home-v17-cargos-20261201/, 'fuente.js debe invalidar la caché tras recuperar los cargos personalizados');
 // 25/11/2026: el menú Más del móvil ya no lleva una lista fija de Compras;
 // enseña «En <área>» con las pestañas de AREAS_ORBITA (tabla de

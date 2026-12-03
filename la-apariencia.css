@@ -380,12 +380,14 @@ html[data-la-diseno="orbita"][data-tpv-caja="1"] #root .tpv-capa-volver {
    explícito evita que el shell legado vuelva a inferir zonas, selección o
    compactación leyendo el texto del DOM. */
 .la-orbita-shell:has(> aside[data-la-navegacion="espacios-v1"]) { --la-shell-width: 224px; }
-.la-orbita-shell:has(> aside[data-la-navegacion="espacios-v1"] [data-la-navegacion-contraida="true"]) { --la-shell-width: 72px; }
+.la-orbita-shell:has(> aside.la-orbita-sidebar.la-orbita-colapsada) { --la-shell-width: 76px; }
+.la-orbita-shell:has(> aside[data-la-navegacion="espacios-v1"][data-la-navegacion-contraida="true"]) { --la-shell-width: 72px; }
 .la-orbita-shell:has(> aside[data-la-navegacion="espacios-v1"]) .la-orbita-pestanas { display: none !important; }
 .la-orbita-espacios-sidebar { padding: 16px 12px !important; gap: 8px; }
 .la-orbita-espacios-head { position: relative; display: grid; gap: 10px; min-width: 0; padding: 0 4px 12px; border-bottom: 1px solid color-mix(in srgb, var(--c-on-chrome, #fff) 16%, transparent); }
-.la-orbita-espacios-brand { display: flex; align-items: center; gap: 10px; min-height: 44px; padding-inline-end: 46px; color: var(--c-on-chrome, #fff); font: 700 15px/1.1 var(--la-font); }
-.la-orbita-espacios-brand img { width: 38px; height: 38px; object-fit: contain; flex: none; }
+.la-orbita-espacios-brand { display: flex; align-items: center; gap: 10px; min-height: 94px; padding-inline-end: 46px; color: var(--c-on-chrome, #fff); font: 700 15px/1.1 var(--la-font); }
+.la-orbita-espacios-brand img { width: 128px; height: 94px; object-fit: contain; object-position: left center; flex: none; }
+.la-orbita-espacios-brand .la-orbita-espacios-label { display: none; }
 .la-orbita-espacios-toggle { position: absolute; inset-block-start: 0; inset-inline-end: 0; width: 44px; height: 44px; border: 1px solid color-mix(in srgb, var(--c-on-chrome, #fff) 24%, transparent); border-radius: 10px; background: color-mix(in srgb, var(--c-on-chrome, #fff) 8%, transparent); color: var(--c-on-chrome, #fff); font-size: 20px; cursor: pointer; }
 .la-orbita-espacios-context { color: color-mix(in srgb, var(--c-on-chrome, #fff) 72%, transparent); font-size: 11px; line-height: 1.25; }
 .la-orbita-espacios-tools { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -430,8 +432,8 @@ html[data-la-diseno="orbita"][data-tpv-caja="1"] #root .tpv-capa-volver {
 .la-orbita-mobile-space-switcher button.is-active { border-color: var(--c-accent-fill); background: var(--c-accent-soft); color: var(--c-accent); }
 .la-orbita-espacios-sidebar[data-la-navegacion-contraida="true"] { width: 72px !important; padding-inline: 8px !important; }
 .la-orbita-espacios-sidebar[data-la-navegacion-contraida="true"] .la-orbita-espacios-label, .la-orbita-espacios-sidebar[data-la-navegacion-contraida="true"] .la-orbita-espacios-context { display: none; }
-.la-orbita-espacios-sidebar[data-la-navegacion-contraida="true"] .la-orbita-espacios-brand { justify-content: center; padding-inline-end: 0; }
-.la-orbita-espacios-sidebar[data-la-navegacion-contraida="true"] .la-orbita-espacios-brand img { width: 42px; height: 42px; }
+.la-orbita-espacios-sidebar[data-la-navegacion-contraida="true"] .la-orbita-espacios-brand { justify-content: center; min-height: 48px; padding-inline-end: 0; }
+.la-orbita-espacios-sidebar[data-la-navegacion-contraida="true"] .la-orbita-espacios-brand img { width: 56px; height: 48px; }
 .la-orbita-espacios-sidebar[data-la-navegacion-contraida="true"] .la-orbita-espacios-toggle { position: static; justify-self: center; }
 .la-orbita-espacios-sidebar[data-la-navegacion-contraida="true"] .la-orbita-espacios-switcher { grid-template-columns: 1fr; }
 .la-orbita-espacios-sidebar[data-la-navegacion-contraida="true"] .la-orbita-espacios-switcher button { font-size: 0; }
@@ -444,7 +446,8 @@ html[data-la-diseno="orbita"][data-tpv-caja="1"] #root .tpv-capa-volver {
 .la-orbita-espacios-sidebar[data-la-navegacion="espacios-v1"] .la-orbita-espacios-tools { display: none !important; }
 @media (min-width: 768px) and (max-width: 1199px) {
   .la-orbita-shell:has(> aside[data-la-navegacion="espacios-v1"]) { --la-shell-width: 160px; }
-  .la-orbita-shell:has(> aside[data-la-navegacion="espacios-v1"] [data-la-navegacion-contraida="true"]) { --la-shell-width: 72px; }
+  .la-orbita-shell:has(> aside.la-orbita-sidebar.la-orbita-colapsada) { --la-shell-width: 76px; }
+  .la-orbita-shell:has(> aside[data-la-navegacion="espacios-v1"][data-la-navegacion-contraida="true"]) { --la-shell-width: 72px; }
   .la-orbita-espacios-sidebar { padding-inline: 8px !important; }
   .la-orbita-espacios-brand { font-size: 13px; }
   .la-orbita-espacios-switcher { grid-template-columns: 1fr; }
@@ -523,6 +526,14 @@ html[data-la-diseno] .la-orbita-sidebar [style*="rgba(184, 139, 69, 0.07)"] {
   width: 248px !important;
   padding: 16px 12px !important;
 }
+.la-orbita-sidebar.la-orbita-colapsada > div:first-child img,
+.la-orbita-sidebar-compacta > div:first-child > div:first-child .la-brand-master {
+  content: url("./la-suite-logo.svg") !important;
+  object-fit: contain;
+}
+.la-orbita-sidebar.la-orbita-colapsada > div:first-child img {
+  width: 56px !important; height: 48px !important; max-height: 48px !important;
+}
 .la-orbita-sidebar-compacta > div:first-child { margin-bottom: 14px !important; }
 .la-orbita-sidebar-compacta > div:first-child > div:first-child {
   display: flex !important; align-items: center; gap: 9px;
@@ -530,10 +541,10 @@ html[data-la-diseno] .la-orbita-sidebar [style*="rgba(184, 139, 69, 0.07)"] {
   padding: 3px !important; border: 0 !important; background: transparent !important;
 }
 .la-orbita-sidebar-compacta > div:first-child > div:first-child .la-brand-master {
-  width: 36px !important; height: 36px !important; max-height: 36px !important; object-fit: contain;
+  width: 128px !important; height: 94px !important; max-height: 94px !important; object-fit: contain;
 }
 .la-orbita-sidebar-compacta > div:first-child > div:first-child::after {
-  content: "L&A Suite"; color: var(--c-on-chrome, #fff); font: 700 14px/1 var(--la-font);
+  content: none;
 }
 .la-orbita-sidebar-compacta > div:first-child > div:nth-child(2) { display: none !important; }
 .la-orbita-sidebar-compacta > div:first-child > div:nth-child(3) {

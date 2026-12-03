@@ -21,6 +21,11 @@ assert.match(shell, /if \(!menuEspacios\) \{[\s\S]*?prepararToggle\(sidebar\);/,
 
 assert.match(css, /--la-shell-width: 224px/, 'css: escritorio expandido mide 224 px');
 assert.match(css, /--la-shell-width: 72px/, 'css: contraído mide 72 px');
+assert.match(css, /:has\(> aside\[data-la-navegacion="espacios-v1"\]\[data-la-navegacion-contraida="true"\]\)\s*\{\s*--la-shell-width: 72px;/, 'css: la columna del grid se contrae junto al lateral nuevo');
+assert.match(css, /\.la-orbita-shell:has\(> aside\.la-orbita-sidebar\.la-orbita-colapsada\)\s*\{\s*--la-shell-width: 76px;/, 'css: el lateral legacy contraído no deja una columna negra');
+assert.doesNotMatch(css, /aside\[data-la-navegacion="espacios-v1"\]\s+\[data-la-navegacion-contraida="true"\]/, 'css: no busca el estado contraído en un descendiente inexistente');
+assert.match(css, /\.la-orbita-espacios-brand img\s*\{[^}]*width: 128px; height: 94px;/, 'css: el logo expandido usa la misma proporción que la cabecera');
+assert.match(css, /\.la-orbita-espacios-brand \.la-orbita-espacios-label\s*\{\s*display: none;/, 'css: el lateral no duplica el nombre junto al logotipo maestro');
 assert.match(css, /@media \(min-width: 768px\) and \(max-width: 1199px\)[\s\S]*?--la-shell-width: 160px/, 'css: tablet expandida mide 160 px');
 assert.match(css, /data-la-navegacion="espacios-v1"[^}]*display: none !important/, 'css: móvil no reserva lateral');
 
