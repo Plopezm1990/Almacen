@@ -17331,6 +17331,15 @@ const AREAS_ORBITA = [
   { id: "organizacion", titulo: "Organizaci\xF3n", destino: "configuracion", pestanas: [["configuracion", "Configuraci\xF3n del local"], ["locales", "Locales de la empresa"], ["descuentos", "Descuentos y cortes\xEDas"]] },
   { id: "sistema", titulo: "Sistema", destino: "auditoria", pestanas: [["auditoria", "Auditor\xEDa"], ["respaldos", "Respaldos y puntos guardados"], ["notificaciones", "Notificaciones"], ["errores_sistema", "Errores del sistema"]] }
 ];
+/* Opción 3: los espacios solo organizan la presentación. No son roles, no
+   conceden permisos y no sustituyen a AREAS_ORBITA. Global contiene los dos
+   accesos transversales; «Todos los módulos» es un directorio virtual que el
+   consumidor visual puede abrir sin inventar una pantalla de negocio. */
+const ESPACIOS_ORBITA = [
+  { id: "operacion", titulo: "Operaci\xF3n", areaIds: ["servicio", "caja_fiscalidad", "compras", "inventario"] },
+  { id: "gestion", titulo: "Gesti\xF3n", areaIds: ["equipo", "calidad", "informes", "organizacion"] }
+];
+const AREAS_GLOBALES_ORBITA = ["inicio", "sistema"];
 function areaOrbitaDeTab(tab, origenDevolucion = "cliente") {
   if (tab === "devoluciones" && origenDevolucion === "proveedor") return AREAS_ORBITA.find((area) => area.id === "compras");
   return AREAS_ORBITA.find((area) => area.pestanas.some(([id]) => id === tab)) || null;
@@ -17347,6 +17356,64 @@ function agruparNavegacionOrbita(grupos) {
      está en la tabla, aparece aparte en vez de desaparecer. */
   const sinArea = todos.filter((item) => !usados.has(item.id));
   return sinArea.length ? areas.concat([{ titulo: "Otros", items: sinArea }]) : areas;
+}
+function resolverDestinoModuloOrbita(modulo) {
+  if (!modulo || !Array.isArray(modulo.pantallas)) return null;
+  return modulo.pantallas.find((item) => item.id === modulo.destino) || modulo.pantallas[0] || null;
+}
+function crearModeloEspaciosOrbita(grupos, { mostrarEnlaceDevolucionProveedor = false } = {}) {
+  const agrupadas = agruparNavegacionOrbita(Array.isArray(grupos) ? grupos : []);
+  const porArea = new Map(agrupadas.filter((grupo) => grupo.areaOrbita).map((grupo) => [grupo.areaOrbita, grupo]));
+  const crearModulo = (areaId) => {
+    const area = AREAS_ORBITA.find((candidata) => candidata.id === areaId);
+    const grupo = porArea.get(areaId);
+    if (!area || !grupo || !Array.isArray(grupo.items) || grupo.items.length === 0) return null;
+    const pantallas = area.pestanas.map(([id, etiqueta]) => {
+      const item = grupo.items.find((candidata) => candidata.id === id);
+      return item ? { ...item, label: etiqueta || item.label } : null;
+    }).filter(Boolean);
+    if (areaId === "compras" && mostrarEnlaceDevolucionProveedor && grupo.devolucionProveedor) {
+      const devolucion = porArea.get("caja_fiscalidad")?.items?.find((item) => item.id === "devoluciones") || grupo.items.find((item) => item.id === "devoluciones");
+      if (devolucion && !pantallas.some((item) => item.id === "devolucion_proveedor")) {
+        pantallas.push({ ...devolucion, id: "devolucion_proveedor", label: "Devoluciones a proveedor", accion: "devolucionProveedor", tab: "devoluciones" });
+      }
+    }
+    if (pantallas.length === 0) return null;
+    return {
+      id: area.id,
+      areaOrbita: area.id,
+      titulo: area.titulo,
+      destino: area.destino,
+      pantallas,
+      devolucionProveedor: areaId === "compras" && pantallas.some((item) => item.id === "devolucion_proveedor")
+    };
+  };
+  const globales = AREAS_GLOBALES_ORBITA.map(crearModulo).filter(Boolean);
+  const espacios = ESPACIOS_ORBITA.map((espacio) => ({
+    id: espacio.id,
+    titulo: espacio.titulo,
+    modulos: espacio.areaIds.map(crearModulo).filter(Boolean)
+  })).filter((espacio) => espacio.modulos.length > 0);
+  const sinArea = agrupadas.find((grupo) => grupo.titulo === "Otros")?.items || [];
+  const otros = sinArea.length ? [{ id: "otros", areaOrbita: null, titulo: "Otros", destino: sinArea[0].id, pantallas: sinArea, devolucionProveedor: false }] : [];
+  const todosLosModulos = [...globales, ...espacios.flatMap((espacio) => espacio.modulos), ...otros];
+  return {
+    globales,
+    espacios,
+    todosLosModulos,
+    sinArea: [...sinArea]
+  };
+}
+function resolverUbicacionOrbita(modelo, tab, origenDevolucion = "cliente") {
+  if (!modelo || !Array.isArray(modelo.todosLosModulos)) return null;
+  const area = areaOrbitaDeTab(tab, origenDevolucion);
+  if (!area) return null;
+  const modulo = modelo.todosLosModulos.find((candidato) => candidato.areaOrbita === area.id);
+  if (!modulo) return null;
+  const pantallaId = tab === "devoluciones" && origenDevolucion === "proveedor" ? "devolucion_proveedor" : tab;
+  if (!modulo.pantallas.some((pantalla) => pantalla.id === pantallaId || pantalla.id === tab)) return null;
+  const espacio = modelo.espacios.find((candidato) => candidato.modulos.some((item) => item.id === modulo.id));
+  return { espacioId: espacio?.id || "global", moduloId: modulo.id, pantallaId };
 }
 function agruparNavegacionRediseno(grupos, diseno) {
   if (diseno === "orbita") return agruparNavegacionOrbita(grupos);

@@ -63,7 +63,35 @@ Siguiente fase: construir el modelo puro de espacios y permisos y sus pruebas, a
 
 ### Fase 1, modelo de espacios y permisos
 
-Estado: pendiente.
+Estado: terminada.
+
+Fecha: 2026-12-03.
+
+Archivos y decisiones:
+
+- `fuente.js`: se añadió `ESPACIOS_ORBITA`, con Operación (Servicio, Caja y fiscalidad, Compras e Inventario) y Gestión (Equipo, Calidad, Informes y Organización). Inicio y Sistema quedan como globales; Todos los módulos se representa como directorio virtual en el modelo.
+- `fuente.js`: `crearModeloEspaciosOrbita` deriva módulos y pantallas exclusivamente de los grupos que ya llegan filtrados por permisos. Omite módulos y espacios vacíos y conserva una colección `sinArea`/«Otros» para destinos nuevos.
+- `fuente.js`: `resolverDestinoModuloOrbita` usa el destino inicial de `AREAS_ORBITA` solo si está permitido y, si no, la primera pantalla permitida.
+- `fuente.js`: `resolverUbicacionOrbita` sincroniza espacio, módulo y pantalla sin cambiar `tab` ni autorizar nada. Mantiene la diferencia entre Devoluciones de cliente y de proveedor.
+- La devolución a proveedor se conserva como descriptor `accion: "devolucionProveedor"` con `tab: "devoluciones"`; no se introduce una ruta ficticia ni un callback dentro del modelo.
+- `source-recovery/fuente-recuperado.js` y `source-recovery/PM01_EVIDENCIA.json` se regeneraron mediante el procedimiento oficial después de comprometer `fuente.js`.
+
+Prueba añadida:
+
+```text
+node tests/rediseno/orbita-espacios-modelo-contract.mjs
+REDISENO_ORBITA_ESPACIOS_MODELO=OK
+```
+
+Verificaciones de cierre:
+
+```text
+python -I source-recovery/recuperar_candidato.py --check       PASS
+node --check fuente.js                                         PASS
+git diff --check (archivos editados de código, prueba y documento) PASS
+```
+
+La prueba ejecuta las funciones reales en `fuente.js` y en el espejo, cubre permisos parciales, módulos vacíos, destino alternativo, Global, Otros, devolución cliente/proveedor, no mutación de grupos y rutas no permitidas. No se modificaron funciones de autorización, base de datos ni Supabase.
 
 ### Fase 2, escritorio y shell
 
