@@ -376,6 +376,66 @@ html[data-la-diseno="orbita"][data-tpv-caja="1"] #root .tpv-capa-volver {
   border-inline-end: 1px solid color-mix(in srgb, var(--c-chrome, #123B2D) 72%, var(--c-on-chrome, #fff));
   transition: width .18s ease;
 }
+/* Opción 3 · React es el propietario del menú de espacios. El atributo
+   explícito evita que el shell legado vuelva a inferir zonas, selección o
+   compactación leyendo el texto del DOM. */
+.la-orbita-shell:has(> aside[data-la-navegacion="espacios-v1"]) { --la-shell-width: 224px; }
+.la-orbita-shell:has(> aside[data-la-navegacion="espacios-v1"] [data-la-navegacion-contraida="true"]) { --la-shell-width: 72px; }
+.la-orbita-shell:has(> aside[data-la-navegacion="espacios-v1"]) .la-orbita-pestanas { display: none !important; }
+.la-orbita-espacios-sidebar { padding: 16px 12px !important; gap: 8px; }
+.la-orbita-espacios-head { position: relative; display: grid; gap: 10px; min-width: 0; padding: 0 4px 12px; border-bottom: 1px solid color-mix(in srgb, var(--c-on-chrome, #fff) 16%, transparent); }
+.la-orbita-espacios-brand { display: flex; align-items: center; gap: 10px; min-height: 44px; padding-inline-end: 46px; color: var(--c-on-chrome, #fff); font: 700 15px/1.1 var(--la-font); }
+.la-orbita-espacios-brand img { width: 38px; height: 38px; object-fit: contain; flex: none; }
+.la-orbita-espacios-toggle { position: absolute; inset-block-start: 0; inset-inline-end: 0; width: 44px; height: 44px; border: 1px solid color-mix(in srgb, var(--c-on-chrome, #fff) 24%, transparent); border-radius: 10px; background: color-mix(in srgb, var(--c-on-chrome, #fff) 8%, transparent); color: var(--c-on-chrome, #fff); font-size: 20px; cursor: pointer; }
+.la-orbita-espacios-context { color: color-mix(in srgb, var(--c-on-chrome, #fff) 72%, transparent); font-size: 11px; line-height: 1.25; }
+.la-orbita-espacios-tools { display: flex; flex-wrap: wrap; gap: 6px; }
+.la-orbita-espacios-nav { min-height: 0; overflow: auto; padding-block: 4px; }
+.la-orbita-espacios-heading { padding: 9px 10px 5px; color: color-mix(in srgb, var(--c-on-chrome, #fff) 54%, transparent); font: 700 10.5px/1.2 var(--la-font); letter-spacing: .1em; text-transform: uppercase; }
+.la-orbita-espacios-switcher { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; margin: 8px 0 12px; padding: 4px; border-radius: 10px; background: color-mix(in srgb, var(--c-on-chrome, #fff) 7%, transparent); }
+.la-orbita-espacios-switcher button { min-height: 44px; padding: 7px 8px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: color-mix(in srgb, var(--c-on-chrome, #fff) 72%, transparent); font: 650 12px/1.15 var(--la-font); cursor: pointer; }
+.la-orbita-espacios-switcher button.is-active, .la-orbita-espacios-directory.is-active { background: color-mix(in srgb, var(--c-accent, #D6B06A) 22%, transparent); border-color: color-mix(in srgb, var(--c-accent, #D6B06A) 55%, transparent); color: var(--c-on-chrome, #fff); }
+.la-orbita-espacios-module { margin-block: 2px; }
+.la-orbita-espacios-module-row { display: flex; align-items: stretch; min-width: 0; }
+.la-orbita-espacios-module-main, .la-orbita-espacios-chevron, .la-orbita-espacios-directory, .la-orbita-espacios-directory-item, .la-orbita-espacios-screen, .la-orbita-espacios-back { border: 0; cursor: pointer; font-family: var(--la-font); }
+.la-orbita-espacios-module-main { display: flex; align-items: center; gap: 10px; flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 9px 10px; border-radius: 9px 0 0 9px; background: transparent; color: color-mix(in srgb, var(--c-on-chrome, #fff) 78%, transparent); font-size: 14px; font-weight: 650; text-align: left; }
+.la-orbita-espacios-module-main svg, .la-orbita-espacios-screen svg, .la-orbita-espacios-directory svg, .la-orbita-espacios-directory-item svg { flex: none; }
+.la-orbita-espacios-module-main span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.la-orbita-espacios-chevron { display: grid; place-items: center; width: 40px; min-height: 44px; border-radius: 0 9px 9px 0; background: transparent; color: color-mix(in srgb, var(--c-on-chrome, #fff) 66%, transparent); }
+.la-orbita-espacios-module.is-active > .la-orbita-espacios-module-row, .la-orbita-espacios-module-main:hover, .la-orbita-espacios-chevron:hover, .la-orbita-espacios-screen:hover, .la-orbita-espacios-directory:hover, .la-orbita-espacios-directory-item:hover { background: color-mix(in srgb, var(--c-on-chrome, #fff) 12%, transparent); color: var(--c-on-chrome, #fff); }
+.la-orbita-espacios-module.is-active .la-orbita-espacios-module-main { color: var(--c-on-chrome, #fff); }
+.la-orbita-espacios-module.is-active .la-orbita-espacios-chevron svg { transform: rotate(90deg); }
+.la-orbita-espacios-screens { display: grid; gap: 2px; margin: 2px 0 6px 20px; padding: 2px 0 2px 12px; border-inline-start: 1px solid color-mix(in srgb, var(--c-on-chrome, #fff) 22%, transparent); }
+.la-orbita-espacios-screen { display: flex; align-items: center; gap: 9px; min-width: 0; min-height: 44px; padding: 8px 10px; border-radius: 8px; background: transparent; color: color-mix(in srgb, var(--c-on-chrome, #fff) 70%, transparent); font-size: 12.5px; font-weight: 500; text-align: left; }
+.la-orbita-espacios-screen span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.la-orbita-espacios-screen[aria-current="page"] { background: color-mix(in srgb, var(--c-accent, #D6B06A) 22%, transparent); color: var(--c-on-chrome, #fff); box-shadow: inset 3px 0 0 var(--c-accent, #D6B06A); }
+.la-orbita-espacios-badge { margin-inline-start: auto; padding: 2px 7px; border-radius: 999px; background: var(--c-accent-fill, #D6B06A); color: var(--c-on-accent, #0B1712); font: 700 11px/1.2 var(--la-mono); }
+.la-orbita-espacios-directory { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; margin: 5px 0 10px; padding: 9px 10px; border: 1px solid transparent; border-radius: 9px; background: transparent; color: color-mix(in srgb, var(--c-on-chrome, #fff) 78%, transparent); font-size: 13px; font-weight: 650; text-align: left; }
+.la-orbita-espacios-directory-view { display: grid; gap: 2px; }
+.la-orbita-espacios-back { min-height: 44px; padding: 8px 10px; background: transparent; color: var(--c-on-chrome, #fff); font-size: 13px; font-weight: 650; }
+.la-orbita-espacios-directory-item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 9px 10px; border-radius: 9px; background: transparent; color: color-mix(in srgb, var(--c-on-chrome, #fff) 78%, transparent); font-size: 13px; font-weight: 600; text-align: left; }
+.la-orbita-espacios-directory-item span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.la-orbita-espacios-directory-item svg:last-child { margin-inline-start: auto; }
+.la-orbita-espacios-sidebar[data-la-navegacion-contraida="true"] { width: 72px !important; padding-inline: 8px !important; }
+.la-orbita-espacios-sidebar[data-la-navegacion-contraida="true"] .la-orbita-espacios-label, .la-orbita-espacios-sidebar[data-la-navegacion-contraida="true"] .la-orbita-espacios-context { display: none; }
+.la-orbita-espacios-sidebar[data-la-navegacion-contraida="true"] .la-orbita-espacios-brand { justify-content: center; padding-inline-end: 0; }
+.la-orbita-espacios-sidebar[data-la-navegacion-contraida="true"] .la-orbita-espacios-brand img { width: 42px; height: 42px; }
+.la-orbita-espacios-sidebar[data-la-navegacion-contraida="true"] .la-orbita-espacios-toggle { position: static; justify-self: center; }
+.la-orbita-espacios-sidebar[data-la-navegacion-contraida="true"] .la-orbita-espacios-switcher { grid-template-columns: 1fr; }
+.la-orbita-espacios-sidebar[data-la-navegacion-contraida="true"] .la-orbita-espacios-switcher button { font-size: 0; }
+.la-orbita-espacios-sidebar[data-la-navegacion-contraida="true"] .la-orbita-espacios-module-main, .la-orbita-espacios-sidebar[data-la-navegacion-contraida="true"] .la-orbita-espacios-directory { justify-content: center; padding-inline: 0; }
+.la-orbita-espacios-sidebar[data-la-navegacion-contraida="true"] .la-orbita-espacios-chevron { width: 24px; }
+.la-orbita-espacios-sidebar[data-la-navegacion-contraida="true"] .la-orbita-espacios-screens, .la-orbita-espacios-sidebar[data-la-navegacion-contraida="true"] .la-orbita-espacios-directory-view { display: none; }
+@media (min-width: 768px) and (max-width: 1199px) {
+  .la-orbita-shell:has(> aside[data-la-navegacion="espacios-v1"]) { --la-shell-width: 160px; }
+  .la-orbita-shell:has(> aside[data-la-navegacion="espacios-v1"] [data-la-navegacion-contraida="true"]) { --la-shell-width: 72px; }
+  .la-orbita-espacios-sidebar { padding-inline: 8px !important; }
+  .la-orbita-espacios-brand { font-size: 13px; }
+  .la-orbita-espacios-switcher { grid-template-columns: 1fr; }
+  .la-orbita-espacios-switcher button { font-size: 11px; }
+}
+@media (max-width: 767px) {
+  .la-orbita-shell:has(> aside[data-la-navegacion="espacios-v1"]) > aside[data-la-navegacion="espacios-v1"] { display: none !important; }
+}
 .la-orbita-sidebar-colapsada,
 .la-orbita-sidebar.la-orbita-colapsada { width: 76px !important; }
 .la-orbita-sidebar > div:first-child,

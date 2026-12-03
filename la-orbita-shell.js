@@ -806,10 +806,13 @@
       if (child.tagName === "DIV" && /sticky/.test(String(child.getAttribute("style") || ""))) child.classList.add("la-orbita-alert");
       if (child.classList.contains("md:hidden") && child.querySelector("img")) child.classList.add("la-orbita-legacy-mobile");
     });
-    var sidebar = prepararSidebar();
+    var menuEspacios = marco.querySelector(':scope > [data-la-navegacion="espacios-v1"]');
+    var sidebar = menuEspacios || prepararSidebar();
     if (!sidebar) return;
-    marcarHerramientasLegadas(sidebar);
-    prepararToggle(sidebar);
+    if (!menuEspacios) {
+      marcarHerramientasLegadas(sidebar);
+      prepararToggle(sidebar);
+    }
     crearCabecera(sidebar);
     /* El selector original conserva el handler React que usa la cabecera.
        Se retira solo su tarjeta duplicada, y solo si no incluye Empresa. */

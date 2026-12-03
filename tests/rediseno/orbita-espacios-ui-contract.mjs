@@ -1,0 +1,27 @@
+// Contrato estructural de la Fase 2. La prueba no sustituye al recorrido
+// visual; evita que el shell legado vuelva a tomar la propiedad del menú.
+
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+
+const fuente = fs.readFileSync('fuente.js', 'utf8');
+const shell = fs.readFileSync('la-orbita-shell.js', 'utf8');
+const css = fs.readFileSync('la-apariencia.css', 'utf8');
+
+assert.match(fuente, /function SidebarOrbitaEspacios\(props\)/, 'fuente: existe el lateral React de espacios');
+assert.match(fuente, /data-la-navegacion.*espacios-v1/, 'fuente: el lateral tiene un modo explícito para el shell');
+assert.match(fuente, /crearModeloEspaciosOrbita\(grupos, \{ mostrarEnlaceDevolucionProveedor \}\)/, 'fuente: el lateral consume el modelo filtrado');
+assert.match(fuente, /aria-pressed.*espacioExplorado/, 'fuente: el selector de espacios no se implementa como permiso/rol');
+assert.match(fuente, /Todos los módulos/, 'fuente: existe el directorio virtual');
+assert.match(fuente, /function PestanasAreaOrbita[\s\S]*?return null;/, 'fuente: la fila de pestañas duplicada no se monta en la opción 3');
+
+assert.match(shell, /var menuEspacios = marco\.querySelector\(':scope > \[data-la-navegacion="espacios-v1"\]'/, 'shell: detecta el menú nuevo explícito');
+assert.match(shell, /var sidebar = menuEspacios \|\| prepararSidebar\(\)/, 'shell: conserva el camino legacy para otros modos');
+assert.match(shell, /if \(!menuEspacios\) \{[\s\S]*?prepararToggle\(sidebar\);/, 'shell: solo el menú legacy recibe mutaciones y toggle');
+
+assert.match(css, /--la-shell-width: 224px/, 'css: escritorio expandido mide 224 px');
+assert.match(css, /--la-shell-width: 72px/, 'css: contraído mide 72 px');
+assert.match(css, /@media \(min-width: 768px\) and \(max-width: 1199px\)[\s\S]*?--la-shell-width: 160px/, 'css: tablet expandida mide 160 px');
+assert.match(css, /data-la-navegacion="espacios-v1"[^}]*display: none !important/, 'css: móvil no reserva lateral');
+
+console.log('REDISENO_ORBITA_ESPACIOS_UI=OK');

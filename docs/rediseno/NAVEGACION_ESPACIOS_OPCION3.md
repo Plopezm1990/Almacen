@@ -95,7 +95,26 @@ La prueba ejecuta las funciones reales en `fuente.js` y en el espejo, cubre perm
 
 ### Fase 2, escritorio y shell
 
-Estado: pendiente.
+Estado: terminada en código; la evidencia visual de medidas y recorridos se consolidará en Fase 6.
+
+Fecha: 2026-12-03.
+
+Archivos y decisiones:
+
+- `fuente.js`: se añadió `SidebarOrbitaEspacios`, propietario React del selector Operación/Gestión, globales, directorio «Todos los módulos», módulos y subpantallas. Los clics de pantalla llaman a `cambiarTabPM15` mediante la prop existente; el descriptor de proveedor llama a `irADevolucionProveedor`.
+- `fuente.js`: el módulo activo, la pantalla con `aria-current="page"` y el espacio explorado se derivan de `tab`/`origenDevolucion`. Explorar Operación/Gestión no llama al guard ni cambia la pantalla.
+- `fuente.js`: `PestanasAreaOrbita` queda como símbolo de transición sin montar una segunda fila de navegación; las subpantallas viven en el lateral nuevo.
+- `la-orbita-shell.js`: detecta `data-la-navegacion="espacios-v1"` y no ejecuta sobre ese lateral `marcarNavegacion`, `marcarZonasSidebar`, `compactarSidebar`, `marcarHerramientasLegadas` ni `prepararToggle`. El camino histórico de otros modos permanece intacto.
+- `la-apariencia.css`: el nuevo modo usa las variables 224/72 px en escritorio, 160/72 px en tablet y reserva de lateral cero en móvil. Las reglas están acotadas al atributo del nuevo menú y conservan los tokens del tema.
+
+Prueba de cierre:
+
+```text
+node tests/rediseno/orbita-espacios-ui-contract.mjs
+REDISENO_ORBITA_ESPACIOS_UI=OK
+```
+
+Regresión ejecutada: modelo de espacios, mapa de 20 rutas, marco 38/38, recorridos móviles, componentes, CSS legacy y contrato de pestañas: todo PASS. La comprobación de píxeles y los recorridos reales en ordenador/tablet/móvil quedan deliberadamente para la Fase 6, sobre el preview QA y sin usar producción.
 
 ### Fase 3, tablet y móvil
 
