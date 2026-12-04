@@ -336,7 +336,7 @@ Solicitud: reducir los desplazamientos innecesarios y mejorar la distribución d
 - Astra 6.0 implementa y verifica el comportamiento del lateral en ambas fuentes; el coordinador integra CSS, caché, contratos, QA y documentación.
 - Se conserva el PR en borrador y no se modifica producción ni Supabase.
 
-### B. Implementación — terminada; validación visual pendiente
+### B. Implementación — verificada
 
 - Lateral de escritorio de 240 px, contraído de 72 px. Tablet 768–1199 px utiliza rail de 72 px y panel superpuesto de 280 px. Móvil conserva su navegación inferior.
 - Una sola lista progresiva: módulos del espacio; al explorar, sus pantallas sustituyen esa lista y aparece «Volver a módulos».
@@ -345,7 +345,8 @@ Solicitud: reducir los desplazamientos innecesarios y mejorar la distribución d
 - Cabecera de 74 px en escritorio/tablet y 112 px en móvil. Un solo logo visible, contexto, búsqueda, avisos, AV y apariencia accesibles; QA sigue identificado.
 - Inicio reduce el bloque decorativo y la tipografía; las tarjetas y el resumen aprovechan mejor el espacio. El contenido largo conserva desplazamiento interno y barras discretas.
 - Estilos nuevos limitados a pantalla, al diseño Órbita y al lateral de espacios. Cabecera compacta excluida del modo TPV de caja.
-- Caché: CSS `qa-orbita-shell-v100-20261204`, fuente `qa-orbita-home-v18-espacios-20261204`.
+- Caché verificado: CSS `v100`, fuente `v18`.
+- La implementación verificada corresponde al commit `6ce0122659812fbcba07354511133746614c86df` y al deploy `6b12a6b813dd810035aac706`, en contexto `deploy-preview`.
 
 ### C. Comprobaciones locales — terminada
 
@@ -355,8 +356,43 @@ Solicitud: reducir los desplazamientos innecesarios y mejorar la distribución d
 - Build de Netlify en contexto deploy-preview y frontera de publicación: PASS.
 - No se añaden archivos de prueba al inventario; se amplía el contrato existente.
 
-### D. QA y entrega — en curso
+### D. QA y entrega — revisión visual terminada; entrega a QA
 
-Pendiente verificar el despliegue coincidente con el nuevo commit y recorrer escritorio, tablet y móvil. Medir ancho/alto del documento, ajuste del grid al contraer, alturas de contenido, panel tablet, nombres completos, acceso a todos los módulos y menú móvil. Documentar dimensiones y resultados reales antes de cerrar esta fase.
+La revisión se realizó mediante IAB sobre el deploy coincidente con el commit de implementación:
 
-CI remoto anterior: la puerta general terminó en verde, pero P2-P06 falló en «Frontera exacta del candidato P06» y omitió sus pasos posteriores. No se presenta el conjunto de CI como completamente verde; se revisará la causa y el estado del nuevo commit.
+- Commit: `6ce0122659812fbcba07354511133746614c86df`.
+- Deploy: `6b12a6b813dd810035aac706`, estado `ready`, contexto `deploy-preview`.
+- CSS servido: `v100`.
+- Fuente servida: `v18`.
+
+Medidas comprobadas:
+
+- `1440×900`: expandido con rail de `240` y panel principal de `1200`; contraído con rail de `72` y panel principal de `1368`, sin hueco al finalizar la transición.
+- `1280×720`: expandido con rail de `240` y panel principal de `1040`; el panel principal mide `646` y tiene `scrollHeight=646`; la navegación mide `566` y tiene `scrollHeight=566`.
+- `1024×768`: rail de `72`, panel principal de `952`; el contenido mide `694` y tiene `scrollHeight=694`. El panel tablet de `280` se superpone sin mover el panel principal; `Escape` lo cierra y devuelve el foco a «Caja y fiscalidad».
+- `768×1024`: rail de `72`, panel principal de `696`; el contenido mide `950` y tiene `scrollHeight=950`.
+- `390×844`: documento de `390×844`; panel principal de `667` y `scrollHeight=862`.
+- `320×568`: documento de `320×568`; panel principal de `391` y `scrollHeight=862`.
+
+En todos los tamaños revisados no hubo overflow horizontal ni scroll global. En móvil, `PageDown` sobre el panel principal desplazó el contenido (`main=341.6`) manteniendo `windowY=0`. Las capturas fueron inspeccionadas.
+
+Recorridos funcionales comprobados mediante IAB:
+
+- Sidebar de Operación/Gestión, raíz/detalle/volver y «Todos los módulos».
+- Búsqueda de «Personal» y «Coste de personal» desde Operación.
+- «Más», Caja y subpantallas en móvil.
+- En `360×800`, menú AV con sus cuatro opciones y apertura/cierre del editor de Apariencia; no se guardaron cambios de preferencias ni datos.
+- Inicio con los datos actuales de QA (una pendiente) en escritorio y tablet; en móvil requiere el desplazamiento interior normal.
+
+Límites de la evidencia: no se afirma una prueba real con zoom al 200 %, impresión ni dispositivos físicos.
+
+Estado de CI y entrega:
+
+- `23/24` workflows del commit aparecen en verde, incluida la puerta general, run `47327352643`.
+- `P2-P06`, run `47327352860`, falla en el preflight «Frontera exacta del candidato P06», antes de los contratos. Es una repetición del fallo previo: el log se detiene al comprobar la ascendencia de la base `release`.
+- La base debe sincronizarse antes de la fusión. Esa sincronización no se ha realizado en esta corrección visual.
+- Por tanto, no se presenta CI como completamente verde ni se oculta este límite. El PR permanece en borrador y no se ha fusionado ni publicado en producción.
+
+### Revisión final de teclado
+
+Astra detectó una pérdida de foco al sustituir la lista de módulos por su detalle en escritorio. La corrección conserva el foco en «Volver a módulos» al explorar explícitamente y lo devuelve al módulo al regresar. Se verifica en ambas fuentes mediante eventos DOM, además del comportamiento tablet existente. La nueva marca de fuente es `qa-orbita-home-v19-espacios-20261204`; la CSS permanece en v100. Pendiente anotar el deploy y la comprobación live de esta corrección antes de entregarla.

@@ -17694,12 +17694,17 @@ function SidebarOrbitaEspacios(props) {
   const lateral = (0, import_react4.useRef)(null);
   const devolverFoco = (0, import_react4.useRef)(false);
   const focoDetalle = (0, import_react4.useRef)(null);
+  const focoExplicito = (0, import_react4.useRef)(null);
   const ambitoPreferencia = (0, import_react4.useRef)(ambitoNavegacion);
   const [contraido, setContraido] = (0, import_react4.useState)(() => preferenciaInicial.contraido === true);
   const [panelTabletAbierto, setPanelTabletAbierto] = (0, import_react4.useState)(false);
   const h = import_react4.default.createElement;
   const rail = tablet || contraido;
+  const solicitarFoco = (tipo, moduloId = null) => {
+    focoExplicito.current = { tipo, moduloId, tab, origenDevolucion, ambitoNavegacion };
+  };
   const cerrarPanelTablet = () => {
+    focoExplicito.current = null;
     devolverFoco.current = true;
     setPanelTabletAbierto(false);
   };
@@ -17712,14 +17717,18 @@ function SidebarOrbitaEspacios(props) {
     return () => consulta.removeEventListener?.("change", actualizar);
   }, []);
   (0, import_react4.useEffect)(() => {
-    if (panelTabletAbierto) focoDetalle.current?.focus();
-    else if (devolverFoco.current) {
+    const solicitud = focoExplicito.current;
+    focoExplicito.current = null;
+    if (solicitud && solicitud.tab === tab && solicitud.origenDevolucion === origenDevolucion && solicitud.ambitoNavegacion === ambitoNavegacion) {
+      const modulo = Array.from(lateral.current?.querySelectorAll("[data-la-orbita-module]") || []).find((nodo) => nodo.getAttribute("data-la-orbita-module") === solicitud.moduloId);
+      (solicitud.tipo === "modulo" ? modulo?.querySelector("button") || focoDetalle.current : focoDetalle.current)?.focus();
+    } else if (devolverFoco.current) {
       devolverFoco.current = false;
       const nombre = focoApertura.current?.getAttribute("aria-label");
       const destino = Array.from(lateral.current?.querySelectorAll("button[aria-label]") || []).find((boton) => boton.getAttribute("aria-label") === nombre);
       (destino || lateral.current?.querySelector(".la-orbita-espacios-toggle"))?.focus();
     }
-  }, [panelTabletAbierto, moduloAbierto]);
+  }, [panelTabletAbierto, moduloAbierto, contraido, directorioAbierto, tab, origenDevolucion, ambitoNavegacion]);
   (0, import_react4.useEffect)(() => {
     if (!ubicacion) { setModuloAbierto(null); return; }
     if (ubicacion.espacioId !== "global") setEspacioExplorado(ubicacion.espacioId);
@@ -17762,11 +17771,15 @@ function SidebarOrbitaEspacios(props) {
   }, [grupos, tab, origenDevolucion, mostrarEnlaceDevolucionProveedor, setTab, irADevolucionProveedor, panelTabletAbierto, ambitoNavegacion]);
   const abrirPanel = (evento) => {
     if (tablet) {
-      if (!panelTabletAbierto) focoApertura.current = evento?.currentTarget;
+      if (!panelTabletAbierto) {
+        focoApertura.current = evento?.currentTarget;
+        solicitarFoco("detalle");
+      }
       setPanelTabletAbierto(true);
     } else if (contraido) setContraido(false);
   };
   const abrirModulo = (modulo, evento) => {
+    solicitarFoco("detalle");
     setModuloAbierto(modulo.id);
     abrirPanel(evento);
   };
@@ -17805,7 +17818,7 @@ function SidebarOrbitaEspacios(props) {
   const inicio = modelo.globales.find((modulo) => modulo.id === "inicio");
   const pantallaInicio = inicio?.pantallas.find((pantalla) => pantalla.id === "dashboard") || resolverDestinoModuloOrbita(inicio);
   const listaModulos = directorioAbierto ? modelo.todosLosModulos : [...(espacioActual?.modulos || []), ...modelo.globales, ...modelo.todosLosModulos.filter((modulo) => modulo.id === "otros")];
-  const volverModulos = () => { setModuloAbierto(null); };
+  const volverModulos = () => { solicitarFoco("modulo", moduloAbierto); setModuloAbierto(null); };
   return h("aside", { ref: lateral, className: `la-orbita-sidebar la-orbita-espacios-sidebar${contraido ? " la-orbita-colapsada" : ""}`, "data-la-navegacion": "espacios-v1", "data-la-navegacion-contraida": contraido ? "true" : "false", "data-la-rail": rail ? "true" : "false", "data-la-panel-tablet": panelTabletAbierto ? "true" : "false", "aria-label": "Navegación principal", onKeyDown: (evento) => { if (evento.key === "Escape" && panelTabletAbierto) { evento.preventDefault(); evento.stopPropagation(); cerrarPanelTablet(); } } },
     h("div", { className: "la-orbita-espacios-head" },
       h("div", { className: "la-orbita-espacios-brand" }, h("img", { src: LOGO_PROYECTO, alt: "L&A Suite" }), h("span", { className: "la-orbita-espacios-label" }, NOMBRE_PROYECTO)),

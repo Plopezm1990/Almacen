@@ -86,6 +86,7 @@ if (deps) {
     assert.equal(button('Todos los módulos').closest('nav'), null, 'Directory remains outside scrolling nav');
     assert.equal(screen('venta'), null);
     await click(module('servicio'));
+    assert.equal(document.activeElement, button('Volver a módulos'), 'Explicit desktop exploration focuses Back');
     assert.equal(calls.length, 0, 'Exploring does not navigate or discard pending forms');
     assert.ok(screen('venta'));
     assert.equal(module('compras'), null, 'Details replace module list');
@@ -93,6 +94,15 @@ if (deps) {
     assert.deepEqual(calls, ['venta'], 'Screen uses existing guard');
     assert.ok(screen('venta'), 'Rejected guard preserves details');
     await click(button('Volver a módulos'));
+    assert.equal(document.activeElement, module('servicio'), 'Desktop Back restores module focus');
+    const external = document.createElement('button');
+    document.body.append(external);
+    external.focus();
+    await render({ tab: 'venta' });
+    assert.equal(document.activeElement, external, 'Passive desktop route does not steal focus');
+    await render({ ambitoNavegacion: file + ':passive' });
+    assert.equal(document.activeElement, external, 'Passive context does not steal focus');
+    await render({ tab: 'dashboard', ambitoNavegacion: file + ':A' });
     await click(module('inicio'));
     accepted = true;
     await click(button('Inicio'));
@@ -107,8 +117,10 @@ if (deps) {
     assert.deepEqual(Array.from(host.querySelectorAll('[data-la-orbita-module]')).map((el) => el.dataset.laOrbitaModule), expected.map((m) => m.id));
     for (const m of expected) {
       await click(module(m.id));
+      assert.equal(document.activeElement, button('Volver a módulos'), 'Directory exploration focuses Back');
       assert.deepEqual(Array.from(host.querySelectorAll('[data-la-orbita-screen]')).map((el) => el.dataset.laOrbitaScreen), m.pantallas.map((s) => s.id), 'All authorized destinations preserved: ' + m.id);
       await click(button('Volver a módulos'));
+      assert.equal(document.activeElement, module(m.id), 'Directory Back restores exact module focus');
     }
     await click(module('compras'));
     await click(screen('devolucion_proveedor'));
@@ -138,12 +150,22 @@ if (deps) {
     assert.equal(document.activeElement, module('compras'), 'Escape restores focus to remounted rail module');
     await click(button('Abrir menú de navegación'));
     assert.equal(aside().dataset.laPanelTablet, 'true');
+    await click(button('Volver a módulos'));
+    assert.equal(document.activeElement, module('compras'), 'Tablet Back restores module focus without closing panel');
+    await click(module('compras'));
+    external.focus();
+    await render({ tab: 'proveedores' });
+    assert.equal(document.activeElement, external, 'Passive tablet route does not steal focus');
+    await render({ ambitoNavegacion: file + ':tablet-passive' });
+    assert.equal(document.activeElement, external, 'Passive tablet context does not steal focus');
+    await click(module('compras'));
     accepted = true;
     await click(screen('devolucion_proveedor'));
     assert.equal(aside().dataset.laPanelTablet, 'false', 'Accepted provider guard closes overlay');
     await act(async () => { tablet = false; listeners.forEach((fn) => fn()); });
     assert.equal(aside().dataset.laPanelTablet, 'false', 'Resize closes overlay');
     await act(async () => root.unmount());
+    external.remove();
     assert.equal(listeners.size, 0, 'Responsive listener is cleaned up');
     assert.equal(window.__laNavegacionEspacios, undefined, 'Search bridge is cleaned up');
   }
