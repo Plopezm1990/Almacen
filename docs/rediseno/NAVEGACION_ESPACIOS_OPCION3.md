@@ -395,4 +395,13 @@ Estado de CI y entrega:
 
 ### Revisión final de teclado
 
-Astra detectó una pérdida de foco al sustituir la lista de módulos por su detalle en escritorio. La corrección conserva el foco en «Volver a módulos» al explorar explícitamente y lo devuelve al módulo al regresar. Se verifica en ambas fuentes mediante eventos DOM, además del comportamiento tablet existente. La nueva marca de fuente es `qa-orbita-home-v19-espacios-20261204`; la CSS permanece en v100. Pendiente anotar el deploy y la comprobación live de esta corrección antes de entregarla.
+Astra detectó una pérdida de foco al sustituir la lista de módulos por su detalle en escritorio. La corrección conserva el foco en «Volver a módulos» al explorar explícitamente y lo devuelve al módulo al regresar. Se verifica en ambas fuentes mediante eventos DOM, además del comportamiento tablet existente. La nueva marca de fuente es `qa-orbita-home-v19-espacios-20261204`; la CSS permanece en v100.
+
+Cierre verificado en IAB el 05/12/2026:
+
+- Commit funcional final `4d9294d244ec48dc098182aef679c21ffbed0314`; deploy QA `6b13039b347bb89871cb38c4`, listo. El navegador sirve fuente v19 y CSS v100.
+- En escritorio `1280×720`, Enter en «Caja y fiscalidad» enfoca «Volver a módulos»; Enter al volver devuelve el foco a «Caja y fiscalidad».
+- En tablet `1024×768`, abrir el módulo y pulsar Escape cierra el panel, devuelve el foco a «Caja y fiscalidad» y mantiene el documento en `1024×768`.
+- Restaurado el tamaño normal del navegador y dejado el preview abierto para revisión.
+- CI del commit funcional final: `23/24` workflows verdes; puerta general `47396051786` correcta. P2-P06 `47396051828` sigue fallando, por lo que la condición previa a fusión descrita arriba continúa pendiente.
+- Implementación, revisión visual y corrección de teclado terminadas para QA. No equivale a aprobación de fusión o producción.
