@@ -324,4 +324,39 @@ La rama permanece en el PR #243, en borrador, sin fusión ni publicación en pro
 
 ## Alcance no negociable
 
-No rediseñar el panel principal, TPV, arqueo, cargos, editor de permisos o selector de locales. No cambiar base de datos ni permisos. No eliminar destinos porque no encajen en la ilustración. No fusionar ni publicar sin autorización específica posterior.
+El alcance original excluía rediseñar el panel principal. La aprobación del 04/12/2026 amplía el alcance a compactar su presentación, según el apartado siguiente. Siguen fuera TPV, arqueo, cargos, editor de permisos y la lógica del selector de locales. No cambiar base de datos ni permisos. No eliminar destinos porque no encajen en la ilustración. No fusionar ni publicar en producción sin autorización específica posterior.
+
+## Revisión aprobada 04/12/2026: Inicio compacto y lateral progresivo
+
+Solicitud: reducir los desplazamientos innecesarios y mejorar la distribución del lateral, después de que las capturas del usuario demostraran que contener el scroll no resolvía la densidad visual. No se promete eliminar el desplazamiento de contenido largo o en pantallas bajas.
+
+### A. Base y coordinación — terminada
+
+- Base del PR #243: `release` en `12f8fac595fd476cd25add17da193d924deaf58b`; cabeza inicial `1d365ef3f32b713faec55bc4716a90fb9c0f2f02`; árbol limpio al comenzar.
+- Astra 6.0 implementa y verifica el comportamiento del lateral en ambas fuentes; el coordinador integra CSS, caché, contratos, QA y documentación.
+- Se conserva el PR en borrador y no se modifica producción ni Supabase.
+
+### B. Implementación — terminada; validación visual pendiente
+
+- Lateral de escritorio de 240 px, contraído de 72 px. Tablet 768–1199 px utiliza rail de 72 px y panel superpuesto de 280 px. Móvil conserva su navegación inferior.
+- Una sola lista progresiva: módulos del espacio; al explorar, sus pantallas sustituyen esa lista y aparece «Volver a módulos».
+- Inicio directo vuelve a la raíz si el guard acepta. El módulo de pantallas adicionales de Inicio se presenta como «Paneles», sin cambiar identificadores ni destinos. «Todos los módulos» permanece en un pie independiente de la lista.
+- Escape cierra el panel tablet y devuelve el foco. La navegación rechazada conserva el panel abierto. El redimensionamiento no altera la preferencia manual de contracción.
+- Cabecera de 74 px en escritorio/tablet y 112 px en móvil. Un solo logo visible, contexto, búsqueda, avisos, AV y apariencia accesibles; QA sigue identificado.
+- Inicio reduce el bloque decorativo y la tipografía; las tarjetas y el resumen aprovechan mejor el espacio. El contenido largo conserva desplazamiento interno y barras discretas.
+- Estilos nuevos limitados a pantalla, al diseño Órbita y al lateral de espacios. Cabecera compacta excluida del modo TPV de caja.
+- Caché: CSS `qa-orbita-shell-v100-20261204`, fuente `qa-orbita-home-v18-espacios-20261204`.
+
+### C. Comprobaciones locales — terminada
+
+- 12 contratos de rediseño: modelo, UI, móvil, búsqueda/preferencias, componentes, marco, rutas, capas/migraciones, iconos, propuestas, plantillas y CSS legacy: PASS.
+- Pruebas React/DOM reales en bundle y espejo: exploración sin navegación, destinos completos, guard rechazado, devolución de proveedor, permisos/contexto, preferencias, rail, Escape y foco: PASS.
+- Contrato PM13 de navegación por cargo: PASS. Paridad oficial de las fuentes: PASS.
+- Build de Netlify en contexto deploy-preview y frontera de publicación: PASS.
+- No se añaden archivos de prueba al inventario; se amplía el contrato existente.
+
+### D. QA y entrega — en curso
+
+Pendiente verificar el despliegue coincidente con el nuevo commit y recorrer escritorio, tablet y móvil. Medir ancho/alto del documento, ajuste del grid al contraer, alturas de contenido, panel tablet, nombres completos, acceso a todos los módulos y menú móvil. Documentar dimensiones y resultados reales antes de cerrar esta fase.
+
+CI remoto anterior: la puerta general terminó en verde, pero P2-P06 falló en «Frontera exacta del candidato P06» y omitió sus pasos posteriores. No se presenta el conjunto de CI como completamente verde; se revisará la causa y el estado del nuevo commit.

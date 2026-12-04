@@ -118853,36 +118853,65 @@ function SidebarOrbitaEspacios(props) {
   };
   const preferenciaInicial = leerPreferencia();
   const [espacioExplorado, setEspacioExplorado] = (0, import_react4.useState)(() => ubicacion?.espacioId === "gestion" ? "gestion" : preferenciaInicial.espacio === "gestion" ? "gestion" : "operacion");
-  const [moduloAbierto, setModuloAbierto] = (0, import_react4.useState)(() => ubicacion?.moduloId || null);
+  const [moduloAbierto, setModuloAbierto] = (0, import_react4.useState)(() => tab === "dashboard" ? null : ubicacion?.moduloId || null);
   const [directorioAbierto, setDirectorioAbierto] = (0, import_react4.useState)(false);
-  const [moduloDirectorio, setModuloDirectorio] = (0, import_react4.useState)(null);
+  const esTablet = () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(min-width: 768px) and (max-width: 1199px)").matches;
+  const [tablet, setTablet] = (0, import_react4.useState)(esTablet);
+  const focoApertura = (0, import_react4.useRef)(null);
+  const lateral = (0, import_react4.useRef)(null);
+  const devolverFoco = (0, import_react4.useRef)(false);
+  const focoDetalle = (0, import_react4.useRef)(null);
+  const ambitoPreferencia = (0, import_react4.useRef)(ambitoNavegacion);
   const [contraido, setContraido] = (0, import_react4.useState)(() => preferenciaInicial.contraido === true);
   const [panelTabletAbierto, setPanelTabletAbierto] = (0, import_react4.useState)(false);
   const h = import_react4.default.createElement;
+  const rail = tablet || contraido;
+  const cerrarPanelTablet = () => {
+    devolverFoco.current = true;
+    setPanelTabletAbierto(false);
+  };
   (0, import_react4.useEffect)(() => {
-    if (!ubicacion) return;
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const consulta = window.matchMedia("(min-width: 768px) and (max-width: 1199px)");
+    const actualizar = () => { setTablet(consulta.matches); setPanelTabletAbierto(false); };
+    actualizar();
+    consulta.addEventListener?.("change", actualizar);
+    return () => consulta.removeEventListener?.("change", actualizar);
+  }, []);
+  (0, import_react4.useEffect)(() => {
+    if (panelTabletAbierto) focoDetalle.current?.focus();
+    else if (devolverFoco.current) {
+      devolverFoco.current = false;
+      const nombre = focoApertura.current?.getAttribute("aria-label");
+      const destino = Array.from(lateral.current?.querySelectorAll("button[aria-label]") || []).find((boton) => boton.getAttribute("aria-label") === nombre);
+      (destino || lateral.current?.querySelector(".la-orbita-espacios-toggle"))?.focus();
+    }
+  }, [panelTabletAbierto, moduloAbierto]);
+  (0, import_react4.useEffect)(() => {
+    if (!ubicacion) { setModuloAbierto(null); return; }
     if (ubicacion.espacioId !== "global") setEspacioExplorado(ubicacion.espacioId);
-    setModuloAbierto(ubicacion.moduloId);
+    setModuloAbierto(tab === "dashboard" ? null : ubicacion.moduloId);
     setDirectorioAbierto(false);
-    setModuloDirectorio(null);
-  }, [tab, origenDevolucion, ubicacion?.espacioId, ubicacion?.moduloId]);
+  }, [tab, origenDevolucion, ubicacion?.espacioId, ubicacion?.moduloId, ambitoNavegacion]);
   (0, import_react4.useEffect)(() => {
-    if (!ambitoNavegacion || typeof window === "undefined") return;
+    if (!ambitoNavegacion || typeof window === "undefined" || ambitoPreferencia.current !== ambitoNavegacion) return;
     try { window.localStorage.setItem("la-navegacion-espacios:v1:" + ambitoNavegacion, JSON.stringify({ espacio: espacioExplorado, contraido })); } catch (error) {}
   }, [ambitoNavegacion, espacioExplorado, contraido]);
   (0, import_react4.useEffect)(() => {
     const preferencia = leerPreferencia();
+    ambitoPreferencia.current = ambitoNavegacion;
     if ((!ubicacion || ubicacion.espacioId === "global") && (preferencia.espacio === "operacion" || preferencia.espacio === "gestion")) setEspacioExplorado(preferencia.espacio);
     if (!ubicacion || ubicacion.espacioId === "global") setContraido(preferencia.contraido === true);
     setPanelTabletAbierto(false);
+    setDirectorioAbierto(false);
   }, [ambitoNavegacion, ubicacion?.espacioId]);
   const espacios = modelo.espacios;
   const espacioActual = espacios.find((espacio) => espacio.id === espacioExplorado) || espacios[0] || null;
   const navegar = (pantalla) => {
     if (!pantalla) return false;
-    if (pantalla.accion === "devolucionProveedor") return !!irADevolucionProveedor?.();
-    const aceptada = setTab(pantalla.id);
+    const aceptada = pantalla.accion === "devolucionProveedor" ? !!irADevolucionProveedor?.() : setTab(pantalla.id);
     if (!aceptada) return false;
+    if (panelTabletAbierto) cerrarPanelTablet();
     return true;
   };
   (0, import_react4.useEffect)(() => {
@@ -118897,19 +118926,20 @@ function SidebarOrbitaEspacios(props) {
     };
     try { window.dispatchEvent(new CustomEvent("la-navegacion-espacios:actualizada")); } catch (error) {}
     return () => { if (window.__laNavegacionEspacios?.version === 1) delete window.__laNavegacionEspacios; };
-  }, [grupos, tab, origenDevolucion, mostrarEnlaceDevolucionProveedor]);
-  const abrirModulo = (modulo) => {
-    const destino = resolverDestinoModuloOrbita(modulo);
-    if (modulo.id === moduloAbierto && (!destino || ubicacion?.moduloId === modulo.id)) {
-      setModuloAbierto((actual) => actual === modulo.id ? null : modulo.id);
-      return;
-    }
-    if (navegar(destino)) setModuloAbierto(modulo.id);
+  }, [grupos, tab, origenDevolucion, mostrarEnlaceDevolucionProveedor, setTab, irADevolucionProveedor, panelTabletAbierto, ambitoNavegacion]);
+  const abrirPanel = (evento) => {
+    if (tablet) {
+      if (!panelTabletAbierto) focoApertura.current = evento?.currentTarget;
+      setPanelTabletAbierto(true);
+    } else if (contraido) setContraido(false);
   };
-  const alternarContraido = () => {
-    const tablet = typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(min-width: 768px) and (max-width: 1199px)").matches;
-    if (tablet && contraido) {
-      setPanelTabletAbierto((valor) => !valor);
+  const abrirModulo = (modulo, evento) => {
+    setModuloAbierto(modulo.id);
+    abrirPanel(evento);
+  };
+  const alternarContraido = (evento) => {
+    if (tablet) {
+      if (panelTabletAbierto) cerrarPanelTablet(); else abrirPanel(evento);
       return;
     }
     setContraido((valor) => !valor);
@@ -118924,35 +118954,44 @@ function SidebarOrbitaEspacios(props) {
       className: "la-orbita-espacios-screen",
       "aria-current": actual ? "page" : undefined,
       "data-la-orbita-screen": pantalla.id,
+      "aria-label": pantalla.label,
+      title: pantalla.label,
       onClick: () => navegar(pantalla)
     }, h(Icon2, { size: 18, "aria-hidden": true }), h("span", { className: "la-orbita-espacios-label" }, pantalla.label), !!pantalla.badge && h("span", { className: "la-orbita-espacios-badge" }, pantalla.badge));
   };
+  const tituloModulo = (modulo) => modulo.id === "inicio" ? "Paneles" : modulo.titulo;
   const renderModulo = (modulo) => {
     const Icon2 = modulo.pantallas[0]?.icon || Boxes;
     const activo = ubicacion?.moduloId === modulo.id;
-    const expandido = moduloAbierto === modulo.id;
     return h("div", { key: modulo.id, className: `la-orbita-espacios-module${activo ? " is-active" : ""}`, "data-la-orbita-module": modulo.id },
-      h("div", { className: "la-orbita-espacios-module-row" },
-        h("button", { type: "button", className: "la-orbita-espacios-module-main", "aria-current": activo ? "page" : undefined, onClick: () => abrirModulo(modulo) }, h(Icon2, { size: 20, "aria-hidden": true }), h("span", { className: "la-orbita-espacios-label" }, modulo.titulo)),
-        h("button", { type: "button", className: "la-orbita-espacios-chevron", "aria-label": `${expandido ? "Ocultar" : "Mostrar"} pantallas de ${modulo.titulo}`, "aria-expanded": expandido, onClick: (e2) => { e2.stopPropagation(); setModuloAbierto(expandido ? null : modulo.id); } }, h(ChevronRight, { size: 17, "aria-hidden": true }))
-      ),
-      expandido && h("div", { className: "la-orbita-espacios-screens", "aria-label": `Pantallas de ${modulo.titulo}` }, modulo.pantallas.map((pantalla) => renderPantalla(pantalla, modulo)))
-    );
+      h("button", { type: "button", className: "la-orbita-espacios-module-main", "aria-label": tituloModulo(modulo), title: tituloModulo(modulo), "aria-current": activo ? "true" : undefined, onClick: (evento) => abrirModulo(modulo, evento) },
+        h(Icon2, { size: 20, "aria-hidden": true }), h("span", { className: "la-orbita-espacios-label" }, tituloModulo(modulo)), h(ChevronRight, { size: 17, className: "la-orbita-espacios-label", "aria-hidden": true })));
   };
-  const renderGlobal = (modulo) => h("div", { key: modulo.id, className: "la-orbita-espacios-global" }, renderModulo(modulo));
-  const listaDirectorio = moduloDirectorio ? [moduloDirectorio] : modelo.todosLosModulos;
-  return h("aside", { className: `la-orbita-sidebar la-orbita-espacios-sidebar${contraido ? " la-orbita-colapsada" : ""}`, "data-la-navegacion": "espacios-v1", "data-la-navegacion-contraida": contraido ? "true" : "false", "data-la-panel-tablet": panelTabletAbierto ? "true" : "false", "aria-label": "Navegación principal" },
+  // Resolve details from the current authorized catalog, never from a saved module object.
+  const moduloDetalle = (!rail || panelTabletAbierto) ? modelo.todosLosModulos.find((modulo) => modulo.id === moduloAbierto) : null;
+  const inicio = modelo.globales.find((modulo) => modulo.id === "inicio");
+  const pantallaInicio = inicio?.pantallas.find((pantalla) => pantalla.id === "dashboard") || resolverDestinoModuloOrbita(inicio);
+  const listaModulos = directorioAbierto ? modelo.todosLosModulos : [...(espacioActual?.modulos || []), ...modelo.globales, ...modelo.todosLosModulos.filter((modulo) => modulo.id === "otros")];
+  const volverModulos = () => { setModuloAbierto(null); };
+  return h("aside", { ref: lateral, className: `la-orbita-sidebar la-orbita-espacios-sidebar${contraido ? " la-orbita-colapsada" : ""}`, "data-la-navegacion": "espacios-v1", "data-la-navegacion-contraida": contraido ? "true" : "false", "data-la-rail": rail ? "true" : "false", "data-la-panel-tablet": panelTabletAbierto ? "true" : "false", "aria-label": "Navegación principal", onKeyDown: (evento) => { if (evento.key === "Escape" && panelTabletAbierto) { evento.preventDefault(); evento.stopPropagation(); cerrarPanelTablet(); } } },
     h("div", { className: "la-orbita-espacios-head" },
       h("div", { className: "la-orbita-espacios-brand" }, h("img", { src: LOGO_PROYECTO, alt: "L&A Suite" }), h("span", { className: "la-orbita-espacios-label" }, NOMBRE_PROYECTO)),
-      h("button", { type: "button", className: "la-orbita-espacios-toggle", "aria-label": contraido ? (panelTabletAbierto ? "Cerrar menú de navegación" : "Abrir menú de navegación") : "Contraer navegación", "aria-expanded": !contraido || panelTabletAbierto, onClick: alternarContraido }, contraido ? (panelTabletAbierto ? "×" : "»") : "«"),
+      h("button", { type: "button", className: "la-orbita-espacios-toggle", "aria-label": rail ? (panelTabletAbierto ? "Cerrar menú de navegación" : "Abrir menú de navegación") : "Contraer navegación", title: rail ? (panelTabletAbierto ? "Cerrar menú de navegación" : "Abrir menú de navegación") : "Contraer navegación", "aria-expanded": !rail || panelTabletAbierto, onClick: alternarContraido }, rail ? (panelTabletAbierto ? "×" : "»") : "«"),
       contextoActivoPM15 && h("div", { className: "la-orbita-espacios-context la-orbita-espacios-label" }, contextoActivoPM15),
       h("div", { className: "la-orbita-espacios-tools" }, h(BotonTema, { temaOscuro, setTemaOscuro }), h(BotonSeguridadCuenta, null), h(BotonModoEmpleado, { modoEmpleado, salirModoEmpleado, empleados, usuarioActivoId, entrarComoEmpleado, pinPropietario, miPerfil }))
     ),
     h("nav", { className: "la-orbita-espacios-nav", "aria-label": "Espacios y módulos" },
-      modelo.globales.length > 0 && h("section", { className: "la-orbita-espacios-globales", "aria-label": "Global" }, h("div", { className: "la-orbita-espacios-heading la-orbita-espacios-label" }, "Global"), modelo.globales.map(renderGlobal), h("button", { type: "button", className: `la-orbita-espacios-directory${directorioAbierto ? " is-active" : ""}`, "aria-expanded": directorioAbierto, onClick: () => { setDirectorioAbierto((valor) => !valor); setModuloDirectorio(null); } }, h(Files, { size: 20, "aria-hidden": true }), h("span", { className: "la-orbita-espacios-label" }, "Todos los módulos"))),
-      espacios.length > 0 && h("div", { className: "la-orbita-espacios-switcher", role: "group", "aria-label": "Espacio" }, espacios.map((espacio) => h("button", { key: espacio.id, type: "button", "aria-pressed": espacio.id === espacioExplorado, className: espacio.id === espacioExplorado ? "is-active" : "", onClick: () => { setEspacioExplorado(espacio.id); setDirectorioAbierto(false); setModuloDirectorio(null); } }, espacio.titulo))),
-      !directorioAbierto && espacioActual && h("section", { className: "la-orbita-espacios-list", "aria-label": espacioActual.titulo }, h("div", { className: "la-orbita-espacios-heading la-orbita-espacios-label" }, espacioActual.titulo), espacioActual.modulos.map(renderModulo)),
-      directorioAbierto && h("section", { className: "la-orbita-espacios-directory-view", "aria-label": "Todos los módulos" }, h("div", { className: "la-orbita-espacios-heading" }, moduloDirectorio ? h("button", { type: "button", className: "la-orbita-espacios-back", onClick: () => setModuloDirectorio(null) }, "‹ Volver") : "Todos los módulos"), listaDirectorio.map((modulo) => moduloDirectorio ? renderModulo(modulo) : h("button", { key: modulo.id, type: "button", className: "la-orbita-espacios-directory-item", onClick: () => setModuloDirectorio(modulo) }, h(modulo.pantallas[0]?.icon || Boxes, { size: 20, "aria-hidden": true }), h("span", null, modulo.titulo), h(ChevronRight, { size: 17, "aria-hidden": true }))))
+      pantallaInicio && h("button", { type: "button", className: "la-orbita-espacios-home la-orbita-espacios-module-main", "aria-label": "Inicio", title: "Inicio", "aria-current": tab === pantallaInicio.id ? "page" : undefined, onClick: () => { if (navegar(pantallaInicio)) { setModuloAbierto(null); setDirectorioAbierto(false); } } }, h(pantallaInicio.icon || Boxes, { size: 20, "aria-hidden": true }), h("span", { className: "la-orbita-espacios-label" }, "Inicio")),
+      espacios.length > 0 && h("div", { className: "la-orbita-espacios-switcher", role: "group", "aria-label": "Espacio" }, espacios.map((espacio) => h("button", { key: espacio.id, type: "button", "aria-label": espacio.titulo, title: espacio.titulo, "aria-pressed": espacio.id === espacioActual?.id, className: espacio.id === espacioActual?.id ? "is-active" : "", onClick: () => { setEspacioExplorado(espacio.id); setModuloAbierto(null); setDirectorioAbierto(false); } }, h("span", { className: "la-orbita-espacios-space-short", "aria-hidden": true }, espacio.id === "operacion" ? "O" : "G"), h("span", { className: "la-orbita-espacios-label" }, espacio.titulo)))),
+      h("section", { className: moduloDetalle ? "la-orbita-espacios-detail" : "la-orbita-espacios-list", "data-la-vista": moduloDetalle ? "pantallas" : "modulos", "aria-label": moduloDetalle ? `Pantallas de ${tituloModulo(moduloDetalle)}` : directorioAbierto ? "Todos los módulos" : espacioActual?.titulo || "Módulos" },
+        moduloDetalle ? h(import_react4.default.Fragment, null,
+          h("button", { type: "button", ref: focoDetalle, className: "la-orbita-espacios-back", "aria-label": "Volver a módulos", title: "Volver a módulos", onClick: volverModulos }, "‹ Volver a módulos"),
+          h("div", { className: "la-orbita-espacios-heading" }, tituloModulo(moduloDetalle)),
+          h("div", { className: "la-orbita-espacios-screens" }, moduloDetalle.pantallas.map((pantalla) => renderPantalla(pantalla, moduloDetalle))))
+        : h(import_react4.default.Fragment, null, h("div", { className: "la-orbita-espacios-heading la-orbita-espacios-label", ref: focoDetalle, tabIndex: -1 }, directorioAbierto ? "Todos los módulos" : espacioActual?.titulo || "Módulos"), listaModulos.map(renderModulo)))
+    ),
+    h("div", { className: "la-orbita-espacios-footer" },
+      h("button", { type: "button", className: `la-orbita-espacios-directory${directorioAbierto ? " is-active" : ""}`, "aria-label": "Todos los módulos", title: "Todos los módulos", "aria-pressed": directorioAbierto, onClick: (evento) => { setDirectorioAbierto(true); setModuloAbierto(null); abrirPanel(evento); } }, h(Files, { size: 20, "aria-hidden": true }), h("span", { className: "la-orbita-espacios-label" }, "Todos los módulos"))
     )
   );
 }

@@ -382,7 +382,7 @@ html[data-la-diseno="orbita"][data-tpv-caja="1"] #root .tpv-capa-volver {
 /* Opción 3 · React es el propietario del menú de espacios. El atributo
    explícito evita que el shell legado vuelva a inferir zonas, selección o
    compactación leyendo el texto del DOM. */
-.la-orbita-shell:has(> aside[data-la-navegacion="espacios-v1"]) { --la-shell-width: 224px; }
+.la-orbita-shell:has(> aside[data-la-navegacion="espacios-v1"]) { --la-shell-width: 240px; }
 .la-orbita-shell:has(> aside.la-orbita-sidebar.la-orbita-colapsada) { --la-shell-width: 76px; }
 .la-orbita-shell:has(> aside[data-la-navegacion="espacios-v1"][data-la-navegacion-contraida="true"]) { --la-shell-width: 72px; }
 .la-orbita-shell:has(> aside[data-la-navegacion="espacios-v1"]) .la-orbita-pestanas { display: none !important; }
@@ -463,7 +463,7 @@ html[data-la-diseno="orbita"][data-tpv-caja="1"] #root .tpv-capa-volver {
    lateral de espacios. */
 .la-orbita-espacios-sidebar[data-la-navegacion="espacios-v1"] .la-orbita-espacios-tools { display: none !important; }
 @media (min-width: 768px) and (max-width: 1199px) {
-  .la-orbita-shell:has(> aside[data-la-navegacion="espacios-v1"]) { --la-shell-width: 160px; }
+  .la-orbita-shell:has(> aside[data-la-navegacion="espacios-v1"]) { --la-shell-width: 72px; }
   .la-orbita-shell:has(> aside.la-orbita-sidebar.la-orbita-colapsada) { --la-shell-width: 76px; }
   .la-orbita-shell:has(> aside[data-la-navegacion="espacios-v1"][data-la-navegacion-contraida="true"]) { --la-shell-width: 72px; }
   .la-orbita-espacios-sidebar { padding-inline: 8px !important; }
@@ -4649,4 +4649,134 @@ html[data-la-diseno="orbita"]:not([data-la-paleta]):not([data-la-personalizada])
   .la-panel-indicadores svg { color: var(--indicador-icono); background: var(--indicador-fondo); }
   .la-panel-orbita-bar { background: linear-gradient(#a28de9,#5b71ae); }
   .la-panel-orbita-bar:last-child { background: linear-gradient(#ff967d,#da6653); }
+}
+/* Revisión aprobada 04/12: Inicio compacto y navegación por niveles.
+   Solo pantalla y menú de espacios. Impresión y otros diseños conservan su flujo. */
+@media screen {
+  .la-orbita-shell:has(> aside[data-la-navegacion="espacios-v1"]) {
+    scrollbar-color: var(--c-ink-soft) var(--c-bg);
+    scrollbar-width: thin;
+    & .la-orbita-main, & .la-orbita-espacios-nav {
+      scrollbar-width: thin;
+      scrollbar-color: var(--c-ink-soft) transparent;
+    }
+    & .la-orbita-espacios-head { padding: 0 0 8px; gap: 4px; }
+    & .la-orbita-espacios-brand { min-height: 60px; padding-inline-end: 46px; }
+    & .la-orbita-espacios-brand img { width: 100px; height: 60px; max-width: 100%; }
+    & .la-orbita-espacios-context { display: none; }
+    & .la-orbita-espacios-toggle { inset-block-start: 8px; }
+    & .la-orbita-espacios-sidebar { padding: 10px 12px !important; min-height: 0; }
+    & .la-orbita-espacios-nav { min-width: 0; }
+    & .la-orbita-espacios-module-main span,
+    & .la-orbita-espacios-screen span,
+    & .la-orbita-espacios-directory-item span {
+      white-space: normal; overflow-wrap: anywhere; text-overflow: clip;
+    }
+    & .la-orbita-espacios-switcher { margin: 8px 0; }
+    & .la-orbita-espacios-screens { margin: 0; padding: 0; border: 0; }
+    & .la-orbita-espacios-screen { min-height: 44px; font-size: 13px; }
+    & .la-orbita-espacios-back { text-align: left; width: 100%; }
+    & .la-orbita-espacios-detail-title { margin: 8px 10px; font-size: 15px; }
+    & .la-orbita-espacios-footer { flex: 0 0 auto; border-top: 1px solid var(--c-divider); padding-top: 4px; }
+    & .la-orbita-espacios-footer .la-orbita-espacios-directory { margin: 0; }
+    & .la-orbita-espacios-space-short { display: none; }
+    & aside:is([data-la-navegacion-contraida="true"], [data-la-rail="true"]):not([data-la-panel-tablet="true"]) {
+      width: 72px !important; padding-inline: 8px !important;
+      & .la-orbita-espacios-label, & .la-orbita-espacios-context { display: none; }
+      & .la-orbita-espacios-brand { min-height: 40px; padding: 0; justify-content: center; }
+      & .la-orbita-espacios-brand img { width: 54px; height: 40px; }
+      & .la-orbita-espacios-toggle { position: static; justify-self: center; }
+      & .la-orbita-espacios-switcher { grid-template-columns: 1fr; }
+      & .la-orbita-espacios-switcher button { font-size: 12px; }
+      & .la-orbita-espacios-space-short { display: inline; }
+      & .la-orbita-espacios-module-main, & .la-orbita-espacios-directory { padding-inline: 0; justify-content: center; }
+      & .la-orbita-espacios-chevron { display: none; }
+      & .la-orbita-espacios-module-main { min-width: 44px; width: 100%; border-radius: 9px; }
+    }
+  }
+  @media (min-width: 768px) {
+    html:not([data-tpv-caja="1"]) .la-orbita-shell:has(> aside[data-la-navegacion="espacios-v1"]) {
+      --la-shell-header-height: 74px;
+      & .la-orbita-header {
+        grid-template-columns: minmax(140px, .8fr) minmax(160px, 1fr) 44px auto;
+        grid-template-rows: 1fr; align-items: center; gap: 12px; padding-inline: 16px;
+      }
+      & .la-orbita-header-upper, & .la-orbita-header-lower { display: contents; }
+      & .la-orbita-header .la-orbita-brand { display: none; }
+      & .la-orbita-header-context { grid-column: 1; grid-row: 1; }
+      & .la-orbita-header-search { grid-column: 2; grid-row: 1; width: 100%; margin: 0; }
+      & .la-orbita-appearance { grid-column: 3; grid-row: 1; padding: 0; width: 44px; }
+      & .la-orbita-appearance span { display: none; }
+      & .la-orbita-header-actions { grid-column: 4; grid-row: 1; }
+      & .la-orbita-context { max-width: 100%; }
+      & .la-orbita-main { padding: 16px !important; }
+      & .la-orbita-profile-menu, & .la-orbita-context-menu { inset-block-start: 70px; }
+    }
+  }
+  @media (min-width: 768px) and (max-width: 1199px) {
+    .la-orbita-shell:has(> aside[data-la-navegacion="espacios-v1"]) {
+      & aside[data-la-panel-tablet="true"] {
+        position: fixed; inset: 0 auto 0 0; z-index: 10040;
+        width: 280px !important; box-shadow: var(--la-shadow-2);
+        & .la-orbita-espacios-label { display: inline; }
+        & .la-orbita-espacios-brand .la-orbita-espacios-label { display: none; }
+        & .la-orbita-espacios-brand { padding-inline-end: 46px; justify-content: flex-start; }
+        & .la-orbita-espacios-brand img { width: 100px; height: 60px; }
+        & .la-orbita-espacios-toggle { position: absolute; }
+        & .la-orbita-espacios-switcher { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        & .la-orbita-espacios-screens { display: grid; }
+      }
+      & .la-orbita-alerts-label, & .la-orbita-header-search-key { display: none; }
+    }
+  }
+  @media (max-width: 767px) {
+    html:not([data-tpv-caja="1"]) .la-orbita-shell:has(> aside[data-la-navegacion="espacios-v1"]) {
+      --la-shell-header-height: 112px;
+      grid-template-rows: 112px minmax(0, 1fr) auto;
+      & .la-orbita-header { min-height: 112px; grid-template-columns: minmax(0,1fr) 44px auto; grid-template-rows: 56px 56px; gap: 0 8px; padding-inline: 10px; }
+      & .la-orbita-header-upper, & .la-orbita-header-lower { display: contents; }
+      & .la-orbita-brand { grid-column: 1; grid-row: 1; }
+      & .la-orbita-brand-logo { width: 68px; height: 52px; }
+      & .la-orbita-appearance { grid-column: 2; grid-row: 1; width: 44px; padding: 0; }
+      & .la-orbita-appearance span { display: none; }
+      & .la-orbita-header-actions { grid-column: 3; grid-row: 1; }
+      & .la-orbita-header-context { grid-column: 1; grid-row: 2; }
+      & .la-orbita-context { max-width: 100%; }
+      & .la-orbita-qa { padding: 4px; font-size: 10px; }
+      & .la-orbita-header-search { grid-column: 2 / 4; grid-row: 2; height: 44px; padding-inline: 10px !important; }
+      & .la-orbita-header-search-label { font-size: 12px; }
+      & .la-orbita-context-menu { inset-block-start: 108px; }
+    }
+  }
+  html[data-la-diseno="orbita"] #root .la-orbita-shell:has(> aside[data-la-navegacion="espacios-v1"]) main[data-la-orbita-module="inicio"] [data-la-panel="orbita"] {
+    gap: 12px; margin-bottom: 0;
+    & .la-panel-diseno-cab { min-height: 0; padding: 16px 20px; border-radius: 14px; }
+    & .la-panel-contexto { font-size: 10px; padding: 3px 8px; }
+    & h2 { margin: 8px 0; font-size: clamp(24px, 2.5vw, 32px); line-height: 1.12; letter-spacing: -.03em; }
+    & h2 em { display: inline; }
+    & .la-panel-turno-contexto { margin: 6px 0 10px; font-size: 12px; }
+    & .la-panel-turno-contexto time { display: inline; margin-inline-start: 8px; }
+    & .la-panel-orbita-visual { width: 28%; opacity: .35; }
+    & .la-panel-orbita-sphere, & .la-panel-orbita-ring { animation: none; }
+    & .la-panel-indicadores button { grid-template-columns: auto minmax(0, 1fr); align-content: center; gap: 4px 10px; padding: 12px; }
+    & .la-panel-indicadores svg { grid-column: 1; grid-row: 1 / 3; }
+    & .la-panel-indicadores span, & .la-panel-indicadores strong { grid-column: 2; }
+    & .la-panel-indicadores span { font-size: 12px; }
+    & .la-panel-indicadores strong { font-size: 24px; }
+    & .la-panel-orbita-card { padding: 14px; }
+    & .la-panel-orbita-card h3, & .la-panel-orbita-total { font-size: 17px; }
+    & .la-panel-orbita-card p { font-size: 12px; }
+    & .la-panel-orbita-chart { min-height: 96px; height: 96px; margin-top: 12px; }
+    & .la-panel-orbita-pendientes { max-height: 140px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; margin-top: 10px; }
+    & .la-panel-orbita-detalle { gap: 8px; }
+    @media (max-width: 767px) {
+      & .la-panel-diseno-cab { padding: 14px; }
+      & h2 { font-size: 25px; }
+      & .la-panel-turno-contexto time { display: block; margin-inline-start: 0; }
+      & .la-panel-indicadores { grid-template-columns: 1fr; }
+      & .la-panel-indicadores button { grid-template-columns: auto minmax(0,1fr) auto; }
+      & .la-panel-indicadores svg { grid-row: 1; }
+      & .la-panel-indicadores strong { grid-column: 3; font-size: 21px; }
+    }
+  }
 }
