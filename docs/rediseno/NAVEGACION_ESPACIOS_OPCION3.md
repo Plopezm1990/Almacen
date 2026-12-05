@@ -405,3 +405,9 @@ Cierre verificado en IAB el 05/12/2026:
 - Restaurado el tamaño normal del navegador y dejado el preview abierto para revisión.
 - CI del commit funcional final: `23/24` workflows verdes; puerta general `47396051786` correcta. P2-P06 `47396051828` sigue fallando, por lo que la condición previa a fusión descrita arriba continúa pendiente.
 - Implementación, revisión visual y corrección de teclado terminadas para QA. No equivale a aprobación de fusión o producción.
+
+### Sincronización de la base `release` — 05/12/2026
+
+La puerta P2-P06 fallaba antes de ejecutar sus contratos porque el anterior HEAD del PR (`97d81b06`) no descendía del commit de base `release` (`12f8fac5`). Se integró la base mediante el merge `4fbed822ee841ab609920a8c33cb54f248c2e079`, cuyos padres son esos dos commits. El árbol de archivos de `4fbed822` es idéntico al de `97d81b06`: la sincronización corrigió la ascendencia sin alterar la aplicación.
+
+Comprobaciones posteriores: `git merge-base --is-ancestor origin/release HEAD` devolvió 0; los 12 contratos de rediseño, PM13 y paridad fuente/espejo pasaron. El nuevo job P2-P06 `47508140990` terminó en **success**, incluidos sus pasos de PostgreSQL. Queda por cerrar la puerta general del nuevo commit y registrar el estado de todos los workflows tras esta nota. El PR sigue en borrador para revisión QA.
