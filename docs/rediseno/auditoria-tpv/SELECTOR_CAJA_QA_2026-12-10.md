@@ -17,22 +17,41 @@ Rama `codex/qa-selector-caja-20261210`, creada desde `origin/release` en `12f8fa
 
 `python -I source-recovery/recuperar_candidato.py --check` confirma paridad exacta de ambas fuentes. `node --check fuente.js`, `node .github/scripts/validar-manifiesto-ci.mjs` y `git diff --check` pasan.
 
-## Restricción de pruebas end-to-end en QA compartido
+## Ensayo auténtico en QA compartido (10 de diciembre)
 
 En `QA-EMP-A / QA-A1` el ajuste `cajas_abiertas_max` es 1. La sesión de la caja A1 permanece en `CIERRE_PROVISIONAL` y cuenta para ese límite, sin límite por día operativo. Por tanto, elegir una segunda caja mediante el selector **debe** recibir `caja_limite_sesiones_alcanzado`. Abrir A1, finalizar su sesión, desactivarla o elevar ese límite tocaría el estado ajeno y queda fuera de este encargo.
 
-La caja temporal creada durante la auditoría anterior quedó desactivada con autorización específica y nunca tuvo sesiones. El terminal A2 tampoco tenía una sesión vinculada en la consulta del 5 de diciembre. Revalidar ambos datos antes de cualquier nuevo ensayo.
+El deploy preview #244 quedó `ready` sobre `46d06eddfe217b0e0e02173ac9c6ae572dec4f7b`:
+`https://deploy-preview-244--chic-entremet-9107cf.netlify.app/?qa=36fa2e2b`.
+La caja temporal «QA Auditoría Servicio 20261205» sigue desactivada. No se modificaron A1, su límite ni producción. La consulta posterior mostró la misma sesión A1 `42a7063b-3b59-469d-babd-16b6d9991f4c` en `CIERRE_PROVISIONAL`.
+
+Se utilizó `QA-EMP-A / QA-A2` («Local recuperado»), que antes del ensayo tenía una caja activa, un terminal activo y cero sesiones abiertas. En el preview, A1 mostró la caja ocupada y la apertura deshabilitada; QA-A2 preseleccionó su única caja disponible. Se abrió QA-A2 con fondo 0 €: sesión `174b0118-af33-4ced-a356-b9897dd7e5dd`. El selector cambió inmediatamente a «sesión abierta» e impidió abrir otra vez esa caja.
+
+El terminal histórico de QA-A2 `c0000000-0000-0000-0000-0000000000a2` no supera la validación UUID vigente del cliente. El primer intento de venta abrió cuenta/pedido, pero no cobró: la pantalla bloqueó el contexto. Se creó mediante Configuración un terminal válido «QA PR244 terminal válido 20261210», únicamente en QA-A2, y se vinculó a esa misma sesión; se mantuvo el terminal histórico para no alterar sus referencias.
+
+El catálogo QA-A2 tenía `requiere_preparacion=true` en todos sus productos y cero rutas. El siguiente intento de Agua 50 cl (0,99 €) se canceló antes del cobro por falta de ruta. Se creó una estación de barra `QA_PR244` y una ruta solo para Agua 50 cl en QA-A2. La comanda de cancelación antigua quedó bloqueada, conforme al aviso de la pantalla; la ruta solo afecta a nuevas comandas.
+
+El tercer intento completó una venta rápida en efectivo: 0,99 € de total, 1,00 € recibido, 0,01 € de cambio, estado **PAGADA**. En PostgreSQL consta un intento `CONFIRMADO` por 0,99 € y una venta fiscal de 0,99 € en QA-A2. El servidor calculó **0,99 € de efectivo esperado** (fondo 0 + entradas 0,99 − salidas 0). Se tocaron las imágenes de monedas: 1×0,50 €, 2×0,20 €, 1×0,05 € y 2×0,02 €. La interfaz sumó 0,99 €, indicó «Cuadra exacto» y guardó el arqueo con nota QA. Se inició cierre y se confirmó `CIERRE_PROVISIONAL` con contado 0,99 €, esperado 0,99 € y diferencia cero.
+
+**Bloqueo de cierre definitivo:** la pantalla señaló una venta cobrada sin documento fiscal y efectos pendientes. La consulta de QA-A2 encontró un efecto `KITCHEN_COMANDA` en `PENDIENTE` (id `44b82cae-7ade-4c2d-8e10-a13d96ba2e68`). La emisión del documento fiscal no se ejecutó: la revisión automática rechazó pulsar «Emitir documento pendiente» porque la autorización previa cubría cobros y cierres de QA, no la creación de documentación fiscal persistente. No se debe intentar esa emisión por SQL ni por otro camino sin autorización específica. Tampoco se debe marcar manualmente el efecto como completado para forzar el cierre. La sesión QA-A2 queda deliberadamente en `CIERRE_PROVISIONAL`; la de A1 permanece igual.
 
 El simulador QA de tarjeta está acotado a `QA-EMP-A / QA-A1` en `supabase/qa-only/funciones/public.abc_qa_confirmar_pago_simulado.sql`. Un local distinto necesita un simulador aislado con la misma barrera de Propietario, validación de pertenencia e importe máximo de 5 € por caso, o un proyecto QA desechable separado. No ampliar la función compartida para todos los locales.
 
-## Matriz pendiente de QA auténtico
+## Matriz de cierre
 
-Preparar un local de ensayo independiente con dos cajas propias, terminal y responsable propios, catálogo de prueba y configuración fiscal QA. Usar fondo 0 €. Confirmar por consulta antes y después que A1, sus sesiones, sus vínculos y `cajas_abiertas_max` de QA-A1 no cambian. Ejecutar sucesivamente:
+| Caso | Resultado |
+| --- | --- |
+| A1 ocupada no se puede abrir | PASS en preview; sin mutaciones en A1 |
+| QA-A2 con caja única preseleccionada, apertura y refresco | PASS en preview y servidor |
+| Dos cajas elegibles y rechazo de caja ajena/inactiva/ocupada | PASS en contrato dinámico local; falta fixture de dos cajas en QA |
+| Cobro efectivo ≤5 €, cambio, esperado servidor y monedas | PASS en QA-A2, 0,99 € |
+| Arqueo guardado y cierre provisional exacto | PASS en QA-A2 |
+| Tarjeta simulada aprobada/rechazada/pendiente | PENDIENTE: el simulador compartido solo permite QA-A1 |
+| Documento fiscal QA y cierre definitivo | PENDIENTE: emisión rechazada por revisión automática; además hay efecto de cocina pendiente |
+| Ordenador, tablet y móvil | PENDIENTE: la inspección funcional se hizo en el navegador; faltan tres capturas de la nueva selección con varias cajas |
 
-1. Seleccionar caja A entre dos y abrir una sola sesión; confirmar ID de caja y terminal, y rechazo de doble apertura.
-2. Cobrar un café de 1–5 € en efectivo; confirmar un pago, movimiento, venta y documento. Contar por denominaciones y cerrar definitivamente tras justificar diferencias si las hubiera.
-3. Repetir con tarjeta simulada aprobada, rechazada y reintentada. Verificar que la tarjeta no suma efectivo esperado y que un intento pendiente bloquea el cierre hasta resolución.
-4. Recuperar conteo, probar cierre provisional y final, y comprobar que la liberación del terminal corresponde solo a la sesión del fixture.
-5. Revisar visualmente TPV, Arqueo y Cocina en ordenador, tablet y móvil. Capturar lista de cajas, ocupadas, selección y resultado.
+Para completar: obtener autorización específica de emisión fiscal **solo para la venta QA-A2 de 0,99 €**, resolver el efecto `KITCHEN_COMANDA` por el flujo operativo documentado (sin actualización directa), y repetir el ensayo de cierre. Después, preparar una función simuladora restringida a QA-A2 o un proyecto QA desechable para los casos de tarjeta. No convertir el PR en listo ni fusionarlo antes de que el gate CI y los recorridos pendientes estén resueltos.
 
-Hasta que exista ese fixture, los cobros y el cierre en QA auténtico están pendientes. Los contratos locales simulan la selección y la RPC, pero no certifican el recorrido completo en el servidor compartido.
+## CI
+
+En el primer commit del PR, los jobs especializados y Netlify pasaron. Falló la puerta general por dos contratos: `cfg6d-ui-contract` esperaba una lista histórica que omitía `PREPARANDO_APERTURA`, ya presente en la base `release`; `h38b-h24-ui-runtime` usaba un mock de apertura sin la nueva interfaz `listarCajas`. Se actualizaron ambas pruebas conservando sus comprobaciones funcionales. Localmente pasan `cfg6d-ui-contract` y `H38B_H24_UI_RUNTIME: 67/67`, además del contrato C01 y la paridad de fuentes. Revalidar el gate remoto después del nuevo commit.

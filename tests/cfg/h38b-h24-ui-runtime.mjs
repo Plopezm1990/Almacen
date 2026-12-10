@@ -243,9 +243,12 @@ try {
     // Al abrir la sesión de caja desde esta pantalla, el esperado se vuelve a pedir solo (visto en QA: quedaba «No disponible» hasta pulsar «Actualizar»).
     const env = entorno({ rol: 'Cajero/a', esperado: 0 });
     env.s.fallos.abc_previsualizar_arqueo_caja = 'terminal_no_vinculado_sesion';
+    const abrirSesion = async () => { delete env.s.fallos.abc_previsualizar_arqueo_caja; return { ok: true, caja_nombre: 'Caja A1' }; };
+    abrirSesion.contextoKey = 'QA-EMP-A|QA-A1';
+    abrirSesion.listarCajas = async () => ({ ok: true, cajas: [{ id: '00000000-0000-4000-8000-00000000c0a1', nombre: 'Caja A1', estado: 'DISPONIBLE' }] });
     await montar(React.createElement(mod.ArqueoCaja, propsArqueo(env, {
       consultarEsperadoServidor: env.logica.consultarEsperadoCajaA24,
-      abrirSesionCajaA10: async () => { delete env.s.fallos.abc_previsualizar_arqueo_caja; return { ok: true, caja_nombre: 'Caja A1' }; }
+      abrirSesionCajaA10: abrirSesion
     })));
     ok('A11 sin sesión abierta el esperado está «No disponible»', document.querySelector('[data-arqueo-esperado="error"]') !== null, document.querySelector('[data-arqueo-esperado]')?.outerHTML);
     await clic(boton('Abrir sesión de caja'));
