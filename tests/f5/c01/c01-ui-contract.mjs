@@ -123,8 +123,8 @@ assert.equal((await open({cajaId:'B',fondoInicial:-1})).error,'fondo_inicial_inv
 assert.equal(fixtures.calls.length,0,'validaciones fallidas nunca deben invocar apertura');
 fixtures.cajas=fixtures.cajas.slice(0,1);
 assert.equal((await open({fondoInicial:0})).ok,true,'una única caja disponible conserva compatibilidad');
-fixtures.rpcError=new Error('limite_cajas_abiertas');
-assert.equal((await open({cajaId:'A'})).error,'limite_cajas_abiertas','el selector no elude el límite del servidor');
+fixtures.rpcError=new Error('caja_limite_sesiones_alcanzado');
+assert.equal((await open({cajaId:'A'})).error,'caja_limite_sesiones_alcanzado','el selector no elude el límite del servidor');
 fixtures.cajas=[];
 assert.equal((await open({})).error,'caja_fisica_no_disponible');
 // Los tres puntos de entrada pasan selección explícita y bloquean apertura sin ella.

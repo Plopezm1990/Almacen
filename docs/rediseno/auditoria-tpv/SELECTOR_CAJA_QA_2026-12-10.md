@@ -43,7 +43,7 @@ El simulador QA de tarjeta está acotado a `QA-EMP-A / QA-A1` en `supabase/qa-on
 | --- | --- |
 | A1 ocupada no se puede abrir | PASS en preview; sin mutaciones en A1 |
 | QA-A2 con caja única preseleccionada, apertura y refresco | PASS en preview y servidor |
-| Dos cajas elegibles y rechazo de caja ajena/inactiva/ocupada | PASS en contrato dinámico local; falta fixture de dos cajas en QA |
+| Dos cajas elegibles y rechazo de caja ajena/inactiva/ocupada | PASS en contrato dinámico local; selección múltiple y refresco PASS en preview QA-A2 |
 | Cobro efectivo ≤5 €, cambio, esperado servidor y monedas | PASS en QA-A2, 0,99 € |
 | Arqueo guardado y cierre provisional exacto | PASS en QA-A2 |
 | Tarjeta simulada aprobada/rechazada/pendiente | PENDIENTE: el simulador compartido solo permite QA-A1 |
@@ -53,6 +53,8 @@ El simulador QA de tarjeta está acotado a `QA-EMP-A / QA-A1` en `supabase/qa-on
 Para completar: obtener autorización específica de emisión fiscal **solo para la venta QA-A2 de 0,99 €**, resolver el efecto `KITCHEN_COMANDA` por el flujo operativo documentado (sin actualización directa), y repetir el ensayo de cierre. Después, preparar una función simuladora restringida a QA-A2 o un proyecto QA desechable para los casos de tarjeta. No convertir el PR en listo ni fusionarlo antes de que el gate CI y los recorridos pendientes estén resueltos.
 
 La inspección adaptable se realizó con el preview autenticado y ancho de navegador de 390 px (móvil), 834 px (tablet) y 1440 px (ordenador). El selector permaneció dentro de cada viewport; los anchos de documento observados coincidieron con los tres viewports. La captura del navegador integrado se recortó a la derecha en tablet y ordenador aunque la geometría DOM cabía: por ello no se usa como prueba visual completa ni se adjuntan imágenes engañosas. Se restauró el tamaño normal al terminar.
+
+Para comprobar la selección múltiple en el preview autenticado se crearon temporalmente en QA-A2 «QA PR244 caja selector B» (`16e679ea-4d03-4e5b-8ce3-2a8a0d95fa5c`) y «QA PR244 caja selector C» (`497b0751-f910-4406-bcd9-46439f4e9b45`). La caja A2 original aparecía ocupada por el cierre provisional y las dos temporales, disponibles. La apertura permanecía deshabilitada sin elección; al seleccionar B se habilitó y «Actualizar cajas» volvió a borrar la elección y a deshabilitarla. No se abrió sesión en B ni C. Ambas cajas temporales se desactivaron desde Configuración con motivo auditado; solo quedó activa la caja A2 original. La lectura DOM confirmó que las opciones B y C estaban habilitadas aunque el árbol de accesibilidad del navegador integrado las rotulase erróneamente como «disabled» al estar el desplegable cerrado.
 
 ## CI
 
