@@ -114980,7 +114980,7 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
       .eq("id", sessionId)
       .maybeSingle();
     if (sesionError) throw sesionError;
-    const estadosPermitidos = permitirCerradaFinal ? ["ABIERTA", "EN_CIERRE", "CIERRE_PROVISIONAL", "CERRADA_FINAL"] : ["PREPARANDO_APERTURA", "ABIERTA", "EN_CIERRE", "CIERRE_PROVISIONAL"];
+    const estadosPermitidos = permitirCerradaFinal ? ["ABIERTA", "EN_CIERRE", "CIERRE_PROVISIONAL", "CERRADA_FINAL"] : ["ABIERTA", "EN_CIERRE", "CIERRE_PROVISIONAL"];
     if (!sesion || !estadosPermitidos.includes(sesion.estado)) throw new Error("terminal_sin_sesion_abierta");
     if (vinculoHistorico && sesion.estado !== "CERRADA_FINAL") throw new Error("terminal_sin_sesion_abierta");
     let operatingDay = null;
