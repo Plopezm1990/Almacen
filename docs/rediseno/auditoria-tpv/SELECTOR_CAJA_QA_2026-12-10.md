@@ -48,9 +48,11 @@ El simulador QA de tarjeta está acotado a `QA-EMP-A / QA-A1` en `supabase/qa-on
 | Arqueo guardado y cierre provisional exacto | PASS en QA-A2 |
 | Tarjeta simulada aprobada/rechazada/pendiente | PENDIENTE: el simulador compartido solo permite QA-A1 |
 | Documento fiscal QA y cierre definitivo | PENDIENTE: emisión rechazada por revisión automática; además hay efecto de cocina pendiente |
-| Ordenador, tablet y móvil | PENDIENTE: la inspección funcional se hizo en el navegador; faltan tres capturas de la nueva selección con varias cajas |
+| Ordenador, tablet y móvil | PARCIAL: selector visible, sin desbordamiento horizontal en 390, 834 y 1440 px; faltan capturas fiables con varias cajas elegibles |
 
 Para completar: obtener autorización específica de emisión fiscal **solo para la venta QA-A2 de 0,99 €**, resolver el efecto `KITCHEN_COMANDA` por el flujo operativo documentado (sin actualización directa), y repetir el ensayo de cierre. Después, preparar una función simuladora restringida a QA-A2 o un proyecto QA desechable para los casos de tarjeta. No convertir el PR en listo ni fusionarlo antes de que el gate CI y los recorridos pendientes estén resueltos.
+
+La inspección adaptable se realizó con el preview autenticado y ancho de navegador de 390 px (móvil), 834 px (tablet) y 1440 px (ordenador). El selector permaneció dentro de cada viewport; los anchos de documento observados coincidieron con los tres viewports. La captura del navegador integrado se recortó a la derecha en tablet y ordenador aunque la geometría DOM cabía: por ello no se usa como prueba visual completa ni se adjuntan imágenes engañosas. Se restauró el tamaño normal al terminar.
 
 ## CI
 
