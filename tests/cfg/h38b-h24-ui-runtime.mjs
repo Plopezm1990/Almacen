@@ -211,7 +211,10 @@ try {
     ok('A2 explica que la cifra es del servidor, con fondo, entradas y salidas', texto().includes('Calculado por el servidor para la sesión de caja abierta: fondo inicial €0,00 · entradas €0,00 · salidas €0,00.'), texto().slice(0, 800));
     const preview = env.llamadas('abc_previsualizar_arqueo_caja')[0];
     ok('A3 pidió la vista previa con la sesión y el terminal reales, en euros', preview && preview.params.p_session_id === env.s.ids.S && preview.params.p_terminal_id === env.s.ids.T && preview.params.p_currency_code === 'EUR', preview);
-    ok('A4 no muestra ni la base ni el ajuste calculados en el cliente', !texto().includes('Base efectivo') && !texto().includes('2,65') && !texto().includes('2.65'), texto().slice(0, 800));
+    ok('A4 separa el esperado del servidor del resumen informativo de ventas',
+      !texto().includes('Base efectivo') && document.querySelector('[data-arqueo-esperado="ok"]')?.textContent === '€0,00'
+      && document.querySelector('[data-arqueo-medio="efectivo"]')?.textContent.includes('€2,65')
+      && document.querySelector('[data-arqueo-conciliacion-alcance="informativo"]') !== null, texto().slice(0, 800));
   }
   {
     const env = entorno({ rol: 'Cajero/a', esperado: 12.5 });
