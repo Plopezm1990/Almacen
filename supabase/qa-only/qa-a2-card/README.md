@@ -39,6 +39,8 @@ por usuario/día; no usar fraccionamiento para eludir el presupuesto del ensayo.
   `https://qjqorixtkilwsndqayyx.supabase.co/auth/v1`; rechazo cerrado si falta o difiere.
   PostgREST valida la firma. Un usuario con control SQL privilegiado puede falsear
   claims de sesión: esta comprobación no protege frente al administrador de la BD.
+- Exige `private.la_usuario_activo() IS TRUE`, también en reintentos: perfil y
+  empleado activos y política MFA vigente.
 - Empresa `QA-EMP-A`, local activo `QA-A2`, membresía activa `Propietario` con ese
   local o todos los locales. No usa roles técnicos heredados ni `user_metadata`.
 - Intento, pago, checkout y operación inicial pertenecen a la misma empresa/local.
@@ -61,10 +63,42 @@ por usuario/día; no usar fraccionamiento para eludir el presupuesto del ensayo.
   `search_path=''`, objetos cualificados, EXECUTE solo a `authenticated`;
   revocado de PUBLIC, anon y service_role.
 
+## Barrera conservadora de efectos y concurrencia
+
+Solo usar en una ventana QA con trabajadores de pago detenidos y sin solicitudes
+externas en vuelo. No hay garantía demostrada de ausencia de deadlocks ni se ha
+modificado el protocolo compartido.
+
+El trabajador de `20260924003000_abc_f2_m04c_outbox_persistente.sql` reclama con
+`FOR UPDATE SKIP LOCKED`, incrementa `attempt_count` y registra `last_attempt_at`.
+La RPC exige el efecto existente `pago-intento:<UUID>`, de tipo `PROVIDER_COBRO`,
+empresa/local y comando inicial coincidentes. Lo toma con `FOR UPDATE NOWAIT` y
+mantiene el bloqueo hasta el fin de la transacción: un reclamador que respete ese
+protocolo no puede tomarlo durante la simulación. Si falta, falla cerrado.
+
+Solo admite PENDIENTE nunca reclamado: contador cero, sin fecha de intento ni
+marcas de lock, lease o trabajador. Rechaza EN_PROCESO incluso con lease caducado,
+ERROR, ABANDONADO y PENDIENTE previamente reclamado. Un replay admite COMPLETADO
+únicamente con el intento ya resuelto por este simulador y sin reclamaciones.
+No borrar ni reiniciar esas marcas para superar la barrera: un timeout externo
+no demuestra que el proveedor no recibió la petición.
+
+Orden canónico: operación -> intento -> pago -> cuenta/ventas -> efecto.
+Anticipar el bloqueo del efecto invierte ese orden; NOWAIT solo evita esperar al
+adquirirlo, no elimina ciclos posteriores. Se limita `lock_timeout` a 250 ms durante
+la resolución y auditoría y se restaura al terminar. Conflictos, timeouts y deadlocks
+abortan y revierten toda la llamada; no se capturan para continuar ni se reintentan
+automáticamente. Es una barrera conservadora, no un protocolo general para convivir
+con trabajadores activos. Tampoco cancela una llamada externa ya enviada.
+
 ## Despliegue manual QA (no ejecutado)
 
 1. Abrir **el proyecto `qjqorixtkilwsndqayyx`** en el panel Supabase y verificar el
    identificador visible. No usar `supabase db push`, ni copiar a `migrations`.
+   Abortar si no puede verificarse exactamente ese destino; el SQL no identifica
+   el servidor. No ejecutar mediante una conexión implícita de la CLI. Detener los
+   trabajadores de pago y comprobar que no quedan solicitudes externas en vuelo.
+   No limpiar leases ni contadores para forzar el ensayo.
    Confirmar que el cliente autenticado usa ese proyecto; con otro issuer fallará.
 2. Leer el esquema vivo y comparar con las dependencias del archivo. Guardar evidencia
    de la definición A1 antes y después; la instalación no debe cambiarla:
@@ -76,6 +110,11 @@ por usuario/día; no usar fraccionamiento para eludir el presupuesto del ensayo.
    select to_regprocedure('public.abc_resolver_intento(text,text,text,uuid,text,text,text,numeric,numeric,numeric,jsonb)');
    select id, empresa_id, activo from public.locales
      where empresa_id='QA-EMP-A' and id='QA-A2';
+   select to_regprocedure('private.la_usuario_activo()');
+   select estado, attempt_count, last_attempt_at, locked_at, lease_until,
+          worker_ref is not null as tiene_worker
+   from public.efectos_pendientes
+   where empresa_id='QA-EMP-A' and local_id='QA-A2' and tipo='PROVIDER_COBRO';
    select to_regprocedure('public.abc_qa_a2_resolver_tarjeta(text,text,uuid,numeric,text,text)');
    ```
 
@@ -122,15 +161,20 @@ Ejecuta la función PL/pgSQL real y el cuerpo de `abc_resolver_intento` leído d
 migración vigente, con esquema mínimo y dependencias instrumentadas. Cubre éxito,
 rechazo, reintentos, propietario distinto, ACL, ámbito, monedas, precisión/importes,
 proveedor ajeno, estados incompatibles y rollback ante fallo canónico.
-Los helpers de reservas/aplicación son dobles de prueba: comprueba que se delega
+Los controles de usuario y MFA se cargan de la migración
+`20261115120000_mfa_politica_opcional.sql`. Se prueban perfil/empleado inactivo,
+MFA aal1/aal2, estados y marcas del efecto, replay, restauración de lock_timeout
+y rollback de pago/efecto ante fallo tardío de auditoría.
+Los helpers de reservas/aplicación y finalización del efecto son dobles de prueba: comprueba que se delega
 correctamente; no demuestra la integridad del esquema vivo ni concurrencia entre
 conexiones PostgreSQL. Esas comprobaciones requieren el ensayo QA del paso 5.
 
 Las pruebas son manuales y propias de este paquete; no se ha modificado el inventario
 de CI ni se afirma que se ejecuten automáticamente en PR #244.
 
-Resultado local verificado el 10/12/2026: **44/44 PASS**, Node 24.19.0,
-PGlite 0.5.8. No se ha aplicado el SQL ni ejecutado un pago remoto.
+Resultado local verificado el 11/12/2026: **65/65 PASS**.
+No se han probado NOWAIT/SKIP LOCKED entre conexiones ni deadlocks en PostgreSQL
+real; PGlite no demuestra esas propiedades de concurrencia. No se ha aplicado el SQL ni ejecutado un pago remoto.
 
 Referencias revisadas: las funciones QA-A1 versionadas en `supabase/qa-only/funciones/`,
 la migración `20260927203000_abc_f3_a08_2_payment_interlock.sql`,

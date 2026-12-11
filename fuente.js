@@ -113728,6 +113728,30 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
     if (!hayConexion) return { ok: false, error: "Resolver la tarjeta simulada necesita conexión con el servidor." };
     const aprobar = String(resultado).toUpperCase() !== "RECHAZAR";
     const importeNumero = Number(importe);
+    const esQaA2 = empresaId === "QA-EMP-A" && localActivoId === "QA-A2";
+    if (esQaA2) {
+      if (!Number.isFinite(importeNumero) || importeNumero <= 0) return { ok: false, error: "No se conoce el importe del intento de tarjeta." };
+      try {
+        const supabase = await window.getSupabaseClient();
+        const { data, error } = await supabase.rpc("abc_qa_a2_resolver_tarjeta", {
+          p_empresa_id: empresaId,
+          p_local_id: localActivoId,
+          p_intento_id: intentoId,
+          p_importe: importeNumero,
+          p_resultado: aprobar ? "CONFIRMADO" : "RECHAZADO",
+          p_motivo: aprobar ? null : String(motivo || "").trim() || "Rechazo desde la interfaz de QA"
+        });
+        if (error) throw error;
+        return data?.ok ? { ...data, ok: true, resultado: aprobar ? "APROBADO" : "RECHAZADO" } : { ok: false, error: "El servidor no confirmó la resolución de la tarjeta simulada." };
+      } catch (error) {
+        const msg = String(error?.message || error || "");
+        if (msg.includes("abc_qa_simulador_propietario_requerido")) return { ok: false, error: "Solo el Propietario puede resolver la tarjeta simulada." };
+        if (msg.includes("abc_qa_simulador_solo_qa")) return { ok: false, error: "El simulador de tarjeta solo funciona en el local de pruebas de QA." };
+        if (msg.includes("abc_qa_simulador_pago_no_pendiente")) return { ok: false, error: "Ese pago ya no está pendiente." };
+        if (msg.includes("abc_qa_simulador_importe_distinto")) return { ok: false, error: "El importe no coincide con el del intento." };
+        return { ok: false, error: mensajeErrorCobroF4(error) };
+      }
+    }
     if (aprobar && (!Number.isFinite(importeNumero) || importeNumero <= 0)) return { ok: false, error: "No se conoce el importe del intento de tarjeta." };
     try {
       const supabase = await window.getSupabaseClient();
@@ -131300,7 +131324,8 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
     const bloqueado = !!estado?.cobroIncierto;
     // H-27: los intentos simulados de tarjeta o Bizum que esperan resolución; solo se ofrecen en la vista previa de QA.
     const tarjetaSimuladaQaDisponible = typeof resolverTarjetaSimuladaQa === "function" && typeof window !== "undefined" && window.__modoPruebasQA === true && /^(?:localhost|127\.0\.0\.1|deploy-preview-\d+--|[a-f0-9]{24}--chic-entremet-9107cf\.netlify\.app$)/iu.test(window.location.hostname || "");
-    const intentosSimuladosPendientes = tarjetaSimuladaQaDisponible ? (Array.isArray(estado?.intentos) ? estado.intentos : []).filter((intento2) => String(intento2.estado || "") === "PENDIENTE" && ["TARJETA", "BIZUM"].includes(String((Array.isArray(estado?.pagos) ? estado.pagos : []).find((pago2) => String(pago2.id) === String(intento2.pago_id))?.medio || "").toUpperCase())) : [];
+    const tarjetaSimuladaQaA2 = configEmpresa?.id === "QA-EMP-A" && local?.id === "QA-A2";
+    const intentosSimuladosPendientes = tarjetaSimuladaQaDisponible ? (Array.isArray(estado?.intentos) ? estado.intentos : []).filter((intento2) => String(intento2.estado || "") === "PENDIENTE" && (tarjetaSimuladaQaA2 ? ["TARJETA"] : ["TARJETA", "BIZUM"]).includes(String((Array.isArray(estado?.pagos) ? estado.pagos : []).find((pago2) => String(pago2.id) === String(intento2.pago_id))?.medio || "").toUpperCase())) : [];
     const importeVisible = importeCobroF4 === "" ? saldoVisible : Number(importeCobroF4);
     const recibidoVisible = efectivoRecibidoCobroF4 === "" ? null : Number(efectivoRecibidoCobroF4);
     const cambioVisible = recibidoVisible !== null && Number.isFinite(recibidoVisible) && Number.isFinite(importeVisible)

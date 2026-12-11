@@ -13,6 +13,13 @@ const start = source.indexOf('CREATE OR REPLACE FUNCTION public.abc_resolver_int
 const end = source.indexOf('end $function$;', start);
 assert(start >= 0 && end > start);
 const canonical = source.slice(start, end + 'end $function$;'.length);
+const securitySource = await readFile(new URL('../../../migrations/20261115120000_mfa_politica_opcional.sql', import.meta.url), 'utf8');
+function securityFunction(name) {
+  const start = securitySource.indexOf(`create or replace function private.${name}()`);
+  const end = securitySource.indexOf('$function$;', start);
+  assert(start >= 0 && end > start);
+  return securitySource.slice(start, end + '$function$;'.length);
+}
 const db = new PGlite();
 let passed = 0;
 const uid = '11111111-1111-4111-8111-111111111111';
@@ -29,7 +36,7 @@ create schema auth; create schema private;
 create function auth.uid() returns uuid language sql as $$
  select nullif(current_setting('test.uid',true),'')::uuid $$;
 create function auth.jwt() returns jsonb language sql as $$
- select jsonb_build_object('iss',current_setting('test.iss',true),'role',current_setting('test.role',true)) $$;
+ select jsonb_build_object('iss',current_setting('test.iss',true),'role',current_setting('test.role',true),'aal',current_setting('test.aal',true)) $$;
 create table locales(empresa_id text,id text,activo boolean);
 create table membresias_usuario(user_id uuid,empresa_id text,local_id text,activo boolean,rol text,todos_locales boolean);
 create table pagos(id uuid primary key,empresa_id text,local_id text,checkout_id uuid,
@@ -47,6 +54,14 @@ create table abc_eventos(empresa_id text,local_id text,operation_id text,aggrega
  operating_day date,executor_kind text,executor_ref text);
 create table reservas_saldo(empresa_id text,local_id text,intento_id uuid,venta_fiscal_id uuid,estado text);
 create table effects(kind text);
+create table perfiles(user_id uuid,activo boolean,empleado_id uuid);
+create table empleados(id uuid,estado text);
+create table private.mfa_politica(empresa_id text,rol text,exigida boolean);
+create table efectos_pendientes(id uuid primary key,empresa_id text,local_id text,
+ abc_command_id text,tipo text,dedupe_key text,estado text,attempt_count int,
+ last_attempt_at timestamptz,locked_at timestamptz,lease_until timestamptz,worker_ref text,
+ completed_at timestamptz,next_attempt_at timestamptz,last_error jsonb,
+ unique(empresa_id,dedupe_key));
 create function private.abc_operacion_iniciar_sistema(op text,e text,l text,cmd text,req jsonb,u uuid,t uuid,p text)
 returns jsonb language plpgsql set search_path=public as $$ declare old abc_operaciones%rowtype; begin
  select * into old from abc_operaciones where operation_id=op;
@@ -61,18 +76,26 @@ create function private.abc_operacion_completar(op text,r jsonb) returns void la
  update abc_operaciones set resultado=r where operation_id=op $$;
 create function private.abc_bloquear_cuenta_cobro_interlock(e text,l text,c uuid) returns void language sql as $$ select 1 $$;
 create function private.abc_bloquear_ventas(e text,l text,ids uuid[]) returns void language sql as $$ select 1 $$;
-create function private.abc_completar_efecto_dedupe(e text,k text) returns void language sql set search_path=public as $$ insert into effects values('dedupe') $$;
+create function private.abc_completar_efecto_dedupe(e text,k text) returns void language sql set search_path=public as $$
+ update efectos_pendientes set estado='COMPLETADO',completed_at=now(),locked_at=null,lease_until=null,worker_ref=null where empresa_id=e and dedupe_key=k;
+ insert into effects values('dedupe') $$;
 create function private.abc_aplicar_intento_confirmado(e text,l text,i uuid) returns numeric language plpgsql set search_path=public as $$
  begin insert into effects values('apply'); return 0.99; end $$;
 create function private.abc_liberar_reservas_intento(e text,l text,i uuid) returns numeric language plpgsql set search_path=public as $$
  begin insert into effects values('release'); return 0.99; end $$;
 create function private.abc_actualizar_checkout_estado(e text,l text,c uuid) returns text language sql as $$ select 'COMPLETADO'::text $$;
 `);
+await db.exec(securityFunction('mfa_exigida_para_uid'));
+await db.exec(securityFunction('la_usuario_activo'));
 await db.exec(canonical);
 await db.exec(sql);
 async function reset() {
-  await db.exec(`truncate locales,membresias_usuario,pagos,pago_intentos,checkouts,abc_operaciones,abc_eventos,reservas_saldo,effects;
-  select set_config('test.uid','${uid}',false),set_config('test.iss','${issuer}',false),set_config('test.role','authenticated',false);
+  await db.exec(`truncate locales,membresias_usuario,pagos,pago_intentos,checkouts,abc_operaciones,abc_eventos,reservas_saldo,effects,perfiles,empleados,private.mfa_politica,efectos_pendientes;
+  select set_config('test.uid','${uid}',false),set_config('test.iss','${issuer}',false),set_config('test.role','authenticated',false),set_config('test.aal','aal1',false);
+  insert into perfiles values('${uid}',true,null);
+  insert into private.mfa_politica values('QA-EMP-A','Propietario',false);
+  insert into efectos_pendientes(id,empresa_id,local_id,abc_command_id,tipo,dedupe_key,estado,attempt_count)
+    values('${it}','QA-EMP-A','QA-A2','init','PROVIDER_COBRO','pago-intento:${it}','PENDIENTE',0);
   insert into locales values('QA-EMP-A','QA-A2',true);
   insert into membresias_usuario values('${uid}','QA-EMP-A',null,true,'Propietario',true);
   insert into checkouts values('${co}','QA-EMP-A','QA-A2','${co}','EUR','2026-12-10');
@@ -92,10 +115,14 @@ async function check(name, run) { await reset(); await run(); console.log(`PASS 
 async function denied(name, change, args, expected) {
   await check(name,async()=>{
     if(change) await db.exec(change);
+    const before=(await db.query('select * from efectos_pendientes order by id')).rows;
+    const paymentBefore=(await db.query('select * from pagos order by id')).rows;
     await assert.rejects(call(args),new RegExp(expected));
     assert.equal(await count('effects'),0);
     assert.equal(await count('abc_eventos'),0);
     assert.equal(await count('abc_operaciones'),1);
+    assert.deepEqual((await db.query('select * from efectos_pendientes order by id')).rows,before);
+    assert.deepEqual((await db.query('select * from pagos order by id')).rows,paymentBefore);
   });
 }
 try {
@@ -110,6 +137,7 @@ try {
     const ev=(await db.query("select * from abc_eventos where event_type='QA_A2_TARJETA_SIMULADA'")).rows[0];
     assert.equal(ev.actor_user_id,uid); assert.equal(ev.payload.currency_code,'EUR');
     assert.equal(ev.local_id,'QA-A2');
+    assert.equal(await count('efectos_pendientes',"estado='COMPLETADO'"),1);
   });
   await check('rejection canonical releases reserves; changed retry rejected',async()=>{
     const args={outcome:'RECHAZADO',reason:'Ensayo QA'};
@@ -135,6 +163,35 @@ try {
     assert.equal(rows.length,1); assert.equal(rows[0].actor_user_id,uid);
     assert.equal(await count('effects',"kind='apply'"),1);
   });
+  await check('MFA required accepts aal2',async()=>{
+    await db.exec("update private.mfa_politica set exigida=true; select set_config('test.aal','aal2',false)");
+    await call();
+  });
+  await check('caller lock timeout restored',async()=>{
+    await db.exec("set lock_timeout='170ms'");
+    await call();
+    assert.equal((await db.query('show lock_timeout')).rows[0].lock_timeout,'170ms');
+    await db.exec("set lock_timeout=0");
+  });
+  for(const [name,change,error] of [
+    ['inactive profile','update perfiles set activo=false','usuario_no_habilitado'],
+    ['inactive employee',`insert into empleados values('${term}','baja'); update perfiles set empleado_id='${term}'`,'usuario_no_habilitado'],
+    ['MFA required aal1','update private.mfa_politica set exigida=true','usuario_no_habilitado'],
+    ['missing effect','delete from efectos_pendientes','efecto_requerido'],
+    ['effect foreign local',"update efectos_pendientes set local_id='QA-A1'",'efecto_no_seguro'],
+    ['effect foreign command',"update efectos_pendientes set abc_command_id='other'",'efecto_no_seguro'],
+    ['effect wrong type',"update efectos_pendientes set tipo='KITCHEN_COMANDA'",'efecto_no_seguro'],
+    ['effect running',"update efectos_pendientes set estado='EN_PROCESO',attempt_count=1,lease_until=now()+interval '1 minute'",'efecto_no_seguro'],
+    ['expired lease',"update efectos_pendientes set estado='EN_PROCESO',attempt_count=1,lease_until=now()-interval '1 minute'",'efecto_no_seguro'],
+    ['requeued claimed effect',"update efectos_pendientes set attempt_count=1",'efecto_no_seguro'],
+    ['historical attempt',"update efectos_pendientes set last_attempt_at=now()",'efecto_no_seguro'],
+    ['worker marker',"update efectos_pendientes set worker_ref='worker'",'efecto_no_seguro'],
+    ['lock marker',"update efectos_pendientes set locked_at=now()",'efecto_no_seguro'],
+    ['lease marker',"update efectos_pendientes set lease_until=now()",'efecto_no_seguro'],
+    ['effect error',"update efectos_pendientes set estado='ERROR'",'efecto_no_seguro'],
+    ['effect abandoned',"update efectos_pendientes set estado='ABANDONADO'",'efecto_no_seguro'],
+    ['effect completed before resolution',"update efectos_pendientes set estado='COMPLETADO'",'efecto_no_seguro'],
+  ]) await denied(name,change,{},error);
   for(const amount of [null,'0','-1','5.01','NaN','Infinity','-Infinity','0.991'])
     await denied(`invalid amount ${amount}`,'',{amount},'qa_a2_importe_invalido');
   for(const [name,change,args,error] of [
@@ -169,6 +226,30 @@ try {
     ['confirmation reason forbidden','',{reason:'x'},'motivo_invalido'],
     ['missing reserves','delete from reservas_saldo',{},'reservas_activas_requeridas'],
   ]) await denied(name,change,args,error);
+  await check('late audit failure rolls back payment, effect and timeout',async()=>{
+    await db.exec(`create function public.test_fail_audit() returns trigger language plpgsql as $$
+      begin if new.event_type='QA_A2_TARJETA_SIMULADA' then raise exception 'test_audit_failure'; end if; return new; end $$;
+      create trigger test_fail_audit before insert on abc_eventos for each row execute function public.test_fail_audit();
+      set lock_timeout='170ms';`);
+    try {
+      await assert.rejects(call(),/test_audit_failure/);
+      assert.equal(await count('pagos',"estado='PENDIENTE'"),1);
+      assert.equal(await count('pago_intentos',"estado='PENDIENTE'"),1);
+      assert.equal(await count('efectos_pendientes',"estado='PENDIENTE'"),1);
+      assert.equal(await count('effects'),0);
+      assert.equal(await count('abc_eventos'),0);
+      assert.equal(await count('abc_operaciones'),1);
+      assert.equal((await db.query('show lock_timeout')).rows[0].lock_timeout,'170ms');
+    } finally {
+      await db.exec('drop trigger test_fail_audit on abc_eventos; drop function public.test_fail_audit(); set lock_timeout=0');
+    }
+  });
+  await check('replay still requires active profile',async()=>{
+    await call();
+    await db.exec('update perfiles set activo=false');
+    await assert.rejects(call(),/usuario_no_habilitado/);
+    assert.equal(await count('effects',"kind='apply'"),1);
+  });
   await check('ACL excludes PUBLIC, anon and service_role',async()=>{
     const signature='public.abc_qa_a2_resolver_tarjeta(text,text,uuid,numeric,text,text)';
     for (const role of ['anon','service_role','authenticated']) {

@@ -19,6 +19,8 @@ declare
   v_provider constant text := 'QA_A2_SIMULADO_TARJETA';
   v_result jsonb;
   v_amount numeric;
+  v_effect public.efectos_pendientes%rowtype;
+  v_lock_timeout text;
 begin
   -- PostgREST validates the JWT signature before this function. Do not trust a
   -- client parameter, hostname, user_metadata or an editable frontend QA flag.
@@ -52,6 +54,10 @@ begin
       and ((m.todos_locales=true and m.local_id is null)
         or (m.todos_locales=false and m.local_id='QA-A2'))) then
     raise exception 'qa_a2_propietario_requerido';
+  end if;
+
+  if private.la_usuario_activo() is distinct from true then
+    raise exception 'qa_a2_usuario_no_habilitado';
   end if;
 
   -- Serializes only this simulator's calls for this attempt. The canonical
@@ -92,6 +98,31 @@ begin
     where o.empresa_id='QA-EMP-A' and o.local_id='QA-A2'
       and o.operation_id=v_i.abc_command_id;
   if v_terminal is null then raise exception 'qa_a2_terminal_no_encontrado'; end if;
+  -- Conservative outbox gate: never simulate an effect ever claimed by a worker.
+  -- NOWAIT avoids waiting for a current claim; SKIP LOCKED claimers cannot take
+  -- this row until our transaction ends. An absent row cannot be protected.
+  select * into v_effect from public.efectos_pendientes
+    where empresa_id='QA-EMP-A' and dedupe_key='pago-intento:'||p_intento_id::text
+    for update nowait;
+  if not found then raise exception 'qa_a2_efecto_requerido'; end if;
+  if v_effect.local_id is distinct from 'QA-A2'
+     or v_effect.tipo is distinct from 'PROVIDER_COBRO'
+     or v_effect.abc_command_id is distinct from v_i.abc_command_id
+     or v_effect.attempt_count is distinct from 0
+     or v_effect.last_attempt_at is not null
+     or v_effect.locked_at is not null or v_effect.lease_until is not null
+     or v_effect.worker_ref is not null
+     or not ((v_effect.estado='PENDIENTE' and v_i.estado='PENDIENTE')
+       or (v_effect.estado='COMPLETADO' and v_i.estado=p_resultado
+         and v_i.provider_code=v_provider and v_i.provider_reference=v_ref)) then
+    raise exception 'qa_a2_efecto_no_seguro';
+  end if;
+  -- This early effect lock reverses canonical ordering. No deadlock-freedom
+  -- claim: fail/rollback on contention; use only with payment workers stopped.
+  -- Bound subsequent lock waits and restore the caller's setting on success.
+  -- Exceptions roll back the transaction-local setting and all economic writes.
+  v_lock_timeout := current_setting('lock_timeout');
+  perform pg_catalog.set_config('lock_timeout','250ms',true);
   v_amount := case when p_resultado='CONFIRMADO' then p_importe else null end;
   v_result := public.abc_resolver_intento(v_op,'QA-EMP-A','QA-A2',p_intento_id,
     p_resultado,v_provider,v_ref,v_amount,v_amount,v_amount,
@@ -113,6 +144,7 @@ begin
   where not exists (select 1 from public.abc_eventos e
     where e.empresa_id='QA-EMP-A' and e.local_id='QA-A2'
       and e.operation_id=v_op and e.event_type='QA_A2_TARJETA_SIMULADA');
+  perform pg_catalog.set_config('lock_timeout',v_lock_timeout,true);
   return v_result || jsonb_build_object('qa_simulado',true,
     'provider_code',v_provider,'provider_reference',v_ref,'resultado',p_resultado);
 end;

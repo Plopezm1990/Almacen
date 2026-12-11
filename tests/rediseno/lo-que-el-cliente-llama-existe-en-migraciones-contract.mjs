@@ -50,6 +50,7 @@ const HUECOS_CONOCIDOS = new Map([
   // vigiladas por tests/rediseno/h06-funciones-qa-versionadas-contract.mjs.
   ['abc_qa_confirmar_pago_simulado', 'simulador de tarjeta de QA (H-27): vive solo en el proyecto de pruebas, versionada en supabase/qa-only'],
   ['abc_qa_rechazar_pago_simulado', 'simulador de tarjeta de QA (H-27): vive solo en el proyecto de pruebas, versionada en supabase/qa-only'],
+  ['abc_qa_a2_resolver_tarjeta', 'simulador de tarjeta exclusivo de QA-A2: vive solo en el proyecto QA, versionado en supabase/qa-only/qa-a2-card; no se instala en producción'],
 ]);
 
 // Tablas que el programa lee y que tampoco crea ninguna migración. Aquí no se
