@@ -113271,7 +113271,8 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
     if (msg.includes("terminal_configurado_no_disponible")) return "El terminal asignado a este dispositivo ya no está disponible.";
     if (msg.includes("terminal_sin_sesion_abierta")) return "Este terminal no tiene una sesión de caja abierta.";
     if (msg.includes("abc_caja_no_autorizado")) return "Tu usuario no tiene permiso para abrir la sesión de caja en este local.";
-    if (msg.includes("caja_contexto_ambiguo")) return "Hay más de una caja activa para este local; se ha bloqueado la apertura.";
+    if (msg.includes("caja_contexto_ambiguo")) return "Selecciona la caja física que quieres abrir.";
+    if (msg.includes("caja_seleccionada_ocupada")) return "La caja seleccionada ya tiene una sesión en curso. Actualiza las cajas y elige una disponible.";
     if (msg.includes("caja_fisica_no_disponible")) return "No hay una caja física activa disponible para este local.";
     if (msg.includes("caja_con_sesion_activa") || msg.includes("terminal_ya_vinculado_otra_sesion")) return "La caja o el terminal ya tienen una sesión activa.";
     if (msg.includes("terminal_sesion_ambigua")) return "El terminal aparece vinculado a más de una sesión activa; se ha bloqueado la operación.";
@@ -115172,7 +115173,25 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
     }
   }
 
-  async function abrirSesionCajaA10({ fondoInicial = 0 } = {}) {
+  async function listarCajasAperturaC01() {
+    try {
+      const empresaId = empresaDelLocalActivo?.id || null;
+      const localId = localActivoId || null;
+      if (!empresaId || !localId) throw new Error("contexto_local_requerido");
+      const supabase = await window.getSupabaseClient();
+      const [cajas, sesiones] = await Promise.all([
+        supabase.from("cajas_fisicas").select("id,nombre").eq("empresa_id", empresaId).eq("local_id", localId).eq("activo", true).order("nombre", { ascending: true }),
+        supabase.from("caja_sesiones").select("caja_id,estado").eq("empresa_id", empresaId).eq("local_id", localId).in("estado", ["PREPARANDO_APERTURA", "ABIERTA", "EN_CIERRE", "CIERRE_PROVISIONAL"])
+      ]);
+      if (cajas.error) throw cajas.error;
+      if (sesiones.error) throw sesiones.error;
+      return { ok: true, cajas: (cajas.data || []).map((caja) => ({ ...caja, estado: (sesiones.data || []).find((sesion) => sesion.caja_id === caja.id)?.estado || "DISPONIBLE" })) };
+    } catch (error) {
+      return respuestaErrorA06(error);
+    }
+  }
+
+  async function abrirSesionCajaA10({ fondoInicial = 0, cajaId = "" } = {}) {
     try {
       const empresaId = empresaDelLocalActivo?.id || null;
       const localId = localActivoId || null;
@@ -115181,17 +115200,15 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
       if (!Number.isFinite(fondo) || fondo < 0) throw new Error("fondo_inicial_invalido");
       const supabase = await window.getSupabaseClient();
       const contexto = await contextoTerminalA02(supabase, empresaId, localId, { permitirSinSesion: true });
-      const { data: cajas, error: cajasError } = await supabase
-        .from("cajas_fisicas")
-        .select("id,nombre")
-        .eq("empresa_id", empresaId)
-        .eq("local_id", localId)
-        .eq("activo", true)
-        .order("nombre", { ascending: true })
-        .limit(2);
-      if (cajasError) throw cajasError;
-      if (!Array.isArray(cajas) || cajas.length === 0) throw new Error("caja_fisica_no_disponible");
-      if (cajas.length > 1) throw new Error("caja_contexto_ambiguo");
+      // Releer al confirmar: una selección antigua nunca autoriza otra caja/local.
+      const resultado = await listarCajasAperturaC01();
+      if (!resultado.ok) return resultado;
+      const cajas = resultado.cajas;
+      if (!cajas.length) throw new Error("caja_fisica_no_disponible");
+      if (!cajaId && cajas.length > 1) throw new Error("caja_contexto_ambiguo");
+      const caja = cajaId ? cajas.find((fila) => fila.id === cajaId) : cajas[0];
+      if (!caja) throw new Error("caja_fisica_no_disponible");
+      if (caja.estado !== "DISPONIBLE") throw new Error("caja_seleccionada_ocupada");
       const operationId = `a10.ui.cash.open.${uuidA02()}`;
       const sessionId = uuidA02();
       const { data, error } = await supabase.rpc("abc_abrir_sesion_caja", {
@@ -115199,7 +115216,7 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
         p_empresa_id: empresaId,
         p_local_id: localId,
         p_session_id: sessionId,
-        p_caja_id: cajas[0].id,
+        p_caja_id: caja.id,
         p_responsable_user_id: contexto.userId,
         p_terminal_id: contexto.terminalId,
         p_currency_code: "EUR",
@@ -115207,7 +115224,7 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
         p_operating_day: todayISO()
       });
       if (error) throw error;
-      return { ok: true, ...(data || {}), caja_nombre: cajas[0].nombre };
+      return { ok: true, ...(data || {}), caja_nombre: caja.nombre };
     } catch (error) {
       return respuestaErrorA06(error);
     }
@@ -116558,6 +116575,8 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
       return { ok: false, error: "No se pudo confirmar la anulaci\xF3n con el servidor. No se ha modificado el stock local." };
     }
   }
+  abrirSesionCajaA10.listarCajas = listarCajasAperturaC01;
+  abrirSesionCajaA10.contextoKey = `${empresaDelLocalActivo?.id || ""}|${localActivoId || ""}`;
   // Las funciones del cierre de caja cuelgan de listarEstacionesA10 (así las recibe CocinaA10). Se enlazan aquí, al crear la lógica,
   // y no solo la primera vez que se llama a listarEstacionesA10: esta lógica se recrea en cada pintado de la aplicación y, si no,
   // la pantalla recibiría un listarEstacionesA10 sin ellas hasta su primera llamada (pieza 6d).
@@ -127440,6 +127459,54 @@ function ResguardoArqueoPM08({ resguardo, onClose }) {
     )
   );
 }
+// Selector compartido por TPV, Arqueo y Cocina. No persiste una caja entre locales.
+function useCajaAperturaC01(abrir) {
+  const h3 = import_react4.default.createElement;
+  const contextoKey = abrir?.contextoKey || "";
+  const listarRef = (0, import_react4.useRef)(null);
+  listarRef.current = abrir?.listarCajas;
+  const [revision, setRevision] = (0, import_react4.useState)(0);
+  const [datos, setDatos] = (0, import_react4.useState)({ key: "", cajas: [], elegida: "", cargando: true, error: "" });
+  (0, import_react4.useEffect)(() => {
+    let vigente = true;
+    setDatos({ key: contextoKey, cajas: [], elegida: "", cargando: true, error: "" });
+    Promise.resolve().then(() => {
+      if (typeof listarRef.current !== "function") throw new Error("No se pueden consultar las cajas de este local.");
+      return listarRef.current();
+    }).then((resultado) => {
+      if (!vigente) return;
+      if (!resultado?.ok) throw new Error(resultado?.error || "No se pudieron consultar las cajas.");
+      const cajas = resultado.cajas || [];
+      const elegida = cajas.length === 1 && cajas[0].estado === "DISPONIBLE" ? cajas[0].id : "";
+      setDatos({ key: contextoKey, cajas, elegida, cargando: false, error: "" });
+    }).catch((error) => {
+      if (vigente) setDatos({ key: contextoKey, cajas: [], elegida: "", cargando: false, error: String(error.message || error) });
+    });
+    return () => { vigente = false; };
+  }, [contextoKey, revision]);
+  const actual = datos.key === contextoKey && !datos.cargando;
+  const cajaId = actual && datos.cajas.some((caja) => caja.id === datos.elegida && caja.estado === "DISPONIBLE") ? datos.elegida : "";
+  function refrescar() {
+    setDatos((previo) => ({ ...previo, elegida: "", cargando: true }));
+    setRevision((valor) => valor + 1);
+  }
+  function render(disabled = false) {
+    const estados = { PREPARANDO_APERTURA: "preparando apertura", ABIERTA: "sesión abierta", EN_CIERRE: "en cierre", CIERRE_PROVISIONAL: "cierre provisional", DISPONIBLE: "disponible" };
+    return h3("div", { "data-c01-selector-caja": "1", className: "mb-3", style: { minWidth: 0 } },
+      h3("label", { style: { display: "block" } }, "Caja física",
+        h3("select", { "aria-label": "Caja física para abrir", value: cajaId, disabled: disabled || !actual || !!datos.error, onChange: (evento) => setDatos((previo) => ({ ...previo, elegida: evento.target.value })), style: { display: "block", width: "100%", maxWidth: "100%", minHeight: 44, padding: "8px", borderRadius: 10, background: C2.surface, color: C2.ink, border: `1px solid ${C2.line}` } },
+          h3("option", { value: "" }, !actual ? "Consultando cajas…" : "Selecciona una caja"),
+          actual && datos.cajas.map((caja) => h3("option", { key: caja.id, value: caja.id, disabled: caja.estado !== "DISPONIBLE" }, `${caja.nombre} · ${estados[caja.estado] || caja.estado}`))
+        )
+      ),
+      datos.error ? h3("div", { role: "alert" }, datos.error) : actual && !datos.cajas.length ? h3("div", { role: "status" }, "No hay cajas físicas activas en este local. Revisa Terminales y cajas en Configuración.") : null,
+      actual && datos.cajas.length > 0 && !datos.cajas.some((caja) => caja.estado === "DISPONIBLE") ? h3("div", { role: "status" }, "Todas las cajas activas tienen una sesión en curso.") : null,
+      h3(Btn, { small: true, variant: "ghost", disabled: disabled || !actual, onClick: refrescar }, "Actualizar cajas")
+    );
+  }
+  return { cajaId, render, refrescar };
+}
+
 function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, encargos = [], movimientosCaja = [], registrarMovimientoCaja, eliminarMovimientoCaja, leerBorradorArqueo, leerBorradorMovimientoCaja, abrirSesionCajaA10, consultarEsperadoServidor, iniciarCierreSesionCajaA10, confirmarCierreProvisionalA10, finalizarCierreSesionCajaA10, reabrirCierreProvisionalA10, consultarCierreCajaA10, registrarDiferenciaCajaA10, decidirDiferenciaCajaA10, irACierreCaja = null, localId = "", localNombre = "" }) {
   const h3 = import_react4.default.createElement;
   const valoresDenominacionCompleta = [500, 200, 100, 50, 20, 10, 5, 2, 1, 0.5, 0.2, 0.1, 0.05, 0.02, 0.01];
@@ -127466,6 +127533,7 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
   const [motivoAnulacion, setMotivoAnulacion] = (0, import_react4.useState)("");
   const [mostrarAnulacion, setMostrarAnulacion] = (0, import_react4.useState)(false);
   const [anulando, setAnulando] = (0, import_react4.useState)(false);
+  const seleccionCaja = useCajaAperturaC01(abrirSesionCajaA10);
   const [fondoInicialSesion, setFondoInicialSesion] = (0, import_react4.useState)("0");
   const [abriendoSesion, setAbriendoSesion] = (0, import_react4.useState)(false);
   const [errorSesion, setErrorSesion] = (0, import_react4.useState)("");
@@ -127698,7 +127766,7 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
     );
   };
   async function abrirSesion() {
-    if (abriendoSesion || typeof abrirSesionCajaA10 !== "function") return;
+    if (abriendoSesion || !seleccionCaja.cajaId || typeof abrirSesionCajaA10 !== "function") return;
     setErrorSesion("");
     setExitoSesion("");
     const fondo = Number(fondoInicialSesion);
@@ -127708,11 +127776,12 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
     }
     setAbriendoSesion(true);
     try {
-      const r2 = await abrirSesionCajaA10({ fondoInicial: fondo });
+      const r2 = await abrirSesionCajaA10({ fondoInicial: fondo, cajaId: seleccionCaja.cajaId });
       if (!r2?.ok) {
         setErrorSesion(r2?.error || "No se pudo abrir la sesión de caja.");
         return;
       }
+      seleccionCaja.refrescar();
       setExitoSesion(`Sesión de caja abierta${r2.caja_nombre ? ` en ${r2.caja_nombre}` : ""}. Ya puedes operar en el TPV.`);
       setRefrescoEsperado((n2) => n2 + 1);
     } catch (e2) {
@@ -127860,8 +127929,9 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
     typeof abrirSesionCajaA10 === "function" ? h3(Card, { className: "mb-4", "data-c01-apertura-sesion": "1", style: { background: C2.accentSoft, border: "none" } },
       h3("div", { className: "text-[12.5px] font-semibold mb-1" }, "Apertura de sesión de caja"),
       h3("div", { className: "text-[11.5px] mb-3", style: { color: C2.inkSoft } }, "La sesión es la caja operativa del turno. El arqueo que aparece debajo es el cierre y contado diario; son pasos distintos. Introduce el fondo inicial para abrir la sesión desde aquí."),
+      seleccionCaja.render(abriendoSesion),
       h3(Field, { label: "Fondo inicial (€)" }, h3(Input, { type: "number", min: "0", step: "0.01", value: fondoInicialSesion, disabled: abriendoSesion, onChange: (e2) => setFondoInicialSesion(e2.target.value) })),
-      h3(Btn, { small: true, onClick: abrirSesion, disabled: abriendoSesion || !String(fondoInicialSesion).trim() }, abriendoSesion ? "Abriendo…" : "Abrir sesión de caja"),
+      h3(Btn, { small: true, onClick: abrirSesion, disabled: abriendoSesion || !seleccionCaja.cajaId || !String(fondoInicialSesion).trim() }, abriendoSesion ? "Abriendo…" : "Abrir sesión de caja"),
       errorSesion ? h3("div", { role: "alert", className: "text-[12px] mt-2", style: { color: C2.red } }, errorSesion) : null,
       exitoSesion ? h3("div", { role: "status", className: "text-[12px] mt-2", style: { color: C2.accent } }, exitoSesion) : null
     ) : null,
@@ -128947,6 +129017,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
   const [procesandoAnulacion, setProcesandoAnulacion] = (0, import_react4.useState)(false);
   const [ventaDetalle, setVentaDetalle] = (0, import_react4.useState)(null);
   const [ticketVenta, setTicketVenta] = (0, import_react4.useState)(() => ticketQrQaFixtureInicial(productos));
+  const seleccionCaja = useCajaAperturaC01(abrirSesionCajaA10);
   const [fondoInicialTPV, setFondoInicialTPV] = (0, import_react4.useState)("0");
   const [abriendoSesionTPV, setAbriendoSesionTPV] = (0, import_react4.useState)(false);
   const [errorSesionTPV, setErrorSesionTPV] = (0, import_react4.useState)("");
@@ -131529,7 +131600,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
     return "Pendiente";
   }
   async function abrirSesionDesdeTPV() {
-    if (abriendoSesionTPV || typeof abrirSesionCajaA10 !== "function") return;
+    if (abriendoSesionTPV || !seleccionCaja.cajaId || typeof abrirSesionCajaA10 !== "function") return;
     setErrorSesionTPV("");
     setExitoSesionTPV("");
     const fondo = Number(fondoInicialTPV);
@@ -131539,11 +131610,12 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
     }
     setAbriendoSesionTPV(true);
     try {
-      const resultado = await abrirSesionCajaA10({ fondoInicial: fondo });
+      const resultado = await abrirSesionCajaA10({ fondoInicial: fondo, cajaId: seleccionCaja.cajaId });
       if (!resultado?.ok) {
         setErrorSesionTPV(resultado?.error || "No se pudo abrir la sesión de caja.");
         return;
       }
+      seleccionCaja.refrescar();
       setExitoSesionTPV(`Sesión abierta${resultado.caja_nombre ? ` en ${resultado.caja_nombre}` : ""}. Ya puedes cobrar en el TPV.`);
     } catch (e2) {
       setErrorSesionTPV(String(e2?.message || "No se pudo abrir la sesión de caja."));
@@ -131557,8 +131629,9 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
       /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] font-semibold mb-1" }, "Caja del TPV"),
       /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mb-3", style: { color: C2.inkSoft } }, "El fondo abre la sesión operativa de este terminal. El arqueo es el cierre y contado; puedes abrirlo desde aquí y entrar después en su pantalla completa."),
       /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2 items-end flex-wrap" },
+        seleccionCaja.render(abriendoSesionTPV),
         /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Fondo inicial (€)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", min: "0", step: "0.01", value: fondoInicialTPV, disabled: abriendoSesionTPV, onChange: (e2) => setFondoInicialTPV(e2.target.value) })),
-        /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, onClick: abrirSesionDesdeTPV, disabled: abriendoSesionTPV || !String(fondoInicialTPV).trim() }, abriendoSesionTPV ? "Abriendo…" : "Abrir fondo"),
+        /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, onClick: abrirSesionDesdeTPV, disabled: abriendoSesionTPV || !seleccionCaja.cajaId || !String(fondoInicialTPV).trim() }, abriendoSesionTPV ? "Abriendo…" : "Abrir fondo"),
         typeof irACaja === "function" ? /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: irACaja }, "Ver arqueo y cierre") : null
       ),
       errorSesionTPV ? /* @__PURE__ */ import_react4.default.createElement("div", { role: "alert", className: "text-[12px] mt-2", style: { color: C2.red } }, errorSesionTPV) : null,
@@ -132929,6 +133002,7 @@ function CocinaA10({ productos = [], local = null, configEmpresa = null, listarE
   const [error, setError] = (0, import_react4.useState)("");
   const [mensaje, setMensaje] = (0, import_react4.useState)("");
   const [requiereApertura, setRequiereApertura] = (0, import_react4.useState)(false);
+  const seleccionCaja = useCajaAperturaC01(abrirSesionCajaA10);
   const [fondoInicial, setFondoInicial] = (0, import_react4.useState)("0");
   const [sesionCajaC01, setSesionCajaC01] = (0, import_react4.useState)(null);
   const [responsableCajaC01, setResponsableCajaC01] = (0, import_react4.useState)("");
@@ -133148,16 +133222,17 @@ function CocinaA10({ productos = [], local = null, configEmpresa = null, listarE
   }
 
   async function abrirSesion() {
-    if (procesando || typeof abrirSesionCajaA10 !== "function") return;
+    if (procesando || !seleccionCaja.cajaId || typeof abrirSesionCajaA10 !== "function") return;
     setProcesando("abrir-sesion");
     setError("");
     setMensaje("");
-    const resultado = await abrirSesionCajaA10({ fondoInicial });
+    const resultado = await abrirSesionCajaA10({ fondoInicial, cajaId: seleccionCaja.cajaId });
     setProcesando("");
     if (!resultado?.ok) {
       setError(resultado?.error || "No se pudo abrir la sesión de caja.");
       return;
     }
+    seleccionCaja.refrescar();
     setRequiereApertura(false);
     setEstadoCierre("ABIERTA");
     setArqueoPrevio(null);
@@ -133524,8 +133599,9 @@ function CocinaA10({ productos = [], local = null, configEmpresa = null, listarE
     requiereApertura ? h3(Card, { className: "mb-4", style: { background: C2.redSoft || "#FCE8E6", border: "none" } },
       h3("div", { className: "text-[12.5px] font-semibold mb-1" }, "Abrir sesión de caja"),
       h3("div", { className: "text-[11.5px] mb-3", style: { color: C2.inkSoft } }, "Este terminal necesita una sesión abierta para crear estaciones y recibir comandas. La apertura queda registrada por el servidor; no genera una venta."),
+      seleccionCaja.render(!!procesando),
       h3(Field, { label: "Fondo inicial (€)" }, h3(Input, { type: "number", min: "0", step: "0.01", value: fondoInicial, onChange: (e2) => setFondoInicial(e2.target.value) })),
-      h3(Btn, { small: true, onClick: abrirSesion, disabled: !!procesando || !String(fondoInicial).trim() }, procesando === "abrir-sesion" ? "Abriendo…" : "Abrir sesión")
+      h3(Btn, { small: true, onClick: abrirSesion, disabled: !!procesando || !seleccionCaja.cajaId || !String(fondoInicial).trim() }, procesando === "abrir-sesion" ? "Abriendo…" : "Abrir sesión")
     ) : null,
     gestionCocinaVisible && !requiereApertura && estadoCierre === "ABIERTA" && sesionCajaC01 ? h3(Card, { className: "mb-4", "data-c01-sesion": "1" },
       h3("div", { className: "text-[12.5px] font-semibold mb-1" }, "Sesión, responsable y terminales"),
