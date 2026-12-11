@@ -127340,40 +127340,43 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
   }, [fecha, refrescoEsperado, movimientos.length, movimientosCaja.length, arqueos.length]);
   const sessionIdServidor = esperadoServidor.estado === "ok" ? esperadoServidor.sessionId || null : null;
   const resumenVentasCaja = resumenMediosVentaCajaPM09(movimientos, fecha, sessionIdServidor);
+  // El resumen visible es del día/local. Los movimientos de stock históricos no
+  // siempre llevan sesión; filtrarlos al llegar el esperado hacía caer Tarjeta a 0.
+  const resumenVentasCajaDia = sessionIdServidor ? resumenMediosVentaCajaPM09(movimientos, fecha) : resumenVentasCaja;
   const porMedioOtros = { Efectivo: 0, Tarjeta: 0, Transferencia: 0, Online: 0, Otro: 0 };
+  const porMedioOtrosDia = { Efectivo: 0, Tarjeta: 0, Transferencia: 0, Online: 0, Otro: 0 };
   const cobrosEncargoAplicados = new Set();
   let cobrosEncargoSinSesion = 0;
   let cobrosEncargoFueraSesion = 0;
   encargos.forEach((e2) => {
     (e2.cobros || []).forEach((c22) => {
       if (c22.fecha !== fecha) return;
-      if (sessionIdServidor && c22.sessionId && String(c22.sessionId) !== String(sessionIdServidor)) {
-        cobrosEncargoFueraSesion++;
-        return;
-      }
-      if (sessionIdServidor && !c22.sessionId) {
-        cobrosEncargoSinSesion++;
-        return;
-      }
+      const fueraSesion = !!sessionIdServidor && !!c22.sessionId && String(c22.sessionId) !== String(sessionIdServidor);
+      const sinSesion = !!sessionIdServidor && !c22.sessionId;
+      if (fueraSesion) cobrosEncargoFueraSesion++;
+      if (sinSesion) cobrosEncargoSinSesion++;
       const claveCobro = String(c22.id || `${e2.id || "encargo"}:${c22.concepto || "cobro"}:${c22.fecha}:${c22.importe}:${c22.medioPago || "Efectivo"}`);
       if (cobrosEncargoAplicados.has(claveCobro)) return;
       cobrosEncargoAplicados.add(claveCobro);
       const medioRaw = String(c22.medioPago || "Efectivo").trim().toUpperCase();
       const signoCobro = String(c22.estado || "CONFIRMADO").toUpperCase() === "REVERSO" ? -1 : 1;
+      const destinos = fueraSesion || sinSesion ? [porMedioOtrosDia] : [porMedioOtros, porMedioOtrosDia];
       if (medioRaw === "MIXTO" && c22.detallePago) {
-        porMedioOtros.Efectivo += signoCobro * (Number(c22.detallePago.efectivo) || 0);
-        porMedioOtros.Tarjeta += signoCobro * (Number(c22.detallePago.tarjeta) || 0);
-        porMedioOtros.Transferencia += signoCobro * (Number(c22.detallePago.transferencia) || 0);
-        porMedioOtros.Online += signoCobro * (Number(c22.detallePago.online) || 0);
-        porMedioOtros.Otro += signoCobro * (Number(c22.detallePago.otro) || 0);
+        destinos.forEach((destino) => {
+          destino.Efectivo += signoCobro * (Number(c22.detallePago.efectivo) || 0);
+          destino.Tarjeta += signoCobro * (Number(c22.detallePago.tarjeta) || 0);
+          destino.Transferencia += signoCobro * (Number(c22.detallePago.transferencia) || 0);
+          destino.Online += signoCobro * (Number(c22.detallePago.online) || 0);
+          destino.Otro += signoCobro * (Number(c22.detallePago.otro) || 0);
+        });
         return;
       }
       const claveMedio = clasificarMedioPagoPM09(medioRaw) || "Otro";
-      porMedioOtros[claveMedio] = (porMedioOtros[claveMedio] || 0) + signoCobro * (Number(c22.importe) || 0);
+      destinos.forEach((destino) => destino[claveMedio] = (destino[claveMedio] || 0) + signoCobro * (Number(c22.importe) || 0));
     });
   });
   const porMedio = { Efectivo: 0, Tarjeta: 0, Transferencia: 0, Online: 0, Otro: 0 };
-  Object.keys(porMedio).forEach((k) => porMedio[k] = redondearDineroPM08((resumenVentasCaja.neto[k] || 0) + (porMedioOtros[k] || 0)));
+  Object.keys(porMedio).forEach((k) => porMedio[k] = redondearDineroPM08((resumenVentasCajaDia.neto[k] || 0) + (porMedioOtrosDia[k] || 0)));
   const movimientosCajaDelDia = movimientosCaja.filter((m22) => m22.fecha === fecha && (!sessionIdServidor || String(m22.sessionId || "") === String(sessionIdServidor)));
   const mediosVentaReconciliables = !!sessionIdServidor && resumenVentasCaja.ventasSinSesion === 0 && resumenVentasCaja.ventasFueraSesion === 0 && cobrosEncargoSinSesion === 0 && cobrosEncargoFueraSesion === 0;
   const alcanceMedios = mediosVentaReconciliables ? "sesion" : "informativo";
@@ -127589,6 +127592,7 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
         ajustesVentaEfectivo,
         snapshot: {
           porMedio,
+          alcancePorMedio: alcanceMedios === "sesion" ? "SESION" : "DIA_LOCAL_INFORMATIVO",
           ventasIncluidas: resumenVentasCaja.ventasIncluidas,
           reversosVentaIncluidos: resumenVentasCaja.reversosIncluidos,
           encargosIncluidos: encargos.filter((e2) => (e2.cobros || []).some((c22) => c22.fecha === fecha)).length,

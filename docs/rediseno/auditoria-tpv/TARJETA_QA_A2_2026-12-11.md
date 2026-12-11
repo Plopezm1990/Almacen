@@ -18,6 +18,38 @@ Se aplicó el archivo `instalar.sql` mediante migración manual **solo en ese pr
 
 La función bloquea el efecto correspondiente con `FOR UPDATE NOWAIT` y limita la espera posterior a 250 ms. Esta barrera aborta si el efecto ya fue reclamado. No se ha demostrado convivencia sin interbloqueos con trabajadores de pago activos; el ensayo se limita a este local QA sin proveedores registrados. No se envía dinero real.
 
-## Ensayo remoto pendiente
+## Ensayo remoto completado
 
-Queda verificar el preview #245, abrir una nueva sesión de caja QA-A2, crear intentos de tarjeta de hasta 5 € por caso, resolver aprobación y rechazo, comprobar idempotencia, pago pendiente y aislamiento A1. Registrar IDs, importes, estado económico, efectos y cierre posterior. Mantener el PR en borrador y no fusionar sin autorización específica.
+El ensayo se realizó en el preview #245 con la sesión QA-A2
+`5d64fa4b-c6f0-48e9-8e91-77684ff84e13`. Se usó el simulador de tarjeta de QA,
+sin proveedores registrados y sin dinero real:
+
+1. Aprobación de una venta de **0,99 €**. El intento pasó de pendiente a
+   confirmado y su efecto de pago terminó en `COMPLETADO`.
+2. Rechazo de una venta de **0,99 €**. El intento quedó rechazado, no se
+   incluyó en el total cobrado y el saldo de la cuenta siguió siendo 0,99 €.
+3. Reintento de esa cuenta por **0,99 €**, aprobado mediante un nuevo intento.
+   La cuenta se cerró después de esta aprobación.
+
+Se emitieron los documentos fiscales de QA **QA-A2-PR244 nº 2 y nº 3**. El
+total confirmado por tarjeta en el día operativo fue **1,98 €**: la aprobación
+inicial y el reintento aprobado; el rechazo de 0,99 € quedó excluido.
+
+El arqueo de la sesión se guardó con efectivo esperado **0,00 €** y efectivo
+contado **0,00 €**. La comprobación C12 terminó en `APTO_CIERRE` y la sesión
+quedó en `CERRADA_FINAL`. Después del cierre no quedaron intentos de tarjeta
+pendientes ni efectos abiertos en QA-A2. La caja QA-A1 permaneció intacta y en
+su estado previo.
+
+Las dos comandas de estas ventas generaron efectos de cocina que se entregaron
+de forma controlada al sink de fichero, limitando el procesamiento al efecto,
+local, empresa, comanda, pedido y evento esperados. El recibo queda en
+`output/qa-a2-card-kitchen-receipt-pr245.json` y su SHA-256 es
+`5DFF88EACBE01AAD64E8ABF5A27C3950764BB1373BB5DF0392011ABE58628C45`.
+Esta comprobación valida la entrega al sink de fichero; no se probó una
+impresora física ni un KDS físico.
+
+## Estado de entrega
+
+La prueba remota y el cierre QA-A2 están completados. El PR se mantiene en
+borrador y no se ha fusionado ni publicado en producción.
