@@ -1,14 +1,14 @@
 {
   "pm": "PM-01",
-  "commit_rama_validada": "0a68d46f8edf6ac5b1462c71a3c5314f1bf40337",
+  "commit_rama_validada": "12637bd3737d7bc3c5def4dd8f94323ec398e113",
   "bundle": "fuente.js",
-  "bundle_bytes": 6701676,
+  "bundle_bytes": 6701884,
   "marca_fuente_linea": 101183,
   "lineas_cuerpo_aplicacion": 36225,
-  "bytes_cuerpo_aplicacion": 2754656,
-  "sha256_cuerpo_bundle": "18bf47d292442ca86c77c67e9a28ccde417da1100042e608b79bd613085b8118",
-  "sha256_cuerpo_recuperado": "18bf47d292442ca86c77c67e9a28ccde417da1100042e608b79bd613085b8118",
+  "bytes_cuerpo_aplicacion": 2754864,
+  "sha256_cuerpo_bundle": "d25592c634d6f0e4636a3e5817018473f83d6715740481af1104bb96e3ab9299",
+  "sha256_cuerpo_recuperado": "d25592c634d6f0e4636a3e5817018473f83d6715740481af1104bb96e3ab9299",
   "paridad_cuerpo_exacta": true,
-  "fuente_recuperada_bytes": 2755964,
+  "fuente_recuperada_bytes": 2756172,
   "nota": "Espejo regenerado desde la frontera var C2 del bundle local porque el objeto Git del baseline histórico no está disponible en este checkout."
 }
