@@ -54,7 +54,7 @@ assert.match(ctx, /\.from\("caja_sesion_terminales"\)[\s\S]*?\.eq\("terminal_id"
 assert.match(ctx, /vinculos\.length > 1 \? "terminal_sesion_ambigua" : "terminal_sin_sesion_abierta"/, "dos sesiones vinculadas o ninguna: se bloquea");
 assert.match(ctx, /\.from\("caja_sesiones"\)\s*\.select\("id,estado,version"\)[\s\S]*?\.eq\("id", sessionId\)\s*\.maybeSingle\(\)/);
 assert.doesNotMatch(ctx, /\.eq\("estado", "ABIERTA"\)/, "no exige que la sesión esté ABIERTA (después de «Iniciar cierre» ya no lo está)");
-assert.match(ctx, /const estadosPermitidos = permitirCerradaFinal \? \["ABIERTA", "EN_CIERRE", "CIERRE_PROVISIONAL", "CERRADA_FINAL"\] : \["ABIERTA", "EN_CIERRE", "CIERRE_PROVISIONAL"\];/, "solo permite CERRADA_FINAL en consultas expresas de estado");
+assert.match(ctx, /const estadosPermitidos = permitirCerradaFinal \? \["ABIERTA", "EN_CIERRE", "CIERRE_PROVISIONAL", "CERRADA_FINAL"\] : \["ABIERTA", "EN_CIERRE", "CIERRE_PROVISIONAL"\];/, "solo permite CERRADA_FINAL en consultas expresas de estado y no opera durante la preparación de apertura");
 assert.match(ctx, /supabase\.rpc\("abc_obtener_dia_operativo_local", \{ p_empresa_id: empresaId, p_local_id: localActivoId \}\)/, "el día lo da el servidor");
 assert.match(ctx, /if \(conDia\) \{/, "el día solo se pide cuando hace falta");
 assert.match(ctx, /\/\^\\d\{4\}-\\d\{2\}-\\d\{2\}\$\/\.test\(String\(dia\?\.operating_day \|\| ""\)\)/, "se valida la forma de la fecha");
