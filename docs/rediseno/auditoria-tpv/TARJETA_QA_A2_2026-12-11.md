@@ -41,6 +41,14 @@ quedó en `CERRADA_FINAL`. Después del cierre no quedaron intentos de tarjeta
 pendientes ni efectos abiertos en QA-A2. La caja QA-A1 permaneció intacta y en
 su estado previo.
 
+Durante el ensayo se observó que el resumen informativo de Tarjeta pasaba de
+**1,98 €** a **0,00 €** cuando llegaba la respuesta de la sesión. La causa era
+el filtro por sesión sobre movimientos históricos que no llevan ese vínculo.
+Se corrigió el resumen visible para mantener los importes del día/local y
+marcar su alcance informativo; el efectivo esperado y la aptitud de cierre
+siguen siendo los que calcula el servidor. El contrato PM09 reproduce el caso
+con dos ventas de 0,99 € sin sesión asociada y comprueba el importe mostrado.
+
 Las dos comandas de estas ventas generaron efectos de cocina que se entregaron
 de forma controlada al sink de fichero, limitando el procesamiento al efecto,
 local, empresa, comanda, pedido y evento esperados. El recibo queda en
