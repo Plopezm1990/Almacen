@@ -198,7 +198,7 @@ try {
   // Movimientos locales que, sumados en el cliente, dan un efectivo distinto del que tiene el servidor (el caso de la auditoría).
   const hoy = new Date().toISOString().slice(0, 10);
   const movimientosLocales = [
-    { id: 'm1', fecha: hoy, tipo: 'salida', medioPago: 'Efectivo', cantidad: 1, ingresoUnitario: 2.65, ivaVentaAplicado: 0, ventaId: 'v1', operationId: 'v1' }
+    { id: 'm1', fecha: hoy, tipo: 'VENTA', medioPago: 'Efectivo', cantidad: 1, ingresoUnitario: 2.65, ivaVentaAplicado: 0, ventaId: 'v1', operationId: 'v1' }
   ];
   const propsArqueo = (env, extra = {}) => ({
     movimientos: movimientosLocales, arqueos: [], addArqueo: async () => ({ ok: true }), deleteArqueo: async () => ({ ok: true }), encargos: [], movimientosCaja: [],
@@ -391,12 +391,13 @@ try {
     const fin = finLf >= 0 && (finCrLf < 0 || finLf < finCrLf) ? finLf : finCrLf;
     if (i0 < 0 || fin < 0) throw new Error('No se pudo extraer intentosSimuladosPendientes con el formato de saltos de línea actual.');
     const expr = fuenteTexto.slice(i0 + 'const intentosSimuladosPendientes = '.length, fin);
-    const filtrar = (estado, disponible) => new Function('estado', 'tarjetaSimuladaQaDisponible', 'return ' + expr)(estado, disponible);
+    const filtrar = (estado, disponible, esQaA2 = false) => new Function('estado', 'tarjetaSimuladaQaDisponible', 'tarjetaSimuladaQaA2', 'return ' + expr)(estado, disponible, esQaA2);
     const estadoCobro = { pagos: [{ id: 'p1', medio: 'TARJETA' }, { id: 'p2', medio: 'EFECTIVO' }, { id: 'p3', medio: 'BIZUM' }, { id: 'p4', medio: 'TARJETA' }], intentos: [
       { id: 'i1', pago_id: 'p1', estado: 'PENDIENTE', requested_amount: 3 }, { id: 'i2', pago_id: 'p2', estado: 'PENDIENTE', requested_amount: 1 },
       { id: 'i3', pago_id: 'p3', estado: 'PENDIENTE', requested_amount: 2 }, { id: 'i4', pago_id: 'p4', estado: 'CONFIRMADO', requested_amount: 5 }] };
     ok('G9 solo se ofrecen los intentos PENDIENTES de tarjeta o Bizum (no efectivo ni los ya resueltos)', filtrar(estadoCobro, true).map((i) => i.id).join() === 'i1,i3', JSON.stringify(filtrar(estadoCobro, true)));
     ok('G10 fuera de QA la lista queda vacía', filtrar(estadoCobro, false).length === 0);
+    ok('G10A en QA-A2 solo se ofrece la tarjeta pendiente', filtrar(estadoCobro, true, true).map((i) => i.id).join() === 'i1');
     ok('G11 el bloque de la pantalla y su texto existen y piden al Propietario', fuenteTexto.includes('"data-h27-tarjeta-simulada"') && fuenteTexto.includes('"Aprobar tarjeta simulada"') && fuenteTexto.includes('"Rechazar tarjeta simulada"') && fuenteTexto.includes('Tarjeta simulada pendiente (solo QA)'));
     ok('G12 tras aprobar se vuelve a leer el estado del cobro y se indica cerrar la cuenta pagada', fuenteTexto.includes('Cierra la cuenta pagada para emitir el documento.') && /resolverTarjetaQaUI[\s\S]{0,900}leerEstadoCobroF4\(\)/.test(fuenteTexto));
   }
