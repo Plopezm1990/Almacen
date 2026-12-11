@@ -128048,7 +128048,7 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
         "div",
         { className: "p-2 rounded-lg text-[12.5px]", style: { background: C2.bg } },
         `Arqueo registrado: contado \u20AC${fmt(yaArqueado.efectivoContado)} (${estadoDiferencia(Number(yaArqueado.diferencia) || 0)}).`,
-        h3("div", { className: "text-[11px] mt-1", style: { color: C2.inkSoft } }, estadoCierre?.sessionEstado === "CERRADA_FINAL" ? "La sesión está cerrada definitivamente." : estadoCierre?.sessionEstado === "CIERRE_PROVISIONAL" ? "La sesión está en cierre provisional." : "La sesión continúa abierta; el arqueo registrado no la cierra."),
+        h3("div", { className: "text-[11px] mt-1", style: { color: C2.inkSoft } }, estadoCierre?.sessionEstado === "CERRADA_FINAL" ? "La sesión está cerrada definitivamente." : estadoCierre?.sessionEstado === "CIERRE_PROVISIONAL" ? "La sesión está en cierre provisional." : estadoCierre?.sessionEstado === "EN_CIERRE" ? "La sesión está en proceso de cierre." : estadoCierre?.sessionEstado === "ABIERTA" ? "La sesión continúa abierta; el arqueo registrado no la cierra." : "No se ha podido confirmar el estado de la sesión desde este terminal."),
         !mostrarAnulacion && h3("div", { className: "mt-2" }, h3(Btn, { small: true, variant: "danger", disabled: anulando, onClick: () => {
           setMostrarAnulacion(true);
           setError("");

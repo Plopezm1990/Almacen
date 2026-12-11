@@ -48,6 +48,9 @@ Se corrigió el resumen visible para mantener los importes del día/local y
 marcar su alcance informativo; el efectivo esperado y la aptitud de cierre
 siguen siendo los que calcula el servidor. El contrato PM09 reproduce el caso
 con dos ventas de 0,99 € sin sesión asociada y comprueba el importe mostrado.
+También se corrigió el texto del arqueo cuando el navegador no tiene terminal
+vinculado: ya no afirma que la sesión sigue abierta si no pudo consultar su
+estado. El estado final se verificó directamente en QA.
 
 Las dos comandas de estas ventas generaron efectos de cocina que se entregaron
 de forma controlada al sink de fichero, limitando el procesamiento al efecto,
