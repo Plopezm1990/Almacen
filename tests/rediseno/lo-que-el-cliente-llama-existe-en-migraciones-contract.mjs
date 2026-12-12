@@ -50,6 +50,12 @@ const HUECOS_CONOCIDOS = new Map([
   // vigiladas por tests/rediseno/h06-funciones-qa-versionadas-contract.mjs.
   ['abc_qa_confirmar_pago_simulado', 'simulador de tarjeta de QA (H-27): vive solo en el proyecto de pruebas, versionada en supabase/qa-only'],
   ['abc_qa_rechazar_pago_simulado', 'simulador de tarjeta de QA (H-27): vive solo en el proyecto de pruebas, versionada en supabase/qa-only'],
+  // 12/12/2026: los prefiltros pasan por estas dos funciones (tests/pm26/p10). Existen en QA desde antes
+  // y llegan a producción con el bloque B2 de igualar-qa-prod (B2_funciones_nuevas_a_produccion.sql).
+  // El programa vuelve al camino de tabla si el servidor no las tiene. Cuando B2 se aplique en producción
+  // se escribe su migración y estas dos líneas se quitan (el trinquete de abajo lo exige).
+  ['pm11_crear_prefiltro_candidato', 'prefiltros (B2 de igualar QA y producción): vive en QA; llega a producción con B2'],
+  ['pm11_eliminar_prefiltro_candidato', 'prefiltros (B2 de igualar QA y producción): vive en QA; llega a producción con B2'],
 ]);
 
 // Tablas que el programa lee y que tampoco crea ninguna migración. Aquí no se
