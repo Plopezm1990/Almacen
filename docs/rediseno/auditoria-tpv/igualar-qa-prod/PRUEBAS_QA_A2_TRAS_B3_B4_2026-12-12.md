@@ -80,4 +80,4 @@
 - Resultado: md5 `c14425e73599ee422a73b96f1ec8a4a7`, igual que QA. Los permisos no cambian (`authenticated` puede ejecutarla).
 - Solo se cambió esta función. No se tocaron datos.
 - No se ha hecho ninguna prueba con usuarios reales de producción. La primera recepción de mercancía real confirmará el arreglo, igual que ya se comprobó en QA.
-- Nota: la migración del repositorio `20261028170000_pm10_recepcion_stock_atomica.sql` sigue con el fallo. Una base de datos nueva montada desde cero con las migraciones lo volvería a tener. No se ha añadido una migración nueva sin autorización.
+- La migración `supabase/migrations/20261212130000_b8_arreglo_registrar_entrada_stock.sql` deja este arreglo en el repositorio (autorizado por el dueño). Probada en una copia de producción: aplicada dos veces, queda con el mismo md5 y los mismos permisos.
