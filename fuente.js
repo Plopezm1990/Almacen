@@ -118338,10 +118338,39 @@ function crearLogicaPrefiltros({ registrarAuditoria, empresaId, localId }) {
     if (codigo === "23505" || /duplicate key/i.test(texto)) {
       return "Ya existe un prefiltro con ese enlace. Vuelve a intentarlo.";
     }
+    if (/personal_contexto_no_autorizado/.test(texto)) {
+      return "El servidor no deja hacerlo con esta cuenta en este local. No es tu conexi\xF3n: habla con quien lleve el programa.";
+    }
+    if (/prefiltro_candidato_nombre_requerido/.test(texto)) {
+      return "Falta el nombre del candidato.";
+    }
+    if (/prefiltro_candidato_contexto_no_coincide/.test(texto)) {
+      return "Ese prefiltro es de otro local. No se ha borrado.";
+    }
     return texto || "el servidor no ha dicho por qu\xE9";
+  }
+  // B2 (diciembre 2026): en el servidor actualizado ya no se puede escribir
+  // directamente en prefiltros_candidatos; el alta y el borrado pasan por las
+  // funciones pm11_crear_prefiltro_candidato y pm11_eliminar_prefiltro_candidato,
+  // que comprueban empresa y local. Si el servidor todavia no las tiene
+  // (PGRST202 / 42883), se usa el camino antiguo de tabla, para que el orden
+  // de despliegue entre programa y servidor no rompa nada.
+  function faltaFuncionServidor(error) {
+    const codigo = String(error && error.code || "");
+    const texto = String(error && error.message || "");
+    return codigo === "PGRST202" || codigo === "42883" || /could not find the function/i.test(texto);
   }
   async function crearPrefiltro(candidatoNombre) {
     const supabase = await window.getSupabaseClient();
+    if (typeof supabase.rpc === "function") {
+      const r = await supabase.rpc("pm11_crear_prefiltro_candidato", { p_empresa_id: empresaId, p_local_id: localId, p_candidato_nombre: candidatoNombre.trim() });
+      if (!r.error) {
+        if (typeof r.data !== "string" || !r.data) return { ok: false, error: "el servidor no ha devuelto el enlace" };
+        registrarAuditoria("Crear prefiltro de candidato", candidatoNombre.trim());
+        return { ok: true, token: r.data };
+      }
+      if (!faltaFuncionServidor(r.error)) return { ok: false, error: motivoPrefiltro(r.error) };
+    }
     const token = generarToken();
     const { error } = await supabase.from("prefiltros_candidatos").insert({ token, candidato_nombre: candidatoNombre.trim(), estado: "pendiente", empresa_id: empresaId, local_id: localId });
     if (error) return { ok: false, error: motivoPrefiltro(error) };
@@ -118361,6 +118390,17 @@ function crearLogicaPrefiltros({ registrarAuditoria, empresaId, localId }) {
     // Un DELETE bloqueado por RLS no devuelve error: simplemente no afecta
     // ninguna fila. Sin .select() no habria forma de distinguir ese caso de
     // un borrado real, asi que se exige exactamente una fila devuelta.
+    if (typeof supabase.rpc === "function") {
+      const r = await supabase.rpc("pm11_eliminar_prefiltro_candidato", { p_empresa_id: empresaId, p_local_id: localId, p_token: token });
+      if (!r.error) {
+        if (r.data !== true) {
+          return { ok: false, error: "No se ha borrado nada. O ya no exist\xEDa, o el servidor no deja borrarlo con esta cuenta." };
+        }
+        registrarAuditoria("Eliminar prefiltro de candidato", candidatoNombre || token);
+        return { ok: true };
+      }
+      if (!faltaFuncionServidor(r.error)) return { ok: false, error: motivoPrefiltro(r.error) };
+    }
     const { data, error } = await supabase.from("prefiltros_candidatos").delete().eq("token", token).select();
     if (error) return { ok: false, error: motivoPrefiltro(error) };
     if (!Array.isArray(data) || data.length !== 1) {
