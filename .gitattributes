@@ -22,3 +22,9 @@
 *.woff2 binary
 *.ttf binary
 *.otf binary
+
+# 12/12/2026: los bloques SQL para igualar QA y producción copian el texto de
+# funciones vivas, y algunas llevan CRLF dentro del cuerpo. Si git lo pasa a LF,
+# la función que se aplica deja de ser idéntica a la ensayada y los candados
+# de APLICAR_B1/B2 (que comparan huellas) la rechazan. Aquí se guardan tal cual.
+docs/rediseno/auditoria-tpv/igualar-qa-prod/**/*.sql -text
