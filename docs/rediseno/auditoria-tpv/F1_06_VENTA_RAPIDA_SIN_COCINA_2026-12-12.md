@@ -1,4 +1,4 @@
-# F1-06 · La venta rápida ya no manda a cocina (preparado, sin aplicar)
+# F1-06 · La venta rápida ya no manda a cocina (aplicado en QA; producción pendiente)
 
 12/12/2026 · Rama `claude/determined-noether-ezmebw`, borrador del PR #246.
 
@@ -8,7 +8,7 @@ En la Fase 1 se vio que **cada venta rápida dejaba un aviso de cocina pendiente
 
 Con este cambio, **la venta rápida se cobra y se sirve sin crear comanda ni aviso**. El envío normal de una mesa sigue igual que antes.
 
-**No está aplicado en QA ni en producción.** Hace falta tu autorización.
+**Aplicado en QA el 12/12/2026** con tu autorización, como migración `f1_06_venta_rapida_sin_cocina`. El disparador quedó con la misma huella que en el contrato (`40efc1af…`). **Producción, sin aplicar.**
 
 ## Qué cambia
 
