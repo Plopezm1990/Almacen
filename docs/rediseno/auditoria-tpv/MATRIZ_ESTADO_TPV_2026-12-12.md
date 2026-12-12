@@ -17,7 +17,13 @@
 | Migraciones de las correcciones | Las 14 de la auditoría (`20261126120000` … `20261128160000`) están en `supabase/migrations` de `release` |
 | `20261130190000_abc_f5_c04_final_hardening` | Excluida de `release` a propósito: sus permisos se tienen que corregir antes ([promoción F5][promo]) |
 
-**Producción: estado desconocido.** `release` es la base de producción y ya lleva las migraciones de las correcciones. Pero ningún documento del repositorio registra que se hayan aplicado en producción, ni que se haya ejecutado la política de segundo factor de las empresas existentes (D3), ni las decisiones D5 y D6 ([plan de cierre de #225/#226][plan]). El registro de avance deja todas las casillas «Producción» sin marcar ([registro][registro]). Las frases «producción no se ha tocado» de los documentos de noviembre **no describen el estado actual**. Para saberlo hay que ejecutar los informes de solo lectura de [`lanzamiento-produccion/`][lanz] (01 y 04), y para eso hace falta tu autorización.
+**Producción: comprobada en la Fase 0 (solo lectura, 12/12/2026; ver [cierre de la Fase 0][fase0]).** Las frases «producción no se ha tocado» de los documentos de noviembre **ya no describen el estado actual**:
+
+- las 20 migraciones de #225/#226 están **aplicadas** en producción y todos los parches de las correcciones están puestos;
+- la web de producción sirve `release` en `fe58d221` (publicada el 05/12);
+- **pero la base de producción no tiene cuatro funciones de la promoción F5 que esa web llama**, ni la migración A-02;
+- **no hay ninguna política de segundo factor** (D3) y el único Propietario no tiene factor inscrito;
+- no hay emisión fiscal configurada (D6).
 
 **QA-A1 debe permanecer intacta.** Todas las pruebas que quedan se planifican en QA-A2.
 
@@ -34,11 +40,20 @@ Los recuentos de cuentas de noviembre (85, 89, 90, 83, 82…) son históricos: *
 
 ## 3. Matriz
 
+### 3.0 Producción (añadido tras la Fase 0)
+
+| Id | Estado | Situación | Prueba que lo demuestra | Límite que queda | Siguiente paso |
+|---|---|---|---|---|---|
+| P-01 | **Requiere corrección** | La web de producción (`fe58d221`) llama a `abc_config_listar_plano_sala`, `abc_config_crear_zona`, `abc_obtener_conteo_cierre` y `abc_confirmar_cierre_provisional_v2`, que la base de producción no tiene (migraciones F5 `20261129130000`, `140000` y `160000`; `150000` y `20261130180000` en una versión anterior) | Catálogo de producción y despliegue de Netlify ([Fase 0][fase0], §4) | La configuración de sala y el cierre por denominaciones fallarían en producción; hoy no hay actividad desde el 30/10 | Decidir entre (a) aplicar las migraciones F5 tras ensayarlas en una copia o (b) volver a publicar el despliegue anterior |
+| P-02 | **Requiere corrección** | `20261108170000_a02_cerrar_y_sellar_venta_fiscal` no está en producción: `abc_cerrar_cuenta_pagada` no sella la venta fiscal | Comparación de definiciones QA ↔ producción ([Fase 0][fase0], §3) | 8 ventas fiscales ABIERTA en producción | Estudiarla junto con P-01, con el informe 05 y un ensayo previo |
+| P-03 | **Decisión de producto pendiente** (D3) | Producción no tiene ninguna política de segundo factor; el único Propietario no tiene factor inscrito | Informe 02 ([Fase 0][fase0], §5) | Dar de alta la política antes de inscribir el factor dejaría fuera al Propietario | Inscribir primero el factor y después ejecutar el 02b, con autorización |
+| P-04 | **Decisión de producto pendiente** (D6) | No hay emisión fiscal configurada en producción | Informe 03 ([Fase 0][fase0], §6) | H-38/H-38b no actúan en producción hasta que se configure | Decidir la configuración de emisión y el QR fiscal |
+
 ### 3.1 Cobro, documento fiscal y caja
 
 | Id | Estado | Corrección aplicada | Prueba que lo demuestra | Límite que queda | Siguiente paso |
 |---|---|---|---|---|---|
-| H-38 (P1) | Corregido y probado | Emisión por la capacidad de cobro, con marca de transacción; primitivos de numeración cerrados | Cajero/a real en QA: FACTURA TPV n.º 46 ([H-38][h38]) | La prueba es de QA-A1; en producción depende de la configuración de emisión (D6) | Fase 0: comprobar en producción (solo lectura) |
+| H-38 (P1) | Corregido y probado | Emisión por la capacidad de cobro, con marca de transacción; primitivos de numeración cerrados | Cajero/a real en QA: FACTURA TPV n.º 46 ([H-38][h38]) | Parche puesto en producción; allí no hay emisión configurada (fila P-04) | D6 |
 | H-38b | Corregido y probado | Bloqueo `VENTAS_SIN_DOCUMENTO` en el cierre (solo con la emisión VALIDADA o ACTIVA) y botón «Emitir documento pendiente» | Botón en QA: FACTURA n.º 52 ([navegador][nav]); bloqueo en QA-A2 ([selector][sel]) | El botón no prepara el QR fiscal | D6: decidir el QR en producción |
 | H-24 (P1) | Corregido y probado | El arqueo muestra el esperado de `abc_previsualizar_arqueo_caja` | 13,37 € en QA-A1 ([navegador][nav]); 0,99 € y 0,00 € en QA-A2 ([selector][sel], [tarjeta A2][a2]) | «Otras ventas» sigue siendo informativo; el resumen de tarjeta lo corrige #245, que **no está fusionado** | Revisar y fusionar #245 cuando lo autorices |
 | H-23 / L-08 | Corregido y probado | «Cerrar cuenta pagada» emite el documento | Venta mixta en QA: FACTURA n.º 53 ([navegador][nav]); tarjeta en QA-A2: documentos n.º 2 y n.º 3 ([tarjeta A2][a2]) | La venta mixta de la auditoría y la venta `a4543959…` del 25/11 siguen sin documento | Incluirlas en la limpieza de QA (decisión) |
@@ -94,9 +109,9 @@ Los recuentos de cuentas de noviembre (85, 89, 90, 83, 82…) son históricos: *
 
 | Id | Estado | Corrección aplicada | Prueba que lo demuestra | Límite que queda | Siguiente paso |
 |---|---|---|---|---|---|
-| H-04 / H-18 | Corregido y probado | Encargos y pagos de encargos solo de lectura; sin TRUNCATE ni escritura en `stock_estado` | QA: `42501` en escritura directa ([ola 2][ola2]) | Producción sin comprobar | Fase 0 |
+| H-04 / H-18 | Corregido y probado | Encargos y pagos de encargos solo de lectura; sin TRUNCATE ni escritura en `stock_estado` | QA: `42501` en escritura directa ([ola 2][ola2]); producción: 0 privilegios sobrantes ([Fase 0][fase0]) | — | — |
 | H-06 | Corregido y probado | 15 funciones de QA volcadas en `supabase/qa-only` (md5 igual a QA) | Contrato ([H-06][h06]) | `qa-card-worker` sin volcar; vale regalo, ticket por correo y tipo de negocio solo existen en QA | Decisión D-06 |
-| H-17 | Corregido y probado | Las empresas nuevas nacen con la política de Propietario | Transacción en QA ([ola 2][ola2]) | **Las empresas existentes de producción no se rellenan** (D3) | Fase 0 y D3 |
+| H-17 | Corregido y probado | Las empresas nuevas nacen con la política de Propietario | Transacción en QA ([ola 2][ola2]) | Producción sin ninguna política de segundo factor (fila P-03) | D3 |
 | H-33 | Corregido pero falta prueba | Las 11 llamadas Edge leen el origen configurado | Una llamada en QA ([ola 2][ola2]) | En una vista previa, las otras 10 van ahora a las funciones de QA, sin probar | Fase 1 |
 | H-34 | Corregido pero falta prueba | «Anular venta» solo para Propietario y Encargado | Camino con permiso en QA ([olas 3-5][qa345]) | Sin Camarero/a ni Cajero/a reales | Fase 1 |
 | H-36 | Corregido pero falta prueba | Las cuentas nuevas quedan con la contraseña inicial pendiente | Alta real y «Elige tu contraseña» en QA ([ola 2][ola2]) | No se completó el cambio de contraseña; no marca cuentas existentes (D5) | Fase 1 y D5 |
@@ -132,7 +147,7 @@ Cada fase termina con un documento `CIERRE_FASE_N_TPV_<fecha>.md` en esta carpet
 
 | Fase | Contenido | Necesita de ti | Salida |
 |---|---|---|---|
-| **0 · Estado real** (solo lectura) | Informes 01 y 04 de [`lanzamiento-produccion/`][lanz] en producción: migraciones de las correcciones, política de segundo factor, permisos de encargos. Recuento actual de cuentas abiertas en QA-A2 | Autorización para leer producción | Tabla de lo que está aplicado en cada entorno, clasificado según el [criterio P2-SEC][p2sec] |
+| **0 · Estado real** (solo lectura) | **Cerrada el 12/12/2026** ([cierre][fase0]): informes 01, 02, 03 y 04 en producción, comparación de definiciones con QA, despliegue de Netlify y cifras actuales de QA | — | Filas P-01 a P-04 |
 | **1 · Pruebas reales en QA-A2** | H-37 con Cajero/a; H-34 y H-41 con Camarero/a y Cajero/a; H-36 con el cambio de contraseña; H-46; H-43; H-32 con un corte real; dos terminales; H-49 desde la pantalla; H-03 con escaneo; H-39 y H-44; las otras llamadas Edge de H-33 | Cuentas de prueba en QA-A2, tus inicios de sesión y una sesión de caja de QA-A2 | Cada fila pasa a «corregido y probado» o a «requiere corrección» |
 | **2 · Capturas del selector y del modo caja** | Varias cajas elegibles en QA-A2; capturas a 1440 × 900, 1024 × 768 y 390 × 844 comparadas con la [referencia «doble banda»][ref] | Autorización para crear y desactivar cajas temporales en QA-A2 | Capturas fiables y comparación |
 | **3 · Correcciones** | Causa de H-29; límites de H-35; resolvedor del reembolso con tarjeta (H-27b, solo QA-A2); tiempo de espera de H-32 | Revisión de cada propuesta antes de escribir migraciones | Cambios con contrato que falle con el código anterior |
@@ -165,4 +180,5 @@ Cada fase termina con un documento `CIERRE_FASE_N_TPV_<fecha>.md` en esta carpet
 [plan]: https://github.com/Plopezm1990/Almacen/blob/fe58d221575d09d123f832e29d018702ff50dfd7/docs/rediseno/PLAN_CIERRE_PR225_PR226_2026-11-28.md
 [registro]: https://github.com/Plopezm1990/Almacen/blob/fe58d221575d09d123f832e29d018702ff50dfd7/docs/rediseno/REGISTRO_AVANCE_CIERRE_PR225_PR226.md
 [promo]: https://github.com/Plopezm1990/Almacen/blob/fe58d221575d09d123f832e29d018702ff50dfd7/docs/plan-abc/F5_PROMOCION_RELEASE_2026-12-01.md
+[fase0]: CIERRE_FASE_0_TPV_2026-12-12.md
 [lanz]: https://github.com/Plopezm1990/Almacen/tree/fe58d221575d09d123f832e29d018702ff50dfd7/docs/rediseno/lanzamiento-produccion
