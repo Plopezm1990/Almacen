@@ -78,3 +78,5 @@ Plan propuesto:
 1. Ensayar en una copia el paso de cada bloque, como se hizo con F5.
 2. Aplicar en producción bloque a bloque, con autorización para cada bloque.
 3. Mirar a mano las 23 funciones «base» y las 6 que solo están en producción, para que no se pierda ningún arreglo hecho directamente en producción.
+
+**Actualización 2026-12-12:** los pasos 1 y 3 están hechos. El ensayo completo, los 7 bloques y las decisiones están en [`igualar-qa-prod/LEEME_ENSAYO_IGUALAR_QA_PRODUCCION_2026-12-12.md`](igualar-qa-prod/LEEME_ENSAYO_IGUALAR_QA_PRODUCCION_2026-12-12.md). No se ha aplicado nada todavía.
