@@ -1,6 +1,19 @@
-# B1 y B2 en producción: preparado, NO aplicado (12/12/2026)
+# B1 y B2 en producción: APLICADOS (12/12/2026)
 
-Estado: **todo listo y ensayado, pero en producción no se ha tocado nada.** Aplicarlo necesita una autorización expresa.
+Estado: **B1 y B2 aplicados en producción el 12/12/2026, con autorización expresa del propietario.** El programa (web) todavía no se ha publicado: llevar la rama a `release` necesita otra autorización.
+
+## Cómo se aplicó
+
+1. **Subida del texto.** El texto exacto de cada bloque se subió a producción en trozos, a una tabla temporal (`igualar_tmp.trozos`) a la que nadie más tenía acceso.
+   - Cada trozo se comprobó con su huella (md5) al subirlo.
+   - Después se comprobó el bloque entero: B1 `a407c1ec…` y B2 `869a3f97…`, idénticos a los ensayados.
+2. **B1.** Se ejecutó desde ese texto. Sus candados de «antes» y «después» pasaron.
+   - Huella intermedia comprobada: funciones `74e890e2…`, 489 funciones; el resto, igual que en el ensayo.
+3. **B2.** Se aplicó a continuación. Sus candados también pasaron.
+4. **Comprobación final** (solo lectura): la huella coincide con la del ensayo en sus 7 apartados (funciones `a5753b64…`, 530 funciones).
+   - Existen `abc_config_listar_plano_sala`, `abc_obtener_conteo_cierre` y las dos funciones de prefiltros.
+5. **Limpieza.** Se borró la tabla temporal y su esquema `igualar_tmp`.
+   - Los datos siguen igual: 1 empleado, 2 membresías activas y 0 prefiltros.
 
 ## Qué traen
 
@@ -81,9 +94,9 @@ Tras DESHACER, todo queda igual que antes en funciones, políticas, disparadores
 - Pruebas: `tests/pm26/p10-prefiltros-por-funcion-servidor-contract.mjs` (nueva) y la p09 de siempre.
 
 Orden recomendado (cada paso con su autorización):
-1. `APLICAR_B1_produccion.sql` y, justo después, `APLICAR_B2_produccion.sql`.
-2. Comprobación rápida de solo lectura: huella final y las dos funciones que faltaban.
-3. Publicar el programa: llevar esta rama a `release`.
+1. ✅ `APLICAR_B1_produccion.sql` y, justo después, `APLICAR_B2_produccion.sql` (hecho el 12/12).
+2. ✅ Comprobación rápida de solo lectura: huella final y las dos funciones que faltaban (hecho).
+3. **Pendiente:** Publicar el programa: llevar esta rama a `release`.
    - Entre el paso 1 y este, el programa de producción actual sigue funcionando. De hecho deja de fallar en el plano de sala y en el conteo de cierre.
    - Lo único que no podría hacer en ese rato es crear o borrar prefiltros (hoy hay 0).
 4. Después: B5 (permisos de tablas); B6 y B7 si se quieren.
