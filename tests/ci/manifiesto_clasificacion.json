@@ -1,8 +1,8 @@
 {
   "schema": "la-suite-puerta-ci-inventario-v1",
-  "total_inventory": 436,
+  "total_inventory": 439,
   "expected_counts": {
-    "active_contract": 419,
+    "active_contract": 422,
     "historical_expected_fail": 1,
     "utility": 11,
     "diagnostic": 5
@@ -21,7 +21,7 @@
       "diagnostic": 0
     },
     "pglite": {
-      "active_contract": 17,
+      "active_contract": 20,
       "historical_expected_fail": 0,
       "utility": 1,
       "diagnostic": 0
@@ -2032,6 +2032,21 @@
     },
     {
       "path": "tests/rediseno/h48-cerrar-cuenta-ignora-pagos-rechazados-pglite-contract.mjs",
+      "classification": "active_contract",
+      "environment": "pglite"
+    },
+    {
+      "path": "tests/rediseno/e1-reabrir-cierre-exige-permiso-pglite-contract.mjs",
+      "classification": "active_contract",
+      "environment": "pglite"
+    },
+    {
+      "path": "tests/rediseno/e2-a02-sellado-sobre-h48-pglite-contract.mjs",
+      "classification": "active_contract",
+      "environment": "pglite"
+    },
+    {
+      "path": "tests/rediseno/ensayo-f5-migraciones-pglite.mjs",
       "classification": "active_contract",
       "environment": "pglite"
     },

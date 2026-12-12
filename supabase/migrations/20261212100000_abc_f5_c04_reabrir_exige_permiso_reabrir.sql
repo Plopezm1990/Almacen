@@ -1,18 +1,23 @@
--- PROPUESTA (no está en supabase/migrations): ejecutar DESPUÉS de 20261130180000.
+-- Hallazgo E-1 (ensayo de la promoción F5, 12/12/2026). Va SIEMPRE detrás de 20261130180000.
 --
--- Por qué: 20261130180000_abc_f5_s_c04_terminal_authority.sql reescribe entera
--- public.abc_reabrir_cierre_provisional y, al hacerlo, cambia la capacidad que exige:
---   antes (producción, pieza 5 de permisos):  ABC_CIERRE_REABRIR  (por defecto solo Propietario;
---                                             configurable, con techo ENCARGADO)
---   después (180000, y hoy también en QA):    ABC_CAJA_OPERAR     (Propietario, Encargado y Cajero/a)
--- Es decir, cualquier Cajero/a podría reabrir un cierre provisional y la casilla «Reabrir cierre» de
--- Configuración > Permisos dejaría de tener efecto. El documento de 180000 no lo menciona: es un efecto
--- colateral de reescribir la función entera, no una decisión.
+-- 20261130180000_abc_f5_s_c04_terminal_authority.sql reescribe entera public.abc_reabrir_cierre_provisional
+-- para exigir que el terminal siga vinculado a la sesión y, al hacerlo, cambia la capacidad que exige:
+--   antes (producción; pieza 5 de permisos, 20261002240000):  ABC_CIERRE_REABRIR
+--        por defecto solo Propietario; configurable en Configuración > Permisos, con techo ENCARGADO
+--   después de 180000 (y hoy en QA):                          ABC_CAJA_OPERAR
+--        Propietario, Encargado y Cajero/a
+-- Con 180000 sola, cualquier Cajero/a podría reabrir un cierre provisional y la casilla «Reabrir cierre»
+-- dejaría de tener efecto. No era una decisión: es un efecto de reescribir la función entera.
 --
--- Qué hace: devuelve la comprobación a ABC_CIERRE_REABRIR y conserva lo que sí aporta 180000
--- (el terminal tiene que seguir vinculado a la sesión). Parchea la definición viva, es idempotente y
--- falla en voz alta si no encuentra exactamente una comprobación de capacidad.
--- Se puede aplicar igual en QA, que hoy tiene el mismo problema.
+-- Corrección: la reapertura vuelve a exigir ABC_CIERRE_REABRIR y conserva la comprobación de terminal
+-- de 180000. Se parchea la definición VIVA (sin arrastrar deriva entre el repositorio y lo desplegado),
+-- es idempotente y falla en voz alta si la forma esperada no está. Si la función ya exige
+-- ABC_CIERRE_REABRIR (producción antes de 180000), no cambia nada.
+--
+-- Si 20261130180000 se vuelve a ejecutar alguna vez, esta migración tiene que ejecutarse detrás otra vez.
+--
+-- Ensayo: docs/rediseno/auditoria-tpv/ENSAYO_MIGRACIONES_F5_2026-12-12.md
+-- Contrato: tests/rediseno/e1-reabrir-cierre-exige-permiso-pglite-contract.mjs
 
 do $migracion$
 declare

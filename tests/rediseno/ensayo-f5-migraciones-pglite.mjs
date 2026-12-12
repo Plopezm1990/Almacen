@@ -10,8 +10,8 @@
  *
  * Secuencia ensayada:
  *   1. 20261129130000 → 140000 → 150000 → 160000 → 20261130180000 (tal como están en release).
- *   2. P2 (propuesta): devolver ABC_CIERRE_REABRIR a la reapertura.
- *   3. A-02: el archivo tal cual (para demostrar que quita H-48) y, en su lugar, P1 (parche vivo).
+ *   2. P2 = 20261212100000: devolver ABC_CIERRE_REABRIR a la reapertura.
+ *   3. A-02: el archivo tal cual (para demostrar que quita H-48) y, en su lugar, P1 = 20261212110000.
  *   4. Repetición completa (idempotencia), comparación con QA y vuelta atrás.
  *
  * Las funciones auxiliares (capacidades, idempotencia de operaciones, bloqueos de cierre) son dobles:
@@ -39,7 +39,8 @@ const F5 = [
   '20261130180000_abc_f5_s_c04_terminal_authority.sql',
 ];
 const A02 = '20261108170000_a02_cerrar_y_sellar_venta_fiscal.sql';
-const H48 = '20261127120000_abc_f4_cerrar_cuenta_ignora_pagos_rechazados.sql';
+const P2 = '20261212100000_abc_f5_c04_reabrir_exige_permiso_reabrir.sql';
+const P1 = '20261212110000_a02_sellar_venta_fiscal_sobre_h48.sql';
 
 // md5(prosrc) de producción (antes) y md5(replace(prosrc,CR,'')) de QA, leídos el 12/12/2026.
 const PROD = {
@@ -274,9 +275,9 @@ const rCaj = await reabrir(db, 'op-r2', S1, T2);
 check('2.[RIESGO 180000] Con 180000 tal cual, un Cajero/a SÍ puede reabrir (en producción hoy no)', rCaj.ok, rCaj.error);
 
 console.log('\n== 3. P2: devolver ABC_CIERRE_REABRIR a la reapertura ==');
-const p2 = await exec(db, await ENS('propuestas/P2_f5_reabrir_conserva_permiso_reabrir.sql'));
+const p2 = await exec(db, await MIG(P2));
 check('3.P2 se aplica', p2.ok, p2.error);
-const p2b = await exec(db, await ENS('propuestas/P2_f5_reabrir_conserva_permiso_reabrir.sql'));
+const p2b = await exec(db, await MIG(P2));
 check('3.P2 es idempotente (segunda vez no cambia nada)', p2b.ok, p2b.error);
 await reiniciarCierre(db, S1);
 const c2 = await confirmarV2(db, 'op-c2', S1, T1);
@@ -311,10 +312,10 @@ check('4a.[RIESGO A-02] Tal cual QUITA H-48: una cuenta con un pago rechazado de
 await dbA.close();
 
 // 4b. P1 sobre la definición de producción.
-const p1 = await exec(db, await ENS('propuestas/P1_a02_sellar_venta_fiscal_parche_vivo.sql'));
+const p1 = await exec(db, await MIG(P1));
 check('4b.P1 se aplica', p1.ok, p1.error);
 check('4b.Tras P1, abc_cerrar_cuenta_pagada es idéntica a la de QA (A-02 + H-48)', (await md5src(db, 'abc_cerrar_cuenta_pagada')) === QA.abc_cerrar_cuenta_pagada);
-const p1b = await exec(db, await ENS('propuestas/P1_a02_sellar_venta_fiscal_parche_vivo.sql'));
+const p1b = await exec(db, await MIG(P1));
 check('4b.P1 es idempotente', p1b.ok && (await md5src(db, 'abc_cerrar_cuenta_pagada')) === QA.abc_cerrar_cuenta_pagada, p1b.error);
 const cB = await cuentaCobrada(db, 2);
 const rB = await cerrarCuenta(db, 'op-a2', cB);
@@ -329,7 +330,7 @@ for (const f of F5) {
 }
 check('5.Repetir 180000 vuelve a quitar ABC_CIERRE_REABRIR: P2 debe ir siempre detrás',
   (await md5src(db, 'abc_reabrir_cierre_provisional')) === QA.abc_reabrir_cierre_provisional);
-await exec(db, await ENS('propuestas/P2_f5_reabrir_conserva_permiso_reabrir.sql'));
+await exec(db, await MIG(P2));
 const trigN = (await db.query(`select count(*)::int n from pg_trigger where tgname='abc_f5_c04_guard_movimiento_post_conteo'`)).rows[0].n;
 check('5.Sigue habiendo un solo disparador', trigN === 1);
 

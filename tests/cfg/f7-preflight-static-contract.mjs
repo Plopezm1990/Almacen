@@ -264,6 +264,14 @@ const EXCLUIDAS = new Set([
   // H-17 (Ola 2): un disparador siembra la politica de segundo factor del Propietario en cada empresa nueva. Lo prueba:
   //   tests/rediseno/h17-empresa-nueva-politica-mfa-pglite-contract.mjs
   '20261128120000_abc_f6_empresa_nueva_con_politica_mfa_propietario.sql',
+  // E-1 (ensayo de la promoción F5, 12/12): 20261130180000 cambió ABC_CIERRE_REABRIR por ABC_CAJA_OPERAR al
+  // reescribir la reapertura de cierres. Parchea abc_reabrir_cierre_provisional detrás de 180000; lo prueba:
+  //   tests/rediseno/e1-reabrir-cierre-exige-permiso-pglite-contract.mjs
+  '20261212100000_abc_f5_c04_reabrir_exige_permiso_reabrir.sql',
+  // E-2 (ensayo de la promoción F5, 12/12): A-02 como parche vivo, para no quitar H-48 en producción.
+  // Parchea abc_cerrar_cuenta_pagada; lo prueba:
+  //   tests/rediseno/e2-a02-sellado-sobre-h48-pglite-contract.mjs
+  '20261212110000_a02_sellar_venta_fiscal_sobre_h48.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -396,6 +404,14 @@ const JUSTIFICACION = {
     'tests/f5/c04/c04-close-implementation.mjs',
     'tests/f5/c04/c04-postgres-contract.mjs',
     'tests/f5/c04/c04-security-contract.mjs',
+  ],
+  '20261212100000_abc_f5_c04_reabrir_exige_permiso_reabrir.sql': [
+    'tests/rediseno/e1-reabrir-cierre-exige-permiso-pglite-contract.mjs',
+    'tests/rediseno/ensayo-f5-migraciones-pglite.mjs',
+  ],
+  '20261212110000_a02_sellar_venta_fiscal_sobre_h48.sql': [
+    'tests/rediseno/e2-a02-sellado-sobre-h48-pglite-contract.mjs',
+    'tests/rediseno/ensayo-f5-migraciones-pglite.mjs',
   ],
 };
 
