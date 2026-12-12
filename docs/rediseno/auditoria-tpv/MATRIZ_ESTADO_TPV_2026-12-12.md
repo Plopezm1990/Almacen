@@ -1,0 +1,168 @@
+# Matriz de estado de la auditoría de Servicio y TPV · 12/12/2026
+
+**Qué es este documento.** El estado de cada hallazgo de la auditoría del TPV (H-01 a H-52) y de las comprobaciones que quedan, a partir de los documentos del repositorio. Sustituye como resumen a las tablas de estado de noviembre, pero no las corrige: esos documentos siguen siendo la evidencia.
+
+**Cómo se ha hecho.** Solo lectura: documentos de la rama `release` en `fe58d221` y de la cabeza del PR #245 en `0b840af9`, y estado de los PR y del CI leído en GitHub el 12/12/2026. **No se ha consultado ningún servidor**, ni QA ni producción, y no se ha cambiado código ni datos.
+
+## 1. Situación de partida (comprobada el 12/12/2026)
+
+| Elemento | Estado |
+|---|---|
+| PR #226 (correcciones de la auditoría) | Fusionado en `rediseno/f0-base-qa` el 29/11 |
+| PR #225 (`rediseno/f0-base-qa` → `release`) | Fusionado el 29/11 |
+| PR #227 (solo vista previa) | Figura como fusionado el 29/11 (mismo head que #226) |
+| PR #242 (cargos y permisos) y #243 (navegación) | Fusionados en `release` el 01/12 y el 05/12 |
+| PR #244 (selector de caja física) | Abierto, borrador, head `ea173bc7`; CI: 33 correctos, 2 neutros |
+| PR #245 (tarjeta simulada QA-A2) | Abierto, borrador, head `0b840af9`; **contiene #244**; CI: 33 correctos, 2 neutros |
+| Migraciones de las correcciones | Las 14 de la auditoría (`20261126120000` … `20261128160000`) están en `supabase/migrations` de `release` |
+| `20261130190000_abc_f5_c04_final_hardening` | Excluida de `release` a propósito: sus permisos se tienen que corregir antes ([promoción F5][promo]) |
+
+**Producción: estado desconocido.** `release` es la base de producción y ya lleva las migraciones de las correcciones. Pero ningún documento del repositorio registra que se hayan aplicado en producción, ni que se haya ejecutado la política de segundo factor de las empresas existentes (D3), ni las decisiones D5 y D6 ([plan de cierre de #225/#226][plan]). El registro de avance deja todas las casillas «Producción» sin marcar ([registro][registro]). Las frases «producción no se ha tocado» de los documentos de noviembre **no describen el estado actual**. Para saberlo hay que ejecutar los informes de solo lectura de [`lanzamiento-produccion/`][lanz] (01 y 04), y para eso hace falta tu autorización.
+
+**QA-A1 debe permanecer intacta.** Todas las pruebas que quedan se planifican en QA-A2.
+
+## 2. Leyenda
+
+| Estado | Significado |
+|---|---|
+| **Corregido y probado** | Hay cambio de código o de servidor y una prueba en QA con sesión real (o en el navegador con el código real) que lo demuestra |
+| **Corregido pero falta prueba** | El cambio existe y tiene contrato o prueba de ejecución, pero falta la prueba real que se indica |
+| **Requiere corrección** | Falta el cambio, o el cambio deja un límite que hay que corregir |
+| **Decisión de producto pendiente** | No se puede avanzar sin que decidas |
+
+Los recuentos de cuentas de noviembre (85, 89, 90, 83, 82…) son históricos: **no son cifras actuales**.
+
+## 3. Matriz
+
+### 3.1 Cobro, documento fiscal y caja
+
+| Id | Estado | Corrección aplicada | Prueba que lo demuestra | Límite que queda | Siguiente paso |
+|---|---|---|---|---|---|
+| H-38 (P1) | Corregido y probado | Emisión por la capacidad de cobro, con marca de transacción; primitivos de numeración cerrados | Cajero/a real en QA: FACTURA TPV n.º 46 ([H-38][h38]) | La prueba es de QA-A1; en producción depende de la configuración de emisión (D6) | Fase 0: comprobar en producción (solo lectura) |
+| H-38b | Corregido y probado | Bloqueo `VENTAS_SIN_DOCUMENTO` en el cierre (solo con la emisión VALIDADA o ACTIVA) y botón «Emitir documento pendiente» | Botón en QA: FACTURA n.º 52 ([navegador][nav]); bloqueo en QA-A2 ([selector][sel]) | El botón no prepara el QR fiscal | D6: decidir el QR en producción |
+| H-24 (P1) | Corregido y probado | El arqueo muestra el esperado de `abc_previsualizar_arqueo_caja` | 13,37 € en QA-A1 ([navegador][nav]); 0,99 € y 0,00 € en QA-A2 ([selector][sel], [tarjeta A2][a2]) | «Otras ventas» sigue siendo informativo; el resumen de tarjeta lo corrige #245, que **no está fusionado** | Revisar y fusionar #245 cuando lo autorices |
+| H-23 / L-08 | Corregido y probado | «Cerrar cuenta pagada» emite el documento | Venta mixta en QA: FACTURA n.º 53 ([navegador][nav]); tarjeta en QA-A2: documentos n.º 2 y n.º 3 ([tarjeta A2][a2]) | La venta mixta de la auditoría y la venta `a4543959…` del 25/11 siguen sin documento | Incluirlas en la limpieza de QA (decisión) |
+| H-27 cobro | Corregido y probado | Aprobar y rechazar la tarjeta simulada desde la pantalla (A1); simulador aislado para QA-A2 en #245 | QA-A1 ([navegador][nav]); QA-A2: aprobación, rechazo y reintento ([tarjeta A2][a2]) | Simulador A2 sin migración, solo QA; la convivencia con trabajadores de pago activos **no está demostrada** ([README del simulador][a2readme]) | No usar el simulador con trabajadores activos |
+| H-27b reembolso con tarjeta | **Requiere corrección** | Ninguna: no hay función que resuelva `PROVIDER_REEMBOLSO` | — ([H-27/H-23][h27]) | Un reembolso con tarjeta simulado bloquea el cierre definitivo | Fase 3: diseñar el resolvedor del reembolso (solo QA-A2) |
+| H-48 | Corregido y probado | Los pagos RECHAZADO y CANCELADO dejan de impedir el cierre de la cuenta | QA-A1 ([navegador][nav]); reintento tras rechazo en QA-A2 ([tarjeta A2][a2]) | — | — |
+| H-49 | Corregido pero falta prueba | Cancelar el último pedido cancela un cobro sin dinero y cierra la cuenta | PGlite (32) y transacción deshecha en QA ([cierre de olas][olas]) | **No se probó desde la pantalla** | Fase 1: probarlo desde la pantalla en QA-A2 |
+| H-26 | Corregido y probado | Cada bloqueo del cierre se explica con una frase | La pantalla explicó «venta cobrada sin documento» y los efectos pendientes en QA-A2 ([selector][sel]) | — | — |
+| H-25 | Corregido y probado | Acceso «Cerrar caja» desde el arqueo | QA-A1 ([olas 3-5][qa345]) | Es un acceso directo: el cierre sigue en Cocina y comandas | — |
+| H-35 | **Requiere corrección** | Función `abc_reembolsos_por_venta` y marcas «Reembolsada / Reembolso parcial» | QA-A1: la venta del hallazgo con neto 0,00 € ([H-35][h35]) | Venta `B8428C` invisible (sin movimientos de stock); consulta sin paginar (límite de 1000 filas); `max(devolución, reembolso)` deja el neto alto si son independientes; una venta reembolsada del todo conserva «Anular venta» ([plan, revisión 7][plan]) | Fase 3: resolver los cuatro límites con contrato |
+| H-05 | Corregido y probado | «Devolver anticipo» sobre `revertir_pago_encargo` | QA-A1: un único reverso y repetición sin duplicar ([olas 3-5][qa345]) | Sin devolución parcial; las señales en efectivo no entran en el arqueo ([ola 4][ola4]) | Decisión D-05 (sección 4) |
+| Selector de caja (#244) | Corregido pero falta prueba | Apertura con `cajaId` explícito; cajas ocupadas no seleccionables | Contrato C01; QA-A2: apertura, cobro, arqueo y cierre definitivo ([selector][sel]) | **Sin capturas fiables con varias cajas** en ordenador, tablet y móvil | Fase 2 |
+| Impresora y KDS físicos | Corregido pero falta prueba | Entrega a un archivo de ensayo (`file sink`) | Recibos con SHA-256 ([selector][sel], [tarjeta A2][a2]) | **No prueba ninguna impresora ni KDS físico**; la comanda antigua no tiene el evento `COMANDA_ENTREGA_CONFIRMADA` | Fase 1: prueba con un dispositivo real, si existe |
+
+### 3.2 Venta rápida y cuentas
+
+| Id | Estado | Corrección aplicada | Prueba que lo demuestra | Límite que queda | Siguiente paso |
+|---|---|---|---|---|---|
+| H-37 | Corregido pero falta prueba | `abc_completar_venta_rapida` con el permiso de cobro | Propietario en QA-A1: FACTURA n.º 51 y n.º 54 ([navegador][nav]) | **No se probó con la cuenta de Cajero/a**, que es el caso del hallazgo | Fase 1 |
+| H-20 | Corregido y probado | Si el envío falla, se cancela el pedido y se conserva el carrito | En QA-A2, un pedido sin ruta se canceló antes del cobro ([selector][sel]) | No consta que se comprobara el carrito conservado | — |
+| H-21 / H-42 | Corregido y probado | Cancelar el último pedido cierra la cuenta | QA-A1 ([navegador][nav], [H-22][h22]) | — | — |
+| H-22 | Corregido y probado | `enviarPedidoA05` devuelve la cuenta; la venta rápida pasa a Sala | QA-A1 ([H-22][h22]) | Ir a Sala es una decisión de diseño | — |
+| H-28 | Corregido y probado | «Cerrar cuentas sin actividad», solo Propietario y Encargado del local | Pantalla en QA ([H-28/H-29][h28]); después, 2 cuentas más ([registro][registro]) | Las cuentas con un pedido sin cobrar no se cierran solas | Decisión D-28 |
+| H-29 | **Requiere corrección** | Solo se recogen los restos (cuentas sin pedido tras N minutos) | PGlite y QA ([H-28/H-29][h28]) | **La causa sigue**: crear la cuenta y el pedido no es una sola operación | Fase 3: investigar la causa antes de proponer servidor |
+| H-30 | Corregido y probado | «Mostrar operaciones de cuenta» se recuerda | Con recarga completa en QA ([olas 3-5][qa345]) | — | — |
+| H-47 | **Decisión de producto pendiente** | Botón «Deshacer reparto», solo Propietario y Encargado en la pantalla | QA-A1 ([H-47][h47]) | El servidor no exige `ABC_REPARTO_REVERTIR`: quien puede repartir puede devolver con «Mover producto» | Decisión D-47 |
+| H-50 | Corregido y probado | Un reparto sobre una línea cancelada deja de retener la cuenta | Transacción en QA ([H-50][h50]); desde la pantalla cerró la cuenta de prueba ([registro][registro]) | Las filas `ACTIVO` sobre líneas canceladas siguen existiendo | — |
+| H-41 | Corregido pero falta prueba | Mensaje según el cargo | Solo contrato ([ola 5][ola5]) | Sin Camarero/a real | Fase 1 |
+| H-51 | Corregido y probado | Mensaje según el estado real del pago | QA ([registro][registro]) | — | — |
+| H-52 | Corregido y probado | El historial se refresca tras cobrar | QA ([registro][registro]) | — | — |
+| Dos terminales (C-04) | Corregido pero falta prueba | Sin cambio (las versiones esperadas ya existían) | Solo la declaración del usuario (acta, §8) | Sin registro propio | Fase 1 |
+
+### 3.3 Descuentos y políticas
+
+| Id | Estado | Corrección aplicada | Prueba que lo demuestra | Límite que queda | Siguiente paso |
+|---|---|---|---|---|---|
+| H-39 | Corregido pero falta prueba | «Máximo 0 %» significa «sin descuentos»; la pantalla avisa de las combinaciones que no funcionan | Prueba de ejecución (5) ([ola 1][ola1]) | Avisos no vistos en QA | Fase 1 |
+| H-44 | Corregido pero falta prueba | El valor se envía en su forma más corta | Prueba de ejecución (6) ([ola 1][ola1]) | Sin escalado real en QA | Fase 1 |
+| H-43 | Corregido pero falta prueba | La pantalla avisa de las líneas en borrador | Contrato ([cierre de olas][olas]) | Causa leída y no reproducida | Fase 1 |
+| H-45 | Corregido y probado | Solo se guardan las políticas que cambian | QA ([ola 2][ola2]) | — | — |
+
+### 3.4 Datos locales y equipo compartido
+
+| Id | Estado | Corrección aplicada | Prueba que lo demuestra | Límite que queda | Siguiente paso |
+|---|---|---|---|---|---|
+| H-19 (P1) | Corregido y probado | `historialRespaldos` pasa a ser solo del dispositivo | Sesión real: ninguna petición al servidor ([cierre de olas][olas]) | Causa probable, no demostrada; los datos del «modo local» de la misma cuenta se siguen sincronizando | Decisión D-19 |
+| H-40 | Corregido y probado | Borrador y pendientes del TPV apartados por cuenta | Navegador con el código real y dos cuentas simuladas ([cierre de olas][olas]) | En `localhost`, no en la vista previa | — |
+| H-31 | Corregido y probado | El pendiente se compara con la lista completa del servidor | QA ([cierre de olas][olas]) | — | — |
+| H-46 | Corregido pero falta prueba | Reintento automático de la comprobación (4 intentos) | Solo contratos (41/41) ([cierre de olas][olas]) | Sin prueba en el navegador | Fase 1 |
+| H-32 | Corregido pero falta prueba | Mensaje comprensible sin red | Solo contrato; la prueba en QA no fue concluyente ([olas 3-5][qa345]) | **La espera de unos 15 s no se ha acortado** | Fase 1 (corte real) y Fase 3 (tiempo de espera) |
+
+### 3.5 Servidor, seguridad y entorno
+
+| Id | Estado | Corrección aplicada | Prueba que lo demuestra | Límite que queda | Siguiente paso |
+|---|---|---|---|---|---|
+| H-04 / H-18 | Corregido y probado | Encargos y pagos de encargos solo de lectura; sin TRUNCATE ni escritura en `stock_estado` | QA: `42501` en escritura directa ([ola 2][ola2]) | Producción sin comprobar | Fase 0 |
+| H-06 | Corregido y probado | 15 funciones de QA volcadas en `supabase/qa-only` (md5 igual a QA) | Contrato ([H-06][h06]) | `qa-card-worker` sin volcar; vale regalo, ticket por correo y tipo de negocio solo existen en QA | Decisión D-06 |
+| H-17 | Corregido y probado | Las empresas nuevas nacen con la política de Propietario | Transacción en QA ([ola 2][ola2]) | **Las empresas existentes de producción no se rellenan** (D3) | Fase 0 y D3 |
+| H-33 | Corregido pero falta prueba | Las 11 llamadas Edge leen el origen configurado | Una llamada en QA ([ola 2][ola2]) | En una vista previa, las otras 10 van ahora a las funciones de QA, sin probar | Fase 1 |
+| H-34 | Corregido pero falta prueba | «Anular venta» solo para Propietario y Encargado | Camino con permiso en QA ([olas 3-5][qa345]) | Sin Camarero/a ni Cajero/a reales | Fase 1 |
+| H-36 | Corregido pero falta prueba | Las cuentas nuevas quedan con la contraseña inicial pendiente | Alta real y «Elige tu contraseña» en QA ([ola 2][ola2]) | No se completó el cambio de contraseña; no marca cuentas existentes (D5) | Fase 1 y D5 |
+| H-14 | Descartado | — | Servidor de QA (hallazgos) | — | — |
+
+### 3.6 Modo caja e interfaz (referencia «doble banda»)
+
+| Id | Estado | Corrección aplicada | Prueba que lo demuestra | Límite que queda | Siguiente paso |
+|---|---|---|---|---|---|
+| H-01 / H-12 | Corregido y probado | Una sola acción naranja según el estado | QA: «Guardar pedido» naranja de 64 px ([olas 3-5][qa345]) | «Cobrar» naranja con una cuenta con saldo no consta en QA | Fase 2 (capturas) |
+| H-02 | Corregido y probado | El aviso de sincronización no se solapa | QA ([olas 3-5][qa345]) | — | — |
+| H-03 | Corregido pero falta prueba | Capas como diálogos; F2, F9 y el escáner se ignoran con una capa abierta | Foco y Escape en el navegador ([ola 3][ola3]) | **El escaneo con una capa abierta no fue concluyente** | Fase 1 |
+| H-08, H-09, H-10, H-11, H-13 | Corregido y probado | Contraste, paginación de categorías, «Salir» visible en móvil, tarjetas compactas, sin botón de tema | Navegador en `localhost` a los cuatro tamaños ([ola 3][ola3]) | No se vieron en la vista previa con sesión; sin comparación píxel a píxel con la [referencia][ref] | Fase 2 (capturas) |
+| H-16 | Corregido y probado | Columnas por el ancho real; nombre en dos líneas | QA a 1440 y 390 px ([olas 3-5][qa345]) | — | — |
+| H-15 | Corregido y probado | Avisos en la tarjeta y en el ticket; pendiente «Piso por reponer» | QA: cuadra con el libro de stock ([olas 3-5][qa345]) | El pendiente no se apaga al reponer; no se permite vender por encima del stock total | — |
+| H-07 | **Requiere corrección** | Referencia oficial «doble banda» decidida ([referencia][ref]) | — | La maqueta Órbita (`tpv-01`, fuera del repositorio) sigue sin actualizar | Fase 4: actualizar la maqueta o marcar `tpv-01` como TPV normal |
+
+## 4. Decisiones de producto pendientes
+
+| Id | Pregunta | Recomendación |
+|---|---|---|
+| D-47 | ¿Exigir `ABC_REPARTO_REVERTIR` también en el servidor? | Sí, si devolver un reparto debe ser más restringido que repartir. Requiere una función nueva y una migración (seguir el [criterio QA ↔ producción][p2sec]) |
+| D-05 | ¿Devolución parcial del anticipo? ¿Deben entrar las señales en efectivo en el arqueo? | Primero llevar al arqueo el cobro de la señal y su reverso; la devolución parcial, después |
+| D-06 | ¿Vale regalo, ticket por correo y tipo de negocio pasan a migraciones reales? | Solo si van a producción; hasta entonces, mantenerlos en `qa-only` |
+| D-19 | ¿Qué hacer con los datos del «modo local» al entrar con sesión? | Pedir confirmación antes de subirlos |
+| D-28 | ¿Pantalla para resolver una a una las cuentas con un pedido sin cobrar? | Sí: cobrar o anular desde una lista; sin cierre automático |
+| D3, D5, D6 | Segundo factor de las empresas existentes, contraseña inicial y QR fiscal en producción | Adoptadas el 28/11; falta ejecutarlas o confirmarlas ([plan][plan]) |
+| Limpieza de QA | Cuentas de prueba, cuentas abiertas, ventas sin documento, stock del agua y notebooks | Decidir qué se limpia, sin tocar QA-A1 hasta que lo autorices |
+
+## 5. Fases
+
+Cada fase termina con un documento `CIERRE_FASE_N_TPV_<fecha>.md` en esta carpeta, con lo hecho, la evidencia, lo que no se pudo hacer y el estado de QA al terminar. **Ninguna fase fusiona un PR ni publica en producción sin tu autorización específica.**
+
+| Fase | Contenido | Necesita de ti | Salida |
+|---|---|---|---|
+| **0 · Estado real** (solo lectura) | Informes 01 y 04 de [`lanzamiento-produccion/`][lanz] en producción: migraciones de las correcciones, política de segundo factor, permisos de encargos. Recuento actual de cuentas abiertas en QA-A2 | Autorización para leer producción | Tabla de lo que está aplicado en cada entorno, clasificado según el [criterio P2-SEC][p2sec] |
+| **1 · Pruebas reales en QA-A2** | H-37 con Cajero/a; H-34 y H-41 con Camarero/a y Cajero/a; H-36 con el cambio de contraseña; H-46; H-43; H-32 con un corte real; dos terminales; H-49 desde la pantalla; H-03 con escaneo; H-39 y H-44; las otras llamadas Edge de H-33 | Cuentas de prueba en QA-A2, tus inicios de sesión y una sesión de caja de QA-A2 | Cada fila pasa a «corregido y probado» o a «requiere corrección» |
+| **2 · Capturas del selector y del modo caja** | Varias cajas elegibles en QA-A2; capturas a 1440 × 900, 1024 × 768 y 390 × 844 comparadas con la [referencia «doble banda»][ref] | Autorización para crear y desactivar cajas temporales en QA-A2 | Capturas fiables y comparación |
+| **3 · Correcciones** | Causa de H-29; límites de H-35; resolvedor del reembolso con tarjeta (H-27b, solo QA-A2); tiempo de espera de H-32 | Revisión de cada propuesta antes de escribir migraciones | Cambios con contrato que falle con el código anterior |
+| **4 · Decisiones** | D-47, D-05, D-06, D-19, D-28, D3, D5, D6, limpieza de QA y maqueta (H-07) | Tus decisiones | Decisiones escritas y, si procede, más trabajo para la Fase 3 |
+| **5 · Publicación** | Fusionar #244 y #245, y aplicar en producción lo que corresponda | **Autorización específica en cada paso** | Acta de lanzamiento |
+
+**Reglas para las migraciones.** Nada de `db push`, `migration repair` ni reaplicaciones automáticas para igualar historiales. Se compara la definición viva (md5 de `pg_get_functiondef` y permisos), no el nombre de la migración. Las diferencias más restrictivas de producción se conservan. No se crean en producción objetos que solo tienen sentido en QA ([criterio P2-SEC][p2sec]). El simulador de QA-A2 no va a `supabase/migrations`.
+
+[olas]: https://github.com/Plopezm1990/Almacen/blob/0b840af9886e8ddde662bee566c85cc6d763fffd/docs/rediseno/auditoria-tpv/CIERRE_OLAS_0_1_2_2026-11-27.md
+[nav]: https://github.com/Plopezm1990/Almacen/blob/0b840af9886e8ddde662bee566c85cc6d763fffd/docs/rediseno/auditoria-tpv/VERIFICACION_NAVEGADOR_OLA1_Y_H-48_2026-11-27.md
+[qa345]: https://github.com/Plopezm1990/Almacen/blob/0b840af9886e8ddde662bee566c85cc6d763fffd/docs/rediseno/auditoria-tpv/VERIFICACION_QA_OLAS_3_4_5_2026-11-27.md
+[h38]: https://github.com/Plopezm1990/Almacen/blob/0b840af9886e8ddde662bee566c85cc6d763fffd/docs/rediseno/auditoria-tpv/CORRECCION_H-38_EMISION_DEL_COBRO_2026-11-26.md
+[h27]: https://github.com/Plopezm1990/Almacen/blob/0b840af9886e8ddde662bee566c85cc6d763fffd/docs/rediseno/auditoria-tpv/CORRECCION_H-27_H-23_TARJETA_SIMULADA_Y_DOCUMENTO_2026-11-27.md
+[h22]: https://github.com/Plopezm1990/Almacen/blob/0b840af9886e8ddde662bee566c85cc6d763fffd/docs/rediseno/auditoria-tpv/CORRECCION_H-22_ENVIAR_PEDIDO_Y_COBRO_2026-11-27.md
+[ola1]: https://github.com/Plopezm1990/Almacen/blob/0b840af9886e8ddde662bee566c85cc6d763fffd/docs/rediseno/auditoria-tpv/CORRECCION_OLA1_COBRO_Y_VENTA_2026-11-27.md
+[ola2]: https://github.com/Plopezm1990/Almacen/blob/0b840af9886e8ddde662bee566c85cc6d763fffd/docs/rediseno/auditoria-tpv/CORRECCION_OLA2_SEGURIDAD_2026-11-27.md
+[ola3]: https://github.com/Plopezm1990/Almacen/blob/0b840af9886e8ddde662bee566c85cc6d763fffd/docs/rediseno/auditoria-tpv/CORRECCION_OLA3_MODO_CAJA_2026-11-27.md
+[ola4]: https://github.com/Plopezm1990/Almacen/blob/0b840af9886e8ddde662bee566c85cc6d763fffd/docs/rediseno/auditoria-tpv/CORRECCION_OLA4_DECISIONES_2026-11-27.md
+[ola5]: https://github.com/Plopezm1990/Almacen/blob/0b840af9886e8ddde662bee566c85cc6d763fffd/docs/rediseno/auditoria-tpv/CORRECCION_OLA5_RESTO_2026-11-27.md
+[h06]: https://github.com/Plopezm1990/Almacen/blob/0b840af9886e8ddde662bee566c85cc6d763fffd/docs/rediseno/auditoria-tpv/CORRECCION_H-06_FUNCIONES_QA_VERSIONADAS_2026-11-27.md
+[h28]: https://github.com/Plopezm1990/Almacen/blob/0b840af9886e8ddde662bee566c85cc6d763fffd/docs/rediseno/auditoria-tpv/CORRECCION_H-28_H-29_CUENTAS_SIN_ACTIVIDAD_2026-11-27.md
+[h35]: https://github.com/Plopezm1990/Almacen/blob/0b840af9886e8ddde662bee566c85cc6d763fffd/docs/rediseno/auditoria-tpv/CORRECCION_H-35_HISTORIAL_REEMBOLSOS_2026-11-27.md
+[h47]: https://github.com/Plopezm1990/Almacen/blob/0b840af9886e8ddde662bee566c85cc6d763fffd/docs/rediseno/auditoria-tpv/CORRECCION_H-47_DESHACER_REPARTO_2026-11-27.md
+[h50]: https://github.com/Plopezm1990/Almacen/blob/0b840af9886e8ddde662bee566c85cc6d763fffd/docs/rediseno/auditoria-tpv/CORRECCION_H-50_REPARTOS_DE_LINEAS_CANCELADAS_2026-11-27.md
+[sel]: https://github.com/Plopezm1990/Almacen/blob/0b840af9886e8ddde662bee566c85cc6d763fffd/docs/rediseno/auditoria-tpv/SELECTOR_CAJA_QA_2026-12-10.md
+[a2]: https://github.com/Plopezm1990/Almacen/blob/0b840af9886e8ddde662bee566c85cc6d763fffd/docs/rediseno/auditoria-tpv/TARJETA_QA_A2_2026-12-11.md
+[a2readme]: https://github.com/Plopezm1990/Almacen/blob/0b840af9886e8ddde662bee566c85cc6d763fffd/supabase/qa-only/qa-a2-card/README.md
+[ref]: https://github.com/Plopezm1990/Almacen/blob/0b840af9886e8ddde662bee566c85cc6d763fffd/docs/rediseno/REFERENCIA_MODO_CAJA_DOBLE_BANDA_2026-11-26.md
+[p2sec]: https://github.com/Plopezm1990/Almacen/blob/0b840af9886e8ddde662bee566c85cc6d763fffd/docs/plan-maestro/P2_EDGE_SECURITY_CANDIDATE.md
+[plan]: https://github.com/Plopezm1990/Almacen/blob/fe58d221575d09d123f832e29d018702ff50dfd7/docs/rediseno/PLAN_CIERRE_PR225_PR226_2026-11-28.md
+[registro]: https://github.com/Plopezm1990/Almacen/blob/fe58d221575d09d123f832e29d018702ff50dfd7/docs/rediseno/REGISTRO_AVANCE_CIERRE_PR225_PR226.md
+[promo]: https://github.com/Plopezm1990/Almacen/blob/fe58d221575d09d123f832e29d018702ff50dfd7/docs/plan-abc/F5_PROMOCION_RELEASE_2026-12-01.md
+[lanz]: https://github.com/Plopezm1990/Almacen/tree/fe58d221575d09d123f832e29d018702ff50dfd7/docs/rediseno/lanzamiento-produccion
