@@ -71,3 +71,13 @@
   - Cajero/a: rechazada ✅
 - Comprobado después: 0 restos, stock 44/110 como antes, membresías como estaban.
 - **Pendiente:** aplicar B8 en producción, con autorización. Mientras tanto esta función es la única diferencia nueva entre QA y producción.
+
+## B8 aplicado en producción (2026-12-12, autorizado por el dueño)
+
+- Mismo método que en QA:
+  - antes de aplicar se comprobó que la función era la esperada (md5 `26917f9a…`);
+  - el cambio se habría deshecho solo si el resultado no coincidía con el ensayado.
+- Resultado: md5 `c14425e73599ee422a73b96f1ec8a4a7`, igual que QA. Los permisos no cambian (`authenticated` puede ejecutarla).
+- Solo se cambió esta función. No se tocaron datos.
+- No se ha hecho ninguna prueba con usuarios reales de producción. La primera recepción de mercancía real confirmará el arreglo, igual que ya se comprobó en QA.
+- Nota: la migración del repositorio `20261028170000_pm10_recepcion_stock_atomica.sql` sigue con el fallo. Una base de datos nueva montada desde cero con las migraciones lo volvería a tener. No se ha añadido una migración nueva sin autorización.
