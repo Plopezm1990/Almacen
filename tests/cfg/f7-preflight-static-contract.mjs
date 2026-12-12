@@ -276,6 +276,10 @@ const EXCLUIDAS = new Set([
   // abc_completar_venta_rapida sobre la definición viva; lo prueba:
   //   tests/rediseno/f1-06-venta-rapida-sin-cocina-pglite-contract.mjs
   '20261212120000_f1_06_venta_rapida_sin_cocina.sql',
+  // B8 (12/12): la recepción de stock de producción fallaba («elem» ambiguo). Quita cinco declaraciones sin uso
+  // de registrar_entrada_stock; ya aplicada a mano en QA y producción. Lo prueba:
+  //   tests/rediseno/b8-entrada-stock-pglite-contract.mjs
+  '20261212130000_b8_arreglo_registrar_entrada_stock.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -419,6 +423,9 @@ const JUSTIFICACION = {
   ],
   '20261212120000_f1_06_venta_rapida_sin_cocina.sql': [
     'tests/rediseno/f1-06-venta-rapida-sin-cocina-pglite-contract.mjs',
+  ],
+  '20261212130000_b8_arreglo_registrar_entrada_stock.sql': [
+    'tests/rediseno/b8-entrada-stock-pglite-contract.mjs',
   ],
 };
 
