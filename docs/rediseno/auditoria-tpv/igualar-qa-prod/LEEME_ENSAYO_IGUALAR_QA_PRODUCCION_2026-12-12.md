@@ -1,7 +1,7 @@
 # Ensayo para igualar QA y producción · 2026-12-12
 
-> **Estado: preparado y ensayado sólo en copias locales.** No se ha cambiado nada en QA ni en producción.
-> Para aplicar cualquier bloque hace falta autorización expresa del propietario, bloque a bloque.
+> **Estado (2026-12-12):** **B3 y B4 aplicados en QA** con autorización del propietario. El resto (B1, B2, B5, B6, B7) sigue solo ensayado.
+> Producción no se ha tocado. Para cada bloque pendiente hace falta autorización expresa.
 
 ## Cómo se ha hecho
 
@@ -73,3 +73,22 @@ En **QA**, todas a 0, así que B3 no chocaría:
 - `herramientas/`: los scripts usados para extraer, reconstruir, comparar, generar y ensayar. Usan rutas de trabajo temporales y se dejan como referencia.
 
 No se usan `db push`, `migration repair` ni reaplicaciones automáticas. Estos bloques no son migraciones del repo: si se autorizan, se aplicarán uno a uno y se volverá a comparar en vivo al terminar cada uno.
+
+## Registro de aplicación en QA (2026-12-12)
+
+Antes de empezar se comprobó que las 28 funciones que toca B3 seguían en QA igual que en la copia del ensayo.
+
+**Cómo se aplicó**, cada parte en una transacción propia:
+1. B3, parte de estructura: identidad de `movimientos_stock`, claves a `auth.users`, comprobaciones de membresías y 6 índices.
+2. B4: cambios de nombre.
+3. B3, funciones: en 4 grupos.
+
+Dos intentos se cancelaron sin aplicar nada, porque Supabase pidió confirmación (el bloque contenía `drop` o `delete`) y nadie respondió a tiempo. Se repitieron con la confirmación del propietario.
+
+**Comprobación final:** las 28 funciones tienen en QA exactamente el mismo texto que en producción. Las 2 fusiones tienen el texto previsto: comparación por md5, 28 de 28. Tres funciones de producción usan saltos de línea de Windows, y se aplicaron conservándolos para que el texto coincida.
+
+No se han tocado datos; QA-A1 sigue intacta.
+
+**Para deshacer:** `DESHACER_B3_B4_qa.sql`, probado en la copia local. Devuelve las funciones y los nombres anteriores de QA. La identidad de `movimientos_stock` se deja como está, porque funciona igual que la secuencia anterior.
+
+**Siguiente paso recomendado:** repetir las pruebas de QA-A2 y, después, B5 en QA.
