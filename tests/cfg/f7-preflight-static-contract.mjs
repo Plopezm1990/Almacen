@@ -272,6 +272,10 @@ const EXCLUIDAS = new Set([
   // Parchea abc_cerrar_cuenta_pagada; lo prueba:
   //   tests/rediseno/e2-a02-sellado-sobre-h48-pglite-contract.mjs
   '20261212110000_a02_sellar_venta_fiscal_sobre_h48.sql',
+  // F1-06 (Fase 1, 12/12): la venta rápida no manda a cocina. Parchea el disparador de comandas y
+  // abc_completar_venta_rapida sobre la definición viva; lo prueba:
+  //   tests/rediseno/f1-06-venta-rapida-sin-cocina-pglite-contract.mjs
+  '20261212120000_f1_06_venta_rapida_sin_cocina.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -412,6 +416,9 @@ const JUSTIFICACION = {
   '20261212110000_a02_sellar_venta_fiscal_sobre_h48.sql': [
     'tests/rediseno/e2-a02-sellado-sobre-h48-pglite-contract.mjs',
     'tests/rediseno/ensayo-f5-migraciones-pglite.mjs',
+  ],
+  '20261212120000_f1_06_venta_rapida_sin_cocina.sql': [
+    'tests/rediseno/f1-06-venta-rapida-sin-cocina-pglite-contract.mjs',
   ],
 };
 
