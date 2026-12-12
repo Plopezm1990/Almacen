@@ -1,6 +1,6 @@
 # Ensayo para igualar QA y producción · 2026-12-12
 
-> **Estado (2026-12-12):** **B3 y B4 aplicados en QA** con autorización del propietario. El resto (B1, B2, B5, B6, B7) sigue solo ensayado.
+> **Estado (2026-12-12):** **B3, B4 y B5 aplicados en QA** y **B8 en QA y producción**, todo con autorización del propietario. El resto (B1, B2, B5 en producción, B6, B7) sigue solo ensayado.
 > Producción no se ha tocado. Para cada bloque pendiente hace falta autorización expresa.
 
 ## Cómo se ha hecho

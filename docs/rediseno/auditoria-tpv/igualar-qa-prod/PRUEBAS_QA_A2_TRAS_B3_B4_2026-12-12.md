@@ -81,3 +81,24 @@
 - Solo se cambió esta función. No se tocaron datos.
 - No se ha hecho ninguna prueba con usuarios reales de producción. La primera recepción de mercancía real confirmará el arreglo, igual que ya se comprobó en QA.
 - La migración `supabase/migrations/20261212130000_b8_arreglo_registrar_entrada_stock.sql` deja este arreglo en el repositorio (autorizado por el dueño). Probada en una copia de producción: aplicada dos veces, queda con el mismo md5 y los mismos permisos.
+
+## B5 aplicado en QA (2026-12-12, autorizado por el dueño)
+
+B5 iguala los permisos de 29 tablas y 37 funciones: cada rol se queda solo con lo que tiene en los dos entornos.
+
+- **Antes de aplicar:** los permisos de QA, objeto por objeto (66), eran exactamente los de la copia ensayada (QA + B3 + B4 + B8). Huella: `herramientas/huella_permisos_b5.sql`.
+- **Aplicación:** en una sola transacción, con una comprobación al final. Si algún objeto no quedaba como en el ensayo, todo se deshacía. El resultado coincidió en los 66 objetos.
+- **Ensayo previo:** después de B5, la copia de QA y la copia de producción con B5 tienen la misma huella de permisos. Aplicarlo dos veces no da problemas.
+- **Prueba posterior en QA-A2** (se deshizo sola y no dejó rastro):
+  - Encargado/a: entrada de mercancía ✅, traslado ✅, auditoría ✅.
+  - Encargado/a ve el stock de QA-A2 (16 productos) y **no** el de QA-A1 (0).
+  - Cajero/a: venta ✅, devolución con reembolso ✅, encargo ✅ y señal ✅. Ve sus movimientos.
+  - Cajero/a: escribir en el stock directamente, sin pasar por la app → **rechazado** («permission denied»). Es lo correcto: todo pasa por las funciones del servidor.
+  - Encargado/a anula la señal ✅.
+- Comprobado después: 0 restos, stock 44/110, membresías como estaban.
+
+### Observación (no la causa B5)
+
+- La app escribe directamente en `prefiltros_candidatos` (alta y baja).
+- En QA, `authenticated` ya solo podía leer esa tabla **antes** de B5, y B5 no lo ha cambiado.
+- Si esa pantalla se usa en QA, la escritura fallará. Queda anotado para revisarlo aparte.
