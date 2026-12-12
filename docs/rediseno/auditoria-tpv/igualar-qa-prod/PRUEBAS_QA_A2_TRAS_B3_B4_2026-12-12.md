@@ -59,3 +59,15 @@
 
 - Las pruebas de pantalla (navegador) de la Fase 1 no se han repetido. Para hacerlas habría que activar otra vez las cuentas de prueba y ponerles contraseñas temporales.
 - `abc_catalogo_guardar_productos` (guardar catálogo) no se ha probado en esta batería.
+
+## B8 aplicado en QA (2026-12-12, autorizado por el dueño)
+
+- Antes de aplicar se comprobó que la función de QA era exactamente la esperada. El cambio se aplicó dentro de un bloque que se habría deshecho solo si el resultado no coincidía con el ensayado.
+- Resultado: la función coincide con el ensayo (md5 `c14425e73599ee422a73b96f1ec8a4a7`) y los permisos siguen iguales.
+- Prueba posterior en QA-A2 (se deshizo sola y no dejó rastro):
+  - Encargado/a mete 3 unidades: ✅ (almacén de 110 a 113 dentro de la prueba).
+  - Repetir la misma entrada no la duplica: ✅
+  - Entrada en QA-A1: rechazada ✅
+  - Cajero/a: rechazada ✅
+- Comprobado después: 0 restos, stock 44/110 como antes, membresías como estaban.
+- **Pendiente:** aplicar B8 en producción, con autorización. Mientras tanto esta función es la única diferencia nueva entre QA y producción.
