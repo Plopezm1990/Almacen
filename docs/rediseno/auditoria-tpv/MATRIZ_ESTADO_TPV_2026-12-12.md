@@ -40,7 +40,7 @@ Los recuentos de cuentas de noviembre (85, 89, 90, 83, 82…) son históricos: *
 
 ## 3. Matriz
 
-### 3.0 Producción (añadido tras la Fase 0)
+### 3.0 Producción y hallazgos nuevos (añadido tras las Fases 0 y 1)
 
 | Id | Estado | Situación | Prueba que lo demuestra | Límite que queda | Siguiente paso |
 |---|---|---|---|---|---|
@@ -49,6 +49,10 @@ Los recuentos de cuentas de noviembre (85, 89, 90, 83, 82…) son históricos: *
 | E-1 | **Requiere corrección** | `20261130180000` cambia la capacidad que exige `abc_reabrir_cierre_provisional`: de `ABC_CIERRE_REABRIR` (pieza 5, por defecto solo Propietario) a `ABC_CAJA_OPERAR` (también Cajero/a). **QA ya está así** | Ensayo local, pasos 0, 2 y 3 ([ensayo][ensayo-f5], §4) | En producción todavía no (180000 no está aplicada) | `20261212100000` (P2, contrato `e1-reabrir-cierre-exige-permiso`) detrás de 180000; aplicarla también en QA, con autorización |
 | P-03 | **Decisión de producto pendiente** (D3) | Producción no tiene ninguna política de segundo factor; el único Propietario no tiene factor inscrito | Informe 02 ([Fase 0][fase0], §5) | Dar de alta la política antes de inscribir el factor dejaría fuera al Propietario | Inscribir primero el factor y después ejecutar el 02b, con autorización |
 | P-04 | **Decisión de producto pendiente** (D6) | No hay emisión fiscal configurada en producción | Informe 03 ([Fase 0][fase0], §6) | H-38/H-38b no actúan en producción hasta que se configure | Decidir la configuración de emisión y el QR fiscal |
+| F1-06 | **Requiere corrección** (P1) | Cada pedido enviado (también la venta rápida) deja un efecto `KITCHEN_COMANDA` PENDIENTE que nadie procesa; el cierre cuenta los efectos de todo el local; **la sesión no se puede cerrar del todo** y el mensaje habla de «un reembolso de tarjeta» | QA-A2: 5 efectos de esta fase y ensayo C12 `BLOQUEADO` con el efectivo cuadrado ([Fase 1][fase1], §4) | Producción no tiene efectos ni sesiones abiertas: fallará con el primer pedido | **Decidir** entre no generar comanda en la venta rápida y filtrar el cierre por sesión, o poner en marcha el trabajador de cocina; después, migración con contrato |
+| F1-01 | **Requiere corrección** (P2) | Con un usuario limitado a un local, el navegador intenta guardar el catálogo filtrado como si fuera el de la empresa; el servidor lo rechaza (no se pierde nada), pero queda un aviso rojo fijo que **tapa la barra del modo caja y el menú de perfil** | Cuerpo de `abc_productos_guardar_lista` capturado: base 40, nuevo 15 ([Fase 1][fase1], §4) | No se ve en producción mientras haya un solo local | Fase 3: guardar el catálogo completo o no guardarlo por cambios de stock; el aviso no debe tapar controles |
+| F1-02 | Datos de QA (P3) | El terminal sembrado «QA terminal A2» no tiene un UUID estándar y el navegador bloquea las cuentas abiertas con él | Primer intento de H-37 ([Fase 1][fase1], §4) | Producción: UUID estándar | Incluir en la limpieza de QA (cambiar de terminal o desactivarlo) |
+| F1-04 / F1-05 | **Requiere corrección** (P3) | Textos internos («A02/A04…», «B05…», «A09») e identificador en vez de nombre a la vista del Cajero/a; «Cancelar pedido» visible para quien no puede usarlo | Pantalla de Sala con el Cajero/a ([Fase 1][fase1], §4) | Mismo código en producción | Fase 3 |
 
 ### 3.1 Cobro, documento fiscal y caja
 
@@ -61,7 +65,7 @@ Los recuentos de cuentas de noviembre (85, 89, 90, 83, 82…) son históricos: *
 | H-27 cobro | Corregido y probado | Aprobar y rechazar la tarjeta simulada desde la pantalla (A1); simulador aislado para QA-A2 en #245 | QA-A1 ([navegador][nav]); QA-A2: aprobación, rechazo y reintento ([tarjeta A2][a2]) | Simulador A2 sin migración, solo QA; la convivencia con trabajadores de pago activos **no está demostrada** ([README del simulador][a2readme]) | No usar el simulador con trabajadores activos |
 | H-27b reembolso con tarjeta | **Requiere corrección** | Ninguna: no hay función que resuelva `PROVIDER_REEMBOLSO` | — ([H-27/H-23][h27]) | Un reembolso con tarjeta simulado bloquea el cierre definitivo | Fase 3: diseñar el resolvedor del reembolso (solo QA-A2) |
 | H-48 | Corregido y probado | Los pagos RECHAZADO y CANCELADO dejan de impedir el cierre de la cuenta | QA-A1 ([navegador][nav]); reintento tras rechazo en QA-A2 ([tarjeta A2][a2]) | — | — |
-| H-49 | Corregido pero falta prueba | Cancelar el último pedido cancela un cobro sin dinero y cierra la cuenta | PGlite (32) y transacción deshecha en QA ([cierre de olas][olas]) | **No se probó desde la pantalla** | Fase 1: probarlo desde la pantalla en QA-A2 |
+| H-49 | Corregido y probado | Cancelar el último pedido cancela un cobro sin dinero y cierra la cuenta | PGlite (32); **desde la pantalla en QA-A2**: cobro preparado sin pagos (corte de red en `abc_iniciar_cobro`), el Encargado/a cancela y la cuenta queda CERRADA, el checkout CANCELADO y la venta provisional CANCELADA ([Fase 1][fase1]) | El Cajero/a ve «Cancelar pedido» sin poder usarlo (F1-05) | — |
 | H-26 | Corregido y probado | Cada bloqueo del cierre se explica con una frase | La pantalla explicó «venta cobrada sin documento» y los efectos pendientes en QA-A2 ([selector][sel]) | — | — |
 | H-25 | Corregido y probado | Acceso «Cerrar caja» desde el arqueo | QA-A1 ([olas 3-5][qa345]) | Es un acceso directo: el cierre sigue en Cocina y comandas | — |
 | H-35 | **Requiere corrección** | Función `abc_reembolsos_por_venta` y marcas «Reembolsada / Reembolso parcial» | QA-A1: la venta del hallazgo con neto 0,00 € ([H-35][h35]) | Venta `B8428C` invisible (sin movimientos de stock); consulta sin paginar (límite de 1000 filas); `max(devolución, reembolso)` deja el neto alto si son independientes; una venta reembolsada del todo conserva «Anular venta» ([plan, revisión 7][plan]) | Fase 3: resolver los cuatro límites con contrato |
@@ -73,7 +77,7 @@ Los recuentos de cuentas de noviembre (85, 89, 90, 83, 82…) son históricos: *
 
 | Id | Estado | Corrección aplicada | Prueba que lo demuestra | Límite que queda | Siguiente paso |
 |---|---|---|---|---|---|
-| H-37 | Corregido pero falta prueba | `abc_completar_venta_rapida` con el permiso de cobro | Propietario en QA-A1: FACTURA n.º 51 y n.º 54 ([navegador][nav]) | **No se probó con la cuenta de Cajero/a**, que es el caso del hallazgo | Fase 1 |
+| H-37 | Corregido y probado | `abc_completar_venta_rapida` con el permiso de cobro | **Cajero/a real en QA-A2**: «Venta rápida completada · PAGADA»; venta fiscal CERRADA y sellada; entrada de caja en la sesión ([Fase 1][fase1]) | Cada venta rápida deja un efecto de cocina que bloquea el cierre (F1-06) | Ver F1-06 |
 | H-20 | Corregido y probado | Si el envío falla, se cancela el pedido y se conserva el carrito | En QA-A2, un pedido sin ruta se canceló antes del cobro ([selector][sel]) | No consta que se comprobara el carrito conservado | — |
 | H-21 / H-42 | Corregido y probado | Cancelar el último pedido cierra la cuenta | QA-A1 ([navegador][nav], [H-22][h22]) | — | — |
 | H-22 | Corregido y probado | `enviarPedidoA05` devuelve la cuenta; la venta rápida pasa a Sala | QA-A1 ([H-22][h22]) | Ir a Sala es una decisión de diseño | — |
@@ -82,7 +86,7 @@ Los recuentos de cuentas de noviembre (85, 89, 90, 83, 82…) son históricos: *
 | H-30 | Corregido y probado | «Mostrar operaciones de cuenta» se recuerda | Con recarga completa en QA ([olas 3-5][qa345]) | — | — |
 | H-47 | **Decisión de producto pendiente** | Botón «Deshacer reparto», solo Propietario y Encargado en la pantalla | QA-A1 ([H-47][h47]) | El servidor no exige `ABC_REPARTO_REVERTIR`: quien puede repartir puede devolver con «Mover producto» | Decisión D-47 |
 | H-50 | Corregido y probado | Un reparto sobre una línea cancelada deja de retener la cuenta | Transacción en QA ([H-50][h50]); desde la pantalla cerró la cuenta de prueba ([registro][registro]) | Las filas `ACTIVO` sobre líneas canceladas siguen existiendo | — |
-| H-41 | Corregido pero falta prueba | Mensaje según el cargo | Solo contrato ([ola 5][ola5]) | Sin Camarero/a real | Fase 1 |
+| H-41 | Corregido y probado | Mensaje según el cargo | **Camarero/a real**: «Tu cargo no puede ver la lista de cuentas abiertas de este local. Las mesas con cuenta se abren desde «Sala y mesas»» ([Fase 1][fase1]) | — | — |
 | H-51 | Corregido y probado | Mensaje según el estado real del pago | QA ([registro][registro]) | — | — |
 | H-52 | Corregido y probado | El historial se refresca tras cobrar | QA ([registro][registro]) | — | — |
 | Dos terminales (C-04) | Corregido pero falta prueba | Sin cambio (las versiones esperadas ya existían) | Solo la declaración del usuario (acta, §8) | Sin registro propio | Fase 1 |
@@ -91,9 +95,9 @@ Los recuentos de cuentas de noviembre (85, 89, 90, 83, 82…) son históricos: *
 
 | Id | Estado | Corrección aplicada | Prueba que lo demuestra | Límite que queda | Siguiente paso |
 |---|---|---|---|---|---|
-| H-39 | Corregido pero falta prueba | «Máximo 0 %» significa «sin descuentos»; la pantalla avisa de las combinaciones que no funcionan | Prueba de ejecución (5) ([ola 1][ola1]) | Avisos no vistos en QA | Fase 1 |
-| H-44 | Corregido pero falta prueba | El valor se envía en su forma más corta | Prueba de ejecución (6) ([ola 1][ola1]) | Sin escalado real en QA | Fase 1 |
-| H-43 | Corregido pero falta prueba | La pantalla avisa de las líneas en borrador | Contrato ([cierre de olas][olas]) | Causa leída y no reproducida | Fase 1 |
+| H-39 | Corregido pero falta prueba | «Máximo 0 %» significa «sin descuentos»; la pantalla avisa de las combinaciones que no funcionan | Prueba de ejecución (5) ([ola 1][ola1]) | Avisos no vistos en QA: la pantalla de políticas es solo del Propietario/a; la Fase 1 no usó ninguna cuenta Propietario ([Fase 1][fase1], §5) | Probar con un Propietario/a cuando lo decidas |
+| H-44 | Corregido pero falta prueba | El valor se envía en su forma más corta | Prueba de ejecución (6) ([ola 1][ola1]) | Sin escalado real en QA: necesita que un Propietario/a apruebe ([Fase 1][fase1], §5) | Probar con un Propietario/a cuando lo decidas |
+| H-43 | Corregido y probado | La pantalla avisa de las líneas en borrador | **QA-A2**: «Esta cuenta tiene 1 producto en borrador (sin enviar)…» en el panel de descuento ([Fase 1][fase1]) | El caso de la línea recibida por reparto no se repitió | — |
 | H-45 | Corregido y probado | Solo se guardan las políticas que cambian | QA ([ola 2][ola2]) | — | — |
 
 ### 3.4 Datos locales y equipo compartido
@@ -103,8 +107,8 @@ Los recuentos de cuentas de noviembre (85, 89, 90, 83, 82…) son históricos: *
 | H-19 (P1) | Corregido y probado | `historialRespaldos` pasa a ser solo del dispositivo | Sesión real: ninguna petición al servidor ([cierre de olas][olas]) | Causa probable, no demostrada; los datos del «modo local» de la misma cuenta se siguen sincronizando | Decisión D-19 |
 | H-40 | Corregido y probado | Borrador y pendientes del TPV apartados por cuenta | Navegador con el código real y dos cuentas simuladas ([cierre de olas][olas]) | En `localhost`, no en la vista previa | — |
 | H-31 | Corregido y probado | El pendiente se compara con la lista completa del servidor | QA ([cierre de olas][olas]) | — | — |
-| H-46 | Corregido pero falta prueba | Reintento automático de la comprobación (4 intentos) | Solo contratos (41/41) ([cierre de olas][olas]) | Sin prueba en el navegador | Fase 1 |
-| H-32 | Corregido pero falta prueba | Mensaje comprensible sin red | Solo contrato; la prueba en QA no fue concluyente ([olas 3-5][qa345]) | **La espera de unos 15 s no se ha acortado** | Fase 1 (corte real) y Fase 3 (tiempo de espera) |
+| H-46 | Corregido y probado | Reintento automático de la comprobación (4 intentos) | Contratos (41/41) y **navegador**: Cajero/a con pendiente local → cerrar sesión → Encargado/a, sin «Instalación bloqueada» ([Fase 1][fase1]) | El pendiente del usuario anterior sobrevive al cierre de sesión y se resuelve con el siguiente (raíz de H-19) | D-19 |
+| H-32 | Corregido y probado (mensaje) | Mensaje comprensible sin red | **Corte real** (navegador sin conexión): mensaje claro a los 7,2 s; al volver la red el reintento cobra una sola vez ([Fase 1][fase1]) | La espera se puede acortar más | Fase 3 (tiempo de espera) |
 
 ### 3.5 Servidor, seguridad y entorno
 
@@ -113,9 +117,9 @@ Los recuentos de cuentas de noviembre (85, 89, 90, 83, 82…) son históricos: *
 | H-04 / H-18 | Corregido y probado | Encargos y pagos de encargos solo de lectura; sin TRUNCATE ni escritura en `stock_estado` | QA: `42501` en escritura directa ([ola 2][ola2]); producción: 0 privilegios sobrantes ([Fase 0][fase0]) | — | — |
 | H-06 | Corregido y probado | 15 funciones de QA volcadas en `supabase/qa-only` (md5 igual a QA) | Contrato ([H-06][h06]) | `qa-card-worker` sin volcar; vale regalo, ticket por correo y tipo de negocio solo existen en QA | Decisión D-06 |
 | H-17 | Corregido y probado | Las empresas nuevas nacen con la política de Propietario | Transacción en QA ([ola 2][ola2]) | Producción sin ninguna política de segundo factor (fila P-03) | D3 |
-| H-33 | Corregido pero falta prueba | Las 11 llamadas Edge leen el origen configurado | Una llamada en QA ([ola 2][ola2]) | En una vista previa, las otras 10 van ahora a las funciones de QA, sin probar | Fase 1 |
-| H-34 | Corregido pero falta prueba | «Anular venta» solo para Propietario y Encargado | Camino con permiso en QA ([olas 3-5][qa345]) | Sin Camarero/a ni Cajero/a reales | Fase 1 |
-| H-36 | Corregido pero falta prueba | Las cuentas nuevas quedan con la contraseña inicial pendiente | Alta real y «Elige tu contraseña» en QA ([ola 2][ola2]) | No se completó el cambio de contraseña; no marca cuentas existentes (D5) | Fase 1 y D5 |
+| H-33 | Corregido y probado (configuración) | Las 11 llamadas Edge leen el origen configurado | Una llamada en QA ([ola 2][ola2]); **vista previa**: `NUBE_URL` es QA, una llamada a producción queda bloqueada (`QA_BLOCKED_PRODUCTION_SUPABASE`) y las cinco funciones existen en QA ([Fase 1][fase1]) | Las funciones no se ejecutaron una a una (envían notificaciones o analizan documentos) | Opcional: prueba con datos preparados |
+| H-34 | Corregido y probado | «Anular venta» solo para Propietario y Encargado | **Cajero/a y Camarero/a reales**: sin botón y con el aviso; el Encargado/a sí lo ve ([Fase 1][fase1]) | Mismo patrón pendiente en «Cancelar pedido» (F1-05) | — |
+| H-36 | Corregido y probado | Las cuentas nuevas quedan con la contraseña inicial pendiente | Alta real ([ola 2][ola2]) y **cambio completo en QA-A2**: «Elige tu contraseña», la marca desaparece y se entra con la nueva ([Fase 1][fase1]) | No marca cuentas existentes (D5) | D5 |
 | H-14 | Descartado | — | Servidor de QA (hallazgos) | — | — |
 
 ### 3.6 Modo caja e interfaz (referencia «doble banda»)
@@ -124,7 +128,7 @@ Los recuentos de cuentas de noviembre (85, 89, 90, 83, 82…) son históricos: *
 |---|---|---|---|---|---|
 | H-01 / H-12 | Corregido y probado | Una sola acción naranja según el estado | QA: «Guardar pedido» naranja de 64 px ([olas 3-5][qa345]) | «Cobrar» naranja con una cuenta con saldo no consta en QA | Fase 2 (capturas) |
 | H-02 | Corregido y probado | El aviso de sincronización no se solapa | QA ([olas 3-5][qa345]) | — | — |
-| H-03 | Corregido pero falta prueba | Capas como diálogos; F2, F9 y el escáner se ignoran con una capa abierta | Foco y Escape en el navegador ([ola 3][ola3]) | **El escaneo con una capa abierta no fue concluyente** | Fase 1 |
+| H-03 | Corregido y probado | Capas como diálogos; F2, F9 y el escáner se ignoran con una capa abierta | **QA-A2, modo caja**: `role="dialog"` y `aria-modal`; F2, F9 y un escaneo no añaden nada; Escape devuelve el foco ([Fase 1][fase1]) | «Escaneo + Intro» pulsa el botón enfocado de la capa y la cierra (sin añadir producto) | — |
 | H-08, H-09, H-10, H-11, H-13 | Corregido y probado | Contraste, paginación de categorías, «Salir» visible en móvil, tarjetas compactas, sin botón de tema | Navegador en `localhost` a los cuatro tamaños ([ola 3][ola3]) | No se vieron en la vista previa con sesión; sin comparación píxel a píxel con la [referencia][ref] | Fase 2 (capturas) |
 | H-16 | Corregido y probado | Columnas por el ancho real; nombre en dos líneas | QA a 1440 y 390 px ([olas 3-5][qa345]) | — | — |
 | H-15 | Corregido y probado | Avisos en la tarjeta y en el ticket; pendiente «Piso por reponer» | QA: cuadra con el libro de stock ([olas 3-5][qa345]) | El pendiente no se apaga al reponer; no se permite vender por encima del stock total | — |
@@ -150,7 +154,7 @@ Cada fase termina con un documento `CIERRE_FASE_N_TPV_<fecha>.md` en esta carpet
 |---|---|---|---|
 | **0 · Estado real** (solo lectura) | **Cerrada el 12/12/2026** ([cierre][fase0]): informes 01, 02, 03 y 04 en producción, comparación de definiciones con QA, despliegue de Netlify y cifras actuales de QA | — | Filas P-01 a P-04 |
 | **0b · Ensayo de F5 en una copia** | **Ensayo local hecho el 12/12/2026** ([ensayo][ensayo-f5]): 71/71 comprobaciones; hallazgos E-1 y E-2; P1 y P2 preparadas como migraciones `20261212110000` y `20261212100000`, con contratos; vuelta atrás comprobada. Queda opcional el ensayo general en un proyecto restaurado desde la copia de seguridad | Autorización para crear (y borrar después) el proyecto restaurado | Filas P-01, P-02 y E-1 |
-| **1 · Pruebas reales en QA-A2** | H-37 con Cajero/a; H-34 y H-41 con Camarero/a y Cajero/a; H-36 con el cambio de contraseña; H-46; H-43; H-32 con un corte real; dos terminales; H-49 desde la pantalla; H-03 con escaneo; H-39 y H-44; las otras llamadas Edge de H-33 | Cuentas de prueba en QA-A2, tus inicios de sesión y una sesión de caja de QA-A2 | Cada fila pasa a «corregido y probado» o a «requiere corrección» |
+| **1 · Pruebas reales en QA-A2** | **Cerrada el 12/12/2026** ([cierre][fase1]): 9 superadas (H-37, H-34, H-41, H-36, H-03, H-49, H-43, H-46 y dos terminales), 2 con límite (H-32 tiempo, H-33 llamada a llamada) y 2 pendientes de un Propietario/a (H-39, H-44). Hallazgos nuevos F1-01 a F1-06. Cuentas de prueba restauradas; la sesión de caja de QA-A2 queda en cierre provisional por F1-06 | Decidir F1-06; un Propietario/a para H-39 y H-44 | Filas actualizadas y filas F1-* |
 | **2 · Capturas del selector y del modo caja** | Varias cajas elegibles en QA-A2; capturas a 1440 × 900, 1024 × 768 y 390 × 844 comparadas con la [referencia «doble banda»][ref] | Autorización para crear y desactivar cajas temporales en QA-A2 | Capturas fiables y comparación |
 | **3 · Correcciones** | Causa de H-29; límites de H-35; resolvedor del reembolso con tarjeta (H-27b, solo QA-A2); tiempo de espera de H-32 | Revisión de cada propuesta antes de escribir migraciones | Cambios con contrato que falle con el código anterior |
 | **4 · Decisiones** | D-47, D-05, D-06, D-19, D-28, D3, D5, D6, limpieza de QA y maqueta (H-07) | Tus decisiones | Decisiones escritas y, si procede, más trabajo para la Fase 3 |
@@ -185,3 +189,4 @@ Cada fase termina con un documento `CIERRE_FASE_N_TPV_<fecha>.md` en esta carpet
 [fase0]: CIERRE_FASE_0_TPV_2026-12-12.md
 [lanz]: https://github.com/Plopezm1990/Almacen/tree/fe58d221575d09d123f832e29d018702ff50dfd7/docs/rediseno/lanzamiento-produccion
 [ensayo-f5]: ENSAYO_MIGRACIONES_F5_2026-12-12.md
+[fase1]: CIERRE_FASE_1_TPV_2026-12-12.md
