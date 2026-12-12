@@ -1,4 +1,5 @@
--- Vuelta atrás de la promoción F5 (+ P1 y P2) a producción. Se ensaya en ensayo-f5-pglite.mjs.
+-- Vuelta atrás de la promoción F5 (+ 20261212100000 y 20261212110000) a producción.
+-- Se ensaya en tests/rediseno/ensayo-f5-migraciones-pglite.mjs.
 --
 -- Orden:
 --   1. Restaurar las tres funciones reescritas con su definición viva de antes (carpeta prod-antes/):
@@ -8,7 +9,7 @@
 --   2. Ejecutar este archivo: quita el disparador y las funciones que F5 crea de cero.
 --
 -- No borra datos: las zonas, mesas y conteos creados mientras F5 estuvo activo se quedan en sus tablas
--- (son tablas que ya existían). Las ventas fiscales que P1 haya sellado siguen selladas: deshacer eso
+-- (son tablas que ya existían). Las ventas fiscales que 20261212110000 haya sellado siguen selladas: deshacer eso
 -- sería una corrección de datos aparte.
 -- Antes de ejecutarlo, comprobar que no hay ninguna sesión en CIERRE_PROVISIONAL creada con el arqueo
 -- por denominaciones (la web publicada llama a abc_confirmar_cierre_provisional_v2).

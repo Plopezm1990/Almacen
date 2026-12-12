@@ -18,7 +18,7 @@ Las cinco migraciones F5 se pueden aplicar en producción, **pero no solas**:
 - `20261130180000` le quitaría a la reapertura de cierres el permiso configurable `ABC_CIERRE_REABRIR`, y cualquier Cajero/a podría reabrir.
 - A-02 tal cual borraría la corrección H-48.
 
-Se proponen dos migraciones pequeñas (P1 y P2) que lo evitan. El ensayo comprueba los dos riesgos, las dos correcciones, la repetición y la vuelta atrás.
+Lo evitan dos migraciones pequeñas, ya en el repositorio desde el 12/12: P2 = `20261212100000` y P1 = `20261212110000` (§5 bis). El ensayo comprueba los dos riesgos, las dos correcciones, la repetición y la vuelta atrás.
 
 ## 2. Qué es la «copia» y por qué así
 
@@ -61,14 +61,14 @@ El documento de la migración no lo menciona y el informe de promoción F5 tampo
 **QA ya está así.** Su función actual comprueba `ABC_CAJA_OPERAR`. Las pruebas de QA no lo detectaron.
 
 - Prueba: pasos `0.` (en producción hoy el Cajero/a no puede), `2.[RIESGO 180000]` (con 180000 sí puede) y `3.` (con P2 vuelve a no poder; el Propietario sí puede, y solo desde un terminal vinculado).
-- Corrección: [P2](ensayo-f5/propuestas/P2_f5_reabrir_conserva_permiso_reabrir.sql). Parchea la definición viva justo detrás de 180000. Conserva la comprobación de terminal. Es idempotente y falla en voz alta. Sirve igual para QA.
+- Corrección: [P2 = `20261212100000`](../../../supabase/migrations/20261212100000_abc_f5_c04_reabrir_exige_permiso_reabrir.sql). Parchea la definición viva justo detrás de 180000. Conserva la comprobación de terminal. Es idempotente y falla en voz alta. Sirve igual para QA.
 
 ### E-2 · A-02 tal cual borra H-48 (requiere corrección)
 
 `20261108170000` reescribe entera `abc_cerrar_cuenta_pagada` con el texto anterior a H-48. Aplicarla en producción haría que una cuenta con una tarjeta RECHAZADA, ya cobrada con otro pago, volviera a no poder cerrarse (`cuenta_pago_no_resuelto`).
 
 - Prueba: paso `4a.[RIESGO A-02]`.
-- Corrección: [P1](ensayo-f5/propuestas/P1_a02_sellar_venta_fiscal_parche_vivo.sql). Añade a la función viva solo lo que aporta A-02.
+- Corrección: [P1 = `20261212110000`](../../../supabase/migrations/20261212110000_a02_sellar_venta_fiscal_sobre_h48.sql). Añade a la función viva solo lo que aporta A-02.
 - El resultado es **idéntico** a la función de QA (A-02 + H-48), comparado por md5.
 - La cuenta del caso H-48 se cierra y su venta fiscal queda CERRADA y sellada.
 - P1 **no** sella las 8 ventas ABIERTA que ya hay en producción. Eso es una corrección de datos aparte y necesita decisión.
@@ -91,17 +91,27 @@ Las otras 9 funciones quedan idénticas a las de QA tras el ensayo.
 4. `20261129150000` · liberar terminales auxiliares.
 5. `20261129160000` · congelar movimientos tras el conteo.
 6. `20261130180000` · autoridad del terminal.
-7. **P2** · inmediatamente después de 180000 y en la misma transacción. Si 180000 se repite alguna vez, hay que repetir P2 detrás (paso `5.` del ensayo).
-8. **P1** · A-02 como parche vivo. **No** aplicar el archivo `20261108170000` tal cual.
+7. **P2 = `20261212100000`** · inmediatamente después de 180000 y en la misma transacción. Si 180000 se repite alguna vez, hay que repetir P2 detrás (paso `5.` del ensayo).
+8. **P1 = `20261212110000`** · A-02 como parche vivo. **No** aplicar el archivo `20261108170000` tal cual.
 9. Comprobaciones posteriores: las del paso `1.` del ensayo traducidas a `SELECT`, más los informes 01 y 04.
 
 Cada paso se aplica como SQL revisado, uno a uno. **Sin `db push`, sin `migration repair` y sin reaplicaciones automáticas.** El historial de migraciones de producción no se «iguala».
 
-Antes de pasar P1 y P2 a `supabase/migrations` necesitan:
-- nombre y versión;
-- su contrato PGlite propio (el ensayo ya cubre lo esencial).
+## 5 bis. P1 y P2 como migraciones (hecho el 12/12/2026)
 
-Ese paso es un cambio de código y va en un PR aparte.
+| | Migración | Contrato (falla con el código anterior) |
+|---|---|---|
+| P2 | [`20261212100000_abc_f5_c04_reabrir_exige_permiso_reabrir.sql`](../../../supabase/migrations/20261212100000_abc_f5_c04_reabrir_exige_permiso_reabrir.sql) | [`e1-reabrir-cierre-exige-permiso-pglite-contract.mjs`](../../../tests/rediseno/e1-reabrir-cierre-exige-permiso-pglite-contract.mjs): 14/14 |
+| P1 | [`20261212110000_a02_sellar_venta_fiscal_sobre_h48.sql`](../../../supabase/migrations/20261212110000_a02_sellar_venta_fiscal_sobre_h48.sql) | [`e2-a02-sellado-sobre-h48-pglite-contract.mjs`](../../../tests/rediseno/e2-a02-sellado-sobre-h48-pglite-contract.mjs): 14/14 |
+
+- Las dos son parches de la definición viva, idempotentes, y fallan en voz alta si la forma esperada no está.
+- En QA, P1 no cambia nada (A-02 ya está). P2 sí corregiría la reapertura de QA. Aplicarla en QA necesita autorización.
+- En una base reconstruida desde el repositorio, P1 tampoco cambia nada y P2 corrige 180000.
+- Están registradas en el manifiesto de CI (439 archivos, 422 contratos activos, 20 de PGlite) y en las exclusiones justificadas de la foto F7.
+- El ensayo (`ensayo-f5-migraciones-pglite.mjs`) ya aplica estos archivos y no las propuestas.
+- Comprobado en local: la batería PGlite de CI (20/20), el validador del manifiesto y el contrato estático F7.
+- La batería Node sin base de datos da 21 fallos. Todos se deben a que aquí no hay dependencias de interfaz (`CFG6_UI_DEPS`) ni carpeta de publicación compilada. Ninguno toca migraciones ni estos archivos.
+- **No se han aplicado en ninguna base remota.**
 
 ## 6. Vuelta atrás
 
@@ -135,6 +145,6 @@ Resultado del 12/12/2026: **71 comprobaciones OK, 0 fallos** (`ENSAYO OK`).
 
 Hace falta decidir una de dos:
 - **(C)** autorizar el ensayo general en un proyecto restaurado desde la copia de seguridad de producción y borrado después;
-- dar por bueno el ensayo local y preparar P1 y P2 como migraciones en un PR.
+- dar por bueno el ensayo local y llevar P1 y P2 (ya preparadas como migraciones) a un PR hacia `release`.
 
 Nada de eso se hará sin autorización expresa. Tampoco la aplicación en producción.
