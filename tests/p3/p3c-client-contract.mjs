@@ -327,4 +327,82 @@ for (const codigoUi of [bundle, recuperado]) {
   assert.equal(llamadas[1].opciones.venta.length, 0);
 }
 
+// Producción 13/12/2026: tras cerrar sesión por inactividad (o salir y
+// volver a entrar), subirPendientes() se ejecuta al validar el login cuando
+// el contexto operativo (empresa/local) todavía es nulo. La entrada
+// etiquetada con su contexto se omitía y nadie la reintentaba hasta recargar.
+// Al llegar el contexto debe subirse exactamente una vez, y nunca en otro.
+async function pendienteTrasCierrePorInactividad() {
+  const llamadas = [];
+  let sinRed = true;
+  const e = entorno(async (nombre, args) => {
+    llamadas.push(args);
+    if (sinRed) return { data: null, error: { code: "NETWORK", message: "sin red" } };
+    return { data: { ok: true, catalogo_ya_sincronizado: true, lista_confirmada: args.p_nuevo }, error: null };
+  });
+  const nuevo = [{ ...base[0], precioVenta: 2.4 }];
+  await e.window.storage.set("productos", JSON.stringify(nuevo), false, { venta: nuevo });
+  assert.equal(llamadas.length, 1);
+  const etiquetas = JSON.parse(e.datos.get("almacen__pendientes_contexto"));
+  assert.deepEqual(etiquetas.map(x => [x.key, x.empresaId, x.localId]), [["productos", "empresa-test", "local-test"]]);
+
+  // Cierre por inactividad: el contexto operativo se limpia.
+  e.window.__localActivoIdParaContexto = null;
+  e.window.__empresaActivaIdParaContexto = null;
+  sinRed = false;
+  e.window.__instalacionSyncPermitida = true;
+
+  // Login: subirPendientes llega antes que obtener_contexto_operativo.
+  await e.window.subirPendientes();
+  await esperarTareas();
+  assert.equal(llamadas.length, 1, "sin contexto no se envía nada");
+  assert.deepEqual(JSON.parse(e.datos.get("almacen__pendientes")), ["productos"]);
+  return { e, llamadas, nuevo };
+}
+const esperarTareas = async () => { for (let i = 0; i < 20; i++) await new Promise(r => setImmediate(r)); };
+
+{
+  const { e, llamadas, nuevo } = await pendienteTrasCierrePorInactividad();
+
+  // Llega primero un contexto ajeno: la entrada no puede cruzar empresa/local.
+  e.window.__localActivoIdParaContexto = "local-otro";
+  e.window.__empresaActivaIdParaContexto = "empresa-otra";
+  await esperarTareas();
+  assert.equal(llamadas.length, 1, "no se sube en el contexto de otra empresa");
+  e.window.__localActivoIdParaContexto = null;
+  e.window.__empresaActivaIdParaContexto = null;
+
+  // Llega el contexto propio (como lo publica fuente.js): sin ninguna otra
+  // llamada, la cola se reintenta sola y la RPC se envía una única vez.
+  e.window.__localActivoIdParaContexto = "local-test";
+  e.window.__empresaActivaIdParaContexto = "empresa-test";
+  await esperarTareas();
+  assert.equal(llamadas.length, 2, "la RPC se llama exactamente una vez al llegar el contexto");
+  assert.equal(JSON.stringify(llamadas[1].p_nuevo), JSON.stringify(nuevo));
+  assert.deepEqual(JSON.parse(e.datos.get("almacen__pendientes")), []);
+  assert.deepEqual(JSON.parse(e.datos.get("almacen__pendientes_contexto")), []);
+
+  // Cambios posteriores de contexto sin cola pendiente no generan subidas.
+  e.window.__empresaActivaIdParaContexto = "empresa-otra";
+  e.window.__empresaActivaIdParaContexto = "empresa-test";
+  await e.window.subirPendientes();
+  await esperarTareas();
+  assert.equal(llamadas.length, 2);
+  assert.equal(e.subidasDirectas.length, 0);
+}
+
+// Mismo caso, pero otro camino de login (MFA) pide la subida en el mismo
+// instante en que llega el contexto: las dos peticiones no duplican la RPC.
+{
+  const { e, llamadas } = await pendienteTrasCierrePorInactividad();
+  e.window.__localActivoIdParaContexto = "local-test";
+  e.window.__empresaActivaIdParaContexto = "empresa-test";
+  const a = e.window.subirPendientes();
+  const b = e.window.subirPendientes();
+  await esperarTareas();
+  await Promise.all([a, b]);
+  assert.equal(llamadas.length, 2, "una sola RPC aunque coincidan varias peticiones de subida");
+  assert.deepEqual(JSON.parse(e.datos.get("almacen__pendientes")), []);
+}
+
 console.log("p3c-client-contract: OK");

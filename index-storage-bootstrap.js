@@ -326,7 +326,37 @@
   // producción, aunque el programa seguía funcionando por el camino local.
 
   // --- Subir a la nube lo que quedó pendiente ---
+  // Una sola pasada de la cola a la vez: el login (edge-auth-patch/MFA), el
+  // reintento manual y la llegada del contexto pueden pedir la subida en el
+  // mismo instante. Si ya hay una pasada en curso, se anota otra para cuando
+  // termine (leerá la cola ya actualizada) en vez de enviar dos veces lo mismo.
+  var subidaPendientesEnCurso = null;
+  var repetirSubidaPendientes = false;
+  // Hay entradas de la cola omitidas porque el contexto operativo actual no
+  // era el suyo (p. ej. todavía nulo justo después del login).
+  var pendientesEsperandoContexto = false;
   window.subirPendientes = async function () {
+    if (subidaPendientesEnCurso) {
+      repetirSubidaPendientes = true;
+      return subidaPendientesEnCurso;
+    }
+    subidaPendientesEnCurso = (async function () {
+      try {
+        do {
+          repetirSubidaPendientes = false;
+          await subirPendientesUnaPasada();
+        } while (repetirSubidaPendientes);
+      } finally {
+        subidaPendientesEnCurso = null;
+      }
+    })();
+    return subidaPendientesEnCurso;
+  };
+
+  async function subirPendientesUnaPasada() {
+    // Si esta pasada no puede llegar a recorrer la cola, lo que haya queda a
+    // la espera; la llegada del contexto lo volverá a intentar.
+    pendientesEsperandoContexto = pendientes().length > 0;
     // Tras un reset, ninguna cola local puede llegar al servidor hasta que la
     // sesión haya validado la generación autoritativa de la instalación.
     // El valor solo lo habilita __prepararSesionPostReset() después de limpiar
@@ -377,8 +407,64 @@
         if (esRechazoSoloLocal(key, e)) marcarDenegado(key, e);
       }
     }
+    pendientesEsperandoContexto = pendientes().some(function (k) {
+      return !esClaveSoloDispositivo(k) && !pendienteEsDelContexto(k);
+    });
     actualizarIndicador();
-  };
+  }
+
+  // Producción 13/12/2026: tras cerrar sesión por inactividad (o salir y
+  // volver a entrar), el login llama a subirPendientes() antes de que
+  // obtener_contexto_operativo publique empresa/local. Las entradas
+  // etiquetadas con su contexto se omitían y nada las reintentaba hasta
+  // recargar. fuente.js publica el contexto asignando directamente estas dos
+  // variables (en varios sitios), así que se observan aquí: cuando cambian y
+  // hay entradas del NUEVO contexto que esperaban, se reintenta la cola una
+  // vez. pendienteEsDelContexto sigue impidiendo subir entradas de otro
+  // contexto, y la pasada única + encolarPorClave evitan subidas duplicadas.
+  var reintentoPorContextoProgramado = false;
+  function hayPendientesDelContextoActual() {
+    var actual = contextoPendienteActual();
+    if (!actual.empresaId) return false;
+    var lista = pendientes();
+    return pendientesContexto().some(function (entrada) {
+      return entrada && lista.indexOf(entrada.key) !== -1 &&
+        entrada.empresaId === actual.empresaId && entrada.localId === actual.localId;
+    });
+  }
+  function contextoOperativoCambiado() {
+    if (!pendientesEsperandoContexto || reintentoPorContextoProgramado) return;
+    reintentoPorContextoProgramado = true;
+    // Diferido: fuente.js publica local y empresa en dos asignaciones
+    // seguidas; se evalúa cuando ambas ya están puestas.
+    setTimeout(function () {
+      reintentoPorContextoProgramado = false;
+      if (!pendientesEsperandoContexto || !hayPendientesDelContextoActual()) return;
+      if (typeof window.subirPendientes !== "function") return;
+      Promise.resolve(window.subirPendientes()).catch(function (e) {
+        console.warn("[almacén] No se pudo reintentar la cola al recibir el contexto.", e && e.message);
+      });
+    }, 0);
+  }
+  function observarVariableDeContexto(nombre) {
+    var descriptor = Object.getOwnPropertyDescriptor(window, nombre);
+    if (descriptor && (descriptor.get || descriptor.set || descriptor.configurable === false)) return;
+    var valor = descriptor ? descriptor.value : void 0;
+    try {
+      Object.defineProperty(window, nombre, {
+        configurable: true,
+        enumerable: true,
+        get: function () { return valor; },
+        set: function (nuevo) {
+          var cambia = nuevo !== valor;
+          valor = nuevo;
+          if (cambia) contextoOperativoCambiado();
+        }
+      });
+    } catch (e) {}
+  }
+  observarVariableDeContexto("__empresaActivaIdParaContexto");
+  observarVariableDeContexto("__localActivoIdParaContexto");
 
   // Permite recuperar un navegador que quedó marcado como solo local sin
   // esperar seis horas: vuelve a encolar el valor local y usa el mismo camino
