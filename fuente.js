@@ -113764,7 +113764,8 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
     try {
       const supabase = await window.getSupabaseClient();
       const tipoDocumento = String(opciones?.tipoDocumento || "FACTURA").trim().toUpperCase();
-      const configuracion = await leerConfiguracionEmisionC07D(tipoDocumento);
+      // PM-2 (tercera ronda): quien cobra puede pedir la configuración mientras se cierra la cuenta y pasarla aquí ya en marcha.
+      const configuracion = await (opciones?.configuracionAnticipada || leerConfiguracionEmisionC07D(tipoDocumento));
       const estadoConfiguracion = String(configuracion?.configuracion?.estado || configuracion?.estado || "").toUpperCase();
       if (!configuracion?.ok) return { ok: false, error: configuracion?.error || "No se pudo comprobar la configuración fiscal." };
       if (configuracion.configurada !== true || !["VALIDADA", "ACTIVA"].includes(estadoConfiguracion)) {
@@ -114231,6 +114232,9 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
         if (checkoutCompletado?.id) marcarEmisionPendienteF4(empresaId, localActivoId, recuperada.cuentaId, checkoutCompletado.id, opciones);
         // PM-2: el pago ya está confirmado; la pantalla lo muestra mientras se cierra la cuenta y se emite el documento.
         avisarAvanceF4(estadoFinal, "Efectivo confirmado. Cerrando la cuenta y emitiendo el documento fiscal. No cierres esta pantalla.");
+        // PM-2 (tercera ronda): la configuración fiscal no depende del cierre; se pide a la vez para no sumar otra espera.
+        const configuracionFiscalAnticipada = Promise.resolve(leerConfiguracionEmisionC07D(String(opciones?.tipoDocumento || "FACTURA").trim().toUpperCase()))
+          .catch((error) => ({ ok: false, error: mensajeErrorCobroF4(error) }));
         const cierreCuenta = checkoutCompletado?.id
           ? await cerrarCuentaPagadaF4(recuperada.cuentaId, checkoutCompletado.id, recuperada.cuentaVersion, terminal)
           : { ok: false, error: "No se encontró el checkout completado para cerrar la cuenta." };
@@ -114242,7 +114246,8 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
         const fiscalEmitido = await emitirCheckoutFiscalC07D(recuperada.cuentaId, {
           checkoutId: checkoutCompletado?.id || "latest",
           tipoDocumento: opciones?.tipoDocumento || "FACTURA",
-          codigoSerie: opciones?.codigoSerie || "TPV"
+          codigoSerie: opciones?.codigoSerie || "TPV",
+          configuracionAnticipada: configuracionFiscalAnticipada
         });
         estadoFinal.fiscal = fiscalEmitido;
         if (checkoutCompletado?.id && emisionTerminadaF4(fiscalEmitido)) desmarcarEmisionPendienteF4(empresaId, localActivoId, recuperada.cuentaId, checkoutCompletado.id);
@@ -114255,12 +114260,14 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
         // La venta rápida se cierra mediante A02/F4, no por el camino PM09
         // directo. Refrescar aquí el ledger de stock hace que el historial del
         // TPV muestre el ticket recién cobrado sin obligar a recargar la app.
-        try {
-          await sincronizarStockPm07({ setProductos, setMovimientos, localActivoId });
-        } catch {
-          // El cobro ya está confirmado; un fallo de refresco no debe hacer
-          // parecer que el pago falló. La siguiente hidratación lo recupera.
-        }
+        // PM-2 (tercera ronda): el refresco son nueve lecturas (unos 2 s) que no cambian el cobro ni el ticket; se lanza sin
+        // esperarlo para que la venta se dé por terminada en cuanto el servidor emite el documento.
+        Promise.resolve()
+          .then(() => sincronizarStockPm07({ setProductos, setMovimientos, localActivoId }))
+          .catch(() => {
+            // El cobro ya está confirmado; un fallo de refresco no debe hacer
+            // parecer que el pago falló. La siguiente hidratación lo recupera.
+          });
       }
       if (medio === "EFECTIVO" && estadoFinal.ok) {
         const mensajeBase = Number(estadoFinal.saldo) > 0
@@ -132088,6 +132095,9 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
       setErrorCobroF4("");
       return () => { activo = false; };
     }
+    // PM-2 (tercera ronda): durante «Cobrar ahora» cada paso cambia la versión del pedido y esta lectura (cuatro consultas)
+    // se repetía en medio del cobro, compitiendo con él. La venta rápida lee el estado por su cuenta; al terminar se lee una vez.
+    if (procesandoVentaRapida) return () => { activo = false; };
     if (!pedidoOperativoA05?.cuentaId || typeof leerEstadoCobroF4 !== "function") {
       setEstadoCobroF4(null);
       setImporteCobroF4("");
@@ -132116,7 +132126,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
       setErrorCobroF4("No se pudo consultar el cobro.");
     });
     return () => { activo = false; };
-  }, [pedidoOperativoA05?.cuentaId, pedidoOperativoA05?.cuentaVersion, pedidoOperativoA05?.pedidoEstado, local?.id, configEmpresa?.id]);
+  }, [pedidoOperativoA05?.cuentaId, pedidoOperativoA05?.cuentaVersion, pedidoOperativoA05?.pedidoEstado, local?.id, configEmpresa?.id, procesandoVentaRapida]);
 
   async function confirmarCobro() {
     if ((mesaDestinoId || cuentaDestinoId) && (!estadoMesaDestino || estadoMesaDestino.cargando || estadoMesaDestino.bloquea)) {

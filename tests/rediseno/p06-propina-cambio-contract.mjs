@@ -123,4 +123,20 @@ for (const ruta of ['fuente.js', 'source-recovery/fuente-recuperado.js']) {
   assert.match(t, /"data-ticket-c07d-imprimir": "qa", onClick: \(\) => imprimirTicketDirecto\(ticketCobroFiscalC07D\(\)\) \}, "Imprimir ticket"/, `${ruta}: imprimir también desde el cobro de una cuenta`);
 }
 
+// PM-2, tercera tanda (13/12/2026): la venta rápida no espera al refresco de stock ni repite lecturas en medio del cobro.
+for (const ruta of ['fuente.js', 'source-recovery/fuente-recuperado.js']) {
+  const t = fs.readFileSync(ruta, 'utf8');
+  const cobro = t.slice(t.indexOf('async function iniciarCobroCuentaF4('), t.indexOf('async function reintentarCobroF4('));
+  const efectivo = cobro.slice(cobro.indexOf('const estadoFinal = await leerEstadoCobroF4();'));
+  assert.ok(efectivo.indexOf('const configuracionFiscalAnticipada = ') > 0 && efectivo.indexOf('const configuracionFiscalAnticipada = ') < efectivo.indexOf('await cerrarCuentaPagadaF4('), `${ruta}: la configuración fiscal se pide antes de cerrar la cuenta`);
+  assert.match(efectivo, /configuracionAnticipada: configuracionFiscalAnticipada/, `${ruta}: la emisión usa la configuración ya pedida`);
+  assert.match(efectivo, /Promise\.resolve\(\)\s*\.then\(\(\) => sincronizarStockPm07\(\{ setProductos, setMovimientos, localActivoId \}\)\)\s*\.catch\(/, `${ruta}: el refresco de stock no bloquea el final del cobro`);
+  assert.ok(!/await sincronizarStockPm07\(\{ setProductos, setMovimientos, localActivoId \}\)/.test(efectivo.slice(0, efectivo.indexOf('if (medio === "TARJETA"'))), `${ruta}: el cobro en efectivo ya no espera al refresco`);
+  const emitir = t.slice(t.indexOf('async function emitirCheckoutFiscalC07D('), t.indexOf('async function resolverTarjetaSimuladaQa('));
+  assert.match(emitir, /await \(opciones\?\.configuracionAnticipada \|\| leerConfiguracionEmisionC07D\(tipoDocumento\)\)/, `${ruta}: sin configuración anticipada se lee como antes`);
+  const efecto = t.slice(t.indexOf('const fixture = c07dD24EstadoCobroFixtureInicial();'));
+  assert.ok(efecto.indexOf('if (procesandoVentaRapida) return () => { activo = false; };') > 0 && efecto.indexOf('if (procesandoVentaRapida) return') < efecto.indexOf('Promise.resolve(leerEstadoCobroF4())'), `${ruta}: sin lecturas del cobro mientras se procesa la venta rápida`);
+  assert.match(efecto, /configEmpresa\?\.id, procesandoVentaRapida\]\);/, `${ruta}: al terminar la venta rápida se lee el estado una vez`);
+}
+
 console.log('REDISENO_P06_PROPINA_CONTRACT=PASS');
