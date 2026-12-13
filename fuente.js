@@ -129102,7 +129102,8 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
       }, 0);
       const ventaFiscalRefReembolso = lineas.find((l22) => l22.ventaFiscalId)?.ventaFiscalId || ventaId;
       const reembolsadoEconomico = typeof reembolsosPorVentaTpv !== "undefined" && reembolsosPorVentaTpv ? Math.max(0, Number(reembolsosPorVentaTpv[ventaFiscalRefReembolso]) || 0) : 0;
-      const importeNetoGestion = anulada ? 0 : Math.max(0, importeOriginal - Math.max(importeAsociadoDevuelto, reembolsadoEconomico));
+      // H-35 (13/12/2026): devolución de producto y reembolso económico son flujos independientes en el servidor (ningún reembolso nace de una devolución), así que se restan los dos, con tope en 0.
+      const importeNetoGestion = anulada ? 0 : Math.max(0, Math.round((importeOriginal - importeAsociadoDevuelto - reembolsadoEconomico) * 100) / 100);
       const reembolsoAcumulado = devolucionesCliente.reduce((a22, m22) => a22 + Math.max(0, Number(datoCorreccionHistorialPM09(m22, "reembolso")) || 0), 0);
       const estado = anulada ? "ANULADA" : unidadesDevueltas <= 1e-9 ? "ACTIVA" : unidadesOriginales > 0 && unidadesDevueltas >= unidadesOriginales - 1e-9 ? "DEVUELTA_TOTAL" : "DEVUELTA_PARCIAL";
       const trazabilidad = correcciones.map((m22) => {
@@ -129470,7 +129471,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
       v22.medioPago === "Mixto" && (v22.detallePago.efectivo > 0 || v22.detallePago.tarjeta > 0) ? h3("div", { className: "text-[11.5px] mb-3", style: { color: C2.inkSoft } }, `Tarjeta \u20AC${fmt(v22.detallePago.tarjeta)} + Efectivo \u20AC${fmt(v22.detallePago.efectivo)}`) : null,
       h3("div", { className: "text-[10px] mb-3 break-all", style: { color: C2.inkSoft } }, `ID interno: ${v22.ventaId}`),
       h3("div", { className: "flex gap-2 flex-wrap mb-3" }, h3(Btn, { onClick: () => abrirTicketHistorial(v22) }, "Ver ticket / reimprimir")),
-      v22.estado === "ACTIVA" && anularVenta && puedeAnularVenta ? h3(Btn, { variant: "danger", onClick: () => {
+      v22.estado === "ACTIVA" && v22.reembolsadaTotal ? h3("div", { role: "status", "data-anular-reembolsada": "1", className: "text-[11.5px]", style: { color: C2.inkSoft } }, "Esta venta ya se ha reembolsado por completo: no se puede anular. Si el cliente devuelve el producto, registra una devolución.") : v22.estado === "ACTIVA" && anularVenta && puedeAnularVenta ? h3(Btn, { variant: "danger", onClick: () => {
         setVentaDetalle(null);
         setConfirmAnular(v22);
       } }, "Anular venta") : v22.estado === "ACTIVA" && anularVenta ? h3("div", { role: "status", "data-anular-sin-permiso": "1", className: "text-[11.5px]", style: { color: C2.inkSoft } }, "Solo el Propietario y el Encargado pueden anular una venta.") : null
