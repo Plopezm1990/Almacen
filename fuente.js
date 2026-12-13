@@ -114569,6 +114569,9 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
   }
 
   async function enviarPedidoA05() {
+    // F1-06: la venta rápida pasa { soloConfirmar: true }: solo se confirman las líneas y el envío lo hace el servidor dentro
+    // de abc_completar_venta_rapida. Se lee de `arguments` porque los contratos A05.2, A06.2 y CFG6E fijan la firma literal.
+    const soloConfirmar = arguments[0]?.soloConfirmar === true;
     if (!localActivoId) return { ok: false, error: "Selecciona un local antes de enviar el pedido." };
     const empresaId = empresaDelLocalActivo?.id || null;
     if (!empresaId) return { ok: false, error: "No se pudo determinar la empresa activa para enviar el pedido." };
@@ -114638,6 +114641,10 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
         contexto.pedidoEstado = "ABIERTO";
         contexto.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
         guardarContextoCuentaA02(empresaId, localActivoId, contexto);
+      }
+
+      if (soloConfirmar) {
+        return { ok: true, ...guardarContextoCuentaA02(empresaId, localActivoId, contexto) };
       }
 
       const sendOperationId = "a05.2.send." + contexto.pedidoId;
@@ -118374,10 +118381,39 @@ function crearLogicaPrefiltros({ registrarAuditoria, empresaId, localId }) {
     if (codigo === "23505" || /duplicate key/i.test(texto)) {
       return "Ya existe un prefiltro con ese enlace. Vuelve a intentarlo.";
     }
+    if (/personal_contexto_no_autorizado/.test(texto)) {
+      return "El servidor no deja hacerlo con esta cuenta en este local. No es tu conexi\xF3n: habla con quien lleve el programa.";
+    }
+    if (/prefiltro_candidato_nombre_requerido/.test(texto)) {
+      return "Falta el nombre del candidato.";
+    }
+    if (/prefiltro_candidato_contexto_no_coincide/.test(texto)) {
+      return "Ese prefiltro es de otro local. No se ha borrado.";
+    }
     return texto || "el servidor no ha dicho por qu\xE9";
+  }
+  // B2 (diciembre 2026): en el servidor actualizado ya no se puede escribir
+  // directamente en prefiltros_candidatos; el alta y el borrado pasan por las
+  // funciones pm11_crear_prefiltro_candidato y pm11_eliminar_prefiltro_candidato,
+  // que comprueban empresa y local. Si el servidor todavia no las tiene
+  // (PGRST202 / 42883), se usa el camino antiguo de tabla, para que el orden
+  // de despliegue entre programa y servidor no rompa nada.
+  function faltaFuncionServidor(error) {
+    const codigo = String(error && error.code || "");
+    const texto = String(error && error.message || "");
+    return codigo === "PGRST202" || codigo === "42883" || /could not find the function/i.test(texto);
   }
   async function crearPrefiltro(candidatoNombre) {
     const supabase = await window.getSupabaseClient();
+    if (typeof supabase.rpc === "function") {
+      const r = await supabase.rpc("pm11_crear_prefiltro_candidato", { p_empresa_id: empresaId, p_local_id: localId, p_candidato_nombre: candidatoNombre.trim() });
+      if (!r.error) {
+        if (typeof r.data !== "string" || !r.data) return { ok: false, error: "el servidor no ha devuelto el enlace" };
+        registrarAuditoria("Crear prefiltro de candidato", candidatoNombre.trim());
+        return { ok: true, token: r.data };
+      }
+      if (!faltaFuncionServidor(r.error)) return { ok: false, error: motivoPrefiltro(r.error) };
+    }
     const token = generarToken();
     const { error } = await supabase.from("prefiltros_candidatos").insert({ token, candidato_nombre: candidatoNombre.trim(), estado: "pendiente", empresa_id: empresaId, local_id: localId });
     if (error) return { ok: false, error: motivoPrefiltro(error) };
@@ -118397,6 +118433,17 @@ function crearLogicaPrefiltros({ registrarAuditoria, empresaId, localId }) {
     // Un DELETE bloqueado por RLS no devuelve error: simplemente no afecta
     // ninguna fila. Sin .select() no habria forma de distinguir ese caso de
     // un borrado real, asi que se exige exactamente una fila devuelta.
+    if (typeof supabase.rpc === "function") {
+      const r = await supabase.rpc("pm11_eliminar_prefiltro_candidato", { p_empresa_id: empresaId, p_local_id: localId, p_token: token });
+      if (!r.error) {
+        if (r.data !== true) {
+          return { ok: false, error: "No se ha borrado nada. O ya no exist\xEDa, o el servidor no deja borrarlo con esta cuenta." };
+        }
+        registrarAuditoria("Eliminar prefiltro de candidato", candidatoNombre || token);
+        return { ok: true };
+      }
+      if (!faltaFuncionServidor(r.error)) return { ok: false, error: motivoPrefiltro(r.error) };
+    }
     const { data, error } = await supabase.from("prefiltros_candidatos").delete().eq("token", token).select();
     if (error) return { ok: false, error: motivoPrefiltro(error) };
     if (!Array.isArray(data) || data.length !== 1) {
@@ -132646,30 +132693,52 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
       }
       setPedidoOperativoA05(guardada);
 
-      const enviada = await enviarPedidoA05();
-      if (!enviada || enviada.ok === false) {
-        // H-20 (auditoría del TPV, 26/11/2026): si el envío falla (por ejemplo un producto sin ruta a cocina) la cuenta quedaba
-        // abierta y el terminal no dejaba iniciar otra venta rápida. Nada se ha enviado ni cobrado: se cancela el pedido (el
-        // servidor cierra la cuenta vacía) y el carrito se conserva para reintentar.
+      // H-20 (auditoría del TPV, 26/11/2026): si la venta no llega a enviarse (por ejemplo un producto sin ruta a cocina) la
+      // cuenta quedaba abierta y el terminal no dejaba iniciar otra venta rápida. Nada se ha enviado ni cobrado: se cancela el
+      // pedido (el servidor cierra la cuenta vacía) y el carrito se conserva para reintentar. La cancelación lleva la versión
+      // del pedido que conoce la pantalla: si el servidor llegó a completar la venta, ya no coincide y no se cancela nada.
+      const liberarVentaNoEnviada = async (fallo, mensaje) => {
         let liberada = false;
         try {
-          const cancelada = await accionPedidoA05("CANCELAR_PEDIDO", null, "Venta rápida no enviada: " + String(enviada?.error || "error").slice(0, 200));
+          const cancelada = await accionPedidoA05("CANCELAR_PEDIDO", null, "Venta rápida no enviada: " + String(fallo?.error || "error").slice(0, 200));
           if (cancelada && cancelada.ok !== false) {
             setPedidoOperativoA05(cancelada);
             liberada = true;
           }
         } catch (e2) {
         }
-        setErrorVenta((enviada?.error || "No se pudo confirmar la venta rápida.") + (liberada ? " La venta no se ha enviado ni cobrado y su cuenta se ha cancelado: puedes volver a intentarlo." : ""));
+        setErrorVenta((fallo?.error || mensaje) + (liberada ? " La venta no se ha enviado ni cobrado y su cuenta se ha cancelado: puedes volver a intentarlo." : ""));
+      };
+
+      // F1-06 (Fase 1, 12/12/2026): la venta rápida ya no se envía a cocina. Cada envío creaba una comanda y un aviso
+      // pendiente que nadie recogía y que impedía el cierre definitivo de la caja. Ahora solo se confirman las líneas y el
+      // servidor las envía y las sirve en una sola operación, sin comanda.
+      const confirmada = await enviarPedidoA05({ soloConfirmar: true });
+      if (!confirmada || confirmada.ok === false) {
+        await liberarVentaNoEnviada(confirmada, "No se pudo confirmar la venta rápida.");
         return;
       }
-      setPedidoOperativoA05(enviada);
+      setPedidoOperativoA05(confirmada);
 
       // H-37: una sola operación de servidor (con el permiso de cobro) deja servidas todas las líneas.
-      const servida = await accionPedidoA05("COMPLETAR_VENTA_RAPIDA", null, "");
+      let servida = await accionPedidoA05("COMPLETAR_VENTA_RAPIDA", null, "");
       if (!servida || servida.ok === false) {
-        setErrorVenta(servida?.error || "No se pudo dejar la venta lista para cobrar.");
+        await liberarVentaNoEnviada(servida, "No se pudo dejar la venta lista para cobrar.");
         return;
+      }
+      if ((Array.isArray(servida.lineas) ? servida.lineas : []).some((l22) => String(l22?.estado || "") === "CONFIRMADA")) {
+        // Servidor todavía sin F1-06: no envía por su cuenta. Se envía como antes (con comanda) y se completa otra vez.
+        const enviada = await enviarPedidoA05();
+        if (!enviada || enviada.ok === false) {
+          await liberarVentaNoEnviada(enviada, "No se pudo confirmar la venta rápida.");
+          return;
+        }
+        setPedidoOperativoA05(enviada);
+        servida = await accionPedidoA05("COMPLETAR_VENTA_RAPIDA", null, "");
+        if (!servida || servida.ok === false) {
+          setErrorVenta(servida?.error || "No se pudo dejar la venta lista para cobrar.");
+          return;
+        }
       }
       setPedidoOperativoA05(servida);
 
