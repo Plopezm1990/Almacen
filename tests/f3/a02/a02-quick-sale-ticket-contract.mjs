@@ -38,6 +38,8 @@ assert.ok(status.includes("Ver ticket"), "Falta el CTA visible del ticket");
 assert.ok(status.includes('"data-ticket-quick-imprimir": "1"') && status.includes("Imprimir ticket"), "Falta imprimir el ticket sin abrirlo antes");
 assert.ok(status.includes("El ticket queda guardado en el historial de ventas."), "Falta decir dónde queda guardado el ticket");
 assert.ok(!quick.includes("setTicketVenta("), "El ticket de la venta rápida no debe abrirse solo al cobrar");
+// El ticket también se dibuja fuera del historial: antes «Ver ticket» solo funcionaba con el historial abierto.
+assert.ok(source.includes('renderHistorialVentas()), !historialVentasAbierto && renderTicketVenta(), '), "El ticket debe poder abrirse desde el TPV sin abrir el historial");
 
 assert.ok(source.includes('data-tpv-quick'), "Falta el panel específico de cobro de mostrador");
 assert.ok(source.includes("Venta rápida completada"), "Falta el estado final de la venta rápida");
