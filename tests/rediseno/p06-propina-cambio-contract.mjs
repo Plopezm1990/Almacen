@@ -52,4 +52,56 @@ for (const ruta of ['fuente.js', 'source-recovery/fuente-recuperado.js']) {
   assert.equal(fmt(1.97), '1,97'); assert.equal(fmt(2.98), '2,98'); assert.equal(fmt(undefined), '0,00');
 }
 
+// PM-1 y PM-2 (prueba de pago mixto en QA-A2, 13/12/2026).
+// PM-2: el cobro hacía 23 lecturas en serie (~7 s). Las lecturas del estado van en paralelo, el terminal no se vuelve a
+// comprobar y la pantalla muestra el pago en cuanto el servidor lo confirma.
+// PM-1: si se cerraba la pantalla durante la emisión, la venta quedaba sin documento hasta el cierre de caja. Se anota la
+// emisión pendiente, el navegador pide confirmación antes de salir y al volver a abrir el TPV se reintenta.
+for (const ruta of ['fuente.js', 'source-recovery/fuente-recuperado.js']) {
+  const t = fs.readFileSync(ruta, 'utf8');
+  const lector = t.slice(t.indexOf('async function leerEstadoCobroF4()'), t.indexOf('async function emitirCheckoutFiscalC07D('));
+  assert.match(lector, /await Promise\.all\(\[\s*supabase\.rpc\("abc_estado_cobro_cuenta"[\s\S]*"abc_estado_pago_mixto_cuenta"[\s\S]*\.from\("checkouts"\)[\s\S]*"abc_listar_incidencias_cobro"/, `${ruta}: PM-2, lecturas del estado en paralelo`);
+  assert.equal((lector.match(/await supabase\.rpc\(/g) || []).length, 0, `${ruta}: PM-2, ninguna lectura del estado en serie`);
+  assert.match(lector, /if \(checkoutIds\.length && !Array\.isArray\(detalleB05\?\.pagos\)\)/, `${ruta}: PM-2, la lectura directa de pagos solo como respaldo`);
+
+  const cobro = t.slice(t.indexOf('async function iniciarCobroCuentaF4('), t.indexOf('async function reintentarCobroF4('));
+  assert.match(cobro, /const terminal = recuperada\.recuperado === true && recuperada\.terminalId && recuperada\.sessionId\s*\? \{ terminalId: recuperada\.terminalId, sessionId: recuperada\.sessionId \}\s*: await contextoTerminalA02\(/, `${ruta}: PM-2, reutiliza el terminal recién comprobado`);
+  const marca = cobro.indexOf('marcarEmisionPendienteF4(empresaId, localActivoId, recuperada.cuentaId, checkoutCompletado.id, opciones);\n        // PM-2');
+  const cierre = cobro.indexOf('await cerrarCuentaPagadaF4(recuperada.cuentaId, checkoutCompletado.id, recuperada.cuentaVersion, terminal)\n');
+  const emision = cobro.indexOf('const fiscalEmitido = await emitirCheckoutFiscalC07D(');
+  const desmarca = cobro.indexOf('if (checkoutCompletado?.id && emisionTerminadaF4(fiscalEmitido)) desmarcarEmisionPendienteF4(');
+  assert.ok(marca > 0 && marca < cierre && cierre < emision && emision < desmarca, `${ruta}: PM-1, marca antes de cerrar y emitir; se borra después`);
+  assert.ok(cobro.indexOf('avisarAvanceF4(estadoFinal,') > 0 && cobro.indexOf('avisarAvanceF4(estadoFinal,') < cierre, `${ruta}: PM-2, la pantalla se actualiza antes de cerrar la cuenta`);
+  const marcaH23 = cobro.indexOf('marcarEmisionPendienteF4(empresaId, localActivoId, recuperada.cuentaId, checkoutCompletado.id, opciones);\n        avisarAvanceF4(estadoPrevio');
+  assert.ok(marcaH23 > 0 && marcaH23 < cobro.indexOf('const fiscalCierre = await emitirCheckoutFiscalC07D('), `${ruta}: PM-1, también en «Cerrar cuenta pagada»`);
+  assert.match(cobro, /if \(emisionTerminadaF4\(fiscalCierre\)\) desmarcarEmisionPendienteF4\(/, `${ruta}: PM-1, se borra la marca de «Cerrar cuenta pagada»`);
+
+  assert.match(t, /window\.addEventListener\("beforeunload", avisarAntesDeSalir\)/, `${ruta}: PM-1, aviso antes de salir`);
+  assert.match(t, /if \(!\(procesandoCobroF4 \|\| procesandoVentaRapida\) \|\| typeof window === "undefined"\) return void 0;/, `${ruta}: PM-1, el aviso solo mientras se procesa`);
+  assert.match(t, /Promise\.resolve\(reanudarEmisionesPendientesF4\(\)\)/, `${ruta}: PM-1, se reanuda al abrir el TPV`);
+  assert.match(t, /iniciarCobroCuentaF4, reintentarCobroF4, reanudarEmisionesPendientesF4, leerEstadoCobroF4, emitirCheckoutFiscalC07D, resolverTarjetaSimuladaQa,/, `${ruta}: PM-1, la función llega al TPV`);
+  assert.match(t, /opcionesServidor\.alAvanzar = \(estadoParcial, mensajeParcial\) =>/, `${ruta}: PM-2, el TPV recibe el avance`);
+
+  // Las marcas, en un localStorage simulado.
+  const ini = t.indexOf('  function claveEmisionesPendientesF4(');
+  const fin = t.indexOf('  async function reanudarEmisionesPendientesF4(');
+  const almacen = new Map();
+  const localStorage = { getItem: (k) => (almacen.has(k) ? almacen.get(k) : null), setItem: (k, v) => almacen.set(k, String(v)), removeItem: (k) => almacen.delete(k) };
+  const m = new Function('localStorage', t.slice(ini, fin) + '\nreturn { leerEmisionesPendientesF4, marcarEmisionPendienteF4, desmarcarEmisionPendienteF4, emisionTerminadaF4 };')(localStorage);
+  m.marcarEmisionPendienteF4('E', 'L', 'c1', 'k1', { codigoSerie: 'TPV' });
+  m.marcarEmisionPendienteF4('E', 'L', 'c1', 'k1', {});
+  m.marcarEmisionPendienteF4('E', 'L', 'c2', 'k2', {});
+  assert.equal(m.leerEmisionesPendientesF4('E', 'L').length, 2, 'PM-1: sin duplicados por cuenta y checkout');
+  assert.equal(m.leerEmisionesPendientesF4('E', 'OTRO').length, 0, 'PM-1: separado por local');
+  m.desmarcarEmisionPendienteF4('E', 'L', 'c1', 'k1');
+  assert.deepEqual(m.leerEmisionesPendientesF4('E', 'L').map((x) => x.cuentaId), ['c2']);
+  m.desmarcarEmisionPendienteF4('E', 'L', 'c2', 'k2');
+  assert.equal(almacen.size, 0, 'PM-1: sin pendientes no queda nada guardado');
+  almacen.set('la_suite_f4_emision_pendiente_v1:E:L', JSON.stringify([{ cuentaId: 'v', checkoutId: 'k', at: '2020-01-01T00:00:00Z' }]));
+  assert.equal(m.leerEmisionesPendientesF4('E', 'L').length, 0, 'PM-1: las marcas antiguas caducan');
+  assert.equal(m.emisionTerminadaF4({ ok: true }), true);
+  assert.equal(m.emisionTerminadaF4({ ok: false, disponible: false }), true, 'PM-1: sin emisión activa no se reintenta');
+  assert.equal(m.emisionTerminadaF4({ ok: false, error: 'x' }), false);
+}
+
 console.log('REDISENO_P06_PROPINA_CONTRACT=PASS');
