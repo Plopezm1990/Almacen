@@ -431,7 +431,7 @@
   // otra durante una pasada, se hace una más al terminar.
   var colaEnCurso = null;
   var colaRepetir = false;
-  window.subirPendientes = function () {
+  window.subirPendientes = async function () {
     if (colaEnCurso) { colaRepetir = true; return colaEnCurso; }
     colaEnCurso = (async function () {
       try {
