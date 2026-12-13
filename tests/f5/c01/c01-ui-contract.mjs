@@ -62,3 +62,74 @@ assert.match(migracion, /revoke all on function public\.abc_listar_responsables_
 assert.match(migracion, /grant execute on function public\.abc_listar_responsables_caja\([\s\S]*?to authenticated/i);
 
 console.log('ABC_F5_C01_UI_CONTRACT=PASS');
+
+// S11: ejecutar lógica real de apertura con transporte simulado, sin QA remoto.
+const { default: vm } = await import('node:vm');
+const fixtures = {
+  cajas: [{ id: 'A', nombre: 'Caja A', activo: true, empresa_id: 'EMP', local_id: 'LOCAL' }, { id: 'B', nombre: 'Caja B', activo: true, empresa_id: 'EMP', local_id: 'LOCAL' }],
+  sesiones: [], queryError: null, rpcError: null, calls: []
+};
+const client = {
+  from(table) {
+    let rows = table === 'cajas_fisicas' ? fixtures.cajas : fixtures.sesiones;
+    const query = {
+      select() { return this; },
+      eq(key, value) { rows = rows.filter(row => row[key] === value); return this; },
+      in(key, values) { rows = rows.filter(row => values.includes(row[key])); return this; },
+      order() { return this; },
+      then(resolve, reject) { return Promise.resolve({data: rows, error: fixtures.queryError}).then(resolve, reject); }
+    };
+    return query;
+  },
+  async rpc(name, payload) { fixtures.calls.push({name, payload}); return {data: {session_id:'new-session'}, error:fixtures.rpcError}; }
+};
+const sandbox = {
+  empresaDelLocalActivo:{id:'EMP'}, localActivoId:'LOCAL',
+  window:{getSupabaseClient:async()=>client},
+  contextoTerminalA02:async()=>({userId:'owner',terminalId:'terminal-B'}),
+  respuestaErrorA06:error=>({ok:false,error:error.message}),
+  uuidA02:()=> 'test-id', todayISO:()=> '2026-12-10'
+};
+vm.createContext(sandbox);
+for (const name of ['listarCajasAperturaC01','abrirSesionCajaA10']) {
+  const body = extraerFuncion(fuente,name);
+  assert.equal(body,extraerFuncion(recuperado,name));
+  vm.runInContext(body,sandbox);
+}
+const open = args=>sandbox.abrirSesionCajaA10(args);
+assert.equal((await open({fondoInicial:0})).error,'caja_contexto_ambiguo');
+assert.equal(fixtures.calls.length,0,'varias cajas no deben escoger la primera');
+assert.equal((await open({fondoInicial:0,cajaId:'B'})).ok,true);
+assert.equal(fixtures.calls[0].payload.p_caja_id,'B');
+assert.equal(fixtures.calls[0].payload.p_fondo_inicial,0);
+assert.equal(fixtures.calls[0].payload.p_terminal_id,'terminal-B');
+fixtures.calls=[];
+assert.equal((await open({cajaId:'OTRA'})).ok,false);
+fixtures.cajas[1].local_id='OTRO-LOCAL';
+assert.equal((await open({cajaId:'B'})).ok,false,'rechaza una caja fuera del local');
+fixtures.cajas[1].local_id='LOCAL';
+fixtures.cajas[1].activo=false;
+assert.equal((await open({cajaId:'B'})).ok,false,'rechaza caja desactivada después de mostrar selector');
+fixtures.cajas[1].activo=true;
+for (const estado of ['PREPARANDO_APERTURA','ABIERTA','EN_CIERRE','CIERRE_PROVISIONAL']) {
+  fixtures.sesiones=[{caja_id:'B',estado,empresa_id:'EMP',local_id:'LOCAL'}];
+  assert.equal((await open({cajaId:'B'})).error,'caja_seleccionada_ocupada');
+}
+fixtures.sesiones=[];
+fixtures.queryError=new Error('consulta_denegada');
+assert.equal((await open({cajaId:'B'})).error,'consulta_denegada');
+fixtures.queryError=null;
+assert.equal((await open({cajaId:'B',fondoInicial:-1})).error,'fondo_inicial_invalido');
+assert.equal(fixtures.calls.length,0,'validaciones fallidas nunca deben invocar apertura');
+fixtures.cajas=fixtures.cajas.slice(0,1);
+assert.equal((await open({fondoInicial:0})).ok,true,'una única caja disponible conserva compatibilidad');
+fixtures.rpcError=new Error('caja_limite_sesiones_alcanzado');
+assert.equal((await open({cajaId:'A'})).error,'caja_limite_sesiones_alcanzado','el selector no elude el límite del servidor');
+fixtures.cajas=[];
+assert.equal((await open({})).error,'caja_fisica_no_disponible');
+// Los tres puntos de entrada pasan selección explícita y bloquean apertura sin ella.
+assert.equal((fuente.match(/cajaId: seleccionCaja\.cajaId/g)||[]).length,3);
+assert.equal((fuente.match(/const seleccionCaja = useCajaAperturaC01\(abrirSesionCajaA10\)/g)||[]).length,3);
+assert.match(fuente,/datos\.key === contextoKey && !datos\.cargando/);
+assert.match(fuente,/return \(\) => \{ vigente = false; \}/);
+console.log('S11_SELECTOR_APERTURA_CASOS_DINAMICOS=PASS');
