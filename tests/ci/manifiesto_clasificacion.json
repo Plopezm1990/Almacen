@@ -1,8 +1,8 @@
 {
   "schema": "la-suite-puerta-ci-inventario-v1",
-  "total_inventory": 445,
+  "total_inventory": 446,
   "expected_counts": {
-    "active_contract": 428,
+    "active_contract": 429,
     "historical_expected_fail": 1,
     "utility": 11,
     "diagnostic": 5
