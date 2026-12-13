@@ -113747,10 +113747,10 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
         return data?.ok ? { ...data, ok: true, resultado: aprobar ? "APROBADO" : "RECHAZADO" } : { ok: false, error: "El servidor no confirmó la resolución de la tarjeta simulada." };
       } catch (error) {
         const msg = String(error?.message || error || "");
-        if (msg.includes("abc_qa_simulador_propietario_requerido")) return { ok: false, error: "Solo el Propietario puede resolver la tarjeta simulada." };
-        if (msg.includes("abc_qa_simulador_solo_qa")) return { ok: false, error: "El simulador de tarjeta solo funciona en el local de pruebas de QA." };
-        if (msg.includes("abc_qa_simulador_pago_no_pendiente")) return { ok: false, error: "Ese pago ya no está pendiente." };
-        if (msg.includes("abc_qa_simulador_importe_distinto")) return { ok: false, error: "El importe no coincide con el del intento." };
+        if (msg.includes("abc_qa_simulador_propietario_requerido") || msg.includes("qa_a2_propietario_requerido") || msg.includes("qa_a2_usuario_no_habilitado")) return { ok: false, error: "Solo el Propietario puede resolver la tarjeta simulada." };
+        if (msg.includes("abc_qa_simulador_solo_qa") || msg.includes("qa_a2_entorno_no_autorizado") || msg.includes("qa_a2_ambito_invalido") || msg.includes("qa_a2_local_inactivo")) return { ok: false, error: "El simulador de tarjeta solo funciona en el local de pruebas de QA." };
+        if (msg.includes("abc_qa_simulador_pago_no_pendiente") || msg.includes("qa_a2_estado_incompatible")) return { ok: false, error: "Ese pago ya no está pendiente." };
+        if (msg.includes("abc_qa_simulador_importe_distinto") || msg.includes("qa_a2_importe_distinto")) return { ok: false, error: "El importe no coincide con el del intento." };
         return { ok: false, error: mensajeErrorCobroF4(error) };
       }
     }

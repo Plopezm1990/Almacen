@@ -4,6 +4,12 @@ import fs from 'node:fs';
 
 const fuente = fs.readFileSync('fuente.js', 'utf8');
 const espejo = fs.readFileSync('source-recovery/fuente-recuperado.js', 'utf8');
+const instalarA2 = fs.readFileSync('supabase/qa-only/qa-a2-card/instalar.sql', 'utf8');
+// Códigos que la RPC A2 lanza de verdad y que la pantalla debe traducir (13/12/2026: antes
+// sólo se buscaban los códigos abc_qa_simulador_* de A1 y en A2 salía un mensaje genérico).
+const CODIGOS_A2 = ['qa_a2_propietario_requerido', 'qa_a2_usuario_no_habilitado', 'qa_a2_entorno_no_autorizado',
+  'qa_a2_ambito_invalido', 'qa_a2_local_inactivo', 'qa_a2_estado_incompatible', 'qa_a2_importe_distinto'];
+for (const codigo of CODIGOS_A2) assert.ok(instalarA2.includes(`'${codigo}'`), `la RPC A2 lanza ${codigo}`);
 
 function contrato(nombre, src) {
   const ini = src.indexOf('async function resolverTarjetaSimuladaQa(');
@@ -17,6 +23,7 @@ function contrato(nombre, src) {
   assert.match(cuerpo.slice(a2, a1), /p_importe: importeNumero/);
   assert.match(cuerpo.slice(a2, a1), /p_resultado: aprobar \? "CONFIRMADO" : "RECHAZADO"/);
   assert.match(cuerpo.slice(a2, a1), /p_motivo: aprobar \? null :/, `${nombre}: aprobación no envía motivo`);
+  for (const codigo of CODIGOS_A2) assert.ok(cuerpo.slice(a2, a1).includes(`msg.includes("${codigo}")`), `${nombre}: traduce ${codigo}`);
   assert.equal((cuerpo.match(/abc_qa_a2_resolver_tarjeta/g) || []).length, 1, `${nombre}: una sola llamada A2`);
   assert.equal((cuerpo.match(/abc_qa_confirmar_pago_simulado/g) || []).length, 1, `${nombre}: A1 permanece`);
   assert.equal((cuerpo.match(/abc_qa_rechazar_pago_simulado/g) || []).length, 1, `${nombre}: A1 permanece`);
