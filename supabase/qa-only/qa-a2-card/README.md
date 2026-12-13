@@ -180,3 +180,31 @@ Referencias revisadas: las funciones QA-A1 versionadas en `supabase/qa-only/func
 la migración `20260927203000_abc_f3_a08_2_payment_interlock.sql`,
 [funciones y privilegios Supabase](https://supabase.com/docs/guides/database/functions)
 y [changelog](https://supabase.com/changelog.md).
+
+## Reembolso con tarjeta simulado (H-27b, 13/12/2026)
+
+`reembolso-instalar.sql` crea `public.abc_qa_a2_resolver_reembolso`. Para quitarla está `reembolso-desinstalar.sql`. Ya está instalada en QA desde el 13/12/2026.
+
+**Qué hace:**
+- Hace de proveedor para un reembolso con tarjeta **aprobado y pendiente** de QA-A2.
+- Llama al resolvedor canónico `abc_resolver_reembolso`, que completa el efecto `PROVIDER_REEMBOLSO`.
+
+**Llamada:**
+
+```js
+await supabase.rpc('abc_qa_a2_resolver_reembolso', {
+  p_empresa_id: 'QA-EMP-A', p_local_id: 'QA-A2', p_reembolso_id: reembolso.id,
+  p_importe: 0.99, p_resultado: 'CONFIRMADO', p_motivo: null   // o 'RECHAZADO' con motivo
+});
+```
+
+**Barreras:**
+- Las mismas que la de cobro: JWT de QA, QA-EMP-A / QA-A2, Propietario activo, EUR, máximo 5,00 € e importe exacto.
+- Además:
+  - solo reembolsos de cobros que hizo **este** simulador (intento CONFIRMADO de `QA_A2_SIMULADO_TARJETA`);
+  - el reembolso debe estar aprobado;
+  - el efecto no puede haberlo tocado ningún trabajador.
+- Repetir con el mismo resultado no duplica nada.
+
+**Prueba local:**
+`A09_PGLITE_PACKAGE_ROOT=tests/f3/a09/node_modules/@electric-sql/pglite node supabase/qa-only/qa-a2-card/tests/reembolso-contract.mjs`
