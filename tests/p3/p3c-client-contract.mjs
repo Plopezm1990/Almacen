@@ -448,4 +448,78 @@ for (const codigoUi of [bundle, recuperado]) {
   assert.equal(llamadas.length, 1);
 }
 
+// Producción 13/12: tras iniciar sesión, la cola se pasa antes de conocer el
+// local; el pendiente (etiquetado con su contexto) se saltaba y no volvía a
+// intentarse hasta recargar. Al publicarse el contexto, se reintenta una vez.
+{
+  const llamadas = [];
+  let sinRed = true;
+  const e = entorno(async (nombre, args) => {
+    llamadas.push(args);
+    if (sinRed) return { data: null, error: { code: "NETWORK", message: "sin red" } };
+    return { data: { ok: true, catalogo_ya_sincronizado: true, lista_confirmada: args.p_nuevo }, error: null };
+  });
+  const esperar = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
+  const nuevo = [{ ...base[0], costo: 0.55 }];
+  await e.window.storage.set("productos", JSON.stringify(nuevo), false, {});
+  assert.equal(llamadas.length, 1);
+  assert.deepEqual(JSON.parse(e.datos.get("almacen__pendientes")), ["productos"]);
+
+  // Nueva sesión: aún no se sabe la empresa ni el local.
+  sinRed = false;
+  e.window.__empresaActivaIdParaContexto = null;
+  e.window.__localActivoIdParaContexto = null;
+  e.window.__instalacionSyncPermitida = true;
+  await e.window.subirPendientes();
+  await esperar();
+  assert.equal(llamadas.length, 1, "sin contexto, el pendiente no se sube");
+  assert.deepEqual(JSON.parse(e.datos.get("almacen__pendientes")), ["productos"]);
+
+  // Llega la empresa sola: todavía no basta.
+  e.window.__empresaActivaIdParaContexto = "empresa-test";
+  await esperar();
+  assert.equal(llamadas.length, 1, "sin local, no se reintenta");
+
+  // Llega el local: se reintenta una sola vez y la cola queda vacía.
+  e.window.__localActivoIdParaContexto = "local-test";
+  await esperar();
+  assert.equal(llamadas.length, 2, "al conocer el local se reintenta el pendiente");
+  assert.equal(llamadas[1].p_empresa_id, "empresa-test");
+  assert.equal(llamadas[1].p_local_id, "local-test");
+  assert.equal(JSON.stringify(llamadas[1].p_nuevo), JSON.stringify(nuevo));
+  assert.deepEqual(JSON.parse(e.datos.get("almacen__pendientes")), []);
+  assert.equal(e.subidasDirectas.length, 0);
+
+  // Volver a publicar el mismo contexto, o uno sin pendientes, no sube nada.
+  e.window.__localActivoIdParaContexto = "local-test";
+  e.window.__localActivoIdParaContexto = "otro-local";
+  await esperar();
+  assert.equal(llamadas.length, 2);
+}
+
+// Un pendiente de otro local no se sube al publicar un contexto distinto, ni
+// antes de validar la instalación.
+{
+  const llamadas = [];
+  let sinRed = true;
+  const e = entorno(async (nombre, args) => {
+    llamadas.push(args);
+    if (sinRed) return { data: null, error: { code: "NETWORK", message: "sin red" } };
+    return { data: { ok: true, catalogo_ya_sincronizado: true, lista_confirmada: args.p_nuevo }, error: null };
+  });
+  const esperar = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
+  await e.window.storage.set("productos", JSON.stringify([{ ...base[0], costo: 0.6 }]), false, {});
+  sinRed = false;
+  e.window.__instalacionSyncPermitida = false;
+  e.window.__localActivoIdParaContexto = null;
+  e.window.__localActivoIdParaContexto = "local-test";
+  await esperar();
+  assert.equal(llamadas.length, 1, "sin instalación validada no se sube");
+  e.window.__instalacionSyncPermitida = true;
+  e.window.__localActivoIdParaContexto = "otro-local";
+  await esperar();
+  assert.equal(llamadas.length, 1, "un pendiente de otro local no se sube");
+  assert.deepEqual(JSON.parse(e.datos.get("almacen__pendientes")), ["productos"]);
+}
+
 console.log("p3c-client-contract: OK");
