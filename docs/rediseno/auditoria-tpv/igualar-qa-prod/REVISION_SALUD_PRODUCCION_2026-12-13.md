@@ -42,5 +42,11 @@
   - Si los dos lados cambiaron el mismo campo, se queda el del dispositivo y queda apuntado en «Errores del sistema».
   - Si el reintento también falla, el guardado sigue pendiente como antes.
   - Prueba: `tests/p3/p3c-client-contract.mjs` OK.
-- **Producción: sin tocar.** Para arreglarla hacen falta dos autorizaciones: (1) aplicar la migración (comprobar la huella antes `9aa232…` y después `ef94da…`); (2) publicar la web.
+- (Actualizado: la migración ya está aplicada en producción; ver abajo.) Hacían falta dos autorizaciones: (1) aplicar la migración (comprobar la huella antes `9aa232…` y después `ef94da…`); (2) publicar la web.
 - Mientras tanto, **no borrar los datos del navegador** del dispositivo que guarda productos: allí están los cambios pendientes.
+
+## Aplicado en producción (13/12, con autorización)
+
+- Aplicado en un solo bloque con candados: comprobación de la huella antes (`9aa232…`) y después (`ef94da…`), más los permisos; si algo no cuadraba, se deshacía todo. Antes se ensayó en la copia local de producción, donde una segunda pasada quedó bloqueada por el candado, como debía.
+- Comprobado después: núcleo `ef94da557d5c3d4cc8c671a97827e3b4`, envoltorio sin cambios (`2ffe5a02…`), 527 funciones, 2 membresías activas. La lista sigue con 11 productos.
+- La lista aún tiene fecha del 9/12 y es lo esperado: el dispositivo atascado también choca con un conflicto de «alta» que solo arregla la web nueva. **Falta publicar la web.**
