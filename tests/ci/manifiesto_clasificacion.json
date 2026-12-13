@@ -1,15 +1,15 @@
 {
   "schema": "la-suite-puerta-ci-inventario-v1",
-  "total_inventory": 444,
+  "total_inventory": 446,
   "expected_counts": {
-    "active_contract": 427,
+    "active_contract": 429,
     "historical_expected_fail": 1,
     "utility": 11,
     "diagnostic": 5
   },
   "expected_environment_counts": {
     "node": {
-      "active_contract": 370,
+      "active_contract": 371,
       "historical_expected_fail": 0,
       "utility": 10,
       "diagnostic": 5
@@ -21,7 +21,7 @@
       "diagnostic": 0
     },
     "pglite": {
-      "active_contract": 23,
+      "active_contract": 24,
       "historical_expected_fail": 0,
       "utility": 1,
       "diagnostic": 0
@@ -2071,6 +2071,11 @@
       "environment": "pglite"
     },
     {
+      "path": "tests/rediseno/c04-cocina-no-bloquea-cierre-pglite-contract.mjs",
+      "classification": "active_contract",
+      "environment": "pglite"
+    },
+    {
       "path": "tests/rediseno/ensayo-f5-migraciones-pglite.mjs",
       "classification": "active_contract",
       "environment": "pglite"
@@ -2247,6 +2252,11 @@
     },
     {
       "path": "tests/rediseno/preview-arranque-resiliente-contract.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/rediseno/qa-a2-tarjeta-simulada-contract.mjs",
       "classification": "active_contract",
       "environment": "node"
     },

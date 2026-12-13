@@ -39,13 +39,17 @@ if (ini > 0 && fin > ini) {
 // ---------- B: cableado (fuente.js y su espejo) ----------
 for (const [nombre, t] of [['fuente.js', src], ['source-recovery/fuente-recuperado.js', espejo]]) {
   const tiene = (id, x) => check(`${id} [${nombre}]`, t.includes(x));
+  const noTiene = (id, x) => check(`${id} [${nombre}]`, !t.includes(x));
   tiene('B1 lee lo reembolsado por venta de la función de servidor, con su empresa y su local', 'supabase.rpc("abc_reembolsos_por_venta", { p_empresa_id: empresaId, p_local_id: localId })');
   check(`B2 no lee directamente reembolso_aplicaciones (el navegador no tiene permiso sobre esa tabla) [${nombre}]`, !/\.from\("reembolso_aplicaciones"\)/.test(t));
   tiene('B3 solo con la nube activa; no hace nada en modo local', 'if (!empresaId || !localId || typeof window === "undefined" || !window.__nubeActiva || typeof window.getSupabaseClient !== "function") return;');
   tiene('B4 no actualiza el estado si nada cambió (evita bucles de render, como en H-15)', 'if (vigente && firma !== reembolsosFirmaRef.current) {');
   tiene('B5 el historial toma lo reembolsado de la venta fiscal (o de la venta si es la misma)', 'const ventaFiscalRefReembolso = lineas.find((l22) => l22.ventaFiscalId)?.ventaFiscalId || ventaId;');
   tiene('B6 el historial se recalcula cuando llegan los reembolsos', '}, [movimientos, productos, reembolsosPorVentaTpv]);');
-  tiene('B7 lo devuelto se descuenta del neto sin contar dos veces una devolución con el mismo dinero', 'importeOriginal - Math.max(importeAsociadoDevuelto, reembolsadoEconomico)');
+  // 13/12/2026: en el servidor ningún reembolso nace de una devolución (son flujos independientes); con max() el neto quedaba alto si había los dos.
+  tiene('B7 la devolución y el reembolso económico se restan los dos del neto, con tope en 0', 'Math.max(0, Math.round((importeOriginal - importeAsociadoDevuelto - reembolsadoEconomico) * 100) / 100)');
+  noTiene('B7b ya no se resta solo el mayor de los dos', 'Math.max(importeAsociadoDevuelto, reembolsadoEconomico)');
+  tiene('B14 una venta reembolsada del todo no ofrece «Anular venta» y explica qué hacer', 'v22.estado === "ACTIVA" && v22.reembolsadaTotal ? h3("div", { role: "status", "data-anular-reembolsada": "1"');
   tiene('B8 el «Total vigente» sigue saliendo del neto (el contrato de PM09 lo fija) y las ventas reembolsadas del todo no cuentan en el ticket medio', '&& !v22.reembolsadaTotal);');
   tiene('B9 la lista de ventas marca la venta reembolsada', 'etiquetaReembolsoVentaTpv(v23) ? h3(Pill2, { color: C2.amber || C2.inkSoft }, etiquetaReembolsoVentaTpv(v23)) : null');
   tiene('B10 el detalle enseña el dinero devuelto y el neto aunque la venta siga ACTIVA', 'v22.reembolsadoEconomico > 0 ? h3("div", { className: "flex justify-between mt-1 text-[12px]", "data-venta-reembolso-economico": "1" }');

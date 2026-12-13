@@ -291,6 +291,10 @@ const EXCLUIDAS = new Set([
   // y producción. Lo prueba:
   //   tests/rediseno/productos-empresaid-heredado-pglite-contract.mjs
   '20261213100000_productos_empresaid_heredado_no_es_cambio_contexto.sql',
+  // Cierre de caja (13/12): los avisos de cocina ya no bloquean el cierre (F1-06/F2-03, decisión del propietario).
+  // Parchea la definición viva con candado de md5; aplicada en QA. Lo prueba:
+  //   tests/rediseno/c04-cocina-no-bloquea-cierre-pglite-contract.mjs
+  '20261213110000_c04_cocina_no_bloquea_cierre.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -446,6 +450,9 @@ const JUSTIFICACION = {
   ],
   '20261213100000_productos_empresaid_heredado_no_es_cambio_contexto.sql': [
     'tests/rediseno/productos-empresaid-heredado-pglite-contract.mjs',
+  ],
+  '20261213110000_c04_cocina_no_bloquea_cierre.sql': [
+    'tests/rediseno/c04-cocina-no-bloquea-cierre-pglite-contract.mjs',
   ],
 };
 

@@ -50,6 +50,7 @@ const HUECOS_CONOCIDOS = new Map([
   // vigiladas por tests/rediseno/h06-funciones-qa-versionadas-contract.mjs.
   ['abc_qa_confirmar_pago_simulado', 'simulador de tarjeta de QA (H-27): vive solo en el proyecto de pruebas, versionada en supabase/qa-only'],
   ['abc_qa_rechazar_pago_simulado', 'simulador de tarjeta de QA (H-27): vive solo en el proyecto de pruebas, versionada en supabase/qa-only'],
+  ['abc_qa_a2_resolver_tarjeta', 'simulador de tarjeta exclusivo de QA-A2: vive solo en el proyecto QA, versionado en supabase/qa-only/qa-a2-card; no se instala en producción'],
   // 13/12/2026: `pm11_crear_prefiltro_candidato` y `pm11_eliminar_prefiltro_candidato` ya no están aquí: las crea
   // 20261212150000_b2_funciones_nuevas_igualar_produccion.sql (B2, aplicado en producción el 12/12).
 ]);

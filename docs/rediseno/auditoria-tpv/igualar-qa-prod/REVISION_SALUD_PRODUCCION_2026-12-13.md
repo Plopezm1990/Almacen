@@ -57,4 +57,15 @@
 - El móvil afectado recargó la web nueva ya dentro de su local. Primer intento rechazado por `conflicto_alta` (400), la web leyó la lista de la nube y el reintento se guardó (200).
 - Lista de productos de producción actualizada a las 07:33:53 UTC: 11 productos, todos con `empresaId` y `localId`.
 - Pendiente menor: tras caducar la sesión o iniciar sesión, la cola pendiente se intenta subir antes de conocer el local, se salta y no se reintenta hasta recargar.
-  - **Arreglado en la rama (13/12, sin publicar):** `index-storage-bootstrap.js` vigila cuándo se publica la empresa y el local y, si hay pendientes de ese contexto, vuelve a pasar la cola una vez. Además la cola ya no puede correr dos veces a la vez (evita subir dos veces lo mismo). Prueba en `tests/p3/p3c-client-contract.mjs`, que falla sin el arreglo; pasan también `p1-denied-keys-solo-local`, `h57-arranque-produccion-runtime` y las pruebas que arrancan la página completa.
+  - **Arreglado y publicado (13/12, PR #248, deploy de Netlify `6b1e5113…`):** `index-storage-bootstrap.js` vigila cuándo se publica la empresa y el local y, si hay pendientes de ese contexto, vuelve a pasar la cola una vez. Además la cola ya no puede correr dos veces a la vez (evita subir dos veces lo mismo). Prueba en `tests/p3/p3c-client-contract.mjs`, que falla sin el arreglo; pasan también `p1-denied-keys-solo-local`, `h57-arranque-produccion-runtime` y las pruebas que arrancan la página completa.
+
+## Estado final de la revisión (13/12)
+
+| Hallazgo | Estado |
+|---|---|
+| Lista de productos sin guardarse desde el 9/12 | Resuelto y publicado (servidor + web) |
+| Pendientes que no se subían tras iniciar sesión | Resuelto y publicado (PR #248) |
+| Protección contra contraseñas filtradas (aviso de Supabase) | Aplazado a propósito: solo existe en el plan Pro (de pago) y la organización está en el plan gratuito. Activarlo si algún día se contrata Pro. La verificación en dos pasos ya está en uso. |
+| `abc_apariencia_colores_validos` sin `search_path` fijo | Aviso menor sin riesgo real (función sin acceso a tablas). No tocado. |
+| Avisos de rendimiento (índices) | Solo informativos; no hace falta actuar con el volumen actual. |
+| Avisos de seguridad restantes (RLS sin políticas, funciones `security definer`) | Son por diseño; ninguna función ejecutable por anónimos. |
