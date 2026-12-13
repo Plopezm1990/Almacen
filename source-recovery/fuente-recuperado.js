@@ -31890,7 +31890,7 @@ const ETIQUETAS_BLOQUEO_CIERRE = {
   CONTEO_FALTANTE: "Falta el conteo de efectivo.",
   DIFERENCIA_EFECTIVO: "El efectivo contado no coincide con el esperado.",
   PAGOS_PENDIENTES: "Hay pagos pendientes de resolver (por ejemplo, un cobro con tarjeta sin confirmar).",
-  EFECTOS_PENDIENTES: "Hay efectos pendientes del proveedor (por ejemplo, un reembolso de tarjeta sin resolver).",
+  EFECTOS_PENDIENTES: "Hay un cobro o un reembolso con tarjeta pendiente de respuesta del proveedor de pagos.", // F2-02 (13/12/2026): desde la migración c04 de cocina, solo los efectos del proveedor (PROVIDER_COBRO y PROVIDER_REEMBOLSO) bloquean el cierre.
   CONCILIACIONES_DOCUMENTALES_PENDIENTES: "Hay documentos de esta sesión pendientes de conciliación.",
   SESION_NO_REVISABLE: "La sesión ya no está en un estado revisable.",
   VENTAS_SIN_DOCUMENTO: "Hay ventas cobradas sin documento fiscal. Emite los documentos pendientes."
@@ -31943,6 +31943,9 @@ function CocinaA10({ productos = [], local = null, configEmpresa = null, listarE
   const [motivoDesvinculoC01, setMotivoDesvinculoC01] = (0, import_react4.useState)("");
   const [efectivoContado, setEfectivoContado] = (0, import_react4.useState)("0");
   const [estadoCierre, setEstadoCierre] = (0, import_react4.useState)("ABIERTA");
+  // F2-01 (auditoría TPV, 13/12/2026): «ABIERTA» es solo el valor inicial. Hasta que el servidor confirma el estado
+  // (o una acción de cierre lo cambia), la cabecera no debe afirmar un estado que no conoce.
+  const [estadoCierreConfirmado, setEstadoCierreConfirmado] = (0, import_react4.useState)(false);
   const [arqueoPrevio, setArqueoPrevio] = (0, import_react4.useState)(null);
   const [motivoReapertura, setMotivoReapertura] = (0, import_react4.useState)("");
   const [puedeReabrirCierre, setPuedeReabrirCierre] = (0, import_react4.useState)(null);
@@ -31996,8 +31999,12 @@ function CocinaA10({ productos = [], local = null, configEmpresa = null, listarE
   async function sincronizarCierre() {
     if (typeof consultarCierreCajaA10 !== "function") return null;
     const r2 = await consultarCierreCajaA10();
-    if (!r2?.ok) return null;
+    if (!r2?.ok) {
+      setEstadoCierreConfirmado(false);
+      return null;
+    }
     const estado = String(r2.sessionEstado || "");
+    setEstadoCierreConfirmado(estado === "ABIERTA" || estado === "EN_CIERRE" || estado === "CIERRE_PROVISIONAL");
     if (estado === "EN_CIERRE" || estado === "CIERRE_PROVISIONAL") {
       setEstadoCierre(estado);
       setArqueoPrevio(estado === "EN_CIERRE" && !r2.arqueoError ? r2.arqueoPrevio || null : null);
@@ -32120,6 +32127,7 @@ function CocinaA10({ productos = [], local = null, configEmpresa = null, listarE
     setTerminalCajaC01("");
     setMotivoDesvinculoC01("");
     setEstadoCierre("ABIERTA");
+    setEstadoCierreConfirmado(false);
     setArqueoPrevio(null);
     setMotivoReapertura("");
     setBloqueosCierre([]);
@@ -32167,6 +32175,7 @@ function CocinaA10({ productos = [], local = null, configEmpresa = null, listarE
     seleccionCaja.refrescar();
     setRequiereApertura(false);
     setEstadoCierre("ABIERTA");
+    setEstadoCierreConfirmado(true);
     setArqueoPrevio(null);
     setBloqueosCierre([]);
     setMensaje(`Sesión de caja abierta en ${resultado.caja_nombre || "la caja principal"} con fondo inicial de €${Number(fondoInicial || 0).toFixed(2)}.`);
@@ -32241,6 +32250,7 @@ function CocinaA10({ productos = [], local = null, configEmpresa = null, listarE
       return;
     }
     setEstadoCierre("EN_CIERRE");
+    setEstadoCierreConfirmado(true);
     setMensaje("Cierre iniciado. Revisa el efectivo contado y confirma el cierre provisional.");
     await refrescarCierreInfo();
   }
@@ -32262,6 +32272,7 @@ function CocinaA10({ productos = [], local = null, configEmpresa = null, listarE
       return;
     }
     setEstadoCierre("CIERRE_PROVISIONAL");
+    setEstadoCierreConfirmado(true);
     setArqueoPrevio(null);
     setBloqueosCierre(Array.isArray(resultado.blockers) ? resultado.blockers : []);
     setMensaje(`Cierre provisional registrado: contado €${Number(resultado.counted_amount || contado).toFixed(2)}, esperado €${Number(resultado.expected_amount || 0).toFixed(2)}, diferencia €${Number(resultado.difference || 0).toFixed(2)}. ${Number(resultado.difference || 0) !== 0 ? "Hay una diferencia: registra su motivo antes de finalizar." : "Puedes finalizarlo o reabrirlo con motivo."}`);
@@ -32298,6 +32309,7 @@ function CocinaA10({ productos = [], local = null, configEmpresa = null, listarE
       return;
     }
     setEstadoCierre("CERRADA_FINAL");
+    setEstadoCierreConfirmado(true);
     setRequiereApertura(true);
     setBloqueosCierre([]);
     setEstaciones([]);
@@ -32326,6 +32338,7 @@ function CocinaA10({ productos = [], local = null, configEmpresa = null, listarE
       return;
     }
     setEstadoCierre("ABIERTA");
+    setEstadoCierreConfirmado(true);
     setArqueoPrevio(null);
     setMotivoReapertura("");
     setBloqueosCierre([]);
@@ -32559,7 +32572,7 @@ function CocinaA10({ productos = [], local = null, configEmpresa = null, listarE
       h3(Btn, { small: true, variant: "ghost", onClick: () => setMostrarGestionCocina((v) => !v), "aria-expanded": gestionCocinaVisible }, gestionCocinaVisible ? "Ocultar gestión avanzada" : "Mostrar gestión avanzada")
     ),
     gestionCocinaVisible && !requiereApertura && iniciarCierreSesionCajaA10 ? h3(Card, { className: "mb-4", style: { background: C2.amberSoft, border: "none" } },
-      h3("div", { className: "text-[12.5px] font-semibold mb-1" }, "Cierre de sesión de caja · ", estadoCierre),
+      h3("div", { className: "text-[12.5px] font-semibold mb-1", "data-f2-01-estado-confirmado": estadoCierreConfirmado ? "1" : "0" }, "Cierre de sesión de caja · ", estadoCierreConfirmado ? estadoCierre : "estado sin confirmar desde este terminal"),
       ventasSinDocumento && ventasSinDocumento.length > 0 ? h3("div", { className: "mb-3 p-2 rounded-lg", style: { background: C2.redSoft || "#FCE8E6" }, "data-h38b-ventas-sin-documento": String(ventasSinDocumento.length) },
         h3("div", { className: "text-[11.5px] font-semibold mb-1", style: { color: C2.red } }, `Ventas cobradas sin documento fiscal (${ventasSinDocumento.length})`),
         h3("div", { className: "text-[11px] mb-2" }, "El cierre definitivo no se puede completar hasta emitir el documento de cada una."),

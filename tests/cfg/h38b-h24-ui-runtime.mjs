@@ -270,11 +270,39 @@ try {
     await act(async () => { set.call(contado, '0'); contado.dispatchEvent(new dom.window.Event('input', { bubbles: true })); });
     await clic(boton('Confirmar cierre provisional'));
     await esperar(40);
-    ok('C1 el cierre provisional explica cada bloqueo con una frase', texto().includes('Hay efectos pendientes del proveedor (por ejemplo, un reembolso de tarjeta sin resolver).') && texto().includes('Hay pagos pendientes de resolver') && texto().includes('Hay ventas cobradas sin documento fiscal. Emite los documentos pendientes.'), texto().slice(-900));
+    ok('C1 el cierre provisional explica cada bloqueo con una frase', texto().includes('Hay un cobro o un reembolso con tarjeta pendiente de respuesta del proveedor de pagos.') && texto().includes('Hay pagos pendientes de resolver') && texto().includes('Hay ventas cobradas sin documento fiscal. Emite los documentos pendientes.'), texto().slice(-900));
     ok('C2 y ya no dice «Pendiente operativo»', !texto().includes('Pendiente operativo'), texto().slice(-900));
     await clic(boton('Ensayar cierre C12'));
     await esperar(40);
-    ok('C3 el ensayo C12 usa las mismas frases', (texto().match(/Hay efectos pendientes del proveedor/g) || []).length >= 2 && (texto().match(/Hay ventas cobradas sin documento fiscal/g) || []).length >= 2, texto().slice(-1200));
+    ok('C3 el ensayo C12 usa las mismas frases', (texto().match(/Hay un cobro o un reembolso con tarjeta pendiente/g) || []).length >= 2 && (texto().match(/Hay ventas cobradas sin documento fiscal/g) || []).length >= 2, texto().slice(-1200));
+  }
+
+  // ================= F2-02 · el texto del bloqueo ya no habla de «efectos» ni pone ejemplos que pueden no ser la causa =================
+  {
+    const fuenteTexto = readFileSync(origen, 'utf8');
+    ok('F2-02a el texto antiguo «Hay efectos pendientes del proveedor (por ejemplo…» ha desaparecido', !fuenteTexto.includes('Hay efectos pendientes del proveedor'));
+  }
+
+  // ================= F2-01 · la cabecera del cierre no afirma «ABIERTA» si el servidor no lo ha confirmado =================
+  {
+    const env = entorno({ rol: 'Propietario', esperado: 0 });
+    await montarCierre(env);
+    await clic(boton('Mostrar gestión avanzada'));
+    await esperar(40);
+    const cab = () => document.querySelector('[data-f2-01-estado-confirmado]');
+    ok('F2-01a con el servidor respondiendo, la cabecera dice «ABIERTA» y figura como confirmada', cab()?.textContent === 'Cierre de sesión de caja · ABIERTA' && cab()?.getAttribute('data-f2-01-estado-confirmado') === '1', cab()?.outerHTML);
+    await clic(boton('Iniciar cierre'));
+    ok('F2-01b tras iniciar el cierre la cabecera dice «EN_CIERRE»', cab()?.textContent === 'Cierre de sesión de caja · EN_CIERRE' && cab()?.getAttribute('data-f2-01-estado-confirmado') === '1', cab()?.outerHTML);
+  }
+  {
+    // Caso de la Fase 2: este navegador no tiene terminal y el servidor no puede decir en qué estado está la sesión.
+    const env = entorno({ rol: 'Propietario', esperado: 0 });
+    env.A.consultarCierreCajaA10 = async () => ({ ok: false, error: 'terminal_sin_sesion_abierta' });
+    await montarCierre(env);
+    await clic(boton('Mostrar gestión avanzada'));
+    await esperar(40);
+    const cab = document.querySelector('[data-f2-01-estado-confirmado]');
+    ok('F2-01c sin estado del servidor la cabecera NO dice «ABIERTA»: dice que el estado está sin confirmar', cab && cab.getAttribute('data-f2-01-estado-confirmado') === '0' && cab.textContent === 'Cierre de sesión de caja · estado sin confirmar desde este terminal' && !cab.textContent.includes('ABIERTA'), cab?.outerHTML);
   }
 
   // ================= H-44 · «Reintentar aplicación» de un descuento =================

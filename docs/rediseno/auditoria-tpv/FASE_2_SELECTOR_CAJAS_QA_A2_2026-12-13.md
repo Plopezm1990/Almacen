@@ -34,10 +34,12 @@ El desplegable abierto es un control nativo del navegador y no sale en las captu
 
 1. **Terminal del navegador.** La sesión estaba ligada al terminal «QA PR244 terminal válido 20261210», que no tenía ningún dispositivo vinculado. Desde el TPV («Terminal de este navegador» → «Usar este terminal») se asignó a este navegador. En las vistas previas, esa asignación solo dura mientras la pestaña está abierta.
 2. **Hallazgo F2-01 (texto engañoso).** Sin terminal asignado, la pantalla de cierre dice «Cierre de sesión de caja · ABIERTA», aunque la sesión real estaba en CIERRE_PROVISIONAL. Debería decir que no se conoce el estado, como ya hace el arqueo («No se ha podido confirmar el estado de la sesión desde este terminal»).
+   - **Corregido el 13/12:** la cabecera solo muestra el estado cuando el servidor lo ha confirmado (o lo ha cambiado una acción de cierre); si no, dice «Cierre de sesión de caja · estado sin confirmar desde este terminal». Prueba de pantalla `tests/cfg/h38b-h24-ui-runtime.mjs`, casos F2-01a a F2-01c.
 3. **Primer ensayo C12: BLOQUEADO.** El motivo mostrado fue «efectos pendientes del proveedor (por ejemplo, un reembolso de tarjeta sin resolver)».
    - En realidad eran **5 efectos de cocina** (3 comandas y 2 cancelaciones) que quedaron PENDIENTE desde las pruebas del 12/12.
    - QA no tiene ningún trabajador de cocina que los procese. Sus funciones de servidor son solo `c07d-worker-qa` y `qa-card-worker`.
 4. **Hallazgo F2-02 (texto engañoso).** El aviso del bloqueo habla de «proveedor» y de «reembolso de tarjeta» cuando el bloqueo es de cocina. Debería nombrar el tipo real del efecto.
+   - **Corregido el 13/12:** desde la migración de cocina (F2-03), este bloqueo solo lo producen efectos `PROVIDER_COBRO` y `PROVIDER_REEMBOLSO`. El texto pasa a ser «Hay un cobro o un reembolso con tarjeta pendiente de respuesta del proveedor de pagos.» Casos C1, C3 y F2-02a de la misma prueba.
 5. **Hallazgo F2-03 (riesgo de producto; a decidir).** `abc_c04_bloqueos_cierre` bloquea el cierre si existe **cualquier** efecto pendiente del **local**: de cocina, de otra sesión o de otro día.
    - Si en producción se envían comandas a cocina sin un trabajador que las complete, **ninguna caja de ese local podrá cerrarse**.
    - Hoy producción no tiene ningún efecto (consulta de solo lectura: 0 filas), así que aún no ha ocurrido.
