@@ -1,15 +1,15 @@
 {
   "schema": "la-suite-puerta-ci-inventario-v1",
-  "total_inventory": 436,
+  "total_inventory": 443,
   "expected_counts": {
-    "active_contract": 419,
+    "active_contract": 426,
     "historical_expected_fail": 1,
     "utility": 11,
     "diagnostic": 5
   },
   "expected_environment_counts": {
     "node": {
-      "active_contract": 368,
+      "active_contract": 370,
       "historical_expected_fail": 0,
       "utility": 10,
       "diagnostic": 5
@@ -21,7 +21,7 @@
       "diagnostic": 0
     },
     "pglite": {
-      "active_contract": 17,
+      "active_contract": 22,
       "historical_expected_fail": 0,
       "utility": 1,
       "diagnostic": 0
@@ -1781,6 +1781,11 @@
       "environment": "node"
     },
     {
+      "path": "tests/pm26/p10-prefiltros-por-funcion-servidor-contract.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
       "path": "tests/pm27-mobile-logout-modal-fix.mjs",
       "classification": "active_contract",
       "environment": "node"
@@ -2032,6 +2037,36 @@
     },
     {
       "path": "tests/rediseno/h48-cerrar-cuenta-ignora-pagos-rechazados-pglite-contract.mjs",
+      "classification": "active_contract",
+      "environment": "pglite"
+    },
+    {
+      "path": "tests/rediseno/e1-reabrir-cierre-exige-permiso-pglite-contract.mjs",
+      "classification": "active_contract",
+      "environment": "pglite"
+    },
+    {
+      "path": "tests/rediseno/e2-a02-sellado-sobre-h48-pglite-contract.mjs",
+      "classification": "active_contract",
+      "environment": "pglite"
+    },
+    {
+      "path": "tests/rediseno/f1-06-venta-rapida-sin-cocina-pglite-contract.mjs",
+      "classification": "active_contract",
+      "environment": "pglite"
+    },
+    {
+      "path": "tests/rediseno/b1-b2-migraciones-produccion-contract.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/rediseno/b8-entrada-stock-pglite-contract.mjs",
+      "classification": "active_contract",
+      "environment": "pglite"
+    },
+    {
+      "path": "tests/rediseno/ensayo-f5-migraciones-pglite.mjs",
       "classification": "active_contract",
       "environment": "pglite"
     },

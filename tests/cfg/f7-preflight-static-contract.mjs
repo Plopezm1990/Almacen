@@ -264,6 +264,28 @@ const EXCLUIDAS = new Set([
   // H-17 (Ola 2): un disparador siembra la politica de segundo factor del Propietario en cada empresa nueva. Lo prueba:
   //   tests/rediseno/h17-empresa-nueva-politica-mfa-pglite-contract.mjs
   '20261128120000_abc_f6_empresa_nueva_con_politica_mfa_propietario.sql',
+  // E-1 (ensayo de la promoción F5, 12/12): 20261130180000 cambió ABC_CIERRE_REABRIR por ABC_CAJA_OPERAR al
+  // reescribir la reapertura de cierres. Parchea abc_reabrir_cierre_provisional detrás de 180000; lo prueba:
+  //   tests/rediseno/e1-reabrir-cierre-exige-permiso-pglite-contract.mjs
+  '20261212100000_abc_f5_c04_reabrir_exige_permiso_reabrir.sql',
+  // E-2 (ensayo de la promoción F5, 12/12): A-02 como parche vivo, para no quitar H-48 en producción.
+  // Parchea abc_cerrar_cuenta_pagada; lo prueba:
+  //   tests/rediseno/e2-a02-sellado-sobre-h48-pglite-contract.mjs
+  '20261212110000_a02_sellar_venta_fiscal_sobre_h48.sql',
+  // F1-06 (Fase 1, 12/12): la venta rápida no manda a cocina. Parchea el disparador de comandas y
+  // abc_completar_venta_rapida sobre la definición viva; lo prueba:
+  //   tests/rediseno/f1-06-venta-rapida-sin-cocina-pglite-contract.mjs
+  '20261212120000_f1_06_venta_rapida_sin_cocina.sql',
+  // B8 (12/12): la recepción de stock de producción fallaba («elem» ambiguo). Quita cinco declaraciones sin uso
+  // de registrar_entrada_stock; ya aplicada a mano en QA y producción. Lo prueba:
+  //   tests/rediseno/b8-entrada-stock-pglite-contract.mjs
+  '20261212130000_b8_arreglo_registrar_entrada_stock.sql',
+  // B1 y B2 (igualar producción con QA): ya aplicados en producción el 12/12 con autorización, desde
+  // docs/rediseno/auditoria-tpv/igualar-qa-prod/APLICAR_B1/B2_produccion.sql. Son ese texto con guardas para poder
+  // repetirse; ensayados en copias de producción. Lo prueba:
+  //   tests/rediseno/b1-b2-migraciones-produccion-contract.mjs
+  '20261212140000_b1_tpv_y_caja_igualar_produccion.sql',
+  '20261212150000_b2_funciones_nuevas_igualar_produccion.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -396,6 +418,26 @@ const JUSTIFICACION = {
     'tests/f5/c04/c04-close-implementation.mjs',
     'tests/f5/c04/c04-postgres-contract.mjs',
     'tests/f5/c04/c04-security-contract.mjs',
+  ],
+  '20261212100000_abc_f5_c04_reabrir_exige_permiso_reabrir.sql': [
+    'tests/rediseno/e1-reabrir-cierre-exige-permiso-pglite-contract.mjs',
+    'tests/rediseno/ensayo-f5-migraciones-pglite.mjs',
+  ],
+  '20261212110000_a02_sellar_venta_fiscal_sobre_h48.sql': [
+    'tests/rediseno/e2-a02-sellado-sobre-h48-pglite-contract.mjs',
+    'tests/rediseno/ensayo-f5-migraciones-pglite.mjs',
+  ],
+  '20261212120000_f1_06_venta_rapida_sin_cocina.sql': [
+    'tests/rediseno/f1-06-venta-rapida-sin-cocina-pglite-contract.mjs',
+  ],
+  '20261212130000_b8_arreglo_registrar_entrada_stock.sql': [
+    'tests/rediseno/b8-entrada-stock-pglite-contract.mjs',
+  ],
+  '20261212140000_b1_tpv_y_caja_igualar_produccion.sql': [
+    'tests/rediseno/b1-b2-migraciones-produccion-contract.mjs',
+  ],
+  '20261212150000_b2_funciones_nuevas_igualar_produccion.sql': [
+    'tests/rediseno/b1-b2-migraciones-produccion-contract.mjs',
   ],
 };
 
