@@ -30,6 +30,12 @@ for (const [name, text] of [['fuente.js', source], ['source-recovery/fuente-recu
 assert.match(source, /la-panel-orbita-resumen[\s\S]*Pulso de ventas[\s\S]*Pendientes del d\xEDa/, 'Inicio no conserva la composición de pulso y pendientes de la maqueta');
 assert.match(recovery, /la-panel-orbita-resumen[\s\S]*Pulso de ventas[\s\S]*Pendientes del d\xEDa/, 'source-recovery no conserva la composición de pulso y pendientes');
 assert.ok(css.includes('.la-panel-orbita-chart') && css.includes('.la-panel-orbita-pendientes'), 'la composición Órbita de Inicio no tiene reglas para gráfico y pendientes');
+assert.match(css, /\.la-orbita-espacios-sidebar\[data-la-navegacion="espacios-v1"\] \.la-orbita-espacios-tools\s*\{\s*display:\s*none\s*!important;/,
+  'las acciones ya disponibles en AV no se duplican en el lateral de espacios');
+assert.doesNotMatch(css, /(^|\})\s*\.la-orbita-espacios-tools\s*\{\s*display:\s*none/i,
+  'las acciones no deben ocultarse fuera del lateral nuevo de Órbita');
+assert.match(source, /className: "la-orbita-espacios-tools"[\s\S]{0,500}BotonTema[\s\S]{0,500}BotonSeguridadCuenta[\s\S]{0,500}BotonModoEmpleado/,
+  'las acciones ocultas del lateral siguen presentes para que AV reutilice sus manejadores');
 
 const normalizeNewlines = (text) => text.replace(/\r\n/g, '\n');
 const localAccessBlock = (text) => {
@@ -43,8 +49,8 @@ assert.match(source, /function entrarSinNube\(\)[\s\S]*__modoPruebasLocal = true
 assert.equal(localAccessBlock(source), localAccessBlock(recovery),
   'el acceso local debe conservar paridad entre fuente y recuperación');
 
-assert.match(index, /la-apariencia\.css\?v=qa-orbita-shell-v95-20261201/);
-assert.match(index, /fuente\.js\?v=qa-orbita-home-v17-cargos-20261201/, 'fuente.js debe invalidar la caché tras recuperar los cargos personalizados');
+assert.match(index, /la-apariencia\.css\?v=qa-orbita-shell-v100-20261204/);
+assert.match(index, /fuente\.js\?v=qa-orbita-home-v19-espacios-20261204/, 'fuente.js debe invalidar la caché tras corregir el foco en la navegación progresiva');
 // 25/11/2026: el menú Más del móvil ya no lleva una lista fija de Compras;
 // enseña «En <área>» con las pestañas de AREAS_ORBITA (tabla de
 // equivalencias aprobada). Albaranes sigue expuesto: está en la tabla y el
