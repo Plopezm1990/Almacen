@@ -71,6 +71,9 @@ referencia. Ver `auditoria-tpv/HALLAZGOS_TPV_2026-11-25.md`:
   compilado fuera de este repositorio. Para que deje de contradecir esta decisión hay que
   **añadir una pantalla «modo caja» con la doble banda** (las tres imágenes de arriba son su
   punto de partida) o marcar `tpv-01` como «TPV normal, no modo caja».
+- **Estado al 13/12/2026:** la aplicación ya cumple esta referencia (desviaciones de la tabla
+  anterior corregidas y probadas). La actualización de la maqueta queda como tarea documental
+  **T-DOC-01** en `auditoria-tpv/MATRIZ_ESTADO_TPV_2026-12-12.md`, sin impacto en el TPV.
 - `EQUIVALENCIAS_PESTANAS_ORBITA_2026-11-25.md` **enlaza aquí** para el modo caja.
 - Las capturas medidas del modo caja implantado están en
   `auditoria-tpv/evidencias/01…04-modo-caja-venta-rapida-*.jpg`.
