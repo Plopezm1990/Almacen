@@ -14,6 +14,12 @@ Estado: **B1 y B2 aplicados en producción el 12/12/2026, con autorización expr
    - Existen `abc_config_listar_plano_sala`, `abc_obtener_conteo_cierre` y las dos funciones de prefiltros.
 5. **Limpieza.** Se borró la tabla temporal y su esquema `igualar_tmp`.
    - Los datos siguen igual: 1 empleado, 2 membresías activas y 0 prefiltros.
+6. **Migraciones en el repositorio (13/12).**
+   - `supabase/migrations/20261212140000_b1_tpv_y_caja_igualar_produccion.sql` y `20261212150000_b2_funciones_nuevas_igualar_produccion.sql`.
+   - Son el texto aplicado, sin los candados y con guardas, así que se pueden ejecutar otra vez sin efecto.
+   - Ensayadas en copias de producción, antes y después de B1+B2, dos veces cada una: quedan igual que producción, restricciones incluidas.
+   - Contrato: `tests/rediseno/b1-b2-migraciones-produccion-contract.mjs`.
+   - En `supabase/qa-only` salen las seis funciones de vale regalo, ticket por correo y tipo de negocio, porque ya tienen migración.
 
 ## Qué traen
 
