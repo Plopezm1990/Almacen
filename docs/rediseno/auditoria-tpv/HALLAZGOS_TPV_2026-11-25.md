@@ -31,7 +31,7 @@ notebooks de solo lectura en el proyecto QA para consultar el servidor
 | H-04 | P2 | Encargos editables por tabla, sin pasar por funciones de servidor | CÓDIGO + SERVIDOR |
 | H-05 | P2 | Revertir anticipo sin interfaz; la función de servidor existe y no se usa | CÓDIGO + matriz |
 | H-06 | P2 | 14 funciones de QA sin migración, incluidos simuladores de cobro | CÓDIGO + SERVIDOR |
-| H-07 | P2 | El modo caja implantado no coincide con la maqueta Órbita aprobada — **decidido el 26/11: referencia oficial «doble banda»; falta actualizar la maqueta** | VIVO + decisión |
+| H-07 | P2 | El modo caja implantado no coincide con la maqueta Órbita aprobada — **aplicación corregida y probada según la referencia «doble banda»; la maqueta externa sigue pendiente (T-DOC-01, sin impacto funcional)** | VIVO + decisión |
 | H-08 | P3 | Contraste insuficiente en la categoría activa | VIVO |
 | H-09 | P3 | Categorías con desplazamiento horizontal en lugar de paginación | VIVO |
 | H-10 | P3 | En móvil, «Terminal» y «Salir del modo caja» quedan fuera de la vista | VIVO |
@@ -208,6 +208,14 @@ notebooks de solo lectura en el proyecto QA para consultar el servidor
   referencia: `../REFERENCIA_MODO_CAJA_DOBLE_BANDA_2026-11-26.md`. Queda pendiente solo
   **actualizar la maqueta Órbita** (paquete compilado fuera de este repositorio, no tocado):
   añadir una pantalla de modo caja con la doble banda o marcar `tpv-01` como «TPV normal».
+- **Estado (13/12/2026), separado en dos partes:**
+  1. **Aplicación: corregida y probada.** El modo caja sigue la doble banda y las desviaciones
+     H-01/H-12, H-02, H-03, H-08 a H-11, H-13 y H-16 están corregidas y probadas (ver
+     `MATRIZ_ESTADO_TPV_2026-12-12.md`, apartado 3.6).
+  2. **Maqueta externa: pendiente.** Está fuera de este repositorio y no afecta al funcionamiento
+     del TPV. El 13/12 se decidió seguir sin conectar el ordenador; queda como tarea documental
+     **T-DOC-01** de la matriz. Mientras tanto, `tpv-01` es el «TPV normal» y el modo caja se mide
+     contra la doble banda. H-07 **no está cerrado del todo** mientras la maqueta no se actualice.
 - **Recomendación original (decisión de producto, ya tomada):** confirmar o revocar la propuesta 1
   como referencia del modo caja y, en su caso, añadirla a la maqueta o al documento de
   equivalencias.

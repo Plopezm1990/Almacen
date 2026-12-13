@@ -135,7 +135,8 @@ Los recuentos de cuentas de noviembre (85, 89, 90, 83, 82…) son históricos: *
 | H-08, H-09, H-10, H-11, H-13 | Corregido y probado | Contraste, paginación de categorías, «Salir» visible en móvil, tarjetas compactas, sin botón de tema | Navegador en `localhost` a los cuatro tamaños ([ola 3][ola3]) | No se vieron en la vista previa con sesión; sin comparación píxel a píxel con la [referencia][ref] | Fase 2 (capturas) |
 | H-16 | Corregido y probado | Columnas por el ancho real; nombre en dos líneas | QA a 1440 y 390 px ([olas 3-5][qa345]) | — | — |
 | H-15 | Corregido y probado | Avisos en la tarjeta y en el ticket; pendiente «Piso por reponer» | QA: cuadra con el libro de stock ([olas 3-5][qa345]) | El pendiente no se apaga al reponer; no se permite vender por encima del stock total | — |
-| H-07 | **Requiere corrección** | Referencia oficial «doble banda» decidida ([referencia][ref]) | — | La maqueta Órbita (`tpv-01`, fuera del repositorio) sigue sin actualizar | Fase 4: actualizar la maqueta o marcar `tpv-01` como TPV normal |
+| H-07 · aplicación | **Corregido y probado** | El modo caja sigue la [referencia oficial «doble banda»][ref] (decidida el 26/11; imágenes de [ordenador](../referencias/modo-caja-doble-banda/a-ordenador.png), [tablet](../referencias/modo-caja-doble-banda/a-tablet.png) y [móvil](../referencias/modo-caja-doble-banda/a-movil.png)). Las desviaciones que encontró la auditoría están corregidas: H-01/H-12, H-02, H-03, H-08 a H-11, H-13 y H-16 (filas de arriba) | Las de esas filas: QA con sesión ([olas 3-5][qa345], [Fase 1][fase1]) y navegador en `localhost` a 1440, 1024, 390 y 320 px ([ola 3][ola3]); contrato `tests/rediseno/tpv-caja-orbita-contract.mjs` | Los límites ya anotados en H-01/H-12 y H-08 a H-13 (capturas con sesión en la vista previa; sin comparación píxel a píxel) | Fase 2 (capturas del modo caja) |
+| H-07 · maqueta externa | **Pendiente (solo documental)** | — | — | La maqueta Órbita (`LA-Suite-rediseno/dist`, pantalla `tpv-01`) está **fuera de este repositorio** y sigue mostrando catálogo a la izquierda y ticket a la derecha. **No afecta al funcionamiento del TPV**: no es código de la aplicación. Mientras tanto vale la regla escrita en [equivalencias](../EQUIVALENCIAS_PESTANAS_ORBITA_2026-11-25.md#modo-caja-del-tpv-decidido-el-26112026): `tpv-01` = TPV normal; modo caja = «doble banda» | Tarea documental **T-DOC-01** (sección 6), cuando haya acceso a la maqueta |
 
 ## 4. Decisiones de producto pendientes
 
@@ -160,10 +161,18 @@ Cada fase termina con un documento `CIERRE_FASE_N_TPV_<fecha>.md` en esta carpet
 | **1 · Pruebas reales en QA-A2** | **Cerrada el 12/12/2026** ([cierre][fase1]): 9 superadas (H-37, H-34, H-41, H-36, H-03, H-49, H-43, H-46 y dos terminales), 2 con límite (H-32 tiempo, H-33 llamada a llamada) y 2 pendientes de un Propietario/a (H-39, H-44). Hallazgos nuevos F1-01 a F1-06. Cuentas de prueba restauradas; la sesión de caja de QA-A2 queda en cierre provisional por F1-06 | Decidir F1-06; un Propietario/a para H-39 y H-44 | Filas actualizadas y filas F1-* |
 | **2 · Capturas del selector y del modo caja** | Varias cajas elegibles en QA-A2; capturas a 1440 × 900, 1024 × 768 y 390 × 844 comparadas con la [referencia «doble banda»][ref] | Autorización para crear y desactivar cajas temporales en QA-A2 | Capturas fiables y comparación |
 | **3 · Correcciones** | Causa de H-29; límites de H-35; resolvedor del reembolso con tarjeta (H-27b, solo QA-A2); tiempo de espera de H-32 | Revisión de cada propuesta antes de escribir migraciones | Cambios con contrato que falle con el código anterior |
-| **4 · Decisiones** | D-47, D-05, D-06, D-19, D-28, D3, D5, D6, limpieza de QA y maqueta (H-07) | Tus decisiones | Decisiones escritas y, si procede, más trabajo para la Fase 3 |
+| **4 · Decisiones** | D-47, D-05, D-06, D-19, D-28, D3, D5, D6, limpieza de QA | Tus decisiones | Decisiones escritas y, si procede, más trabajo para la Fase 3 |
 | **5 · Publicación** | Fusionar #244 y #245, y aplicar en producción lo que corresponda | **Autorización específica en cada paso** | Acta de lanzamiento |
 
 **Reglas para las migraciones.** Nada de `db push`, `migration repair` ni reaplicaciones automáticas para igualar historiales. Se compara la definición viva (md5 de `pg_get_functiondef` y permisos), no el nombre de la migración. Las diferencias más restrictivas de producción se conservan. No se crean en producción objetos que solo tienen sentido en QA ([criterio P2-SEC][p2sec]). El simulador de QA-A2 no va a `supabase/migrations`.
+
+## 6. Tareas documentales independientes
+
+No cambian la aplicación ni la base de datos. Se hacen cuando haya acceso a lo que necesitan.
+
+| Id | Tarea | Necesita | Hecho cuando |
+|---|---|---|---|
+| T-DOC-01 (de H-07) | Actualizar la maqueta Órbita externa (`LA-Suite-rediseno/dist`): añadir una pantalla «modo caja» con la doble banda, partiendo de las imágenes de [ordenador](../referencias/modo-caja-doble-banda/a-ordenador.png), [tablet](../referencias/modo-caja-doble-banda/a-tablet.png) y [móvil](../referencias/modo-caja-doble-banda/a-movil.png), o como mínimo rotular `tpv-01` como «TPV normal, no modo caja». Decidido el 13/12/2026 seguir sin conectar el ordenador | Acceso al ordenador o la copia donde está la maqueta | La maqueta deja de contradecir la [referencia][ref]; se anota aquí y en la fila «H-07 · maqueta externa» |
 
 [olas]: https://github.com/Plopezm1990/Almacen/blob/0b840af9886e8ddde662bee566c85cc6d763fffd/docs/rediseno/auditoria-tpv/CIERRE_OLAS_0_1_2_2026-11-27.md
 [nav]: https://github.com/Plopezm1990/Almacen/blob/0b840af9886e8ddde662bee566c85cc6d763fffd/docs/rediseno/auditoria-tpv/VERIFICACION_NAVEGADOR_OLA1_Y_H-48_2026-11-27.md
