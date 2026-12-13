@@ -113288,9 +113288,9 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
   }
   function errorRpcA02(error) {
     const msg = String(error?.message || error || "");
-    // PM-2 (tercera ronda): tras cualquier rechazo, el siguiente intento vuelve a leer terminal y sesión de caja.
-    globalThis.__laSuiteMemoriaTerminalA02?.clear();
     if (typeof esErrorDeRedTpv === "function" && esErrorDeRedTpv(msg)) return MENSAJE_SIN_RED_TPV;
+    // PM-2 (tercera ronda): tras un rechazo del servidor, el siguiente intento vuelve a leer terminal y sesión de caja.
+    globalThis.__laSuiteMemoriaTerminalA02?.clear();
     if (msg.includes("terminal_no_configurado")) return "No hay ningún terminal TPV activo configurado para este local.";
     if (msg.includes("terminal_contexto_ambiguo")) return "Este dispositivo todavía no tiene un terminal TPV asignado de forma inequívoca.";
     if (msg.includes("persistencia_terminal_no_disponible")) return "Este navegador no puede guardar de forma segura el terminal asignado. Activa el almacenamiento local antes de operar.";
@@ -113649,8 +113649,9 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
   }
   function mensajeErrorCobroF4(error) {
     const msg = String(error?.message || error || "");
-    globalThis.__laSuiteMemoriaTerminalA02?.clear();
     if (typeof esErrorDeRedTpv === "function" && esErrorDeRedTpv(msg)) return MENSAJE_SIN_RED_TPV;
+    // PM-2 (tercera ronda): tras un rechazo del servidor, el siguiente intento vuelve a leer terminal y sesión de caja.
+    globalThis.__laSuiteMemoriaTerminalA02?.clear();
     if (msg.includes("pago_pedido_no_listo")) return "Envía el pedido antes de iniciar el cobro.";
     if (msg.includes("pago_estado_incierto_existente") || msg.includes("cuenta_con_cobro_incierto")) return "Hay un cobro pendiente o incierto. Resuélvelo antes de iniciar otro.";
     if (msg.includes("checkout_cuenta_modificada")) return "La cuenta cambió después de preparar el cobro. Recarga antes de continuar.";
@@ -114440,10 +114441,14 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
     try {
       const supabase = await window.getSupabaseClient();
       const idsProductos = [...new Set(normalizadas.map((l22) => l22.productoId))];
+      const fingerprint = fingerprintLineasA02(normalizadas);
+      const pendingKey = clavePendienteA02(empresaId, localActivoId);
+      let pending = leerJsonLocalA02(pendingKey);
+      if (pending && pending.fingerprint !== fingerprint) throw new Error("pedido_a02_pendiente_distinto");
       // PM-2 (tercera ronda): terminal, catálogo y modalidades son lecturas independientes; se piden a la vez. La modalidad
-      // solo se usa si no hay una venta pendiente; si su lectura falla, el error se lanza donde se usa, como antes.
-      const modalidadAnticipadaA02 = Promise.resolve().then(() => resolverModalidadAperturaA02(supabase, empresaId, localActivoId, opciones?.modalidad));
-      modalidadAnticipadaA02.catch(() => {});
+      // solo se pide si no hay una venta pendiente (una pendiente conserva la suya); si falla, el error salta donde se usa.
+      const modalidadAnticipadaA02 = pending ? null : Promise.resolve().then(() => resolverModalidadAperturaA02(supabase, empresaId, localActivoId, opciones?.modalidad));
+      if (modalidadAnticipadaA02) modalidadAnticipadaA02.catch(() => {});
       const [contexto, { data: catalogo, error: catalogoError }] = await Promise.all([
         contextoTerminalA02(supabase, empresaId, localActivoId),
         supabase
@@ -114461,10 +114466,6 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
       if (monedas.length !== 1) throw new Error("moneda_tpv_ambigua");
       const currencyCode = monedas[0];
 
-      const fingerprint = fingerprintLineasA02(normalizadas);
-      const pendingKey = clavePendienteA02(empresaId, localActivoId);
-      let pending = leerJsonLocalA02(pendingKey);
-      if (pending && pending.fingerprint !== fingerprint) throw new Error("pedido_a02_pendiente_distinto");
       if (!pending) {
         const modalidadApertura = await modalidadAnticipadaA02;
         const cuentaId = uuidA02();

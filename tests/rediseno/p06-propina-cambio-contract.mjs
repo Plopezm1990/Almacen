@@ -150,16 +150,17 @@ for (const ruta of ['fuente.js', 'source-recovery/fuente-recuperado.js']) {
     const i = t.indexOf(rpc, t.indexOf('function crearLogicaVenta('));
     assert.ok(i > 0 && t.lastIndexOf('globalThis.__laSuiteMemoriaTerminalA02?.clear();', i) > i - 260, `${ruta}: se olvida el contexto antes de ${rpc}`);
   }
-  assert.match(t, /function errorRpcA02\(error\) \{[\s\S]{0,260}globalThis\.__laSuiteMemoriaTerminalA02\?\.clear\(\);/, `${ruta}: un rechazo olvida el contexto`);
-  assert.match(t, /function mensajeErrorCobroF4\(error\) \{\s*const msg = [^\n]*\n\s*globalThis\.__laSuiteMemoriaTerminalA02\?\.clear\(\);/, `${ruta}: un fallo de cobro olvida el contexto`);
+  assert.match(t, /function errorRpcA02\(error\) \{[\s\S]{0,420}globalThis\.__laSuiteMemoriaTerminalA02\?\.clear\(\);/, `${ruta}: un rechazo olvida el contexto`);
+  assert.match(t, /function mensajeErrorCobroF4\(error\) \{[\s\S]{0,420}globalThis\.__laSuiteMemoriaTerminalA02\?\.clear\(\);/, `${ruta}: un fallo de cobro olvida el contexto`);
 }
 
 // PM-2, tercera tanda: al guardar la venta, terminal, catálogo y modalidades se piden a la vez.
 for (const ruta of ['fuente.js', 'source-recovery/fuente-recuperado.js']) {
   const t = fs.readFileSync(ruta, 'utf8');
   assert.match(t, /const \[contexto, \{ data: catalogo, error: catalogoError \}\] = await Promise\.all\(\[\s*contextoTerminalA02\(supabase, empresaId, localActivoId\),\s*supabase\s*\.from\("catalogo_tpv_productos"\)/, `${ruta}: terminal y catálogo a la vez`);
+  assert.match(t, /const modalidadAnticipadaA02 = pending \? null : /, `${ruta}: con una venta pendiente no se vuelve a pedir la modalidad`);
   assert.ok(t.indexOf('const modalidadAnticipadaA02 = ') > 0 && t.indexOf('const modalidadAnticipadaA02 = ') < t.indexOf('const [contexto, { data: catalogo'), `${ruta}: la modalidad se pide a la vez`);
-  assert.match(t, /modalidadAnticipadaA02\.catch\(\(\) => \{\}\);/, `${ruta}: un fallo anticipado no queda sin tratar`);
+  assert.match(t, /if \(modalidadAnticipadaA02\) modalidadAnticipadaA02\.catch\(\(\) => \{\}\);/, `${ruta}: un fallo anticipado no queda sin tratar`);
   assert.match(t, /const modalidadApertura = await modalidadAnticipadaA02;/, `${ruta}: la modalidad se usa solo al crear la venta pendiente`);
 }
 
