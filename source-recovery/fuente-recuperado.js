@@ -5111,7 +5111,7 @@ function GestionAlmacen() {
   const { addEmpleado, updateEmpleado, deleteEmpleado, reactivarEmpleado, anonimizarEmpleado, registrarAusencia, eliminarAusencia, registrarEpi, eliminarEpi, crearCuentaEmpleado } = crearLogicaPersonal({ empleados, setEmpleados, registrarAuditoria, setNominas, setEstadoCuentasPM11, localActivoId, locales, empresaId: empresaDelLocalActivo?.id || null });
   const { addTurno, updateTurno, deleteTurno, copiarSemana } = crearLogicaTurnos({ turnos, setTurnos, empleados, localActivoId });
   const { producir, anularProduccion } = crearLogicaProduccion({ fichasCosto, productos, setProductos, movimientos, setMovimientos, setOrdenesProduccion, registrarAuditoria, localActivoId, locales });
-  const { listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, venderCarrito, venderLocal, anularVenta, cerrarCuentasSinActividadA06, venderLineas, venderLote, devolverLote, venderCarritoA02, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, cargarMapaConfiguracionSalaA07, asignarMesaCuentaA07, listarResponsablesCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, listarEstacionesA10, listarComandasA10, crearEstacionA10, actualizarEstacionA10, asignarProductoEstacionA10, enviarCambioComandaA10, reimprimirComandaA10, resolverMermaComandaA10, iniciarCobroCuentaF4, reintentarCobroF4, reanudarEmisionesPendientesF4, leerEstadoCobroF4, emitirCheckoutFiscalC07D, cerrarCuentaPagadaF4, resolverTarjetaSimuladaQa, prepararTicketFiscalQa, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, procesarColaFiscalQaC07D, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCategoriasTpv, configurarCategoriasTpv, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, listarCuentasAparcadasA06, unirCuentasA08 } = crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos, arqueos, localActivoId, empresaDelLocalActivo, registrarAuditoria });
+  const { listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, venderCarrito, venderLocal, anularVenta, cerrarCuentasSinActividadA06, venderLineas, venderLote, devolverLote, venderCarritoA02, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, cargarMapaConfiguracionSalaA07, asignarMesaCuentaA07, listarResponsablesCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, listarEstacionesA10, listarComandasA10, crearEstacionA10, actualizarEstacionA10, asignarProductoEstacionA10, enviarCambioComandaA10, reimprimirComandaA10, resolverMermaComandaA10, iniciarCobroCuentaF4, reintentarCobroF4, reanudarEmisionesPendientesF4, venderRapidoEfectivoA02, leerEstadoCobroF4, emitirCheckoutFiscalC07D, cerrarCuentaPagadaF4, resolverTarjetaSimuladaQa, prepararTicketFiscalQa, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, procesarColaFiscalQaC07D, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCategoriasTpv, configurarCategoriasTpv, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, listarCuentasAparcadasA06, unirCuentasA08 } = crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos, arqueos, localActivoId, empresaDelLocalActivo, registrarAuditoria });
   const { abrirSesionCajaA10, consultarEsperadoCajaA24, iniciarCierreSesionCajaA10, confirmarCierreProvisionalA10, finalizarCierreSesionCajaA10, reabrirCierreProvisionalA10, consultarCierreCajaA10, registrarDiferenciaCajaA10, decidirDiferenciaCajaA10 } = crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos, arqueos, localActivoId, empresaDelLocalActivo, registrarAuditoria });
   const { addCliente, updateCliente, deleteCliente, anonimizarCliente } = crearLogicaClientes({ clientes, setClientes, registrarAuditoria, empresaId: empresaDelLocalActivo?.id || null, actorNombre: nombreActivoEmpleado || "Propietario/a" });
   const { addEncargo, updateEncargo, deleteEncargo, cancelarEncargo, entregarEncargo, devolverEncargo, registrarAnticipoEncargo, revertirAnticipoEncargo, devolverAnticipoEncargo } = crearLogicaEncargos({ encargos, setEncargos, registrarAuditoria, productos, clientes, setProductos, setMovimientos, venderLote, devolverLote, localActivoId, empresaId: empresaDelLocalActivo?.id || null, locales });
@@ -6263,7 +6263,7 @@ function GestionAlmacen() {
       movimientos: movimientosDelLocalActivo,
       setTab: cambiarTabPM15
     }
-  ), tab === "venta" && (localInformeId && localActivoId === localInformeId ? /* @__PURE__ */ import_react4.default.createElement(VentaRapida, { productos: productosDelLocalActivo, venderCarrito: venderCarritoA02, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, asignarMesaCuentaA07, listarResponsablesCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, nombreResponsableActualA07: miPerfil?.nombre || nombreActivoEmpleado || "", anularVenta, puedeAnularVenta: !(typeof window !== "undefined" && window.__nubeActiva === true) || ["Propietario", "Encargado"].includes(String(miPerfil?.rol || "")), movimientos: movimientosDelLocalActivo, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, registrarAuditoria, iniciarCobroCuentaF4, reintentarCobroF4, reanudarEmisionesPendientesF4, leerEstadoCobroF4, emitirCheckoutFiscalC07D, resolverTarjetaSimuladaQa, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, abrirSesionCajaA10, irACaja: () => setTab("caja"), aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCategoriasTpv, configurarCategoriasTpv, temaOscuro, setTemaOscuro, local: locales.find((l22) => l22.id === localActivoId) || null, configEmpresa: empresaDelLocalActivo, listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, mesaDestino: mesaDestinoTpv, cerrarCuentasSinActividadA06, puedeLimpiarCuentasA06: typeof window !== "undefined" && window.__nubeActiva === true && ["Propietario", "Encargado"].includes(String(miPerfil?.rol || "")), cargarSalaDestino: () => cargarMapaSalaA07({ paraPanel: true }), listarCuentasAparcadasA06, unirCuentasA08 }) : /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement(Card, { className: "p-5 mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[16px] font-semibold mb-2" }, "TPV"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]", style: { color: C2.inkSoft } }, "El TPV no puede abrirse en Todos los locales. Selecciona un local concreto: cada venta, stock y caja pertenecen a un único local.")), /* @__PURE__ */ import_react4.default.createElement(SelectorLocalInformes, { locales: localesEmpresaActiva, empresas, empresaActivaId: empresaDelLocalActivo?.id || "", onCambiarEmpresa: seleccionarContextoEmpresaPM32, valor: localInformeId, onChange: seleccionarContextoLocal }))), tab === "cocina" && /* @__PURE__ */ import_react4.default.createElement(CocinaA10, { productos: productosDelLocalActivo, local: localActivoId ? locales.find((l22) => l22.id === localActivoId) || null : null, configEmpresa: empresaDelLocalActivo, listarEstacionesA10, listarComandasA10, crearEstacionA10, actualizarEstacionA10, asignarProductoEstacionA10, enviarCambioComandaA10, reimprimirComandaA10, resolverMermaComandaA10, rolPerfil: miPerfil?.rol || "", pedidoDestino: pedidoDestinoCocina, limpiarPedidoDestino: () => setPedidoDestinoCocina(null) }), tab === "encargos" && /* @__PURE__ */ import_react4.default.createElement(
+  ), tab === "venta" && (localInformeId && localActivoId === localInformeId ? /* @__PURE__ */ import_react4.default.createElement(VentaRapida, { productos: productosDelLocalActivo, venderCarrito: venderCarritoA02, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, asignarMesaCuentaA07, listarResponsablesCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, nombreResponsableActualA07: miPerfil?.nombre || nombreActivoEmpleado || "", anularVenta, puedeAnularVenta: !(typeof window !== "undefined" && window.__nubeActiva === true) || ["Propietario", "Encargado"].includes(String(miPerfil?.rol || "")), movimientos: movimientosDelLocalActivo, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, registrarAuditoria, iniciarCobroCuentaF4, reintentarCobroF4, reanudarEmisionesPendientesF4, venderRapidoEfectivoA02, leerEstadoCobroF4, emitirCheckoutFiscalC07D, resolverTarjetaSimuladaQa, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, abrirSesionCajaA10, irACaja: () => setTab("caja"), aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCategoriasTpv, configurarCategoriasTpv, temaOscuro, setTemaOscuro, local: locales.find((l22) => l22.id === localActivoId) || null, configEmpresa: empresaDelLocalActivo, listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, mesaDestino: mesaDestinoTpv, cerrarCuentasSinActividadA06, puedeLimpiarCuentasA06: typeof window !== "undefined" && window.__nubeActiva === true && ["Propietario", "Encargado"].includes(String(miPerfil?.rol || "")), cargarSalaDestino: () => cargarMapaSalaA07({ paraPanel: true }), listarCuentasAparcadasA06, unirCuentasA08 }) : /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement(Card, { className: "p-5 mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[16px] font-semibold mb-2" }, "TPV"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]", style: { color: C2.inkSoft } }, "El TPV no puede abrirse en Todos los locales. Selecciona un local concreto: cada venta, stock y caja pertenecen a un único local.")), /* @__PURE__ */ import_react4.default.createElement(SelectorLocalInformes, { locales: localesEmpresaActiva, empresas, empresaActivaId: empresaDelLocalActivo?.id || "", onCambiarEmpresa: seleccionarContextoEmpresaPM32, valor: localInformeId, onChange: seleccionarContextoLocal }))), tab === "cocina" && /* @__PURE__ */ import_react4.default.createElement(CocinaA10, { productos: productosDelLocalActivo, local: localActivoId ? locales.find((l22) => l22.id === localActivoId) || null : null, configEmpresa: empresaDelLocalActivo, listarEstacionesA10, listarComandasA10, crearEstacionA10, actualizarEstacionA10, asignarProductoEstacionA10, enviarCambioComandaA10, reimprimirComandaA10, resolverMermaComandaA10, rolPerfil: miPerfil?.rol || "", pedidoDestino: pedidoDestinoCocina, limpiarPedidoDestino: () => setPedidoDestinoCocina(null) }), tab === "encargos" && /* @__PURE__ */ import_react4.default.createElement(
     Encargos,
     {
       encargosPendientes: encargosPendientesDelLocalActivo,
@@ -13519,6 +13519,197 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
     }
   }
 
+  // PM-2 (cuarta tanda, 13/12/2026): venta rápida en efectivo en UNA llamada al servidor (abc_venta_rapida_efectivo).
+  // La función del servidor encadena las mismas operaciones de siempre en una transacción: o la venta queda cobrada y
+  // cerrada, o no queda nada. Si se pierde la respuesta, repetir con los mismos identificadores devuelve el resultado
+  // guardado; por eso se guardan en el navegador antes de llamar y solo se borran con una respuesta clara.
+  // Devuelve { noDisponible: true } cuando no aplica (líneas con opciones, servidor sin la función): entonces la
+  // pantalla sigue por el camino de siempre.
+  async function venderRapidoEfectivoA02(lineasEntrada, importeRecibido, opciones = {}) {
+    if (!localActivoId) return { ok: false, noDisponible: true };
+    const empresaId = empresaDelLocalActivo?.id || null;
+    if (!empresaId) return { ok: false, noDisponible: true };
+    const hayConexion = typeof window !== "undefined" && window.__nubeActiva && typeof window.getSupabaseClient === "function";
+    if (!hayConexion) return { ok: false, noDisponible: true };
+    const lineas = (Array.isArray(lineasEntrada) ? lineasEntrada : []).map((l22) => ({
+      producto_id: String(l22?.productoId || ""),
+      cantidad: Number(l22?.cantidad),
+      nota: String(l22?.nota || "").trim().slice(0, 500),
+      configurada: !!l22?.configuracionA04
+    }));
+    if (!lineas.length || lineas.some((l22) => l22.configurada || !l22.producto_id || !Number.isFinite(l22.cantidad) || l22.cantidad <= 0)) {
+      return { ok: false, noDisponible: true };
+    }
+    const recibido = Math.round(Number(importeRecibido) * 100) / 100;
+    if (!Number.isFinite(recibido) || recibido <= 0) return { ok: false, noDisponible: true };
+    const productosCarrito = lineas.map((l22) => productos.find((p22) => p22.id === l22.producto_id));
+    if (productosCarrito.some((p22) => !p22 || !productoEsDelLocalActivoVenta(p22))) return { ok: false, noDisponible: true };
+    // Con una venta del camino de siempre a medias, se termina por ese camino.
+    if (leerJsonLocalA02(clavePendienteA02(empresaId, localActivoId))) return { ok: false, noDisponible: true };
+
+    const clave = `la_suite_vr_efectivo_pendiente_v1:${empresaId}:${localActivoId}`;
+    const huella = JSON.stringify({ lineas: lineas.map(({ configurada, ...resto }) => resto), recibido });
+    try {
+      const supabase = await window.getSupabaseClient();
+      let pendiente = leerJsonLocalA02(clave);
+      if (pendiente && pendiente.huella !== huella) {
+        // Un intento anterior con otro carrito quedó sin respuesta: antes de cobrar otra venta se comprueba qué pasó.
+        const consulta = await supabase.rpc("abc_consultar_operacion", { p_empresa_id: empresaId, p_local_id: localActivoId, p_operation_id: pendiente.operationId });
+        const msgConsulta = String(consulta?.error?.message || consulta?.error || "");
+        if (consulta?.error && msgConsulta.includes("operacion_no_encontrada_o_no_autorizada")) {
+          try { localStorage.removeItem(clave); } catch (e2) {}
+          pendiente = null;
+        } else if (String(consulta?.data?.status || "") === "COMPLETADA") {
+          try { localStorage.removeItem(clave); } catch (e2) {}
+          return { ok: false, error: "La venta rápida anterior, que se quedó sin respuesta, sí se cobró y está en el historial. Revisa el carrito antes de cobrar otra." };
+        } else {
+          return { ok: false, error: "Hay una venta rápida anterior sin confirmar. Espera unos segundos y vuelve a pulsar «Cobrar ahora»." };
+        }
+      }
+      if (!pendiente) {
+        const cuentaId = uuidA02();
+        pendiente = {
+          version: 1,
+          huella,
+          operationId: `vr.efectivo.${cuentaId}`,
+          cuentaId,
+          pedidoId: uuidA02(),
+          checkoutId: uuidA02(),
+          pagoId: uuidA02(),
+          intentoId: uuidA02(),
+          lineas: lineas.map(({ configurada, ...resto }) => ({ ...resto, linea_id: uuidA02() })),
+          createdAt: (/* @__PURE__ */ new Date()).toISOString()
+        };
+        if (!guardarJsonLocalA02(clave, pendiente)) return { ok: false, noDisponible: true };
+      }
+      const terminal = await contextoTerminalA02(supabase, empresaId, localActivoId);
+      const tipoDocumento = String(opciones?.tipoDocumento || "FACTURA").trim().toUpperCase();
+      // La configuración fiscal no depende de la venta: se pide a la vez.
+      const configuracionFiscalAnticipada = Promise.resolve(leerConfiguracionEmisionC07D(tipoDocumento))
+        .catch((errorConfig) => ({ ok: false, error: mensajeErrorCobroF4(errorConfig) }));
+      let resultado = null;
+      try {
+        resultado = await rpcA02ConRecuperacion(supabase, "abc_venta_rapida_efectivo", {
+          p_operation_id: pendiente.operationId,
+          p_empresa_id: empresaId,
+          p_local_id: localActivoId,
+          p_terminal_id: terminal.terminalId,
+          p_session_id: terminal.sessionId,
+          p_cuenta_id: pendiente.cuentaId,
+          p_pedido_id: pendiente.pedidoId,
+          p_checkout_id: pendiente.checkoutId,
+          p_pago_id: pendiente.pagoId,
+          p_intento_id: pendiente.intentoId,
+          p_lineas: pendiente.lineas,
+          p_importe_recibido: recibido
+        }, empresaId, localActivoId, pendiente.operationId);
+      } catch (errorVenta) {
+        const msg = String(errorVenta?.message || errorVenta || "");
+        if (msg.includes("abc_venta_rapida_efectivo") && (msg.includes("PGRST202") || msg.includes("Could not find the function") || msg.includes("does not exist"))) {
+          try { localStorage.removeItem(clave); } catch (e2) {}
+          return { ok: false, noDisponible: true };
+        }
+        if (msg.includes("operacion_a02_estado_desconocido") || msg.includes("a02_rpc_timeout") || msg.includes("venta_rapida_operacion_en_curso")
+            || (typeof esErrorDeRedTpv === "function" && esErrorDeRedTpv(msg))) {
+          // Sin respuesta clara: se conservan los identificadores para que el siguiente intento no cobre dos veces.
+          return { ok: false, incierto: true, error: "No se ha podido confirmar si la venta se ha cobrado. No cambies el carrito: vuelve a pulsar «Cobrar ahora» y se comprobará sin cobrar dos veces." };
+        }
+        // Cualquier otro error deshace la operación entera en el servidor: no queda nada cobrado.
+        try { localStorage.removeItem(clave); } catch (e2) {}
+        const mensaje = msg.includes("efectivo_insuficiente")
+          ? "El efectivo recibido no cubre el total calculado por el servidor."
+          : mensajeErrorCobroF4(errorVenta);
+        return { ok: false, error: `${mensaje} No se ha cobrado nada.` };
+      }
+      try { localStorage.removeItem(clave); } catch (e2) {}
+      if (!resultado?.ok || String(resultado.cuenta_estado || "") !== "CERRADA") {
+        return { ok: false, error: "El servidor no confirmó la venta rápida. Revisa el historial antes de repetir el cobro." };
+      }
+
+      const lineasServidor = Array.isArray(resultado.lineas) ? resultado.lineas : [];
+      const contextoGuardado = guardarContextoCuentaA02(empresaId, localActivoId, {
+        schemaVersion: 1,
+        empresaId,
+        localId: localActivoId,
+        cuentaId: resultado.cuenta_id,
+        cuentaVersion: versionServidorA02(resultado.cuenta_version, "vr.cuenta_version"),
+        pedidoId: resultado.pedido_id,
+        pedidoVersion: versionServidorA02(resultado.pedido_version, "vr.pedido_version"),
+        pedidoEstado: String(resultado.pedido_estado || "CERRADO"),
+        lineas: lineasServidor.map((l22) => ({
+          lineaId: l22.linea_id,
+          lineaVersion: versionServidorA02(l22.linea_version, "vr.linea_version"),
+          estado: String(l22.estado || "SERVIDA"),
+          productoId: l22.producto_id,
+          cantidad: Number(l22.cantidad),
+          nota: String(l22.nota || ""),
+          configuradaA04: false,
+          configuracionA04: null,
+          opciones: [],
+          total: importeServidorA02(l22.total, "vr.linea_total")
+        })),
+        terminalId: terminal.terminalId,
+        sessionId: terminal.sessionId,
+        operatingDay: String(resultado.operating_day),
+        currencyCode: String(resultado.currency_code || "EUR"),
+        modalidad: "BARRA",
+        responsableActual: terminal.userId,
+        ubicacion: null,
+        updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+      });
+
+      // PM-1: el documento fiscal se emite después; si se cierra la pantalla, se emite al volver a abrir el TPV.
+      marcarEmisionPendienteF4(empresaId, localActivoId, resultado.cuenta_id, resultado.checkout_id, opciones);
+      let fiscal = await emitirCheckoutFiscalC07D(resultado.cuenta_id, {
+        checkoutId: resultado.checkout_id,
+        tipoDocumento,
+        codigoSerie: opciones?.codigoSerie || "TPV",
+        configuracionAnticipada: configuracionFiscalAnticipada
+      });
+      if (emisionTerminadaF4(fiscal)) desmarcarEmisionPendienteF4(empresaId, localActivoId, resultado.cuenta_id, resultado.checkout_id);
+      if (fiscal?.ok) fiscal = { ...fiscal, qr: await prepararTicketFiscalQa(resultado.cuenta_id, fiscal, resultado.checkout_id) };
+      Promise.resolve()
+        .then(() => sincronizarStockPm07({ setProductos, setMovimientos, localActivoId }))
+        .catch(() => {});
+
+      const importe = importeServidorA02(resultado.importe, "vr.importe");
+      return {
+        ok: true,
+        replayed: resultado.replayed === true,
+        guardada: {
+          ok: true,
+          cuentaId: contextoGuardado.cuentaId,
+          cuentaVersion: contextoGuardado.cuentaVersion,
+          pedidoId: contextoGuardado.pedidoId,
+          pedidoVersion: contextoGuardado.pedidoVersion,
+          pedidoEstado: contextoGuardado.pedidoEstado,
+          lineas: contextoGuardado.lineas,
+          totalServidor: importe,
+          currencyCode: contextoGuardado.currencyCode,
+          modalidad: "BARRA",
+          ventaId: contextoGuardado.cuentaId
+        },
+        cobro: {
+          ok: true,
+          cuentaId: resultado.cuenta_id,
+          cuentaEstado: "CERRADA",
+          cuentaVersion: contextoGuardado.cuentaVersion,
+          cuentaCierre: resultado.cierre || { ok: true },
+          checkouts: [{ id: resultado.checkout_id, estado: "COMPLETADO" }],
+          saldo: 0,
+          fiscal,
+          importe,
+          cambio: Number(resultado.cambio) || 0,
+          mensaje: fiscal?.ok === false && fiscal?.disponible !== false
+            ? "Efectivo confirmado y cuenta cerrada. La fiscalización QA queda pendiente de reintento."
+            : "Efectivo confirmado, cuenta cerrada y documento fiscal QA encolado."
+        }
+      };
+    } catch (error) {
+      return { ok: false, error: mensajeErrorCobroF4(error) };
+    }
+  }
+
   async function enviarPedidoA05() {
     // F1-06: la venta rápida pasa { soloConfirmar: true }: solo se confirman las líneas y el envío lo hace el servidor dentro
     // de abc_completar_venta_rapida. Se lee de `arguments` porque los contratos A05.2, A06.2 y CFG6E fijan la firma literal.
@@ -15584,7 +15775,7 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
   listarEstacionesA10.listarPedidosTurno = listarPedidosTurnoRediseno;
   listarEstacionesA10.registrarDiferenciaCajaA10 = registrarDiferenciaCajaA10;
   listarEstacionesA10.decidirDiferenciaCajaA10 = decidirDiferenciaCajaA10;
-  return { venderCarrito, venderLocal, anularVenta, venderLineas, venderLote, devolverLote, venderCarritoA02, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, cargarMapaConfiguracionSalaA07, listarResponsablesCuentaA07, asignarMesaCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, listarEstacionesA10, abrirSesionCajaA10, consultarEsperadoCajaA24, consultarSesionCajaC01, vincularTerminalCajaC01, desvincularTerminalCajaC01, listarComandasA10, crearEstacionA10, actualizarEstacionA10, asignarProductoEstacionA10, enviarCambioComandaA10, reimprimirComandaA10, resolverMermaComandaA10, iniciarCobroCuentaF4, reintentarCobroF4, reanudarEmisionesPendientesF4, leerEstadoCobroF4, emitirCheckoutFiscalC07D, cerrarCuentaPagadaF4, resolverTarjetaSimuladaQa, cerrarCuentasSinActividadA06, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, procesarColaFiscalQaC07D, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCategoriasTpv, configurarCategoriasTpv, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, listarCuentasAparcadasA06, unirCuentasA08, ensayarCierreSesionCajaC12 };
+  return { venderCarrito, venderLocal, anularVenta, venderLineas, venderLote, devolverLote, venderCarritoA02, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, cargarMapaConfiguracionSalaA07, listarResponsablesCuentaA07, asignarMesaCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, listarEstacionesA10, abrirSesionCajaA10, consultarEsperadoCajaA24, consultarSesionCajaC01, vincularTerminalCajaC01, desvincularTerminalCajaC01, listarComandasA10, crearEstacionA10, actualizarEstacionA10, asignarProductoEstacionA10, enviarCambioComandaA10, reimprimirComandaA10, resolverMermaComandaA10, iniciarCobroCuentaF4, reintentarCobroF4, reanudarEmisionesPendientesF4, venderRapidoEfectivoA02, leerEstadoCobroF4, emitirCheckoutFiscalC07D, cerrarCuentaPagadaF4, resolverTarjetaSimuladaQa, cerrarCuentasSinActividadA06, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, procesarColaFiscalQaC07D, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCategoriasTpv, configurarCategoriasTpv, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, listarCuentasAparcadasA06, unirCuentasA08, ensayarCierreSesionCajaC12 };
 }
 function crearLogicaTraspasos({ productos, setProductos, movimientos, setMovimientos, setTraspasos, registrarAuditoria, localActivoId, locales = [] }) {
   function productoEsDelLocalActivoTraspaso(prod) {
@@ -27992,7 +28183,7 @@ function TerminalNavegadorTpv({ empresaId, localId }) {
     error ? h("p", { role: "alert" }, error) : null
   );
 }
-function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, asignarMesaCuentaA07, listarResponsablesCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, nombreResponsableActualA07 = "", anularVenta, puedeAnularVenta = true, movimientos = [], aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, registrarAuditoria, iniciarCobroCuentaF4, reintentarCobroF4, reanudarEmisionesPendientesF4 = null, leerEstadoCobroF4, emitirCheckoutFiscalC07D, cerrarCuentaPagadaF4, resolverTarjetaSimuladaQa, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, abrirSesionCajaA10, irACaja = null, listarCategoriasTpv = null, configurarCategoriasTpv = null, temaOscuro = false, setTemaOscuro = null, cerrarCuentasSinActividadA06 = null, puedeLimpiarCuentasA06 = false, local = null, configEmpresa, listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, mesaDestino, cargarSalaDestino, listarCuentasAparcadasA06 = null, unirCuentasA08 = null }) {
+function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, asignarMesaCuentaA07, listarResponsablesCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, nombreResponsableActualA07 = "", anularVenta, puedeAnularVenta = true, movimientos = [], aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, registrarAuditoria, iniciarCobroCuentaF4, reintentarCobroF4, reanudarEmisionesPendientesF4 = null, venderRapidoEfectivoA02 = null, leerEstadoCobroF4, emitirCheckoutFiscalC07D, cerrarCuentaPagadaF4, resolverTarjetaSimuladaQa, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, abrirSesionCajaA10, irACaja = null, listarCategoriasTpv = null, configurarCategoriasTpv = null, temaOscuro = false, setTemaOscuro = null, cerrarCuentasSinActividadA06 = null, puedeLimpiarCuentasA06 = false, local = null, configEmpresa, listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, mesaDestino, cargarSalaDestino, listarCuentasAparcadasA06 = null, unirCuentasA08 = null }) {
   function ticketQrQaFixtureInicial(listaProductos) {
     try {
       const host = window.location.hostname;
@@ -31740,74 +31931,92 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
         nota: String(l22.nota || "").trim().slice(0, 500),
         configuracionA04: l22.configuracionA04 || null
       }));
-      const venderRapida = venderCarrito;
-      const guardada = await venderRapida(lineas, { modalidad: "BARRA" });
-      if (!guardada || guardada.ok === false) {
-        setErrorVenta(guardada?.error || "No se pudo preparar la venta rápida.");
+      // PM-2 (cuarta tanda): en efectivo y sin productos con opciones, toda la venta es UNA llamada al servidor
+      // (abc_venta_rapida_efectivo). Si no aplica o el servidor aún no la tiene, se sigue por el camino de siempre.
+      let guardada = null;
+      let cobro = null;
+      const rapidaServidor = pagoRapida === "EFECTIVO" && typeof venderRapidoEfectivoA02 === "function"
+        ? await venderRapidoEfectivoA02(lineas, recibido, { codigoSerie: configEmpresa?.fiscal?.serieVenta || configEmpresa?.serieFiscal || "TPV" })
+        : { ok: false, noDisponible: true };
+      if (rapidaServidor?.ok) {
+        guardada = rapidaServidor.guardada;
+        cobro = rapidaServidor.cobro;
+        setPedidoOperativoA05(guardada);
+      } else if (!rapidaServidor?.noDisponible) {
+        setErrorVenta(rapidaServidor?.error || "No se pudo completar la venta rápida.");
         return;
       }
-      setPedidoOperativoA05(guardada);
+      if (!guardada) {
+        const venderRapida = venderCarrito;
+        guardada = await venderRapida(lineas, { modalidad: "BARRA" });
+        if (!guardada || guardada.ok === false) {
+          setErrorVenta(guardada?.error || "No se pudo preparar la venta rápida.");
+          return;
+        }
+        setPedidoOperativoA05(guardada);
 
-      // H-20 (auditoría del TPV, 26/11/2026): si la venta no llega a enviarse (por ejemplo un producto sin ruta a cocina) la
-      // cuenta quedaba abierta y el terminal no dejaba iniciar otra venta rápida. Nada se ha enviado ni cobrado: se cancela el
-      // pedido (el servidor cierra la cuenta vacía) y el carrito se conserva para reintentar. La cancelación lleva la versión
-      // del pedido que conoce la pantalla: si el servidor llegó a completar la venta, ya no coincide y no se cancela nada.
-      const liberarVentaNoEnviada = async (fallo, mensaje) => {
-        let liberada = false;
-        try {
-          const cancelada = await accionPedidoA05("CANCELAR_PEDIDO", null, "Venta rápida no enviada: " + String(fallo?.error || "error").slice(0, 200));
-          if (cancelada && cancelada.ok !== false) {
-            setPedidoOperativoA05(cancelada);
-            liberada = true;
+        // H-20 (auditoría del TPV, 26/11/2026): si la venta no llega a enviarse (por ejemplo un producto sin ruta a cocina) la
+        // cuenta quedaba abierta y el terminal no dejaba iniciar otra venta rápida. Nada se ha enviado ni cobrado: se cancela el
+        // pedido (el servidor cierra la cuenta vacía) y el carrito se conserva para reintentar. La cancelación lleva la versión
+        // del pedido que conoce la pantalla: si el servidor llegó a completar la venta, ya no coincide y no se cancela nada.
+        const liberarVentaNoEnviada = async (fallo, mensaje) => {
+          let liberada = false;
+          try {
+            const cancelada = await accionPedidoA05("CANCELAR_PEDIDO", null, "Venta rápida no enviada: " + String(fallo?.error || "error").slice(0, 200));
+            if (cancelada && cancelada.ok !== false) {
+              setPedidoOperativoA05(cancelada);
+              liberada = true;
+            }
+          } catch (e2) {
           }
-        } catch (e2) {
-        }
-        setErrorVenta((fallo?.error || mensaje) + (liberada ? " La venta no se ha enviado ni cobrado y su cuenta se ha cancelado: puedes volver a intentarlo." : ""));
-      };
+          setErrorVenta((fallo?.error || mensaje) + (liberada ? " La venta no se ha enviado ni cobrado y su cuenta se ha cancelado: puedes volver a intentarlo." : ""));
+        };
 
-      // F1-06 (Fase 1, 12/12/2026): la venta rápida ya no se envía a cocina. Cada envío creaba una comanda y un aviso
-      // pendiente que nadie recogía y que impedía el cierre definitivo de la caja. Ahora solo se confirman las líneas y el
-      // servidor las envía y las sirve en una sola operación, sin comanda.
-      const confirmada = await enviarPedidoA05({ soloConfirmar: true });
-      if (!confirmada || confirmada.ok === false) {
-        await liberarVentaNoEnviada(confirmada, "No se pudo confirmar la venta rápida.");
-        return;
-      }
-      setPedidoOperativoA05(confirmada);
-
-      // H-37: una sola operación de servidor (con el permiso de cobro) deja servidas todas las líneas.
-      let servida = await accionPedidoA05("COMPLETAR_VENTA_RAPIDA", null, "");
-      if (!servida || servida.ok === false) {
-        await liberarVentaNoEnviada(servida, "No se pudo dejar la venta lista para cobrar.");
-        return;
-      }
-      if ((Array.isArray(servida.lineas) ? servida.lineas : []).some((l22) => String(l22?.estado || "") === "CONFIRMADA")) {
-        // Servidor todavía sin F1-06: no envía por su cuenta. Se envía como antes (con comanda) y se completa otra vez.
-        const enviada = await enviarPedidoA05();
-        if (!enviada || enviada.ok === false) {
-          await liberarVentaNoEnviada(enviada, "No se pudo confirmar la venta rápida.");
+        // F1-06 (Fase 1, 12/12/2026): la venta rápida ya no se envía a cocina. Cada envío creaba una comanda y un aviso
+        // pendiente que nadie recogía y que impedía el cierre definitivo de la caja. Ahora solo se confirman las líneas y el
+        // servidor las envía y las sirve en una sola operación, sin comanda.
+        const confirmada = await enviarPedidoA05({ soloConfirmar: true });
+        if (!confirmada || confirmada.ok === false) {
+          await liberarVentaNoEnviada(confirmada, "No se pudo confirmar la venta rápida.");
           return;
         }
-        setPedidoOperativoA05(enviada);
-        servida = await accionPedidoA05("COMPLETAR_VENTA_RAPIDA", null, "");
+        setPedidoOperativoA05(confirmada);
+
+        // H-37: una sola operación de servidor (con el permiso de cobro) deja servidas todas las líneas.
+        let servida = await accionPedidoA05("COMPLETAR_VENTA_RAPIDA", null, "");
         if (!servida || servida.ok === false) {
-          setErrorVenta(servida?.error || "No se pudo dejar la venta lista para cobrar.");
+          await liberarVentaNoEnviada(servida, "No se pudo dejar la venta lista para cobrar.");
+          return;
+        }
+        if ((Array.isArray(servida.lineas) ? servida.lineas : []).some((l22) => String(l22?.estado || "") === "CONFIRMADA")) {
+          // Servidor todavía sin F1-06: no envía por su cuenta. Se envía como antes (con comanda) y se completa otra vez.
+          const enviada = await enviarPedidoA05();
+          if (!enviada || enviada.ok === false) {
+            await liberarVentaNoEnviada(enviada, "No se pudo confirmar la venta rápida.");
+            return;
+          }
+          setPedidoOperativoA05(enviada);
+          servida = await accionPedidoA05("COMPLETAR_VENTA_RAPIDA", null, "");
+          if (!servida || servida.ok === false) {
+            setErrorVenta(servida?.error || "No se pudo dejar la venta lista para cobrar.");
+            return;
+          }
+        }
+        setPedidoOperativoA05(servida);
+
+        const importeCamino = Number(guardada.totalServidor ?? totalEsperado);
+        cobro = await iniciarCobroCuentaF4(pagoRapida, {
+          importeObjetivo: importeCamino,
+          importeRecibido: pagoRapida === "EFECTIVO" ? recibido : null,
+          cambioEntregado: pagoRapida === "EFECTIVO" ? Math.max(0, recibido - importeCamino) : 0,
+          codigoSerie: configEmpresa?.fiscal?.serieVenta || configEmpresa?.serieFiscal || "TPV"
+        });
+        if (!cobro || cobro.ok === false) {
+          setErrorVenta(cobro?.error || "La venta quedó preparada, pero no se pudo completar el cobro.");
           return;
         }
       }
-      setPedidoOperativoA05(servida);
-
       const importe = Number(guardada.totalServidor ?? totalEsperado);
-      const cobro = await iniciarCobroCuentaF4(pagoRapida, {
-        importeObjetivo: importe,
-        importeRecibido: pagoRapida === "EFECTIVO" ? recibido : null,
-        cambioEntregado: pagoRapida === "EFECTIVO" ? Math.max(0, recibido - importe) : 0,
-        codigoSerie: configEmpresa?.fiscal?.serieVenta || configEmpresa?.serieFiscal || "TPV"
-      });
-      if (!cobro || cobro.ok === false) {
-        setErrorVenta(cobro?.error || "La venta quedó preparada, pero no se pudo completar el cobro.");
-        return;
-      }
       const fiscalRapida = cobro.fiscal && typeof cobro.fiscal === "object" ? cobro.fiscal : null;
       const documentoFiscalRapida = Array.isArray(fiscalRapida?.documentos) ? fiscalRapida.documentos[0] : null;
       const qrFiscalRapida = fiscalRapida?.qr?.ok && typeof fiscalRapida.qr.qr_url === "string" && /^https:\/\//u.test(fiscalRapida.qr.qr_url)

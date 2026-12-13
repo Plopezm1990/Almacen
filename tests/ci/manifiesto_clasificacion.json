@@ -2081,6 +2081,16 @@
       "environment": "pglite"
     },
     {
+      "path": "tests/rediseno/pm2-venta-rapida-efectivo-pglite-contract.mjs",
+      "classification": "active_contract",
+      "environment": "pglite"
+    },
+    {
+      "path": "tests/rediseno/pm2-venta-rapida-efectivo-ui-runtime.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
       "path": "tests/rediseno/ensayo-f5-migraciones-pglite.mjs",
       "classification": "active_contract",
       "environment": "pglite"

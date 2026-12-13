@@ -299,6 +299,10 @@ const EXCLUIDAS = new Set([
   // por llamada). Parchea las definiciones vivas con candado de md5; ensayada en QA. Lo prueba:
   //   tests/rediseno/pm2-zona-horaria-pglite-contract.mjs
   '20261213120000_pm2_zona_horaria_sin_catalogo_lento.sql',
+  // Venta rápida en efectivo en una sola llamada (13/12, PM-2): función nueva que encadena las funciones públicas de
+  // siempre en una transacción idempotente; aplicada en QA. Lo prueba:
+  //   tests/rediseno/pm2-venta-rapida-efectivo-pglite-contract.mjs
+  '20261213130000_pm2_venta_rapida_efectivo_una_operacion.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -460,6 +464,9 @@ const JUSTIFICACION = {
   ],
   '20261213120000_pm2_zona_horaria_sin_catalogo_lento.sql': [
     'tests/rediseno/pm2-zona-horaria-pglite-contract.mjs',
+  ],
+  '20261213130000_pm2_venta_rapida_efectivo_una_operacion.sql': [
+    'tests/rediseno/pm2-venta-rapida-efectivo-pglite-contract.mjs',
   ],
 };
 
