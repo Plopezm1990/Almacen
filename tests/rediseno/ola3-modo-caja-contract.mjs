@@ -100,7 +100,8 @@ for (const [nombre, t] of [['fuente.js', src], ['source-recovery/fuente-recupera
   tiene('B14 «Cobrar» solo es principal con una cuenta con saldo', 'const cobroPrincipalCaja = !!(cajaOrbita && lineasCarrito.length === 0 && cuentaConSaldoParaCobrarTpv(pedidoOperativoA05, estadoCobroF4));');
   tiene('B15 «Guardar pedido» es la principal con líneas', 'disabled: enviandoVenta || cargandoA04, claseExtra: cajaOrbita ? "tpv-caja-principal" : void 0 }, enviandoVenta ? "Guardando pedido');
   // H-08
-  tiene('B16 la categoría activa usa el texto legible sobre su color', 'color: categoria === c22 ? textoLegibleSobreFondoTpv(colorCategoriaTpv(c22, colorPorCategoriaTpv)) : C2.inkSoft,');
+  // D-H07-1 (13/12/2026): en el modo caja de Órbita la activa va en gris con el texto normal; fuera, texto legible sobre su color.
+  tiene('B16 la categoría activa usa el texto legible sobre su color', 'color: categoria === c22 ? cajaOrbita ? C2.ink : textoLegibleSobreFondoTpv(colorCategoriaTpv(c22, colorPorCategoriaTpv)) : C2.inkSoft,');
   check(`B17 ya no queda texto blanco fijo en la categoría activa [${nombre}]`, !t.includes('color: categoria === c22 ? "#fff" : C2.inkSoft,'));
   // H-09
   tiene('B18 la lista de categorías no se desplaza en el modo caja (se pagina)', 'className: cajaOrbita ? "tpv-cat-lista flex gap-2 flex-1 min-w-0" : "flex gap-2 overflow-x-auto flex-1 min-w-0"');

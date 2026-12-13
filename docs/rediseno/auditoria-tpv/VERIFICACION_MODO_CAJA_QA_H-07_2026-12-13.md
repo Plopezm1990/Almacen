@@ -84,6 +84,20 @@ Capturas en `evidencias/h07-modo-caja-qa-2026-12-13/`:
      tiene ningún trabajador de cocina.
    - No se ha hecho. Sigue como límite de H-01/H-12.
 
+## D-H07-1 · decisión y corrección (13/12/2026)
+
+- **Decisión:** pasar a gris el modo y la categoría elegidos en el modo caja, como en la referencia.
+- **Cambio:**
+  - `la-apariencia.css`: una regla nueva dentro del bloque Órbita + caja. Gana a la regla general
+    de Órbita por especificidad. La marca de caché pasa a `qa-orbita-shell-v101-20261213`, con su
+    huella en `p01-capas-y-migraciones`.
+  - `fuente.js` y su espejo: la categoría activa usa `FONDO_SELECCION_CAJA_TPV` y
+    `BORDE_SELECCION_CAJA_TPV`, con el color de texto normal. Conserva la franja izquierda con el
+    color de la categoría.
+  - Fuera del modo caja no cambia nada.
+- **Prueba:** casos D-H07-1 en `tests/rediseno/tpv-caja-orbita-contract.mjs`. Fallan con el código
+  anterior. `ola3-modo-caja-contract` se ha actualizado (B16).
+
 ## Lo que esto cambia en la matriz
 
 - **H-08, H-09, H-10, H-11 y H-13:** ya no tienen el límite «no se vieron en la vista previa con
