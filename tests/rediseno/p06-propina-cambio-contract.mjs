@@ -79,7 +79,7 @@ for (const ruta of ['fuente.js', 'source-recovery/fuente-recuperado.js']) {
   assert.match(t, /window\.addEventListener\("beforeunload", avisarAntesDeSalir\)/, `${ruta}: PM-1, aviso antes de salir`);
   assert.match(t, /if \(!\(procesandoCobroF4 \|\| procesandoVentaRapida\) \|\| typeof window === "undefined"\) return void 0;/, `${ruta}: PM-1, el aviso solo mientras se procesa`);
   assert.match(t, /Promise\.resolve\(reanudarEmisionesPendientesF4\(\)\)/, `${ruta}: PM-1, se reanuda al abrir el TPV`);
-  assert.match(t, /iniciarCobroCuentaF4, reintentarCobroF4, reanudarEmisionesPendientesF4, leerEstadoCobroF4, emitirCheckoutFiscalC07D, resolverTarjetaSimuladaQa,/, `${ruta}: PM-1, la función llega al TPV`);
+  assert.match(t, /iniciarCobroCuentaF4, reintentarCobroF4, reanudarEmisionesPendientesF4, venderRapidoEfectivoA02, leerEstadoCobroF4, emitirCheckoutFiscalC07D, resolverTarjetaSimuladaQa,/, `${ruta}: PM-1, la función llega al TPV`);
   assert.match(t, /opcionesServidor\.alAvanzar = \(estadoParcial, mensajeParcial\) =>/, `${ruta}: PM-2, el TPV recibe el avance`);
 
   // Las marcas, en un localStorage simulado.

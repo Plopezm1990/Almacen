@@ -20,7 +20,7 @@ const fuente = fs.readFileSync('fuente.js', 'utf8');
 const espejo = fs.readFileSync('source-recovery/fuente-recuperado.js', 'utf8');
 const extraer = (t) => {
   const i = t.indexOf('  async function venderRapidoEfectivoA02(');
-  const f = t.indexOf('  async function enviarPedidoA05()', i);
+  const f = t.indexOf('  async function recuperarCuentaA06({', i);
   assert.ok(i > 0 && f > i, 'existe venderRapidoEfectivoA02');
   return t.slice(i, f);
 };

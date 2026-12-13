@@ -114692,6 +114692,123 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
   // guardado; por eso se guardan en el navegador antes de llamar y solo se borran con una respuesta clara.
   // Devuelve { noDisponible: true } cuando no aplica (líneas con opciones, servidor sin la función): entonces la
   // pantalla sigue por el camino de siempre.
+  async function enviarPedidoA05() {
+    // F1-06: la venta rápida pasa { soloConfirmar: true }: solo se confirman las líneas y el envío lo hace el servidor dentro
+    // de abc_completar_venta_rapida. Se lee de `arguments` porque los contratos A05.2, A06.2 y CFG6E fijan la firma literal.
+    const soloConfirmar = arguments[0]?.soloConfirmar === true;
+    if (!localActivoId) return { ok: false, error: "Selecciona un local antes de enviar el pedido." };
+    const empresaId = empresaDelLocalActivo?.id || null;
+    if (!empresaId) return { ok: false, error: "No se pudo determinar la empresa activa para enviar el pedido." };
+    const hayConexion = typeof window !== "undefined" && window.__nubeActiva && typeof window.getSupabaseClient === "function";
+    if (!hayConexion) return { ok: false, error: "A05 requiere conexión con el servidor para enviar el pedido." };
+
+    try {
+      const contexto = leerContextoCuentaA02(empresaId, localActivoId);
+      if (!contexto) throw new Error("contexto_cuenta_persistido_invalido");
+      if (contexto.pedidoEstado === "ENVIADO") {
+        // H-22: el resultado sustituye al pedido operativo de la pantalla, así que lleva el contexto completo (con la cuenta).
+        return { ok: true, ...contexto };
+      }
+      if (contexto.pedidoEstado !== "ABIERTO" && contexto.pedidoEstado !== "BORRADOR") {
+        throw new Error("pedido_no_enviable");
+      }
+
+      const supabase = await window.getSupabaseClient();
+      let pedidoVersion = versionServidorA02(contexto.pedidoVersion, "a05.pedido_version");
+
+      for (const linea of contexto.lineas) {
+        if (linea.estado === "CONFIRMADA") {
+          continue;
+        }
+        if (linea.estado !== "BORRADOR") {
+          throw new Error("linea_no_confirmable");
+        }
+
+        const operationId = "a05.2.confirm." + linea.lineaId;
+        let confirmado = null;
+        if (linea.configuradaA04) {
+          const configuracion = linea.configuracionA04;
+          if (!configuracion || !Number.isSafeInteger(Number(configuracion.expectedProductVersion)) || !Array.isArray(configuracion.selecciones)) {
+            throw new Error("configuracion_a04_contexto_ausente");
+          }
+          confirmado = await rpcA02ConRecuperacion(supabase, "abc_confirmar_linea_pedido_configurada", {
+            p_operation_id: operationId,
+            p_empresa_id: empresaId,
+            p_local_id: localActivoId,
+            p_linea_id: linea.lineaId,
+            p_expected_product_version: Number(configuracion.expectedProductVersion),
+            p_selecciones: configuracion.selecciones,
+            p_expected_linea_version: versionServidorA02(linea.lineaVersion, "a05.linea_version"),
+            p_expected_pedido_version: pedidoVersion,
+            p_terminal_id: contexto.terminalId,
+            p_session_id: contexto.sessionId,
+            p_operating_day: contexto.operatingDay
+          }, empresaId, localActivoId, operationId);
+        } else {
+          confirmado = await rpcA02ConRecuperacion(supabase, "abc_confirmar_linea_pedido", {
+            p_operation_id: operationId,
+            p_empresa_id: empresaId,
+            p_local_id: localActivoId,
+            p_linea_id: linea.lineaId,
+            p_expected_linea_version: versionServidorA02(linea.lineaVersion, "a05.linea_version"),
+            p_expected_pedido_version: pedidoVersion,
+            p_terminal_id: contexto.terminalId,
+            p_session_id: contexto.sessionId,
+            p_operating_day: contexto.operatingDay
+          }, empresaId, localActivoId, operationId);
+        }
+
+        linea.lineaVersion = versionServidorA02(confirmado?.linea_version, "a05.confirm.linea_version");
+        linea.estado = String(confirmado?.estado || "CONFIRMADA");
+        pedidoVersion = versionServidorA02(confirmado?.pedido_version, "a05.confirm.pedido_version");
+        contexto.pedidoVersion = pedidoVersion;
+        contexto.pedidoEstado = "ABIERTO";
+        contexto.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+        guardarContextoCuentaA02(empresaId, localActivoId, contexto);
+      }
+
+      if (soloConfirmar) {
+        return { ok: true, ...guardarContextoCuentaA02(empresaId, localActivoId, contexto) };
+      }
+
+      const sendOperationId = "a05.2.send." + contexto.pedidoId;
+      const enviado = await rpcA02ConRecuperacion(supabase, "abc_enviar_pedido", {
+        p_operation_id: sendOperationId,
+        p_empresa_id: empresaId,
+        p_local_id: localActivoId,
+        p_pedido_id: contexto.pedidoId,
+        p_expected_pedido_version: pedidoVersion,
+        p_terminal_id: contexto.terminalId,
+        p_session_id: contexto.sessionId,
+        p_operating_day: contexto.operatingDay
+      }, empresaId, localActivoId, sendOperationId);
+
+      contexto.pedidoVersion = versionServidorA02(enviado?.pedido_version, "a05.send.pedido_version");
+      contexto.pedidoEstado = String(enviado?.estado || "ENVIADO");
+      contexto.lineas = contexto.lineas.map((linea) => {
+        if (linea.estado !== "CONFIRMADA") return linea;
+        return {
+          ...linea,
+          estado: "ENVIADA",
+          lineaVersion: versionServidorA02(Number(linea.lineaVersion) + 1, "a05.send.linea_version")
+        };
+      });
+      contexto.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+      const guardado = guardarContextoCuentaA02(empresaId, localActivoId, contexto);
+
+      // H-22: antes devolvía solo pedido y líneas, sin cuentaId. «Enviar pedido» lo guarda como pedido operativo de la pantalla
+      // y, sin cuenta, el panel de cobro se sustituía por «Caja del TPV» hasta recargar. Ahora lleva el contexto completo,
+      // igual que accionPedidoA05 y recuperarCuentaA06.
+      return {
+        ok: true,
+        ...guardado,
+        lineasEnviadas: Number(enviado?.lineas_enviadas) || guardado.lineas.filter((l22) => l22.estado === "ENVIADA").length
+      };
+    } catch (error) {
+      return respuestaErrorA06(error);
+    }
+  }
+
   async function venderRapidoEfectivoA02(lineasEntrada, importeRecibido, opciones = {}) {
     if (!localActivoId) return { ok: false, noDisponible: true };
     const empresaId = empresaDelLocalActivo?.id || null;
@@ -114819,7 +114936,7 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
         sessionId: terminal.sessionId,
         operatingDay: String(resultado.operating_day),
         currencyCode: String(resultado.currency_code || "EUR"),
-        modalidad: "BARRA",
+        modalidad: String(resultado.modalidad || "BARRA"),
         responsableActual: terminal.userId,
         ubicacion: null,
         updatedAt: (/* @__PURE__ */ new Date()).toISOString()
@@ -114853,7 +114970,7 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
           lineas: contextoGuardado.lineas,
           totalServidor: importe,
           currencyCode: contextoGuardado.currencyCode,
-          modalidad: "BARRA",
+          modalidad: contextoGuardado.modalidad,
           ventaId: contextoGuardado.cuentaId
         },
         cobro: {
@@ -114874,123 +114991,6 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
       };
     } catch (error) {
       return { ok: false, error: mensajeErrorCobroF4(error) };
-    }
-  }
-
-  async function enviarPedidoA05() {
-    // F1-06: la venta rápida pasa { soloConfirmar: true }: solo se confirman las líneas y el envío lo hace el servidor dentro
-    // de abc_completar_venta_rapida. Se lee de `arguments` porque los contratos A05.2, A06.2 y CFG6E fijan la firma literal.
-    const soloConfirmar = arguments[0]?.soloConfirmar === true;
-    if (!localActivoId) return { ok: false, error: "Selecciona un local antes de enviar el pedido." };
-    const empresaId = empresaDelLocalActivo?.id || null;
-    if (!empresaId) return { ok: false, error: "No se pudo determinar la empresa activa para enviar el pedido." };
-    const hayConexion = typeof window !== "undefined" && window.__nubeActiva && typeof window.getSupabaseClient === "function";
-    if (!hayConexion) return { ok: false, error: "A05 requiere conexión con el servidor para enviar el pedido." };
-
-    try {
-      const contexto = leerContextoCuentaA02(empresaId, localActivoId);
-      if (!contexto) throw new Error("contexto_cuenta_persistido_invalido");
-      if (contexto.pedidoEstado === "ENVIADO") {
-        // H-22: el resultado sustituye al pedido operativo de la pantalla, así que lleva el contexto completo (con la cuenta).
-        return { ok: true, ...contexto };
-      }
-      if (contexto.pedidoEstado !== "ABIERTO" && contexto.pedidoEstado !== "BORRADOR") {
-        throw new Error("pedido_no_enviable");
-      }
-
-      const supabase = await window.getSupabaseClient();
-      let pedidoVersion = versionServidorA02(contexto.pedidoVersion, "a05.pedido_version");
-
-      for (const linea of contexto.lineas) {
-        if (linea.estado === "CONFIRMADA") {
-          continue;
-        }
-        if (linea.estado !== "BORRADOR") {
-          throw new Error("linea_no_confirmable");
-        }
-
-        const operationId = "a05.2.confirm." + linea.lineaId;
-        let confirmado = null;
-        if (linea.configuradaA04) {
-          const configuracion = linea.configuracionA04;
-          if (!configuracion || !Number.isSafeInteger(Number(configuracion.expectedProductVersion)) || !Array.isArray(configuracion.selecciones)) {
-            throw new Error("configuracion_a04_contexto_ausente");
-          }
-          confirmado = await rpcA02ConRecuperacion(supabase, "abc_confirmar_linea_pedido_configurada", {
-            p_operation_id: operationId,
-            p_empresa_id: empresaId,
-            p_local_id: localActivoId,
-            p_linea_id: linea.lineaId,
-            p_expected_product_version: Number(configuracion.expectedProductVersion),
-            p_selecciones: configuracion.selecciones,
-            p_expected_linea_version: versionServidorA02(linea.lineaVersion, "a05.linea_version"),
-            p_expected_pedido_version: pedidoVersion,
-            p_terminal_id: contexto.terminalId,
-            p_session_id: contexto.sessionId,
-            p_operating_day: contexto.operatingDay
-          }, empresaId, localActivoId, operationId);
-        } else {
-          confirmado = await rpcA02ConRecuperacion(supabase, "abc_confirmar_linea_pedido", {
-            p_operation_id: operationId,
-            p_empresa_id: empresaId,
-            p_local_id: localActivoId,
-            p_linea_id: linea.lineaId,
-            p_expected_linea_version: versionServidorA02(linea.lineaVersion, "a05.linea_version"),
-            p_expected_pedido_version: pedidoVersion,
-            p_terminal_id: contexto.terminalId,
-            p_session_id: contexto.sessionId,
-            p_operating_day: contexto.operatingDay
-          }, empresaId, localActivoId, operationId);
-        }
-
-        linea.lineaVersion = versionServidorA02(confirmado?.linea_version, "a05.confirm.linea_version");
-        linea.estado = String(confirmado?.estado || "CONFIRMADA");
-        pedidoVersion = versionServidorA02(confirmado?.pedido_version, "a05.confirm.pedido_version");
-        contexto.pedidoVersion = pedidoVersion;
-        contexto.pedidoEstado = "ABIERTO";
-        contexto.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
-        guardarContextoCuentaA02(empresaId, localActivoId, contexto);
-      }
-
-      if (soloConfirmar) {
-        return { ok: true, ...guardarContextoCuentaA02(empresaId, localActivoId, contexto) };
-      }
-
-      const sendOperationId = "a05.2.send." + contexto.pedidoId;
-      const enviado = await rpcA02ConRecuperacion(supabase, "abc_enviar_pedido", {
-        p_operation_id: sendOperationId,
-        p_empresa_id: empresaId,
-        p_local_id: localActivoId,
-        p_pedido_id: contexto.pedidoId,
-        p_expected_pedido_version: pedidoVersion,
-        p_terminal_id: contexto.terminalId,
-        p_session_id: contexto.sessionId,
-        p_operating_day: contexto.operatingDay
-      }, empresaId, localActivoId, sendOperationId);
-
-      contexto.pedidoVersion = versionServidorA02(enviado?.pedido_version, "a05.send.pedido_version");
-      contexto.pedidoEstado = String(enviado?.estado || "ENVIADO");
-      contexto.lineas = contexto.lineas.map((linea) => {
-        if (linea.estado !== "CONFIRMADA") return linea;
-        return {
-          ...linea,
-          estado: "ENVIADA",
-          lineaVersion: versionServidorA02(Number(linea.lineaVersion) + 1, "a05.send.linea_version")
-        };
-      });
-      contexto.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
-      const guardado = guardarContextoCuentaA02(empresaId, localActivoId, contexto);
-
-      // H-22: antes devolvía solo pedido y líneas, sin cuentaId. «Enviar pedido» lo guarda como pedido operativo de la pantalla
-      // y, sin cuenta, el panel de cobro se sustituía por «Caja del TPV» hasta recargar. Ahora lleva el contexto completo,
-      // igual que accionPedidoA05 y recuperarCuentaA06.
-      return {
-        ok: true,
-        ...guardado,
-        lineasEnviadas: Number(enviado?.lineas_enviadas) || guardado.lineas.filter((l22) => l22.estado === "ENVIADA").length
-      };
-    } catch (error) {
-      return respuestaErrorA06(error);
     }
   }
 

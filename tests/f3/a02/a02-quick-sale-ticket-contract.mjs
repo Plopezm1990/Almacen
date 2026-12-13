@@ -8,7 +8,10 @@ assert.ok(quickStart >= 0 && quickEnd > quickStart, "No se pudo aislar el flujo 
 const quick = source.slice(quickStart, quickEnd);
 
 for (const required of [
-  "const guardada = await venderRapida(lineas, { modalidad: \"BARRA\" });",
+  // PM-2 (13/12/2026): en efectivo se intenta primero la operación única del servidor; si no está, el camino de siempre.
+  "await venderRapidoEfectivoA02(lineas, recibido,",
+  "if (!guardada) {",
+  "guardada = await venderRapida(lineas, { modalidad: \"BARRA\" });",
   "await enviarPedidoA05()",
   // H-37 (27/11/2026): los tres pasos de cocina los hace el servidor en una sola operacion con el permiso de cobro.
   'accionPedidoA05("COMPLETAR_VENTA_RAPIDA"',
