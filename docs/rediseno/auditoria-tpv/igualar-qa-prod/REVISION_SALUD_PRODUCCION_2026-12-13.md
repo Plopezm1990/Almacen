@@ -51,3 +51,9 @@
 - Comprobado después: núcleo `ef94da557d5c3d4cc8c671a97827e3b4`, envoltorio sin cambios (`2ffe5a02…`), 527 funciones, 2 membresías activas. La lista sigue con 11 productos.
 - La lista aún tiene fecha del 9/12 y es lo esperado: el dispositivo atascado también choca con un conflicto de «alta» que solo arregla la web nueva. **Falta publicar la web.**
 - **Web publicada el 13/12 a las 07:14 UTC** (PR #247 fusionado en `release`; deploy de Netlify `6b1e45e2…`). La web en línea sirve `index-storage-bootstrap.js?v=productos-rebase-20261213`. Queda comprobar que la lista de productos de producción vuelve a guardarse cuando el dispositivo abra la web nueva.
+
+## Resuelto (13/12, 07:33 UTC)
+
+- El móvil afectado recargó la web nueva ya dentro de su local. Primer intento rechazado por `conflicto_alta` (400), la web leyó la lista de la nube y el reintento se guardó (200).
+- Lista de productos de producción actualizada a las 07:33:53 UTC: 11 productos, todos con `empresaId` y `localId`.
+- Pendiente menor: tras caducar la sesión o iniciar sesión, la cola pendiente se intenta subir antes de conocer el local, se salta y no se reintenta hasta recargar. Arreglarlo aparte.
