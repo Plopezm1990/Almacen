@@ -139,4 +139,28 @@ for (const ruta of ['fuente.js', 'source-recovery/fuente-recuperado.js']) {
   assert.match(efecto, /configEmpresa\?\.id, procesandoVentaRapida\]\);/, `${ruta}: al terminar la venta rápida se lee el estado una vez`);
 }
 
+// PM-2, tercera tanda: el contexto de terminal se recuerda 10 s y se olvida al abrir o cerrar caja y tras cualquier rechazo.
+for (const ruta of ['fuente.js', 'source-recovery/fuente-recuperado.js']) {
+  const t = fs.readFileSync(ruta, 'utf8');
+  const terminal = t.slice(t.indexOf('async function contextoTerminalA02('), t.indexOf('function esConflictoVersionA06('));
+  assert.match(terminal, /if \(recordado && Date\.now\(\) - recordado\.at < 10000\) return \{ \.\.\.recordado\.valor \};/, `${ruta}: memoria de 10 s`);
+  assert.ok(terminal.indexOf('const claveMemoriaTerminalA02 = terminalId && !permitirSinSesion') > terminal.indexOf('const userId ='), `${ruta}: la memoria va por usuario y terminal`);
+  assert.ok(terminal.indexOf('memoriaTerminalA02.set(') > terminal.indexOf('if (!cajaSesion) throw'), `${ruta}: solo se recuerda un contexto con sesión de caja abierta`);
+  for (const rpc of ['"abc_abrir_sesion_caja"', '"abc_iniciar_cierre_sesion_caja"', '"abc_finalizar_cierre_sesion_caja"', '"abc_reabrir_cierre_provisional"', 'const rpcNombre = modo === "denominaciones"']) {
+    const i = t.indexOf(rpc, t.indexOf('function crearLogicaVenta('));
+    assert.ok(i > 0 && t.lastIndexOf('olvidarContextoTerminalA02();', i) > i - 260, `${ruta}: se olvida el contexto antes de ${rpc}`);
+  }
+  assert.match(t, /function errorRpcA02\(error\) \{[\s\S]{0,260}olvidarContextoTerminalA02\(\);/, `${ruta}: un rechazo olvida el contexto`);
+  assert.match(t, /function mensajeErrorCobroF4\(error\) \{\s*const msg = [^\n]*\n\s*olvidarContextoTerminalA02\(\);/, `${ruta}: un fallo de cobro olvida el contexto`);
+}
+
+// PM-2, tercera tanda: al guardar la venta, terminal, catálogo y modalidades se piden a la vez.
+for (const ruta of ['fuente.js', 'source-recovery/fuente-recuperado.js']) {
+  const t = fs.readFileSync(ruta, 'utf8');
+  assert.match(t, /const \[contexto, \{ data: catalogo, error: catalogoError \}\] = await Promise\.all\(\[\s*contextoTerminalA02\(supabase, empresaId, localActivoId\),\s*supabase\s*\.from\("catalogo_tpv_productos"\)/, `${ruta}: terminal y catálogo a la vez`);
+  assert.ok(t.indexOf('const modalidadAnticipadaA02 = ') > 0 && t.indexOf('const modalidadAnticipadaA02 = ') < t.indexOf('const [contexto, { data: catalogo'), `${ruta}: la modalidad se pide a la vez`);
+  assert.match(t, /modalidadAnticipadaA02\.catch\(\(\) => \{\}\);/, `${ruta}: un fallo anticipado no queda sin tratar`);
+  assert.match(t, /const modalidadApertura = await modalidadAnticipadaA02;/, `${ruta}: la modalidad se usa solo al crear la venta pendiente`);
+}
+
 console.log('REDISENO_P06_PROPINA_CONTRACT=PASS');

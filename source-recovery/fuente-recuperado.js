@@ -12023,6 +12023,18 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
       throw new Error("persistencia_terminal_no_disponible");
     }
 
+    // PM-2 (tercera ronda): una venta rápida pedía este mismo contexto tres veces seguidas (tres consultas cada vez, unos
+    // 0,6 s). Durante unos segundos se reutiliza el último contexto válido de este usuario y terminal. Todas las operaciones
+    // del servidor vuelven a comprobar terminal y sesión, así que un contexto ya caducado solo provoca un rechazo, nunca
+    // un cobro en otra caja; y un rechazo por sesión borra la memoria.
+    const memoriaTerminalA02 = typeof globalThis !== "undefined"
+      ? (globalThis.__laSuiteMemoriaTerminalA02 = globalThis.__laSuiteMemoriaTerminalA02 || new Map())
+      : new Map();
+    const claveMemoriaTerminalA02 = terminalId && !permitirSinSesion ? `${userId}:${empresaId}:${localId}:${terminalId}` : null;
+    if (claveMemoriaTerminalA02 && opciones.sinMemoria !== true) {
+      const recordado = memoriaTerminalA02.get(claveMemoriaTerminalA02);
+      if (recordado && Date.now() - recordado.at < 10000) return { ...recordado.valor };
+    }
     let qTerminales = supabase
       .from("terminales_tpv")
       .select("id,nombre,device_key")
@@ -12082,7 +12094,12 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
     if (cajaSesionError) throw cajaSesionError;
     if (!cajaSesion) throw new Error("terminal_sin_sesion_abierta");
 
-    return { userId, terminalId, sessionId, cajaSesionVersion: Number(cajaSesion.version) || 1 };
+    const contextoValidoA02 = { userId, terminalId, sessionId, cajaSesionVersion: Number(cajaSesion.version) || 1 };
+    if (claveMemoriaTerminalA02) memoriaTerminalA02.set(claveMemoriaTerminalA02, { at: Date.now(), valor: contextoValidoA02 });
+    return { ...contextoValidoA02 };
+  }
+  function olvidarContextoTerminalA02() {
+    if (typeof globalThis !== "undefined" && globalThis.__laSuiteMemoriaTerminalA02) globalThis.__laSuiteMemoriaTerminalA02.clear();
   }
   function esConflictoVersionA06(error) {
     const msg = String(error?.message || error || "");
@@ -12107,6 +12124,8 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
   }
   function errorRpcA02(error) {
     const msg = String(error?.message || error || "");
+    // PM-2 (tercera ronda): tras cualquier rechazo, el siguiente intento vuelve a leer terminal y sesión de caja.
+    olvidarContextoTerminalA02();
     if (typeof esErrorDeRedTpv === "function" && esErrorDeRedTpv(msg)) return MENSAJE_SIN_RED_TPV;
     if (msg.includes("terminal_no_configurado")) return "No hay ningún terminal TPV activo configurado para este local.";
     if (msg.includes("terminal_contexto_ambiguo")) return "Este dispositivo todavía no tiene un terminal TPV asignado de forma inequívoca.";
@@ -12466,6 +12485,7 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
   }
   function mensajeErrorCobroF4(error) {
     const msg = String(error?.message || error || "");
+    olvidarContextoTerminalA02();
     if (typeof esErrorDeRedTpv === "function" && esErrorDeRedTpv(msg)) return MENSAJE_SIN_RED_TPV;
     if (msg.includes("pago_pedido_no_listo")) return "Envía el pedido antes de iniciar el cobro.";
     if (msg.includes("pago_estado_incierto_existente") || msg.includes("cuenta_con_cobro_incierto")) return "Hay un cobro pendiente o incierto. Resuélvelo antes de iniciar otro.";
@@ -13255,15 +13275,21 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
 
     try {
       const supabase = await window.getSupabaseClient();
-      const contexto = await contextoTerminalA02(supabase, empresaId, localActivoId);
       const idsProductos = [...new Set(normalizadas.map((l22) => l22.productoId))];
-      const { data: catalogo, error: catalogoError } = await supabase
-        .from("catalogo_tpv_productos")
-        .select("producto_id,currency_code,activo")
-        .eq("empresa_id", empresaId)
-        .eq("local_id", localActivoId)
-        .eq("activo", true)
-        .in("producto_id", idsProductos);
+      // PM-2 (tercera ronda): terminal, catálogo y modalidades son lecturas independientes; se piden a la vez. La modalidad
+      // solo se usa si no hay una venta pendiente; si su lectura falla, el error se lanza donde se usa, como antes.
+      const modalidadAnticipadaA02 = Promise.resolve().then(() => resolverModalidadAperturaA02(supabase, empresaId, localActivoId, opciones?.modalidad));
+      modalidadAnticipadaA02.catch(() => {});
+      const [contexto, { data: catalogo, error: catalogoError }] = await Promise.all([
+        contextoTerminalA02(supabase, empresaId, localActivoId),
+        supabase
+          .from("catalogo_tpv_productos")
+          .select("producto_id,currency_code,activo")
+          .eq("empresa_id", empresaId)
+          .eq("local_id", localActivoId)
+          .eq("activo", true)
+          .in("producto_id", idsProductos)
+      ]);
       if (catalogoError) throw catalogoError;
       const idsCatalogo = new Set((catalogo || []).map((x3) => x3.producto_id));
       if (idsProductos.some((id) => !idsCatalogo.has(id))) throw new Error("catalogo_tpv_incompleto");
@@ -13276,7 +13302,7 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
       let pending = leerJsonLocalA02(pendingKey);
       if (pending && pending.fingerprint !== fingerprint) throw new Error("pedido_a02_pendiente_distinto");
       if (!pending) {
-        const modalidadApertura = await resolverModalidadAperturaA02(supabase, empresaId, localActivoId, opciones?.modalidad);
+        const modalidadApertura = await modalidadAnticipadaA02;
         const cuentaId = uuidA02();
         const pedidoId = uuidA02();
         pending = {
@@ -14169,6 +14195,7 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
       if (caja.estado !== "DISPONIBLE") throw new Error("caja_seleccionada_ocupada");
       const operationId = `a10.ui.cash.open.${uuidA02()}`;
       const sessionId = uuidA02();
+      olvidarContextoTerminalA02();
       const { data, error } = await supabase.rpc("abc_abrir_sesion_caja", {
         p_operation_id: operationId,
         p_empresa_id: empresaId,
@@ -14299,6 +14326,7 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
     try {
       const contexto = await contextoCierreA10();
       const operationId = `f5.ui.cash.close.start.${uuidA02()}`;
+      olvidarContextoTerminalA02();
       const resultado = await rpcA02ConRecuperacion(contexto.supabase, "abc_iniciar_cierre_sesion_caja", {
         p_operation_id: operationId,
         p_empresa_id: contexto.empresaId,
@@ -14351,6 +14379,7 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
       const preparado = prepararPendientePM08(clavePendiente, "f5.ui.cash.close.provisional", payload);
       if (!preparado.ok) return preparado;
       const operationId = preparado.pendiente.operationId;
+      olvidarContextoTerminalA02();
       const rpcNombre = modo === "denominaciones" ? "abc_confirmar_cierre_provisional_v2" : "abc_confirmar_cierre_provisional";
       const parametros = modo === "denominaciones" ? {
         p_operation_id: operationId,
@@ -14407,6 +14436,7 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
     try {
       const contexto = await contextoCierreA10();
       const operationId = `f5.ui.cash.close.finalize.${uuidA02()}`;
+      olvidarContextoTerminalA02();
       const resultado = await rpcA02ConRecuperacion(contexto.supabase, "abc_finalizar_cierre_sesion_caja", {
         p_operation_id: operationId,
         p_empresa_id: contexto.empresaId,
@@ -14428,6 +14458,7 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
       const motivoLimpio = String(motivo || "").trim();
       if (!motivoLimpio) throw new Error("motivo_reapertura_requerido");
       const operationId = `f5.ui.cash.close.reopen.${uuidA02()}`;
+      olvidarContextoTerminalA02();
       const resultado = await rpcA02ConRecuperacion(contexto.supabase, "abc_reabrir_cierre_provisional", {
         p_operation_id: operationId,
         p_empresa_id: contexto.empresaId,
