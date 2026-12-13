@@ -50,8 +50,7 @@ Capturas en `evidencias/h07-modo-caja-qa-2026-12-13/`:
 
 ## Diferencias encontradas
 
-1. **H07-V1 · El contador de unidades de la tarjeta salía recortado. Corregido en la rama, sin
-   publicar.**
+1. **H07-V1 · El contador de unidades de la tarjeta salía recortado. Corregido y publicado (PR #253).**
    - **Qué pasaba:** al tocar un producto, el círculo naranja con la cantidad aparece en la
      esquina de la tarjeta. En modo caja la tarjeta corta lo que sobresale
      (`overflow: hidden`, `la-apariencia.css` línea 269), y el círculo estaba colocado medio
@@ -66,7 +65,7 @@ Capturas en `evidencias/h07-modo-caja-qa-2026-12-13/`:
      código anterior.
    - **Visto en la vista previa del PR #253 con sesión de QA-A2** (13/12): con 2 unidades, el
      contador muestra «2», mide 22 × 22 px y queda entero dentro de la tarjeta a 1440, 1024, 390 y
-     320 px (capturas `5-contador-corregido-pr253-*`). **Sin publicar en producción.**
+     320 px (capturas `5-contador-corregido-pr253-*`). **Publicado en producción con el PR #253 (13/12);** el `fuente.js` servido coincide con `release`.
 2. **Modo y categoría activos en naranja.** La referencia los dibuja en gris y deja el naranja
    solo para «Cobrar». En QA, «Venta rápida» (o «Sala / restaurante») y «Todos» salen en naranja
    con texto oscuro.
@@ -91,5 +90,5 @@ Capturas en `evidencias/h07-modo-caja-qa-2026-12-13/`:
   sesión». Se han visto en QA con sesión, a los cuatro tamaños. Sigue sin haber una comparación
   píxel a píxel con la referencia: la comparación es de estructura y de las medidas de la tabla.
 - **H-07 · aplicación:** sigue «Corregido y probado», ahora con esta prueba. Quedan dos pendientes
-  propios: el contador H07-V1 (corregido y visto en la vista previa del PR #253, sin publicar) y la decisión visual D-H07-1.
+  propios: el contador H07-V1 (corregido y publicado con el PR #253) y la decisión visual D-H07-1.
 - **H-07 · maqueta externa:** sin cambios. Pendiente como tarea documental T-DOC-01.
