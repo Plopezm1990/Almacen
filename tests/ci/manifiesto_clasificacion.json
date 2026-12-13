@@ -1,8 +1,8 @@
 {
   "schema": "la-suite-puerta-ci-inventario-v1",
-  "total_inventory": 446,
+  "total_inventory": 447,
   "expected_counts": {
-    "active_contract": 429,
+    "active_contract": 430,
     "historical_expected_fail": 1,
     "utility": 11,
     "diagnostic": 5
@@ -21,7 +21,7 @@
       "diagnostic": 0
     },
     "pglite": {
-      "active_contract": 24,
+      "active_contract": 25,
       "historical_expected_fail": 0,
       "utility": 1,
       "diagnostic": 0
@@ -2072,6 +2072,11 @@
     },
     {
       "path": "tests/rediseno/c04-cocina-no-bloquea-cierre-pglite-contract.mjs",
+      "classification": "active_contract",
+      "environment": "pglite"
+    },
+    {
+      "path": "tests/rediseno/pm2-zona-horaria-pglite-contract.mjs",
       "classification": "active_contract",
       "environment": "pglite"
     },

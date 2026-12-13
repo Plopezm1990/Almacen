@@ -104,4 +104,23 @@ for (const ruta of ['fuente.js', 'source-recovery/fuente-recuperado.js']) {
   assert.equal(m.emisionTerminadaF4({ ok: false, error: 'x' }), false);
 }
 
+// PM-2, segunda tanda (13/12/2026): más lecturas a la vez y el resultado en pantalla sin esperar al estado fiscal.
+for (const ruta of ['fuente.js', 'source-recovery/fuente-recuperado.js']) {
+  const t = fs.readFileSync(ruta, 'utf8');
+  const terminal = t.slice(t.indexOf('async function contextoTerminalA02('), t.indexOf('function esConflictoVersionA06('));
+  const anticipado = terminal.indexOf('const vinculosAnticipadosA02 = terminalId && !permitirSinSesion');
+  assert.ok(anticipado > 0 && anticipado < terminal.indexOf('await qTerminales;'), `${ruta}: el vínculo de caja se pide a la vez que el terminal`);
+  assert.match(terminal, /await \(vinculosAnticipadosA02 \|\| consultarVinculosTerminalA02\(terminalId\)\)/, `${ruta}: sin terminal guardado, el vínculo se pide después`);
+  const cobro = t.slice(t.indexOf('async function iniciarCobroCuentaF4('), t.indexOf('async function reintentarCobroF4('));
+  assert.match(cobro, /await Promise\.all\(\[recuperarCuentaA06\(\), leerEstadoCobroF4\(\)\]\)/, `${ruta}: cuenta y estado del cobro a la vez`);
+  assert.match(cobro, /String\(estadoPrevioAnticipado\.cuentaId \|\| ""\) === String\(recuperada\.cuentaId\)\s*\? estadoPrevioAnticipado\s*: await leerEstadoCobroF4\(\)/, `${ruta}: si la cuenta no coincide, el estado se vuelve a leer`);
+  const ui = t.slice(t.indexOf('async function ejecutarCobroF4('), t.indexOf('async function resolverTarjetaQaUI('));
+  assert.ok(ui.indexOf('setEstadoCobroF4(resultado);') > 0 && ui.indexOf('setEstadoCobroF4(resultado);') < ui.indexOf('adjuntarEstadoFiscalC07D(resultado)'), `${ruta}: el resultado se muestra antes del estado fiscal`);
+  assert.match(ui, /setEstadoCobroF4\(\(actual\) => \(actual === resultado \? conFiscal : actual\)\)/, `${ruta}: el estado fiscal no pisa un estado más nuevo`);
+  // Ticket: no se abre solo; se puede ver o imprimir, y tras imprimir se cierra.
+  assert.match(t, /function imprimirTicketDirecto\(ticket\) \{\s*if \(!ticket\) return;\s*setTicketVenta\(ticket\);\s*setImprimirTicketPendiente\(true\);/, `${ruta}: imprimir abre el ticket solo para imprimirlo`);
+  assert.match(t, /window\.addEventListener\("afterprint", \(\) => setTicketVenta\(null\), \{ once: true \}\);\s*imprimirTicketVenta\(\);/, `${ruta}: tras imprimir, el ticket se cierra`);
+  assert.match(t, /"data-ticket-c07d-imprimir": "qa", onClick: \(\) => imprimirTicketDirecto\(ticketCobroFiscalC07D\(\)\) \}, "Imprimir ticket"/, `${ruta}: imprimir también desde el cobro de una cuenta`);
+}
+
 console.log('REDISENO_P06_PROPINA_CONTRACT=PASS');

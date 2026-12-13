@@ -295,6 +295,10 @@ const EXCLUIDAS = new Set([
   // Parchea la definición viva con candado de md5; aplicada en QA. Lo prueba:
   //   tests/rediseno/c04-cocina-no-bloquea-cierre-pglite-contract.mjs
   '20261213110000_c04_cocina_no_bloquea_cierre.sql',
+  // Cobro más rápido (13/12, PM-2): el día operativo y la tarifa por horario dejan de leer pg_timezone_names (~460 ms
+  // por llamada). Parchea las definiciones vivas con candado de md5; ensayada en QA. Lo prueba:
+  //   tests/rediseno/pm2-zona-horaria-pglite-contract.mjs
+  '20261213120000_pm2_zona_horaria_sin_catalogo_lento.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -453,6 +457,9 @@ const JUSTIFICACION = {
   ],
   '20261213110000_c04_cocina_no_bloquea_cierre.sql': [
     'tests/rediseno/c04-cocina-no-bloquea-cierre-pglite-contract.mjs',
+  ],
+  '20261213120000_pm2_zona_horaria_sin_catalogo_lento.sql': [
+    'tests/rediseno/pm2-zona-horaria-pglite-contract.mjs',
   ],
 };
 

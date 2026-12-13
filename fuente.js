@@ -113197,6 +113197,19 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
       .eq("local_id", localId)
       .eq("activo", true);
     if (terminalId) qTerminales = qTerminales.eq("id", terminalId);
+    // PM-2: con el terminal ya guardado en el navegador, el vínculo con la sesión de caja se pide a la vez que el terminal.
+    const consultarVinculosTerminalA02 = (terminalId) => supabase
+      .from("caja_sesion_terminales")
+      .select("session_id,terminal_id,desde")
+      .eq("empresa_id", empresaId)
+      .eq("local_id", localId)
+      .eq("terminal_id", terminalId)
+      .is("hasta", null)
+      .order("desde", { ascending: false })
+      .limit(2);
+    const vinculosAnticipadosA02 = terminalId && !permitirSinSesion
+      ? Promise.resolve(consultarVinculosTerminalA02(terminalId)).catch((errorVinculos) => ({ data: null, error: errorVinculos }))
+      : null;
     const { data: terminales, error: terminalesError } = await qTerminales;
     if (terminalesError) throw terminalesError;
 
@@ -113218,15 +113231,7 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
 
     if (permitirSinSesion) return { userId, terminalId, sessionId: null, cajaSesionVersion: 0 };
 
-    const { data: vinculos, error: vinculosError } = await supabase
-      .from("caja_sesion_terminales")
-      .select("session_id,terminal_id,desde")
-      .eq("empresa_id", empresaId)
-      .eq("local_id", localId)
-      .eq("terminal_id", terminalId)
-      .is("hasta", null)
-      .order("desde", { ascending: false })
-      .limit(2);
+    const { data: vinculos, error: vinculosError } = await (vinculosAnticipadosA02 || consultarVinculosTerminalA02(terminalId));
     if (vinculosError) throw vinculosError;
     if (!Array.isArray(vinculos) || vinculos.length !== 1) {
       throw new Error(vinculos && vinculos.length > 1 ? "terminal_sesion_ambigua" : "terminal_sin_sesion_abierta");
@@ -114033,7 +114038,8 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
     const medio = String(medioSolicitado || "").toUpperCase();
     if (!["EFECTIVO", "TARJETA"].includes(medio)) return { ok: false, error: "Medio de pago no disponible en este punto." };
     try {
-      const recuperada = await recuperarCuentaA06();
+      // PM-2: la cuenta se recupera y el estado del cobro se lee a la vez; las dos lecturas no dependen entre sí.
+      const [recuperada, estadoPrevioAnticipado] = await Promise.all([recuperarCuentaA06(), leerEstadoCobroF4()]);
       if (!recuperada?.ok || !recuperada.cuentaId) throw new Error(recuperada?.error || "cuenta_no_encontrada");
       if (!ESTADOS_PEDIDO_COBRABLE_F4.includes(String(recuperada.pedidoEstado || ""))) throw new Error("pago_pedido_no_listo");
       if (String(recuperada.currencyCode || "EUR") !== "EUR") throw new Error("conversion_divisa_no_habilitada");
@@ -114045,7 +114051,9 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
         ? { terminalId: recuperada.terminalId, sessionId: recuperada.sessionId }
         : await contextoTerminalA02(supabase, empresaId, localActivoId);
       const avisarAvanceF4 = typeof opciones?.alAvanzar === "function" ? opciones.alAvanzar : () => {};
-      const estadoPrevio = await leerEstadoCobroF4();
+      const estadoPrevio = estadoPrevioAnticipado?.ok && String(estadoPrevioAnticipado.cuentaId || "") === String(recuperada.cuentaId)
+        ? estadoPrevioAnticipado
+        : await leerEstadoCobroF4();
       if (!estadoPrevio.ok) return estadoPrevio;
       const tuvoCheckout = Array.isArray(estadoPrevio.checkouts) && estadoPrevio.checkouts.length>0;
       if (tuvoCheckout && Number(estadoPrevio.saldo) <= 0 && !estadoPrevio.cobroIncierto) {
@@ -129216,6 +129224,17 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
   const [procesandoAnulacion, setProcesandoAnulacion] = (0, import_react4.useState)(false);
   const [ventaDetalle, setVentaDetalle] = (0, import_react4.useState)(null);
   const [ticketVenta, setTicketVenta] = (0, import_react4.useState)(() => ticketQrQaFixtureInicial(productos));
+  // Ticket de la última venta rápida: se guarda sin abrirse; el operador decide si lo ve o lo imprime.
+  const [ticketUltimaVentaRapida, setTicketUltimaVentaRapida] = (0, import_react4.useState)(null);
+  const [imprimirTicketPendiente, setImprimirTicketPendiente] = (0, import_react4.useState)(false);
+  (0, import_react4.useEffect)(() => {
+    if (!imprimirTicketPendiente || !ticketVenta || typeof window === "undefined") return void 0;
+    setImprimirTicketPendiente(false);
+    // Tras imprimir (o cancelar la impresión) el ticket se cierra: solo aparece mientras se imprime.
+    window.addEventListener("afterprint", () => setTicketVenta(null), { once: true });
+    imprimirTicketVenta();
+    return void 0;
+  }, [imprimirTicketPendiente, ticketVenta]);
   const seleccionCaja = useCajaAperturaC01(abrirSesionCajaA10);
   const [fondoInicialTPV, setFondoInicialTPV] = (0, import_react4.useState)("0");
   const [abriendoSesionTPV, setAbriendoSesionTPV] = (0, import_react4.useState)(false);
@@ -129432,6 +129451,11 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
       matrixRendered: true,
       svg
     };
+  }
+  function imprimirTicketDirecto(ticket) {
+    if (!ticket) return;
+    setTicketVenta(ticket);
+    setImprimirTicketPendiente(true);
   }
   function imprimirTicketVenta() {
     const root = document.documentElement;
@@ -131699,9 +131723,13 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
       setErrorCobroF4(errorCobro);
       return;
     }
-    setEstadoCobroF4(await adjuntarEstadoFiscalC07D(resultado));
+    // PM-2: el resultado se muestra en cuanto llega; el estado fiscal se añade después sin hacer esperar a la pantalla.
+    setEstadoCobroF4(resultado);
     sincronizarImporteCobroF4(resultado);
     setMensajeCobroF4(resultado.mensaje || (medio === "EFECTIVO" ? "Cobro en efectivo confirmado por el servidor." : "Intento de tarjeta registrado."));
+    Promise.resolve(adjuntarEstadoFiscalC07D(resultado))
+      .then((conFiscal) => setEstadoCobroF4((actual) => (actual === resultado ? conFiscal : actual)))
+      .catch(() => {});
     if (medio === "EFECTIVO") setPropinaCambioF4(false);
     // H-51: si el cobro se completa desde aquí (p. ej. cerrar la cuenta ya pagada), el aviso de la venta rápida deja de describir la situación.
     if (String(resultado.cuentaEstado || "").toUpperCase() === "CERRADA") {
@@ -131928,6 +131956,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
           /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[9px] mt-1", style: { color: C2.inkSoft } }, "Matriz generada desde el payload verificable de QA; presentación AEAT real desactivada.")
         ) : fiscal.qr?.ok === false ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] mt-2", style: { color: C2.ink } }, "QR fiscal pendiente: ", fiscal.qr.error || "actualiza para reintentar.") : null,
         ticketCobroFiscalC07D() ? /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", className: "mt-2", "data-ticket-c07d-live": "qa", onClick: () => setTicketVenta(ticketCobroFiscalC07D()) }, "Ver ticket con QR") : null,
+        ticketCobroFiscalC07D() ? /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", className: "mt-2 ml-2", "data-ticket-c07d-imprimir": "qa", onClick: () => imprimirTicketDirecto(ticketCobroFiscalC07D()) }, "Imprimir ticket") : null,
         (fiscal.documentos[0]?.documento_id || fiscal.documentos[0]?.id || fiscal.documentos[0]?.documento?.id) ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "mt-3 p-2 rounded-lg", "data-tpv31-factura-empresa": "1", style: { border: `1px solid ${C2.line}`, background: C2.surface } },
           /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] font-semibold mb-1" }, "Factura completa a empresa"),
           /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] mb-2", style: { color: C2.inkSoft } }, "Emite una nueva factura completa vinculada al documento simplificado, conserva su revisión inmutable y no modifica el original. La emisión es QA simulada; no se envía a AEAT."),
@@ -132831,6 +132860,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
     setProcesandoVentaRapida(true);
     setErrorVenta("");
     setResultadoVentaRapida(null);
+    setTicketUltimaVentaRapida(null);
     try {
       const lineas = carrito.map((l22) => ({
         productoId: l22.productoId,
@@ -132985,7 +133015,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
         setEfectivoRecibidoRapida("");
         return;
       }
-      setTicketVenta({
+      setTicketUltimaVentaRapida({
         ventaId: ventaOperacionIdRapida,
         referencia: `V-${fechaVentaRapida.replaceAll("-", "")}-${String(ventaOperacionIdRapida).replace(/[^a-zA-Z0-9]/g, "").slice(-6).toUpperCase()}`,
         fecha: fechaVentaRapida,
@@ -133044,7 +133074,10 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
       ),
       resultado?.ok ? h3("div", { className: "text-[12px]" }, "Total €", fmt(resultado.total), " · ", resultado.medio === "EFECTIVO" ? "efectivo" : "tarjeta", resultado.medio === "EFECTIVO" ? ` · cambio €${fmt(resultado.cambio)}` : "") : h3("div", { className: "text-[11.5px]" }, resultado?.paid ? "Pago confirmado, pero la cuenta sigue abierta. No repitas el cobro; continúa en Sala para cerrar formalmente." : "La cuenta se conserva en el servidor para continuarla sin duplicar la venta."),
       resultado?.fiscal?.ok === false ? h3("div", { className: "text-[11px] mt-2", style: { color: C2.amber } }, "Venta cerrada. Emisión fiscal pendiente de configuración C07-D.") : null,
-      resultado?.ok && ticketVenta ? h3("div", { className: "flex gap-2 mt-2" }, h3(Btn, { small: true, variant: "ghost", "data-ticket-quick": "1", onClick: () => setTicketVenta(ticketVenta) }, "Ver ticket")) : null,
+      resultado?.ok && ticketUltimaVentaRapida ? h3("div", { className: "flex gap-2 mt-2" },
+        h3(Btn, { small: true, variant: "ghost", "data-ticket-quick": "1", onClick: () => setTicketVenta(ticketUltimaVentaRapida) }, "Ver ticket"),
+        h3(Btn, { small: true, variant: "ghost", "data-ticket-quick-imprimir": "1", onClick: () => imprimirTicketDirecto(ticketUltimaVentaRapida) }, "Imprimir ticket")) : null,
+      resultado?.ok && ticketUltimaVentaRapida ? h3("div", { className: "text-[10.5px] mt-1", style: { color: C2.inkSoft } }, "El ticket queda guardado en el historial de ventas.") : null,
       cuentaAbierta ? h3("div", { className: "flex gap-2 mt-2" }, h3(Btn, { small: true, variant: "ghost", onClick: () => setModoTPV("SALA") }, "Continuar en Sala")) : null
     );
   }
