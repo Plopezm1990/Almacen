@@ -12997,6 +12997,13 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
         pendiente.cambioEntregado = cambioRedondeado;
       }
       guardarPendienteCobroF4(pendiente);
+      // PM-2: la caja de la sesión no depende del inicio del cobro; se pide a la vez para no esperar una lectura más.
+      const cajaSesionF4 = medio === "EFECTIVO"
+        ? Promise.resolve(supabase
+          .from("caja_sesiones").select("caja_id")
+          .eq("empresa_id", empresaId).eq("local_id", localActivoId)
+          .eq("id", terminal.sessionId).eq("estado", "ABIERTA").maybeSingle()).catch((errorCaja) => ({ data: null, error: errorCaja }))
+        : null;
       await rpcA02ConRecuperacion(supabase, "abc_iniciar_cobro", {
         p_operation_id: pendiente.payOperationId,
         p_empresa_id: empresaId, p_local_id: localActivoId,
@@ -13008,10 +13015,7 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
         p_cambio_entregado: medio === "EFECTIVO" ? pendiente.cambioEntregado : null
       }, empresaId, localActivoId, pendiente.payOperationId);
       if (medio === "EFECTIVO") {
-        const { data: cajaSesion, error: cajaError } = await supabase
-          .from("caja_sesiones").select("caja_id")
-          .eq("empresa_id", empresaId).eq("local_id", localActivoId)
-          .eq("id", terminal.sessionId).eq("estado", "ABIERTA").maybeSingle();
+        const { data: cajaSesion, error: cajaError } = await cajaSesionF4;
         if (cajaError) throw cajaError;
         if (!cajaSesion?.caja_id) throw new Error("sesion_caja_no_abierta");
         await rpcA02ConRecuperacion(supabase, "abc_confirmar_efectivo", {
