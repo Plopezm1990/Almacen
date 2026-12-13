@@ -1,0 +1,76 @@
+# Cobro con tarjeta combinado con efectivo · QA-A2 · 13/12/2026
+
+Es la primera vez que se prueba una misma cuenta pagada en parte en efectivo y en parte con
+tarjeta, con la tarjeta aprobada o rechazada, y que se lleva hasta el arqueo y el cierre de la
+caja.
+
+## Cómo se hizo
+
+- **Dónde:** vista previa `deploy-preview-254`, que apunta a QA y lleva el mismo código que
+  `release`.
+- **Empresa, local, terminal y caja:** QA-EMP-A, «Local recuperado» (QA-A2), terminal
+  «QA PR244 terminal válido 20261210» y caja «QA caja A2».
+- **Entrada:** cuenta de pruebas Propietario (`pm07.smoke@qa.invalid`) con una contraseña
+  temporal aleatoria. Al acabar se cambió por otra que nadie conoce y se borraron los archivos
+  locales.
+- **Tarjeta:** simulador de QA-A2 (`abc_qa_a2_resolver_tarjeta`). No se movió dinero real.
+- **Flujo en pantalla:** «Sala / restaurante», pedido de «Agua 50 cl (QA)», «Guardar pedido» y
+  «Enviar pedido a preparación». Después se usa el bloque «Cobro · F4»: «Cobrar efectivo» por una
+  parte y «Completar pago mixto con tarjeta» por el resto.
+- **Sesión de caja:** `52d60065…`, abierta con fondo de 0 € para esta prueba y cerrada al final.
+- **QA-A1:** no se tocó. Antes y después tiene 98 pagos con la misma huella (`269370974a89…`),
+  las mismas sesiones (13 CERRADA_FINAL y 1 CIERRE_PROVISIONAL) y 125 efectos.
+
+## Resultado
+
+| Paso | Qué se hizo | Resultado en el servidor |
+|---|---|---|
+| Venta 1 (2,97 €) | 1,00 € en efectivo y después tarjeta por el resto | Pago EFECTIVO 1,00 € CONFIRMADO. El servidor calculó el resto, 1,97 €, y la tarjeta quedó pendiente |
+| | Con la tarjeta pendiente | La pantalla no deja iniciar otro cobro («Existe un intento pendiente…»). El cierre de caja queda bloqueado por `EFECTOS_PENDIENTES` y `PAGOS_PENDIENTES` |
+| | «Aprobar tarjeta simulada» | TARJETA 1,97 € CONFIRMADO. Pagado 2,97 €, pendiente 0 € |
+| | Servir y «Cerrar cuenta pagada» | Cuenta CERRADA, cobro COMPLETADO, venta fiscal de 2,97 € CERRADA y registro fiscal confirmado |
+| Venta 2 (1,98 €) | 0,50 € en efectivo y tarjeta por 1,48 € | Efectivo CONFIRMADO; tarjeta pendiente |
+| | «Rechazar tarjeta simulada» | TARJETA 1,48 € RECHAZADO. Siguen pendientes 1,48 €. Se vuelve a poder cobrar |
+| | Resto en efectivo: entrega 2,00 € | EFECTIVO 1,48 € CONFIRMADO, recibido 2,00 € y cambio 0,52 €. Cuenta CERRADA y cobro COMPLETADO. Ningún pago duplicado |
+| Arqueo | Contado 2,98 € | Esperado 2,98 € (1,00 + 0,50 + 1,48). Tarjeta 1,97 €: la rechazada no cuenta. Diferencia 0 |
+| Cierre | Iniciar, provisional con 2,98 €, ensayo C12 y finalizar | C12 `APTO_CIERRE` y sesión **CERRADA_FINAL**. 0 pagos pendientes. Los 2 efectos de pago acabaron COMPLETADO |
+
+Capturas en `evidencias/pago-mixto-tarjeta-2026-12-13/`.
+
+## Lo que se encontró
+
+1. **PM-1 · Si se cierra la página mientras dice «Procesando…», la venta se queda sin documento
+   fiscal hasta el cierre de caja.**
+   - **Qué pasa:** tras «Cobrar efectivo», la pantalla hace varias llamadas al servidor una
+     detrás de otra. Confirma el pago, relee el estado, cierra la cuenta, emite el documento
+     fiscal, prepara el QR y sincroniza el stock.
+   - **Lo medido:** en la venta 2, el servidor completó el cobro en ~1 s y cerró la cuenta. A los
+     9 s la pantalla seguía en «Procesando…». La prueba cerró la página en ese momento y el
+     documento fiscal no se llegó a emitir.
+   - **Qué hace el sistema:** la pantalla de cierre de caja lo detecta («Ventas cobradas sin
+     documento fiscal (1)») y no deja cerrar hasta emitirlo. «Emitir documento pendiente» lo
+     emitió (registro fiscal confirmado a las 16:19) y el cierre siguió con normalidad. **No se
+     pierde nada**, pero el documento sale tarde.
+   - **Relación:** es el mismo problema de tiempo que H-32.
+   - **Propuesta:** avisar con claridad de que no se cierre la página mientras se emite, o
+     emitir el documento en el servidor junto con el cierre de la cuenta. Hay que decidirlo.
+2. **PM-2 · La pantalla tarda en reflejar el pago parcial.** A los 7 s de «Cobrar efectivo», el
+   bloque de cobro seguía mostrando «Confirmado 0,00 € / Pendiente 2,97 €» y no ofrecía
+   «Completar pago mixto con tarjeta». Al recargar ya mostraba 1,00 € y 1,97 €. Es la misma causa
+   que PM-1.
+3. **PM-3 · Texto inexacto.** Al pulsar «Cerrar cuenta pagada» con el pedido sin servir, el
+   aviso dice «Efectivo confirmado, pero la cuenta sigue abierta…», aunque el último cobro fue con
+   tarjeta. Debería decir «Cobro confirmado…».
+4. **PM-4 · Importes con punto en lugar de coma.** Algunos importes salen como «€1.97». Pasa en
+   la tarjeta simulada pendiente, en «Ventas cobradas sin documento fiscal» y en el cierre
+   provisional («Esperado por el servidor: €2.98»). El resto de la pantalla usa «€2,97».
+5. **PM-5 · El arqueo no muestra el contexto.** En «Contexto del arqueo» aparecen
+   «Local —», «Caja Pendiente» y «Terminal No disponible», aunque el terminal estaba asignado y
+   el arqueo se guardó con su terminal y su sesión. Es solo informativo.
+
+## Lo que queda abierto
+
+- Esto prueba la combinación efectivo + tarjeta **con el simulador**. Sigue sin demostrarse que
+  el simulador funcione sin bloqueos junto a un trabajador de pagos real (límite de H-27).
+- En QA-A2 quedan 2 avisos de cocina (`KITCHEN_COMANDA`) de estas ventas. Desde el 13/12 ya no
+  bloquean el cierre (F1-06). Se dejan como están.
