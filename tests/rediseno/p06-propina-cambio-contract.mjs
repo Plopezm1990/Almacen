@@ -148,10 +148,10 @@ for (const ruta of ['fuente.js', 'source-recovery/fuente-recuperado.js']) {
   assert.ok(terminal.indexOf('memoriaTerminalA02.set(') > terminal.indexOf('if (!cajaSesion) throw'), `${ruta}: solo se recuerda un contexto con sesión de caja abierta`);
   for (const rpc of ['"abc_abrir_sesion_caja"', '"abc_iniciar_cierre_sesion_caja"', '"abc_finalizar_cierre_sesion_caja"', '"abc_reabrir_cierre_provisional"', 'const rpcNombre = modo === "denominaciones"']) {
     const i = t.indexOf(rpc, t.indexOf('function crearLogicaVenta('));
-    assert.ok(i > 0 && t.lastIndexOf('olvidarContextoTerminalA02();', i) > i - 260, `${ruta}: se olvida el contexto antes de ${rpc}`);
+    assert.ok(i > 0 && t.lastIndexOf('globalThis.__laSuiteMemoriaTerminalA02?.clear();', i) > i - 260, `${ruta}: se olvida el contexto antes de ${rpc}`);
   }
-  assert.match(t, /function errorRpcA02\(error\) \{[\s\S]{0,260}olvidarContextoTerminalA02\(\);/, `${ruta}: un rechazo olvida el contexto`);
-  assert.match(t, /function mensajeErrorCobroF4\(error\) \{\s*const msg = [^\n]*\n\s*olvidarContextoTerminalA02\(\);/, `${ruta}: un fallo de cobro olvida el contexto`);
+  assert.match(t, /function errorRpcA02\(error\) \{[\s\S]{0,260}globalThis\.__laSuiteMemoriaTerminalA02\?\.clear\(\);/, `${ruta}: un rechazo olvida el contexto`);
+  assert.match(t, /function mensajeErrorCobroF4\(error\) \{\s*const msg = [^\n]*\n\s*globalThis\.__laSuiteMemoriaTerminalA02\?\.clear\(\);/, `${ruta}: un fallo de cobro olvida el contexto`);
 }
 
 // PM-2, tercera tanda: al guardar la venta, terminal, catálogo y modalidades se piden a la vez.
