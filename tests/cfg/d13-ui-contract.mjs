@@ -59,7 +59,10 @@ const clavesDe = (texto, nombre) => {
 };
 for (const n of ["abc_solicitar_reembolso", "abc_aprobar_reembolso", "abc_cancelar_reembolso", "abc_confirmar_reembolso_efectivo"])
   assert.deepEqual(clavesDe(R.componente, n), sigs.get(n), `${n}: parámetros exactos y en su orden`);
-assert.equal((R.componente.match(/supabase\.rpc\(/g) || []).length, 4, "cuatro llamadas a funciones del servidor, ni una más");
+// H-27b (13/12/2026): la quinta es el simulador de reembolso exclusivo de QA-A2 (vive solo en el proyecto QA; su
+// contrato es tests/rediseno/qa-a2-tarjeta-simulada-contract.mjs). Fuera de él siguen siendo cuatro.
+assert.equal((R.componente.match(/supabase\.rpc\(/g) || []).length, 5, "cuatro llamadas a funciones del servidor más el simulador de QA-A2, ni una más");
+assert.equal((R.componente.match(/supabase\.rpc\("abc_qa_a2_resolver_reembolso"/g) || []).length, 1, "la quinta es el simulador de reembolso de QA-A2");
 assert.match(R.componente, /p_operation_id: `b08\.ui\.approve\.\$\{row\.id\}`,\s+p_empresa_id: empresaId,\s+p_local_id: localId,\s+p_reembolso_id: row\.id,\s+p_terminal_id: terminal\.terminalId,\s+p_operating_day: operatingDay/, "la aprobación: operación idempotente por reembolso, terminal y día");
 assert.match(R.componente, /await configRpc\("abc_obtener_capacidades_rol", \{ p_empresa_id: empresaId, p_local_id: localId \}\)/, "los permisos se leen con la función de la pieza 5");
 assert.doesNotMatch(R.componente, /abc_resolver_reembolso/, "el resultado del proveedor es solo del sistema");
