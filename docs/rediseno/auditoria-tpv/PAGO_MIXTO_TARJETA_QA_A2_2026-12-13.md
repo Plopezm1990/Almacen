@@ -152,9 +152,9 @@ QA-A1 sigue igual: 98 pagos, huella `269370974a89161a8d59534938d4bae0`, sesiones
 
 Peticiones: «reducir ese tiempo» y que el ticket «no salga en la pantalla pero sí se quede
 guardado» y se pueda imprimir. El propietario autorizó hacer lo necesario, también en el
-servidor. Todo está en el PR #255 y probado en QA-A2. **Nada está publicado.**
+servidor. Todo está en el PR #255, probado en QA-A2 y **publicado el 13/12/2026** (ver «Publicación» al final).
 
-### Servidor (solo QA)
+### Servidor
 
 Migración `20261213120000_pm2_zona_horaria_sin_catalogo_lento.sql`.
 
@@ -175,7 +175,7 @@ Migración `20261213120000_pm2_zona_horaria_sin_catalogo_lento.sql`.
 - **Prueba:** `tests/rediseno/pm2-zona-horaria-pglite-contract.mjs`, 12 comprobaciones.
 - **Resultado en QA:** `abc_tarifa_horario_vigente` pasa de 486 ms a 14 ms;
   `abc_recuperar_cuenta`, de unos 1048 ms a 400–600 ms.
-- **Producción:** no está aplicada. Hay que aplicarla al publicar, con autorización expresa.
+- **Producción:** aplicada el 13/12/2026 al publicar, con autorización expresa.
 
 ### Pantalla (`fuente.js` y su copia)
 
@@ -252,7 +252,7 @@ Se hizo en la cuarta tanda (ver más abajo).
 
 ### Servidor
 
-Migración `20261213130000_pm2_venta_rapida_efectivo_una_operacion.sql`. **Aplicada solo en QA.**
+Migración `20261213130000_pm2_venta_rapida_efectivo_una_operacion.sql`. Aplicada en QA y, al publicar, en producción.
 
 - **Función nueva `abc_venta_rapida_efectivo`.** Hace en una sola llamada, dentro de una
   transacción, lo que antes eran unas 13 llamadas. Usa las mismas funciones públicas de
@@ -315,10 +315,19 @@ no se hacen mientras la fiscalidad C07-D no esté activa.
 - **Batería local:** 373/374. Solo falla `tests/netlify-publish-boundary.mjs` (falta Tailwind
   aquí).
 
-### Para publicar
+### Publicación (13/12/2026, autorizada por el propietario)
 
-Hay que aplicar en producción las migraciones `20261213120000` y `20261213130000`. Sin la
-segunda, el TPV publicado sigue funcionando por el camino de siempre (unos 6,8 s).
+- **Producción, antes de aplicar:** las dos funciones de la zona horaria tenían la huella
+  esperada y la función nueva no existía. Comprobado solo con lectura.
+- **Migraciones aplicadas en producción:** `20261213120000` y `20261213130000`.
+- **Después de aplicarlas:**
+  - las huellas son iguales que en QA (`ee991d31…`, `8ba3974b…` y `4eb14b86…`);
+  - la tabla de zonas tiene 1196 nombres;
+  - la función nueva la pueden usar los usuarios con sesión, y los anónimos no.
+- **PR #255 fusionado en `release`** (`4fe8284f`).
+- **Web publicada:** el `fuente.js` publicado es igual que el de `release`, y la página carga
+  sin errores nuevos. Solo sale el aviso CSP de un script en línea, que ya aparecía en las
+  publicaciones anteriores.
 
 ## Lo que queda abierto
 
