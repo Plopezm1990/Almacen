@@ -31,3 +31,16 @@
    - reintentar una sola vez;
    - si vuelve a fallar, avisar en pantalla en lugar de reintentar en silencio para siempre.
 3. Probarlo en QA con este mismo caso, y después aplicarlo en producción y publicar la web, con autorización.
+
+## Arreglo preparado y probado en QA (13/12)
+
+- **Servidor**: `supabase/migrations/20261213100000_productos_empresaid_heredado_no_es_cambio_contexto.sql`.
+  Un producto antiguo sin `empresaId` ya puede recibir el de su propia lista; cambiar a otra empresa o cambiar de local sigue rechazado.
+  - Aplicado **solo en QA**. Huella de la función: antes `9aa23219591e98d136b3470d678d7a59`, después `ef94da557d5c3d4cc8c671a97827e3b4`. Los permisos no cambian.
+  - Prueba `tests/p3/productos-empresaid-heredado-contract.sql` en QA: `2:OK 1:OK 2b:OK 3:OK 4:OK`. Antes del arreglo, el caso 1 fallaba igual que en producción.
+- **Web** (`index-storage-bootstrap.js`): si la nube rechaza el guardado porque la copia del dispositivo está desfasada, la web lee la lista actual de la nube, le aplica encima los cambios del dispositivo y reintenta **una sola vez**.
+  - Si los dos lados cambiaron el mismo campo, se queda el del dispositivo y queda apuntado en «Errores del sistema».
+  - Si el reintento también falla, el guardado sigue pendiente como antes.
+  - Prueba: `tests/p3/p3c-client-contract.mjs` OK.
+- **Producción: sin tocar.** Para arreglarla hacen falta dos autorizaciones: (1) aplicar la migración (comprobar la huella antes `9aa232…` y después `ef94da…`); (2) publicar la web.
+- Mientras tanto, **no borrar los datos del navegador** del dispositivo que guarda productos: allí están los cambios pendientes.

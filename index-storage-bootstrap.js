@@ -1056,6 +1056,94 @@
     return "p3c.lista." + id;
   }
 
+  // Rechazos de la RPC que nacen de una base desfasada en este equipo (un alta
+  // que otro dispositivo ya subió, un producto que ya no está, un campo que
+  // cambió en los dos sitios). Sin recuperación, el equipo reenvía la misma
+  // base para siempre y ningún cambio de productos vuelve a llegar a la nube.
+  var CONFLICTO_BASE_PRODUCTOS = /^abc_productos_(conflicto_(alta|ausente|campo)|cambio_contexto_no_admitido|borrado_fisico_no_admitido)(:|$)/;
+  function esConflictoBaseProductos(error) {
+    return !!(error && typeof error.message === "string" && CONFLICTO_BASE_PRODUCTOS.test(error.message));
+  }
+  // Campos que el servidor recalcula; nunca cuentan como conflicto del usuario.
+  var CAMPOS_DERIVADOS_PRODUCTO = {
+    stock: 1, stockPisoVenta: 1, stockMinimo: 1, stockMinimoPisoVenta: 1,
+    _pm07BajoMinimo: 1, _pm07Servidor: 1, _pm07LocalOperable: 1, deficitPendiente: 1
+  };
+  function igualJson(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
+  // Rehace lo que este equipo quiere subir sobre la lista real de la nube:
+  // solo viajan los campos que este equipo cambió respecto a su propia base;
+  // lo que cambió otro equipo y aquí no se tocó se conserva. Si los dos
+  // cambiaron el mismo campo, manda este equipo (misma regla que la fusión
+  // heredada) y se avisa con "conflicto-fusion", que deja el valor del otro
+  // registrado en Errores del sistema.
+  function rebasarProductosContraNube(baseVieja, nuevo, nube) {
+    var mapaBase = {}, mapaNube = {}, enNuevo = {};
+    baseVieja.forEach(function (p) { if (p && p.id) mapaBase[String(p.id)] = p; });
+    nube.forEach(function (p) { if (p && p.id) mapaNube[String(p.id)] = p; });
+    var resultado = [];
+    var conflictos = [];
+    nuevo.forEach(function (item) {
+      if (!item || !item.id) return;
+      var id = String(item.id);
+      enNuevo[id] = true;
+      var previo = mapaBase[id];
+      var remoto = mapaNube[id];
+      if (!remoto) {
+        // No está en la nube: alta de este equipo, o borrado en otro equipo de
+        // algo que aquí no se ha tocado (se respeta el borrado).
+        if (!previo || !igualJson(previo, item)) resultado.push(item);
+        return;
+      }
+      var final = JSON.parse(JSON.stringify(remoto));
+      var distintos = [];
+      if (!previo) {
+        // Alta que otro equipo ya subió con el mismo id: se conserva lo que
+        // solo tiene la nube y manda lo de este equipo en lo demás.
+        Object.keys(item).forEach(function (k) {
+          if (k !== "id" && !CAMPOS_DERIVADOS_PRODUCTO[k] && Object.prototype.hasOwnProperty.call(remoto, k) &&
+              !igualJson(remoto[k], item[k])) distintos.push(k);
+          final[k] = item[k];
+        });
+      } else {
+        var claves = {};
+        Object.keys(previo).forEach(function (k) { claves[k] = true; });
+        Object.keys(item).forEach(function (k) { claves[k] = true; });
+        Object.keys(claves).sort().forEach(function (k) {
+          if (k === "id" || igualJson(previo[k], item[k])) return; // este equipo no lo tocó
+          if (!igualJson(remoto[k], previo[k]) && !igualJson(remoto[k], item[k]) && !CAMPOS_DERIVADOS_PRODUCTO[k]) {
+            distintos.push(k); // los dos lo cambiaron: manda este equipo, se avisa
+          }
+          if (Object.prototype.hasOwnProperty.call(item, k)) final[k] = item[k];
+          else delete final[k];
+        });
+      }
+      if (distintos.length) {
+        conflictos.push({ id: id, nombre: item.nombre || remoto.nombre || id, campos: distintos, mio: item, delOtro: remoto });
+      }
+      resultado.push(final);
+    });
+    // Lo que otro equipo dio de alta y este no ha visto se conserva tal cual.
+    nube.forEach(function (p) {
+      if (p && p.id && !enNuevo[String(p.id)]) resultado.push(p);
+    });
+    return {
+      base: normalizarListaProductosParaRpc(nube),
+      nuevo: normalizarListaProductosParaRpc(resultado),
+      conflictos: conflictos
+    };
+  }
+  // Una intención comercial solo puede viajar si coincide con el producto que
+  // se envía (la RPC lo exige); si no coincide, esa intención se retira.
+  var CAMPOS_VENTA_PRODUCTO = ["nombre", "unidad", "fraccionable", "precisionCantidad", "precioVenta", "ivaVenta", "activo", "tipo", "localId"];
+  function ventaCompatible(venta, lista) {
+    var porId = {};
+    lista.forEach(function (p) { if (p && p.id) porId[String(p.id)] = p; });
+    return venta.filter(function (v) {
+      var p = v && v.id ? porId[String(v.id)] : null;
+      return !!p && CAMPOS_VENTA_PRODUCTO.every(function (c) { return igualJson(v[c], p[c]); });
+    });
+  }
+
   // Las filas de almacen_kv están segregadas por empresa. El contexto lo
   // publica fuente.js cuando ya se ha resuelto el local activo; nunca se
   // inventa una empresa ni se escribe una fila global sin empresa_id.
@@ -1108,11 +1196,34 @@
       var ventaPendiente = Object.keys(mapaVenta).sort().map(function (id) { return mapaVenta[id]; }).filter(function (producto) {
         return producto && producto.id && idsNuevo[String(producto.id)];
       });
+      var ventaEnviada = ventaPendiente;
       var rProductos = await window.__nubeCliente.rpc("abc_productos_guardar_lista", {
         p_operation_id: nuevaOperacionProductos(), p_base: base, p_nuevo: nuevo,
         p_venta: ventaPendiente, p_empresa_id: contexto.empresaId,
         p_local_id: contexto.localId
       });
+      // Base desfasada: se relee la nube, se rehace el envío con solo lo que
+      // cambió este equipo y se reintenta UNA vez. Si vuelve a fallar, el
+      // guardado queda pendiente como antes (sin bucles ni subida directa).
+      if (rProductos.error && esConflictoBaseProductos(rProductos.error)) {
+        var rNube = await consultaKvPorClave("productos", "value").maybeSingle();
+        if (rNube.error) throw rNube.error;
+        var listaNube = rNube.data && Array.isArray(rNube.data.value) ? rNube.data.value : null;
+        if (listaNube) {
+          var rehecho = rebasarProductosContraNube(base, nuevo, listaNube);
+          ventaEnviada = ventaCompatible(ventaPendiente, rehecho.nuevo);
+          rProductos = await window.__nubeCliente.rpc("abc_productos_guardar_lista", {
+            p_operation_id: nuevaOperacionProductos(), p_base: rehecho.base, p_nuevo: rehecho.nuevo,
+            p_venta: ventaEnviada, p_empresa_id: contexto.empresaId,
+            p_local_id: contexto.localId
+          });
+          if (!rProductos.error && rehecho.conflictos.length && typeof window.dispatchEvent === "function") {
+            try {
+              window.dispatchEvent(new CustomEvent("conflicto-fusion", { detail: { key: "productos", conflictos: rehecho.conflictos } }));
+            } catch (e) {}
+          }
+        }
+      }
       if (!rProductos.error) {
         if (!rProductos.data || rProductos.data.ok !== true) throw new Error("Respuesta inesperada al guardar productos");
         var listaConfirmada = rProductos.data.lista_confirmada;
