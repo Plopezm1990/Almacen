@@ -2,8 +2,11 @@
 -- Destino: QA y producción.
 -- Regla: cada rol se queda sólo con los permisos que tiene en los dos entornos (lo más restrictivo),
 -- salvo prefiltros_candidatos y membresias_usuario, que siguen a QA porque van con B2 (pm11).
--- Generado desde las definiciones vivas de QA y producción (2026-12-12). Ensayado sólo en copias locales:
--- NO se ha aplicado ni en QA ni en producción. Aplicar sólo con autorización expresa.
+-- Generado desde las definiciones vivas de QA y producción (2026-12-12).
+-- APLICADO con autorización del propietario: en QA el 12/12 y en producción el 13/12.
+-- En producción se aplicó en una sola transacción, entre dos candados con la huella global de antes y
+-- de después (ensayada en una copia local de producción). Resultado: huella de permisos 77bf581e…,
+-- igual que QA (herramientas/huella_permisos_b5.sql). No volver a aplicarlo.
 begin;
 set local check_function_bodies = off;
 
