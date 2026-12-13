@@ -218,9 +218,8 @@ anterior:
 En producción, mientras la fiscalidad C07-D no esté activa, la emisión y el QR no se hacen. Eso
 ahorra entre 0,6 y 0,8 s.
 
-**Para bajar de unos 4 s** habría que juntar esas llamadas en una sola operación del servidor
-para la venta rápida. Es un cambio en el camino del dinero y necesita su propio diseño y sus
-propias pruebas. **Queda propuesto, no hecho.**
+**Para bajar de unos 4 s** había que juntar esas llamadas en una sola operación del servidor.
+Se hizo en la cuarta tanda (ver más abajo).
 
 ### Ticket
 
@@ -248,6 +247,78 @@ propias pruebas. **Queda propuesto, no hecho.**
   ficheros locales.
 - **Batería local:** 371/372. Solo falla `tests/netlify-publish-boundary.mjs`, que necesita
   Tailwind y no está instalado aquí.
+
+## Venta rápida en efectivo en una sola operación del servidor (13/12/2026, cuarta tanda)
+
+### Servidor
+
+Migración `20261213130000_pm2_venta_rapida_efectivo_una_operacion.sql`. **Aplicada solo en QA.**
+
+- **Función nueva `abc_venta_rapida_efectivo`.** Hace en una sola llamada, dentro de una
+  transacción, lo que antes eran unas 13 llamadas. Usa las mismas funciones públicas de
+  siempre, en el mismo orden:
+  - abrir cuenta, crear pedido, añadir líneas y confirmarlas;
+  - completar la venta rápida;
+  - preparar el checkout, iniciar el cobro en efectivo y confirmarlo;
+  - cerrar la cuenta.
+- **No cambia ninguna regla.** Los permisos, la caja abierta, el cálculo del total y del cambio
+  los siguen haciendo las funciones de siempre. Las 11 funciones que usa son idénticas en QA y
+  en producción (comprobado con solo lectura).
+- **No se cobra dos veces.**
+  - La llamada lleva un identificador de operación. Si se repite, devuelve la misma venta sin
+    crear nada nuevo.
+  - Cualquier error deshace toda la venta: no queda cobro, ni cuenta, ni pedido.
+- **Permisos:** solo pueden llamarla los usuarios con sesión iniciada; los anónimos, no.
+- **Prueba nueva:** `tests/rediseno/pm2-venta-rapida-efectivo-pglite-contract.mjs`, con 24
+  comprobaciones. Cubre el orden de las llamadas, la repetición, los errores con vuelta atrás y
+  los permisos.
+
+### Pantalla
+
+- **Al pulsar «Cobrar ahora» en efectivo**, el TPV usa primero la operación única.
+- **Usa el camino de siempre** si:
+  - la función no existe en el servidor (por ejemplo, en producción antes de aplicar la
+    migración);
+  - alguna línea lleva configuración A04;
+  - hay una venta del camino de siempre a medias.
+- **Si no llega la respuesta**, guarda los identificadores. Al volver a pulsar se repite la misma
+  operación y no se cobra dos veces.
+- **Si el servidor rechaza la venta**, avisa con «No se ha cobrado nada».
+- **Prueba nueva:** `tests/rediseno/pm2-venta-rapida-efectivo-ui-runtime.mjs`. Prueba la función
+  real de los dos archivos con 10 casos.
+- **Con tarjeta o pago mixto** se sigue usando el camino de siempre.
+
+### Tiempos medidos en la vista previa del PR #255 contra QA-A2
+
+| Venta rápida en efectivo (1 agua, 5 € recibidos) | Antes (tercera tanda) | Ahora |
+|---|---|---|
+| Hasta «Venta rápida completada» | 5,6 – 7,4 s (unos 6,8 s) | **2,8 · 2,6 · 4,1 · 3,9 s** (unos 3,4 s) |
+| Llamada de la venta y el cobro | 13 llamadas seguidas | **1 llamada** (0,8 – 1,6 s) |
+
+Después de esa llamada solo quedan la emisión del documento fiscal y el QR de QA. En producción
+no se hacen mientras la fiscalidad C07-D no esté activa.
+
+### Comprobaciones en QA-A2
+
+- **4 ventas:**
+  - cada una con 1 cobro en efectivo CONFIRMADO, el checkout COMPLETADO y la cuenta CERRADA;
+  - documento fiscal emitido en las 4;
+  - el ticket no se abre solo, y «Imprimir ticket» y «Ver ticket» funcionan.
+- **Repetición de la primera venta con el mismo identificador:** devuelve `replayed: true` y la
+  misma cuenta, y sigue habiendo 1 solo cobro.
+- **Efectivo insuficiente (0,50 €):** error `efectivo_insuficiente` y no queda nada guardado.
+- **Cierre:**
+  - sesión `d0f31c49…` con 3,96 € contados;
+  - ensayo C12 correcto y sesión CERRADA_FINAL.
+- **QA-A1 sin cambios:** 98 pagos, huella `269370974a89161a8d59534938d4bae0`.
+- **Contraseña temporal:** se cambió de nuevo por una desconocida y se borraron los ficheros.
+- **Batería local:** 373/374. Solo falla `tests/netlify-publish-boundary.mjs` (falta Tailwind
+  aquí).
+
+### Para publicar
+
+Hay que aplicar en producción las migraciones `20261213120000` y `20261213130000`. Sin la
+segunda, el TPV publicado sigue funcionando por el camino de siempre (unos 6,8 s).
 
 ## Lo que queda abierto
 
