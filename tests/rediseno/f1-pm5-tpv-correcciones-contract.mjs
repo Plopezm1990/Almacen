@@ -319,4 +319,26 @@ for (const marca of [
   assert.equal(decidir('Cargo desconocido'), false);
 }
 
+// ------------------------------------------------------- ronda 2 (Codex)
+{
+  // PM-5: al asignar el terminal, el arqueo vuelve a consultar; si no identifica la sesión, dice por qué.
+  const arqueo = trozo(fuente, 'function ArqueoCaja(', 'Contexto del arqueo');
+  assert.match(arqueo, /window\.addEventListener\("la-suite:terminal-asignado", alAsignarTerminal\)/);
+  assert.match(arqueo, /const alAsignarTerminal = \(\) => setRefrescoEsperado\(\(n\) => n \+ 1\);/);
+  assert.match(fuente, /"data-arqueo-contexto-motivo": "1" \}, "No se ha podido identificar la sesi\\xF3n de caja de este terminal: ", estadoCierre\.error/);
+  assert.match(fuente, /"data-arqueo-contexto-sesion": "1"/);
+  assert.doesNotMatch(fuente, /esperadoServidor\.sessionId \|\| "Pendiente"\)/, 'la sesión ya no se queda en «Pendiente» sin explicación');
+
+  // Diseño: «Categorías» no se superpone a la lista y «SALA» no se parte.
+  assert.match(fuente, /\)\), !cajaOrbita && presentacionCategorias\.puedeConfigurar \? \/\* @__PURE__ \*\/ import_react4\.default\.createElement\(Btn, \{ small: true, variant: "ghost", onClick: abrirEditorCategorias, claseExtra: "shrink-0 whitespace-nowrap" \}, "Categor\\u00edas"\) : null\), flechaCategoriasCaja\(1\), cajaOrbita && presentacionCategorias\.puedeConfigurar/);
+  assert.match(fuente, /"text-\[10px\] font-semibold uppercase tracking-wide whitespace-nowrap shrink-0", style: \{ color: C2\.accent \}, "data-tpv-modo-etiqueta": "1" \}, esRapida \? "MOSTRADOR" : "SALA"\)/);
+
+  // Descuentos y cortesías sin «A09» visible.
+  const visibles = [...fuente.matchAll(/"((?:[^"\\\n]|\\.){0,300})"/g)].map((m) => m[1]).filter((t) => t.includes('A09') && t.includes(' '));
+  assert.deepEqual(visibles, [], `textos con A09 visibles: ${visibles.join(' | ')}`);
+  for (const t of ['"Añadir cargo"', '"Nombre exacto del cargo"', '"Configuraci\\xF3n inicial de descuentos y cortes\\xEDas"']) {
+    assert.ok(fuente.includes(t) && recuperado.includes(t), `falta ${t}`);
+  }
+}
+
 console.log('PASS PM-5, F1-01, F1-04 y F1-05: contexto del arqueo, catálogo por local, textos y permiso de cancelar');

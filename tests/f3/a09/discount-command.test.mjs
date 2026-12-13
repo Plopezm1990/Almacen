@@ -125,7 +125,7 @@ test('UI A09 configura roles operativos y deja de depender de dos roles fijos', 
   assert.match(source, /"Básico": crearPoliticaVacia\("Básico"\)/);
   assert.match(source, /const rolesConfigurados = Object\.keys\(form\)/);
   assert.match(source, /const anadirRol = \(\) =>/);
-  assert.match(source, /no crea ni amplía permisos generales de acceso/);
+  assert.match(source, /no crea ni amplía otros permisos de acceso/);
   assert.doesNotMatch(source, /for \(const rol of \["Propietario", "Encargado"\]\)/);
 });
 

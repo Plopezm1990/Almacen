@@ -3699,7 +3699,7 @@ function PoliticasDescuentos({ empresa = null, localId = "", localNombre = "", e
   const [politicas, setPoliticas] = (0, import_react4.useState)([]);
   const [form, setForm] = (0, import_react4.useState)(politicaInicial);
   const [nuevoRol, setNuevoRol] = (0, import_react4.useState)("");
-  const [motivo, setMotivo] = (0, import_react4.useState)("Configuraci\xF3n inicial de descuentos y cortes\xEDas A09");
+  const [motivo, setMotivo] = (0, import_react4.useState)("Configuraci\xF3n inicial de descuentos y cortes\xEDas");
   const [cargando, setCargando] = (0, import_react4.useState)(false);
   const [guardando, setGuardando] = (0, import_react4.useState)(false);
   const [error, setError] = (0, import_react4.useState)("");
@@ -3780,11 +3780,11 @@ function PoliticasDescuentos({ empresa = null, localId = "", localNombre = "", e
     setConfirmacion("");
     const rol = nuevoRol.trim();
     if (!rol) {
-      setError("Escribe el nombre del rol que quieres añadir a A09.");
+      setError("Escribe el nombre del cargo que quieres añadir a descuentos y cortesías.");
       return;
     }
     if (rol.length > 80) {
-      setError("El nombre del rol no puede superar 80 caracteres.");
+      setError("El nombre del cargo no puede superar 80 caracteres.");
       return;
     }
     if (form[rol]) {
@@ -3905,14 +3905,14 @@ function PoliticasDescuentos({ empresa = null, localId = "", localNombre = "", e
       /* @__PURE__ */ import_react4.default.createElement(
         Card,
         { className: "mb-3" },
-        /* @__PURE__ */ import_react4.default.createElement("div", { className: "font-semibold mb-2" }, "Añadir rol A09"),
+        /* @__PURE__ */ import_react4.default.createElement("div", { className: "font-semibold mb-2" }, "Añadir cargo"),
         /* @__PURE__ */ import_react4.default.createElement(
           "div",
           { className: "flex gap-2 flex-wrap items-end" },
           /* @__PURE__ */ import_react4.default.createElement(
             "div",
             { className: "min-w-[220px] flex-1" },
-            /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Nombre exacto del rol" },
+            /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Nombre exacto del cargo" },
               /* @__PURE__ */ import_react4.default.createElement(Input, {
                 value: nuevoRol,
                 onChange: (e2) => setNuevoRol(e2.target.value),
@@ -3924,7 +3924,7 @@ function PoliticasDescuentos({ empresa = null, localId = "", localNombre = "", e
           /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: anadirRol }, "Añadir")
         ),
         /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px] mt-1", style: { color: C2.inkSoft } },
-          "Añadir un rol aquí configura únicamente sus límites A09; no crea ni amplía permisos generales de acceso.")
+          "Añadir un cargo aquí solo fija sus límites de descuento y cortesía; no crea ni amplía otros permisos de acceso.")
       ),
       /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Motivo del cambio" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: motivo, onChange: (e2) => setMotivo(e2.target.value), maxLength: 500 })),
       error && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-3", style: { background: C2.redSoft, border: "none" } }, error),
@@ -26863,6 +26863,14 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
   const esperadoDelServidor = typeof consultarEsperadoServidor === "function";
   const [esperadoServidor, setEsperadoServidor] = (0, import_react4.useState)({ estado: esperadoDelServidor ? "cargando" : "local" });
   const [refrescoEsperado, setRefrescoEsperado] = (0, import_react4.useState)(0);
+  // PM-5 (ronda 2): al asignar el terminal de este navegador, el arqueo vuelve a preguntar al servidor por la sesión,
+  // la caja y el terminal; sin esto la tarjeta de contexto seguía con lo que había antes de asignarlo.
+  (0, import_react4.useEffect)(() => {
+    if (typeof window === "undefined" || typeof window.addEventListener !== "function") return void 0;
+    const alAsignarTerminal = () => setRefrescoEsperado((n) => n + 1);
+    window.addEventListener("la-suite:terminal-asignado", alAsignarTerminal);
+    return () => window.removeEventListener("la-suite:terminal-asignado", alAsignarTerminal);
+  }, []);
   const claveContextoArqueo = [localId || "", fecha || "", estadoCierre?.sessionId || estadoCierre?.session_id || esperadoServidor.sessionId || ""].join("|");
   (0, import_react4.useEffect)(() => {
     setUltimoResguardo(null);
@@ -27297,9 +27305,10 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
         h3("div", null, h3("div", { style: { color: C2.inkSoft } }, "Local"), h3("div", { className: "font-semibold", "data-arqueo-contexto-local": "1" }, localNombre || estadoCierre?.local_id || estadoCierre?.localId || esperadoServidor.localId || localId || "—")),
         h3("div", null, h3("div", { style: { color: C2.inkSoft } }, "Caja"), h3("div", { className: "font-semibold", "data-arqueo-contexto-caja": "1" }, estadoCierre?.cajaNombre || estadoCierre?.caja_id || estadoCierre?.cajaId || esperadoServidor.cajaId || "Pendiente")),
         h3("div", null, h3("div", { style: { color: C2.inkSoft } }, "Terminal"), h3("div", { className: "font-semibold", "data-arqueo-contexto-terminal": "1" }, estadoCierre?.terminalNombre || estadoCierre?.terminal_id || estadoCierre?.terminalId || (estadoCierre?.sessionEstado === "ABIERTA" || estadoCierre?.sessionEstado === "EN_CIERRE" ? esperadoServidor.terminalId : null) || (Number(estadoCierre?.terminalesSesion) > 1 ? `${estadoCierre.terminalesSesion} terminales en esta sesión` : "No disponible"))),
-        h3("div", null, h3("div", { style: { color: C2.inkSoft } }, "Sesi\xF3n"), h3("div", { className: "font-semibold mono" }, estadoCierre?.session_id || estadoCierre?.sessionId || esperadoServidor.sessionId || "Pendiente")),
+        h3("div", null, h3("div", { style: { color: C2.inkSoft } }, "Sesi\xF3n"), h3("div", { className: "font-semibold", "data-arqueo-contexto-sesion": "1" }, estadoCierre?.sessionId || estadoCierre?.session_id || esperadoServidor.sessionId ? ({ ABIERTA: "Abierta", EN_CIERRE: "En cierre", CIERRE_PROVISIONAL: "Cierre provisional", CERRADA_FINAL: "Cerrada" }[estadoCierre?.sessionEstado || esperadoServidor.sessionEstado] || "Identificada") : estadoCierre?.estado === "ERROR" ? "No identificada" : "Consultando\u2026")),
         h3("div", null, h3("div", { style: { color: C2.inkSoft } }, "D\xEDa operativo"), h3("div", { className: "font-semibold" }, estadoCierre?.operating_day || estadoCierre?.operatingDay || esperadoServidor.operatingDay || fecha))
       ),
+      estadoCierre?.estado === "ERROR" && h3("div", { className: "text-[10.5px] mt-2", style: { color: C2.ink }, role: "status", "data-arqueo-contexto-motivo": "1" }, "No se ha podido identificar la sesi\xF3n de caja de este terminal: ", estadoCierre.error || "motivo desconocido"),
       h3("div", { className: "text-[10.5px] mt-2", style: { color: C2.inkSoft } }, esperadoDelServidor ? "El servidor valida local, terminal, sesi\xF3n y d\xEDa operativo al guardar." : "Modo local: el contexto de sesi\xF3n se validar\xE1 al sincronizar.")
     ),
     h3(Card, { className: "mb-4", style: { background: C2.accentSoft, border: "none" }, "data-arqueo-info": "1" }, h3("div", { className: "text-[12.5px]" }, "El efectivo esperado se calcula con la sesi\xF3n activa y el libro de caja; el contado admite 0 \u20AC y nunca se borra f\xEDsicamente.")),
@@ -31973,7 +31982,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
             ? "Venta rápida de mostrador: producto, pago y ticket sin mesas ni cocina."
             : "Sala y restaurante: cuentas abiertas, mesas, cocina y reparto.")
         ),
-        h3("span", { className: "text-[10px] font-semibold uppercase tracking-wide", style: { color: C2.accent } }, esRapida ? "MOSTRADOR" : "SALA")
+        h3("span", { className: "text-[10px] font-semibold uppercase tracking-wide whitespace-nowrap shrink-0", style: { color: C2.accent }, "data-tpv-modo-etiqueta": "1" }, esRapida ? "MOSTRADOR" : "SALA")
       ),
       h3("div", { className: "grid grid-cols-2 gap-2", role: "group", "aria-label": "Modo de venta" },
         h3("button", {
@@ -32349,7 +32358,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
       }
     },
     c22
-  ))), flechaCategoriasCaja(1), presentacionCategorias.puedeConfigurar ? /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: abrirEditorCategorias }, "Categor\u00edas") : null), /* @__PURE__ */ import_react4.default.createElement("div", { className: "tpv-rejilla mb-3", ref: refRejillaTpv, style: filasRejillaCaja ? { "--tpv-filas": filasRejillaCaja } : !modoCajaTpv && columnasContenedorTpv ? { gridTemplateColumns: `repeat(${columnasContenedorTpv}, minmax(0, 1fr))` } : void 0 }, visiblesPagina.map((p22) => {
+  )), !cajaOrbita && presentacionCategorias.puedeConfigurar ? /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: abrirEditorCategorias, claseExtra: "shrink-0 whitespace-nowrap" }, "Categor\u00edas") : null), flechaCategoriasCaja(1), cajaOrbita && presentacionCategorias.puedeConfigurar ? /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: abrirEditorCategorias, claseExtra: "shrink-0 whitespace-nowrap" }, "Categor\u00edas") : null), /* @__PURE__ */ import_react4.default.createElement("div", { className: "tpv-rejilla mb-3", ref: refRejillaTpv, style: filasRejillaCaja ? { "--tpv-filas": filasRejillaCaja } : !modoCajaTpv && columnasContenedorTpv ? { gridTemplateColumns: `repeat(${columnasContenedorTpv}, minmax(0, 1fr))` } : void 0 }, visiblesPagina.map((p22) => {
     const precioConIva = precioNeto(p22) * (1 + ivaDe(p22) / 100);
     const cantidadEnCarrito = carrito.filter((l22) => l22.productoId === p22.id).reduce((acc, l22) => acc + (Number(l22.cantidad) || 0), 0);
     const sinStock = (Number(p22.stockPisoVenta) || 0) <= 0;
