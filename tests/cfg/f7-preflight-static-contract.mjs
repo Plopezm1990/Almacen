@@ -280,6 +280,12 @@ const EXCLUIDAS = new Set([
   // de registrar_entrada_stock; ya aplicada a mano en QA y producción. Lo prueba:
   //   tests/rediseno/b8-entrada-stock-pglite-contract.mjs
   '20261212130000_b8_arreglo_registrar_entrada_stock.sql',
+  // B1 y B2 (igualar producción con QA): ya aplicados en producción el 12/12 con autorización, desde
+  // docs/rediseno/auditoria-tpv/igualar-qa-prod/APLICAR_B1/B2_produccion.sql. Son ese texto con guardas para poder
+  // repetirse; ensayados en copias de producción. Lo prueba:
+  //   tests/rediseno/b1-b2-migraciones-produccion-contract.mjs
+  '20261212140000_b1_tpv_y_caja_igualar_produccion.sql',
+  '20261212150000_b2_funciones_nuevas_igualar_produccion.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -426,6 +432,12 @@ const JUSTIFICACION = {
   ],
   '20261212130000_b8_arreglo_registrar_entrada_stock.sql': [
     'tests/rediseno/b8-entrada-stock-pglite-contract.mjs',
+  ],
+  '20261212140000_b1_tpv_y_caja_igualar_produccion.sql': [
+    'tests/rediseno/b1-b2-migraciones-produccion-contract.mjs',
+  ],
+  '20261212150000_b2_funciones_nuevas_igualar_produccion.sql': [
+    'tests/rediseno/b1-b2-migraciones-produccion-contract.mjs',
   ],
 };
 

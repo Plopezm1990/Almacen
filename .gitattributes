@@ -28,3 +28,7 @@
 # la función que se aplica deja de ser idéntica a la ensayada y los candados
 # de APLICAR_B1/B2 (que comparan huellas) la rechazan. Aquí se guardan tal cual.
 docs/rediseno/auditoria-tpv/igualar-qa-prod/**/*.sql -text
+# Lo mismo para las dos migraciones que guardan lo aplicado en producción con B1 y B2:
+# son ese texto con guardas, y las funciones con CRLF tienen que quedar idénticas.
+supabase/migrations/20261212140000_b1_tpv_y_caja_igualar_produccion.sql -text
+supabase/migrations/20261212150000_b2_funciones_nuevas_igualar_produccion.sql -text

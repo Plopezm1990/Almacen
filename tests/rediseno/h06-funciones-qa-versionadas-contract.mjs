@@ -19,7 +19,9 @@ const ruta = (f) => new URL(f, raiz);
 const leer = (f) => fs.readFileSync(ruta(f), 'utf8').replace(/\r\n/g, '\n');
 const registro = JSON.parse(leer('supabase/qa-only/REGISTRO.json'));
 
-assert.equal(registro.funciones.length, 16, 'el registro lista las 16 funciones (15 públicas y 1 privada de apoyo)');
+// 13/12/2026: seis (vales regalo, ticket por correo y tipo de negocio) pasaron a migración con B2
+// (20261212150000_b2_funciones_nuevas_igualar_produccion.sql), igual que la tabla abc_vales_regalo.
+assert.equal(registro.funciones.length, 10, 'el registro lista las 10 funciones (9 públicas y 1 privada de apoyo)');
 const nombres = registro.funciones.map((f) => f.nombre);
 assert.equal(new Set(nombres).size, nombres.length, 'sin nombres repetidos');
 
@@ -97,4 +99,4 @@ const ini = fuente.indexOf('async function prepararTicketFiscalQa(');
 assert.ok(ini > 0, 'existe prepararTicketFiscalQa');
 assert.match(fuente.slice(ini, ini + 300), /if \(!c07dActivoEnEntornoQa\(\)\) return \{ ok: false/, 'abc_preparar_ticket_fiscal_qa solo se prepara bajo el interruptor de QA');
 
-console.log('H-06 contrato de las funciones de QA versionadas OK (16 funciones)');
+console.log('H-06 contrato de las funciones de QA versionadas OK (10 funciones)');
