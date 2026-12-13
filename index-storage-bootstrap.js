@@ -372,7 +372,7 @@
   // producción, aunque el programa seguía funcionando por el camino local.
 
   // --- Subir a la nube lo que quedó pendiente ---
-  window.subirPendientes = async function () {
+  async function pasarColaPendientes() {
     // Tras un reset, ninguna cola local puede llegar al servidor hasta que la
     // sesión haya validado la generación autoritativa de la instalación.
     // El valor solo lo habilita __prepararSesionPostReset() después de limpiar
@@ -423,7 +423,70 @@
       }
     }
     actualizarIndicador();
+  }
+
+  // Una sola pasada a la vez: varias partes de la página piden subir la cola
+  // (arranque, inicio de sesión, contexto publicado). Dos pasadas a la vez
+  // leerían la misma cola y subirían dos veces el mismo pendiente. Si se pide
+  // otra durante una pasada, se hace una más al terminar.
+  var colaEnCurso = null;
+  var colaRepetir = false;
+  window.subirPendientes = function () {
+    if (colaEnCurso) { colaRepetir = true; return colaEnCurso; }
+    colaEnCurso = (async function () {
+      try {
+        do { colaRepetir = false; await pasarColaPendientes(); } while (colaRepetir);
+      } finally {
+        colaEnCurso = null;
+      }
+    })();
+    return colaEnCurso;
   };
+
+  // --- Reintentar la cola cuando se conoce el local ---
+  // Tras iniciar sesión (o caducar por inactividad, que olvida el local),
+  // subirPendientes() se llama antes de que fuente.js publique la empresa y
+  // el local. Cada pendiente va etiquetado con su contexto, así que entonces
+  // se salta y no volvía a intentarse hasta recargar la página (13/12, la
+  // lista de productos de producción). Al publicarse un contexto completo con
+  // pendientes suyos, se vuelve a pasar la cola una vez. subirPendientes()
+  // conserva todas sus barreras (instalación validada, nube activa, permisos).
+  var reintentoContextoProgramado = false;
+  function reintentarPendientesDelContexto() {
+    if (reintentoContextoProgramado) return;
+    var contexto = contextoPendienteActual();
+    if (!contexto.empresaId || !contexto.localId) return;
+    var hay = pendientes().some(function (key) {
+      return !esClaveSoloDispositivo(key) && pendienteEsDelContexto(key);
+    });
+    if (!hay) return;
+    reintentoContextoProgramado = true;
+    setTimeout(function () {
+      reintentoContextoProgramado = false;
+      if (typeof window.subirPendientes !== "function") return;
+      Promise.resolve()
+        .then(function () { return window.subirPendientes(); })
+        .catch(function (e) {
+          try { console.warn("[almacén] No se pudo reintentar lo pendiente al cargar el local.", e && e.message); } catch (e2) {}
+        });
+    }, 0);
+  }
+  ["__empresaActivaIdParaContexto", "__localActivoIdParaContexto"].forEach(function (nombre) {
+    var valor = window[nombre];
+    try {
+      Object.defineProperty(window, nombre, {
+        configurable: true,
+        enumerable: true,
+        get: function () { return valor; },
+        set: function (nuevo) {
+          var cambia = nuevo !== valor;
+          valor = nuevo;
+          if (cambia) reintentarPendientesDelContexto();
+        }
+      });
+    } catch (e) {}
+  });
+  window.__reintentarPendientesDelContexto = reintentarPendientesDelContexto;
 
   // Permite recuperar un navegador que quedó marcado como solo local sin
   // esperar seis horas: vuelve a encolar el valor local y usa el mismo camino
