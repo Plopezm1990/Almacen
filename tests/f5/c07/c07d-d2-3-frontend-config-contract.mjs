@@ -14,7 +14,7 @@ check("SERVER_CONFIG_STATUS_RPC", runtime.includes('supabase.rpc("abc_c07d_estad
 check("CONFIG_STATUS_REQUIRES_VALIDADA_OR_ACTIVA", runtime.includes('["VALIDADA", "ACTIVA"].includes(estadoConfiguracion)'));
 check("VISUAL_EMISSION_BLOCK", runtime.includes('data-c07d-config-status": "blocked"'));
 check("VISUAL_CONFIG_READY", runtime.includes('data-c07d-config-status": "ready"'));
-check("EMITTER_PREFLIGHTS_CONFIG", runtime.includes('const configuracion = await leerConfiguracionEmisionC07D(tipoDocumento)'));
+check("EMITTER_PREFLIGHTS_CONFIG", runtime.includes('const configuracion = await (opciones?.configuracionAnticipada || leerConfiguracionEmisionC07D(tipoDocumento))'));
 check("SERVER_OWNS_SERIES", runtime.includes("p_codigo_serie: null"));
 check("CLIENT_SERIES_STRIPPED_FROM_PAYMENT", runtime.includes("delete opcionesServidor.codigoSerie"));
 check("NO_DIRECT_CONFIG_DML_FRONTEND", !/\.from\(["']abc_c07d_emision_config["']\)\.(insert|update|upsert|delete)/.test(runtime));

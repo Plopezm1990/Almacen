@@ -149,7 +149,7 @@ try {
     await clic(boton('Mostrar gestión avanzada'));
     await esperar(40);
     ok('B1 con dos ventas sin documento aparece el panel con su recuento', texto().includes('Ventas cobradas sin documento fiscal (2)'), texto().slice(0, 600));
-    ok('B2 cada venta tiene su botón «Emitir documento pendiente» y se ve su importe', botones('Emitir documento pendiente').length === 2 && texto().includes('€5.00') && texto().includes('€7.50'), texto().slice(0, 800));
+    ok('B2 cada venta tiene su botón «Emitir documento pendiente» y se ve su importe', botones('Emitir documento pendiente').length === 2 && texto().includes('€5,00') && texto().includes('€7,50'), texto().slice(0, 800));
     ok('B3 la pantalla pidió la lista al servidor con la sesión y el terminal reales',
       (() => { const l = env.llamadas('abc_c04_listar_ventas_sin_documento')[0]; return l && l.params.p_session_id === env.s.ids.S && l.params.p_empresa_id === env.E && l.params.p_local_id === env.L; })(), env.llamadas('abc_c04_listar_ventas_sin_documento'));
     ok('B4 el panel explica que el cierre definitivo no se completa hasta emitirlos', texto().includes('El cierre definitivo no se puede completar hasta emitir el documento de cada una.'));

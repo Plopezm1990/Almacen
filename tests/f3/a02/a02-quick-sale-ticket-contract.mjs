@@ -8,12 +8,16 @@ assert.ok(quickStart >= 0 && quickEnd > quickStart, "No se pudo aislar el flujo 
 const quick = source.slice(quickStart, quickEnd);
 
 for (const required of [
-  "const guardada = await venderRapida(lineas, { modalidad: \"BARRA\" });",
+  // PM-2 (13/12/2026): en efectivo se intenta primero la operación única del servidor; si no está, el camino de siempre.
+  "await venderRapidoEfectivoA02(lineas, recibido,",
+  "if (!guardada) {",
+  "guardada = await venderRapida(lineas, { modalidad: \"BARRA\" });",
   "await enviarPedidoA05()",
   // H-37 (27/11/2026): los tres pasos de cocina los hace el servidor en una sola operacion con el permiso de cobro.
   'accionPedidoA05("COMPLETAR_VENTA_RAPIDA"',
   "await iniciarCobroCuentaF4(pagoRapida",
-  "setTicketVenta({",
+  // El ticket de la venta rápida se guarda sin abrirse solo (13/12/2026); el operador lo ve o lo imprime.
+  "setTicketUltimaVentaRapida({",
   "lineasTicketRapida",
   "totalLineaRapida",
   "precioNeto(productoRapida)",
@@ -34,6 +38,11 @@ assert.ok(statusStart >= 0 && statusEnd > statusStart, "No se pudo aislar el est
 const status = source.slice(statusStart, statusEnd);
 assert.ok(status.includes('"data-ticket-quick": "1"'), "La venta rápida no ofrece ver el ticket");
 assert.ok(status.includes("Ver ticket"), "Falta el CTA visible del ticket");
+assert.ok(status.includes('"data-ticket-quick-imprimir": "1"') && status.includes("Imprimir ticket"), "Falta imprimir el ticket sin abrirlo antes");
+assert.ok(status.includes("El ticket queda guardado en el historial de ventas."), "Falta decir dónde queda guardado el ticket");
+assert.ok(!quick.includes("setTicketVenta("), "El ticket de la venta rápida no debe abrirse solo al cobrar");
+// El ticket también se dibuja fuera del historial: antes «Ver ticket» solo funcionaba con el historial abierto.
+assert.ok(source.includes('renderHistorialVentas()), !historialVentasAbierto && renderTicketVenta(), '), "El ticket debe poder abrirse desde el TPV sin abrir el historial");
 
 assert.ok(source.includes('data-tpv-quick'), "Falta el panel específico de cobro de mostrador");
 assert.ok(source.includes("Venta rápida completada"), "Falta el estado final de la venta rápida");

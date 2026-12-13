@@ -116,7 +116,7 @@ assert.match(lista, /if \(!hayConexion\) return \{ ok: false, offline: true \};/
 assert.match(lista, /return habilitadas \? \{ ok: true, habilitadas \} : \{ ok: false \};/);
 assert.match(lista, /leerModalidadesHabilitadasA02\(supabase, empresaId, localActivoId\)/, "se lee la lista del local activo");
 // la modalidad se decide al CREAR el registro pendiente (un pedido pendiente conserva la suya)
-assert.match(R.venderCarrito, /if \(!pending\) \{\s+const modalidadApertura = await resolverModalidadAperturaA02\(supabase, empresaId, localActivoId, opciones\?\.modalidad\);\s+const cuentaId = uuidA02\(\);/, "se decide solo al crear el registro pendiente");
+assert.match(R.venderCarrito, /const modalidadAnticipadaA02 = pending \? null : Promise\.resolve\(\)\.then\(\(\) => resolverModalidadAperturaA02\(supabase, empresaId, localActivoId, opciones\?\.modalidad\)\);[\s\S]*if \(!pending\) \{\s+const modalidadApertura = await modalidadAnticipadaA02;\s+const cuentaId = uuidA02\(\);/, "se decide solo al crear el registro pendiente");
 assert.equal((R.venderCarrito.match(/resolverModalidadAperturaA02\(/g) || []).length, 1, "y en ningún otro sitio");
 assert.match(R.venderCarrito, /async function venderCarritoA02\(lineas, opciones = \{\}\) \{/);
 assert.match(R.venderCarrito, /modalidad: agregado\.modalidad \|\| pending\.modalidad,/, "el resultado dice la modalidad real");

@@ -104,7 +104,8 @@ Capturas en `evidencias/h07-modo-caja-qa-2026-12-13/`:
   - En el TPV normal, fuera del modo caja, «Todos» sigue en naranja `rgb(255,75,50)`.
   - Capturas `6-seleccion-gris-*`. No se guardó nada en el servidor; la cuenta de pruebas vuelve
     a tener una contraseña desconocida.
-  - **Sin publicar en producción.**
+  - **Publicado en producción con el PR #254 (13/12).** El `fuente.js` y el `la-apariencia.css` servidos
+    coinciden con `release`, y la página carga la marca `v101-20261213`.
 
 ## Lo que esto cambia en la matriz
 
@@ -112,5 +113,5 @@ Capturas en `evidencias/h07-modo-caja-qa-2026-12-13/`:
   sesión». Se han visto en QA con sesión, a los cuatro tamaños. Sigue sin haber una comparación
   píxel a píxel con la referencia: la comparación es de estructura y de las medidas de la tabla.
 - **H-07 · aplicación:** sigue «Corregido y probado», ahora con esta prueba. Quedan dos pendientes
-  propios: el contador H07-V1 (corregido y publicado con el PR #253) y la decisión visual D-H07-1.
+  propios: el contador H07-V1 (corregido y publicado con el PR #253) y la decisión visual D-H07-1 (gris, publicada con el PR #254).
 - **H-07 · maqueta externa:** sin cambios. Pendiente como tarea documental T-DOC-01.

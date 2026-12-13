@@ -73,7 +73,7 @@ async function entorno(cobro = {}) {
   const c = {
     checkouts: [], pagos: [], intentos: [],
     resumen: { estado: 'PENDIENTE', total: 3, confirmado: 0, saldo: 3, reservado: 0, efectivo_recibido: 0, cambio_entregado: 0, cajas: [] },
-    rpcMixtoSinIntentos: false, errorPagos: null, errorMixto: null, errorResumen: null, ...cobro
+    rpcMixtoSinIntentos: false, rpcMixtoSinPagos: false, errorPagos: null, errorMixto: null, errorResumen: null, ...cobro
   };
   const prohibidas = [];
   const rpcLlamadas = [];
@@ -92,7 +92,7 @@ async function entorno(cobro = {}) {
       if (nombre === 'abc_estado_cobro_cuenta') return c.errorResumen ? { data: null, error: { message: c.errorResumen } } : { data: { estado: c.resumen.estado, total: c.resumen.total, confirmado: c.resumen.confirmado, saldo: c.resumen.saldo }, error: null };
       if (nombre === 'abc_estado_pago_mixto_cuenta') {
         if (c.errorMixto) return { data: null, error: { message: c.errorMixto } };
-        return { data: { ...c.resumen, pagos: c.pagos, ...(c.rpcMixtoSinIntentos ? {} : { intentos: c.intentos }) }, error: null };
+        return { data: { ...c.resumen, ...(c.rpcMixtoSinPagos ? {} : { pagos: c.pagos }), ...(c.rpcMixtoSinIntentos ? {} : { intentos: c.intentos }) }, error: null };
       }
       if (nombre === 'abc_listar_incidencias_cobro') return { data: [], error: null };
       return base.rpc(nombre, params);
@@ -171,9 +171,14 @@ try {
     let env = await entorno({ errorMixto: 'estado_cobro_no_autorizado' });
     let r = await env.logica.leerEstadoCobroF4();
     ok('G1 si el servidor rechaza la lectura del estado, se devuelve un error y no un estado a medias', r.ok === false && typeof r.error === 'string' && r.error.length > 0 && r.pagos === undefined, r);
-    env = await entorno({ checkouts: [CHECKOUT], errorPagos: { message: 'fallo_de_red' } });
+    // PM-2 (13/12/2026): la lista de pagos llega completa con abc_estado_pago_mixto_cuenta; la lectura directa solo se hace
+    // como respaldo, cuando el servidor no la manda. Si hace falta y falla, se devuelve un error.
+    env = await entorno({ checkouts: [CHECKOUT], errorPagos: { message: 'fallo_de_red' }, rpcMixtoSinPagos: true });
     r = await env.logica.leerEstadoCobroF4();
     ok('G2 si falla la lectura de los pagos, se devuelve un error', r.ok === false && typeof r.error === 'string' && r.error.length > 0, r);
+    env = await entorno({ checkouts: [CHECKOUT], pagos: [PAGO_EFECTIVO], errorPagos: { message: 'fallo_de_red' } });
+    r = await env.logica.leerEstadoCobroF4();
+    ok('G2b con la lista de pagos del servidor no hace falta la lectura directa', r.ok === true && r.pagos.length === 1, r);
     env = await entorno({ errorResumen: 'estado_cobro_no_autorizado' });
     r = await env.logica.leerEstadoCobroF4();
     ok('G3 si falla el resumen del cobro, se devuelve un error', r.ok === false && typeof r.error === 'string' && r.error.length > 0, r);
