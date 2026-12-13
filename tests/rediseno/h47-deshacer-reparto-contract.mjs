@@ -53,7 +53,9 @@ for (const [nombre, t] of [['fuente.js', src], ['source-recovery/fuente-recupera
   const tiene = (id, x) => check(`${id} [${nombre}]`, t.includes(x));
   tiene('B1 la acción devuelve la parte con la misma función de servidor de mover cantidad, hacia la cuenta de origen y con las versiones leídas', 'await moverCantidadLineaCuentaA08(linea.source_line_id, item.devolvible, destino.cuenta_id, origenVersion, destino.version, linea.linea_version, "")');
   tiene('B2 no deja pulsar dos veces ni sin permiso', 'if (typeof moverCantidadLineaCuentaA08 !== "function" || moviendoLineaA08 || !puedeDeshacerRepartoA08) return;');
-  tiene('B3 el permiso es el del cierre de cuentas (Propietario o Encargado con la nube activa)', 'const puedeDeshacerRepartoA08 = puedeLimpiarCuentasA06 === true;');
+  // D-47 (13/12/2026, opción A): el mismo criterio que «Mover producto»; ya no depende del permiso de cierre de cuentas.
+  tiene('B3 lo puede quien puede repartir (mismo criterio que «Mover producto»; el servidor exige ABC_CUENTA_REPARTIR)', 'const puedeDeshacerRepartoA08 = typeof moverCantidadLineaCuentaA08 === "function";');
+  check(`B3b ya no se limita a Propietario y Encargado [${nombre}]`, !t.includes('const puedeDeshacerRepartoA08 = puedeLimpiarCuentasA06 === true;'));
   tiene('B4 el panel enseña las líneas recibidas', 'const recibidasA08 = typeof lineasRecibidasRepartoTpv === "function" ? lineasRecibidasRepartoTpv(estadoRepartoA08) : [];');
   tiene('B5 el botón solo sale con permiso y con cuenta de origen disponible', 'puedeDeshacerRepartoA08 && item.destino ? ');
   tiene('B6 el botón se llama «Deshacer reparto» y dice a qué producto afecta', '"Deshacer reparto de " + (producto?.nombre || "producto")');

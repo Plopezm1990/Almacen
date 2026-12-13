@@ -28618,7 +28618,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
   const [cuentaDestinoA08, setCuentaDestinoA08] = (0, import_react4.useState)("");
   const [comensalRepartoA08, setComensalRepartoA08] = (0, import_react4.useState)("");
   const [moviendoLineaA08, setMoviendoLineaA08] = (0, import_react4.useState)(false);
-  const puedeDeshacerRepartoA08 = puedeLimpiarCuentasA06 === true; // H-47: mismo criterio que el cierre de cuentas (Propietario o Encargado con la nube activa); es la capacidad ABC_REPARTO_REVERTIR por defecto
+  const puedeDeshacerRepartoA08 = typeof moverCantidadLineaCuentaA08 === "function"; // H-47 (decisión D-47, opción A, 13/12/2026): deshacer un reparto es mover el producto de vuelta, la misma operación que «Mover producto»; lo puede quien puede repartir (el servidor exige ABC_CUENTA_REPARTIR) y no mueve dinero ni la parte fiscalizada
   const [errorRepartoA08, setErrorRepartoA08] = (0, import_react4.useState)("");
   const [mensajeRepartoA08, setMensajeRepartoA08] = (0, import_react4.useState)("");
   const [cuentasAparcadasA06, setCuentasAparcadasA06] = (0, import_react4.useState)(null);
