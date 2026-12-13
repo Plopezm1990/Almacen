@@ -95,7 +95,7 @@ No se han tocado datos; QA-A1 sigue intacta.
 
 ## B6 y B7 para producción (aplicado el 13/12)
 
-- **Aplicado en producción el 13/12** con autorización del propietario: texto subido en 9 trozos con md5 comprobado (total `ecd9baaf…`, 249540 caracteres), candados ANTES y DESPUÉS correctos. Comprobado después (solo lectura): funciones `3858e93c…` / 527, las 3 funciones antiguas ya no existen, permisos de B5 `77bf581e…` (igual que QA), datos intactos (1 empresa, 2 membresías activas, 1 empleado). Queda borrar el esquema temporal `igualar_tmp` (sin uso, sin permisos para nadie).
+- **Aplicado en producción el 13/12** con autorización del propietario: texto subido en 9 trozos con md5 comprobado (total `ecd9baaf…`, 249540 caracteres), candados ANTES y DESPUÉS correctos. Comprobado después (solo lectura): funciones `3858e93c…` / 527, las 3 funciones antiguas ya no existen, permisos de B5 `77bf581e…` (igual que QA), datos intactos (1 empresa, 2 membresías activas, 1 empleado). El esquema temporal `igualar_tmp` se borró después (13/12).
 
 - Comparación de hoy entre QA y producción (solo lectura): el **código** de todas las funciones comunes ya es igual. Quedan:
   - 110 funciones que solo difieren en comentarios y saltos de línea (en QA algunas llevan finales de línea Windows, CR) → B6;
