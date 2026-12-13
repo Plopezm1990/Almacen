@@ -94,7 +94,7 @@ for (const [nombre, t] of [['fuente.js', src], ['source-recovery/fuente-recupera
     check(`B2 ${tabla} se filtra por la empresa resuelta [${nombre}]`, new RegExp(`from\\("${tabla}"\\)\\.select\\("[^"]*"\\)\\.eq\\("empresa_id", empresaTicketId\\)`).test(t));
   }
   const iCierre = t.indexOf('const cierreCuenta = await cerrarCuentaPagadaF4(recuperada.cuentaId, checkoutCompletado.id, recuperada.cuentaVersion, terminal);');
-  const iFin = iCierre >= 0 ? t.indexOf('estadoCerrado.mensaje = `Efectivo confirmado, pero la cuenta sigue abierta', iCierre) : -1;
+  const iFin = iCierre >= 0 ? t.indexOf('estadoCerrado.mensaje = `Cobro confirmado, pero la cuenta sigue abierta', iCierre) : -1;
   const tramo = iCierre >= 0 && iFin > iCierre ? t.slice(iCierre, iFin) : '';
   check(`B3 al cerrar una cuenta ya pagada se refrescan stock y movimientos, con la empresa [${nombre}]`, tramo.includes('await sincronizarStockPm07({ setProductos, setMovimientos, empresaId, localActivoId });'));
   check(`B4 el refresco va después de emitir el documento fiscal y no puede hacer fallar el cierre [${nombre}]`, tramo.indexOf('prepararTicketFiscalQa') > 0 && tramo.indexOf('prepararTicketFiscalQa') < tramo.indexOf('sincronizarStockPm07') && /try \{\s*await sincronizarStockPm07\(\{[^}]*\}\);\s*\} catch \{/.test(tramo));

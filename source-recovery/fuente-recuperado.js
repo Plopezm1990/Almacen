@@ -12851,7 +12851,7 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
             // La cuenta ya esta cerrada; la siguiente hidratacion lo recupera.
           }
         } else {
-          estadoCerrado.mensaje = `Efectivo confirmado, pero la cuenta sigue abierta: ${cierreCuenta?.error || "el cierre requiere revisión"}`;
+          estadoCerrado.mensaje = `Cobro confirmado, pero la cuenta sigue abierta: ${cierreCuenta?.error || "el cierre requiere revisión"}`;
         }
         return estadoCerrado;
       }
@@ -13015,14 +13015,14 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
       }
       if (medio === "EFECTIVO" && estadoFinal.ok) {
         const mensajeBase = Number(estadoFinal.saldo) > 0
-          ? `Efectivo confirmado. Saldo restante calculado por el servidor: €${Number(estadoFinal.saldo).toFixed(2)}. Puedes completar el pago con tarjeta.`
+          ? `Efectivo confirmado. Saldo restante calculado por el servidor: €${fmt(estadoFinal.saldo)}. Puedes completar el pago con tarjeta.`
           : estadoFinal.cuentaCierre?.ok === false
-            ? `Efectivo confirmado, pero la cuenta sigue abierta: ${estadoFinal.cuentaCierre.error || "el cierre requiere revisión"}`
+            ? `Cobro confirmado, pero la cuenta sigue abierta: ${estadoFinal.cuentaCierre.error || "el cierre requiere revisión"}`
           : estadoFinal.fiscal?.ok === false
             ? "Efectivo confirmado y cuenta cerrada. La fiscalización QA queda pendiente de reintento."
             : "Efectivo confirmado, cuenta cerrada y documento fiscal QA encolado.";
         estadoFinal.mensaje = propinaResultado?.ok
-          ? `${mensajeBase} Propina de €${Number(propinaResultado.importe).toFixed(2)} registrada; no se devuelve cambio.`
+          ? `${mensajeBase} Propina de €${fmt(propinaResultado.importe)} registrada; no se devuelve cambio.`
           : propinaResultado
             ? `${mensajeBase} La propina no se pudo registrar: ${propinaResultado.error} El cambio sigue pendiente de devolver.`
             : mensajeBase;
@@ -26374,7 +26374,7 @@ function ResguardoArqueoPM08({ resguardo, onClose }) {
   const contexto = resguardo.contexto || {};
   const estiloCelda = { borderBottom: "1px solid #e1e5ea" };
   const filasDenominaciones = (resguardo.denominaciones || []).map((fila) => h3("tr", { key: String(fila.valor), style: { breakInside: "avoid" } },
-    h3("td", { className: "py-1.5 px-1", style: estiloCelda }, fila.valor >= 5 ? `Billete de ${fila.valor} €` : `Moneda de ${fila.valor.toFixed(2)} €`),
+    h3("td", { className: "py-1.5 px-1", style: estiloCelda }, fila.valor >= 5 ? `Billete de ${fila.valor} €` : `Moneda de ${fmt(fila.valor)} €`),
     h3("td", { className: "py-1.5 px-1 mono", style: estiloCelda }, fila.cantidad),
     h3("td", { className: "py-1.5 px-1 mono text-right", style: estiloCelda }, importe(fila.subtotal))
   ));
@@ -30750,7 +30750,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
         /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] font-semibold mb-1" }, "Tarjeta simulada pendiente (solo QA)"),
         /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] mb-2", style: { color: C2.inkSoft } }, "No hay terminal de tarjeta real en QA: el Propietario resuelve aquí el intento. El servidor solo lo permite en el local de pruebas."),
         intentosSimuladosPendientes.map((intento2) => /* @__PURE__ */ import_react4.default.createElement("div", { key: String(intento2.id), className: "flex items-center gap-2 flex-wrap mb-1" },
-          /* @__PURE__ */ import_react4.default.createElement("span", { className: "text-[11px]" }, `€${Number(intento2.requested_amount || 0).toFixed(2)}`),
+          /* @__PURE__ */ import_react4.default.createElement("span", { className: "text-[11px]" }, `€${fmt(intento2.requested_amount || 0)}`),
           /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, onClick: () => resolverTarjetaQaUI(intento2, "APROBAR"), disabled: procesandoCobroF4 }, "Aprobar tarjeta simulada"),
           /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => resolverTarjetaQaUI(intento2, "RECHAZAR"), disabled: procesandoCobroF4 }, "Rechazar tarjeta simulada")
         ))
@@ -32229,7 +32229,7 @@ function CocinaA10({ productos = [], local = null, configEmpresa = null, listarE
     setEstadoCierreConfirmado(true);
     setArqueoPrevio(null);
     setBloqueosCierre([]);
-    setMensaje(`Sesión de caja abierta en ${resultado.caja_nombre || "la caja principal"} con fondo inicial de €${Number(fondoInicial || 0).toFixed(2)}.`);
+    setMensaje(`Sesión de caja abierta en ${resultado.caja_nombre || "la caja principal"} con fondo inicial de €${fmt(fondoInicial || 0)}.`);
     await refrescarEstaciones();
     await refrescarComandas();
   }
@@ -32326,7 +32326,7 @@ function CocinaA10({ productos = [], local = null, configEmpresa = null, listarE
     setEstadoCierreConfirmado(true);
     setArqueoPrevio(null);
     setBloqueosCierre(Array.isArray(resultado.blockers) ? resultado.blockers : []);
-    setMensaje(`Cierre provisional registrado: contado €${Number(resultado.counted_amount || contado).toFixed(2)}, esperado €${Number(resultado.expected_amount || 0).toFixed(2)}, diferencia €${Number(resultado.difference || 0).toFixed(2)}. ${Number(resultado.difference || 0) !== 0 ? "Hay una diferencia: registra su motivo antes de finalizar." : "Puedes finalizarlo o reabrirlo con motivo."}`);
+    setMensaje(`Cierre provisional registrado: contado €${fmt(resultado.counted_amount || contado)}, esperado €${fmt(resultado.expected_amount || 0)}, diferencia €${fmt(resultado.difference || 0)}. ${Number(resultado.difference || 0) !== 0 ? "Hay una diferencia: registra su motivo antes de finalizar." : "Puedes finalizarlo o reabrirlo con motivo."}`);
     await refrescarCierreInfo();
   }
 
@@ -32500,9 +32500,9 @@ function CocinaA10({ productos = [], local = null, configEmpresa = null, listarE
       h3("div", { className: "text-[12px] font-semibold mb-1", style: { color: apto ? C2.accent : C2.red } }, "Ensayo C12: ", String(ensayoCierre.resultado || "SIN_RESULTADO")),
       h3("div", { className: "text-[11px] mb-1" }, String(informe.explicacion || "El servidor no devolvió una explicación.")),
       h3("div", { className: "text-[11px]", style: { color: C2.inkSoft } },
-        "Efectivo esperado €", Number(caja.expected_amount || 0).toFixed(2),
-        " · contado €", Number(caja.counted_amount || 0).toFixed(2),
-        " · diferencia €", Number(caja.difference || 0).toFixed(2),
+        "Efectivo esperado €", fmt(caja.expected_amount || 0),
+        " · contado €", fmt(caja.counted_amount || 0),
+        " · diferencia €", fmt(caja.difference || 0),
         " · documentos conciliados ", Number(documentos.documentos_conciliados || 0),
         " · pendientes ", Number(documentos.documentos_pendientes || 0)
       ),
@@ -32628,7 +32628,7 @@ function CocinaA10({ productos = [], local = null, configEmpresa = null, listarE
         h3("div", { className: "text-[11.5px] font-semibold mb-1", style: { color: C2.red } }, `Ventas cobradas sin documento fiscal (${ventasSinDocumento.length})`),
         h3("div", { className: "text-[11px] mb-2" }, "El cierre definitivo no se puede completar hasta emitir el documento de cada una."),
         h3("div", { className: "space-y-1" }, ventasSinDocumento.map((venta) => h3("div", { key: String(venta.checkout_id), className: "flex items-center justify-between gap-2" },
-          h3("span", { className: "text-[11.5px]" }, `€${Number(venta.importe || 0).toFixed(2)} · cobrada ${String(venta.completed_at || "").slice(11, 16) || "sin hora"}`),
+          h3("span", { className: "text-[11.5px]" }, `€${fmt(venta.importe || 0)} · cobrada ${String(venta.completed_at || "").slice(11, 16) || "sin hora"}`),
           h3(Btn, { small: true, onClick: () => emitirPendiente(venta), disabled: !!procesando || !emitirDocumentoPendiente }, procesando === "emitir-" + String(venta.checkout_id) ? "Emitiendo…" : "Emitir documento pendiente")
         )))
       ) : null,
@@ -32636,10 +32636,10 @@ function CocinaA10({ productos = [], local = null, configEmpresa = null, listarE
       estadoCierre === "EN_CIERRE" ? h3("div", null,
         h3("div", { className: "text-[11.5px] mb-3", style: { color: C2.inkSoft } }, "Introduce el efectivo contado para registrar el arqueo provisional. Todavía podrás reabrirlo con un motivo."),
         arqueoPrevio ? h3("div", { className: "text-[11.5px] mb-3 p-2 rounded-lg", style: { background: C2.accentSoft } },
-          "Esperado por el servidor: €", Number(arqueoPrevio.expected_amount).toFixed(2),
-          " · Fondo €", Number(arqueoPrevio.fondo_inicial).toFixed(2),
-          " + Entradas €", Number(arqueoPrevio.entradas_efectivo).toFixed(2),
-          " − Salidas €", Number(arqueoPrevio.salidas_efectivo).toFixed(2),
+          "Esperado por el servidor: €", fmt(arqueoPrevio.expected_amount),
+          " · Fondo €", fmt(arqueoPrevio.fondo_inicial),
+          " + Entradas €", fmt(arqueoPrevio.entradas_efectivo),
+          " − Salidas €", fmt(arqueoPrevio.salidas_efectivo),
           ". Se recalculará al confirmar."
         ) : h3("div", { className: "text-[11.5px] mb-3", role: "status" }, "Calculando el efectivo esperado en el servidor…"),
         h3(Field, { label: "Efectivo contado (€)" }, h3(Input, { type: "number", min: "0", step: "0.01", value: efectivoContado, onChange: (e2) => setEfectivoContado(e2.target.value) })),

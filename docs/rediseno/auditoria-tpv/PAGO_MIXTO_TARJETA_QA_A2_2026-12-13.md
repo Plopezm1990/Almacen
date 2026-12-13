@@ -68,6 +68,25 @@ Capturas en `evidencias/pago-mixto-tarjeta-2026-12-13/`.
    «Local —», «Caja Pendiente» y «Terminal No disponible», aunque el terminal estaba asignado y
    el arqueo se guardó con su terminal y su sesión. Es solo informativo.
 
+## Corrección de PM-3 y PM-4 (13/12/2026)
+
+- **PM-3:** los dos avisos dicen ahora «Cobro confirmado, pero la cuenta sigue abierta: …». El
+  aviso de pago parcial en efectivo («Efectivo confirmado. Saldo restante…») no cambia, porque
+  ese sí es siempre efectivo.
+- **PM-4:** los importes del bloque de cobro, del arqueo y del cierre de caja usan `fmt`, igual
+  que el resto de la pantalla («€1,97»). Afecta a:
+  - la tarjeta simulada pendiente;
+  - las ventas sin documento fiscal;
+  - el esperado, el fondo, las entradas y las salidas del cierre provisional;
+  - el resultado del ensayo C12;
+  - los mensajes de apertura de la sesión, del cierre provisional, del saldo restante y de la
+    propina;
+  - las monedas del resguardo del arqueo.
+- **Archivos:** `fuente.js` y su espejo.
+- **Prueba:** casos PM-3 y PM-4 en `tests/rediseno/p06-propina-cambio-contract.mjs`, que fallan
+  con el código anterior. Se han actualizado `pm08/frontend-contract`, `h52-historial-refresca`
+  y `cfg/h38b-h24-ui-runtime` (B2 pinta ahora «€5,00» y «€7,50»). Batería local: 370/371.
+
 ## Lo que queda abierto
 
 - Esto prueba la combinación efectivo + tarjeta **con el simulador**. Sigue sin demostrarse que
