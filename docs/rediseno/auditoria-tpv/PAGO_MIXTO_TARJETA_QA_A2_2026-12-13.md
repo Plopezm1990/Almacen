@@ -145,7 +145,109 @@ QA-A1 sigue igual: 98 pagos, huella `269370974a89161a8d59534938d4bae0`, sesiones
 - La nota está en el navegador. Si la venta se cobró en otro equipo o se borran los datos del
   navegador, el documento pendiente lo sigue detectando el cierre de caja («Emitir documento
   pendiente»).
-- El cobro sigue tardando unos 4–5 s. Más de 1 s es `abc_recuperar_cuenta`, en el servidor.
+- El cobro tardaba unos 4–5 s. Más de 1 s era `abc_recuperar_cuenta`, en el servidor. Se
+  redujo en la segunda y la tercera tanda (abajo).
+
+## Cobro más rápido y ticket sin abrirse solo (13/12/2026, segunda y tercera tanda)
+
+Peticiones: «reducir ese tiempo» y que el ticket «no salga en la pantalla pero sí se quede
+guardado» y se pueda imprimir. El propietario autorizó hacer lo necesario, también en el
+servidor. Todo está en el PR #255 y probado en QA-A2. **Nada está publicado.**
+
+### Servidor (solo QA)
+
+Migración `20261213120000_pm2_zona_horaria_sin_catalogo_lento.sql`.
+
+- **Causa:** dos funciones comprobaban la zona horaria consultando `pg_timezone_names`. Esa
+  vista lee el catálogo de zonas del sistema en cada llamada y tarda unos 400 ms. Las usan
+  abrir cuenta, recuperar cuenta y la tarifa vigente.
+- **Arreglo:** la lista de zonas se copia una vez a una tabla privada
+  (`private.abc_zonas_horarias_conocidas`, 1196 zonas, sin acceso para `anon` ni
+  `authenticated`). Una función nueva, `private.abc_zona_horaria_valida`, mira esa tabla y, si
+  la zona no está, consulta la vista como antes.
+- **Cómo se cambian las funciones:** se sustituye una sola línea. Se comprueba la huella md5
+  antes y después del cambio y, si no coincide, la migración se detiene sin cambiar nada:
+  - `private.abc_resolver_operating_day_contexto`: `03c87661…` → `ee991d31…`
+  - `private.abc_tarifa_horario_vigente`: `dc940b3c…` → `8ba3974b…`
+- **Copias de seguridad:** las definiciones anteriores están en
+  `ensayo-pm2-zona-horaria/`. Son iguales en QA y en producción (comprobado en producción
+  solo con SELECT).
+- **Prueba:** `tests/rediseno/pm2-zona-horaria-pglite-contract.mjs`, 12 comprobaciones.
+- **Resultado en QA:** `abc_tarifa_horario_vigente` pasa de 486 ms a 14 ms;
+  `abc_recuperar_cuenta`, de unos 1048 ms a 400–600 ms.
+- **Producción:** no está aplicada. Hay que aplicarla al publicar, con autorización expresa.
+
+### Pantalla (`fuente.js` y su copia)
+
+- Más lecturas a la vez:
+  - el vínculo del terminal con la caja se pide junto con el terminal;
+  - la cuenta y el estado del cobro se piden a la vez;
+  - al guardar la venta se piden a la vez el terminal, el catálogo y las modalidades. La
+    modalidad solo se pide si no hay una venta pendiente.
+- **El terminal se recuerda 10 s.** Una venta rápida pedía el mismo contexto de terminal y
+  caja tres veces seguidas. Ahora se reutiliza el último contexto válido del mismo usuario y
+  terminal durante 10 s.
+  - Se olvida al abrir la caja, al iniciar, confirmar, reabrir o finalizar el cierre, y tras
+    cualquier rechazo del servidor.
+  - Cada operación del servidor vuelve a comprobar el terminal y la sesión. Por eso, un
+    contexto caducado solo puede provocar un rechazo, nunca un cobro en otra caja.
+- **Menos esperas al terminar:**
+  - la configuración fiscal se pide mientras se cierra la cuenta;
+  - el refresco de stock (nueve lecturas, unos 2 s) ya no se espera, porque no cambia el
+    cobro ni el ticket;
+  - el resultado se muestra antes de leer el estado fiscal.
+- **Sin lecturas repetidas durante «Cobrar ahora».** Cada paso cambiaba la versión del pedido y
+  hacía releer el estado del cobro (cuatro consultas) en medio de la venta. Ahora se lee una
+  sola vez, al terminar.
+
+### Tiempos medidos en la vista previa del PR #255 contra QA-A2
+
+| Caso | Antes | Ahora |
+|---|---|---|
+| Venta rápida («Cobrar ahora», 0,99 € en efectivo) | 10,0 s | **5,6 · 6,7 · 6,9 · 7,4 s** (mediana unos 6,8 s) |
+| Cobro parcial en efectivo de una cuenta | 7,2 s | unos 3,7 s |
+| Cobro completo de una cuenta: pago visible | 5,2 s | 3,4 s |
+
+Lo que queda son 13 llamadas al servidor, cada una de 0,2 a 0,6 s y cada una dependiente de la
+anterior:
+
+- abrir la cuenta, crear el pedido, añadir la línea, confirmar la línea y completar la venta;
+- recuperar la cuenta, preparar el checkout, leer el estado, iniciar y confirmar el efectivo;
+- cerrar la cuenta, emitir el documento y preparar el QR.
+
+En producción, mientras la fiscalidad C07-D no esté activa, la emisión y el QR no se hacen. Eso
+ahorra entre 0,6 y 0,8 s.
+
+**Para bajar de unos 4 s** habría que juntar esas llamadas en una sola operación del servidor
+para la venta rápida. Es un cambio en el camino del dinero y necesita su propio diseño y sus
+propias pruebas. **Queda propuesto, no hecho.**
+
+### Ticket
+
+- **La venta rápida ya no abre el ticket sola.** Queda guardado en el historial y en la
+  pantalla aparecen «Ver ticket» e «Imprimir ticket», con el texto «El ticket queda guardado en
+  el historial de ventas.».
+- **«Imprimir ticket»** abre el ticket solo mientras se imprime y lo cierra al terminar
+  (`afterprint`). Hay un botón igual en el cobro de una cuenta, junto a «Ver ticket con QR».
+- **Fallo que ya existía:** el ticket solo se pintaba dentro de la pantalla del historial, así
+  que «Ver ticket» fuera de ella no abría nada. Corregido.
+- **Prueba en la vista previa:**
+  - sin ventana abierta tras cobrar;
+  - «Imprimir ticket» abre el ticket y llama a imprimir una vez;
+  - al terminar de imprimir, el ticket se cierra;
+  - «Ver ticket» lo abre.
+
+### Cierre y limpieza
+
+- **Sesión de QA-A2 abierta para estas pruebas (`67d983ba…`):** 16 pagos y 16,83 € en
+  efectivo. Cierre provisional con 16,83 € contados, ensayo C12 correcto y sesión
+  CERRADA_FINAL.
+- **QA-A1 sin cambios:** 98 pagos, huella `269370974a89161a8d59534938d4bae0`, sesiones
+  `CERRADA_FINAL:13,CIERRE_PROVISIONAL:1`.
+- **Contraseña temporal de prueba:** se cambió de nuevo por una desconocida y se borraron los
+  ficheros locales.
+- **Batería local:** 371/372. Solo falla `tests/netlify-publish-boundary.mjs`, que necesita
+  Tailwind y no está instalado aquí.
 
 ## Lo que queda abierto
 
