@@ -25781,6 +25781,49 @@ function ReembolsosEconomicosB08({ empresaId = "", localId = "", rolPerfil = "" 
     }
   }
 
+  // H-27b (auditoría del TPV, 13/12/2026): en QA no hay proveedor de pagos, así que un reembolso con tarjeta aprobado
+  // se quedaba PENDIENTE para siempre y bloqueaba el cierre de caja. Solo en la vista previa de QA, en QA-A2 y para el
+  // Propietario, se puede aprobar o rechazar como lo haría el proveedor. La función de servidor
+  // (abc_qa_a2_resolver_reembolso, supabase/qa-only/qa-a2-card) repite todas las barreras por su cuenta y solo acepta
+  // reembolsos de cobros hechos por el simulador de tarjeta de QA-A2.
+  const reembolsoSimuladoQaA2 = empresaId === "QA-EMP-A" && localId === "QA-A2" && String(rolPerfil || "") === "Propietario"
+    && typeof window !== "undefined" && window.__modoPruebasQA === true
+    && /^(?:localhost|127\.0\.0\.1|deploy-preview-\d+--|[a-f0-9]{24}--chic-entremet-9107cf\.netlify\.app$)/iu.test(window.location?.hostname || "");
+  async function resolverReembolsoSimuladoQaA2(row, aprobar) {
+    if (procesando || !reembolsoSimuladoQaA2) return;
+    const importeNumero = Number(row?.importe_solicitado);
+    if (!Number.isFinite(importeNumero) || importeNumero <= 0) return setError("No se conoce el importe del reembolso.");
+    setProcesando(`qa-a2-reembolso:${row.id}`);
+    setError("");
+    setMensaje("");
+    try {
+      const supabase = await window.getSupabaseClient();
+      const { data, error: rpcError } = await supabase.rpc("abc_qa_a2_resolver_reembolso", {
+        p_empresa_id: empresaId,
+        p_local_id: localId,
+        p_reembolso_id: row.id,
+        p_importe: importeNumero,
+        p_resultado: aprobar ? "CONFIRMADO" : "RECHAZADO",
+        p_motivo: aprobar ? null : "Rechazo desde la interfaz de QA"
+      });
+      if (rpcError) throw rpcError;
+      if (!data?.ok) throw new Error("qa_a2_resolucion_no_confirmada");
+      setMensaje(aprobar ? "Reembolso simulado confirmado. No se ha movido dinero real." : "Reembolso simulado rechazado. El saldo vuelve a estar disponible.");
+      await cargar();
+    } catch (e2) {
+      const msg = String(e2?.message || e2 || "");
+      if (msg.includes("qa_a2_propietario_requerido") || msg.includes("qa_a2_usuario_no_habilitado")) setError("Solo el Propietario puede resolver el reembolso simulado.");
+      else if (msg.includes("qa_a2_entorno_no_autorizado") || msg.includes("qa_a2_ambito_invalido") || msg.includes("qa_a2_local_inactivo")) setError("El simulador de reembolsos solo funciona en el local de pruebas QA-A2.");
+      else if (msg.includes("qa_a2_cobro_no_simulado")) setError("Este pago no lo cobró el simulador de tarjeta de QA-A2: su reembolso no se puede simular.");
+      else if (msg.includes("qa_a2_estado_incompatible")) setError("Ese reembolso ya no está pendiente.");
+      else if (msg.includes("qa_a2_importe_distinto") || msg.includes("qa_a2_importe_invalido")) setError("El importe no coincide con el del reembolso (máximo 5,00 € en el simulador).");
+      else if (msg.includes("qa_a2_efecto_no_seguro") || msg.includes("qa_a2_efecto_requerido")) setError("El envío al proveedor de este reembolso no está en un estado que el simulador pueda resolver.");
+      else setError(mensajeErrorReembolsoB08(e2));
+    } finally {
+      setProcesando("");
+    }
+  }
+
   async function confirmarEfectivo(row) {
     if (procesando) return;
     setProcesando(`efectivo:${row.id}`);
@@ -25849,6 +25892,8 @@ function ReembolsosEconomicosB08({ empresaId = "", localId = "", rolPerfil = "" 
         String(row.estado) === "PENDIENTE" && row.aprobado_at && h3("div", { className: "text-[11px] mt-1", style: { color: C2.inkSoft } }, `Aprobada el ${String(row.aprobado_at).slice(0, 16).replace("T", " ")}`),
         esPendiente && permisos.confirmar !== false && h3("div", { className: "flex gap-2 flex-wrap mt-2" },
           pendienteAprobacion && !esMia && h3(Btn, { small: true, disabled: !!procesando, onClick: () => aprobar(row) }, procesando === `aprobar:${row.id}` ? "Aprobando…" : "Aprobar"),
+          !pendienteAprobacion && !esEfectivo && reembolsoSimuladoQaA2 && String(row.estado) === "PENDIENTE" && String(pago?.medio || "") === "TARJETA" && h3(Btn, { small: true, disabled: !!procesando, "data-qa-a2-reembolso": "aprobar", onClick: () => resolverReembolsoSimuladoQaA2(row, true) }, procesando === `qa-a2-reembolso:${row.id}` ? "Resolviendo…" : "Aprobar reembolso simulado (QA)"),
+          !pendienteAprobacion && !esEfectivo && reembolsoSimuladoQaA2 && String(row.estado) === "PENDIENTE" && String(pago?.medio || "") === "TARJETA" && h3(Btn, { small: true, variant: "ghost", disabled: !!procesando, "data-qa-a2-reembolso": "rechazar", onClick: () => resolverReembolsoSimuladoQaA2(row, false) }, "Rechazar reembolso simulado (QA)"),
           !pendienteAprobacion && esEfectivo && h3(Btn, { small: true, disabled: !!procesando, onClick: () => confirmarEfectivo(row) }, procesando === `efectivo:${row.id}` ? "Confirmando…" : "Confirmar efectivo"),
           cancelandoId !== row.id && h3(Btn, { small: true, variant: "ghost", disabled: !!procesando, onClick: () => { setCancelandoId(row.id); setMotivoCancelacion(""); setError(""); } }, pendienteAprobacion ? "Rechazar solicitud" : "Cancelar solicitud")
         ),
