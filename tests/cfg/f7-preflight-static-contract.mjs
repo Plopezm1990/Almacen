@@ -286,6 +286,11 @@ const EXCLUIDAS = new Set([
   //   tests/rediseno/b1-b2-migraciones-produccion-contract.mjs
   '20261212140000_b1_tpv_y_caja_igualar_produccion.sql',
   '20261212150000_b2_funciones_nuevas_igualar_produccion.sql',
+  // Productos (13/12): un producto antiguo sin empresaId puede recibir el de su propia lista; antes se rechazaba
+  // como cambio de contexto y la lista de producción dejó de guardarse el 9/12. Ya aplicada con candados en QA
+  // y producción. Lo prueba:
+  //   tests/rediseno/productos-empresaid-heredado-pglite-contract.mjs
+  '20261213100000_productos_empresaid_heredado_no_es_cambio_contexto.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -438,6 +443,9 @@ const JUSTIFICACION = {
   ],
   '20261212150000_b2_funciones_nuevas_igualar_produccion.sql': [
     'tests/rediseno/b1-b2-migraciones-produccion-contract.mjs',
+  ],
+  '20261213100000_productos_empresaid_heredado_no_es_cambio_contexto.sql': [
+    'tests/rediseno/productos-empresaid-heredado-pglite-contract.mjs',
   ],
 };
 

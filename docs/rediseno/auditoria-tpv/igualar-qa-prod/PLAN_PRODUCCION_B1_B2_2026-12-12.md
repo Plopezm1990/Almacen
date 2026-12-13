@@ -102,10 +102,10 @@ Tras DESHACER, todo queda igual que antes en funciones, políticas, disparadores
 Orden recomendado (cada paso con su autorización):
 1. ✅ `APLICAR_B1_produccion.sql` y, justo después, `APLICAR_B2_produccion.sql` (hecho el 12/12).
 2. ✅ Comprobación rápida de solo lectura: huella final y las dos funciones que faltaban (hecho).
-3. **Pendiente:** Publicar el programa: llevar esta rama a `release`.
+3. ✅ **Hecho el 13/12** (PR #246 fusionado en `release`, despliegue de Netlify listo): Publicar el programa: llevar esta rama a `release`.
    - Entre el paso 1 y este, el programa de producción actual sigue funcionando. De hecho deja de fallar en el plano de sala y en el conteo de cierre.
    - Lo único que no podría hacer en ese rato es crear o borrar prefiltros (hoy hay 0).
-4. Después: B5 (permisos de tablas); B6 y B7 si se quieren.
+4. ✅ B5 (permisos de tablas) aplicado en producción el 13/12; huella de permisos igual que QA. B6 y B7 (comentarios y retirada de 3 funciones antiguas) aplicados en producción también el 13/12.
 
 ## Un cambio que conviene saber: quién ve la lista de empleados
 
