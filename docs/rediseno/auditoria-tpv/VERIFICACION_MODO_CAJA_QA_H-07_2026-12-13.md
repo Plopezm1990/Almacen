@@ -50,8 +50,7 @@ Capturas en `evidencias/h07-modo-caja-qa-2026-12-13/`:
 
 ## Diferencias encontradas
 
-1. **H07-V1 · El contador de unidades de la tarjeta salía recortado. Corregido en la rama, sin
-   publicar.**
+1. **H07-V1 · El contador de unidades de la tarjeta salía recortado. Corregido y publicado (PR #253).**
    - **Qué pasaba:** al tocar un producto, el círculo naranja con la cantidad aparece en la
      esquina de la tarjeta. En modo caja la tarjeta corta lo que sobresale
      (`overflow: hidden`, `la-apariencia.css` línea 269), y el círculo estaba colocado medio
@@ -66,7 +65,7 @@ Capturas en `evidencias/h07-modo-caja-qa-2026-12-13/`:
      código anterior.
    - **Visto en la vista previa del PR #253 con sesión de QA-A2** (13/12): con 2 unidades, el
      contador muestra «2», mide 22 × 22 px y queda entero dentro de la tarjeta a 1440, 1024, 390 y
-     320 px (capturas `5-contador-corregido-pr253-*`). **Sin publicar en producción.**
+     320 px (capturas `5-contador-corregido-pr253-*`). **Publicado en producción con el PR #253 (13/12);** el `fuente.js` servido coincide con `release`.
 2. **Modo y categoría activos en naranja.** La referencia los dibuja en gris y deja el naranja
    solo para «Cobrar». En QA, «Venta rápida» (o «Sala / restaurante») y «Todos» salen en naranja
    con texto oscuro.
@@ -85,11 +84,33 @@ Capturas en `evidencias/h07-modo-caja-qa-2026-12-13/`:
      tiene ningún trabajador de cocina.
    - No se ha hecho. Sigue como límite de H-01/H-12.
 
+## D-H07-1 · decisión y corrección (13/12/2026)
+
+- **Decisión:** pasar a gris el modo y la categoría elegidos en el modo caja, como en la referencia.
+- **Cambio:**
+  - `la-apariencia.css`: una regla nueva dentro del bloque Órbita + caja. Gana a la regla general
+    de Órbita por especificidad. La marca de caché pasa a `qa-orbita-shell-v101-20261213`, con su
+    huella en `p01-capas-y-migraciones`.
+  - `fuente.js` y su espejo: la categoría activa usa `FONDO_SELECCION_CAJA_TPV` y
+    `BORDE_SELECCION_CAJA_TPV`, con el color de texto normal. Conserva la franja izquierda con el
+    color de la categoría.
+  - Fuera del modo caja no cambia nada.
+- **Prueba:** casos D-H07-1 en `tests/rediseno/tpv-caja-orbita-contract.mjs`. Fallan con el código
+  anterior. `ola3-modo-caja-contract` se ha actualizado (B16).
+- **Visto en la vista previa del PR #254 con sesión de QA-A2** (13/12):
+  - A 1440, 1024 y 390 px, «Venta rápida» y «Todos» salen en gris (fondo ≈ `rgb(61,64,69)`, texto
+    `rgb(241,243,246)`, borde gris). La categoría conserva su franja naranja a la izquierda.
+  - Con el ticket vacío no hay ningún botón naranja. Con una línea, solo «F9 · Guardar pedido».
+  - En el TPV normal, fuera del modo caja, «Todos» sigue en naranja `rgb(255,75,50)`.
+  - Capturas `6-seleccion-gris-*`. No se guardó nada en el servidor; la cuenta de pruebas vuelve
+    a tener una contraseña desconocida.
+  - **Sin publicar en producción.**
+
 ## Lo que esto cambia en la matriz
 
 - **H-08, H-09, H-10, H-11 y H-13:** ya no tienen el límite «no se vieron en la vista previa con
   sesión». Se han visto en QA con sesión, a los cuatro tamaños. Sigue sin haber una comparación
   píxel a píxel con la referencia: la comparación es de estructura y de las medidas de la tabla.
 - **H-07 · aplicación:** sigue «Corregido y probado», ahora con esta prueba. Quedan dos pendientes
-  propios: el contador H07-V1 (corregido y visto en la vista previa del PR #253, sin publicar) y la decisión visual D-H07-1.
+  propios: el contador H07-V1 (corregido y publicado con el PR #253) y la decisión visual D-H07-1.
 - **H-07 · maqueta externa:** sin cambios. Pendiente como tarea documental T-DOC-01.

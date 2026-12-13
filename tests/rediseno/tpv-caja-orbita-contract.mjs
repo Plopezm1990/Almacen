@@ -112,4 +112,27 @@ for (const ruta of ['fuente.js', 'source-recovery/fuente-recuperado.js']) {
   assert.equal(f(1), '1'); assert.equal(f(2), '2'); assert.equal(f(1.5), '1,5'); assert.equal(f(0.25), '0,25'); assert.equal(f(1.2345), '1,235'); assert.equal(f('x'), '0');
 }
 
+// D-H07-1 (13/12/2026): en el modo caja de Órbita, el modo de venta y la categoría
+// elegidos se marcan en gris, como la referencia «doble banda»; el naranja queda para
+// la acción. Fuera del modo caja la categoría activa sigue con su color.
+{
+  const css2 = fs.readFileSync('la-apariencia.css', 'utf8');
+  const sel = 'html[data-la-diseno="orbita"][data-tpv-caja="1"] #root .tpv-cabecera [role="group"][aria-label="Modo de venta"] button[aria-pressed="true"] {';
+  const i = css2.indexOf(sel);
+  assert.ok(i > 0, 'regla del modo elegido en gris dentro de Órbita + caja');
+  const cuerpo = css2.slice(i, css2.indexOf('}', i));
+  assert.ok(!/accent/.test(cuerpo), 'el modo elegido en caja no usa el naranja');
+  assert.ok(cuerpo.includes('color: var(--c-ink, #F1F3F6) !important;'), 'texto del modo elegido con el color normal');
+  // Gana a la regla general de Órbita (también !important) por especificidad: suma [data-tpv-caja] y .tpv-cabecera.
+  assert.ok(css2.includes('html[data-la-diseno="orbita"] #root [role="group"][aria-label="Modo de venta"] button[aria-pressed="true"] {'), 'la regla general sigue para el TPV normal');
+  for (const ruta of ['fuente.js', 'source-recovery/fuente-recuperado.js']) {
+    const t = fs.readFileSync(ruta, 'utf8');
+    assert.ok(t.includes('background: categoria === c22 ? cajaOrbita ? FONDO_SELECCION_CAJA_TPV : colorCategoriaTpv(c22, colorPorCategoriaTpv) : C2.surface,'), `${ruta}: categoría activa en gris solo en caja`);
+    assert.ok(t.includes('color: categoria === c22 ? cajaOrbita ? C2.ink : textoLegibleSobreFondoTpv(colorCategoriaTpv(c22, colorPorCategoriaTpv)) : C2.inkSoft,'), `${ruta}: texto de la categoría activa en caja`);
+    assert.ok(t.includes('border: `1px solid ${categoria === c22 ? cajaOrbita ? BORDE_SELECCION_CAJA_TPV : colorCategoriaTpv(c22, colorPorCategoriaTpv) : C2.line}`,'), `${ruta}: borde de la categoría activa en caja`);
+    assert.ok(t.includes('borderLeft: `4px solid ${colorCategoriaTpv(c22, colorPorCategoriaTpv)}`'), `${ruta}: conserva la franja de color`);
+    assert.ok(!/var (FONDO|BORDE)_SELECCION_CAJA_TPV = "[^"]*accent/.test(t), `${ruta}: el gris no usa el naranja`);
+  }
+}
+
 console.log('REDISENO_TPV_CAJA_ORBITA=OK');

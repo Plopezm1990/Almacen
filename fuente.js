@@ -112597,6 +112597,10 @@ var CLAVES_COLOR_CATEGORIA_TPV = Object.keys(COLOR_CLAVE_CATEGORIA_TPV);
 // Una categoria que nadie ha configurado todavia tambien necesita un color, y
 // tiene que ser el mismo en todos los terminales: se deriva del nombre, no se
 // sortea. Asi un local sin configurar ya ve el carril con color.
+// D-H07-1 (13/12/2026): en el modo caja de Órbita la categoría activa se marca en gris, como en la referencia «doble banda»;
+// conserva la franja izquierda con su color. Fuera del modo caja no cambia.
+var FONDO_SELECCION_CAJA_TPV = "color-mix(in srgb, var(--c-ink, #F1F3F6) 14%, var(--c-surface, #202328))";
+var BORDE_SELECCION_CAJA_TPV = "color-mix(in srgb, var(--c-ink, #F1F3F6) 45%, var(--c-surface, #202328))";
 function colorCategoriaTpv(nombre, configurados) {
   const texto = String(nombre || "");
   if (!texto || texto === "Todos") return "var(--c-accent-fill)";
@@ -133022,10 +133026,10 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
       onClick: () => setCategoria(c22),
       className: "text-[12px] font-medium px-3 py-1.5 rounded-full whitespace-nowrap shrink-0",
       style: {
-        background: categoria === c22 ? colorCategoriaTpv(c22, colorPorCategoriaTpv) : C2.surface,
-        color: categoria === c22 ? textoLegibleSobreFondoTpv(colorCategoriaTpv(c22, colorPorCategoriaTpv)) : C2.inkSoft,
+        background: categoria === c22 ? cajaOrbita ? FONDO_SELECCION_CAJA_TPV : colorCategoriaTpv(c22, colorPorCategoriaTpv) : C2.surface,
+        color: categoria === c22 ? cajaOrbita ? C2.ink : textoLegibleSobreFondoTpv(colorCategoriaTpv(c22, colorPorCategoriaTpv)) : C2.inkSoft,
         visibility: cajaOrbita && (i22 < inicioPaginaCategorias || i22 >= finPaginaCategorias) ? "hidden" : void 0,
-        border: `1px solid ${categoria === c22 ? colorCategoriaTpv(c22, colorPorCategoriaTpv) : C2.line}`,
+        border: `1px solid ${categoria === c22 ? cajaOrbita ? BORDE_SELECCION_CAJA_TPV : colorCategoriaTpv(c22, colorPorCategoriaTpv) : C2.line}`,
         borderLeft: `4px solid ${colorCategoriaTpv(c22, colorPorCategoriaTpv)}`
       }
     },

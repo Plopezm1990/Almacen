@@ -252,6 +252,13 @@ html[data-la-diseno="orbita"][data-tpv-caja="1"] #root .tpv-caja-boton {
   color: var(--c-ink, #F1F3F6); font: 600 13px/1 var(--la-font);
 }
 html[data-la-diseno="orbita"][data-tpv-caja="1"] #root .tpv-caja-boton[aria-pressed="true"] { border-color: var(--c-accent-fill, #FF4B32) !important; }
+/* D-H07-1 (13/12/2026): como en la referencia «doble banda», el modo de venta elegido se marca en gris
+   (superficie más clara y borde visible), no en naranja: el naranja queda solo para la acción («Guardar» o «Cobrar»). */
+html[data-la-diseno="orbita"][data-tpv-caja="1"] #root .tpv-cabecera [role="group"][aria-label="Modo de venta"] button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--c-ink, #F1F3F6) 14%, var(--c-surface, #202328)) !important;
+  border-color: color-mix(in srgb, var(--c-ink, #F1F3F6) 45%, var(--c-surface, #202328)) !important;
+  color: var(--c-ink, #F1F3F6) !important;
+}
 html[data-la-diseno="orbita"][data-tpv-caja="1"] #root .tpv-main {
   display: grid; grid-template-columns: minmax(240px, 0.9fr) minmax(0, 2.1fr);
   grid-template-rows: auto minmax(0, 1fr) auto; gap: 8px 10px; min-height: 0; overflow: hidden;
