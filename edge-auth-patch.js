@@ -757,6 +757,121 @@ function modoLocalNoReclamado() {
     }
   }
 
+  // F1-01 (fase 1 del TPV, 13/12/2026). Con un usuario limitado a un local,
+  // la pantalla solo tiene los productos de su local (15 de los 40 de
+  // QA-EMP-A). Al sincronizar el stock que manda el servidor, la pantalla
+  // guardaba esa vista parcial y `abc_productos_guardar_lista` la recibía
+  // como el catálogo completo (`p_base` 40, `p_nuevo` 15): el servidor lo
+  // rechazaba como borrado físico, quedaba «Subiendo 1…» sin fin y un aviso
+  // rojo fijo. Ahora la vista se completa con lo que la pantalla no ve:
+  //   - los productos de otros locales se conservan tal cual están;
+  //   - los del propio local que la vista no trae también (una vista nunca
+  //     borra: las bajas son `activo: false`, y el servidor no admite borrar);
+  //   - los del propio local que la vista trae se sustituyen por su versión;
+  //   - las altas nuevas se añaden al final.
+  // Si lo único distinto son campos que calcula el servidor (stock y sus
+  // derivados), no hay nada que subir y no se llama a la RPC.
+  var CAMPOS_DERIVADOS_PRODUCTO_F101 = {
+    stock: 1, stockPisoVenta: 1, stockMinimo: 1, stockMinimoPisoVenta: 1,
+    _pm07BajoMinimo: 1, _pm07Servidor: 1, _pm07LocalOperable: 1, deficitPendiente: 1
+  };
+  function productoComparableF101(producto) {
+    if (!producto || typeof producto !== "object") return producto;
+    var limpio = {};
+    Object.keys(producto).sort().forEach(function (k) {
+      if (!CAMPOS_DERIVADOS_PRODUCTO_F101[k]) limpio[k] = producto[k];
+    });
+    return limpio;
+  }
+  function completarCatalogoVistaLocal(vista, completo, localId) {
+    var local = localId ? String(localId) : "";
+    var porIdVista = {};
+    var ordenVista = [];
+    (Array.isArray(vista) ? vista : []).forEach(function (p) {
+      if (!p || p.id === undefined || p.id === null) return;
+      var id = String(p.id);
+      if (!porIdVista[id]) ordenVista.push(id);
+      porIdVista[id] = p;
+    });
+    var usados = {};
+    var cambia = false;
+    var lista = (Array.isArray(completo) ? completo : []).map(function (p) {
+      if (!p || p.id === undefined || p.id === null) return p;
+      var id = String(p.id);
+      var delLocal = String(p.localId || p.local_id || "") === local;
+      if (!delLocal || !porIdVista[id]) return p;
+      usados[id] = true;
+      var propuesto = porIdVista[id];
+      if (JSON.stringify(productoComparableF101(propuesto)) !== JSON.stringify(productoComparableF101(p))) cambia = true;
+      return propuesto;
+    });
+    var idsCompleto = {};
+    (Array.isArray(completo) ? completo : []).forEach(function (p) {
+      if (p && p.id !== undefined && p.id !== null) idsCompleto[String(p.id)] = true;
+    });
+    ordenVista.forEach(function (id) {
+      if (usados[id] || idsCompleto[id]) return;
+      lista.push(porIdVista[id]);
+      cambia = true;
+    });
+    return { lista: lista, cambia: cambia };
+  }
+  function productosPendientesF101() {
+    try {
+      var lista = JSON.parse(localStorage.getItem("almacen__pendientes") || "[]");
+      return Array.isArray(lista) && lista.indexOf("productos") !== -1;
+    } catch (e) { return false; }
+  }
+  // Devuelve la lista de la nube, o undefined si no se puede leer ahora.
+  async function leerCatalogoCompletoNubeF101() {
+    var empresaId = typeof window.__empresaActivaIdParaContexto === "string" ? window.__empresaActivaIdParaContexto.trim() : "";
+    if (!window.__nubeActiva || !window.__nubeCliente || !empresaId) return undefined;
+    try {
+      var r = await window.__nubeCliente.from("almacen_kv").select("value")
+        .eq("key", "productos").eq("empresa_id", empresaId).maybeSingle();
+      if (r.error) return undefined;
+      if (!r.data) return [];
+      return Array.isArray(r.data.value) ? r.data.value : null;
+    } catch (e) { return undefined; }
+  }
+  async function guardarProductosVistaLocal(value, contexto, shared, opcionesP3c) {
+    var vista = null;
+    try { vista = JSON.parse(value); } catch (e) {}
+    if (!Array.isArray(vista)) return setOriginal("productos", value, shared, opcionesP3c);
+    var localId = contexto && contexto.localId ? String(contexto.localId) : "";
+    if (!localId) {
+      var sinLocal = new Error("No se sabe a qué local pertenece este catálogo; no se guarda para no pisar el de la empresa.");
+      sinLocal.code = "F101_LOCAL_DESCONOCIDO";
+      throw sinLocal;
+    }
+    // La lista completa de referencia es la de la nube (la RLS deja leer la
+    // fila entera a quien puede escribirla). Sin conexión se usa la última
+    // copia completa de este equipo.
+    var completo = await leerCatalogoCompletoNubeF101();
+    if (completo === undefined) {
+      var original = await getOriginal("productos", shared);
+      completo = [];
+      if (original && original.value) {
+        try { completo = JSON.parse(original.value); } catch (e) { completo = null; }
+      }
+    }
+    if (!Array.isArray(completo)) {
+      var ilegible = new Error("No se ha podido leer el catálogo completo de la empresa; no se guarda la vista de este local.");
+      ilegible.code = "F101_CATALOGO_ILEGIBLE";
+      throw ilegible;
+    }
+    var resultado = completarCatalogoVistaLocal(vista, completo, localId);
+    // Una subida de `productos` que se quedó atascada con una vista parcial
+    // (versiones anteriores) se repara reescribiendo la lista completa,
+    // aunque no haya ningún cambio propio que subir.
+    var forzado = !!(opcionesP3c && (opcionesP3c.venta || opcionesP3c.forzarReintento)) || productosPendientesF101();
+    if (!resultado.cambia && !forzado) {
+      return { key: "productos", value: value, shared: false, confirmadoServidor: true, pendienteSincronizacion: false, sinCambiosCatalogo: true };
+    }
+    return setOriginal("productos", JSON.stringify(resultado.lista), shared, opcionesP3c);
+  }
+  window.__laSuiteF101 = { completarCatalogoVistaLocal: completarCatalogoVistaLocal };
+
   function filtrarListaAlLocal(lista, contexto) {
     var localId = contexto && contexto.localId ? String(contexto.localId) : "";
     if (!Array.isArray(lista) || !localId) return [];
@@ -896,6 +1011,12 @@ function modoLocalNoReclamado() {
 
     if (rol === "Propietario" && key === "empleados") {
       return setOriginal(key, sanitizarEmpleadosLegacy(value), shared, opcionesP3c);
+    }
+    // F1-01: quien no es Propietario/a lee `productos` recortado a su local
+    // (coleccionDelLocal). Esa vista nunca se reenvía como si fuera el
+    // catálogo entero de la empresa.
+    if (rol !== "Propietario" && key === "productos") {
+      return guardarProductosVistaLocal(value, contexto, shared, opcionesP3c);
     }
     return setOriginal(key, value, shared, opcionesP3c);
   };
