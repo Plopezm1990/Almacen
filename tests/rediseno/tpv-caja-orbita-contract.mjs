@@ -96,4 +96,20 @@ for (const linea of bloque.split('\n')) {
   if (/^\s*html\[/.test(linea)) assert.ok(linea.trim().startsWith(S), `regla fuera de Órbita + caja: ${linea.trim().slice(0, 80)}`);
 }
 
+// H07-V1 (13/12/2026, QA-A2 con sesión): el contador de unidades de la tarjeta de
+// producto salía recortado en modo caja («1,0»): la tarjeta tiene overflow:hidden
+// y el círculo iba en -top-2 -right-2, de 22 px fijos, con dos decimales (fmt).
+// Ahora va dentro de la tarjeta en modo caja, crece con el texto y no fuerza decimales.
+for (const ruta of ['fuente.js', 'source-recovery/fuente-recuperado.js']) {
+  const t = fs.readFileSync(ruta, 'utf8');
+  assert.ok(t.includes('className: (cajaOrbita ? "absolute top-1 right-1" : "absolute -top-2 -right-2") + " rounded-full text-[11px] font-bold flex items-center justify-center",'), `${ruta}: contador dentro de la tarjeta en modo caja`);
+  assert.ok(t.includes('style: { background: C2.accentFill, color: C2.onAccent, minWidth: 22, height: 22, padding: "0 6px" }'), `${ruta}: el contador crece con el texto`);
+  assert.ok(t.includes('cantidadTarjetaTpv(cantidadEnCarrito)'), `${ruta}: cantidad sin decimales forzados`);
+  assert.ok(!t.includes('fmt(cantidadEnCarrito)'), `${ruta}: ya no usa el formato de importes`);
+  const def = t.match(/var cantidadTarjetaTpv = (.*);\n/);
+  assert.ok(def, `${ruta}: define cantidadTarjetaTpv`);
+  const f = new Function('return ' + def[1])();
+  assert.equal(f(1), '1'); assert.equal(f(2), '2'); assert.equal(f(1.5), '1,5'); assert.equal(f(0.25), '0,25'); assert.equal(f(1.2345), '1,235'); assert.equal(f('x'), '0');
+}
+
 console.log('REDISENO_TPV_CAJA_ORBITA=OK');

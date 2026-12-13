@@ -360,6 +360,7 @@ function valorCF(item) {
   return null;
 }
 var fmt = (n2) => (Number(n2) || 0).toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+var cantidadTarjetaTpv = (n2) => (Number(n2) || 0).toLocaleString("es-ES", { maximumFractionDigits: 3 });
 async function hashPinPropietarioLocal(pin) {
   if (!pin) return "";
   const datos = new TextEncoder().encode("chocoloyos-pin-v1-" + pin);
@@ -31881,10 +31882,11 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
       cantidadEnCarrito > 0 && /* @__PURE__ */ import_react4.default.createElement(
         "span",
         {
-          className: "absolute -top-2 -right-2 rounded-full text-[11px] font-bold flex items-center justify-center",
-          style: { background: C2.accentFill, color: C2.onAccent, width: 22, height: 22 }
+          className: (cajaOrbita ? "absolute top-1 right-1" : "absolute -top-2 -right-2") + " rounded-full text-[11px] font-bold flex items-center justify-center",
+          "data-tpv-cantidad-producto": "1",
+          style: { background: C2.accentFill, color: C2.onAccent, minWidth: 22, height: 22, padding: "0 6px" }
         },
-        fmt(cantidadEnCarrito)
+        cantidadTarjetaTpv(cantidadEnCarrito)
       )
     );
   }))), paginasRejilla > 1 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between gap-2 mb-4", "data-tpv-paginas": "1" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", disabled: paginaRejillaSegura <= 0, onClick: () => setPaginaRejilla(Math.max(0, paginaRejillaSegura - 1)) }, "\u2190 Anteriores"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px]", style: { color: C2.inkSoft } }, "P\u00e1gina ", paginaRejillaSegura + 1, " de ", paginasRejilla, " \u00b7 ", visibles.length, " productos"), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", disabled: paginaRejillaSegura >= paginasRejilla - 1, onClick: () => setPaginaRejilla(Math.min(paginasRejilla - 1, paginaRejillaSegura + 1)) }, "Siguientes \u2192"))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "tpv-side", ref: refTicketTpv, "data-tpv-lineas": lineasCarrito.length > 0 ? "1" : "0" }, cajaOrbita ? import_react4.default.createElement("div", { className: "tpv-caja-cuenta-cabecera" }, import_react4.default.createElement("strong", null, "Cuenta"), lineasCarrito.length > 0 ? botonCaja("modalidad", MODALIDADES_ETIQUETA_A02[modalidadActualA02] || "Modalidad", { "aria-label": "Modalidad del pedido" }) : null, botonCaja("cuenta", "\xB7\xB7\xB7", { "aria-label": "M\xE1s opciones de la cuenta" })) : null, cajaOrbita && lineasCarrito.length === 0 ? import_react4.default.createElement("div", { className: "tpv-caja-vacio" }, "Toca un producto para empezar el pedido.") : null, lineasCarrito.length > 0 && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] font-semibold mb-2" }, "Carrito"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-1.5 mb-3" }, lineasCarrito.map((l22) => /* @__PURE__ */ import_react4.default.createElement("div", { key: l22.claveCarrito || l22.productoId, className: "flex items-center justify-between text-[12.5px]" }, /* @__PURE__ */ import_react4.default.createElement("span", { className: "flex-1" }, /* @__PURE__ */ import_react4.default.createElement("div", null, l22.producto.nombre), l22.configuracionA04?.etiquetas?.length ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] mt-0.5", style: { color: C2.inkSoft } }, l22.configuracionA04.etiquetas.join(" · ")) : null), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center gap-1.5" }, /* @__PURE__ */ import_react4.default.createElement("button", { onClick: () => cambiarCantidad(l22.claveCarrito || l22.productoId, -1), "aria-label": "Quitar una unidad", className: "rounded-md p-1 flex items-center justify-center", style: { border: `1px solid ${C2.line}`, minWidth: 44, minHeight: 44 } }, /* @__PURE__ */ import_react4.default.createElement(Minus, { size: 12 })), /* @__PURE__ */ import_react4.default.createElement(
