@@ -1,6 +1,6 @@
 # Ensayo para igualar QA y producción · 2026-12-12
 
-> **Estado (2026-12-12):** **B3, B4 y B5 aplicados en QA**, **B8 y B5 en QA y producción** y **B1 y B2 aplicados en producción** (12/12), todo con autorización del propietario. El programa se publicó el 13/12 (PR #246 en `release`). B5 se aplicó en producción el 13/12: la huella de permisos de los 66 objetos de B5 es ahora la misma en QA y en producción (`77bf581e…`). B6 y B7 están **preparados para producción, sin aplicar**: ver la sección «B6 y B7 para producción». Detalle de B1 y B2: `PLAN_PRODUCCION_B1_B2_2026-12-12.md`.
+> **Estado (2026-12-12):** **B3, B4 y B5 aplicados en QA**, **B8 y B5 en QA y producción** y **B1 y B2 aplicados en producción** (12/12), todo con autorización del propietario. El programa se publicó el 13/12 (PR #246 en `release`). B5 se aplicó en producción el 13/12: la huella de permisos de los 66 objetos de B5 es ahora la misma en QA y en producción (`77bf581e…`). B6 y B7 se **aplicaron en producción el 13/12**: ver la sección «B6 y B7 para producción». Detalle de B1 y B2: `PLAN_PRODUCCION_B1_B2_2026-12-12.md`.
 > En producción solo se ha aplicado B8. Para cada bloque pendiente hace falta autorización expresa.
 
 ## Cómo se ha hecho
@@ -93,7 +93,9 @@ No se han tocado datos; QA-A1 sigue intacta.
 
 **Siguiente paso recomendado:** repetir las pruebas de QA-A2 y, después, B5 en QA.
 
-## B6 y B7 para producción (preparado el 13/12, sin aplicar)
+## B6 y B7 para producción (aplicado el 13/12)
+
+- **Aplicado en producción el 13/12** con autorización del propietario: texto subido en 9 trozos con md5 comprobado (total `ecd9baaf…`, 249540 caracteres), candados ANTES y DESPUÉS correctos. Comprobado después (solo lectura): funciones `3858e93c…` / 527, las 3 funciones antiguas ya no existen, permisos de B5 `77bf581e…` (igual que QA), datos intactos (1 empresa, 2 membresías activas, 1 empleado). Queda borrar el esquema temporal `igualar_tmp` (sin uso, sin permisos para nadie).
 
 - Comparación de hoy entre QA y producción (solo lectura): el **código** de todas las funciones comunes ya es igual. Quedan:
   - 110 funciones que solo difieren en comentarios y saltos de línea (en QA algunas llevan finales de línea Windows, CR) → B6;

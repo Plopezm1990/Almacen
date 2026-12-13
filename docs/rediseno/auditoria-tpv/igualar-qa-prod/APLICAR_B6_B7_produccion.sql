@@ -1,4 +1,4 @@
--- APLICAR B6 y B7 en PRODUCCIÓN (flqercbgpgmmfaakrwkc). Preparado el 13/12, NO aplicado.
+-- APLICAR B6 y B7 en PRODUCCIÓN (flqercbgpgmmfaakrwkc). Preparado y APLICADO el 13/12 con autorización (candados OK). No volver a aplicarlo.
 -- Aplicar sólo con autorización expresa del propietario. Todo en una transacción.
 -- B6: 110 funciones cuyo código es idéntico al de QA y sólo cambian comentarios y saltos de línea
 --     (en QA hay finales de línea Windows, CR, dentro de algunas funciones). Se deja el texto exacto de QA.
