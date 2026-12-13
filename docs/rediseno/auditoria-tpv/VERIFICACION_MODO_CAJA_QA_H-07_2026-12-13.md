@@ -97,6 +97,14 @@ Capturas en `evidencias/h07-modo-caja-qa-2026-12-13/`:
   - Fuera del modo caja no cambia nada.
 - **Prueba:** casos D-H07-1 en `tests/rediseno/tpv-caja-orbita-contract.mjs`. Fallan con el código
   anterior. `ola3-modo-caja-contract` se ha actualizado (B16).
+- **Visto en la vista previa del PR #254 con sesión de QA-A2** (13/12):
+  - A 1440, 1024 y 390 px, «Venta rápida» y «Todos» salen en gris (fondo ≈ `rgb(61,64,69)`, texto
+    `rgb(241,243,246)`, borde gris). La categoría conserva su franja naranja a la izquierda.
+  - Con el ticket vacío no hay ningún botón naranja. Con una línea, solo «F9 · Guardar pedido».
+  - En el TPV normal, fuera del modo caja, «Todos» sigue en naranja `rgb(255,75,50)`.
+  - Capturas `6-seleccion-gris-*`. No se guardó nada en el servidor; la cuenta de pruebas vuelve
+    a tener una contraseña desconocida.
+  - **Sin publicar en producción.**
 
 ## Lo que esto cambia en la matriz
 
