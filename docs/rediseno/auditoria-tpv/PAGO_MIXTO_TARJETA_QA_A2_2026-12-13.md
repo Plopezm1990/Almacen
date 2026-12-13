@@ -40,7 +40,7 @@ Capturas en `evidencias/pago-mixto-tarjeta-2026-12-13/`.
 ## Lo que se encontró
 
 1. **PM-1 · Si se cierra la página mientras dice «Procesando…», la venta se queda sin documento
-   fiscal hasta el cierre de caja.**
+   fiscal hasta el cierre de caja.** **Corregido** (ver «Corrección de PM-1 y PM-2»).
    - **Qué pasa:** tras «Cobrar efectivo», la pantalla hace varias llamadas al servidor una
      detrás de otra. Confirma el pago, relee el estado, cierra la cuenta, emite el documento
      fiscal, prepara el QR y sincroniza el stock.
@@ -54,7 +54,7 @@ Capturas en `evidencias/pago-mixto-tarjeta-2026-12-13/`.
    - **Relación:** es el mismo problema de tiempo que H-32.
    - **Propuesta:** avisar con claridad de que no se cierre la página mientras se emite, o
      emitir el documento en el servidor junto con el cierre de la cuenta. Hay que decidirlo.
-2. **PM-2 · La pantalla tarda en reflejar el pago parcial.** A los 7 s de «Cobrar efectivo», el
+2. **PM-2 · La pantalla tarda en reflejar el pago parcial.** **Corregido** (7,2 s → 4,6 s). A los 7 s de «Cobrar efectivo», el
    bloque de cobro seguía mostrando «Confirmado 0,00 € / Pendiente 2,97 €» y no ofrecía
    «Completar pago mixto con tarjeta». Al recargar ya mostraba 1,00 € y 1,97 €. Es la misma causa
    que PM-1.
@@ -86,6 +86,66 @@ Capturas en `evidencias/pago-mixto-tarjeta-2026-12-13/`.
 - **Prueba:** casos PM-3 y PM-4 en `tests/rediseno/p06-propina-cambio-contract.mjs`, que fallan
   con el código anterior. Se han actualizado `pm08/frontend-contract`, `h52-historial-refresca`
   y `cfg/h38b-h24-ui-runtime` (B2 pinta ahora «€5,00» y «€7,50»). Batería local: 370/371.
+
+## Corrección de PM-1 y PM-2 (13/12/2026)
+
+**Qué se midió.** En la vista previa del PR #255, un cobro parcial en efectivo hacía 23 consultas al
+servidor, una detrás de otra (~0,3 s cada una), y tardaba **7,2 s**. Se repetían la comprobación del
+terminal y de la caja (3 consultas) y la lectura del estado del cobro (6 consultas en serie, dos
+veces por cobro).
+
+**Qué se cambió** (en `fuente.js` y su espejo; sin migraciones):
+
+- **PM-2:**
+  - las lecturas del estado del cobro van en paralelo;
+  - la lectura directa de pagos queda solo como respaldo, porque el servidor ya manda la lista
+    completa;
+  - el cobro reutiliza el terminal que se acaba de comprobar;
+  - la caja de la sesión se consulta a la vez que se inicia el cobro;
+  - la pantalla muestra «Registrando el cobro en el servidor…» al pulsar;
+  - cuando el pago es completo, la pantalla lo muestra en cuanto el servidor lo confirma, antes de
+    cerrar la cuenta y emitir el documento.
+- **PM-1:**
+  - antes de cerrar la cuenta, el navegador anota que la emisión del documento está pendiente, y
+    borra la nota al emitirlo. Vale para el cobro normal y para «Cerrar cuenta pagada»;
+  - al volver a abrir el TPV, se emiten los documentos anotados. La emisión no se duplica porque es
+    idempotente por cuenta y checkout. Las notas caducan a los 3 días; después la venta se detecta
+    en el cierre de caja, como antes;
+  - mientras se cobra, el navegador pide confirmación antes de salir o recargar;
+  - no se ha cambiado el servidor. La opción de emitir el documento en el servidor (D-PM-1) sigue
+    disponible si se quiere más adelante; hoy ya no hace falta para no perder documentos.
+
+**Prueba en QA-A2** (vista previa del PR #255, sesión `2c98bb96…` abierta con fondo 0):
+
+| Caso | Resultado |
+|---|---|
+| Cobro parcial de 1,00 € en efectivo | **7,2 s → 4,6 s.** Las 4 lecturas del estado salen a la vez |
+| Recargar la página mientras se cobra | El navegador pidió confirmación (`beforeunload`) |
+| Cobro completo (1,47 €): la pantalla muestra el pago | A los 4,7 s: «Confirmado 2,97 € · Pendiente 0,00 €. Efectivo confirmado. Cerrando la cuenta y emitiendo el documento fiscal. No cierres esta pantalla.» |
+| Cerrar la página en ese momento (dos veces, checkouts `3bd2d88f…` y `0b17134f…`) | Cuenta CERRADA y **sin documento**, como en PM-1 |
+| Volver a abrir el TPV | «Se ha emitido el documento fiscal de una venta cobrada que había quedado pendiente.» **1 documento** por venta, nota borrada y cierre sin bloqueos ([captura](evidencias/pago-mixto-tarjeta-2026-12-13/9-pm1-documento-reanudado.png)) |
+| Venta normal (2,97 € con 5 € entregados), sin cerrar la página | Pago visible a los 5,2 s; documento `QA-A2-PR244-10` emitido 2,2 s después de completar el cobro; sin notas pendientes ([captura](evidencias/pago-mixto-tarjeta-2026-12-13/10-pm2-venta-completa.png)) |
+| Cierre de la caja | Esperado 8,91 € (ya con coma, PM-4), contado 8,91 €, C12 APTO_CIERRE, sesión CERRADA_FINAL, 0 pagos pendientes |
+
+QA-A1 sigue igual: 98 pagos, huella `269370974a89161a8d59534938d4bae0`, sesiones
+`CERRADA_FINAL:13,CIERRE_PROVISIONAL:1`.
+
+**Pruebas automáticas:**
+
+- Casos PM-1 y PM-2 en `tests/rediseno/p06-propina-cambio-contract.mjs`. Fallan con el código
+  anterior e incluyen las notas en un `localStorage` simulado.
+- Actualizados `tests/cfg/cobro-lectura-static-contract.mjs` y `cobro-lectura-runtime.mjs`. El
+  caso G2 se divide en dos:
+  - si el servidor no manda la lista de pagos y la lectura directa falla, se devuelve error;
+  - si el servidor la manda, la lectura directa no hace falta.
+- Batería local: 370/371.
+
+**Límites:**
+
+- La nota está en el navegador. Si la venta se cobró en otro equipo o se borran los datos del
+  navegador, el documento pendiente lo sigue detectando el cierre de caja («Emitir documento
+  pendiente»).
+- El cobro sigue tardando unos 4–5 s. Más de 1 s es `abc_recuperar_cuenta`, en el servidor.
 
 ## Lo que queda abierto
 
