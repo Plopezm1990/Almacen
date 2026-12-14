@@ -31614,6 +31614,32 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
     if (indice < 0) return "línea de la venta";
     return "línea " + (indice + 1) + " (" + nombreProductoAuditoriaA09(auditoriaDescuentosA09.efectosStock[indice]) + ")";
   }
+  // F1-04 (ronda 6): el panel del descuento ya no enseña códigos internos («PERCENT», «ESCALADO»,
+  // «CUENTA_DESCUENTO_APLICADO», «Stack aplicado») ni fechas ISO a la Cajero/a. El valor original del servidor
+  // queda en el registro técnico: atributos data-estado / data-tipo / data-decision / data-evento / data-fecha.
+  function textoAuditoriaA09(valor, porDefecto) {
+    const crudo = String(valor ?? "").trim();
+    if (!crudo) return porDefecto || "—";
+    const textos = {
+      PERCENT: "Porcentaje", AMOUNT: "Importe", COURTESY: "Cortesía", DESCUENTO: "Descuento",
+      PENDIENTE: "Pendiente", APROBADA: "Aprobada", RECHAZADA: "Rechazada", INVALIDADA: "Invalidada", APLICADA: "Aplicada",
+      APROBAR: "Aprobación", RECHAZAR: "Rechazo", INTENTO: "Intento",
+      CUENTA_DESCUENTO_APLICADO: "Descuento aplicado a la cuenta"
+    };
+    const clave = crudo.toUpperCase();
+    if (Object.prototype.hasOwnProperty.call(textos, clave)) return textos[clave];
+    if (/^[A-Z0-9_]+$/.test(crudo) || (/_/.test(crudo) && /^[a-z0-9_]+$/.test(crudo))) {
+      const texto = crudo.toLowerCase().replace(/_+/g, " ").trim();
+      return texto.charAt(0).toUpperCase() + texto.slice(1);
+    }
+    return crudo;
+  }
+  function fechaAuditoriaA09(valor) {
+    if (!valor) return "sin fecha";
+    const fecha = new Date(valor);
+    if (Number.isNaN(fecha.getTime())) return String(valor);
+    return fecha.toLocaleString("es-ES", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  }
   function renderDescuentoCuentaA09() {
     if (!operacionesCuentaAbiertas) return null;
     if (modoTPV === "RAPIDA") return null;
@@ -31662,10 +31688,10 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
       /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: () => enviarDescuentoA09(), disabled: procesandoDescuentoA09 || !motivoDescuentoA09.trim() || (tipoDescuentoA09 !== "COURTESY" && !valorDescuentoA09) }, procesandoDescuentoA09 ? "Procesando…" : "Aplicar / solicitar"),
       /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] mt-2", style: { color: C2.inkSoft } }, "Las políticas con doble autorización requieren que otra persona apruebe; la aprobación no aplica el descuento por sí sola."),
       descuentosAplicadosA09.length > 0 ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "mt-3" },
-        /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] font-semibold mb-1" }, "Stack aplicado · ", descuentosAplicadosA09.length, " operaciones"),
+        /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] font-semibold mb-1" }, "Descuentos aplicados · ", descuentosAplicadosA09.length),
         /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] mb-2", style: { color: C2.inkSoft } }, "Cada operación se aplica sobre la base restante y el servidor vuelve a validar el límite acumulado."),
-        descuentosAplicadosA09.map((row) => /* @__PURE__ */ import_react4.default.createElement("div", { key: row.operationId, className: "p-2 rounded-lg mb-2", style: { border: "1px solid " + C2.line } },
-          /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] font-semibold" }, String(row.tipo || ""), " · €", fmt(row.importe), " · ", row.repartos, " reparto", row.repartos === 1 ? "" : "s"),
+        descuentosAplicadosA09.map((row) => /* @__PURE__ */ import_react4.default.createElement("div", { key: row.operationId, className: "p-2 rounded-lg mb-2", style: { border: "1px solid " + C2.line }, "data-tipo": String(row.tipo || "") },
+          /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] font-semibold" }, textoAuditoriaA09(row.tipo, "Descuento"), " · €", fmt(row.importe), " · ", row.repartos, " reparto", row.repartos === 1 ? "" : "s"),
           /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] mt-1", style: { color: C2.inkSoft } }, row.motivo || "Sin motivo registrado", row.lineas > 0 ? " · "+row.lineas+" línea"+(row.lineas === 1 ? "" : "s") : "")
         ))
       ) : /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] mt-3", style: { color: C2.inkSoft } }, "No hay descuentos aplicados en esta cuenta."),
@@ -31678,26 +31704,26 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
           auditoriaDescuentosA09.solicitudes.map((row) => {
             const op = row?.snapshot?.operation || {};
             const resultado = row?.resultado || {};
-            return /* @__PURE__ */ import_react4.default.createElement("div", { key: "audit-request-" + row.operation_id, className: "p-2 rounded-lg mb-2", style: { border: "1px solid " + C2.line }, title: "Operación " + String(row?.operation_id || "—"), "data-operacion-id": String(row?.operation_id || "") },
-              /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px] font-semibold" }, String(row?.estado || ""), " · ", String(op?.tipo || "DESCUENTO")),
-              /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10px] mt-1", style: { color: C2.inkSoft } }, "Solicitud: ", row?.solicitada_at || "sin fecha", " · Motivo: ", row?.motivo || "sin motivo"),
-              row?.autorizada_at ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10px] mt-1", style: { color: C2.inkSoft } }, "Decisión: ", row.autorizada_at, " · ", row.motivo_autorizacion || "sin motivo de autorización") : null,
-              row?.aplicada_at ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10px] mt-1", style: { color: C2.inkSoft } }, "Aplicación: ", row.aplicada_at) : null,
-              resultado?.error ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10px] mt-1", style: { color: C2.red } }, "Resultado: ", String(resultado.error)) : null
+            return /* @__PURE__ */ import_react4.default.createElement("div", { key: "audit-request-" + row.operation_id, className: "p-2 rounded-lg mb-2", style: { border: "1px solid " + C2.line }, title: "Operación " + String(row?.operation_id || "—"), "data-operacion-id": String(row?.operation_id || ""), "data-estado": String(row?.estado || ""), "data-tipo": String(op?.tipo || ""), "data-fecha": String(row?.solicitada_at || "") },
+              /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px] font-semibold" }, textoAuditoriaA09(row?.estado, "Sin estado"), " · ", textoAuditoriaA09(op?.tipo, "Descuento")),
+              /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10px] mt-1", style: { color: C2.inkSoft } }, "Solicitud: ", fechaAuditoriaA09(row?.solicitada_at), " · Motivo: ", row?.motivo || "sin motivo"),
+              row?.autorizada_at ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10px] mt-1", style: { color: C2.inkSoft } }, "Decisión: ", fechaAuditoriaA09(row.autorizada_at), " · ", row.motivo_autorizacion || "sin motivo de autorización") : null,
+              row?.aplicada_at ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10px] mt-1", style: { color: C2.inkSoft } }, "Aplicación: ", fechaAuditoriaA09(row.aplicada_at)) : null,
+              resultado?.error ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10px] mt-1", style: { color: C2.red } }, "Resultado: ", textoAuditoriaA09(resultado.error)) : null
             );
           })
         ) : null,
         auditoriaDescuentosA09.intentos.length > 0 ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "mb-2" },
           /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] font-semibold mb-1" }, "Intentos de aprobación · ", auditoriaDescuentosA09.intentos.length),
-          auditoriaDescuentosA09.intentos.map((row) => /* @__PURE__ */ import_react4.default.createElement("div", { key: "audit-attempt-" + row.attempt_id, className: "text-[10px] p-2 rounded-lg mb-1", style: { border: "1px solid " + C2.line, color: C2.inkSoft } }, String(row?.decision || "INTENTO"), " · ", row?.occurred_at || "sin fecha", " · ", row?.motivo || "sin motivo", " · ", String(row?.resultado?.status || row?.resultado?.error || "registrado")))
+          auditoriaDescuentosA09.intentos.map((row) => /* @__PURE__ */ import_react4.default.createElement("div", { key: "audit-attempt-" + row.attempt_id, className: "text-[10px] p-2 rounded-lg mb-1", style: { border: "1px solid " + C2.line, color: C2.inkSoft }, title: "Intento " + String(row?.attempt_id || "—"), "data-decision": String(row?.decision || ""), "data-fecha": String(row?.occurred_at || "") }, textoAuditoriaA09(row?.decision, "Intento"), " · ", fechaAuditoriaA09(row?.occurred_at), " · ", row?.motivo || "sin motivo", " · ", textoAuditoriaA09(row?.resultado?.status || row?.resultado?.error, "registrado")))
         ) : null,
         auditoriaDescuentosA09.aplicaciones.length > 0 ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "mb-2" },
           /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] font-semibold mb-1" }, "Aplicaciones registradas · ", auditoriaDescuentosA09.aplicaciones.length),
-        auditoriaDescuentosA09.aplicaciones.map((row) => /* @__PURE__ */ import_react4.default.createElement("div", { key: "audit-applied-" + row.operation_id + "-" + row.reparto_id, className: "text-[10px] p-2 rounded-lg mb-1", style: { border: "1px solid " + C2.line, color: C2.inkSoft }, title: "Operación " + String(row?.operation_id || "—"), "data-operacion-id": String(row?.operation_id || "") }, String(row?.tipo || "DESCUENTO"), " · €", fmt(row?.importe), " · ", row?.created_at || "sin fecha", ""))
+        auditoriaDescuentosA09.aplicaciones.map((row) => /* @__PURE__ */ import_react4.default.createElement("div", { key: "audit-applied-" + row.operation_id + "-" + row.reparto_id, className: "text-[10px] p-2 rounded-lg mb-1", style: { border: "1px solid " + C2.line, color: C2.inkSoft }, title: "Operación " + String(row?.operation_id || "—"), "data-operacion-id": String(row?.operation_id || ""), "data-tipo": String(row?.tipo || ""), "data-fecha": String(row?.created_at || "") }, textoAuditoriaA09(row?.tipo, "Descuento"), " · €", fmt(row?.importe), " · ", fechaAuditoriaA09(row?.created_at), ""))
         ) : null,
         /* @__PURE__ */ import_react4.default.createElement("div", { className: "mb-2" },
           /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] font-semibold mb-1" }, "Efectos de caja · conciliación"),
-        auditoriaDescuentosA09.efectosCaja.length > 0 ? auditoriaDescuentosA09.efectosCaja.map((row) => /* @__PURE__ */ import_react4.default.createElement("div", { key: "audit-cash-" + row.operation_id, className: "text-[10px] p-2 rounded-lg mb-1", style: { border: "1px solid " + C2.line, color: C2.inkSoft } }, String(row?.checkout?.estado || "CHECKOUT"), " · ", String(row?.pago?.estado || "PAGO"), " · ", String(row?.medio_pago || row?.pago?.medio || "EFECTIVO"), " · importe €", fmt(row?.importe), " · efecto efectivo €", fmt(row?.efecto_efectivo), " · ", row?.created_at || "sin fecha")) : /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10px]", style: { color: C2.inkSoft } }, "Sin movimientos de caja asociados: el descuento solo modifica el total comercial; el cobro posterior registra el importe neto.")
+        auditoriaDescuentosA09.efectosCaja.length > 0 ? auditoriaDescuentosA09.efectosCaja.map((row) => /* @__PURE__ */ import_react4.default.createElement("div", { key: "audit-cash-" + row.operation_id, className: "text-[10px] p-2 rounded-lg mb-1", style: { border: "1px solid " + C2.line, color: C2.inkSoft }, "data-estado": String(row?.checkout?.estado || "") + "/" + String(row?.pago?.estado || ""), "data-fecha": String(row?.created_at || "") }, "Cobro ", textoAuditoriaA09(row?.checkout?.estado, "sin estado").toLowerCase(), " · pago ", textoAuditoriaA09(row?.pago?.estado, "sin estado").toLowerCase(), " · ", textoAuditoriaA09(row?.medio_pago || row?.pago?.medio, "Efectivo"), " · importe €", fmt(row?.importe), " · efecto efectivo €", fmt(row?.efecto_efectivo), " · ", fechaAuditoriaA09(row?.created_at))) : /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10px]", style: { color: C2.inkSoft } }, "Sin movimientos de caja asociados: el descuento solo modifica el total comercial; el cobro posterior registra el importe neto.")
         ),
         /* @__PURE__ */ import_react4.default.createElement("div", { className: "mb-2" },
           /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] font-semibold mb-1" }, "Stock · líneas · producto"),
@@ -31707,11 +31733,11 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
         /* @__PURE__ */ import_react4.default.createElement("div", { className: "mb-2" },
           /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] font-semibold mb-1" }, "Fiscalización · alcance del descuento"),
           /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10px] mb-1", style: { color: C2.inkSoft } }, "Una línea con fiscalización activa bloquea el descuento; la fiscalización parcial no se aplica en este alcance y no se modifica desde el TPV."),
-          auditoriaDescuentosA09.fiscalizacion.length > 0 ? auditoriaDescuentosA09.fiscalizacion.map((row) => /* @__PURE__ */ import_react4.default.createElement("div", { key: "audit-fiscal-" + row.id, className: "text-[10px] p-2 rounded-lg mb-1", style: { border: "1px solid " + C2.line, color: C2.inkSoft }, title: "Línea " + String(row?.source_line_id || "—"), "data-linea-id": String(row?.source_line_id || "") }, String(row?.venta?.estado || "VENTA FISCAL"), " · ", etiquetaLineaAuditoriaA09(row?.source_line_id), " · cantidad ", fmt(row?.cantidad), " · total €", fmt(row?.total), " · ", row?.created_at || "sin fecha")) : /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10px]", style: { color: C2.inkSoft } }, "Sin líneas fiscales activas asociadas a esta cuenta."),
+          auditoriaDescuentosA09.fiscalizacion.length > 0 ? auditoriaDescuentosA09.fiscalizacion.map((row) => /* @__PURE__ */ import_react4.default.createElement("div", { key: "audit-fiscal-" + row.id, className: "text-[10px] p-2 rounded-lg mb-1", style: { border: "1px solid " + C2.line, color: C2.inkSoft }, title: "Línea " + String(row?.source_line_id || "—"), "data-linea-id": String(row?.source_line_id || ""), "data-estado": String(row?.venta?.estado || ""), "data-fecha": String(row?.created_at || "") }, "Venta fiscal ", textoAuditoriaA09(row?.venta?.estado, "sin estado").toLowerCase(), " · ", etiquetaLineaAuditoriaA09(row?.source_line_id), " · cantidad ", fmt(row?.cantidad), " · total €", fmt(row?.total), " · ", fechaAuditoriaA09(row?.created_at))) : /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10px]", style: { color: C2.inkSoft } }, "Sin líneas fiscales activas asociadas a esta cuenta."),
         ),
         auditoriaDescuentosA09.eventos.length > 0 ? /* @__PURE__ */ import_react4.default.createElement("div", null,
-          /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] font-semibold mb-1" }, "Eventos server-side · ", auditoriaDescuentosA09.eventos.length),
-          auditoriaDescuentosA09.eventos.map((row) => /* @__PURE__ */ import_react4.default.createElement("div", { key: "audit-event-" + row.operation_id + "-" + row.occurred_at, className: "text-[10px] p-2 rounded-lg mb-1", style: { border: "1px solid " + C2.line, color: C2.inkSoft }, title: "Operación " + String(row?.operation_id || "—"), "data-operacion-id": String(row?.operation_id || "") }, String(row?.event_type || "EVENTO"), " · ", row?.occurred_at || "sin fecha", ""))
+          /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] font-semibold mb-1" }, "Eventos registrados en el servidor · ", auditoriaDescuentosA09.eventos.length),
+          auditoriaDescuentosA09.eventos.map((row) => /* @__PURE__ */ import_react4.default.createElement("div", { key: "audit-event-" + row.operation_id + "-" + row.occurred_at, className: "text-[10px] p-2 rounded-lg mb-1", style: { border: "1px solid " + C2.line, color: C2.inkSoft }, title: "Operación " + String(row?.operation_id || "—"), "data-operacion-id": String(row?.operation_id || ""), "data-evento": String(row?.event_type || ""), "data-fecha": String(row?.occurred_at || "") }, textoAuditoriaA09(row?.event_type, "Evento"), " · ", fechaAuditoriaA09(row?.occurred_at), ""))
         ) : null,
         auditoriaDescuentosA09.solicitudes.length === 0 && auditoriaDescuentosA09.intentos.length === 0 && auditoriaDescuentosA09.aplicaciones.length === 0 && auditoriaDescuentosA09.eventos.length === 0 && auditoriaDescuentosA09.efectosCaja.length === 0 && auditoriaDescuentosA09.efectosStock.length === 0 && auditoriaDescuentosA09.fiscalizacion.length === 0 && !errorAuditoriaDescuentosA09 ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px]", style: { color: C2.inkSoft } }, "No hay registros de auditoría para esta cuenta.") : null
       ),
@@ -31723,8 +31749,8 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
         activas.map((row) => {
           const op = row?.snapshot?.operation || {};
           const requiereEscalado = op.requiere_escalado === true;
-          return /* @__PURE__ */ import_react4.default.createElement("div", { key: row.operation_id, className: "p-2 rounded-lg mb-2", style: { border: "1px solid " + C2.line } },
-            /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] font-semibold" }, String(row.estado || ""), " · ", String(op.tipo || ""), " · €", fmt(Number(op.importe_descuento) || 0), requiereEscalado ? " · ESCALADO" : " · DOBLE AUTORIZACIÓN"),
+          return /* @__PURE__ */ import_react4.default.createElement("div", { key: row.operation_id, className: "p-2 rounded-lg mb-2", style: { border: "1px solid " + C2.line }, "data-operacion-id": String(row.operation_id || ""), "data-estado": String(row.estado || ""), "data-tipo": String(op.tipo || ""), "data-motivo-autorizacion": requiereEscalado ? "ESCALADO" : "DOBLE_AUTORIZACION" },
+            /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] font-semibold" }, textoAuditoriaA09(row.estado, "Sin estado"), " · ", textoAuditoriaA09(op.tipo, "Descuento"), " · €", fmt(Number(op.importe_descuento) || 0), requiereEscalado ? " · Por encima del límite del cargo" : " · Doble autorización"),
             /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] mt-1", style: { color: C2.inkSoft } }, requiereEscalado ? "Supera el límite del rol solicitante; debe autorizarla alguien con capacidad suficiente." : "La política exige una segunda autorización de otra persona; la aprobación no aplica el descuento por sí sola."),
             row.estado === "PENDIENTE" ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2 mt-2 flex-wrap" },
               /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, onClick: () => decidirAutorizacionA09(row, "APROBAR"), disabled: procesandoDescuentoA09 || !motivoAutorizacionA09.trim() }, "Aprobar"),

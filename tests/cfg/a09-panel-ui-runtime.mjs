@@ -188,7 +188,7 @@ try {
     ok('B2 el botón de actualizar vuelve a «Actualizar» (antes: se quedaba en «Actualizando…»)', !!botonDe(tarjeta, 'Actualizar') && !botonDe(tarjeta, 'Actualizando…'), [...tarjeta.querySelectorAll('button')].map((b) => b.textContent));
     ok('B3 sale el historial con su título', t.includes('Historial de descuentos'), t.slice(-900));
     ok('B4 sin cartel rojo de error', !tarjeta.querySelector('[role="alert"]'), tarjeta.querySelector('[role="alert"]')?.textContent);
-    ok('B5 salen los eventos de descuento que da el servidor', t.includes('Eventos server-side · 1') && t.includes('CUENTA_DESCUENTO_APLICADO'), t.slice(-900));
+    ok('B5 salen los eventos de descuento que da el servidor, con texto de usuario y el código en data-evento', t.includes('Eventos registrados en el servidor · 1') && t.includes('Descuento aplicado a la cuenta') && !t.includes('CUENTA_DESCUENTO_APLICADO') && !!tarjeta.querySelector('[data-evento="CUENTA_DESCUENTO_APLICADO"]'), t.slice(-900));
     ok('B6 salen los efectos de caja del cobro (no «Sin movimientos de caja asociados»)', !t.includes('Sin movimientos de caja asociados'), t.slice(-900));
     ok('B7 con datos no sale «No hay registros de auditoría para esta cuenta.»', !t.includes('No hay registros de auditoría para esta cuenta.'), t.slice(-600));
     const c = env.llamadas.filter((x) => x.nombre === 'abc_listar_eventos_descuento_cuenta');

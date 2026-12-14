@@ -169,13 +169,15 @@ test('A09.2.2 muestra el stack aplicado separado de las autorizaciones', async (
   assert.match(source, /async function listarDescuentosAplicadosA09\(/);
   assert.match(source, /\.from\("abc_descuentos_aplicados"\)[\s\S]*?\.select\(/);
   assert.match(source, /function agruparDescuentosAplicadosA09\(/);
-  assert.match(source, /Stack aplicado/);
+  assert.match(source, /"Descuentos aplicados · "/);
+  assert.doesNotMatch(source, /"Stack aplicado/);
   assert.match(source, /Cada operación se aplica sobre la base restante/);
   assert.doesNotMatch(source, /\.from\("abc_descuentos_aplicados"\)\s*\.insert/);
   assert.doesNotMatch(source, /\.from\("abc_descuentos_aplicados"\)\s*\.update/);
   assert.match(runtime, /async function listarDescuentosAplicadosA09\(/);
   assert.match(runtime, /\.from\("abc_descuentos_aplicados"\)[\s\S]*?\.select\(/);
-  assert.match(runtime, /Stack aplicado/);
+  assert.match(runtime, /"Descuentos aplicados · "/);
+  assert.doesNotMatch(runtime, /"Stack aplicado/);
   assert.match(runtime, /Cada operación se aplica sobre la base restante/);
   assert.doesNotMatch(runtime, /\.from\("abc_descuentos_aplicados"\)\s*\.insert/);
   assert.doesNotMatch(runtime, /\.from\("abc_descuentos_aplicados"\)\s*\.update/);
@@ -189,7 +191,8 @@ test('A09.2.4 identifica la doble autorización exigida por la política', async
     assert.match(candidate, /requiereDobleAprobacion/);
     assert.match(candidate, /Solicitud de doble autorización pendiente/);
     assert.match(candidate, /las políticas de doble autorización requieren segunda firma y los excesos de rol se escalan/);
-    assert.match(candidate, /DOBLE AUTORIZACIÓN/);
+    assert.match(candidate, /" · Doble autorización"/);
+    assert.doesNotMatch(candidate, /" · DOBLE AUTORIZACIÓN"/);
     assert.match(candidate, /La política exige una segunda autorización de otra persona; la aprobación no aplica el descuento por sí sola/);
   }
 });
@@ -298,7 +301,8 @@ test('A09.2.3 identifica el escalado por encima del límite del rol', async () =
     assert.match(candidate, /requiere_escalado/);
     assert.match(candidate, /Solicitud de escalado pendiente/);
     assert.match(candidate, /Supera el límite de tu rol/);
-    assert.match(candidate, /ESCALADO/);
+    assert.match(candidate, /" · Por encima del límite del cargo"/);
+    assert.doesNotMatch(candidate, /" · ESCALADO"/);
     assert.match(candidate, /Supera el límite del rol solicitante; debe autorizarla alguien con capacidad suficiente/);
   }
 });

@@ -443,4 +443,36 @@ for (const marca of [
   for (const texto of [ctxAud.nombre(lineas[0]), ctxAud.linea('linea-uno')]) assert.doesNotMatch(texto, /QA-CAT|linea-uno/);
 }
 
+// ------------------------------------------------------- ronda 6 (Codex, H-44 en pantalla: historial del descuento)
+// F1-04b: la Cajero/a veía «PERCENT», «ESCALADO», «CUENTA_DESCUENTO_APLICADO», fechas ISO y «Stack aplicado».
+for (const [nombre, texto] of [['fuente.js', fuente], ['fuente-recuperado.js', recuperado]]) {
+  const panel = trozo(texto, 'function renderDescuentoCuentaA09()', '// H-28 / H-29: confirmacion y resultado');
+  for (const crudo of ['"Stack aplicado', '"Eventos server-side', '" · ESCALADO"', '" · DOBLE AUTORIZACIÓN"',
+    'String(row?.decision || "INTENTO")', 'String(row?.event_type || "EVENTO")', 'String(row?.estado || ""), " · ", String(op?.tipo',
+    'row?.solicitada_at || "sin fecha"', 'row?.occurred_at || "sin fecha"', 'row?.created_at || "sin fecha"']) {
+    assert.ok(!panel.includes(crudo), `${nombre}: el panel del descuento todavía enseña ${crudo}`);
+  }
+  for (const tecnico of ['"data-evento"', '"data-estado"', '"data-tipo"', '"data-decision"', '"data-fecha"', '"Descuentos aplicados · "', '"Eventos registrados en el servidor · "']) {
+    assert.ok(panel.includes(tecnico), `${nombre}: falta ${tecnico} en el panel del descuento`);
+  }
+}
+{
+  const ayudantes = trozo(fuente, 'function textoAuditoriaA09(valor, porDefecto)', 'function renderDescuentoCuentaA09()');
+  const ctx = vm.createContext({ String, Object, Number, Date });
+  vm.runInContext(`${ayudantes}; this.texto = textoAuditoriaA09; this.fecha = fechaAuditoriaA09;`, ctx);
+  assert.equal(ctx.texto('PERCENT'), 'Porcentaje');
+  assert.equal(ctx.texto('APLICADA'), 'Aplicada');
+  assert.equal(ctx.texto('APROBAR'), 'Aprobación');
+  assert.equal(ctx.texto('CUENTA_DESCUENTO_APLICADO'), 'Descuento aplicado a la cuenta');
+  assert.equal(ctx.texto('CIERRE_PROVISIONAL'), 'Cierre provisional');
+  assert.equal(ctx.texto('efectivo_insuficiente'), 'Efectivo insuficiente');
+  assert.equal(ctx.texto('registrado'), 'registrado');
+  assert.equal(ctx.texto('', 'Intento'), 'Intento');
+  const fecha = ctx.fecha('2026-12-14T12:00:00Z');
+  assert.match(fecha, /^14\/12\/2026,? \d{2}:\d{2}$/);
+  assert.doesNotMatch(fecha, /T|Z/);
+  assert.equal(ctx.fecha(null), 'sin fecha');
+  assert.equal(ctx.fecha('no es fecha'), 'no es fecha');
+}
+
 console.log('PASS PM-5, F1-01, F1-04 y F1-05: contexto del arqueo, catálogo por local, textos y permiso de cancelar');
