@@ -29575,11 +29575,38 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
     setMensajeDescuentoA09("");
   }, [pedidoOperativoA05?.cuentaId, local?.id, configEmpresa?.id]);
 
+  // F1-04 (ronda 4): al retomar una cuenta abierta por otra persona, el nombre del responsable solo se conocía
+  // tras abrir «relevo de responsable». Se pide la lista en silencio una vez por cuenta y responsable: el servidor
+  // solo la da a quien puede reasignar cuentas (ABC_CUENTA_REASIGNAR) y con la sesión de caja abierta; si no, se
+  // sigue mostrando «Otra persona del equipo», sin errores en pantalla.
+  const responsablesPedidosA07Ref = (0, import_react4.useRef)("");
+  (0, import_react4.useEffect)(() => {
+    const responsableId = String(pedidoOperativoA05?.responsableActual || mapaSalaA07?.responsableActual || "");
+    const cuentaId = String(pedidoOperativoA05?.cuentaId || "");
+    if (!responsableId || !cuentaId || typeof listarResponsablesCuentaA07 !== "function") return void 0;
+    if (mapaSalaA07?.currentUserId && responsableId === String(mapaSalaA07.currentUserId)) return void 0;
+    if (responsablesA07.some((r22) => String(r22.user_id || "") === responsableId)) return void 0;
+    const clave = cuentaId + ":" + responsableId;
+    if (responsablesPedidosA07Ref.current === clave) return void 0;
+    responsablesPedidosA07Ref.current = clave;
+    let vigente = true;
+    Promise.resolve().then(() => listarResponsablesCuentaA07()).then((r2) => {
+      if (vigente && r2?.ok && Array.isArray(r2.responsables)) setResponsablesA07(r2.responsables);
+    }).catch(() => {
+    });
+    return () => {
+      vigente = false;
+    };
+  }, [pedidoOperativoA05?.cuentaId, pedidoOperativoA05?.responsableActual, mapaSalaA07?.responsableActual, mapaSalaA07?.currentUserId]);
+
   function etiquetaResponsableA07(userId) {
     const id = String(userId || "");
     if (!id) return "Sin responsable";
     const candidato = responsablesA07.find((r22) => String(r22.user_id || "") === id);
-    if (candidato?.nombre) return candidato.nombre;
+    // F1-04 (ronda 4): si la ficha no tiene nombre, el servidor devuelve «Usuario» y los 8 últimos caracteres del
+    // identificador; se enseña el cargo en su lugar.
+    if (candidato?.nombre && !/^Usuario [0-9a-f]{8}$/i.test(String(candidato.nombre))) return candidato.nombre;
+    if (candidato?.rol) return String(candidato.rol) + " (sin nombre en su ficha)";
     if (mapaSalaA07?.currentUserId && id === String(mapaSalaA07.currentUserId) && nombreResponsableActualA07) {
       return nombreResponsableActualA07;
     }
@@ -29954,7 +29981,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
       if (pedidoIds.length === 0) return { ok: true, lineas: [] };
       const lineasResponse = await leerTodasLasFilasConPaginacionA09(() => supabase
         .from("pedido_lineas")
-        .select("id,pedido_id,producto_id,cantidad,unidad,estado,version,descuento_total,base,impuestos,total")
+        .select("id,pedido_id,producto_id,cantidad,unidad,estado,version,descuento_total,base,impuestos,total,snapshot_comercial")
         .eq("empresa_id", empresaId)
         .eq("local_id", localId)
         .in("pedido_id", pedidoIds)
@@ -31570,6 +31597,23 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
   }
 
 
+  // F1-04 (ronda 4): en la auditoría del descuento se enseña el nombre del producto (el de la venta, guardado en la
+  // línea, o el del catálogo) y el número de la línea dentro de la cuenta. Los identificadores siguen en el registro
+  // técnico: atributos data-producto-id / data-linea-id y el texto emergente (title) de cada fila.
+  function nombreProductoAuditoriaA09(row) {
+    const nombreVenta = row?.snapshot_comercial && typeof row.snapshot_comercial === "object" ? String(row.snapshot_comercial.nombre || "").trim() : "";
+    if (nombreVenta) return nombreVenta;
+    const id = String(row?.producto_id || "");
+    const delCatalogo = id ? (productos || []).find((p22) => p22 && String(p22.id) === id) : null;
+    if (delCatalogo?.nombre) return String(delCatalogo.nombre);
+    return id ? "Producto que ya no está en el catálogo" : "Sin producto";
+  }
+  function etiquetaLineaAuditoriaA09(lineaId) {
+    const id = String(lineaId || "");
+    const indice = id ? auditoriaDescuentosA09.efectosStock.findIndex((l22) => String(l22?.id || "") === id) : -1;
+    if (indice < 0) return "línea de la venta";
+    return "línea " + (indice + 1) + " (" + nombreProductoAuditoriaA09(auditoriaDescuentosA09.efectosStock[indice]) + ")";
+  }
   function renderDescuentoCuentaA09() {
     if (!operacionesCuentaAbiertas) return null;
     if (modoTPV === "RAPIDA") return null;
@@ -31633,10 +31677,9 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
           /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] font-semibold mb-1" }, "Solicitudes y estado final"),
           auditoriaDescuentosA09.solicitudes.map((row) => {
             const op = row?.snapshot?.operation || {};
-            const operationId = String(row?.operation_id || "").slice(-16);
             const resultado = row?.resultado || {};
-            return /* @__PURE__ */ import_react4.default.createElement("div", { key: "audit-request-" + row.operation_id, className: "p-2 rounded-lg mb-2", style: { border: "1px solid " + C2.line } },
-              /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px] font-semibold" }, String(row?.estado || ""), " · ", String(op?.tipo || "DESCUENTO"), " · …", operationId),
+            return /* @__PURE__ */ import_react4.default.createElement("div", { key: "audit-request-" + row.operation_id, className: "p-2 rounded-lg mb-2", style: { border: "1px solid " + C2.line }, title: "Operación " + String(row?.operation_id || "—"), "data-operacion-id": String(row?.operation_id || "") },
+              /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px] font-semibold" }, String(row?.estado || ""), " · ", String(op?.tipo || "DESCUENTO")),
               /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10px] mt-1", style: { color: C2.inkSoft } }, "Solicitud: ", row?.solicitada_at || "sin fecha", " · Motivo: ", row?.motivo || "sin motivo"),
               row?.autorizada_at ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10px] mt-1", style: { color: C2.inkSoft } }, "Decisión: ", row.autorizada_at, " · ", row.motivo_autorizacion || "sin motivo de autorización") : null,
               row?.aplicada_at ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10px] mt-1", style: { color: C2.inkSoft } }, "Aplicación: ", row.aplicada_at) : null,
@@ -31650,7 +31693,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
         ) : null,
         auditoriaDescuentosA09.aplicaciones.length > 0 ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "mb-2" },
           /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] font-semibold mb-1" }, "Aplicaciones registradas · ", auditoriaDescuentosA09.aplicaciones.length),
-        auditoriaDescuentosA09.aplicaciones.map((row) => /* @__PURE__ */ import_react4.default.createElement("div", { key: "audit-applied-" + row.operation_id + "-" + row.reparto_id, className: "text-[10px] p-2 rounded-lg mb-1", style: { border: "1px solid " + C2.line, color: C2.inkSoft } }, String(row?.tipo || "DESCUENTO"), " · €", fmt(row?.importe), " · ", row?.created_at || "sin fecha", " · operación …", String(row?.operation_id || "").slice(-16)))
+        auditoriaDescuentosA09.aplicaciones.map((row) => /* @__PURE__ */ import_react4.default.createElement("div", { key: "audit-applied-" + row.operation_id + "-" + row.reparto_id, className: "text-[10px] p-2 rounded-lg mb-1", style: { border: "1px solid " + C2.line, color: C2.inkSoft }, title: "Operación " + String(row?.operation_id || "—"), "data-operacion-id": String(row?.operation_id || "") }, String(row?.tipo || "DESCUENTO"), " · €", fmt(row?.importe), " · ", row?.created_at || "sin fecha", ""))
         ) : null,
         /* @__PURE__ */ import_react4.default.createElement("div", { className: "mb-2" },
           /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] font-semibold mb-1" }, "Efectos de caja · conciliación"),
@@ -31659,16 +31702,16 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
         /* @__PURE__ */ import_react4.default.createElement("div", { className: "mb-2" },
           /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] font-semibold mb-1" }, "Stock · líneas · producto"),
           /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10px] mb-1", style: { color: C2.inkSoft } }, "El descuento conserva producto, cantidad y unidad; solo actualiza los importes de la línea y no genera movimientos de stock."),
-          auditoriaDescuentosA09.efectosStock.length > 0 ? auditoriaDescuentosA09.efectosStock.map((row) => /* @__PURE__ */ import_react4.default.createElement("div", { key: "audit-stock-" + row.id, className: "text-[10px] p-2 rounded-lg mb-1", style: { border: "1px solid " + C2.line, color: C2.inkSoft } }, "Producto ", String(row?.producto_id || "sin producto"), " · cantidad ", fmt(row?.cantidad), " ", String(row?.unidad || ""), " · línea ", String(row?.id || "").slice(-16), row?.descuentos?.length ? " · descuentos " + row.descuentos.length : " · sin descuento registrado")) : /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10px]", style: { color: C2.inkSoft } }, "No hay líneas comerciales asociadas a esta cuenta."),
+          auditoriaDescuentosA09.efectosStock.length > 0 ? auditoriaDescuentosA09.efectosStock.map((row, indiceLinea) => /* @__PURE__ */ import_react4.default.createElement("div", { key: "audit-stock-" + row.id, className: "text-[10px] p-2 rounded-lg mb-1", style: { border: "1px solid " + C2.line, color: C2.inkSoft }, title: "Producto " + String(row?.producto_id || "—") + " · línea " + String(row?.id || "—"), "data-producto-id": String(row?.producto_id || ""), "data-linea-id": String(row?.id || "") }, "Línea ", indiceLinea + 1, ": ", nombreProductoAuditoriaA09(row), " · cantidad ", fmt(row?.cantidad), " ", String(row?.unidad || ""), row?.descuentos?.length ? " · descuentos " + row.descuentos.length : " · sin descuento registrado")) : /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10px]", style: { color: C2.inkSoft } }, "No hay líneas comerciales asociadas a esta cuenta."),
         ),
         /* @__PURE__ */ import_react4.default.createElement("div", { className: "mb-2" },
           /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] font-semibold mb-1" }, "Fiscalización · alcance del descuento"),
           /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10px] mb-1", style: { color: C2.inkSoft } }, "Una línea con fiscalización activa bloquea el descuento; la fiscalización parcial no se aplica en este alcance y no se modifica desde el TPV."),
-          auditoriaDescuentosA09.fiscalizacion.length > 0 ? auditoriaDescuentosA09.fiscalizacion.map((row) => /* @__PURE__ */ import_react4.default.createElement("div", { key: "audit-fiscal-" + row.id, className: "text-[10px] p-2 rounded-lg mb-1", style: { border: "1px solid " + C2.line, color: C2.inkSoft } }, String(row?.venta?.estado || "VENTA FISCAL"), " · línea ", String(row?.source_line_id || "").slice(-16), " · cantidad ", fmt(row?.cantidad), " · total €", fmt(row?.total), " · ", row?.created_at || "sin fecha")) : /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10px]", style: { color: C2.inkSoft } }, "Sin líneas fiscales activas asociadas a esta cuenta."),
+          auditoriaDescuentosA09.fiscalizacion.length > 0 ? auditoriaDescuentosA09.fiscalizacion.map((row) => /* @__PURE__ */ import_react4.default.createElement("div", { key: "audit-fiscal-" + row.id, className: "text-[10px] p-2 rounded-lg mb-1", style: { border: "1px solid " + C2.line, color: C2.inkSoft }, title: "Línea " + String(row?.source_line_id || "—"), "data-linea-id": String(row?.source_line_id || "") }, String(row?.venta?.estado || "VENTA FISCAL"), " · ", etiquetaLineaAuditoriaA09(row?.source_line_id), " · cantidad ", fmt(row?.cantidad), " · total €", fmt(row?.total), " · ", row?.created_at || "sin fecha")) : /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10px]", style: { color: C2.inkSoft } }, "Sin líneas fiscales activas asociadas a esta cuenta."),
         ),
         auditoriaDescuentosA09.eventos.length > 0 ? /* @__PURE__ */ import_react4.default.createElement("div", null,
           /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] font-semibold mb-1" }, "Eventos server-side · ", auditoriaDescuentosA09.eventos.length),
-          auditoriaDescuentosA09.eventos.map((row) => /* @__PURE__ */ import_react4.default.createElement("div", { key: "audit-event-" + row.operation_id + "-" + row.occurred_at, className: "text-[10px] p-2 rounded-lg mb-1", style: { border: "1px solid " + C2.line, color: C2.inkSoft } }, String(row?.event_type || "EVENTO"), " · ", row?.occurred_at || "sin fecha", " · operación …", String(row?.operation_id || "").slice(-16)))
+          auditoriaDescuentosA09.eventos.map((row) => /* @__PURE__ */ import_react4.default.createElement("div", { key: "audit-event-" + row.operation_id + "-" + row.occurred_at, className: "text-[10px] p-2 rounded-lg mb-1", style: { border: "1px solid " + C2.line, color: C2.inkSoft }, title: "Operación " + String(row?.operation_id || "—"), "data-operacion-id": String(row?.operation_id || "") }, String(row?.event_type || "EVENTO"), " · ", row?.occurred_at || "sin fecha", ""))
         ) : null,
         auditoriaDescuentosA09.solicitudes.length === 0 && auditoriaDescuentosA09.intentos.length === 0 && auditoriaDescuentosA09.aplicaciones.length === 0 && auditoriaDescuentosA09.eventos.length === 0 && auditoriaDescuentosA09.efectosCaja.length === 0 && auditoriaDescuentosA09.efectosStock.length === 0 && auditoriaDescuentosA09.fiscalizacion.length === 0 && !errorAuditoriaDescuentosA09 ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px]", style: { color: C2.inkSoft } }, "No hay registros de auditoría para esta cuenta.") : null
       ),

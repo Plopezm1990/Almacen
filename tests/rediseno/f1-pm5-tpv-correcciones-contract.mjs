@@ -396,4 +396,51 @@ for (const marca of [
   }
 }
 
+// ------------------------------------------------------- ronda 4 (Codex, Propietario retomando la cuenta de QA Cajero)
+{
+  for (const [nombre, texto] of [['fuente.js', fuente], ['fuente-recuperado.js', recuperado]]) {
+    assert.equal(trozo(texto, 'const responsablesPedidosA07Ref', 'async function confirmarAsignacionMesaA07'), trozo(fuente, 'const responsablesPedidosA07Ref', 'async function confirmarAsignacionMesaA07'), `${nombre}: paridad del responsable`);
+    assert.equal(trozo(texto, 'function nombreProductoAuditoriaA09(row)', 'function renderDescuentoCuentaA09()'), trozo(fuente, 'function nombreProductoAuditoriaA09(row)', 'function renderDescuentoCuentaA09()'), `${nombre}: paridad de la auditoría`);
+    // Sin trozos de identificador en la auditoría del descuento; los identificadores quedan en data-* y title.
+    const auditoria = trozo(texto, '"Historial de descuentos"', '"No hay registros de auditoría para esta cuenta."');
+    assert.doesNotMatch(auditoria, /\.slice\(-16\)/, `${nombre}: queda un trozo de identificador visible`);
+    assert.doesNotMatch(auditoria, /"Producto ", String\(row\?\.producto_id/, `${nombre}: el código del producto sigue visible`);
+    for (const atributo of ['"data-producto-id": String(row?.producto_id || "")', '"data-linea-id": String(row?.id || "")', '"data-linea-id": String(row?.source_line_id || "")', '"data-operacion-id": String(row?.operation_id || "")']) {
+      assert.ok(auditoria.includes(atributo), `${nombre}: falta ${atributo}`);
+    }
+    assert.match(texto, /\.select\("id,pedido_id,producto_id,cantidad,unidad,estado,version,descuento_total,base,impuestos,total,snapshot_comercial"\)/, `${nombre}: la línea trae el nombre de la venta`);
+  }
+
+  // El responsable: precarga silenciosa y nombre de relleno del servidor.
+  const precarga = trozo(fuente, 'const responsablesPedidosA07Ref', 'function etiquetaResponsableA07(userId)');
+  assert.match(precarga, /listarResponsablesCuentaA07\(\)\)\.then\(\(r2\) => \{\s*if \(vigente && r2\?\.ok && Array\.isArray\(r2\.responsables\)\) setResponsablesA07\(r2\.responsables\);\s*\}\)\.catch\(\(\) => \{/);
+  assert.doesNotMatch(precarga, /setErrorSalaA07/, 'la precarga no debe enseñar errores');
+  const etiqueta = trozo(fuente, 'function etiquetaResponsableA07(userId)', 'async function confirmarAsignacionMesaA07');
+  const ctxEtiqueta = (responsables, mapa = {}) => {
+    const ctx = vm.createContext({ String, responsablesA07: responsables, mapaSalaA07: mapa, nombreResponsableActualA07: 'Yo mismo' });
+    vm.runInContext(`${etiqueta}; this.f = etiquetaResponsableA07;`, ctx);
+    return ctx.f;
+  };
+  assert.equal(ctxEtiqueta([{ user_id: 'u1', nombre: 'QA Cajero', rol: 'Cajero/a' }])('u1'), 'QA Cajero');
+  assert.equal(ctxEtiqueta([{ user_id: 'u1', nombre: 'Usuario 1a2b3c4d', rol: 'Cajero/a' }])('u1'), 'Cajero/a (sin nombre en su ficha)');
+  assert.equal(ctxEtiqueta([])('u1'), 'Otra persona del equipo');
+  assert.equal(ctxEtiqueta([], { currentUserId: 'u1' })('u1'), 'Yo mismo');
+
+  // Nombre del producto y número de línea en la auditoría.
+  const ayudantes = trozo(fuente, 'function nombreProductoAuditoriaA09(row)', 'function renderDescuentoCuentaA09()');
+  const lineas = [
+    { id: 'linea-uno', producto_id: 'QA-CAT-A2-AGUA', snapshot_comercial: { nombre: 'Agua 50 cl (QA)' } },
+    { id: 'linea-dos', producto_id: 'QA-CAT-A2-CAFE' },
+    { id: 'linea-tres', producto_id: 'BORRADO' }
+  ];
+  const ctxAud = vm.createContext({ String, productos: [{ id: 'QA-CAT-A2-CAFE', nombre: 'Café solo (QA)' }], auditoriaDescuentosA09: { efectosStock: lineas } });
+  vm.runInContext(`${ayudantes}; this.nombre = nombreProductoAuditoriaA09; this.linea = etiquetaLineaAuditoriaA09;`, ctxAud);
+  assert.equal(ctxAud.nombre(lineas[0]), 'Agua 50 cl (QA)');
+  assert.equal(ctxAud.nombre(lineas[1]), 'Café solo (QA)');
+  assert.equal(ctxAud.nombre(lineas[2]), 'Producto que ya no está en el catálogo');
+  assert.equal(ctxAud.linea('linea-dos'), 'línea 2 (Café solo (QA))');
+  assert.equal(ctxAud.linea('otra'), 'línea de la venta');
+  for (const texto of [ctxAud.nombre(lineas[0]), ctxAud.linea('linea-uno')]) assert.doesNotMatch(texto, /QA-CAT|linea-uno/);
+}
+
 console.log('PASS PM-5, F1-01, F1-04 y F1-05: contexto del arqueo, catálogo por local, textos y permiso de cancelar');
