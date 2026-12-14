@@ -881,13 +881,20 @@ function modoLocalNoReclamado() {
     });
   }
 
+  // F1-01 (ronda 3): un fallo al leer o interpretar la colección ya no se
+  // convierte en una lista vacía. Antes, cualquier error de getOriginal (red,
+  // RLS, JSON dañado) llegaba a la pantalla como «no hay productos», sin
+  // reintento ni aviso. Ahora se anota en la consola y se relanza: loadKey
+  // reintenta y, si sigue fallando, avisa de que no se pudo cargar.
   async function coleccionDelLocal(key, contexto, shared) {
+    var original;
     try {
-      var original = await getOriginal(key, shared);
+      original = await getOriginal(key, shared);
       if (!original || !original.value) return original || respuestaVacia(key);
       return respuestaStorage(key, filtrarListaAlLocal(JSON.parse(original.value), contexto));
     } catch (e) {
-      return respuestaStorage(key, []);
+      try { console.warn("No se pudo leer «" + key + "» para el local de esta cuenta:", e); } catch (e2) {}
+      throw e;
     }
   }
 

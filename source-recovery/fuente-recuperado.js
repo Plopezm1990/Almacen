@@ -1212,6 +1212,35 @@ async function sincronizarCajaPm08({ setArqueos, setMovimientosCaja, setDevoluci
   if (typeof setDevoluciones === "function") setDevoluciones([...clientes, ...proveedores].sort((a22, b2) => String(b2.createdAt || b2.fecha).localeCompare(String(a22.createdAt || a22.fecha))));
   return { ok: true, movimientosCaja: caja.length, arqueos: arqueos.length, devoluciones: clientes.length + proveedores.length };
 }
+// F1-01 (ronda 3): una cuenta que no es Propietario y entra sin copia local
+// del catálogo se quedaba con el TPV vacío. La primera lectura de «productos»
+// sale al arrancar, antes de conocer la empresa (empresa_id =
+// «__contexto_empresa_pendiente__»), y vuelve sin datos. El Propietario lo
+// recupera con sincronizarContextoPm07, pero esa relectura es solo suya, y
+// sincronizarStockPm07 solo pone stock a productos que ya están en la lista.
+// Aquí se vuelve a leer a través de window.storage, que para un empleado pasa
+// por la barrera de edge-auth-patch.js y devuelve solo los productos de su
+// local: no amplía lo que la cuenta puede ver. Solo rellena una lista vacía,
+// para no pisar cambios locales pendientes de subir.
+async function rehidratarCatalogoLocalF101({ setProductos, empresaId, localActivoId, esContextoVigente = () => true }) {
+  if (typeof window === "undefined" || !window.storage || typeof window.storage.get !== "function") return { ok: false, sinAlmacen: true };
+  if (!empresaId || !localActivoId) return { ok: false, contexto_ausente: true };
+  if (!window.__empresaActivaIdParaContexto) window.__empresaActivaIdParaContexto = String(empresaId);
+  const res = await window.storage.get("productos", false);
+  if (!esContextoVigente()) return { ok: false, obsoleto: true };
+  let lista = [];
+  try {
+    lista = res && res.value ? JSON.parse(res.value) : [];
+  } catch (e2) {
+    throw new Error("El catálogo del local no tiene un formato válido");
+  }
+  if (!Array.isArray(lista)) lista = [];
+  const delLocal = lista.filter((p3) => p3 && p3.id && String(p3.localId || p3.local_id || "") === String(localActivoId));
+  if (delLocal.length && typeof setProductos === "function") {
+    setProductos((prev) => Array.isArray(prev) && prev.length ? prev : delLocal);
+  }
+  return { ok: true, productos: delLocal.length };
+}
 async function sincronizarContextoPm07(args) {
   const { setProductos, empresaId, localActivoId, esContextoVigente = () => true } = args || {};
   if (typeof window === "undefined" || !window.__nubeActiva || typeof window.getSupabaseClient !== "function") return { ok: false, offline: true };
@@ -4221,6 +4250,10 @@ function GestionAlmacen() {
           });
         }
         if (!esContextoVigente()) return;
+        if (perfilContextoListo && miPerfil.rol !== "Propietario") {
+          await rehidratarCatalogoLocalF101({ setProductos, empresaId: empresaContexto, localActivoId, esContextoVigente });
+          if (!esContextoVigente()) return;
+        }
         await sincronizarStockPm07({ setProductos, setMovimientos: setMovimientosContexto, empresaId: empresaContexto, localActivoId, esContextoVigente });
         if (!esContextoVigente()) return;
         await sincronizarConteosPm12({ setConteos: setConteosContexto, empresaId: empresaContexto, localActivoId, esContextoVigente });
@@ -5127,7 +5160,12 @@ function GestionAlmacen() {
   const { addTurno, updateTurno, deleteTurno, copiarSemana } = crearLogicaTurnos({ turnos, setTurnos, empleados, localActivoId });
   const { producir, anularProduccion } = crearLogicaProduccion({ fichasCosto, productos, setProductos, movimientos, setMovimientos, setOrdenesProduccion, registrarAuditoria, localActivoId, locales });
   const { listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, venderCarrito, venderLocal, anularVenta, cerrarCuentasSinActividadA06, venderLineas, venderLote, devolverLote, venderCarritoA02, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, cargarMapaConfiguracionSalaA07, asignarMesaCuentaA07, listarResponsablesCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, listarEstacionesA10, listarComandasA10, crearEstacionA10, actualizarEstacionA10, asignarProductoEstacionA10, enviarCambioComandaA10, reimprimirComandaA10, resolverMermaComandaA10, iniciarCobroCuentaF4, reintentarCobroF4, reanudarEmisionesPendientesF4, venderRapidoEfectivoA02, leerEstadoCobroF4, emitirCheckoutFiscalC07D, cerrarCuentaPagadaF4, resolverTarjetaSimuladaQa, prepararTicketFiscalQa, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, procesarColaFiscalQaC07D, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCategoriasTpv, configurarCategoriasTpv, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, listarCuentasAparcadasA06, unirCuentasA08 } = crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos, arqueos, localActivoId, empresaDelLocalActivo, registrarAuditoria });
-  const { abrirSesionCajaA10, consultarEsperadoCajaA24, iniciarCierreSesionCajaA10, confirmarCierreProvisionalA10, finalizarCierreSesionCajaA10, reabrirCierreProvisionalA10, consultarCierreCajaA10, registrarDiferenciaCajaA10, decidirDiferenciaCajaA10 } = crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos, arqueos, localActivoId, empresaDelLocalActivo, registrarAuditoria });
+  const { abrirSesionCajaA10, consultarEsperadoCajaA24, iniciarCierreSesionCajaA10, confirmarCierreProvisionalA10, finalizarCierreSesionCajaA10, reabrirCierreProvisionalA10, consultarCierreCajaA10: consultarCierreCajaA10Directo, listarEstacionesA10: estacionesCierreCajaPM5, registrarDiferenciaCajaA10, decidirDiferenciaCajaA10 } = crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos, arqueos, localActivoId, empresaDelLocalActivo, registrarAuditoria });
+  // PM-5 (ronda 3): crearLogicaVenta no devuelve consultarCierreCajaA10 en su objeto: lo cuelga de
+  // listarEstacionesA10 (como al resto de acciones de cierre). Al desestructurarlo aquí llegaba undefined, así que el
+  // arqueo nunca consultaba el estado del cierre y el contexto se quedaba en «Consultando…» para cualquier cargo.
+  // Solo se conecta la CONSULTA: las acciones de cierre siguen sin pasarse a esta pantalla, como hasta ahora.
+  const consultarCierreCajaA10 = typeof consultarCierreCajaA10Directo === "function" ? consultarCierreCajaA10Directo : typeof estacionesCierreCajaPM5?.consultarCierreCajaA10 === "function" ? estacionesCierreCajaPM5.consultarCierreCajaA10 : null;
   const { addCliente, updateCliente, deleteCliente, anonimizarCliente } = crearLogicaClientes({ clientes, setClientes, registrarAuditoria, empresaId: empresaDelLocalActivo?.id || null, actorNombre: nombreActivoEmpleado || "Propietario/a" });
   const { addEncargo, updateEncargo, deleteEncargo, cancelarEncargo, entregarEncargo, devolverEncargo, registrarAnticipoEncargo, revertirAnticipoEncargo, devolverAnticipoEncargo } = crearLogicaEncargos({ encargos, setEncargos, registrarAuditoria, productos, clientes, setProductos, setMovimientos, venderLote, devolverLote, localActivoId, empresaId: empresaDelLocalActivo?.id || null, locales });
   const { traspasarStock, traspasarEntreLocales } = crearLogicaTraspasos({ productos, setProductos, movimientos, setMovimientos, setTraspasos, registrarAuditoria, localActivoId, locales });
@@ -27305,10 +27343,10 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
         h3("div", null, h3("div", { style: { color: C2.inkSoft } }, "Local"), h3("div", { className: "font-semibold", "data-arqueo-contexto-local": "1" }, localNombre || estadoCierre?.local_id || estadoCierre?.localId || esperadoServidor.localId || localId || "—")),
         h3("div", null, h3("div", { style: { color: C2.inkSoft } }, "Caja"), h3("div", { className: "font-semibold", "data-arqueo-contexto-caja": "1" }, estadoCierre?.cajaNombre || estadoCierre?.caja_id || estadoCierre?.cajaId || esperadoServidor.cajaId || "Pendiente")),
         h3("div", null, h3("div", { style: { color: C2.inkSoft } }, "Terminal"), h3("div", { className: "font-semibold", "data-arqueo-contexto-terminal": "1" }, estadoCierre?.terminalNombre || estadoCierre?.terminal_id || estadoCierre?.terminalId || (estadoCierre?.sessionEstado === "ABIERTA" || estadoCierre?.sessionEstado === "EN_CIERRE" ? esperadoServidor.terminalId : null) || (Number(estadoCierre?.terminalesSesion) > 1 ? `${estadoCierre.terminalesSesion} terminales en esta sesión` : "No disponible"))),
-        h3("div", null, h3("div", { style: { color: C2.inkSoft } }, "Sesi\xF3n"), h3("div", { className: "font-semibold", "data-arqueo-contexto-sesion": "1" }, estadoCierre?.sessionId || estadoCierre?.session_id || esperadoServidor.sessionId ? ({ ABIERTA: "Abierta", EN_CIERRE: "En cierre", CIERRE_PROVISIONAL: "Cierre provisional", CERRADA_FINAL: "Cerrada" }[estadoCierre?.sessionEstado || esperadoServidor.sessionEstado] || "Identificada") : estadoCierre?.estado === "ERROR" ? "No identificada" : "Consultando\u2026")),
+        h3("div", null, h3("div", { style: { color: C2.inkSoft } }, "Sesi\xF3n"), h3("div", { className: "font-semibold", "data-arqueo-contexto-sesion": "1" }, estadoCierre?.sessionId || estadoCierre?.session_id || esperadoServidor.sessionId ? ({ ABIERTA: "Abierta", EN_CIERRE: "En cierre", CIERRE_PROVISIONAL: "Cierre provisional", CERRADA_FINAL: "Cerrada" }[estadoCierre?.sessionEstado || esperadoServidor.sessionEstado] || "Identificada") : estadoCierre?.estado === "ERROR" ? (/no tiene una sesi[oó]n de caja abierta/i.test(String(estadoCierre.error || "")) ? "Sin sesi\xF3n abierta" : "No identificada") : "Consultando\u2026")),
         h3("div", null, h3("div", { style: { color: C2.inkSoft } }, "D\xEDa operativo"), h3("div", { className: "font-semibold" }, estadoCierre?.operating_day || estadoCierre?.operatingDay || esperadoServidor.operatingDay || fecha))
       ),
-      estadoCierre?.estado === "ERROR" && h3("div", { className: "text-[10.5px] mt-2", style: { color: C2.ink }, role: "status", "data-arqueo-contexto-motivo": "1" }, "No se ha podido identificar la sesi\xF3n de caja de este terminal: ", estadoCierre.error || "motivo desconocido"),
+      estadoCierre?.estado === "ERROR" && h3("div", { className: "text-[10.5px] mt-2", style: { color: C2.ink }, role: "status", "data-arqueo-contexto-motivo": "1" }, /no tiene una sesi[oó]n de caja abierta/i.test(String(estadoCierre.error || "")) ? "Este terminal no tiene ninguna sesi\xF3n de caja abierta ni un cierre que consultar. Para empezar, usa «Abrir sesión de caja»." : ["No se ha podido identificar la sesi\xF3n de caja de este terminal: ", estadoCierre.error || "motivo desconocido"]),
       h3("div", { className: "text-[10.5px] mt-2", style: { color: C2.inkSoft } }, esperadoDelServidor ? "El servidor valida local, terminal, sesi\xF3n y d\xEDa operativo al guardar." : "Modo local: el contexto de sesi\xF3n se validar\xE1 al sincronizar.")
     ),
     h3(Card, { className: "mb-4", style: { background: C2.accentSoft, border: "none" }, "data-arqueo-info": "1" }, h3("div", { className: "text-[12.5px]" }, "El efectivo esperado se calcula con la sesi\xF3n activa y el libro de caja; el contado admite 0 \u20AC y nunca se borra f\xEDsicamente.")),

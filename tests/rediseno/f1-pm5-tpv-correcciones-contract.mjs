@@ -268,7 +268,7 @@ for (const marca of [
   assert.doesNotMatch(fuente, /no se ha podido guardar \(", fallosGuardado\[0\]\.key/);
   assert.match(fuente, /productos: "catálogo de productos"/);
   // Las capas cambiadas llevan marca nueva para que el CDN no sirva la anterior.
-  assert.match(index, /edge-auth-patch\.js\?v=f101-catalogo-local-20261213/);
+  assert.match(index, /edge-auth-patch\.js\?v=f101-catalogo-arranque-20261214/);
 }
 
 // ------------------------------------------------------------------ F1-04
@@ -325,7 +325,7 @@ for (const marca of [
   const arqueo = trozo(fuente, 'function ArqueoCaja(', 'Contexto del arqueo');
   assert.match(arqueo, /window\.addEventListener\("la-suite:terminal-asignado", alAsignarTerminal\)/);
   assert.match(arqueo, /const alAsignarTerminal = \(\) => setRefrescoEsperado\(\(n\) => n \+ 1\);/);
-  assert.match(fuente, /"data-arqueo-contexto-motivo": "1" \}, "No se ha podido identificar la sesi\\xF3n de caja de este terminal: ", estadoCierre\.error/);
+  assert.match(fuente, /"data-arqueo-contexto-motivo": "1" \}, \/no tiene una sesi\[oó\]n de caja abierta\/i\.test\(String\(estadoCierre\.error \|\| ""\)\) \? "[^"]+" : \["No se ha podido identificar la sesi\\xF3n de caja de este terminal: ", estadoCierre\.error/);
   assert.match(fuente, /"data-arqueo-contexto-sesion": "1"/);
   assert.doesNotMatch(fuente, /esperadoServidor\.sessionId \|\| "Pendiente"\)/, 'la sesión ya no se queda en «Pendiente» sin explicación');
 
@@ -338,6 +338,61 @@ for (const marca of [
   assert.deepEqual(visibles, [], `textos con A09 visibles: ${visibles.join(' | ')}`);
   for (const t of ['"Añadir cargo"', '"Nombre exacto del cargo"', '"Configuraci\\xF3n inicial de descuentos y cortes\\xEDas"']) {
     assert.ok(fuente.includes(t) && recuperado.includes(t), `falta ${t}`);
+  }
+}
+
+// ------------------------------------------------------- ronda 3 (Codex, Cajero/a de QA-A2)
+{
+  // F1-01: un error al leer el catálogo del local ya no se convierte en «no hay productos».
+  const bloqueEdge = trozo(edge, 'function filtrarListaAlLocal', 'window.storage.get = async function');
+  assert.doesNotMatch(trozo(edge, 'async function coleccionDelLocal', 'window.storage.get = async function'), /return respuestaStorage\(key, \[\]\)/, 'coleccionDelLocal no debe tragarse el error');
+  const ctxEdge = (getOriginal) => {
+    const ctx = vm.createContext({ JSON, Array, String, console: { warn() {} }, getOriginal,
+      respuestaStorage: (key, valor) => ({ key, value: JSON.stringify(valor), shared: false }),
+      respuestaVacia: (key) => ({ key, value: '', shared: false }) });
+    vm.runInContext(`${bloqueEdge}; this.leer = coleccionDelLocal;`, ctx);
+    return ctx;
+  };
+  const caido = new Error('fallo de red');
+  await assert.rejects(ctxEdge(async () => { throw caido; }).leer('productos', { localId: 'L2' }, false), (e) => e === caido);
+  await assert.rejects(ctxEdge(async () => ({ value: '{roto' })).leer('productos', { localId: 'L2' }, false));
+  const filtrado = await ctxEdge(async () => ({ value: JSON.stringify([{ id: 'a', localId: 'L1' }, { id: 'b', localId: 'L2' }]) })).leer('productos', { localId: 'L2' }, false);
+  assert.deepEqual(JSON.parse(filtrado.value), [{ id: 'b', localId: 'L2' }]);
+
+  // F1-01: una cuenta que no es Propietario y arranca sin caché vuelve a leer su catálogo antes del stock.
+  for (const [nombre, texto] of [['fuente.js', fuente], ['fuente-recuperado.js', recuperado]]) {
+    assert.match(texto, /if \(perfilContextoListo && miPerfil\.rol !== "Propietario"\) \{\s*await rehidratarCatalogoLocalF101\(\{ setProductos, empresaId: empresaContexto, localActivoId, esContextoVigente \}\);\s*if \(!esContextoVigente\(\)\) return;\s*\}\s*await sincronizarStockPm07\(/, `${nombre}: falta la relectura del catálogo para empleados`);
+  }
+  const rehidratar = trozo(fuente, 'async function rehidratarCatalogoLocalF101(', 'async function sincronizarContextoPm07(');
+  assert.equal(rehidratar, trozo(recuperado, 'async function rehidratarCatalogoLocalF101(', 'async function sincronizarContextoPm07('));
+  const probarRehidratar = async ({ valor, previo, vigente = true }) => {
+    const ventana = { __empresaActivaIdParaContexto: null, storage: { get: async (k) => { assert.equal(k, 'productos'); return { value: valor }; } } };
+    const ctx = vm.createContext({ window: ventana, JSON, Array, String, Error });
+    vm.runInContext(`${rehidratar}; this.f = rehidratarCatalogoLocalF101;`, ctx);
+    let estado = previo;
+    const r = await ctx.f({ setProductos: (u) => { estado = typeof u === 'function' ? u(estado) : u; }, empresaId: 'E', localActivoId: 'L2', esContextoVigente: () => vigente });
+    return { r, estado, ventana };
+  };
+  const lista = JSON.stringify([{ id: 'a', localId: 'L1' }, { id: 'b', localId: 'L2' }, { id: 'c', local_id: 'L2' }, { localId: 'L2' }]);
+  const vacio = await probarRehidratar({ valor: lista, previo: [] });
+  assert.deepEqual(vacio.estado.map((x) => x.id), ['b', 'c'], 'rellena solo con productos del local');
+  assert.equal(vacio.ventana.__empresaActivaIdParaContexto, 'E');
+  const conDatos = await probarRehidratar({ valor: lista, previo: [{ id: 'local' }] });
+  assert.deepEqual(conDatos.estado, [{ id: 'local' }], 'no pisa una lista que ya tiene datos');
+  const obsoleto = await probarRehidratar({ valor: lista, previo: [], vigente: false });
+  assert.deepEqual(obsoleto.estado, [], 'no aplica un contexto obsoleto');
+  await assert.rejects(probarRehidratar({ valor: '{roto', previo: [] }));
+
+  // PM-5: el arqueo recibe de verdad la consulta del cierre (antes llegaba undefined).
+  for (const [nombre, texto] of [['fuente.js', fuente], ['fuente-recuperado.js', recuperado]]) {
+    assert.match(texto, /consultarCierreCajaA10: consultarCierreCajaA10Directo, listarEstacionesA10: estacionesCierreCajaPM5,/, nombre);
+    assert.match(texto, /const consultarCierreCajaA10 = typeof consultarCierreCajaA10Directo === "function" \? consultarCierreCajaA10Directo : typeof estacionesCierreCajaPM5\?\.consultarCierreCajaA10 === "function" \? estacionesCierreCajaPM5\.consultarCierreCajaA10 : null;/, nombre);
+    assert.match(texto, /listarEstacionesA10\.consultarCierreCajaA10 = consultarCierreCajaA10;/, nombre);
+    // Las acciones de cierre siguen sin llegar a esta pantalla.
+    assert.match(texto, /iniciarCierreSesionCajaA10, confirmarCierreProvisionalA10, finalizarCierreSesionCajaA10, reabrirCierreProvisionalA10, consultarCierreCajaA10: consultarCierreCajaA10Directo/, nombre);
+    // Sin sesión abierta se distingue de «no identificada».
+    assert.match(texto, /\? "Sin sesi\\xF3n abierta" : "No identificada"\)/, nombre);
+    assert.match(texto, /ni un cierre que consultar\. Para empezar, usa «Abrir sesión de caja»\./, nombre);
   }
 }
 
