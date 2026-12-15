@@ -275,8 +275,8 @@ try {
     await escribir(contado(), '0');
     await clic(boton('Confirmar cierre provisional'));
     ok('B1.3 el provisional se registra y no sale ningún aviso rojo', texto().includes('CIERRE_PROVISIONAL') && !document.querySelector('[role=alert]'), texto().slice(0, 600));
-    ok('B1.3b se ofrece el ensayo C12 antes del cierre definitivo', !!boton('Ensayar cierre C12') && texto().includes('comprobar efectivo, pagos, efectos y documentos'), texto().slice(0, 800));
-    await clic(boton('Ensayar cierre C12'));
+    ok('B1.3b se ofrece el ensayo C12 antes del cierre definitivo', !!boton('Comprobar cierre') && texto().includes('revisar efectivo, pagos, efectos y documentos'), texto().slice(0, 800));
+    await clic(boton('Comprobar cierre'));
     ok('B1.3c el ensayo apto se explica sin cerrar la sesión', document.querySelector('[data-c12-ensayo="APTO_CIERRE"]') && texto().includes('documentos conciliados 1') && env.s.sesiones[0].estado === 'CIERRE_PROVISIONAL', texto().slice(0, 900));
     ok('B1.4 sin diferencia no hay caja de diferencia y se puede finalizar', !document.querySelector('[data-diferencia-caja]') && boton('Finalizar cierre') && !boton('Finalizar cierre').disabled, texto().slice(0, 600));
     ok('B1.5 tras el ensayo apto se mantiene disponible el cierre definitivo', texto().includes('la sesión está preparada para el cierre definitivo') && boton('Finalizar cierre') && !boton('Finalizar cierre').disabled, texto().slice(0, 700));
@@ -288,7 +288,7 @@ try {
     const env = entorno({ esperado: 0, rol: 'Cajero/a', ensayoDocumentosPendientes: 1 });
     await montar(env);
     await cerrarHastaProvisional(env, 0);
-    await clic(boton('Ensayar cierre C12'));
+    await clic(boton('Comprobar cierre'));
     ok('B1b.1 C12 muestra PENDIENTE y la causa documental sin cerrar la sesión', document.querySelector('[data-c12-ensayo="PENDIENTE"]') && texto().includes('documentos de esta sesión pendientes de conciliación') && texto().includes('pendientes 1') && env.s.sesiones[0].estado === 'CIERRE_PROVISIONAL', texto().slice(0, 1000));
   }
   {

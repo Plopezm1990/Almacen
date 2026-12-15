@@ -108,7 +108,7 @@ for (const [nombre, t] of [['fuente.js', src], ['source-recovery/fuente-recupera
   tiene('B19 las categorías de otra página se ocultan (no quedan enfocables)', 'visibility: cajaOrbita && (i22 < inicioPaginaCategorias || i22 >= finPaginaCategorias) ? "hidden" : void 0,');
   tiene('B20 hay flechas anterior y siguiente con nombre accesible', '"aria-label": sentido < 0 ? "Categor\\u00edas anteriores" : "Categor\\u00edas siguientes"');
   tiene('B21 las flechas rodean la lista de categorías', 'flechaCategoriasCaja(-1), /* @__PURE__ */ import_react4.default.createElement("div", { ref: refCategoriasTpv');
-  tiene('B22 la segunda flecha va tras la lista', '))), flechaCategoriasCaja(1), presentacionCategorias.puedeConfigurar');
+  tiene('B22 la segunda flecha va tras la lista', '"Categor\\u00edas") : null), flechaCategoriasCaja(1), cajaOrbita && presentacionCategorias.puedeConfigurar');
   tiene('B23 las páginas se miden con el ancho real de cada categoría', 'paginasCategoriasTpv(Array.from(lista.children).map((boton) => boton.offsetWidth + hueco), lista.clientWidth + hueco)');
   // H-11
   tiene('B24 en pantallas de menos de 360 px la fila mínima es de 68 px', 'const minimo = typeof window !== "undefined" && window.innerWidth < 360 ? 68 : 96;');

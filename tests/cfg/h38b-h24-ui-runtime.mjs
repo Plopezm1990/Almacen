@@ -272,7 +272,7 @@ try {
     await esperar(40);
     ok('C1 el cierre provisional explica cada bloqueo con una frase', texto().includes('Hay un cobro o un reembolso con tarjeta pendiente de respuesta del proveedor de pagos.') && texto().includes('Hay pagos pendientes de resolver') && texto().includes('Hay ventas cobradas sin documento fiscal. Emite los documentos pendientes.'), texto().slice(-900));
     ok('C2 y ya no dice «Pendiente operativo»', !texto().includes('Pendiente operativo'), texto().slice(-900));
-    await clic(boton('Ensayar cierre C12'));
+    await clic(boton('Comprobar cierre'));
     await esperar(40);
     ok('C3 el ensayo C12 usa las mismas frases', (texto().match(/Hay un cobro o un reembolso con tarjeta pendiente/g) || []).length >= 2 && (texto().match(/Hay ventas cobradas sin documento fiscal/g) || []).length >= 2, texto().slice(-1200));
   }

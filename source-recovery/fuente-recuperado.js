@@ -698,6 +698,21 @@ async function loadKey(key, fallback, retries = 2) {
   }
   return fallback;
 }
+// F1-01/F1-04: los avisos de guardado y carga nombran la colección con
+// palabras de la pantalla, no con su clave interna de almacenamiento.
+const NOMBRES_COLECCION_AVISO_F101 = {
+  productos: "catálogo de productos", proveedores: "proveedores", pedidos: "pedidos a proveedores",
+  movimientos: "movimientos de stock", albaranes: "albaranes", gastos: "gastos", empleados: "personal",
+  fichajes: "fichajes", turnos: "turnos", clientes: "clientes", encargos: "encargos", arqueos: "arqueos",
+  movimientosCaja: "movimientos de caja", devoluciones: "devoluciones", fichasCosto: "fichas de coste",
+  ordenesProduccion: "producción", traspasos: "traspasos", locales: "locales", empresas: "empresas",
+  configEmpresa: "datos de la empresa", auditoria: "registro de actividad", facturasDirectas: "facturas",
+  pagosFacturas: "pagos de facturas", nominas: "nóminas", registrosAppcc: "registros APPCC",
+  puntosControl: "puntos de control APPCC", freidoras: "freidoras", registrosAceite: "registros de aceite"
+};
+function nombreColeccionAvisoF101(key) {
+  return NOMBRES_COLECCION_AVISO_F101[key] || "datos de la aplicación";
+}
 async function saveKey(key, value) {
   // PM08 ledger: cuando la cuenta está sincronizada, devoluciones ya se ha
   // confirmado por RPC y se vuelve a hidratar desde Supabase. No duplicamos
@@ -1196,6 +1211,35 @@ async function sincronizarCajaPm08({ setArqueos, setMovimientosCaja, setDevoluci
   if (typeof setArqueos === "function") setArqueos(arqueos);
   if (typeof setDevoluciones === "function") setDevoluciones([...clientes, ...proveedores].sort((a22, b2) => String(b2.createdAt || b2.fecha).localeCompare(String(a22.createdAt || a22.fecha))));
   return { ok: true, movimientosCaja: caja.length, arqueos: arqueos.length, devoluciones: clientes.length + proveedores.length };
+}
+// F1-01 (ronda 3): una cuenta que no es Propietario y entra sin copia local
+// del catálogo se quedaba con el TPV vacío. La primera lectura de «productos»
+// sale al arrancar, antes de conocer la empresa (empresa_id =
+// «__contexto_empresa_pendiente__»), y vuelve sin datos. El Propietario lo
+// recupera con sincronizarContextoPm07, pero esa relectura es solo suya, y
+// sincronizarStockPm07 solo pone stock a productos que ya están en la lista.
+// Aquí se vuelve a leer a través de window.storage, que para un empleado pasa
+// por la barrera de edge-auth-patch.js y devuelve solo los productos de su
+// local: no amplía lo que la cuenta puede ver. Solo rellena una lista vacía,
+// para no pisar cambios locales pendientes de subir.
+async function rehidratarCatalogoLocalF101({ setProductos, empresaId, localActivoId, esContextoVigente = () => true }) {
+  if (typeof window === "undefined" || !window.storage || typeof window.storage.get !== "function") return { ok: false, sinAlmacen: true };
+  if (!empresaId || !localActivoId) return { ok: false, contexto_ausente: true };
+  if (!window.__empresaActivaIdParaContexto) window.__empresaActivaIdParaContexto = String(empresaId);
+  const res = await window.storage.get("productos", false);
+  if (!esContextoVigente()) return { ok: false, obsoleto: true };
+  let lista = [];
+  try {
+    lista = res && res.value ? JSON.parse(res.value) : [];
+  } catch (e2) {
+    throw new Error("El catálogo del local no tiene un formato válido");
+  }
+  if (!Array.isArray(lista)) lista = [];
+  const delLocal = lista.filter((p3) => p3 && p3.id && String(p3.localId || p3.local_id || "") === String(localActivoId));
+  if (delLocal.length && typeof setProductos === "function") {
+    setProductos((prev) => Array.isArray(prev) && prev.length ? prev : delLocal);
+  }
+  return { ok: true, productos: delLocal.length };
 }
 async function sincronizarContextoPm07(args) {
   const { setProductos, empresaId, localActivoId, esContextoVigente = () => true } = args || {};
@@ -3684,7 +3728,7 @@ function PoliticasDescuentos({ empresa = null, localId = "", localNombre = "", e
   const [politicas, setPoliticas] = (0, import_react4.useState)([]);
   const [form, setForm] = (0, import_react4.useState)(politicaInicial);
   const [nuevoRol, setNuevoRol] = (0, import_react4.useState)("");
-  const [motivo, setMotivo] = (0, import_react4.useState)("Configuraci\xF3n inicial de descuentos y cortes\xEDas A09");
+  const [motivo, setMotivo] = (0, import_react4.useState)("Configuraci\xF3n inicial de descuentos y cortes\xEDas");
   const [cargando, setCargando] = (0, import_react4.useState)(false);
   const [guardando, setGuardando] = (0, import_react4.useState)(false);
   const [error, setError] = (0, import_react4.useState)("");
@@ -3765,11 +3809,11 @@ function PoliticasDescuentos({ empresa = null, localId = "", localNombre = "", e
     setConfirmacion("");
     const rol = nuevoRol.trim();
     if (!rol) {
-      setError("Escribe el nombre del rol que quieres añadir a A09.");
+      setError("Escribe el nombre del cargo que quieres añadir a descuentos y cortesías.");
       return;
     }
     if (rol.length > 80) {
-      setError("El nombre del rol no puede superar 80 caracteres.");
+      setError("El nombre del cargo no puede superar 80 caracteres.");
       return;
     }
     if (form[rol]) {
@@ -3890,14 +3934,14 @@ function PoliticasDescuentos({ empresa = null, localId = "", localNombre = "", e
       /* @__PURE__ */ import_react4.default.createElement(
         Card,
         { className: "mb-3" },
-        /* @__PURE__ */ import_react4.default.createElement("div", { className: "font-semibold mb-2" }, "Añadir rol A09"),
+        /* @__PURE__ */ import_react4.default.createElement("div", { className: "font-semibold mb-2" }, "Añadir cargo"),
         /* @__PURE__ */ import_react4.default.createElement(
           "div",
           { className: "flex gap-2 flex-wrap items-end" },
           /* @__PURE__ */ import_react4.default.createElement(
             "div",
             { className: "min-w-[220px] flex-1" },
-            /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Nombre exacto del rol" },
+            /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Nombre exacto del cargo" },
               /* @__PURE__ */ import_react4.default.createElement(Input, {
                 value: nuevoRol,
                 onChange: (e2) => setNuevoRol(e2.target.value),
@@ -3909,7 +3953,7 @@ function PoliticasDescuentos({ empresa = null, localId = "", localNombre = "", e
           /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: anadirRol }, "Añadir")
         ),
         /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px] mt-1", style: { color: C2.inkSoft } },
-          "Añadir un rol aquí configura únicamente sus límites A09; no crea ni amplía permisos generales de acceso.")
+          "Añadir un cargo aquí solo fija sus límites de descuento y cortesía; no crea ni amplía otros permisos de acceso.")
       ),
       /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Motivo del cambio" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: motivo, onChange: (e2) => setMotivo(e2.target.value), maxLength: 500 })),
       error && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-3", style: { background: C2.redSoft, border: "none" } }, error),
@@ -4206,6 +4250,10 @@ function GestionAlmacen() {
           });
         }
         if (!esContextoVigente()) return;
+        if (perfilContextoListo && miPerfil.rol !== "Propietario") {
+          await rehidratarCatalogoLocalF101({ setProductos, empresaId: empresaContexto, localActivoId, esContextoVigente });
+          if (!esContextoVigente()) return;
+        }
         await sincronizarStockPm07({ setProductos, setMovimientos: setMovimientosContexto, empresaId: empresaContexto, localActivoId, esContextoVigente });
         if (!esContextoVigente()) return;
         await sincronizarConteosPm12({ setConteos: setConteosContexto, empresaId: empresaContexto, localActivoId, esContextoVigente });
@@ -5112,7 +5160,12 @@ function GestionAlmacen() {
   const { addTurno, updateTurno, deleteTurno, copiarSemana } = crearLogicaTurnos({ turnos, setTurnos, empleados, localActivoId });
   const { producir, anularProduccion } = crearLogicaProduccion({ fichasCosto, productos, setProductos, movimientos, setMovimientos, setOrdenesProduccion, registrarAuditoria, localActivoId, locales });
   const { listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, venderCarrito, venderLocal, anularVenta, cerrarCuentasSinActividadA06, venderLineas, venderLote, devolverLote, venderCarritoA02, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, cargarMapaConfiguracionSalaA07, asignarMesaCuentaA07, listarResponsablesCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, listarEstacionesA10, listarComandasA10, crearEstacionA10, actualizarEstacionA10, asignarProductoEstacionA10, enviarCambioComandaA10, reimprimirComandaA10, resolverMermaComandaA10, iniciarCobroCuentaF4, reintentarCobroF4, reanudarEmisionesPendientesF4, venderRapidoEfectivoA02, leerEstadoCobroF4, emitirCheckoutFiscalC07D, cerrarCuentaPagadaF4, resolverTarjetaSimuladaQa, prepararTicketFiscalQa, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, procesarColaFiscalQaC07D, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCategoriasTpv, configurarCategoriasTpv, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, listarCuentasAparcadasA06, unirCuentasA08 } = crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos, arqueos, localActivoId, empresaDelLocalActivo, registrarAuditoria });
-  const { abrirSesionCajaA10, consultarEsperadoCajaA24, iniciarCierreSesionCajaA10, confirmarCierreProvisionalA10, finalizarCierreSesionCajaA10, reabrirCierreProvisionalA10, consultarCierreCajaA10, registrarDiferenciaCajaA10, decidirDiferenciaCajaA10 } = crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos, arqueos, localActivoId, empresaDelLocalActivo, registrarAuditoria });
+  const { abrirSesionCajaA10, consultarEsperadoCajaA24, iniciarCierreSesionCajaA10, confirmarCierreProvisionalA10, finalizarCierreSesionCajaA10, reabrirCierreProvisionalA10, consultarCierreCajaA10: consultarCierreCajaA10Directo, listarEstacionesA10: estacionesCierreCajaPM5, registrarDiferenciaCajaA10, decidirDiferenciaCajaA10 } = crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos, arqueos, localActivoId, empresaDelLocalActivo, registrarAuditoria });
+  // PM-5 (ronda 3): crearLogicaVenta no devuelve consultarCierreCajaA10 en su objeto: lo cuelga de
+  // listarEstacionesA10 (como al resto de acciones de cierre). Al desestructurarlo aquí llegaba undefined, así que el
+  // arqueo nunca consultaba el estado del cierre y el contexto se quedaba en «Consultando…» para cualquier cargo.
+  // Solo se conecta la CONSULTA: las acciones de cierre siguen sin pasarse a esta pantalla, como hasta ahora.
+  const consultarCierreCajaA10 = typeof consultarCierreCajaA10Directo === "function" ? consultarCierreCajaA10Directo : typeof estacionesCierreCajaPM5?.consultarCierreCajaA10 === "function" ? estacionesCierreCajaPM5.consultarCierreCajaA10 : null;
   const { addCliente, updateCliente, deleteCliente, anonimizarCliente } = crearLogicaClientes({ clientes, setClientes, registrarAuditoria, empresaId: empresaDelLocalActivo?.id || null, actorNombre: nombreActivoEmpleado || "Propietario/a" });
   const { addEncargo, updateEncargo, deleteEncargo, cancelarEncargo, entregarEncargo, devolverEncargo, registrarAnticipoEncargo, revertirAnticipoEncargo, devolverAnticipoEncargo } = crearLogicaEncargos({ encargos, setEncargos, registrarAuditoria, productos, clientes, setProductos, setMovimientos, venderLote, devolverLote, localActivoId, empresaId: empresaDelLocalActivo?.id || null, locales });
   const { traspasarStock, traspasarEntreLocales } = crearLogicaTraspasos({ productos, setProductos, movimientos, setMovimientos, setTraspasos, registrarAuditoria, localActivoId, locales });
@@ -6263,7 +6316,7 @@ function GestionAlmacen() {
       movimientos: movimientosDelLocalActivo,
       setTab: cambiarTabPM15
     }
-  ), tab === "venta" && (localInformeId && localActivoId === localInformeId ? /* @__PURE__ */ import_react4.default.createElement(VentaRapida, { productos: productosDelLocalActivo, venderCarrito: venderCarritoA02, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, asignarMesaCuentaA07, listarResponsablesCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, nombreResponsableActualA07: miPerfil?.nombre || nombreActivoEmpleado || "", anularVenta, puedeAnularVenta: !(typeof window !== "undefined" && window.__nubeActiva === true) || ["Propietario", "Encargado"].includes(String(miPerfil?.rol || "")), movimientos: movimientosDelLocalActivo, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, registrarAuditoria, iniciarCobroCuentaF4, reintentarCobroF4, reanudarEmisionesPendientesF4, venderRapidoEfectivoA02, leerEstadoCobroF4, emitirCheckoutFiscalC07D, resolverTarjetaSimuladaQa, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, abrirSesionCajaA10, irACaja: () => setTab("caja"), aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCategoriasTpv, configurarCategoriasTpv, temaOscuro, setTemaOscuro, local: locales.find((l22) => l22.id === localActivoId) || null, configEmpresa: empresaDelLocalActivo, listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, mesaDestino: mesaDestinoTpv, cerrarCuentasSinActividadA06, puedeLimpiarCuentasA06: typeof window !== "undefined" && window.__nubeActiva === true && ["Propietario", "Encargado"].includes(String(miPerfil?.rol || "")), cargarSalaDestino: () => cargarMapaSalaA07({ paraPanel: true }), listarCuentasAparcadasA06, unirCuentasA08 }) : /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement(Card, { className: "p-5 mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[16px] font-semibold mb-2" }, "TPV"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]", style: { color: C2.inkSoft } }, "El TPV no puede abrirse en Todos los locales. Selecciona un local concreto: cada venta, stock y caja pertenecen a un único local.")), /* @__PURE__ */ import_react4.default.createElement(SelectorLocalInformes, { locales: localesEmpresaActiva, empresas, empresaActivaId: empresaDelLocalActivo?.id || "", onCambiarEmpresa: seleccionarContextoEmpresaPM32, valor: localInformeId, onChange: seleccionarContextoLocal }))), tab === "cocina" && /* @__PURE__ */ import_react4.default.createElement(CocinaA10, { productos: productosDelLocalActivo, local: localActivoId ? locales.find((l22) => l22.id === localActivoId) || null : null, configEmpresa: empresaDelLocalActivo, listarEstacionesA10, listarComandasA10, crearEstacionA10, actualizarEstacionA10, asignarProductoEstacionA10, enviarCambioComandaA10, reimprimirComandaA10, resolverMermaComandaA10, rolPerfil: miPerfil?.rol || "", pedidoDestino: pedidoDestinoCocina, limpiarPedidoDestino: () => setPedidoDestinoCocina(null) }), tab === "encargos" && /* @__PURE__ */ import_react4.default.createElement(
+  ), tab === "venta" && (localInformeId && localActivoId === localInformeId ? /* @__PURE__ */ import_react4.default.createElement(VentaRapida, { productos: productosDelLocalActivo, venderCarrito: venderCarritoA02, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, asignarMesaCuentaA07, listarResponsablesCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, nombreResponsableActualA07: miPerfil?.nombre || nombreActivoEmpleado || "", anularVenta, puedeAnularVenta: !(typeof window !== "undefined" && window.__nubeActiva === true) || ["Propietario", "Encargado"].includes(String(miPerfil?.rol || "")), rolPerfil: miPerfil?.rol || "", movimientos: movimientosDelLocalActivo, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, registrarAuditoria, iniciarCobroCuentaF4, reintentarCobroF4, reanudarEmisionesPendientesF4, venderRapidoEfectivoA02, leerEstadoCobroF4, emitirCheckoutFiscalC07D, resolverTarjetaSimuladaQa, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, abrirSesionCajaA10, irACaja: () => setTab("caja"), aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCategoriasTpv, configurarCategoriasTpv, temaOscuro, setTemaOscuro, local: locales.find((l22) => l22.id === localActivoId) || null, configEmpresa: empresaDelLocalActivo, listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, mesaDestino: mesaDestinoTpv, cerrarCuentasSinActividadA06, puedeLimpiarCuentasA06: typeof window !== "undefined" && window.__nubeActiva === true && ["Propietario", "Encargado"].includes(String(miPerfil?.rol || "")), cargarSalaDestino: () => cargarMapaSalaA07({ paraPanel: true }), listarCuentasAparcadasA06, unirCuentasA08 }) : /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement(Card, { className: "p-5 mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[16px] font-semibold mb-2" }, "TPV"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]", style: { color: C2.inkSoft } }, "El TPV no puede abrirse en Todos los locales. Selecciona un local concreto: cada venta, stock y caja pertenecen a un único local.")), /* @__PURE__ */ import_react4.default.createElement(SelectorLocalInformes, { locales: localesEmpresaActiva, empresas, empresaActivaId: empresaDelLocalActivo?.id || "", onCambiarEmpresa: seleccionarContextoEmpresaPM32, valor: localInformeId, onChange: seleccionarContextoLocal }))), tab === "cocina" && /* @__PURE__ */ import_react4.default.createElement(CocinaA10, { productos: productosDelLocalActivo, local: localActivoId ? locales.find((l22) => l22.id === localActivoId) || null : null, configEmpresa: empresaDelLocalActivo, listarEstacionesA10, listarComandasA10, crearEstacionA10, actualizarEstacionA10, asignarProductoEstacionA10, enviarCambioComandaA10, reimprimirComandaA10, resolverMermaComandaA10, rolPerfil: miPerfil?.rol || "", pedidoDestino: pedidoDestinoCocina, limpiarPedidoDestino: () => setPedidoDestinoCocina(null) }), tab === "encargos" && /* @__PURE__ */ import_react4.default.createElement(
     Encargos,
     {
       encargosPendientes: encargosPendientesDelLocalActivo,
@@ -6331,7 +6384,7 @@ function GestionAlmacen() {
         setTab("pagos");
       }
     }
-  ), tab === "libroiva" && /* @__PURE__ */ import_react4.default.createElement(LibroIva, { movimientos: movimientosInforme, productos: productosInforme, albaranes: albaranesInforme, proveedorPorId, facturasDirectas: facturasDirectasInforme }), tab === "caja" && /* @__PURE__ */ import_react4.default.createElement(ArqueoCaja, { key: localActivoId || "todos", movimientos: movimientosDelLocalActivo, arqueos: arqueosDelLocalActivo, addArqueo, deleteArqueo, encargos: encargosDelLocalActivo, movimientosCaja: movimientosCajaDelLocalActivo, registrarMovimientoCaja, eliminarMovimientoCaja, leerBorradorArqueo, leerBorradorMovimientoCaja, abrirSesionCajaA10, consultarEsperadoServidor: modoSincronizadoPM08() ? consultarEsperadoCajaA24 : null, iniciarCierreSesionCajaA10, confirmarCierreProvisionalA10, finalizarCierreSesionCajaA10, reabrirCierreProvisionalA10, consultarCierreCajaA10, registrarDiferenciaCajaA10, decidirDiferenciaCajaA10, irACierreCaja: () => {
+  ), tab === "libroiva" && /* @__PURE__ */ import_react4.default.createElement(LibroIva, { movimientos: movimientosInforme, productos: productosInforme, albaranes: albaranesInforme, proveedorPorId, facturasDirectas: facturasDirectasInforme }), tab === "caja" && /* @__PURE__ */ import_react4.default.createElement(ArqueoCaja, { key: localActivoId || "todos", movimientos: movimientosDelLocalActivo, arqueos: arqueosDelLocalActivo, addArqueo, deleteArqueo, encargos: encargosDelLocalActivo, movimientosCaja: movimientosCajaDelLocalActivo, registrarMovimientoCaja, eliminarMovimientoCaja, leerBorradorArqueo, leerBorradorMovimientoCaja, abrirSesionCajaA10, consultarEsperadoServidor: modoSincronizadoPM08() ? consultarEsperadoCajaA24 : null, iniciarCierreSesionCajaA10, confirmarCierreProvisionalA10, finalizarCierreSesionCajaA10, reabrirCierreProvisionalA10, consultarCierreCajaA10, registrarDiferenciaCajaA10, decidirDiferenciaCajaA10, localId: localActivoId || "", localNombre: (locales.find((l22) => l22.id === localActivoId) || {}).nombre || "", irACierreCaja: () => {
       try {
         window.sessionStorage.setItem("la_suite_abrir_gestion_cocina_v1", "1");
       } catch (error) {
@@ -6527,7 +6580,7 @@ function GestionAlmacen() {
       className: "text-[12.5px] px-3 py-2 flex items-center justify-between gap-2",
       style: { background: C2.red, color: "#fff", position: "sticky", top: 0, zIndex: 40 }
     },
-    /* @__PURE__ */ import_react4.default.createElement("span", null, "\u26A0 Un cambio no se ha podido guardar (", fallosGuardado[0].key, "). Comprueba tu conexi\xF3n o reintenta ahora; mientras tanto queda guardado en este equipo."),
+    /* @__PURE__ */ import_react4.default.createElement("span", null, "\u26A0 Un cambio no se ha podido guardar (", nombreColeccionAvisoF101(fallosGuardado[0].key), "). Comprueba tu conexi\xF3n o reintenta ahora; mientras tanto queda guardado en este equipo."),
     /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2 items-center" },
       /* @__PURE__ */ import_react4.default.createElement("button", { onClick: async () => {
         const key = fallosGuardado[0] && fallosGuardado[0].key;
@@ -6541,7 +6594,7 @@ function GestionAlmacen() {
       className: "text-[12.5px] px-3 py-2 flex items-center justify-between gap-2",
       style: { background: C2.red, color: "#fff", position: "sticky", top: 0, zIndex: 40 }
     },
-    /* @__PURE__ */ import_react4.default.createElement("span", null, "\u26A0 No se han podido cargar tus datos guardados (", fallosCarga[0].key, fallosCarga[0].motivo === "corrupcion" ? " \u2014 el archivo local parece da\xF1ado" : fallosCarga[0].motivo === "cuota" ? " \u2014 sin espacio de almacenamiento" : " \u2014 revisa el acceso", "). No se ha sobrescrito nada; si tienes un respaldo, restaura desde Respaldos."),
+    /* @__PURE__ */ import_react4.default.createElement("span", null, "\u26A0 No se han podido cargar tus datos guardados (", nombreColeccionAvisoF101(fallosCarga[0].key), fallosCarga[0].motivo === "corrupcion" ? " \u2014 el archivo local parece da\xF1ado" : fallosCarga[0].motivo === "cuota" ? " \u2014 sin espacio de almacenamiento" : " \u2014 revisa el acceso", "). No se ha sobrescrito nada; si tienes un respaldo, restaura desde Respaldos."),
     /* @__PURE__ */ import_react4.default.createElement("button", { onClick: () => setFallosCarga([]), style: { color: "#fff", fontWeight: 600 } }, "\u2715")
   ), /* @__PURE__ */ import_react4.default.createElement("style", null, `
         @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap');
@@ -12204,7 +12257,7 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
     if (msg.includes("descuento_limite_acumulado_excedido")) return "El descuento acumulado supera el límite autorizado para este perfil.";
     if (msg.includes("descuento_escalado_no_permitido")) return "Este perfil no puede escalar descuentos por encima de su límite.";
     if (msg.includes("descuento_compromiso_financiero")) return "La cuenta ya tiene un compromiso de cobro o reparto por importe y no admite este descuento.";
-    if (msg.includes("descuento_reparto_iva_mixto_no_soportado") || msg.includes("descuento_tipo_iva_desconocido")) return "Esta cuenta tiene una combinación de IVA que A09 todavía no puede descontar de forma segura.";
+    if (msg.includes("descuento_reparto_iva_mixto_no_soportado") || msg.includes("descuento_tipo_iva_desconocido")) return "Esta cuenta tiene una combinación de IVA a la que todavía no se puede aplicar el descuento de forma segura.";
     if (msg.includes("descuento_linea_fiscalizada")) return "Hay líneas ya fiscalizadas; el descuento no puede modificarlas.";
     if (msg.includes("descuento_operating_day_incompatible")) return "La cuenta pertenece a otro día operativo.";
     if (msg.includes("descuento_cuenta_no_encontrada") || msg.includes("descuento_cuenta_no_abierta")) return "La cuenta ya no está abierta o no está disponible.";
@@ -12490,7 +12543,7 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
     if (msg.includes("checkout_cuenta_modificada")) return "La cuenta cambió después de preparar el cobro. Recarga antes de continuar.";
     if (msg.includes("checkout_cuenta_ambigua")) return "La cuenta tiene más de un cobro activo y requiere revisión.";
     if (msg.includes("cuenta_ya_fiscalizada_sin_checkout")) return "La cuenta ya tiene un snapshot económico previo sin checkout activo; requiere revisión.";
-    if (msg.includes("checkout_cuotas_importe_pendiente_b05")) return "Esta cuenta tiene un reparto por importe. Se cobrará cuando se implemente B05 para conservar el reparto exacto.";
+    if (msg.includes("checkout_cuotas_importe_pendiente_b05")) return "Esta cuenta tiene un reparto por importe y todavía no se puede cobrar aquí sin perder el reparto exacto.";
     if (msg.includes("pedido_lineas_no_cobrables")) return "El pedido contiene líneas que todavía no están confirmadas para cobro.";
     if (msg.includes("cuenta_version_conflict")) return "La cuenta cambió en otro terminal. Recarga antes de cobrar.";
     if (msg.includes("cuenta_saldo_pendiente")) return "La cuenta todavía tiene saldo pendiente según el servidor.";
@@ -12510,7 +12563,7 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
     if (msg.includes("abc_propina_importe_no_coincide")) return "El importe de la propina no coincide con el cambio de este pago.";
     if (msg.includes("abc_propina_ya_registrada")) return "Ya se registró una propina para este pago.";
     if (msg.includes("evidencia_datos_tarjeta_prohibidos")) return "La evidencia no puede contener PAN, CVV ni datos completos de tarjeta.";
-    if (msg.includes("abc_f4_b04") || msg.includes("abc_abrir_incidencia_cobro") || msg.includes("abc_resolver_incidencia_cobro")) return "La gestión B04 todavía no está disponible en este servidor.";
+    if (msg.includes("abc_f4_b04") || msg.includes("abc_abrir_incidencia_cobro") || msg.includes("abc_resolver_incidencia_cobro")) return "La gestión de incidencias de cobro todavía no está disponible en este servidor.";
     if (msg.includes("cobro_incidencia_ya_abierta")) return "Este cobro ya tiene una incidencia abierta.";
     if (msg.includes("cobro_incidencia_no_abierta")) return "La incidencia ya fue resuelta o cancelada.";
     if (msg.includes("saldo_insuficiente")) return "El saldo disponible cambió o el importe supera el saldo. Actualiza el estado del cobro.";
@@ -12606,7 +12659,7 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
     }
   }
   async function emitirCheckoutFiscalC07D(cuentaId, opciones = {}) {
-    if (!c07dActivoEnEntornoQa()) return { ok: false, disponible: false, error: "La fiscalización C07-D se valida en QA y todavía no está activa en producción." };
+    if (!c07dActivoEnEntornoQa()) return { ok: false, disponible: false, error: "La emisión de documentos fiscales todavía no está activa en producción; se está probando en QA." };
     if (!localActivoId) return { ok: false, error: "Selecciona un local para emitir el documento fiscal." };
     const empresaId = empresaDelLocalActivo?.id || null;
     if (!empresaId || !cuentaId) return { ok: false, error: "No se pudo determinar la cuenta fiscal." };
@@ -12620,7 +12673,7 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
       const estadoConfiguracion = String(configuracion?.configuracion?.estado || configuracion?.estado || "").toUpperCase();
       if (!configuracion?.ok) return { ok: false, error: configuracion?.error || "No se pudo comprobar la configuración fiscal." };
       if (configuracion.configurada !== true || !["VALIDADA", "ACTIVA"].includes(estadoConfiguracion)) {
-        return { ok: false, error: "Emisión fiscal bloqueada: la configuración C07-D no está VALIDADA/ACTIVA para este local." };
+        return { ok: false, error: "Emisión fiscal bloqueada: la configuración fiscal de este local no está validada ni activa." };
       }
       const checkoutId = String(opciones?.checkoutId || "latest").trim();
       const operationId = "f7.c07d.checkout.emit:" + String(cuentaId) + ":" + checkoutId;
@@ -13269,7 +13322,7 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
     const empresaId = empresaDelLocalActivo?.id || [...new Set(productosCarrito.map((p22) => p22.empresaId).filter(Boolean))][0] || null;
     if (!empresaId) return { ok: false, error: "No se pudo determinar la empresa activa para el TPV." };
     const hayConexion = typeof window !== "undefined" && window.__nubeActiva && typeof window.getSupabaseClient === "function";
-    if (!hayConexion) return { ok: false, error: "A02.1 requiere conexi\xF3n con el servidor para abrir cuenta y pedido. No se ha registrado nada localmente." };
+    if (!hayConexion) return { ok: false, error: "Abrir la cuenta y el pedido requiere conexi\xF3n con el servidor. No se ha registrado nada en este dispositivo." };
 
     try {
       const supabase = await window.getSupabaseClient();
@@ -13533,7 +13586,7 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
     const empresaId = empresaDelLocalActivo?.id || null;
     if (!empresaId) return { ok: false, error: "No se pudo determinar la empresa activa para enviar el pedido." };
     const hayConexion = typeof window !== "undefined" && window.__nubeActiva && typeof window.getSupabaseClient === "function";
-    if (!hayConexion) return { ok: false, error: "A05 requiere conexión con el servidor para enviar el pedido." };
+    if (!hayConexion) return { ok: false, error: "Enviar el pedido requiere conexión con el servidor." };
 
     try {
       const contexto = leerContextoCuentaA02(empresaId, localActivoId);
@@ -13981,7 +14034,7 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
     const empresaId = empresaDelLocalActivo?.id || null;
     if (!empresaId) return { ok: false, error: "No se pudo determinar la empresa activa." };
     const hayConexion = typeof window !== "undefined" && window.__nubeActiva && typeof window.getSupabaseClient === "function";
-    if (!hayConexion) return { ok: false, error: "A05 requiere conexión con el servidor para operar el pedido." };
+    if (!hayConexion) return { ok: false, error: "Esta acción sobre el pedido requiere conexión con el servidor." };
 
     try {
       const contexto = leerContextoCuentaA02(empresaId, localActivoId);
@@ -14148,7 +14201,7 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
     const sessionId = vinculos[0].session_id;
     const { data: sesion, error: sesionError } = await supabase
       .from("caja_sesiones")
-      .select("id,estado,version")
+      .select("id,estado,version,caja_id")
       .eq("empresa_id", empresaId)
       .eq("local_id", localActivoId)
       .eq("id", sessionId)
@@ -14164,7 +14217,33 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
       operatingDay = /^\d{4}-\d{2}-\d{2}$/.test(String(dia?.operating_day || "")) ? String(dia.operating_day) : null;
       if (!operatingDay) throw new Error("operating_day_servidor_ausente");
     }
-    return { supabase, empresaId, localId: localActivoId, terminalId: terminal.terminalId, sessionId, sessionEstado: sesion.estado, operatingDay };
+    return { supabase, empresaId, localId: localActivoId, cajaId: sesion.caja_id || null, terminalId: terminal.terminalId, sessionId, sessionEstado: sesion.estado, operatingDay };
+  }
+
+  // PM-5 (13/12/2026): el contexto del arqueo enseña nombres (local, caja y terminal) y no solo identificadores.
+  // En un cierre ya hecho, el terminal se toma de los vínculos de ESA sesión (caja_sesion_terminales), no del
+  // terminal que consulta ahora: si la sesión tuvo un solo terminal, es ese; si tuvo varios, se dice cuántos.
+  async function nombresContextoCierrePM5(contexto) {
+    const resultado = { cajaNombre: null, terminalNombre: null, terminalIdSesion: null, terminalesSesion: 0 };
+    try {
+      const [cajaR, vinculosR] = await Promise.all([
+        contexto.cajaId
+          ? contexto.supabase.from("cajas_fisicas").select("id,nombre").eq("empresa_id", contexto.empresaId).eq("local_id", contexto.localId).eq("id", contexto.cajaId).maybeSingle()
+          : Promise.resolve({ data: null }),
+        contexto.supabase.from("caja_sesion_terminales").select("terminal_id").eq("empresa_id", contexto.empresaId).eq("local_id", contexto.localId).eq("session_id", contexto.sessionId)
+      ]);
+      if (!cajaR?.error && cajaR?.data?.nombre) resultado.cajaNombre = String(cajaR.data.nombre);
+      const terminales = vinculosR?.error || !Array.isArray(vinculosR?.data) ? [] : [...new Set(vinculosR.data.map((v) => v?.terminal_id).filter(Boolean))];
+      resultado.terminalesSesion = terminales.length;
+      if (terminales.length === 1) resultado.terminalIdSesion = terminales[0];
+      const terminalMostrar = ["ABIERTA", "EN_CIERRE"].includes(contexto.sessionEstado) ? contexto.terminalId : resultado.terminalIdSesion;
+      if (terminalMostrar) {
+        const terminalR = await contexto.supabase.from("terminales_tpv").select("id,nombre").eq("empresa_id", contexto.empresaId).eq("local_id", contexto.localId).eq("id", terminalMostrar).maybeSingle();
+        if (!terminalR?.error && terminalR?.data?.nombre) resultado.terminalNombre = String(terminalR.data.nombre);
+      }
+    } catch (e2) {
+    }
+    return resultado;
   }
 
   async function consultarCierreCajaA10({ soloEstado = false } = {}) {
@@ -14183,6 +14262,13 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
         sessionEstado: contexto.sessionEstado
       };
       if (soloEstado) return base;
+      const nombresPM5 = await nombresContextoCierrePM5(contexto);
+      Object.assign(base, {
+        cajaNombre: nombresPM5.cajaNombre,
+        terminalNombre: nombresPM5.terminalNombre,
+        terminalesSesion: nombresPM5.terminalesSesion,
+        terminalId: base.terminalId || nombresPM5.terminalIdSesion
+      });
       if (contexto.sessionEstado === "EN_CIERRE") {
         const { data, error } = await contexto.supabase.rpc("abc_previsualizar_arqueo_caja", {
           p_empresa_id: contexto.empresaId,
@@ -26177,10 +26263,10 @@ function ReembolsosEconomicosB08({ empresaId = "", localId = "", rolPerfil = "" 
   return h3(
     "div",
     null,
-    h3(SectionTitle, null, "Reembolso económico B08"),
+    h3(SectionTitle, null, "Reembolso económico"),
     h3(Card, { className: "mb-4", style: { background: C2.accentSoft, border: "none" } }, h3("div", { className: "text-[12px]" }, "Este flujo se relaciona con el pago original, reserva el importe en el servidor y no modifica stock ni devoluciones físicas. El perfil actual es un simulador configurable: no conecta con ningún proveedor real.")),
     h3(Card, { className: "mb-4" },
-      h3(Field, { label: "Perfil de proveedor" }, h3("select", { value: perfilProveedor, onChange: (e2) => setPerfilProveedor(e2.target.value), className: "w-full rounded-lg px-3 py-2 text-[13px]", style: estiloSelectorB08 }, h3("option", { value: "SIMULADOR_B08" }, "Simulador configurable B08"))),
+      h3(Field, { label: "Perfil de proveedor" }, h3("select", { value: perfilProveedor, onChange: (e2) => setPerfilProveedor(e2.target.value), className: "w-full rounded-lg px-3 py-2 text-[13px]", style: estiloSelectorB08 }, h3("option", { value: "SIMULADOR_B08" }, "Simulador configurable (QA)"))),
       h3(Field, { label: "Pago original" }, h3("select", { value: pagoId, disabled: cargando || !!procesando, onChange: (e2) => { setPagoId(e2.target.value); setImporte(""); setError(""); }, className: "w-full rounded-lg px-3 py-2 text-[13px]", style: estiloSelectorB08 }, h3("option", { value: "" }, cargando ? "Cargando pagos…" : pagosVista.length ? "Selecciona un pago confirmado" : "No hay pagos confirmados disponibles"), pagosVista.filter((row) => row.importeDisponible > 0).map((row) => h3("option", { key: row.id, value: row.id }, `${String(row.created_at || "").slice(0, 16).replace("T", " ")} · ${row.medio} · €${fmt(row.importe_objetivo)} · disponible €${fmt(row.importeDisponible)}`)))),
       pagoSeleccionado && h3("div", { className: "text-[11px] mb-2", style: { color: C2.inkSoft } }, `Día operativo del pago: ${pagoSeleccionado.checkout?.operating_day || "—"} · saldo disponible: €${fmt(maximo)}`),
       h3(Field, { label: "Importe a reembolsar (€)" }, h3(Input, { type: "number", min: "0.01", max: maximo || undefined, step: "0.01", value: importe, disabled: !pagoSeleccionado || !!procesando, onChange: (e2) => setImporte(e2.target.value), placeholder: "Puede ser parcial o total" })),
@@ -26815,6 +26901,14 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
   const esperadoDelServidor = typeof consultarEsperadoServidor === "function";
   const [esperadoServidor, setEsperadoServidor] = (0, import_react4.useState)({ estado: esperadoDelServidor ? "cargando" : "local" });
   const [refrescoEsperado, setRefrescoEsperado] = (0, import_react4.useState)(0);
+  // PM-5 (ronda 2): al asignar el terminal de este navegador, el arqueo vuelve a preguntar al servidor por la sesión,
+  // la caja y el terminal; sin esto la tarjeta de contexto seguía con lo que había antes de asignarlo.
+  (0, import_react4.useEffect)(() => {
+    if (typeof window === "undefined" || typeof window.addEventListener !== "function") return void 0;
+    const alAsignarTerminal = () => setRefrescoEsperado((n) => n + 1);
+    window.addEventListener("la-suite:terminal-asignado", alAsignarTerminal);
+    return () => window.removeEventListener("la-suite:terminal-asignado", alAsignarTerminal);
+  }, []);
   const claveContextoArqueo = [localId || "", fecha || "", estadoCierre?.sessionId || estadoCierre?.session_id || esperadoServidor.sessionId || ""].join("|");
   (0, import_react4.useEffect)(() => {
     setUltimoResguardo(null);
@@ -27246,12 +27340,13 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
     h3(Card, { className: "mb-4", style: { background: C2.accentSoft, border: "none" }, "data-arqueo-contexto": "1" },
       h3("div", { className: "text-[12.5px] font-semibold mb-2" }, "Contexto del arqueo"),
       h3("div", { className: "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 text-[10.5px]" },
-        h3("div", null, h3("div", { style: { color: C2.inkSoft } }, "Local"), h3("div", { className: "font-semibold" }, localNombre || estadoCierre?.local_id || estadoCierre?.localId || esperadoServidor.localId || localId || "—")),
-        h3("div", null, h3("div", { style: { color: C2.inkSoft } }, "Caja"), h3("div", { className: "font-semibold mono" }, estadoCierre?.caja_id || estadoCierre?.cajaId || esperadoServidor.cajaId || "Pendiente")),
-        h3("div", null, h3("div", { style: { color: C2.inkSoft } }, "Terminal"), h3("div", { className: "font-semibold mono" }, estadoCierre?.terminal_id || estadoCierre?.terminalId || (estadoCierre?.sessionEstado === "ABIERTA" || estadoCierre?.sessionEstado === "EN_CIERRE" ? esperadoServidor.terminalId : null) || "No disponible")),
-        h3("div", null, h3("div", { style: { color: C2.inkSoft } }, "Sesi\xF3n"), h3("div", { className: "font-semibold mono" }, estadoCierre?.session_id || estadoCierre?.sessionId || esperadoServidor.sessionId || "Pendiente")),
+        h3("div", null, h3("div", { style: { color: C2.inkSoft } }, "Local"), h3("div", { className: "font-semibold", "data-arqueo-contexto-local": "1" }, localNombre || estadoCierre?.local_id || estadoCierre?.localId || esperadoServidor.localId || localId || "—")),
+        h3("div", null, h3("div", { style: { color: C2.inkSoft } }, "Caja"), h3("div", { className: "font-semibold", "data-arqueo-contexto-caja": "1" }, estadoCierre?.cajaNombre || estadoCierre?.caja_id || estadoCierre?.cajaId || esperadoServidor.cajaId || "Pendiente")),
+        h3("div", null, h3("div", { style: { color: C2.inkSoft } }, "Terminal"), h3("div", { className: "font-semibold", "data-arqueo-contexto-terminal": "1" }, estadoCierre?.terminalNombre || estadoCierre?.terminal_id || estadoCierre?.terminalId || (estadoCierre?.sessionEstado === "ABIERTA" || estadoCierre?.sessionEstado === "EN_CIERRE" ? esperadoServidor.terminalId : null) || (Number(estadoCierre?.terminalesSesion) > 1 ? `${estadoCierre.terminalesSesion} terminales en esta sesión` : "No disponible"))),
+        h3("div", null, h3("div", { style: { color: C2.inkSoft } }, "Sesi\xF3n"), h3("div", { className: "font-semibold", "data-arqueo-contexto-sesion": "1" }, estadoCierre?.sessionId || estadoCierre?.session_id || esperadoServidor.sessionId ? ({ ABIERTA: "Abierta", EN_CIERRE: "En cierre", CIERRE_PROVISIONAL: "Cierre provisional", CERRADA_FINAL: "Cerrada" }[estadoCierre?.sessionEstado || esperadoServidor.sessionEstado] || "Identificada") : estadoCierre?.estado === "ERROR" ? (/no tiene una sesi[oó]n de caja abierta/i.test(String(estadoCierre.error || "")) ? "Sin sesi\xF3n abierta" : "No identificada") : "Consultando\u2026")),
         h3("div", null, h3("div", { style: { color: C2.inkSoft } }, "D\xEDa operativo"), h3("div", { className: "font-semibold" }, estadoCierre?.operating_day || estadoCierre?.operatingDay || esperadoServidor.operatingDay || fecha))
       ),
+      estadoCierre?.estado === "ERROR" && h3("div", { className: "text-[10.5px] mt-2", style: { color: C2.ink }, role: "status", "data-arqueo-contexto-motivo": "1" }, /no tiene una sesi[oó]n de caja abierta/i.test(String(estadoCierre.error || "")) ? "Este terminal no tiene ninguna sesi\xF3n de caja abierta ni un cierre que consultar. Para empezar, usa «Abrir sesión de caja»." : ["No se ha podido identificar la sesi\xF3n de caja de este terminal: ", estadoCierre.error || "motivo desconocido"]),
       h3("div", { className: "text-[10.5px] mt-2", style: { color: C2.inkSoft } }, esperadoDelServidor ? "El servidor valida local, terminal, sesi\xF3n y d\xEDa operativo al guardar." : "Modo local: el contexto de sesi\xF3n se validar\xE1 al sincronizar.")
     ),
     h3(Card, { className: "mb-4", style: { background: C2.accentSoft, border: "none" }, "data-arqueo-info": "1" }, h3("div", { className: "text-[12.5px]" }, "El efectivo esperado se calcula con la sesi\xF3n activa y el libro de caja; el contado admite 0 \u20AC y nunca se borra f\xEDsicamente.")),
@@ -28163,6 +28258,12 @@ function TerminalNavegadorTpv({ empresaId, localId }) {
       guardarTerminalNavegadorQA(clave, asignado);
       setTerminalId(asignado);
       setError("");
+      // F1-04: el resto del TPV se entera del terminal elegido sin recargar (borra el aviso «sin terminal asignado»).
+      try {
+        globalThis.__laSuiteMemoriaTerminalA02?.clear();
+        window.dispatchEvent(new CustomEvent("la-suite:terminal-asignado", { detail: { empresaId, localId, terminalId: asignado } }));
+      } catch (e2) {
+      }
     } catch {
       setError("El navegador no pudo guardar el terminal. Vuelve a intentarlo.");
     }
@@ -28183,7 +28284,7 @@ function TerminalNavegadorTpv({ empresaId, localId }) {
     error ? h("p", { role: "alert" }, error) : null
   );
 }
-function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, asignarMesaCuentaA07, listarResponsablesCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, nombreResponsableActualA07 = "", anularVenta, puedeAnularVenta = true, movimientos = [], aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, registrarAuditoria, iniciarCobroCuentaF4, reintentarCobroF4, reanudarEmisionesPendientesF4 = null, venderRapidoEfectivoA02 = null, leerEstadoCobroF4, emitirCheckoutFiscalC07D, cerrarCuentaPagadaF4, resolverTarjetaSimuladaQa, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, abrirSesionCajaA10, irACaja = null, listarCategoriasTpv = null, configurarCategoriasTpv = null, temaOscuro = false, setTemaOscuro = null, cerrarCuentasSinActividadA06 = null, puedeLimpiarCuentasA06 = false, local = null, configEmpresa, listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, mesaDestino, cargarSalaDestino, listarCuentasAparcadasA06 = null, unirCuentasA08 = null }) {
+function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, asignarMesaCuentaA07, listarResponsablesCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, nombreResponsableActualA07 = "", anularVenta, puedeAnularVenta = true, movimientos = [], aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, registrarAuditoria, iniciarCobroCuentaF4, reintentarCobroF4, reanudarEmisionesPendientesF4 = null, venderRapidoEfectivoA02 = null, leerEstadoCobroF4, emitirCheckoutFiscalC07D, cerrarCuentaPagadaF4, resolverTarjetaSimuladaQa, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, abrirSesionCajaA10, irACaja = null, listarCategoriasTpv = null, configurarCategoriasTpv = null, temaOscuro = false, setTemaOscuro = null, cerrarCuentasSinActividadA06 = null, puedeLimpiarCuentasA06 = false, rolPerfil = "", local = null, configEmpresa, listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, mesaDestino, cargarSalaDestino, listarCuentasAparcadasA06 = null, unirCuentasA08 = null }) {
   function ticketQrQaFixtureInicial(listaProductos) {
     try {
       const host = window.location.hostname;
@@ -29121,6 +29222,47 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
   const [mensajeDescuentoA09, setMensajeDescuentoA09] = (0, import_react4.useState)("");
   const [motivoOperacionA05, setMotivoOperacionA05] = (0, import_react4.useState)("");
   const [accionEnCursoA05, setAccionEnCursoA05] = (0, import_react4.useState)("");
+  // F1-05 (auditoría TPV, 13/12/2026): «Cancelar pedido» solo se ofrece a quien tiene el permiso efectivo
+  // ABC_PEDIDO_CANCELAR en este local, tal y como lo decide el servidor (plantilla del cargo + decisiones del
+  // local o de la empresa). Mismo patrón que «Reabrir cierre» y los reembolsos: nada de listas fijas de cargos.
+  // null = todavía no se sabe (no se enseña el botón); sin conexión a la nube, el pedido es local y se permite.
+  const [puedeCancelarPedidoF105, setPuedeCancelarPedidoF105] = (0, import_react4.useState)(null);
+  // F1-04: al elegir terminal en este navegador se borran los avisos de «terminal sin asignar» que ya no aplican.
+  (0, import_react4.useEffect)(() => {
+    if (typeof window === "undefined" || typeof window.addEventListener !== "function") return void 0;
+    const esAvisoTerminal = (texto) => /terminal TPV asignado|más de un terminal activo|terminal asignado|terminal_sin|terminal_contexto/i.test(String(texto || ""));
+    const limpiar = (anterior) => esAvisoTerminal(anterior) ? "" : anterior;
+    const alAsignar = () => {
+      [setErrorSalaA07, setErrorVenta, setErrorA05, setErrorAparcadasA06, setErrorCobroF4, setErrorSesionTPV, setErrorDescuentoA09, setErrorA04].forEach((fijar) => {
+        if (typeof fijar === "function") fijar(limpiar);
+      });
+    };
+    window.addEventListener("la-suite:terminal-asignado", alAsignar);
+    return () => window.removeEventListener("la-suite:terminal-asignado", alAsignar);
+  }, []);
+  (0, import_react4.useEffect)(() => {
+    let activo = true;
+    const enNube = typeof window !== "undefined" && window.__nubeActiva === true;
+    if (!enNube) {
+      setPuedeCancelarPedidoF105(true);
+      return void 0;
+    }
+    setPuedeCancelarPedidoF105(null);
+    if (!configEmpresa?.id || !local?.id || !rolPerfil) return void 0;
+    (async () => {
+      try {
+        const d2 = await configRpc("abc_obtener_capacidades_rol", { p_empresa_id: configEmpresa.id, p_local_id: local.id });
+        const fila = (d2?.capacidades || []).find((c3) => c3.capacidad === "ABC_PEDIDO_CANCELAR");
+        const celda = fila ? (fila.roles || []).find((r2) => r2.rol === rolPerfil) : null;
+        if (activo) setPuedeCancelarPedidoF105(celda ? celda.efectivo === true : false);
+      } catch (e2) {
+        if (activo) setPuedeCancelarPedidoF105(null);
+      }
+    })();
+    return () => {
+      activo = false;
+    };
+  }, [configEmpresa?.id, local?.id, rolPerfil]);
   const [errorVenta, setErrorVenta] = (0, import_react4.useState)("");
   // El modo se recuerda: un comercio de mostrador no tiene que pulsar
   // "Venta rapida" cada vez que recarga o se reinicia el terminal.
@@ -29433,15 +29575,43 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
     setMensajeDescuentoA09("");
   }, [pedidoOperativoA05?.cuentaId, local?.id, configEmpresa?.id]);
 
+  // F1-04 (ronda 4): al retomar una cuenta abierta por otra persona, el nombre del responsable solo se conocía
+  // tras abrir «relevo de responsable». Se pide la lista en silencio una vez por cuenta y responsable: el servidor
+  // solo la da a quien puede reasignar cuentas (ABC_CUENTA_REASIGNAR) y con la sesión de caja abierta; si no, se
+  // sigue mostrando «Otra persona del equipo», sin errores en pantalla.
+  const responsablesPedidosA07Ref = (0, import_react4.useRef)("");
+  (0, import_react4.useEffect)(() => {
+    const responsableId = String(pedidoOperativoA05?.responsableActual || mapaSalaA07?.responsableActual || "");
+    const cuentaId = String(pedidoOperativoA05?.cuentaId || "");
+    if (!responsableId || !cuentaId || typeof listarResponsablesCuentaA07 !== "function") return void 0;
+    if (mapaSalaA07?.currentUserId && responsableId === String(mapaSalaA07.currentUserId)) return void 0;
+    if (responsablesA07.some((r22) => String(r22.user_id || "") === responsableId)) return void 0;
+    const clave = cuentaId + ":" + responsableId;
+    if (responsablesPedidosA07Ref.current === clave) return void 0;
+    responsablesPedidosA07Ref.current = clave;
+    let vigente = true;
+    Promise.resolve().then(() => listarResponsablesCuentaA07()).then((r2) => {
+      if (vigente && r2?.ok && Array.isArray(r2.responsables)) setResponsablesA07(r2.responsables);
+    }).catch(() => {
+    });
+    return () => {
+      vigente = false;
+    };
+  }, [pedidoOperativoA05?.cuentaId, pedidoOperativoA05?.responsableActual, mapaSalaA07?.responsableActual, mapaSalaA07?.currentUserId]);
+
   function etiquetaResponsableA07(userId) {
     const id = String(userId || "");
     if (!id) return "Sin responsable";
     const candidato = responsablesA07.find((r22) => String(r22.user_id || "") === id);
-    if (candidato?.nombre) return candidato.nombre;
+    // F1-04 (ronda 4): si la ficha no tiene nombre, el servidor devuelve «Usuario» y los 8 últimos caracteres del
+    // identificador; se enseña el cargo en su lugar.
+    if (candidato?.nombre && !/^Usuario [0-9a-f]{8}$/i.test(String(candidato.nombre))) return candidato.nombre;
+    if (candidato?.rol) return String(candidato.rol) + " (sin nombre en su ficha)";
     if (mapaSalaA07?.currentUserId && id === String(mapaSalaA07.currentUserId) && nombreResponsableActualA07) {
       return nombreResponsableActualA07;
     }
-    return "Usuario …" + id.slice(-8);
+    // F1-04: sin permiso para ver la lista de responsables no se conoce el nombre; no se enseña un trozo de identificador.
+    return "Otra persona del equipo";
   }
 
   async function confirmarAsignacionMesaA07() {
@@ -29811,7 +29981,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
       if (pedidoIds.length === 0) return { ok: true, lineas: [] };
       const lineasResponse = await leerTodasLasFilasConPaginacionA09(() => supabase
         .from("pedido_lineas")
-        .select("id,pedido_id,producto_id,cantidad,unidad,estado,version,descuento_total,base,impuestos,total")
+        .select("id,pedido_id,producto_id,cantidad,unidad,estado,version,descuento_total,base,impuestos,total,snapshot_comercial")
         .eq("empresa_id", empresaId)
         .eq("local_id", localId)
         .in("pedido_id", pedidoIds)
@@ -30869,7 +31039,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
       return;
     }
     setEstadoCobroF4(resultado.estado || estadoCobroF4);
-    setMensajeCobroF4("Incidencia B04 abierta. El saldo queda bloqueado hasta resolverla.");
+    setMensajeCobroF4("Incidencia de cobro abierta. El saldo queda bloqueado hasta resolverla.");
   }
   async function resolverIncidenciaB04UI(incidencia) {
     if (procesandoIncidenciaB04 || !incidencia?.id) return;
@@ -30904,7 +31074,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
       return;
     }
     setEstadoCobroF4(resultado.estado || estadoCobroF4);
-    setMensajeCobroF4("Incidencia B04 resuelta. El estado del cobro se ha actualizado en el servidor.");
+    setMensajeCobroF4("Incidencia de cobro resuelta. El estado del cobro se ha actualizado en el servidor.");
   }
   function etiquetaEstadoIntentoF4(estado) {
     const valor = String(estado || "");
@@ -30990,13 +31160,13 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
           /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] mt-1", style: { color: C2.inkSoft } }, `${configFiscalC07D?.configuracion?.codigo_serie || "—"} · ${configFiscalC07D?.configuracion?.adapter_code || "—"} · entorno ${configFiscalC07D?.configuracion?.environment || "—"} · estado ${estadoConfigFiscalC07D}`))
         : /* @__PURE__ */ import_react4.default.createElement("div", { role: "alert", className: "p-2 rounded-lg mb-2", "data-c07d-config-status": "blocked", style: { background: C2.amberSoft, color: C2.ink } },
           /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] font-semibold" }, "Emisión fiscal bloqueada"),
-          /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] mt-1" }, configFiscalC07D?.error || `No existe una configuración C07-D VALIDADA/ACTIVA para este local (${estadoConfigFiscalC07D || "NO DISPONIBLE"}). El cobro no se cancela, pero el documento fiscal no se emitirá hasta completar la configuración en el servidor.`));
+          /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] mt-1" }, configFiscalC07D?.error || `Este local no tiene la emisión fiscal validada ni activa (estado: ${estadoConfigFiscalC07D || "no disponible"}). El cobro no se cancela, pero el documento fiscal no se emitirá hasta completar la configuración.`));
     return /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4" },
       /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between gap-2 mb-2" },
-        /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] font-semibold" }, "Cobro · F4"),
+        /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] font-semibold" }, "Cobro"),
         /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: refrescarCobroF4, disabled: cargandoCobroF4 || procesandoCobroF4 }, cargandoCobroF4 ? "Actualizando…" : "Actualizar")
       ),
-      /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] mb-2", style: { color: C2.inkSoft } }, "B05: el importe restante, el cambio y la caja se calculan y validan en servidor. Para un pago mixto, cobra una parte en efectivo y completa después con tarjeta."),
+      /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] mb-2", style: { color: C2.inkSoft } }, "El servidor calcula y comprueba el importe restante, el cambio y la caja. Para un pago mixto, cobra una parte en efectivo y completa después con tarjeta."),
       !pedidoListo ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] p-2 rounded-lg", style: { background: C2.amberSoft } }, "Envía el pedido antes de cobrar.") : null,
       configFiscalAviso,
       /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid grid-cols-3 gap-2 mb-2" },
@@ -31006,8 +31176,8 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
       ),
       estado?.estado ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px] mb-2" }, "Cuenta: ", /* @__PURE__ */ import_react4.default.createElement("b", null, tieneCheckout ? etiquetaEstadoTpv(ETIQUETA_ESTADO_COBRO_TPV, estado.estado) : "Lista para cobrar"), estado?.cuentaEstado ? " · Cuenta comercial: " + etiquetaEstadoTpv(ETIQUETA_ESTADO_CUENTA_TPV, estado.cuentaEstado) : "", ultimoIntento ? " · Último intento: " + etiquetaEstadoIntentoF4(ultimoIntento.estado) : "") : null,
       fiscal?.ok && Array.isArray(fiscal.documentos) && fiscal.documentos.length > 0 ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "p-2 rounded-lg mb-2", "data-c07d-qa-status": "visible", style: { background: C2.accentSoft, border: `1px solid ${C2.line}` } },
-        /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] font-semibold" }, "Fiscalización C07-D · QA"),
-        /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] mt-1", style: { color: C2.inkSoft } }, "Documento emitido en C05 y registrado en cadena. AEAT real desactivada; transporte simulado."),
+        /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] font-semibold" }, "Documento fiscal · QA"),
+        /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] mt-1", style: { color: C2.inkSoft } }, "Documento emitido y registrado en la cadena de documentos. Envío real a la AEAT desactivado; envío simulado."),
         fiscal.documentos.map((documento) => /* @__PURE__ */ import_react4.default.createElement("div", { key: documento.documento_id || documento.registro_id, className: "text-[11px] mt-1" }, `${documento.codigo_serie || "—"}-${documento.numero || "—"} · cola ${documento.cola_estado || "PENDIENTE"} · secuencia ${documento.secuencia || "—"}`)),
         fiscal.qr?.ok && fiscal.qr.qr_url ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "mt-2 pt-2 text-center", "data-qr-fiscal-live": "qa", style: { borderTop: `1px dashed ${C2.line}` } },
           /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px] font-semibold" }, "QR fiscal QA preparado"),
@@ -31031,10 +31201,10 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
           errorRectificacionP1 ? /* @__PURE__ */ import_react4.default.createElement("div", { role: "alert", className: "text-[10.5px] mb-2", style: { color: C2.red } }, errorRectificacionP1) : null,
           /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => { setErrorRectificacionP1(""); setRectificacionAbiertaP1(true); }, disabled: procesandoRectificacionP1 || !!resultadoRectificacionP1 }, resultadoRectificacionP1 ? "Rectificación registrada" : "Registrar rectificación")
         )
-      ) : fiscal?.ok === false ? /* @__PURE__ */ import_react4.default.createElement("div", { role: "status", className: "p-2 rounded-lg mb-2", "data-c07d-qa-status": "pending", style: { background: C2.amberSoft, color: C2.ink } }, "Cobro confirmado. Fiscalización C07-D pendiente: ", fiscal.error || "actualiza para reintentar.") : null,
+      ) : fiscal?.ok === false ? /* @__PURE__ */ import_react4.default.createElement("div", { role: "status", className: "p-2 rounded-lg mb-2", "data-c07d-qa-status": "pending", style: { background: C2.amberSoft, color: C2.ink } }, "Cobro confirmado. Documento fiscal pendiente: ", fiscal.error || "actualiza para reintentar.") : null,
       bloqueado ? /* @__PURE__ */ import_react4.default.createElement("div", { role: "alert", className: "text-[11.5px] p-2 rounded-lg mb-2", style: { background: C2.amberSoft, color: C2.ink } }, "Existe un intento pendiente, autorizado o desconocido. No se permite iniciar otro cobro sobre ese saldo.") : null,
       bloqueado && !incidenciaActiva ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "p-2 rounded-lg mb-2", style: { border: `1px solid ${C2.line}`, background: C2.surface } },
-        /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] font-semibold mb-1" }, "Abrir incidencia B04"),
+        /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] font-semibold mb-1" }, "Abrir incidencia de cobro"),
         /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] mb-2", style: { color: C2.inkSoft } }, "Registra el corte de respuesta y conserva la referencia del proveedor. La autorización se valida en el servidor."),
         /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Motivo" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: form.motivo, onChange: (e2) => cambiarFormularioIncidenciaB04("motivo", e2.target.value), placeholder: "Respuesta del proveedor perdida" })),
         /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid grid-cols-2 gap-2" },
@@ -31045,7 +31215,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
         /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, onClick: abrirIncidenciaB04UI, disabled: procesandoIncidenciaB04 }, procesandoIncidenciaB04 ? "Guardando…" : "Abrir incidencia")
       ) : null,
       incidenciaActiva ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "p-2 rounded-lg mb-2", style: { border: `1px solid ${C2.line}`, background: C2.surface } },
-        /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] font-semibold mb-1" }, "Incidencia B04 abierta"),
+        /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] font-semibold mb-1" }, "Incidencia de cobro abierta"),
         /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] mb-2", style: { color: C2.inkSoft } }, incidenciaActiva.motivo, " · ", incidenciaActiva.provider_reference || "sin referencia"),
         /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid grid-cols-2 gap-2" },
           /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Resultado verificado" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: form.estado, onChange: (e2) => cambiarFormularioIncidenciaB04("estado", e2.target.value), className: "w-full rounded-lg px-3 py-2 text-[12px]", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } }, /* @__PURE__ */ import_react4.default.createElement("option", { value: "CONFIRMADO" }, "Confirmado"), /* @__PURE__ */ import_react4.default.createElement("option", { value: "RECHAZADO" }, "Rechazado"), /* @__PURE__ */ import_react4.default.createElement("option", { value: "CANCELADO" }, "Cancelado"))),
@@ -31427,6 +31597,49 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
   }
 
 
+  // F1-04 (ronda 4): en la auditoría del descuento se enseña el nombre del producto (el de la venta, guardado en la
+  // línea, o el del catálogo) y el número de la línea dentro de la cuenta. Los identificadores siguen en el registro
+  // técnico: atributos data-producto-id / data-linea-id y el texto emergente (title) de cada fila.
+  function nombreProductoAuditoriaA09(row) {
+    const nombreVenta = row?.snapshot_comercial && typeof row.snapshot_comercial === "object" ? String(row.snapshot_comercial.nombre || "").trim() : "";
+    if (nombreVenta) return nombreVenta;
+    const id = String(row?.producto_id || "");
+    const delCatalogo = id ? (productos || []).find((p22) => p22 && String(p22.id) === id) : null;
+    if (delCatalogo?.nombre) return String(delCatalogo.nombre);
+    return id ? "Producto que ya no está en el catálogo" : "Sin producto";
+  }
+  function etiquetaLineaAuditoriaA09(lineaId) {
+    const id = String(lineaId || "");
+    const indice = id ? auditoriaDescuentosA09.efectosStock.findIndex((l22) => String(l22?.id || "") === id) : -1;
+    if (indice < 0) return "línea de la venta";
+    return "línea " + (indice + 1) + " (" + nombreProductoAuditoriaA09(auditoriaDescuentosA09.efectosStock[indice]) + ")";
+  }
+  // F1-04 (ronda 6): el panel del descuento ya no enseña códigos internos («PERCENT», «ESCALADO»,
+  // «CUENTA_DESCUENTO_APLICADO», «Stack aplicado») ni fechas ISO a la Cajero/a. El valor original del servidor
+  // queda en el registro técnico: atributos data-estado / data-tipo / data-decision / data-evento / data-fecha.
+  function textoAuditoriaA09(valor, porDefecto) {
+    const crudo = String(valor ?? "").trim();
+    if (!crudo) return porDefecto || "—";
+    const textos = {
+      PERCENT: "Porcentaje", AMOUNT: "Importe", COURTESY: "Cortesía", DESCUENTO: "Descuento",
+      PENDIENTE: "Pendiente", APROBADA: "Aprobada", RECHAZADA: "Rechazada", INVALIDADA: "Invalidada", APLICADA: "Aplicada",
+      APROBAR: "Aprobación", RECHAZAR: "Rechazo", INTENTO: "Intento",
+      CUENTA_DESCUENTO_APLICADO: "Descuento aplicado a la cuenta"
+    };
+    const clave = crudo.toUpperCase();
+    if (Object.prototype.hasOwnProperty.call(textos, clave)) return textos[clave];
+    if (/^[A-Z0-9_]+$/.test(crudo) || (/_/.test(crudo) && /^[a-z0-9_]+$/.test(crudo))) {
+      const texto = crudo.toLowerCase().replace(/_+/g, " ").trim();
+      return texto.charAt(0).toUpperCase() + texto.slice(1);
+    }
+    return crudo;
+  }
+  function fechaAuditoriaA09(valor) {
+    if (!valor) return "sin fecha";
+    const fecha = new Date(valor);
+    if (Number.isNaN(fecha.getTime())) return String(valor);
+    return fecha.toLocaleString("es-ES", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  }
   function renderDescuentoCuentaA09() {
     if (!operacionesCuentaAbiertas) return null;
     if (modoTPV === "RAPIDA") return null;
@@ -31439,7 +31652,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
         /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between gap-2" },
           /* @__PURE__ */ import_react4.default.createElement("div", null,
             /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] font-semibold" }, "Descuento / cortesía"),
-            /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] mt-1", style: { color: C2.inkSoft } }, "Aplica límites A09; las políticas de doble autorización requieren segunda firma y los excesos de rol se escalan.")
+            /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] mt-1", style: { color: C2.inkSoft } }, "Se aplican los límites de descuento de tu cargo; las políticas de doble autorización requieren segunda firma y los excesos de rol se escalan.")
           ),
           /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, onClick: abrirDescuentoCuentaA09 }, "Abrir")
         )
@@ -31475,57 +31688,56 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
       /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: () => enviarDescuentoA09(), disabled: procesandoDescuentoA09 || !motivoDescuentoA09.trim() || (tipoDescuentoA09 !== "COURTESY" && !valorDescuentoA09) }, procesandoDescuentoA09 ? "Procesando…" : "Aplicar / solicitar"),
       /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] mt-2", style: { color: C2.inkSoft } }, "Las políticas con doble autorización requieren que otra persona apruebe; la aprobación no aplica el descuento por sí sola."),
       descuentosAplicadosA09.length > 0 ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "mt-3" },
-        /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] font-semibold mb-1" }, "Stack aplicado · ", descuentosAplicadosA09.length, " operaciones"),
+        /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] font-semibold mb-1" }, "Descuentos aplicados · ", descuentosAplicadosA09.length),
         /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] mb-2", style: { color: C2.inkSoft } }, "Cada operación se aplica sobre la base restante y el servidor vuelve a validar el límite acumulado."),
-        descuentosAplicadosA09.map((row) => /* @__PURE__ */ import_react4.default.createElement("div", { key: row.operationId, className: "p-2 rounded-lg mb-2", style: { border: "1px solid " + C2.line } },
-          /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] font-semibold" }, String(row.tipo || ""), " · €", fmt(row.importe), " · ", row.repartos, " reparto", row.repartos === 1 ? "" : "s"),
+        descuentosAplicadosA09.map((row) => /* @__PURE__ */ import_react4.default.createElement("div", { key: row.operationId, className: "p-2 rounded-lg mb-2", style: { border: "1px solid " + C2.line }, "data-tipo": String(row.tipo || "") },
+          /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] font-semibold" }, textoAuditoriaA09(row.tipo, "Descuento"), " · €", fmt(row.importe), " · ", row.repartos, " reparto", row.repartos === 1 ? "" : "s"),
           /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] mt-1", style: { color: C2.inkSoft } }, row.motivo || "Sin motivo registrado", row.lineas > 0 ? " · "+row.lineas+" línea"+(row.lineas === 1 ? "" : "s") : "")
         ))
       ) : /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] mt-3", style: { color: C2.inkSoft } }, "No hay descuentos aplicados en esta cuenta."),
       /* @__PURE__ */ import_react4.default.createElement("div", { className: "mt-3" },
-        /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] font-semibold mb-1" }, "Auditoría A09 · historial"),
+        /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] font-semibold mb-1" }, "Historial de descuentos"),
         /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] mb-2", style: { color: C2.inkSoft } }, "Incluye solicitud, aprobación o rechazo, invalidación y aplicación. Los reversos económicos siguen el flujo transaccional correspondiente."),
         errorAuditoriaDescuentosA09 ? /* @__PURE__ */ import_react4.default.createElement("div", { role: "alert", className: "text-[11px] mb-2 p-2 rounded-lg", style: { background: "#FCE8E6", color: C2.red } }, "⚠ ", errorAuditoriaDescuentosA09) : null,
         auditoriaDescuentosA09.solicitudes.length > 0 ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "mb-2" },
           /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] font-semibold mb-1" }, "Solicitudes y estado final"),
           auditoriaDescuentosA09.solicitudes.map((row) => {
             const op = row?.snapshot?.operation || {};
-            const operationId = String(row?.operation_id || "").slice(-16);
             const resultado = row?.resultado || {};
-            return /* @__PURE__ */ import_react4.default.createElement("div", { key: "audit-request-" + row.operation_id, className: "p-2 rounded-lg mb-2", style: { border: "1px solid " + C2.line } },
-              /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px] font-semibold" }, String(row?.estado || ""), " · ", String(op?.tipo || "DESCUENTO"), " · …", operationId),
-              /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10px] mt-1", style: { color: C2.inkSoft } }, "Solicitud: ", row?.solicitada_at || "sin fecha", " · Motivo: ", row?.motivo || "sin motivo"),
-              row?.autorizada_at ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10px] mt-1", style: { color: C2.inkSoft } }, "Decisión: ", row.autorizada_at, " · ", row.motivo_autorizacion || "sin motivo de autorización") : null,
-              row?.aplicada_at ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10px] mt-1", style: { color: C2.inkSoft } }, "Aplicación: ", row.aplicada_at) : null,
-              resultado?.error ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10px] mt-1", style: { color: C2.red } }, "Resultado: ", String(resultado.error)) : null
+            return /* @__PURE__ */ import_react4.default.createElement("div", { key: "audit-request-" + row.operation_id, className: "p-2 rounded-lg mb-2", style: { border: "1px solid " + C2.line }, title: "Operación " + String(row?.operation_id || "—"), "data-operacion-id": String(row?.operation_id || ""), "data-estado": String(row?.estado || ""), "data-tipo": String(op?.tipo || ""), "data-fecha": String(row?.solicitada_at || "") },
+              /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px] font-semibold" }, textoAuditoriaA09(row?.estado, "Sin estado"), " · ", textoAuditoriaA09(op?.tipo, "Descuento")),
+              /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10px] mt-1", style: { color: C2.inkSoft } }, "Solicitud: ", fechaAuditoriaA09(row?.solicitada_at), " · Motivo: ", row?.motivo || "sin motivo"),
+              row?.autorizada_at ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10px] mt-1", style: { color: C2.inkSoft } }, "Decisión: ", fechaAuditoriaA09(row.autorizada_at), " · ", row.motivo_autorizacion || "sin motivo de autorización") : null,
+              row?.aplicada_at ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10px] mt-1", style: { color: C2.inkSoft } }, "Aplicación: ", fechaAuditoriaA09(row.aplicada_at)) : null,
+              resultado?.error ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10px] mt-1", style: { color: C2.red } }, "Resultado: ", textoAuditoriaA09(resultado.error)) : null
             );
           })
         ) : null,
         auditoriaDescuentosA09.intentos.length > 0 ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "mb-2" },
           /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] font-semibold mb-1" }, "Intentos de aprobación · ", auditoriaDescuentosA09.intentos.length),
-          auditoriaDescuentosA09.intentos.map((row) => /* @__PURE__ */ import_react4.default.createElement("div", { key: "audit-attempt-" + row.attempt_id, className: "text-[10px] p-2 rounded-lg mb-1", style: { border: "1px solid " + C2.line, color: C2.inkSoft } }, String(row?.decision || "INTENTO"), " · ", row?.occurred_at || "sin fecha", " · ", row?.motivo || "sin motivo", " · ", String(row?.resultado?.status || row?.resultado?.error || "registrado")))
+          auditoriaDescuentosA09.intentos.map((row) => /* @__PURE__ */ import_react4.default.createElement("div", { key: "audit-attempt-" + row.attempt_id, className: "text-[10px] p-2 rounded-lg mb-1", style: { border: "1px solid " + C2.line, color: C2.inkSoft }, title: "Intento " + String(row?.attempt_id || "—"), "data-decision": String(row?.decision || ""), "data-fecha": String(row?.occurred_at || "") }, textoAuditoriaA09(row?.decision, "Intento"), " · ", fechaAuditoriaA09(row?.occurred_at), " · ", row?.motivo || "sin motivo", " · ", textoAuditoriaA09(row?.resultado?.status || row?.resultado?.error, "registrado")))
         ) : null,
         auditoriaDescuentosA09.aplicaciones.length > 0 ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "mb-2" },
           /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] font-semibold mb-1" }, "Aplicaciones registradas · ", auditoriaDescuentosA09.aplicaciones.length),
-        auditoriaDescuentosA09.aplicaciones.map((row) => /* @__PURE__ */ import_react4.default.createElement("div", { key: "audit-applied-" + row.operation_id + "-" + row.reparto_id, className: "text-[10px] p-2 rounded-lg mb-1", style: { border: "1px solid " + C2.line, color: C2.inkSoft } }, String(row?.tipo || "DESCUENTO"), " · €", fmt(row?.importe), " · ", row?.created_at || "sin fecha", " · operación …", String(row?.operation_id || "").slice(-16)))
+        auditoriaDescuentosA09.aplicaciones.map((row) => /* @__PURE__ */ import_react4.default.createElement("div", { key: "audit-applied-" + row.operation_id + "-" + row.reparto_id, className: "text-[10px] p-2 rounded-lg mb-1", style: { border: "1px solid " + C2.line, color: C2.inkSoft }, title: "Operación " + String(row?.operation_id || "—"), "data-operacion-id": String(row?.operation_id || ""), "data-tipo": String(row?.tipo || ""), "data-fecha": String(row?.created_at || "") }, textoAuditoriaA09(row?.tipo, "Descuento"), " · €", fmt(row?.importe), " · ", fechaAuditoriaA09(row?.created_at), ""))
         ) : null,
         /* @__PURE__ */ import_react4.default.createElement("div", { className: "mb-2" },
           /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] font-semibold mb-1" }, "Efectos de caja · conciliación"),
-        auditoriaDescuentosA09.efectosCaja.length > 0 ? auditoriaDescuentosA09.efectosCaja.map((row) => /* @__PURE__ */ import_react4.default.createElement("div", { key: "audit-cash-" + row.operation_id, className: "text-[10px] p-2 rounded-lg mb-1", style: { border: "1px solid " + C2.line, color: C2.inkSoft } }, String(row?.checkout?.estado || "CHECKOUT"), " · ", String(row?.pago?.estado || "PAGO"), " · ", String(row?.medio_pago || row?.pago?.medio || "EFECTIVO"), " · importe €", fmt(row?.importe), " · efecto efectivo €", fmt(row?.efecto_efectivo), " · ", row?.created_at || "sin fecha")) : /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10px]", style: { color: C2.inkSoft } }, "Sin movimientos de caja asociados: el descuento solo modifica el total comercial; el cobro posterior registra el importe neto.")
+        auditoriaDescuentosA09.efectosCaja.length > 0 ? auditoriaDescuentosA09.efectosCaja.map((row) => /* @__PURE__ */ import_react4.default.createElement("div", { key: "audit-cash-" + row.operation_id, className: "text-[10px] p-2 rounded-lg mb-1", style: { border: "1px solid " + C2.line, color: C2.inkSoft }, "data-estado": String(row?.checkout?.estado || "") + "/" + String(row?.pago?.estado || ""), "data-fecha": String(row?.created_at || "") }, "Cobro ", textoAuditoriaA09(row?.checkout?.estado, "sin estado").toLowerCase(), " · pago ", textoAuditoriaA09(row?.pago?.estado, "sin estado").toLowerCase(), " · ", textoAuditoriaA09(row?.medio_pago || row?.pago?.medio, "Efectivo"), " · importe €", fmt(row?.importe), " · efecto efectivo €", fmt(row?.efecto_efectivo), " · ", fechaAuditoriaA09(row?.created_at))) : /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10px]", style: { color: C2.inkSoft } }, "Sin movimientos de caja asociados: el descuento solo modifica el total comercial; el cobro posterior registra el importe neto.")
         ),
         /* @__PURE__ */ import_react4.default.createElement("div", { className: "mb-2" },
           /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] font-semibold mb-1" }, "Stock · líneas · producto"),
-          /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10px] mb-1", style: { color: C2.inkSoft } }, "El descuento A09 conserva producto, cantidad y unidad; solo actualiza los importes comerciales de la línea y no genera movimientos de stock."),
-          auditoriaDescuentosA09.efectosStock.length > 0 ? auditoriaDescuentosA09.efectosStock.map((row) => /* @__PURE__ */ import_react4.default.createElement("div", { key: "audit-stock-" + row.id, className: "text-[10px] p-2 rounded-lg mb-1", style: { border: "1px solid " + C2.line, color: C2.inkSoft } }, "Producto ", String(row?.producto_id || "sin producto"), " · cantidad ", fmt(row?.cantidad), " ", String(row?.unidad || ""), " · línea ", String(row?.id || "").slice(-16), row?.descuentos?.length ? " · descuentos " + row.descuentos.length : " · sin descuento registrado")) : /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10px]", style: { color: C2.inkSoft } }, "No hay líneas comerciales asociadas a esta cuenta."),
+          /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10px] mb-1", style: { color: C2.inkSoft } }, "El descuento conserva producto, cantidad y unidad; solo actualiza los importes de la línea y no genera movimientos de stock."),
+          auditoriaDescuentosA09.efectosStock.length > 0 ? auditoriaDescuentosA09.efectosStock.map((row, indiceLinea) => /* @__PURE__ */ import_react4.default.createElement("div", { key: "audit-stock-" + row.id, className: "text-[10px] p-2 rounded-lg mb-1", style: { border: "1px solid " + C2.line, color: C2.inkSoft }, title: "Producto " + String(row?.producto_id || "—") + " · línea " + String(row?.id || "—"), "data-producto-id": String(row?.producto_id || ""), "data-linea-id": String(row?.id || "") }, "Línea ", indiceLinea + 1, ": ", nombreProductoAuditoriaA09(row), " · cantidad ", fmt(row?.cantidad), " ", String(row?.unidad || ""), row?.descuentos?.length ? " · descuentos " + row.descuentos.length : " · sin descuento registrado")) : /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10px]", style: { color: C2.inkSoft } }, "No hay líneas comerciales asociadas a esta cuenta."),
         ),
         /* @__PURE__ */ import_react4.default.createElement("div", { className: "mb-2" },
-          /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] font-semibold mb-1" }, "Fiscalización · alcance A09"),
+          /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] font-semibold mb-1" }, "Fiscalización · alcance del descuento"),
           /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10px] mb-1", style: { color: C2.inkSoft } }, "Una línea con fiscalización activa bloquea el descuento; la fiscalización parcial no se aplica en este alcance y no se modifica desde el TPV."),
-          auditoriaDescuentosA09.fiscalizacion.length > 0 ? auditoriaDescuentosA09.fiscalizacion.map((row) => /* @__PURE__ */ import_react4.default.createElement("div", { key: "audit-fiscal-" + row.id, className: "text-[10px] p-2 rounded-lg mb-1", style: { border: "1px solid " + C2.line, color: C2.inkSoft } }, String(row?.venta?.estado || "VENTA FISCAL"), " · línea ", String(row?.source_line_id || "").slice(-16), " · cantidad ", fmt(row?.cantidad), " · total €", fmt(row?.total), " · ", row?.created_at || "sin fecha")) : /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10px]", style: { color: C2.inkSoft } }, "Sin líneas fiscales activas asociadas a esta cuenta."),
+          auditoriaDescuentosA09.fiscalizacion.length > 0 ? auditoriaDescuentosA09.fiscalizacion.map((row) => /* @__PURE__ */ import_react4.default.createElement("div", { key: "audit-fiscal-" + row.id, className: "text-[10px] p-2 rounded-lg mb-1", style: { border: "1px solid " + C2.line, color: C2.inkSoft }, title: "Línea " + String(row?.source_line_id || "—"), "data-linea-id": String(row?.source_line_id || ""), "data-estado": String(row?.venta?.estado || ""), "data-fecha": String(row?.created_at || "") }, "Venta fiscal ", textoAuditoriaA09(row?.venta?.estado, "sin estado").toLowerCase(), " · ", etiquetaLineaAuditoriaA09(row?.source_line_id), " · cantidad ", fmt(row?.cantidad), " · total €", fmt(row?.total), " · ", fechaAuditoriaA09(row?.created_at))) : /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10px]", style: { color: C2.inkSoft } }, "Sin líneas fiscales activas asociadas a esta cuenta."),
         ),
         auditoriaDescuentosA09.eventos.length > 0 ? /* @__PURE__ */ import_react4.default.createElement("div", null,
-          /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] font-semibold mb-1" }, "Eventos server-side · ", auditoriaDescuentosA09.eventos.length),
-          auditoriaDescuentosA09.eventos.map((row) => /* @__PURE__ */ import_react4.default.createElement("div", { key: "audit-event-" + row.operation_id + "-" + row.occurred_at, className: "text-[10px] p-2 rounded-lg mb-1", style: { border: "1px solid " + C2.line, color: C2.inkSoft } }, String(row?.event_type || "EVENTO"), " · ", row?.occurred_at || "sin fecha", " · operación …", String(row?.operation_id || "").slice(-16)))
+          /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] font-semibold mb-1" }, "Eventos registrados en el servidor · ", auditoriaDescuentosA09.eventos.length),
+          auditoriaDescuentosA09.eventos.map((row) => /* @__PURE__ */ import_react4.default.createElement("div", { key: "audit-event-" + row.operation_id + "-" + row.occurred_at, className: "text-[10px] p-2 rounded-lg mb-1", style: { border: "1px solid " + C2.line, color: C2.inkSoft }, title: "Operación " + String(row?.operation_id || "—"), "data-operacion-id": String(row?.operation_id || ""), "data-evento": String(row?.event_type || ""), "data-fecha": String(row?.occurred_at || "") }, textoAuditoriaA09(row?.event_type, "Evento"), " · ", fechaAuditoriaA09(row?.occurred_at), ""))
         ) : null,
         auditoriaDescuentosA09.solicitudes.length === 0 && auditoriaDescuentosA09.intentos.length === 0 && auditoriaDescuentosA09.aplicaciones.length === 0 && auditoriaDescuentosA09.eventos.length === 0 && auditoriaDescuentosA09.efectosCaja.length === 0 && auditoriaDescuentosA09.efectosStock.length === 0 && auditoriaDescuentosA09.fiscalizacion.length === 0 && !errorAuditoriaDescuentosA09 ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px]", style: { color: C2.inkSoft } }, "No hay registros de auditoría para esta cuenta.") : null
       ),
@@ -31537,8 +31749,8 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
         activas.map((row) => {
           const op = row?.snapshot?.operation || {};
           const requiereEscalado = op.requiere_escalado === true;
-          return /* @__PURE__ */ import_react4.default.createElement("div", { key: row.operation_id, className: "p-2 rounded-lg mb-2", style: { border: "1px solid " + C2.line } },
-            /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] font-semibold" }, String(row.estado || ""), " · ", String(op.tipo || ""), " · €", fmt(Number(op.importe_descuento) || 0), requiereEscalado ? " · ESCALADO" : " · DOBLE AUTORIZACIÓN"),
+          return /* @__PURE__ */ import_react4.default.createElement("div", { key: row.operation_id, className: "p-2 rounded-lg mb-2", style: { border: "1px solid " + C2.line }, "data-operacion-id": String(row.operation_id || ""), "data-estado": String(row.estado || ""), "data-tipo": String(op.tipo || ""), "data-motivo-autorizacion": requiereEscalado ? "ESCALADO" : "DOBLE_AUTORIZACION" },
+            /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] font-semibold" }, textoAuditoriaA09(row.estado, "Sin estado"), " · ", textoAuditoriaA09(op.tipo, "Descuento"), " · €", fmt(Number(op.importe_descuento) || 0), requiereEscalado ? " · Por encima del límite del cargo" : " · Doble autorización"),
             /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] mt-1", style: { color: C2.inkSoft } }, requiereEscalado ? "Supera el límite del rol solicitante; debe autorizarla alguien con capacidad suficiente." : "La política exige una segunda autorización de otra persona; la aprobación no aplica el descuento por sí sola."),
             row.estado === "PENDIENTE" ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2 mt-2 flex-wrap" },
               /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, onClick: () => decidirAutorizacionA09(row, "APROBAR"), disabled: procesandoDescuentoA09 || !motivoAutorizacionA09.trim() }, "Aprobar"),
@@ -31823,7 +32035,9 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
     if (!pedido || !pedido.pedidoId) return null;
     const terminal = pedido.pedidoEstado === "CERRADO" || pedido.pedidoEstado === "CANCELADO";
     const tieneServidas = (pedido.lineas || []).some((l22) => l22.estado === "SERVIDA");
-    const puedeCancelarPedido = !terminal && !tieneServidas;
+    const cancelarPedidoPosible = !terminal && !tieneServidas;
+    const puedeCancelarPedido = cancelarPedidoPosible && puedeCancelarPedidoF105 === true;
+    const cancelarPedidoSinPermiso = cancelarPedidoPosible && puedeCancelarPedidoF105 === false;
     const puedeEnviarPedido = pedido.pedidoEstado === "ABIERTO" && (pedido.lineas || []).some((l22) => !["CANCELADA", "ENVIADA", "EN_PREPARACION", "PREPARADA", "SERVIDA"].includes(l22.estado));
     return /* @__PURE__ */ import_react4.default.createElement(
       Card,
@@ -31857,7 +32071,8 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
       }),
       !terminal ? /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Motivo de cancelación (obligatorio para cancelar)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: motivoOperacionA05, onChange: (e2) => setMotivoOperacionA05(e2.target.value), placeholder: "Error de pedido, cliente cancela…" })) : null,
       errorA05 ? /* @__PURE__ */ import_react4.default.createElement("div", { role: "alert", className: "text-[12px] mb-2 p-2 rounded-lg", style: { background: "#FCE8E6", color: C2.red } }, "⚠ ", errorA05) : null,
-      puedeCancelarPedido ? /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "danger", onClick: () => ejecutarAccionA05("CANCELAR_PEDIDO"), disabled: !!accionEnCursoA05 || !motivoOperacionA05.trim() }, accionEnCursoA05 === "CANCELAR_PEDIDO:pedido" ? "Cancelando…" : "Cancelar pedido") : null
+      puedeCancelarPedido ? /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "danger", onClick: () => ejecutarAccionA05("CANCELAR_PEDIDO"), disabled: !!accionEnCursoA05 || !motivoOperacionA05.trim() }, accionEnCursoA05 === "CANCELAR_PEDIDO:pedido" ? "Cancelando…" : "Cancelar pedido") : null,
+      cancelarPedidoSinPermiso ? /* @__PURE__ */ import_react4.default.createElement("div", { role: "status", "data-cancelar-pedido-sin-permiso": "1", className: "text-[11.5px]", style: { color: C2.inkSoft } }, "Tu cargo no tiene permiso para cancelar un pedido entero. Pídeselo a quien lo tenga en este local.") : null
     );
   }
 
@@ -31874,7 +32089,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
             ? "Venta rápida de mostrador: producto, pago y ticket sin mesas ni cocina."
             : "Sala y restaurante: cuentas abiertas, mesas, cocina y reparto.")
         ),
-        h3("span", { className: "text-[10px] font-semibold uppercase tracking-wide", style: { color: C2.accent } }, esRapida ? "MOSTRADOR" : "SALA")
+        h3("span", { className: "text-[10px] font-semibold uppercase tracking-wide whitespace-nowrap shrink-0", style: { color: C2.accent }, "data-tpv-modo-etiqueta": "1" }, esRapida ? "MOSTRADOR" : "SALA")
       ),
       h3("div", { className: "grid grid-cols-2 gap-2", role: "group", "aria-label": "Modo de venta" },
         h3("button", {
@@ -32154,7 +32369,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
         resultado?.ok ? h3(Pill2, { color: C2.accent }, "PAGADA") : null
       ),
       resultado?.ok ? h3("div", { className: "text-[12px]" }, "Total €", fmt(resultado.total), " · ", resultado.medio === "EFECTIVO" ? "efectivo" : "tarjeta", resultado.medio === "EFECTIVO" ? ` · cambio €${fmt(resultado.cambio)}` : "") : h3("div", { className: "text-[11.5px]" }, resultado?.paid ? "Pago confirmado, pero la cuenta sigue abierta. No repitas el cobro; continúa en Sala para cerrar formalmente." : "La cuenta se conserva en el servidor para continuarla sin duplicar la venta."),
-      resultado?.fiscal?.ok === false ? h3("div", { className: "text-[11px] mt-2", style: { color: C2.amber } }, "Venta cerrada. Emisión fiscal pendiente de configuración C07-D.") : null,
+      resultado?.fiscal?.ok === false ? h3("div", { className: "text-[11px] mt-2", style: { color: C2.amber } }, "Venta cerrada. El documento fiscal queda pendiente: falta configurar la emisión fiscal de este local.") : null,
       resultado?.ok && ticketUltimaVentaRapida ? h3("div", { className: "flex gap-2 mt-2" },
         h3(Btn, { small: true, variant: "ghost", "data-ticket-quick": "1", onClick: () => setTicketVenta(ticketUltimaVentaRapida) }, "Ver ticket"),
         h3(Btn, { small: true, variant: "ghost", "data-ticket-quick-imprimir": "1", onClick: () => imprimirTicketDirecto(ticketUltimaVentaRapida) }, "Imprimir ticket")) : null,
@@ -32250,7 +32465,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
       }
     },
     c22
-  ))), flechaCategoriasCaja(1), presentacionCategorias.puedeConfigurar ? /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: abrirEditorCategorias }, "Categor\u00edas") : null), /* @__PURE__ */ import_react4.default.createElement("div", { className: "tpv-rejilla mb-3", ref: refRejillaTpv, style: filasRejillaCaja ? { "--tpv-filas": filasRejillaCaja } : !modoCajaTpv && columnasContenedorTpv ? { gridTemplateColumns: `repeat(${columnasContenedorTpv}, minmax(0, 1fr))` } : void 0 }, visiblesPagina.map((p22) => {
+  )), !cajaOrbita && presentacionCategorias.puedeConfigurar ? /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: abrirEditorCategorias, claseExtra: "shrink-0 whitespace-nowrap" }, "Categor\u00edas") : null), flechaCategoriasCaja(1), cajaOrbita && presentacionCategorias.puedeConfigurar ? /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: abrirEditorCategorias, claseExtra: "shrink-0 whitespace-nowrap" }, "Categor\u00edas") : null), /* @__PURE__ */ import_react4.default.createElement("div", { className: "tpv-rejilla mb-3", ref: refRejillaTpv, style: filasRejillaCaja ? { "--tpv-filas": filasRejillaCaja } : !modoCajaTpv && columnasContenedorTpv ? { gridTemplateColumns: `repeat(${columnasContenedorTpv}, minmax(0, 1fr))` } : void 0 }, visiblesPagina.map((p22) => {
     const precioConIva = precioNeto(p22) * (1 + ivaDe(p22) / 100);
     const cantidadEnCarrito = carrito.filter((l22) => l22.productoId === p22.id).reduce((acc, l22) => acc + (Number(l22.cantidad) || 0), 0);
     const sinStock = (Number(p22.stockPisoVenta) || 0) <= 0;
@@ -32298,7 +32513,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
       disabled: enviandoVenta || medioPago === "Efectivo" && cambio !== null && cambio < 0 || medioPago === "Mixto" && (Number(importeTarjetaMixto) < 0 || Number(importeTarjetaMixto) > total || restoEfectivoMixto > 0 && cambio !== null && cambio < 0)
     },
     enviandoVenta ? "Cobrando\u2026" : "Confirmar venta"
-  ), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setShowCobro(false), disabled: enviandoVenta }, "Cancelar"))), confirmacion && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => !procesandoA05 && setConfirmacion(null), title: confirmacion.pedidoEstado === "ENVIADO" ? "Pedido enviado" : "Pedido guardado" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] mb-2" }, confirmacion.currencyCode || "EUR", " ", fmt(confirmacion.total), " · ", confirmacion.n, " línea(s)"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mb-2", style: { color: C2.inkSoft } }, "Cuenta ", confirmacion.cuentaId || "", " · Pedido ", confirmacion.pedidoId || "", confirmacion.modalidad ? " · Modalidad: " + (MODALIDADES_ETIQUETA_A02[confirmacion.modalidad] || confirmacion.modalidad) : ""), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2 font-semibold", style: { color: confirmacion.pedidoEstado === "ENVIADO" ? C2.accent : C2.ink } }, "Estado operativo: ", etiquetaEstadoTpv(ETIQUETA_ESTADO_PEDIDO_TPV, confirmacion.pedidoEstado || "ABIERTO")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mb-3", style: { color: C2.inkSoft } }, confirmacion.pedidoEstado === "ENVIADO" ? "A05 ha confirmado las líneas y enviado el pedido. Continúa su preparación, servido o cancelación desde el panel operativo del TPV." : "A02/A04 han persistido cuenta, pedido y líneas. A05 puede confirmar las líneas y enviar el pedido sin registrar cobro, documento fiscal ni movimiento de stock."), errorA05 && /* @__PURE__ */ import_react4.default.createElement("div", { role: "alert", className: "text-[12px] mb-3 p-2 rounded-lg", style: { background: "#FCE8E6", color: C2.red } }, "⚠ ", errorA05), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, confirmacion.pedidoEstado !== "ENVIADO" ? /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: enviarPedidoGuardadoA05, disabled: procesandoA05 }, procesandoA05 ? "Enviando pedido…" : "Enviar pedido") : null, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setConfirmacion(null), disabled: procesandoA05 }, confirmacion.pedidoEstado === "ENVIADO" ? "Aceptar" : "Cerrar"))), capaCaja("ventas", "Ventas del d\xEDa", renderHistorialVentas()), !historialVentasAbierto && renderTicketVenta(), confirmAnular && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => setConfirmAnular(null), title: "Anular esta venta" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-3" }, /* @__PURE__ */ import_react4.default.createElement("b", null, confirmAnular.resumen), " \xB7 \u20AC", fmt(confirmAnular.importe)), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-3", style: { color: C2.inkSoft } }, "El stock de esos productos volver\xE1 al piso de venta, y quedar\xE1 registrada la anulaci\xF3n. La venta original no se borra: se ve que existi\xF3 y que se anul\xF3."), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Motivo (opcional)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: motivoAnular, onChange: (e2) => setMotivoAnular(e2.target.value), placeholder: "Cobro duplicado, importe incorrecto\u2026" })), errorAnular && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2", role: "alert", style: { color: C2.red } }, errorAnular), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2 mt-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "danger", onClick: confirmarAnulacion, disabled: procesandoAnulacion }, procesandoAnulacion ? "Anulando\u2026" : "S\xED, anular la venta"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setConfirmAnular(null), disabled: procesandoAnulacion }, "Cancelar"))), lineasCarrito.length > 0 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "tpv-dock p-2 rounded-xl flex items-center justify-between gap-2", style: { background: C2.surface, border: "1px solid " + C2.line } }, /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px]", style: { color: C2.inkSoft } }, unidadesCarritoTpv, unidadesCarritoTpv === 1 ? " unidad" : " unidades"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "mono font-bold text-[17px] leading-none", style: { color: C2.accent } }, "€", fmt(total))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-1.5" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => refTicketTpv.current?.scrollIntoView({ behavior: "smooth", block: "start" }) }, "Ver ticket"), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, onClick: confirmarCobro, disabled: enviandoVenta || cargandoA04 }, enviandoVenta ? "Guardando…" : "Guardar"))));
+  ), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setShowCobro(false), disabled: enviandoVenta }, "Cancelar"))), confirmacion && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => !procesandoA05 && setConfirmacion(null), title: confirmacion.pedidoEstado === "ENVIADO" ? "Pedido enviado" : "Pedido guardado" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] mb-2" }, confirmacion.currencyCode || "EUR", " ", fmt(confirmacion.total), " · ", confirmacion.n, " línea(s)"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mb-2", style: { color: C2.inkSoft } }, "Cuenta ", confirmacion.cuentaId || "", " · Pedido ", confirmacion.pedidoId || "", confirmacion.modalidad ? " · Modalidad: " + (MODALIDADES_ETIQUETA_A02[confirmacion.modalidad] || confirmacion.modalidad) : ""), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2 font-semibold", style: { color: confirmacion.pedidoEstado === "ENVIADO" ? C2.accent : C2.ink } }, "Estado operativo: ", etiquetaEstadoTpv(ETIQUETA_ESTADO_PEDIDO_TPV, confirmacion.pedidoEstado || "ABIERTO")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mb-3", style: { color: C2.inkSoft } }, confirmacion.pedidoEstado === "ENVIADO" ? "Pedido enviado: las líneas están confirmadas. Continúa su preparación, servido o cancelación desde el panel del pedido." : "Cuenta, pedido y líneas guardados en el servidor. Ya puedes enviar el pedido; esto no registra cobro, documento fiscal ni movimiento de stock."), errorA05 && /* @__PURE__ */ import_react4.default.createElement("div", { role: "alert", className: "text-[12px] mb-3 p-2 rounded-lg", style: { background: "#FCE8E6", color: C2.red } }, "⚠ ", errorA05), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, confirmacion.pedidoEstado !== "ENVIADO" ? /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: enviarPedidoGuardadoA05, disabled: procesandoA05 }, procesandoA05 ? "Enviando pedido…" : "Enviar pedido") : null, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setConfirmacion(null), disabled: procesandoA05 }, confirmacion.pedidoEstado === "ENVIADO" ? "Aceptar" : "Cerrar"))), capaCaja("ventas", "Ventas del d\xEDa", renderHistorialVentas()), !historialVentasAbierto && renderTicketVenta(), confirmAnular && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => setConfirmAnular(null), title: "Anular esta venta" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-3" }, /* @__PURE__ */ import_react4.default.createElement("b", null, confirmAnular.resumen), " \xB7 \u20AC", fmt(confirmAnular.importe)), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-3", style: { color: C2.inkSoft } }, "El stock de esos productos volver\xE1 al piso de venta, y quedar\xE1 registrada la anulaci\xF3n. La venta original no se borra: se ve que existi\xF3 y que se anul\xF3."), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Motivo (opcional)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: motivoAnular, onChange: (e2) => setMotivoAnular(e2.target.value), placeholder: "Cobro duplicado, importe incorrecto\u2026" })), errorAnular && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2", role: "alert", style: { color: C2.red } }, errorAnular), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2 mt-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "danger", onClick: confirmarAnulacion, disabled: procesandoAnulacion }, procesandoAnulacion ? "Anulando\u2026" : "S\xED, anular la venta"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setConfirmAnular(null), disabled: procesandoAnulacion }, "Cancelar"))), lineasCarrito.length > 0 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "tpv-dock p-2 rounded-xl flex items-center justify-between gap-2", style: { background: C2.surface, border: "1px solid " + C2.line } }, /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px]", style: { color: C2.inkSoft } }, unidadesCarritoTpv, unidadesCarritoTpv === 1 ? " unidad" : " unidades"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "mono font-bold text-[17px] leading-none", style: { color: C2.accent } }, "€", fmt(total))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-1.5" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => refTicketTpv.current?.scrollIntoView({ behavior: "smooth", block: "start" }) }, "Ver ticket"), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, onClick: confirmarCobro, disabled: enviandoVenta || cargandoA04 }, enviandoVenta ? "Guardando…" : "Guardar"))));
 }
 var CIERRE_TEXTO_BLOQUEO = {
   DIFERENCIA_SIN_MOTIVO: "Falta registrar el motivo de la diferencia.",
@@ -32873,14 +33088,14 @@ function CocinaA10({ productos = [], local = null, configEmpresa = null, listarE
   }
 
   function renderEnsayoC12() {
-    if (!ensayoCierre) return h3("div", { className: "text-[11.5px] mb-3", style: { color: C2.inkSoft } }, "Ejecuta el ensayo C12 para comprobar efectivo, pagos, efectos y documentos sin modificar el cierre.");
+    if (!ensayoCierre) return h3("div", { className: "text-[11.5px] mb-3", style: { color: C2.inkSoft } }, "Comprueba el cierre para revisar efectivo, pagos, efectos y documentos sin modificar nada.");
     const informe = ensayoCierre.informe || {};
     const caja = informe.caja || {};
     const documentos = informe.documentos || {};
     const bloqueos = Array.isArray(informe.bloqueos) ? informe.bloqueos : [];
     const apto = ensayoCierre.resultado === "APTO_CIERRE";
     return h3("div", { className: "mb-3 p-2 rounded-lg", style: { background: apto ? C2.accentSoft : C2.redSoft || "#FCE8E6" }, "data-c12-ensayo": String(ensayoCierre.resultado || "") },
-      h3("div", { className: "text-[12px] font-semibold mb-1", style: { color: apto ? C2.accent : C2.red } }, "Ensayo C12: ", String(ensayoCierre.resultado || "SIN_RESULTADO")),
+      h3("div", { className: "text-[12px] font-semibold mb-1", style: { color: apto ? C2.accent : C2.red } }, "Comprobación del cierre: ", String(ensayoCierre.resultado || "SIN_RESULTADO")),
       h3("div", { className: "text-[11px] mb-1" }, String(informe.explicacion || "El servidor no devolvió una explicación.")),
       h3("div", { className: "text-[11px]", style: { color: C2.inkSoft } },
         "Efectivo esperado €", fmt(caja.expected_amount || 0),
@@ -32984,7 +33199,7 @@ function CocinaA10({ productos = [], local = null, configEmpresa = null, listarE
     ) : null,
     gestionCocinaVisible && !requiereApertura && estadoCierre === "ABIERTA" && sesionCajaC01 ? h3(Card, { className: "mb-4", "data-c01-sesion": "1" },
       h3("div", { className: "text-[12.5px] font-semibold mb-1" }, "Sesión, responsable y terminales"),
-      h3("div", { className: "text-[11.5px] mb-3", style: { color: C2.inkSoft } }, "Sesión ", String(sesionCajaC01.sesion?.id || "").slice(-8), " · ", String(sesionCajaC01.sesion?.estado || "ABIERTA"), " · Responsable: ", responsableActivoC01?.nombre || "Usuario activo"),
+      h3("div", { className: "text-[11.5px] mb-3", style: { color: C2.inkSoft } }, "Sesión de caja ", ({ ABIERTA: "abierta", EN_CIERRE: "en cierre", CIERRE_PROVISIONAL: "en cierre provisional", CERRADA_FINAL: "cerrada" })[String(sesionCajaC01.sesion?.estado || "ABIERTA")] || "abierta", " · Responsable: ", responsableActivoC01?.nombre || "Usuario activo"),
       sesionCajaC01.responsablesError ? h3("div", { className: "text-[11px] mb-2", style: { color: C2.amber } }, "No se pudo cargar la lista de responsables: ", sesionCajaC01.responsablesError) : null,
       (sesionCajaC01.responsables || []).length > 1 ? h3("div", { className: "mb-3" },
         h3("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-2" },
@@ -33033,7 +33248,7 @@ function CocinaA10({ productos = [], local = null, configEmpresa = null, listarE
         h3("div", { className: "text-[11.5px] mb-3", style: { color: C2.inkSoft } }, "El cierre provisional está registrado. Finalízalo cuando no queden bloqueos o reábrelo para corregir la sesión."),
         renderDiferencia(),
         ensayarCierreSesionCajaC12 ? h3("div", { className: "mb-3" },
-          h3(Btn, { small: true, variant: "ghost", onClick: ensayarCierre, disabled: !!procesando }, procesando === "ensayar-cierre" ? "Ensayando…" : ensayoCierre ? "Repetir ensayo C12" : "Ensayar cierre C12"),
+          h3(Btn, { small: true, variant: "ghost", onClick: ensayarCierre, disabled: !!procesando }, procesando === "ensayar-cierre" ? "Ensayando…" : ensayoCierre ? "Repetir comprobación" : "Comprobar cierre"),
           renderEnsayoC12()
         ) : null,
         bloqueosCierre.length > 0 ? h3("div", { className: "mb-3 p-2 rounded-lg", style: { background: C2.redSoft || "#FCE8E6", color: C2.red } },

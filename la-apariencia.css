@@ -213,6 +213,22 @@ html[data-la-diseno] #root main[data-la-orbita-module="inventario"] [style*="#dc
   background: var(--c-bg) !important;
 }
 .la-orbita-shell > .la-orbita-alert { position: fixed !important; inset: 0 0 auto; z-index: 10050; }
+/* F1-01 (fase 1 del TPV, 13/12/2026): el aviso rojo fijo arriba tapaba la cabecera (menú de perfil y cierre de sesión) y,
+   en modo caja, la barra del TPV («Salir del modo caja», «Ventas del día», «Terminal»). Fuera del modo caja se coloca debajo
+   de la cabecera y a la derecha del menú lateral, y el contenido reserva su franja; en modo caja entra en el flujo de la
+   pantalla, en la fila inferior que deja libre la barra de navegación oculta, y la zona de venta se encoge para dejarle sitio.
+   Mientras haya un aviso, el indicador «Subiendo…» de modo caja no se superpone a sus botones «Reintentar» y «✕». */
+.la-orbita-shell > .la-orbita-alert { top: var(--la-shell-header-height) !important; left: var(--la-shell-width) !important; right: 0; z-index: 30; }
+.la-orbita-shell:has(> .la-orbita-alert) > .la-orbita-main { padding-top: 56px !important; }
+@media (max-width: 767px) {
+  .la-orbita-shell > .la-orbita-alert { left: 0 !important; }
+}
+html[data-tpv-caja="1"] .la-orbita-shell:has(> .la-orbita-alert) { grid-template-rows: minmax(0, 1fr) auto auto; }
+html[data-tpv-caja="1"] .la-orbita-shell > .la-orbita-alert { position: relative !important; inset: auto !important; grid-row: 2; grid-column: 1 / -1; z-index: auto; }
+html[data-tpv-caja="1"] .la-orbita-shell > .la-orbita-alert ~ .la-orbita-alert { grid-row: 3; }
+html[data-tpv-caja="1"] .la-orbita-shell:has(> .la-orbita-alert) > .la-orbita-main { padding-top: 12px !important; }
+html[data-la-diseno="orbita"][data-tpv-caja="1"] #root .la-orbita-shell:has(> .la-orbita-alert) > main.la-orbita-main { height: auto; max-height: none !important; min-height: 0; }
+html[data-tpv-caja="1"]:has(.la-orbita-shell > .la-orbita-alert) #estado-guardado { display: none !important; }
 .la-orbita-shell > .la-orbita-runtime-style { display: none !important; }
 .la-orbita-legacy-mobile { display: none !important; }
 .la-orbita-legacy-header { display: none !important; }

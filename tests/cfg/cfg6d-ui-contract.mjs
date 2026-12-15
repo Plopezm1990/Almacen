@@ -52,7 +52,7 @@ assert.match(ctx, /async function contextoCierreA10\(\{ conDia = true(?:, permit
 assert.match(ctx, /contextoTerminalA02\(supabase, empresaId, localActivoId, \{ permitirSinSesion: true \}\)/, "el terminal se resuelve sin exigir sesión ABIERTA");
 assert.match(ctx, /\.from\("caja_sesion_terminales"\)[\s\S]*?\.eq\("terminal_id", terminal\.terminalId\)[\s\S]*?\.is\("hasta", null\)/, "la sesión es la vinculada al terminal y todavía no desvinculada");
 assert.match(ctx, /vinculos\.length > 1 \? "terminal_sesion_ambigua" : "terminal_sin_sesion_abierta"/, "dos sesiones vinculadas o ninguna: se bloquea");
-assert.match(ctx, /\.from\("caja_sesiones"\)\s*\.select\("id,estado,version"\)[\s\S]*?\.eq\("id", sessionId\)\s*\.maybeSingle\(\)/);
+assert.match(ctx, /\.from\("caja_sesiones"\)\s*\.select\("id,estado,version,caja_id"\)[\s\S]*?\.eq\("id", sessionId\)\s*\.maybeSingle\(\)/);
 assert.doesNotMatch(ctx, /\.eq\("estado", "ABIERTA"\)/, "no exige que la sesión esté ABIERTA (después de «Iniciar cierre» ya no lo está)");
 assert.match(ctx, /const estadosPermitidos = permitirCerradaFinal \? \["ABIERTA", "EN_CIERRE", "CIERRE_PROVISIONAL", "CERRADA_FINAL"\] : \["ABIERTA", "EN_CIERRE", "CIERRE_PROVISIONAL"\];/, "solo permite CERRADA_FINAL en consultas expresas de estado y no opera durante la preparación de apertura");
 assert.match(ctx, /supabase\.rpc\("abc_obtener_dia_operativo_local", \{ p_empresa_id: empresaId, p_local_id: localActivoId \}\)/, "el día lo da el servidor");
@@ -61,7 +61,7 @@ assert.match(ctx, /\/\^\\d\{4\}-\\d\{2\}-\\d\{2\}\$\/\.test\(String\(dia\?\.oper
 assert.match(ctx, /if \(!operatingDay\) throw new Error\("operating_day_servidor_ausente"\)/, "sin día del servidor no se inventa uno");
 for (const prohibido of ["leerContextoCuentaA02", "todayISO", "localStorage", "contextoA10"])
   assert.ok(!ctx.includes(prohibido), `contextoCierreA10 no debe usar ${prohibido}`);
-assert.match(ctx, /return \{ supabase, empresaId, localId: localActivoId, terminalId: terminal\.terminalId, sessionId, sessionEstado: sesion\.estado, operatingDay \};/);
+assert.match(ctx, /return \{ supabase, empresaId, localId: localActivoId, cajaId: sesion\.caja_id \|\| null, terminalId: terminal\.terminalId, sessionId, sessionEstado: sesion\.estado, operatingDay \};/);
 
 // 3. Los pasos del cierre y el ensayo C12 usan ese contexto; el resto de A10 conserva el suyo.
 for (const f of ["iniciarCierreSesionCajaA10() {", "confirmarCierreProvisionalA10({ efectivoContado = 0", "ensayarCierreSesionCajaC12() {", "finalizarCierreSesionCajaA10() {", "reabrirCierreProvisionalA10({ motivo = \"\" } = {}) {"]) {
@@ -198,7 +198,7 @@ assert.match(c, /reábrelo para corregir la sesión\."\),\s+renderDiferencia\(\)
 assert.match(c, /onClick: finalizarCierre, disabled: !!procesando \|\| bloqueosDiferencia\.length > 0 \}/, "«Finalizar cierre» no se ofrece con bloqueos de diferencia");
 assert.equal(c.split("renderDiferencia(),").length - 1, 1, "la caja de diferencia se pinta en un único sitio");
 const ensayoUi = funcion(c, "  function renderEnsayoC12() {", "renderEnsayoC12");
-for (const txt of ["data-c12-ensayo", "Ensayo C12: ", "Efectivo esperado €", "documentos conciliados "])
+for (const txt of ["data-c12-ensayo", "Comprobación del cierre: ", "Efectivo esperado €", "documentos conciliados "])
   assert.ok(ensayoUi.includes(txt), "el informe C12 muestra: " + txt);
 // H-26: la traducción de los bloqueos es única (ensayo C12 y cierre provisional) y vive a nivel de módulo.
 assert.ok(ensayoUi.includes("etiquetaBloqueoCierre(bloqueo)"), "el informe C12 traduce los bloqueos con la traducción común");

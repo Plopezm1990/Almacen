@@ -9,7 +9,7 @@ const required = [
   '"abc_abrir_incidencia_cobro"',
   '"abc_resolver_incidencia_cobro"',
   '"abc_listar_incidencias_cobro"',
-  "Abrir incidencia B04",
+  "Abrir incidencia de cobro",
   "Resolver incidencia",
   "Solo un Propietario o Encargado puede resolver esta incidencia."
 ];
