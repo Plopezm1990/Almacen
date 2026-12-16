@@ -21,3 +21,21 @@
 
 /sw.js
   Cache-Control: no-cache, must-revalidate
+
+/la-suite-logo.svg
+  Cache-Control: no-cache, must-revalidate
+
+/la-suite-icon.svg
+  Cache-Control: no-cache, must-revalidate
+
+/icon-192.png
+  Cache-Control: no-cache, must-revalidate
+
+/icon-512.png
+  Cache-Control: no-cache, must-revalidate
+
+/icon-512-maskable.png
+  Cache-Control: no-cache, must-revalidate
+
+/apple-touch-icon.png
+  Cache-Control: no-cache, must-revalidate
