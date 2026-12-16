@@ -49,8 +49,8 @@ assert.match(source, /function entrarSinNube\(\)[\s\S]*__modoPruebasLocal = true
 assert.equal(localAccessBlock(source), localAccessBlock(recovery),
   'el acceso local debe conservar paridad entre fuente y recuperación');
 
-assert.match(index, /la-apariencia\.css\?v=qa-orbita-shell-v102-20261213/);
-assert.match(index, /fuente\.js\?v=tpv-pr256-f104b-20261215/, 'fuente.js debe invalidar la caché tras las correcciones del TPV del PR #256 (F1-04b)');
+assert.match(index, /la-apariencia\.css\?v=productos-movil-20261216/);
+assert.match(index, /fuente\.js\?v=productos-movil-20261216/, 'fuente.js debe invalidar la caché tras actualizar la vista de productos');
 // 25/11/2026: el menú Más del móvil ya no lleva una lista fija de Compras;
 // enseña «En <área>» con las pestañas de AREAS_ORBITA (tabla de
 // equivalencias aprobada). Albaranes sigue expuesto: está en la tabla y el
