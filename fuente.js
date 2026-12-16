@@ -120726,7 +120726,7 @@ function Productos({ productos, proveedores, proveedorPorId, addProducto, update
     });
     setAvisoContenido(null);
   }
-  return /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement(SectionTitle, { action: /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => {
+  return /* @__PURE__ */ import_react4.default.createElement("div", { className: "la-productos-vista" }, /* @__PURE__ */ import_react4.default.createElement(SectionTitle, { action: /* @__PURE__ */ import_react4.default.createElement("div", { className: "la-productos-acciones flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => {
     setShowAjusteCruce(true);
     setErrorCruce("");
   } }, /* @__PURE__ */ import_react4.default.createElement(ArrowLeftRight, { size: 15 }), " Ajuste entre productos"), /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: () => setShowForm((s22) => !s22) }, /* @__PURE__ */ import_react4.default.createElement(Plus, { size: 15 }), " Nuevo producto")) }, "Productos"), almacenCongelado && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: C2.amberSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-start gap-2 text-[12.5px]" }, /* @__PURE__ */ import_react4.default.createElement(TriangleAlert, { size: 16, color: C2.amber, style: { marginTop: 2, flexShrink: 0 } }), /* @__PURE__ */ import_react4.default.createElement("span", null, /* @__PURE__ */ import_react4.default.createElement("b", null, "Almac\xE9n congelado por conteo en curso."), " Las entradas y salidas est\xE1n bloqueadas hasta que finalices el conteo en Inventario ciego."))), showForm && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4" }, /* @__PURE__ */ import_react4.default.createElement(Bloque, { titulo: "1 \xB7 Identificaci\xF3n" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid md:grid-cols-3 gap-x-4" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Nombre" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: form.nombre, onChange: (e2) => setForm({ ...form, nombre: e2.target.value }) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "C\xF3digo / SKU (opcional)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: form.codigo, onChange: (e2) => setForm({ ...form, codigo: e2.target.value }), placeholder: "Interno o de proveedor" })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Categor\xEDa" }, /* @__PURE__ */ import_react4.default.createElement(CampoCategoria, { value: form.categoria, onChange: (v22) => setForm({ ...form, categoria: v22 }) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Departamento" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: form.departamento, onChange: (e2) => setForm({ ...form, departamento: e2.target.value }), className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } }, DEPARTAMENTOS.map((d2) => /* @__PURE__ */ import_react4.default.createElement("option", { key: d2, value: d2 }, d2)))), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Unidad de medida (c\xF3mo lo cuentas)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: form.unidad, onChange: (e2) => setForm({ ...form, unidad: e2.target.value }), placeholder: "unidad, kg, botella\u2026" })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Tipo de producto" }, /* @__PURE__ */ import_react4.default.createElement(
@@ -120769,7 +120769,13 @@ function Productos({ productos, proveedores, proveedorPorId, addProducto, update
       },
       onClose: () => setShowScanner(false)
     }
-  ), productos.length === 0 ? /* @__PURE__ */ import_react4.default.createElement(Empty, { text: "Todav\xEDa no has a\xF1adido productos." }) : /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2 mb-2 overflow-x-auto" }, TIPOS_FILTRO.map((t22) => /* @__PURE__ */ import_react4.default.createElement(
+  ), productos.length === 0 ? /* @__PURE__ */ import_react4.default.createElement(Empty, { text: "Todav\xEDa no has a\xF1adido productos." }) : /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "la-productos-filtros-movil" },
+      /* @__PURE__ */ import_react4.default.createElement("label", null, "Tipo de producto",
+        /* @__PURE__ */ import_react4.default.createElement("select", { value: filtroTipo, onChange: (e) => setFiltroTipo(e.target.value) },
+          TIPOS_FILTRO.map((t) => /* @__PURE__ */ import_react4.default.createElement("option", { key: t.id, value: t.id }, t.label)))),
+      /* @__PURE__ */ import_react4.default.createElement("label", null, "Departamento",
+        /* @__PURE__ */ import_react4.default.createElement("select", { value: filtroDepartamento, onChange: (e) => setFiltroDepartamento(e.target.value) },
+          ["todos", ...DEPARTAMENTOS].map((d) => /* @__PURE__ */ import_react4.default.createElement("option", { key: d, value: d }, d === "todos" ? "Todos los departamentos" : d))))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "la-productos-chips flex gap-2 mb-2 overflow-x-auto" }, TIPOS_FILTRO.map((t22) => /* @__PURE__ */ import_react4.default.createElement(
     "button",
     {
       key: t22.id,
@@ -120782,7 +120788,7 @@ function Productos({ productos, proveedores, proveedorPorId, addProducto, update
       }
     },
     t22.label
-  ))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2 mb-3 overflow-x-auto" }, ["todos", ...DEPARTAMENTOS].map((d2) => /* @__PURE__ */ import_react4.default.createElement(
+  ))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "la-productos-chips flex gap-2 mb-3 overflow-x-auto" }, ["todos", ...DEPARTAMENTOS].map((d2) => /* @__PURE__ */ import_react4.default.createElement(
     "button",
     {
       key: d2,

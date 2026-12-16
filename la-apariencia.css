@@ -4803,3 +4803,60 @@ html[data-la-diseno="orbita"]:not([data-la-paleta]):not([data-la-personalizada])
     }
   }
 }
+
+/* Productos: filtros y fichas adaptados a pantallas táctiles. */
+.la-productos-filtros-movil { display: none; }
+@media (max-width: 767px) {
+  .la-productos-vista { min-width: 0; max-width: 100%; }
+  .la-productos-vista > .la-ui-section-title {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+  }
+  .la-productos-vista .la-productos-acciones {
+    display: flex; flex-direction: column-reverse; gap: 8px; width: 100%;
+  }
+  .la-productos-vista .la-productos-acciones button {
+    justify-content: center; white-space: normal; min-width: 0;
+  }
+  .la-productos-vista .la-productos-chips { display: none !important; }
+  .la-productos-vista .la-productos-filtros-movil {
+    display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px;
+    margin: 16px 0; min-width: 0;
+  }
+  .la-productos-filtros-movil label {
+    display: grid; gap: 5px; min-width: 0; font-size: 13px;
+    color: var(--c-ink-soft); font-weight: 500;
+  }
+  .la-productos-filtros-movil select {
+    width: 100%; min-width: 0; min-height: 48px; padding: 8px 12px;
+    border: 1px solid var(--c-divider); border-radius: 12px;
+    background: var(--c-surface, #22262a); color: var(--c-ink); font-size: 16px;
+  }
+  .la-productos-vista > .flex:has(input) { min-width: 0; flex-wrap: wrap; }
+  .la-productos-vista > .flex:has(input) > .relative { min-width: 130px; }
+  .la-productos-vista table { display: block; width: 100%; overflow: visible !important; }
+  .la-productos-vista table thead { display: none; }
+  .la-productos-vista table tbody { display: grid; gap: 12px; }
+  .la-productos-vista table tbody tr {
+    display: grid; grid-template-columns: minmax(0, 1fr);
+    padding: 14px; border: 1px solid var(--c-divider) !important;
+    border-radius: 14px; min-width: 0;
+  }
+  .la-productos-vista table tbody td {
+    display: block; padding: 9px 0 !important; min-width: 0;
+    white-space: normal; overflow-wrap: anywhere;
+  }
+  .la-productos-vista table tbody td:not(:first-child) {
+    border-top: 1px solid var(--c-divider);
+  }
+  .la-productos-vista table tbody td:first-child { font-size: 16px; }
+  .la-productos-vista table tbody td:nth-child(2)::before { content: "Stock"; }
+  .la-productos-vista table tbody td:nth-child(3)::before { content: "Costo s/IVA"; }
+  .la-productos-vista table tbody td:nth-child(4)::before { content: "PVP c/IVA"; }
+  .la-productos-vista table tbody td:nth-child(5)::before { content: "Margen"; }
+  .la-productos-vista table tbody td:nth-child(6)::before { content: "ABC"; }
+  .la-productos-vista table tbody td:nth-child(n+2):nth-child(-n+6)::before {
+    display: block; font-family: var(--la-font); font-size: 13px;
+    color: var(--c-ink-soft); margin-bottom: 3px;
+  }
+  .la-productos-vista table tbody td button { white-space: normal; }
+}
