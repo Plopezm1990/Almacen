@@ -307,6 +307,11 @@ const EXCLUIDAS = new Set([
   // No forma parte de la foto histórica F7 ni se ha aplicado a QA o producción en esta fase.
   // La integración autoritativa con movimientos de stock tendrá su propia ventana y contrato.
   '20261217065626_espacios_locales_estructura.sql',
+  // Endurecimiento administrativo y núcleo transaccional de espacios (17/12):
+  // ventana QA separada; ambos se validan con el contrato estático de espacios
+  // y no forman parte de la foto histórica F7.
+  '20261217180000_espacios_locales_admin_hardening.sql',
+  '20261217230000_espacios_locales_stock_nucleo.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -473,6 +478,12 @@ const JUSTIFICACION = {
     'tests/rediseno/pm2-venta-rapida-efectivo-pglite-contract.mjs',
   ],
   '20261217065626_espacios_locales_estructura.sql': [
+    'tests/espacios/estructura-contract.mjs',
+  ],
+  '20261217180000_espacios_locales_admin_hardening.sql': [
+    'tests/espacios/estructura-contract.mjs',
+  ],
+  '20261217230000_espacios_locales_stock_nucleo.sql': [
     'tests/espacios/estructura-contract.mjs',
   ],
 };
