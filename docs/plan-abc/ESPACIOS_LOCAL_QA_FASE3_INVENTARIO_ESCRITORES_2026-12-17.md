@@ -222,9 +222,10 @@ marcado como cancelado. Si falta cobertura, si ya existe un reverso o si el
 conteo no tiene detalle espacial, la transacción falla completa y no deja
 movimientos parciales.
 
-La RPC se ha preparado en el repositorio y queda pendiente de aplicar en QA
-hasta que el CI del commit anterior termine y se valide el contrato estático.
-No se activa QA-A2 ni se ejecutan cancelaciones en esta fase de preparación.
+La RPC se aplicó en QA después de pasar el contrato estático. La evidencia
+observada es: RPC presente, QA-A2 en `PREPARADO`, QA-A1 sin activación, 0
+movimientos espaciales y 0 detalles PM12. No se activa QA-A2 ni se ejecutan
+cancelaciones en esta fase de preparación.
 4. Revisión por saldo para detectar cambios que vuelven al mismo número y
    pruebas de doble clic, respuesta perdida, concurrencia, permisos y RLS.
 5. Resolver de cargos personalizados en servidor para consultar, aplicar y
