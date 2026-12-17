@@ -3,11 +3,11 @@
   "baseCommit": "7b2aa0f1500ecfc5dce551196f5434655411a314",
   "baseArtifactSha256": "372813f2230054306b0d37eb3825938832b68f62ea88a484dde0b1dfcdb075ed",
   "releaseBaseCommit": "8540bd06d5555cf260aa4599144ed6c64f3ca029",
-  "targetFuenteCommit": "4b219fde5377c49ac6edc24b35ed763168405f7a",
-  "targetArtifactSha256": "58ade417cf6301cf2851bebf10d8a7d0223e2a14da71233f2ba020ce2982bc03",
+  "targetFuenteCommit": "6ada705a567a920a1922e5fa074b283f4671d8c4",
+  "targetArtifactSha256": "cefda6a947adb3c94fe687451233058806b20bbb85c8a735c67ee76f24c7ed3f",
   "patch": "CURRENT_RELEASE.patch",
-  "patchSha256": "d21125cee5238c8da000bf3f21e452b360a732c437f77751628df2cc5fb617f9",
-  "patchBytes": 2950371,
-  "fuenteRecuperadoSha256": "7590fe3ea477523a72f9450aecf9653b62566ae5dc1f756e52a137a2dbe366de",
+  "patchSha256": "fb226d04744bd3d0d39d5a774cbebfa9e9ca8f35b0cf4e7b6ed156d56fb99c8e",
+  "patchBytes": 2956050,
+  "fuenteRecuperadoSha256": "11fdd430201a27714b30e03c12225f376a30151877ff5d62a2edcb881b531452",
   "rebuildContract": "Build source-recovery at baseCommit from clean npm ci; require baseArtifactSha256; apply CURRENT_RELEASE.patch with patch --batch --fuzz=0 -p1; require targetArtifactSha256 and byte-for-byte equality with repository fuente.js."
 }
