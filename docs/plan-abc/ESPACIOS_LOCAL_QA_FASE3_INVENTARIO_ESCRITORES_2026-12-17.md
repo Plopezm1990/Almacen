@@ -90,5 +90,18 @@ La conexión de la interfaz y la activación del local quedan pendientes hasta
 terminar los adaptadores de traspasos, inventario, ventas, devoluciones,
 mermas, cocina y producción.
 
+## Traspaso interno
+
+El commit `44bc19ff` conecta el flujo existente almacén↔piso con
+`trasladar_stock_espacio` cuando el estado del local es `ACTIVO`. Resuelve los
+espacios activos de tipo `ALMACEN` y `VENTA`, conserva el mismo
+`operation_id`, y traduce los errores de saldo insuficiente, incompatibilidad
+de cubetas y conflicto de operación sin modificar el stock cuando falla.
+Mientras el local está `PREPARADO`, conserva `trasladar_stock_interno` para
+que el flujo actual siga funcionando durante la transición.
+
+Los traspasos entre locales, las zonas de preparación y los inventarios por
+espacio todavía no están adaptados; se mantienen en el inventario pendiente.
+
 La implementación del núcleo y la preparación de QA-A2 están documentadas en
 `ESPACIOS_LOCAL_QA_FASE2_STOCK_NUCLEO_2026-12-17.md`.
