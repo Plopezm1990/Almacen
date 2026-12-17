@@ -303,6 +303,10 @@ const EXCLUIDAS = new Set([
   // siempre en una transacción idempotente; aplicada en QA. Lo prueba:
   //   tests/rediseno/pm2-venta-rapida-efectivo-pglite-contract.mjs
   '20261213130000_pm2_venta_rapida_efectivo_una_operacion.sql',
+  // VERI*FACTU propio, fase 2 (17/12, D6): tabla abc_verifactu_registros y disparador con la huella oficial de la
+  // AEAT encadenada por obligado. Se promueve con su propia puerta (fase 6), no con la foto F7. Lo prueba:
+  //   tests/rediseno/verifactu-f2-cadena-pglite-contract.mjs
+  '20261217120000_abc_verifactu_f2_cadena_oficial_qa.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -467,6 +471,9 @@ const JUSTIFICACION = {
   ],
   '20261213130000_pm2_venta_rapida_efectivo_una_operacion.sql': [
     'tests/rediseno/pm2-venta-rapida-efectivo-pglite-contract.mjs',
+  ],
+  '20261217120000_abc_verifactu_f2_cadena_oficial_qa.sql': [
+    'tests/rediseno/verifactu-f2-cadena-pglite-contract.mjs',
   ],
 };
 

@@ -1,0 +1,88 @@
+# D6 · VERI*FACTU propio — Fase 2: cadena oficial en la base de datos — 17/12/2026
+
+**Estado:** migración y pruebas terminadas en la rama `claude/determined-noether-ezmebw`. **Todavía no está aplicada en QA**: hace falta la autorización expresa de Pedro. No se ha tocado producción.
+**Plan:** [docs/superpowers/plans/2026-12-17-verifactu-fase2-cadena-qa.md](../superpowers/plans/2026-12-17-verifactu-fase2-cadena-qa.md)
+**Fase anterior:** [fase 1](D6_VERIFACTU_PROPIO_FASE1_2026-12-17.md)
+
+## 1. El problema que resuelve
+
+La cadena C07-D de QA calcula su hash sobre un resumen interno del documento (`sha256(hash_anterior || snapshot)`). Ese resumen no contiene el NIF, la fecha, el IVA ni los totales. Por eso **no es la huella que exige la AEAT** y no se puede enviar.
+
+## 2. Qué hace la migración `20261217120000_abc_verifactu_f2_cadena_oficial_qa.sql`
+
+- **Crea una tabla nueva, `public.abc_verifactu_registros`,** con una fila por cada registro C07-D de emisión. Así no se toca la tabla C07-D, que es inmutable y tiene 82 filas en QA.
+- **Un disparador rellena esa fila en la misma transacción que la venta.** Lee el documento C05, la venta, sus líneas y la entidad fiscal, y guarda los datos AEAT con este formato:
+
+  | Dato AEAT | Valor que se guarda |
+  |---|---|
+  | NIF | NIF de la entidad fiscal |
+  | Serie y número | `serie-000123` |
+  | Fecha de expedición | Fecha de emisión en Madrid |
+  | Tipo de factura | `F2` |
+  | Desglose | Agrupado por tipo de IVA |
+  | Cuota y total | Los de la venta |
+  | Fecha y hora con huso | La del registro, en Madrid |
+  | Huella | La oficial, encadenada con la anterior del mismo obligado |
+
+- **Si falta algo, la fila queda `BLOQUEADO` con un motivo y la venta sigue adelante.** Los motivos posibles son:
+  - `SIN_NIF`
+  - `VENTA_NO_ENCONTRADA`
+  - `MONEDA_NO_EUR`
+  - `SIN_LINEAS`
+  - `TIPO_IVA_NO_SOPORTADO`
+  - `DESGLOSE_DEMASIADO_GRANDE`
+  - `TOTALES_INCOHERENTES`
+  - `SERIE_DEMASIADO_LARGA`
+  - `ERROR_INTERNO:<código>`
+
+  Una fila bloqueada no ocupa posición en la cadena.
+- **Seguridad:**
+  - Las filas no se pueden modificar ni borrar.
+  - La tabla tiene RLS activado y ninguna política.
+  - `anon` y `authenticated` no tienen ningún permiso sobre la tabla ni sobre las funciones.
+- **Verificación:** `private.abc_verifactu_verificar_cadena(empresa, entidad)` recalcula toda la cadena e indica la primera posición alterada.
+- **Lo que no hace:**
+  - No rellena el histórico: la cadena empieza con la primera venta posterior a la migración.
+  - No envía nada.
+  - No guarda secretos.
+
+## 3. Pruebas
+
+`tests/rediseno/verifactu-f2-cadena-pglite-contract.mjs` aplica la migración en PGlite sobre las columnas reales de QA. Hace **52 comprobaciones, todas en verde**:
+
+- La huella calculada en SQL reproduce los 3 ejemplos oficiales de la AEAT.
+- Importes con dos decimales, sin `-0.00`.
+- Hora de Madrid en invierno, en verano, en el cambio de hora y en fin de año.
+- Dos emisiones encadenadas; varias líneas con el mismo IVA se suman.
+- Cada uno de los motivos de bloqueo, y la cadena continúa correctamente después de un bloqueo.
+- Un error interno no impide guardar la venta.
+- Inmutabilidad, RLS y permisos de `anon` y `authenticated`.
+- `verificar_cadena` detecta una alteración.
+- La migración se puede aplicar dos veces sin error.
+- **Paridad con la fase 1:**
+  - para cada fila encadenada, el código JS (`fiscal/verifactu`) calcula la misma cadena y la misma huella;
+  - el XML construido con esos datos pasa el XSD oficial de la AEAT.
+
+No se puede probar en PGlite: dos emisiones exactamente simultáneas, porque PGlite tiene una sola conexión. Las protege el bloqueo consultivo por obligado.
+
+## 4. Lo que se ha visto en QA (solo lectura)
+
+- 82 registros C07-D.
+- 5 entidades fiscales simuladas, todas con NIF.
+- Las líneas de venta guardan `impuesto_pct`, la base y la cuota.
+- Simulación en solo lectura sobre las 30 últimas emisiones reales de QA: ninguna quedaría bloqueada. Todas tienen venta, son en EUR y tienen líneas con un IVA válido (10 %), sus totales cuadran y la serie más larga tiene 11 caracteres.
+- La app muestra el número de documento de dos formas:
+  - `serie-30` en el cobro normal;
+  - `serie-000030` en la venta rápida.
+
+  La fase 2 fija `serie-000030` como el valor del servidor. La fase 4 hará que el ticket y el QR usen exactamente ese valor.
+
+## 5. Aplicación en QA (pendiente de autorización)
+
+Si Pedro lo autoriza:
+
+1. Aplicar la migración en QA (`qjqorixtkilwsndqayyx`).
+2. Comprobar que existen la tabla, el disparador y las funciones; que no hay filas nuevas hasta la próxima venta; que la huella de QA-A1 no ha cambiado; y los avisos de seguridad del proyecto.
+3. Hacer una venta de prueba en QA-A2 (con autorización) y verificar su fila y `verificar_cadena`.
+
+Producción no se toca en esta fase.
