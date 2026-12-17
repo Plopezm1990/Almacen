@@ -86,3 +86,13 @@ Si Pedro lo autoriza:
 3. Hacer una venta de prueba en QA-A2 (con autorización) y verificar su fila y `verificar_cadena`.
 
 Producción no se toca en esta fase.
+
+## 6. Coordinación con el trabajo de Codex (revisión del 17/12, solo lectura)
+
+Codex trabaja en paralelo en «espacios por local» (rama `codex/espacios-locales-qa-20261217-v2`, PR hacia `release` abierta). En QA ya tiene aplicadas sus cuatro migraciones (registradas como `20261217160001`, `20261217212326`, `20261217215226` y `20261217221147`) y cargados datos de compatibilidad solo en QA-A2.
+
+- **Base de datos: sin solape.** Sus migraciones crean `local_plantas`, `local_espacios`, `stock_espacio_*` y funciones de stock. No tocan `abc_c07d_*`, `ventas_fiscales`, `venta_fiscal_lineas` ni `pagos`. En QA, los únicos disparadores sobre las tablas fiscales son los de C07-D y A09; ninguno es suyo.
+- **QA-A1 intacto:** huella `269370974a89161a8d59534938d4bae0` / 98 antes de cualquier paso de esta fase.
+- **Efecto sobre sus pruebas visuales:** si Codex emite una venta fiscal en QA-A2 después de aplicar esta migración, el disparador añade una fila en `abc_verifactu_registros`. No cambia la pantalla ni puede impedir la venta (los fallos quedan como `BLOQUEADO`). Crear el disparador bloquea la tabla de registros fiscales solo un instante; el último registro fiscal en QA es del 14/12.
+- **Conflictos de Git esperados** cuando las dos ramas lleguen a `release`: contadores de `.github/scripts/validar-manifiesto-ci.mjs` y de `tests/ci/manifiesto_clasificacion.json`, comentario de `.github/workflows/puerta-ci-release.yml` y listas `EXCLUIDAS`/`JUSTIFICACION` de `tests/cfg/f7-preflight-static-contract.mjs`. Quien fusione en segundo lugar une ambas listas y suma las entradas de los dos lados. No hay conflicto en `fuente.js`: esta fase no lo toca.
+- **Orden de fechas:** el nombre `20261217120000` queda antes que las migraciones de Codex (`20261217180000` en adelante), aunque se aplique después. Como los dominios son independientes, el orden no cambia el resultado. Si se prefiere un historial lineal, se puede renombrar a una fecha posterior a `20261218100000` antes de fusionar.
