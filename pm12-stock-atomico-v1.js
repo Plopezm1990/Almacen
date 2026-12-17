@@ -32,14 +32,14 @@
         if (esEspacial(conteo, bases)) {
           documento.modeloStock = 'ESPACIOS';
           documento.espaciosIds = Array.from(new Set(conteo.espaciosIds.map(String)));
-          documento.items = bases.map(function (base) {
-            return {
-              productoId: base.productoId,
+          documento.items = (conteo.items || []).map(function (item) {
+            var base = bases.find(function (candidate) { return candidate.productoId === item.productoId && candidate.espacioId === item.espacioId; });
+            return base ? Object.assign({}, item, {
               espacioId: base.espacioId,
               conteo: base.conteo,
               cantidadBase: base.cantidadBase,
               revisionBase: base.revisionBase || null
-            };
+            }) : item;
           });
           return ejecutar('pm12_confirmar_ajuste_stock_espacios', {
             p_operation_id: operationId,

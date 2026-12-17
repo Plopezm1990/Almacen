@@ -327,6 +327,11 @@ const EXCLUIDAS = new Set([
   // Cancelación atómica del inventario espacial y su proyección heredada:
   // ventana QA posterior a F7; se valida con el contrato estático de espacios.
   '20261218180000_espacios_locales_cancelacion_pm12.sql',
+  // Guarda de compatibilidad que bloquea el ajuste agregado cuando el local
+  // ya está ACTIVO por espacios; ventana QA posterior a F7.
+  '20261218200000_espacios_locales_pm12_legacy_guard.sql',
+  // Endurecimiento de revisión y cero del RPC PM12 espacial; ventana QA.
+  '20261218201000_espacios_locales_pm12_inventario_hardening.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -514,6 +519,12 @@ const JUSTIFICACION = {
     'tests/espacios/estructura-contract.mjs',
   ],
   '20261218180000_espacios_locales_cancelacion_pm12.sql': [
+    'tests/espacios/estructura-contract.mjs',
+  ],
+  '20261218200000_espacios_locales_pm12_legacy_guard.sql': [
+    'tests/espacios/estructura-contract.mjs',
+  ],
+  '20261218201000_espacios_locales_pm12_inventario_hardening.sql': [
     'tests/espacios/estructura-contract.mjs',
   ],
 };

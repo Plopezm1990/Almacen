@@ -111,6 +111,19 @@ begin
   if (select count(*) <> count(distinct (b->>'productoId')||':'||(b->>'espacioId')) from jsonb_array_elements(p_bases) b) then
     raise exception 'identidad_espacial_duplicada';
   end if;
+  if exists (
+    select 1 from jsonb_array_elements(p_bases) b
+    where not exists (
+      select 1 from jsonb_array_elements(coalesce(p_intencion->'items','[]'::jsonb)) i
+      where i->>'productoId'=b->>'productoId'
+        and i->>'espacioId'=b->>'espacioId'
+        and i->'conteo'=b->'conteo'
+    )
+  ) then raise exception 'base_fuera_del_conteo'; end if;
+  if p_intencion->>'estado'='COMPLETADO'
+     and (select count(*) from jsonb_array_elements(coalesce(p_intencion->'items','[]'::jsonb)) i where jsonb_typeof(i->'conteo')='number') <> jsonb_array_length(p_bases) then
+    raise exception 'cobertura_invalida';
+  end if;
 
   -- Primero se bloquean y validan todos los saldos espaciales en orden fijo.
   for base in select value from jsonb_array_elements(p_bases) order by value->>'productoId', value->>'espacioId' loop
@@ -139,15 +152,22 @@ begin
     if jsonb_typeof(base->'conteo') is distinct from 'number' or (base->>'conteo')::numeric < 0 then
       raise exception 'cantidad_contada_invalida';
     end if;
-    perform private.pm07_validar_cantidad((base->>'conteo')::numeric,saldo.fraccionable,saldo.precision_cantidad);
+    if (base->>'conteo')::numeric > 0 then
+      perform private.pm07_validar_cantidad((base->>'conteo')::numeric,saldo.fraccionable,saldo.precision_cantidad);
+    end if;
     if jsonb_typeof(base->'cantidadBase') is distinct from 'number'
        or (base->>'cantidadBase')::numeric is distinct from saldo.cantidad then
       raise exception 'stock_base_obsoleto';
     end if;
     v_revision := nullif(base->>'revisionBase','');
-    if v_revision is not null and saldo.updated_at::text is distinct from v_revision then
-      raise exception 'stock_revision_obsoleta';
-    end if;
+    if v_revision is null then raise exception 'stock_revision_obligatoria'; end if;
+    begin
+      if saldo.updated_at is distinct from v_revision::timestamptz then
+        raise exception 'stock_revision_obsoleta';
+      end if;
+    exception when invalid_datetime_format then
+      raise exception 'stock_revision_invalida';
+    end;
     v_conteo := (base->>'conteo')::numeric;
     v_delta := v_conteo - saldo.cantidad;
     if v_delta <> 0 then

@@ -231,6 +231,36 @@ Esto deja preparada la ruta de pantalla, pero no significa que el objetivo esté
 cerrado: QA-A2 continúa `PREPARADO`, no se ha creado ninguna asignación de
 cubeta ni se ha ejecutado un conteo espacial, y producción sigue sin cambios.
 
+## Endurecimiento tras revisión Astra
+
+La revisión profunda del commit `c13a366f` detectó cuatro riesgos antes de
+activar QA-A2. Se corrigieron en la rama y se registraron en QA sin activar el
+local:
+
+- `pm12_confirmar_ajuste_stock_espacios` valida el recuento cero como cantidad
+  válida; solo valida fraccionabilidad cuando la cantidad es positiva.
+- `revisionBase` es obligatoria y se compara como `timestamptz`, evitando
+  falsos conflictos por diferencias entre `+00:00` y el formato de PostgreSQL.
+- El adaptador conserva todas las líneas de un conteo parcial; las bases
+  enviadas al servidor solo representan las líneas contadas, sin borrar las
+  pendientes de la intención.
+- En locales `ACTIVO`, la RPC agregada antigua queda bloqueada con
+  `stock_espacial_requiere_conteo_por_espacio`; la interfaz también oculta los
+  botones agregados y deja el selector espacial como única entrada.
+- La interfaz muestra el espacio seleccionado, rechaza catálogos incompletos
+  y no permite crear productos sin asignación espacial dentro de un conteo.
+
+La evidencia QA de estas correcciones es: el guard de la RPC antigua aplicado
+como `espacios_locales_pm12_legacy_guard`, el endurecimiento del RPC espacial
+aplicado como `espacios_locales_pm12_inventario_hardening`, `zero_guard` y
+`typed_revision` presentes en la definición recuperada, QA-A2 aún `PREPARADO`,
+0 movimientos espaciales nuevos y QA-A1 sin activación.
+
+El siguiente paso sigue siendo una prueba funcional autenticada en un entorno
+aislado o en una activación temporal autorizada de QA-A2; no se debe activar el
+local hasta cerrar también ventas, devoluciones, mermas, cocina, producción,
+traspasos entre locales, catálogo y permisos personalizados.
+
 ## Cancelación espacial PM12
 
 La migración `20261218180000_espacios_locales_cancelacion_pm12.sql` añade
