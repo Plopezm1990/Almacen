@@ -1,15 +1,15 @@
 {
   "schema": "la-suite-puerta-ci-inventario-v1",
-  "total_inventory": 456,
+  "total_inventory": 459,
   "expected_counts": {
-    "active_contract": 439,
+    "active_contract": 442,
     "historical_expected_fail": 1,
     "utility": 11,
     "diagnostic": 5
   },
   "expected_environment_counts": {
     "node": {
-      "active_contract": 378,
+      "active_contract": 380,
       "historical_expected_fail": 0,
       "utility": 10,
       "diagnostic": 5
@@ -21,7 +21,7 @@
       "diagnostic": 0
     },
     "pglite": {
-      "active_contract": 27,
+      "active_contract": 28,
       "historical_expected_fail": 0,
       "utility": 1,
       "diagnostic": 0
@@ -796,6 +796,16 @@
     },
     {
       "path": "tests/fiscal/verifactu-respuesta-contract.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/fiscal/verifactu-trabajador-contract.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/fiscal/verifactu-worker-qa-static-contract.mjs",
       "classification": "active_contract",
       "environment": "node"
     },
@@ -2307,6 +2317,11 @@
     },
     {
       "path": "tests/rediseno/verifactu-f2-cadena-pglite-contract.mjs",
+      "classification": "active_contract",
+      "environment": "pglite"
+    },
+    {
+      "path": "tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs",
       "classification": "active_contract",
       "environment": "pglite"
     },

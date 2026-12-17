@@ -128,6 +128,16 @@ const fila = (db, registroId) => uno(db, `select * from public.abc_verifactu_reg
 
 const db = new PGlite();
 check('andamio', (await exec(db, ANDAMIO)).ok);
+// Permisos de la base real, reducidos a lo que usa la fase 3: el usuario 'u-permiso' tiene ABC_EMISOR_CAMBIAR en LOC-VF3.
+check('andamio de permisos', (await exec(db, `
+  create or replace function auth.uid() returns uuid language sql stable as $$
+    select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+  create function private.abc_tiene_capacidad(p_empresa_id text, p_local_id text, p_capacidad text) returns boolean
+    language sql stable as $$ select auth.uid() = '11111111-1111-4111-8111-111111111111'::uuid
+      and p_empresa_id = '${E}' and p_local_id = '${L}' and p_capacidad = 'ABC_EMISOR_CAMBIAR' $$;
+  create function private.abc_c05_entidad_para_local(p_empresa_id text, p_local_id text) returns uuid
+    language sql stable as $$ select case when p_local_id = '${L}' then '${ENT}'::uuid end $$;
+  grant usage on schema private to authenticated;`)).ok);
 check('migración de la fase 2', (await exec(db, MIG2)).ok);
 // Un registro encadenado antes de la fase 3: la migración debe meterlo en la cola.
 let t = Date.parse('2026-12-18T09:00:00Z');
@@ -260,6 +270,26 @@ await exec(db, `delete from public.abc_verifactu_flujo; delete from public.abc_v
 // Parámetros y resultados inválidos
 check('límite fuera de rango rechazado', !(await intenta(db, `select public.abc_verifactu_qa_reclamar_lote($1, $2, 1001)`, [E, ENT])).ok);
 check('outcome desconocido rechazado', !(await intenta(db, `select public.abc_verifactu_qa_registrar_resultado($1, '{"outcome":"OK"}'::jsonb)`, [l8.envio_id])).ok);
+
+// Autorización de la persona que pide el envío
+const autorizar = async (usuario, local = L) => {
+  await exec(db, `set request.jwt.claim.sub = '${usuario}'`);
+  await exec(db, 'set role authenticated');
+  const r = await intenta(db, `select public.abc_verifactu_qa_autorizar_envio($1, $2) r`, [E, local]);
+  await exec(db, 'reset role');
+  await exec(db, `set request.jwt.claim.sub = ''`);
+  return r;
+};
+const aut = await autorizar('11111111-1111-4111-8111-111111111111');
+check('con ABC_EMISOR_CAMBIAR: autorizado y el obligado lo decide el servidor', aut.ok && aut.filas[0].r.entidad_fiscal_id === ENT, aut.error);
+const noAut = await autorizar('22222222-2222-4222-8222-222222222222');
+check('sin la capacidad: no autorizado', !noAut.ok && /verifactu_envio_no_autorizado/.test(noAut.error), noAut.error);
+const sinSesion = await intenta(db, `select public.abc_verifactu_qa_autorizar_envio($1, $2) r`, [E, L]);
+check('sin sesión: no autorizado', !sinSesion.ok && /verifactu_envio_no_autorizado/.test(sinSesion.error), sinSesion.error);
+await exec(db, 'set role anon');
+const anonAut = await intenta(db, `select public.abc_verifactu_qa_autorizar_envio($1, $2) r`, [E, L]);
+await exec(db, 'reset role');
+check('anon no puede pedir envíos', !anonAut.ok && /permission denied/.test(anonAut.error), anonAut.error);
 
 // 7. Seguridad e idempotencia
 for (const rol of ['anon', 'authenticated']) {

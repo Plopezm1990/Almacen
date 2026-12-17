@@ -29,6 +29,13 @@
       "exposure": "qa-authenticated-only",
       "service_role": false,
       "tenant_boundary": "authenticated ABC_EMISOR_CAMBIAR capability + empresa/local parameters; QA_SIMULADOR only"
+    },
+    {
+      "slug": "verifactu-worker-qa",
+      "verify_jwt": true,
+      "exposure": "qa-authenticated-only",
+      "service_role": true,
+      "tenant_boundary": "authenticated ABC_EMISOR_CAMBIAR capability via abc_verifactu_qa_autorizar_envio; server-resolved entidad fiscal; QA project ref and AEAT PRUEBAS endpoints only"
     }
   ]
 }

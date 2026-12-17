@@ -21,6 +21,10 @@ begin
   if to_regclass('public.abc_verifactu_registros') is null then
     raise exception 'ABC_VERIFACTU_F3_PREFLIGHT_FALLO:falta_fase_2';
   end if;
+  if to_regprocedure('private.abc_tiene_capacidad(text,text,text)') is null
+     or to_regprocedure('private.abc_c05_entidad_para_local(text,text)') is null then
+    raise exception 'ABC_VERIFACTU_F3_PREFLIGHT_FALLO:faltan_funciones_de_permisos';
+  end if;
 end $$;
 
 -- Tablas -----------------------------------------------------------------------------------------
@@ -343,6 +347,34 @@ begin
      and f.detenido_motivo is not null;
   return pg_catalog.jsonb_build_object('ok', true, 'reanudado', found);
 end $$;
+
+-- Quién puede pedir un envío ---------------------------------------------------------------------
+--
+-- La función de servidor la llama con la sesión de la persona: debe tener la capacidad
+-- ABC_EMISOR_CAMBIAR en ese local. El obligado lo decide el servidor (entidad fiscal del local),
+-- nunca el navegador.
+
+create or replace function public.abc_verifactu_qa_autorizar_envio(p_empresa_id text, p_local_id text)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_entidad uuid;
+begin
+  if auth.uid() is null or p_empresa_id is null or p_local_id is null
+     or not private.abc_tiene_capacidad(p_empresa_id, p_local_id, 'ABC_EMISOR_CAMBIAR') then
+    raise exception 'verifactu_envio_no_autorizado';
+  end if;
+  v_entidad := private.abc_c05_entidad_para_local(p_empresa_id, p_local_id);
+  if v_entidad is null then raise exception 'verifactu_sin_entidad_fiscal'; end if;
+  return pg_catalog.jsonb_build_object('ok', true, 'empresa_id', p_empresa_id, 'entidad_fiscal_id', v_entidad);
+end $$;
+
+revoke all on function public.abc_verifactu_qa_autorizar_envio(text, text) from public, anon, authenticated;
+grant execute on function public.abc_verifactu_qa_autorizar_envio(text, text) to authenticated;
 
 revoke all on function private.abc_verifactu_encolar() from public, anon, authenticated;
 revoke all on function public.abc_verifactu_qa_reclamar_lote(text, uuid, integer) from public, anon, authenticated;
