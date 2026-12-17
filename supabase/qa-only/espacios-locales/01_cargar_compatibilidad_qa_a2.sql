@@ -16,10 +16,9 @@ begin
     from public.locales
     where empresa_id = 'QA-EMP-A'
       and id = 'QA-A2'
-      and nombre = 'QA Local A2'
       and activo
   ) then
-    raise exception 'qa_espacios_local_no_encontrado: se esperaba QA-EMP-A / QA-A2 / QA Local A2';
+    raise exception 'qa_espacios_local_no_encontrado: se esperaba QA-EMP-A / QA-A2 activo';
   end if;
 end;
 $$;

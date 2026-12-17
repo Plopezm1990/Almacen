@@ -60,7 +60,8 @@ assert.ok(!/\b(insert|update|delete|truncate|alter|drop)\s+(into\s+)?public\./i.
 for (const token of [
   "QA-EMP-A",
   "QA-A2",
-  "QA Local A2",
+  "and id = 'QA-A2'",
+  "and activo",
   "Almacén general",
   "Piso de venta",
   "legacy:QA-EMP-A:QA-A2:almacen-general",

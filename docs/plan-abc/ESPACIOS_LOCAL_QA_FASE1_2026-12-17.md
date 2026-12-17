@@ -14,7 +14,7 @@ La fase prepara la estructura y la pantalla de administración, pero todavía no
 
 - Migración `20261217065626_espacios_locales_estructura.sql`.
 - La migración quedó limitada a estructura, restricciones, RLS y RPC; no copia datos de ningún local automáticamente.
-- Carga QA separada y acotada a `QA-EMP-A / QA-A2` en `supabase/qa-only/espacios-locales/01_cargar_compatibilidad_qa_a2.sql`, pendiente de autorización y ejecución remota.
+- Carga QA separada y acotada a `QA-EMP-A / QA-A2` en `supabase/qa-only/espacios-locales/01_cargar_compatibilidad_qa_a2.sql`, ejecutada solo en el proyecto QA tras la autorización expresa.
 - Tablas `local_plantas`, `local_espacios` y `stock_espacio_saldo`.
 - Índices de ámbito y nombres activos únicos por empresa y local.
 - RLS de lectura por empresa/local y escrituras directas revocadas para usuarios autenticados.
@@ -30,8 +30,8 @@ La fase prepara la estructura y la pantalla de administración, pero todavía no
 
 ## Decisiones de seguridad
 
-- La migración no se ha aplicado a QA ni a producción en esta fase.
-- La carga inicial no se ejecuta desde la migración: el script QA usa identificadores explícitos y `ON CONFLICT DO NOTHING`, y debe ir seguida del preflight de igualdad.
+- La migración se aplicó únicamente al proyecto QA `qjqorixtkilwsndqayyx`; no se aplicó a producción.
+- La carga inicial no se ejecuta desde la migración: el script QA usa los identificadores explícitos `QA-EMP-A / QA-A2` y `ON CONFLICT DO NOTHING`, y quedó seguida del preflight de igualdad.
 - La pantalla conserva la barrera técnica actual de gestión de stock (`private.pm07_puede_gestionar_stock()`). La sustitución completa por permisos de cargos personalizados debe hacerse antes de activar el espacio como fuente autoritativa del stock.
 - No se permite escritura directa en las tablas desde el cliente; las altas y cambios pasan por RPC con comprobación de empresa y local.
 - Los espacios iniciales heredados se pueden desactivar, pero no se ofrecen para eliminación desde la interfaz.
@@ -42,7 +42,7 @@ La fase prepara la estructura y la pantalla de administración, pero todavía no
 2. Falta integrar una asignación de espacio en productos, entradas, conteos, traspasos, producción, cocina, anulaciones, devoluciones y mermas.
 3. Falta persistir el desglose por espacio en los movimientos para que una reversión restaure exactamente el espacio original.
 4. Falta cerrar la autorización con el resolver de cargos personalizados antes de habilitar la operación para cargos no propietarios.
-5. Antes de aplicar la migración en el QA compartido hay que ejecutar una verificación de igualdad por empresa, local, producto y cada cubeta heredada; no basta con comparar el total.
+5. La verificación de igualdad del piloto QA-A2 ya se ejecutó por empresa, local, producto y cubeta heredada; el resultado fue `ok=true` y cero diferencias. Antes de ampliar el piloto a otros locales habrá que repetirla con un alcance explícito.
 6. La migración de producción debe esperar a un PR posterior, con activación gradual y plan de reversión documentado.
 
 ## Evidencia ejecutada en la rama
@@ -53,6 +53,8 @@ La fase prepara la estructura y la pantalla de administración, pero todavía no
 - La paridad exacta entre `fuente.js` y `source-recovery/fuente-recuperado.js` pasa mediante `python -I source-recovery/recuperar_candidato.py --check`.
 - El preview QA de la rama permitió abrir `Gestión → Organización → Locales de la empresa → Espacios`, ver los espacios iniciales y abrir el formulario de creación de planta sin escribir en el servidor.
 - Se ha preparado el preflight de igualdad [ESPACIOS_LOCAL_QA_PREFLIGHT_IGUALDAD_2026-12-17.sql](./ESPACIOS_LOCAL_QA_PREFLIGHT_IGUALDAD_2026-12-17.sql). Es de solo lectura y compara por empresa, local, producto y cubeta heredada antes de activar la integración de stock.
+- El preflight se ejecutó en QA-A2 con `set transaction read only` y `rollback`: `ok=true`, `cubetas_esperadas=32`, `cubetas_heredadas=32` y `diferencias=0`.
+- QA-A1 quedó sin filas en las tres tablas nuevas y sus totales heredados permanecieron iguales a la fotografía previa. El local real de QA-A2 se llama actualmente `Local recuperado`; la protección de la carga usa los IDs de empresa/local, no un nombre editable.
 
 ## Registro de la iteración administrativa
 
@@ -65,4 +67,4 @@ La corrección añade las acciones administrativas y una lectura opcional, acota
 
 ## Criterio de cierre de esta fase
 
-Esta fase se considera técnicamente preparada para revisión cuando el build completo y el CI de la rama pasen, y cuando el preview permita abrir un local de QA y administrar sus espacios sin modificar stock ni producción.
+Esta fase se considera técnicamente preparada para revisión cuando el build completo y el CI de la rama pasen, el preview permita abrir un local de QA y administrar sus espacios, y la carga acotada tenga un preflight `ok=true` sin modificar producción. Esos criterios ya se cumplen para QA-A2; la integración autoritativa del stock queda expresamente fuera de esta fase.
