@@ -4772,7 +4772,26 @@ function GestionAlmacen() {
       const freidorasFinales = (fre || []).map((f22) => f22.localId ? f22 : { ...f22, localId: localPorProductoMigracion.get(f22.productoAceiteId) || localActivoFinal || null });
       const localPorFreidoraMigracion = new Map(freidorasFinales.map((f22) => [f22.id, f22.localId || localActivoFinal || null]));
       const registrosAceiteFinales = (rac || []).map((r2) => r2.localId ? r2 : { ...r2, localId: localPorFreidoraMigracion.get(r2.freidoraId) || localPorProductoMigracion.get(r2.productoAceiteId) || localActivoFinal || null });
-      const estructuraEspacios = estructuraEspaciosIniciales(localesFinales, Array.isArray(plantasGuardadas) ? plantasGuardadas : [], Array.isArray(espaciosGuardados) ? espaciosGuardados : []);
+      const estructuraBaseEspacios = estructuraEspaciosIniciales(localesFinales, Array.isArray(plantasGuardadas) ? plantasGuardadas : [], Array.isArray(espaciosGuardados) ? espaciosGuardados : []);
+      const estructuraServidorEspacios = await leerEstructuraEspaciosServidor(
+        localesFinales.map((local) => local?.empresaId).filter(Boolean),
+        localesFinales.map((local) => local?.id).filter(Boolean)
+      );
+      const claveEstructuraEspacio = (item) => `${item?.empresaId || ""}::${item?.localId || ""}`;
+      const combinarEstructuraEspacios = (base, servidor) => {
+        if (!servidor) return base;
+        const clavesServidor = new Set([
+          ...(servidor.plantas || []).map(claveEstructuraEspacio),
+          ...(servidor.espacios || []).map(claveEstructuraEspacio)
+        ]);
+        const plantasBase = (base.plantas || []).filter((item) => !clavesServidor.has(claveEstructuraEspacio(item)));
+        const espaciosBase = (base.espacios || []).filter((item) => !clavesServidor.has(claveEstructuraEspacio(item)));
+        return {
+          plantas: [...plantasBase, ...(servidor.plantas || [])],
+          espacios: [...espaciosBase, ...(servidor.espacios || [])]
+        };
+      };
+      const estructuraEspacios = combinarEstructuraEspacios(estructuraBaseEspacios, estructuraServidorEspacios);
       setPlantasLocales(estructuraEspacios.plantas);
       setEspaciosLocales(estructuraEspacios.espacios);
       setLocales(localesFinales);
@@ -22036,6 +22055,55 @@ function estructuraEspaciosIniciales(locales, plantas, espacios) {
   return { plantas: plantasFinales, espacios: espaciosFinales };
 }
 
+async function leerEstructuraEspaciosServidor(empresaIds, localIds) {
+  if (typeof window === "undefined" || !window.__nubeActiva || typeof window.getSupabaseClient !== "function") return null;
+  const empresas = [...new Set((empresaIds || []).map((id) => String(id || "").trim()).filter(Boolean))];
+  const locales = [...new Set((localIds || []).map((id) => String(id || "").trim()).filter(Boolean))];
+  if (!empresas.length || !locales.length) return null;
+  try {
+    const supabase = await window.getSupabaseClient();
+    if (!supabase) return null;
+    const [plantasRespuesta, espaciosRespuesta] = await Promise.all([
+      supabase.from("local_plantas").select("id,empresa_id,local_id,nombre,orden,descripcion,activo,created_at,updated_at").in("empresa_id", empresas).in("local_id", locales).order("orden", { ascending: true }).order("nombre", { ascending: true }),
+      supabase.from("local_espacios").select("id,empresa_id,local_id,planta_id,nombre,tipo,ubicacion_detalle,descripcion,orden,activo,created_at,updated_at").in("empresa_id", empresas).in("local_id", locales).order("orden", { ascending: true }).order("nombre", { ascending: true })
+    ]);
+    if (plantasRespuesta.error || espaciosRespuesta.error) return null;
+    const plantas = (plantasRespuesta.data || []).map((fila) => ({
+      id: fila.id,
+      localId: fila.local_id,
+      empresaId: fila.empresa_id,
+      nombre: fila.nombre,
+      orden: Number(fila.orden) || 0,
+      descripcion: fila.descripcion || "",
+      activo: fila.activo !== false,
+      creadoEn: fila.created_at || null,
+      actualizadoEn: fila.updated_at || null,
+      heredado: String(fila.id || "").startsWith("legacy:")
+    }));
+    const espacios = (espaciosRespuesta.data || []).map((fila) => ({
+      id: fila.id,
+      localId: fila.local_id,
+      empresaId: fila.empresa_id,
+      plantaId: fila.planta_id || null,
+      nombre: fila.nombre,
+      tipo: fila.tipo || "ALMACEN",
+      ubicacionDetalle: fila.ubicacion_detalle || "",
+      descripcion: fila.descripcion || "",
+      orden: Number(fila.orden) || 0,
+      activo: fila.activo !== false,
+      creadoEn: fila.created_at || null,
+      actualizadoEn: fila.updated_at || null,
+      heredado: String(fila.id || "").startsWith("legacy:")
+    }));
+    return { plantas, espacios };
+  } catch (_error) {
+    // La migración es opt-in por entorno durante esta fase. Si todavía no
+    // existe en el servidor compartido, la aplicación conserva el respaldo
+    // local sin mostrar un error ni intentar escribir nada automáticamente.
+    return null;
+  }
+}
+
 function crearLogicaEspaciosLocales({ plantas, setPlantas, espacios, setEspacios, registrarAuditoria = () => {}, locales = [] }) {
   const rpcEspacios = async (nombre, parametros) => {
     if (typeof window === "undefined" || !window.__nubeActiva) return null;
@@ -22119,24 +22187,38 @@ function crearLogicaEspaciosLocales({ plantas, setPlantas, espacios, setEspacios
   return { crearPlantaLocal, actualizarPlantaLocal, desactivarPlantaLocal, crearEspacioLocal, actualizarEspacioLocal, desactivarEspacioLocal, eliminarEspacioLocal };
 }
 
-function GestionEspaciosLocal({ local, plantas = [], espacios = [], esPropietario = false, crearPlantaLocal, actualizarEspacioLocal, desactivarEspacioLocal, crearEspacioLocal, eliminarEspacioLocal }) {
+function GestionEspaciosLocal({ local, plantas = [], espacios = [], esPropietario = false, crearPlantaLocal, actualizarPlantaLocal, desactivarPlantaLocal, actualizarEspacioLocal, desactivarEspacioLocal, crearEspacioLocal, eliminarEspacioLocal }) {
   const h = import_react4.default.createElement;
   const [mostrarPlanta, setMostrarPlanta] = import_react4.default.useState(false);
   const [mostrarEspacio, setMostrarEspacio] = import_react4.default.useState(false);
   const [plantaNombre, setPlantaNombre] = import_react4.default.useState("");
+  const [plantaEditando, setPlantaEditando] = import_react4.default.useState(null);
   const [editando, setEditando] = import_react4.default.useState(null);
   const [form, setForm] = import_react4.default.useState({ nombre: "", tipo: "ALMACEN", plantaId: "", ubicacionDetalle: "", descripcion: "" });
   const [mensaje, setMensaje] = import_react4.default.useState("");
   const [error, setError] = import_react4.default.useState("");
   const plantasLocal = plantas.filter((planta) => planta.localId === local.id && planta.activo !== false);
+  const plantasTodasLocal = plantas.filter((planta) => planta.localId === local.id);
   const espaciosLocal = espacios.filter((espacio) => espacio.localId === local.id);
   const cerrarForm = () => { setMostrarEspacio(false); setEditando(null); setForm({ nombre: "", tipo: "ALMACEN", plantaId: "", ubicacionDetalle: "", descripcion: "" }); };
+  const guardarPlanta = async () => {
+    const r = plantaEditando
+      ? await actualizarPlantaLocal(plantaEditando, { nombre: plantaNombre })
+      : await crearPlantaLocal({ localId: local.id, empresaId: local.empresaId, nombre: plantaNombre });
+    if (!r.ok) return setError(r.error);
+    setPlantaNombre("");
+    setPlantaEditando(null);
+    setMostrarPlanta(false);
+    setError("");
+    setMensaje(plantaEditando ? "Planta actualizada." : "Planta guardada.");
+  };
   const guardar = async () => { const r = editando ? await actualizarEspacioLocal(editando, { ...form, plantaId: form.plantaId || null }) : await crearEspacioLocal({ localId: local.id, empresaId: local.empresaId, ...form, plantaId: form.plantaId || null }); if (!r.ok) return setError(r.error); setError(""); setMensaje(editando ? "Espacio actualizado." : "Espacio guardado."); cerrarForm(); };
   return h(Card, { className: "mt-3", style: { background: C2.surfaceSoft, border: `1px solid ${C2.line}` } },
-    h("div", { className: "flex items-start justify-between gap-2 flex-wrap" }, h("div", null, h("div", { className: "font-semibold text-[13px]" }, "Espacios de ", local.nombre), h("div", { className: "text-[11.5px]", style: { color: C2.inkSoft } }, "Almacenes, venta y preparación con nombres propios de este local.")), esPropietario && h("div", { className: "flex gap-2 flex-wrap" }, h(Btn, { small: true, onClick: () => { setMostrarEspacio(true); setEditando(null); setError(""); } }, "+ Crear espacio"), h(Btn, { small: true, variant: "ghost", onClick: () => setMostrarPlanta((v) => !v) }, "+ Crear planta"))),
+    h("div", { className: "flex items-start justify-between gap-2 flex-wrap" }, h("div", null, h("div", { className: "font-semibold text-[13px]" }, "Espacios de ", local.nombre), h("div", { className: "text-[11.5px]", style: { color: C2.inkSoft } }, "Almacenes, venta y preparación con nombres propios de este local.")), esPropietario && h("div", { className: "flex gap-2 flex-wrap" }, h(Btn, { small: true, onClick: () => { setMostrarEspacio(true); setEditando(null); setError(""); } }, "+ Crear espacio"), h(Btn, { small: true, variant: "ghost", onClick: () => { setPlantaEditando(null); setPlantaNombre(""); setMostrarPlanta((v) => !v); } }, "+ Crear planta"))),
     mensaje && h("div", { className: "text-[12px] mt-2", role: "status", style: { color: C2.green } }, mensaje), error && h("div", { className: "text-[12px] mt-2", role: "alert", style: { color: C2.red } }, error),
-    mostrarPlanta && h("div", { className: "mt-3 p-3 rounded-lg", style: { background: C2.surface } }, h(Field, { label: "Nombre de la planta o piso" }, h(Input, { value: plantaNombre, onChange: (e) => setPlantaNombre(e.target.value), placeholder: "Ej: Planta baja" })), h(Btn, { small: true, onClick: async () => { const r = await crearPlantaLocal({ localId: local.id, empresaId: local.empresaId, nombre: plantaNombre }); if (!r.ok) return setError(r.error); setPlantaNombre(""); setMostrarPlanta(false); setError(""); setMensaje("Planta guardada."); } }, "Guardar planta")),
+    mostrarPlanta && h("div", { className: "mt-3 p-3 rounded-lg", style: { background: C2.surface } }, h(Field, { label: plantaEditando ? "Nombre de la planta o piso" : "Nombre de la planta o piso" }, h(Input, { value: plantaNombre, onChange: (e) => setPlantaNombre(e.target.value), placeholder: "Ej: Planta baja" })), h("div", { className: "flex gap-2" }, h(Btn, { small: true, onClick: guardarPlanta }, plantaEditando ? "Guardar cambios" : "Guardar planta"), h(Btn, { small: true, variant: "ghost", onClick: () => { setMostrarPlanta(false); setPlantaEditando(null); setPlantaNombre(""); } }, "Cancelar"))),
     mostrarEspacio && h("div", { className: "mt-3 p-3 rounded-lg", style: { background: C2.surface } }, h("div", { className: "font-semibold text-[12.5px] mb-2" }, editando ? "Editar espacio" : "Nuevo espacio"), h("div", { className: "grid md:grid-cols-2 gap-x-3" }, h(Field, { label: "Nombre" }, h(Input, { value: form.nombre, onChange: (e) => setForm({ ...form, nombre: e.target.value }), placeholder: "Ej: Cámara de frío" })), h(Field, { label: "Uso" }, h("select", { value: form.tipo, onChange: (e) => setForm({ ...form, tipo: e.target.value }), className: "w-full rounded-lg px-3 py-2", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } }, TIPOS_ESPACIO_LOCAL.map((tipo) => h("option", { key: tipo.id, value: tipo.id }, tipo.label)))), h(Field, { label: "Planta o piso" }, h("select", { value: form.plantaId, onChange: (e) => setForm({ ...form, plantaId: e.target.value }), className: "w-full rounded-lg px-3 py-2", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } }, h("option", { value: "" }, "Sin planta"), plantasLocal.map((planta) => h("option", { key: planta.id, value: planta.id }, planta.nombre)))), h(Field, { label: "Ubicación detallada (opcional)" }, h(Input, { value: form.ubicacionDetalle, onChange: (e) => setForm({ ...form, ubicacionDetalle: e.target.value }), placeholder: "Ej: Estante 3" }))), h("div", { className: "flex gap-2 mt-2" }, h(Btn, { small: true, onClick: guardar }, editando ? "Guardar cambios" : "Guardar espacio"), h(Btn, { small: true, variant: "ghost", onClick: cerrarForm }, "Cancelar"))),
+    plantasTodasLocal.length > 0 && h("div", { className: "space-y-2 mt-3" }, h("div", { className: "text-[11px] font-semibold uppercase tracking-wide", style: { color: C2.inkSoft } }, "Plantas y pisos"), plantasTodasLocal.map((planta) => h("div", { key: planta.id, className: "flex items-center justify-between gap-2 flex-wrap p-2.5 rounded-lg", style: { background: C2.surface, opacity: planta.activo === false ? 0.62 : 1 } }, h("div", null, h("div", { className: "font-medium text-[12.5px]" }, planta.nombre), h("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, planta.activo === false ? "Desactivada" : "Activa")), esPropietario && h("div", { className: "flex gap-2 flex-wrap" }, planta.activo !== false && h(Btn, { small: true, variant: "ghost", onClick: () => { setPlantaEditando(planta.id); setPlantaNombre(planta.nombre || ""); setMostrarPlanta(true); setError(""); } }, "Editar"), planta.activo !== false && h(Btn, { small: true, variant: "danger", onClick: async () => { const r = await desactivarPlantaLocal(planta.id); setError(r.ok ? "" : r.error); setMensaje(r.ok ? "Planta desactivada." : ""); } }, "Desactivar"), planta.activo === false && h(Btn, { small: true, variant: "ghost", onClick: async () => { const r = await actualizarPlantaLocal(planta.id, { activo: true }); setError(r.ok ? "" : r.error); setMensaje(r.ok ? "Planta reactivada." : ""); } }, "Reactivar"))))),
     espaciosLocal.length === 0 ? h(Empty, { text: "Todavía no hay espacios configurados." }) : h("div", { className: "space-y-2 mt-3" }, espaciosLocal.map((espacio) => h("div", { key: espacio.id, className: "flex items-center justify-between gap-2 flex-wrap p-2.5 rounded-lg", style: { background: C2.surface, opacity: espacio.activo === false ? 0.62 : 1 } }, [h("div", { key: "info" }, h("div", { className: "font-medium text-[12.5px]" }, espacio.nombre, espacio.heredado && h(Pill2, { color: C2.inkSoft }, " inicial")), h("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, TIPOS_ESPACIO_LOCAL.find((t) => t.id === espacio.tipo)?.label || espacio.tipo, " · ", plantasLocal.find((p) => p.id === espacio.plantaId)?.nombre || "Sin planta", espacio.ubicacionDetalle ? ` · ${espacio.ubicacionDetalle}` : "")), esPropietario && h("div", { key: "actions", className: "flex gap-2 flex-wrap" }, espacio.activo !== false && h(Btn, { small: true, variant: "ghost", onClick: () => { setEditando(espacio.id); setForm({ nombre: espacio.nombre || "", tipo: espacio.tipo || "ALMACEN", plantaId: espacio.plantaId || "", ubicacionDetalle: espacio.ubicacionDetalle || "", descripcion: espacio.descripcion || "" }); setMostrarEspacio(true); } }, "Editar"), espacio.activo !== false && h(Btn, { small: true, variant: "danger", onClick: async () => { const r = await desactivarEspacioLocal(espacio.id); setError(r.ok ? "" : r.error); setMensaje(r.ok ? "Espacio desactivado." : ""); } }, "Desactivar"), espacio.activo === false && !espacio.heredado && h(Btn, { small: true, variant: "ghost", onClick: async () => { const r = await actualizarEspacioLocal(espacio.id, { activo: true }); setError(r.ok ? "" : r.error); setMensaje(r.ok ? "Espacio reactivado." : ""); } }, "Reactivar"), !espacio.heredado && h(Btn, { small: true, variant: "danger", onClick: async () => { const r = await eliminarEspacioLocal(espacio.id); setError(r.ok ? "" : r.error); setMensaje(r.ok ? "Espacio eliminado." : ""); } }, "Eliminar"))]))));
 }
 
