@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const migration = fs.readFileSync(path.join(root, "supabase/migrations/20261217065626_espacios_locales_estructura.sql"), "utf8");
+const adminHardening = fs.readFileSync(path.join(root, "supabase/migrations/20261217180000_espacios_locales_admin_hardening.sql"), "utf8");
 const source = fs.readFileSync(path.join(root, "source-recovery/fuente-recuperado.js"), "utf8");
 const preflight = fs.readFileSync(path.join(root, "docs/plan-abc/ESPACIOS_LOCAL_QA_PREFLIGHT_IGUALDAD_2026-12-17.sql"), "utf8");
 const qaSeed = fs.readFileSync(path.join(root, "supabase/qa-only/espacios-locales/01_cargar_compatibilidad_qa_a2.sql"), "utf8");
@@ -25,6 +26,18 @@ for (const token of [
   "public.crear_planta_local",
   "public.crear_espacio_local"
 ]) assert.ok(migration.includes(token), `Falta en la migración: ${token}`);
+
+for (const token of [
+  "planta_con_espacios_activos",
+  "v_planta_id := nullif(btrim(coalesce(p_planta_id, '')), '')",
+  "delete from public.stock_espacio_saldo",
+  "public.actualizar_planta_local",
+  "public.actualizar_espacio_local",
+  "public.eliminar_espacio_local"
+]) assert.ok(adminHardening.includes(token), `Falta en el endurecimiento administrativo: ${token}`);
+
+assert.ok(!adminHardening.includes("from public.stock_ubicacion"), "El endurecimiento administrativo no puede copiar stock heredado");
+assert.ok(!adminHardening.includes("insert into public.stock_espacio_saldo"), "El endurecimiento administrativo no puede sembrar saldos");
 
 for (const token of [
   "estructuraEspaciosIniciales",

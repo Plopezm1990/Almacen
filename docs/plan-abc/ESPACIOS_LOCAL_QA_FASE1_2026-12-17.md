@@ -55,6 +55,7 @@ La fase prepara la estructura y la pantalla de administración, pero todavía no
 - Se ha preparado el preflight de igualdad [ESPACIOS_LOCAL_QA_PREFLIGHT_IGUALDAD_2026-12-17.sql](./ESPACIOS_LOCAL_QA_PREFLIGHT_IGUALDAD_2026-12-17.sql). Es de solo lectura y compara por empresa, local, producto y cubeta heredada antes de activar la integración de stock.
 - El preflight se ejecutó en QA-A2 con `set transaction read only` y `rollback`: `ok=true`, `cubetas_esperadas=32`, `cubetas_heredadas=32` y `diferencias=0`.
 - QA-A1 quedó sin filas en las tres tablas nuevas y sus totales heredados permanecieron iguales a la fotografía previa. El local real de QA-A2 se llama actualmente `Local recuperado`; la protección de la carga usa los IDs de empresa/local, no un nombre editable.
+- La migración de endurecimiento administrativo se aplicó en QA y quedó registrada como `20261217212326`; la consulta posterior confirmó las tres funciones con sus firmas esperadas y mantuvo QA-A1 en cero filas nuevas y QA-A2 en 2 espacios y 32 saldos.
 
 ## Registro de la iteración administrativa
 
@@ -64,6 +65,15 @@ La revisión de la primera pantalla detectó dos huecos que se han cerrado sin a
 2. La hidratación arrancaba únicamente desde `almacen_kv`, por lo que la configuración persistida en el servidor no se recuperaba al cambiar de dispositivo.
 
 La corrección añade las acciones administrativas y una lectura opcional, acotada a los `empresa_id` y `local_id` ya conocidos por la sesión. La lectura no sustituye todavía a la migración ni a la fuente autoritativa de stock: ante una tabla ausente, una respuesta no autorizada o un error de red se mantiene el estado local.
+
+La auditoría técnica posterior detectó cuatro casos de borde y se corrigieron en la rama:
+
+1. La pantalla de locales no estaba pasando `actualizarPlantaLocal` al gestor de espacios; ahora la edición y la reactivación de plantas usan la acción correcta.
+2. Editar un espacio sin planta envía una instrucción explícita para quitar la relación, sin confundirla con “mantener la planta actual”.
+3. La reactivación de un espacio inicial desactivado vuelve a estar disponible; la eliminación sigue protegida para los espacios heredados.
+4. El servidor rechaza desactivar una planta que conserva espacios activos y elimina las filas de saldo a cero antes de eliminar un espacio sin existencias.
+
+Estos cambios están en `20261217180000_espacios_locales_admin_hardening.sql`. Se aplicaron únicamente en el proyecto QA; Supabase los registró allí como `20261217212326 / espacios_locales_admin_hardening`. Producción no se toca.
 
 ## Criterio de cierre de esta fase
 
