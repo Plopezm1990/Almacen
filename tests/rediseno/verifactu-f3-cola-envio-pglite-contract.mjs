@@ -1,0 +1,325 @@
+/**
+ * Contrato PGlite de la migración
+ *   supabase/migrations/20261218210000_abc_verifactu_f3_cola_envio_qa.sql
+ *
+ *   node tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs
+ *
+ * D6, fase 3: cola de envío al entorno de pruebas de la AEAT. Qué se fija:
+ *   1. Solo los registros ENCADENADO entran en la cola, como PENDIENTE y en orden de secuencia.
+ *   2. Reclamar: un lote por obligado, en orden, como máximo el límite pedido; un solo envío en curso.
+ *   3. Control de flujo: se respeta TiempoEsperaEnvio (60 s si la AEAT no lo da), salvo con 1000 pendientes.
+ *   4. Resultado por línea: aceptado, aceptado con errores, rechazado, duplicado y líneas que faltan.
+ *   5. Fallo del envío completo: RETRYABLE vuelve a PENDIENTE; UNKNOWN queda DESCONOCIDO y se reintenta;
+ *      REJECTED vuelve a PENDIENTE y detiene al obligado hasta reanudarlo.
+ *   6. Envío abandonado (5 minutos sin respuesta): sus registros quedan DESCONOCIDO y se reintentan.
+ *   7. Seguridad (solo service_role) e idempotencia.
+ *   8. Integración con el trabajador real (fiscal/verifactu/trabajador.mjs) y una AEAT simulada:
+ *      las huellas de la base de datos coinciden con las del XML y el resultado queda anotado.
+ */
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { readFile } from 'node:fs/promises';
+
+const raiz = path.resolve(fileURLToPath(new URL('../../', import.meta.url)));
+const { PGlite } = await import(
+  new URL('file://' + path.join(raiz, 'tests/f3/a09/node_modules/@electric-sql/pglite/dist/index.js').replace(/\\/g, '/'))
+);
+const MIG2 = await readFile(path.join(raiz, 'supabase/migrations/20261218200000_abc_verifactu_f2_cadena_oficial_qa.sql'), 'utf8');
+const { procesarCiclo } = await import(new URL('fiscal/verifactu/trabajador.mjs', 'file://' + raiz + '/'));
+const { validarConXsd } = await import(new URL('fiscal/verifactu/esquemas.mjs', 'file://' + raiz + '/'));
+const CORRECTO = await readFile(path.join(raiz, 'tests/fiscal/fixtures/verifactu/correcto.xml'), 'utf8');
+const MIG3 = await readFile(path.join(raiz, 'supabase/migrations/20261218210000_abc_verifactu_f3_cola_envio_qa.sql'), 'utf8');
+
+let fallos = 0;
+function check(nombre, ok, detalle = '') {
+  if (!ok) fallos++;
+  console.log(`${ok ? '[OK]  ' : '[FAIL]'} ${nombre}${detalle ? ' — ' + detalle : ''}`);
+}
+async function intenta(db, sql, params) {
+  try { return { ok: true, filas: (await db.query(sql, params)).rows }; }
+  catch (e) { return { ok: false, error: String(e && (e.message || e)) }; }
+}
+async function exec(db, sql) {
+  try { await db.exec(sql); return { ok: true }; }
+  catch (e) { return { ok: false, error: String(e && (e.message || e)) }; }
+}
+const uno = async (db, sql, params) => (await db.query(sql, params)).rows[0];
+
+const E = 'EMP-VF3', L = 'LOC-VF3';
+const ENT = 'e0000000-0000-4000-8000-000000000001';
+const ENT_SIN_NIF = 'e0000000-0000-4000-8000-000000000002';
+
+const ANDAMIO = `
+  create schema if not exists private;
+  create schema if not exists auth;
+  do $$ begin
+    if not exists (select 1 from pg_roles where rolname='anon') then create role anon; end if;
+    if not exists (select 1 from pg_roles where rolname='authenticated') then create role authenticated; end if;
+    if not exists (select 1 from pg_roles where rolname='service_role') then create role service_role; end if;
+  end $$;
+  -- Como en Supabase: permisos por defecto amplios en public. La migración debe retirarlos.
+  alter default privileges in schema public grant all on tables to anon, authenticated;
+  grant usage on schema public to anon, authenticated;
+  create function auth.uid() returns uuid language sql stable as $$ select null::uuid $$;
+
+  create table public.entidades_fiscales (
+    id uuid primary key, empresa_id text not null, nombre_legal text not null, identificador_fiscal text,
+    country_code text, simulada boolean, activa boolean, version bigint, datos_legales jsonb,
+    created_at timestamptz default now(), updated_at timestamptz default now());
+  create table public.abc_c05_documentos_emitidos (
+    id uuid primary key, empresa_id text, local_id text, serie_id uuid, tipo_documento text, codigo_serie text,
+    numero bigint, estado text, operation_id text, documento_origen_id text, resultado jsonb,
+    emitido_at timestamptz, created_at timestamptz default now(), updated_at timestamptz default now(),
+    session_id uuid, entidad_fiscal_id uuid);
+  create table public.ventas_fiscales (
+    id uuid primary key, empresa_id text, local_id text, cuenta_id uuid, entidad_fiscal_id uuid, currency_code text,
+    estado text, version bigint, subtotal numeric, descuento_total numeric, impuestos_total numeric, total numeric,
+    snapshot_calculo jsonb, locked_at timestamptz, created_by uuid, created_at timestamptz default now(),
+    created_operating_day date);
+  create table public.venta_fiscal_lineas (
+    id uuid primary key default gen_random_uuid(), empresa_id text, local_id text, venta_fiscal_id uuid,
+    source_line_id uuid, entidad_fiscal_id uuid, currency_code text, cantidad numeric, precio_unitario numeric,
+    descuento numeric, base numeric, impuesto numeric, total numeric, snapshot jsonb, created_at timestamptz default now());
+  create table public.abc_c07d_registros_fiscales (
+    id uuid primary key default gen_random_uuid(), empresa_id text not null, entidad_fiscal_id uuid not null,
+    local_id text not null, documento_id uuid not null, secuencia bigint not null, evento text not null default 'EMISION',
+    estado text not null default 'CONFIRMADO', snapshot jsonb not null default '{}'::jsonb, hash_anterior_sha256 text,
+    hash_sha256 text not null default repeat('0', 64), operation_id text not null, actor_user_id uuid,
+    created_at timestamptz not null default now());
+
+  insert into public.entidades_fiscales(id, empresa_id, nombre_legal, identificador_fiscal, country_code, simulada, activa)
+  values ('${ENT}', '${E}', 'Bar "Peña" & Cía SL', '89890001K', 'ES', true, true),
+         ('${ENT_SIN_NIF}', '${E}', 'Sin NIF SL', null, 'ES', true, true);
+`;
+
+let contador = 0;
+/** Inserta venta, líneas, documento C05 emitido y registro C07-D (lo que hace la emisión real). */
+async function emitir(db, { entidad = ENT, lineas, total, moneda = 'EUR', emitido, generado, serie = 'TPV-A' }) {
+  contador++;
+  const venta = `b0000000-0000-4000-8000-${String(contador).padStart(12, '0')}`;
+  const doc = `d0000000-0000-4000-8000-${String(contador).padStart(12, '0')}`;
+  const impuestos = lineas.reduce((s, l) => s + l[2], 0);
+  await db.query(
+    `insert into public.ventas_fiscales(id, empresa_id, local_id, entidad_fiscal_id, currency_code, estado, impuestos_total, total)
+     values ($1, $2, $3, $4, $5, 'CERRADA', $6, $7)`,
+    [venta, E, L, entidad, moneda, impuestos, total],
+  );
+  for (const [pct, base, imp] of lineas) {
+    await db.query(
+      `insert into public.venta_fiscal_lineas(empresa_id, local_id, venta_fiscal_id, entidad_fiscal_id, currency_code, base, impuesto, total, snapshot)
+       values ($1, $2, $3, $4, $5, $6, $7, $6::numeric + $7::numeric, $8::jsonb)`,
+      [E, L, venta, entidad, moneda, base, imp, JSON.stringify(pct === null ? { base } : { impuesto_pct: pct, base })],
+    );
+  }
+  await db.query(
+    `insert into public.abc_c05_documentos_emitidos(id, empresa_id, local_id, tipo_documento, codigo_serie, numero, estado, documento_origen_id, emitido_at, entidad_fiscal_id)
+     values ($1, $2, $3, 'FACTURA', $4, $5, 'EMITIDO', $6, $7, $8)`,
+    [doc, E, L, serie, contador, venta, emitido, entidad],
+  );
+  const r = await uno(
+    db,
+    `insert into public.abc_c07d_registros_fiscales(empresa_id, entidad_fiscal_id, local_id, documento_id, secuencia, operation_id, created_at)
+     values ($1, $2, $3, $4, $5, $6, $7) returning id`,
+    [E, entidad, L, doc, contador, 'op-' + contador, generado],
+  );
+  return r.id;
+}
+const fila = (db, registroId) => uno(db, `select * from public.abc_verifactu_registros where registro_id = $1`, [registroId]);
+
+const db = new PGlite();
+check('andamio', (await exec(db, ANDAMIO)).ok);
+check('migración de la fase 2', (await exec(db, MIG2)).ok);
+// Un registro encadenado antes de la fase 3: la migración debe meterlo en la cola.
+let t = Date.parse('2026-12-18T09:00:00Z');
+const hora = () => new Date((t += 1000)).toISOString();
+const venta = (n = 1) => ({ lineas: [[10, n, n / 10]], total: n * 1.1, emitido: hora(), generado: hora() });
+await emitir(db, venta());
+const m = await exec(db, MIG3);
+check('la migración de la fase 3 se aplica', m.ok, m.error);
+
+const estado = async () => (await db.query(
+  `select s.secuencia::int, s.estado, s.intentos, s.codigo_error, s.csv from public.abc_verifactu_envio_estado s
+    where s.empresa_id = $1 and s.entidad_fiscal_id = $2 order by s.secuencia`, [E, ENT])).rows;
+const reclamar = async (limite = 1000) => (await uno(db, `select public.abc_verifactu_qa_reclamar_lote($1, $2, $3) r`, [E, ENT, limite])).r;
+const registrar = async (envio, resultado) => (await uno(db, `select public.abc_verifactu_qa_registrar_resultado($1, $2::jsonb) r`, [envio, JSON.stringify(resultado)])).r;
+const sinEspera = () => exec(db, `update public.abc_verifactu_flujo set no_antes_de = now() - interval '1 second'`);
+const flujo = () => uno(db, `select * from public.abc_verifactu_flujo where empresa_id = $1 and entidad_fiscal_id = $2`, [E, ENT]);
+
+// 1. Entrada en la cola
+check('registro anterior a la fase 3 encolado por la migración', JSON.stringify((await estado()).map((x) => [x.secuencia, x.estado])) === '[[1,"PENDIENTE"]]');
+await emitir(db, venta(2));
+await emitir(db, { ...venta(), entidad: ENT_SIN_NIF });
+await emitir(db, venta(3));
+const e1 = await estado();
+check('los ENCADENADO entran como PENDIENTE; los BLOQUEADO no', e1.length === 3 && e1.every((x) => x.estado === 'PENDIENTE') && e1.map((x) => x.secuencia).join() === '1,2,3', JSON.stringify(e1));
+check('BLOQUEADO fuera de la cola', (await uno(db, `select count(*)::int n from public.abc_verifactu_envio_estado where entidad_fiscal_id = $1`, [ENT_SIN_NIF])).n === 0);
+
+// 2. Reclamar
+const l1 = await reclamar(2);
+check('reclama un lote con el límite pedido y en orden', l1.ok === true && l1.entorno === 'PRUEBAS' && l1.registros.length === 2
+  && l1.registros.map((r) => Number(r.secuencia)).join() === '1,2', JSON.stringify(l1).slice(0, 200));
+check('el lote trae todo lo necesario para el XML', ['id_emisor', 'nombre_razon_emisor', 'num_serie_factura', 'fecha_expedicion', 'tipo_factura',
+  'cuota_total', 'importe_total', 'desglose', 'fecha_hora_huso_gen', 'huella'].every((k) => l1.registros[0][k] != null)
+  && l1.registros[1].huella_anterior === l1.registros[0].huella && l1.registros[1].anterior?.numSerieFactura === l1.registros[0].num_serie_factura);
+const e2 = await estado();
+check('los reclamados pasan a EN_ENVIO con un intento', e2.filter((x) => x.estado === 'EN_ENVIO' && x.intentos === 1).length === 2 && e2[2].estado === 'PENDIENTE');
+const l1b = await reclamar();
+check('un solo envío en curso por obligado', l1b.ok === false && l1b.motivo === 'ENVIO_EN_CURSO' && l1b.envio_id === l1.envio_id, JSON.stringify(l1b));
+
+// 4. Resultado por línea
+const nums = l1.registros.map((r) => r.num_serie_factura);
+const res1 = await registrar(l1.envio_id, { nivel: 'LINEAS', outcome: 'ACCEPTED_WITH_ERRORS', estadoEnvio: 'ParcialmenteCorrecto', csv: 'A-CSV-1',
+  tiempoEsperaSegundos: 120, httpStatus: 200,
+  lineas: [{ numSerieFactura: nums[0], outcome: 'ACCEPTED' }, { numSerieFactura: nums[1], outcome: 'ACCEPTED_WITH_ERRORS', codigoError: '2000', descripcionError: 'Aviso' }] });
+check('registrar resultado', res1.ok === true && res1.replayed === false, JSON.stringify(res1));
+const e3 = await estado();
+check('líneas: ACEPTADO y ACEPTADO_CON_ERRORES con CSV y código', e3[0].estado === 'ACEPTADO' && e3[0].csv === 'A-CSV-1'
+  && e3[1].estado === 'ACEPTADO_CON_ERRORES' && e3[1].codigo_error === '2000', JSON.stringify(e3));
+const env1 = await uno(db, `select * from public.abc_verifactu_envios where id = $1`, [l1.envio_id]);
+check('el envío queda RESPONDIDO con sus datos', env1.estado === 'RESPONDIDO' && env1.outcome === 'ACCEPTED_WITH_ERRORS' && env1.csv === 'A-CSV-1'
+  && env1.tiempo_espera_segundos === 120 && env1.http_status === 200 && env1.respondido_at !== null);
+check('repetir el resultado no cambia nada', (await registrar(l1.envio_id, { nivel: 'ENVIO', outcome: 'UNKNOWN' })).replayed === true
+  && JSON.stringify(await estado()) === JSON.stringify(e3));
+
+// 3. Control de flujo
+const f1 = await flujo();
+check('espera de la AEAT anotada (120 s) y sin envío en curso', f1.envio_en_curso === null && (new Date(f1.no_antes_de) - Date.now()) > 100000, String(f1.no_antes_de));
+const esp = await reclamar();
+check('antes del tiempo de espera no se envía', esp.ok === false && esp.motivo === 'ESPERA' && esp.pendientes === 1, JSON.stringify(esp));
+await sinEspera();
+
+const l2 = await reclamar();
+const nums2 = l2.registros.map((r) => r.num_serie_factura);
+await registrar(l2.envio_id, { nivel: 'LINEAS', outcome: 'REJECTED', estadoEnvio: 'Incorrecto', lineas: [
+  { numSerieFactura: nums2[0], outcome: 'REJECTED', codigoError: '1100', descripcionError: 'Valor no válido' }] });
+const e4 = await estado();
+check('línea rechazada: RECHAZADO con código, sin CSV y sin detener al obligado', e4[2].estado === 'RECHAZADO' && e4[2].codigo_error === '1100' && e4[2].csv === null
+  && (await flujo()).detenido_motivo === null, JSON.stringify(e4[2]));
+const f2 = await flujo();
+check('sin TiempoEsperaEnvio se esperan 60 s', Math.abs((new Date(f2.no_antes_de) - Date.now()) - 60000) < 5000, String(f2.no_antes_de));
+
+// Duplicado aceptado y línea que falta en la respuesta
+await emitir(db, venta(4)); await emitir(db, venta(5));
+await sinEspera();
+const l3 = await reclamar();
+check('el rechazado no se reenvía solo (lo subsana la fase 5)', l3.registros.map((r) => Number(r.secuencia)).join() === '4,5', JSON.stringify(l3.registros?.map((r) => r.secuencia)));
+await registrar(l3.envio_id, { nivel: 'LINEAS', outcome: 'ACCEPTED', estadoEnvio: 'Correcto', tiempoEsperaSegundos: 0,
+  lineas: [{ numSerieFactura: l3.registros[0].num_serie_factura, outcome: 'ACCEPTED' }] });
+const e5 = await estado();
+check('línea ausente en la respuesta: DESCONOCIDO', e5[3].estado === 'ACEPTADO' && e5[4].estado === 'DESCONOCIDO', JSON.stringify(e5.slice(3)));
+
+// 5. Fallo del envío completo
+const l4 = await reclamar();
+check('DESCONOCIDO se reintenta (tiempo de espera 0)', l4.ok === true && l4.registros.map((r) => Number(r.secuencia)).join() === '5', JSON.stringify(l4).slice(0, 120));
+await registrar(l4.envio_id, { nivel: 'ENVIO', outcome: 'RETRYABLE', httpStatus: 503, error: 'HTTP 503' });
+check('RETRYABLE: vuelve a PENDIENTE', (await estado())[4].estado === 'PENDIENTE' && (await estado())[4].intentos === 2);
+await sinEspera();
+const l5 = await reclamar();
+await registrar(l5.envio_id, { nivel: 'ENVIO', outcome: 'UNKNOWN', error: 'Tiempo de espera agotado' });
+check('UNKNOWN: queda DESCONOCIDO', (await estado())[4].estado === 'DESCONOCIDO');
+await sinEspera();
+const l6 = await reclamar();
+await registrar(l6.envio_id, { nivel: 'ENVIO', outcome: 'REJECTED', httpStatus: 500, error: 'SOAP Fault: esquema no válido' });
+const f3 = await flujo();
+check('REJECTED del envío: registros a PENDIENTE y obligado DETENIDO', (await estado())[4].estado === 'PENDIENTE'
+  && f3.detenido_motivo === 'SOAP Fault: esquema no válido', JSON.stringify(f3));
+await sinEspera();
+const det = await reclamar();
+check('detenido: no se reclama nada', det.ok === false && det.motivo === 'DETENIDO', JSON.stringify(det));
+const rea = (await uno(db, `select public.abc_verifactu_qa_reanudar($1, $2) r`, [E, ENT])).r;
+check('reanudar', rea.reanudado === true && (await flujo()).detenido_motivo === null);
+const l7 = await reclamar();
+check('tras reanudar se envía', l7.ok === true && l7.registros.length === 1);
+
+// 6. Envío abandonado
+check('dentro de 5 minutos sigue en curso', (await reclamar()).motivo === 'ENVIO_EN_CURSO');
+await exec(db, `update public.abc_verifactu_envios set created_at = now() - interval '6 minutes' where id = '${l7.envio_id}'`);
+const l8 = await reclamar();
+const env7 = await uno(db, `select estado, outcome from public.abc_verifactu_envios where id = $1`, [l7.envio_id]);
+check('envío abandonado: SIN_RESPUESTA/UNKNOWN y sus registros se reintentan', env7.estado === 'SIN_RESPUESTA' && env7.outcome === 'UNKNOWN'
+  && l8.ok === true && l8.registros.map((r) => Number(r.secuencia)).join() === '5', JSON.stringify({ env7, l8: l8.motivo }));
+const tarde = await registrar(l7.envio_id, { nivel: 'LINEAS', outcome: 'ACCEPTED', lineas: [] });
+check('una respuesta tardía del envío abandonado no pisa el reintento', tarde.replayed === true && (await estado())[4].estado === 'EN_ENVIO');
+await registrar(l8.envio_id, { nivel: 'LINEAS', outcome: 'ACCEPTED', estadoEnvio: 'Correcto', lineas: [{ numSerieFactura: l8.registros[0].num_serie_factura, outcome: 'ACCEPTED' }] });
+check('el reintento se acepta (duplicado = ya registrado)', (await estado())[4].estado === 'ACEPTADO');
+
+// Con 1000 pendientes se envía aunque no haya pasado la espera
+await exec(db, `update public.abc_verifactu_flujo set no_antes_de = now() + interval '1 hour'`);
+const pend = (await uno(db, `select count(*)::int n from public.abc_verifactu_envio_estado where estado = 'PENDIENTE'`)).n;
+check('con menos de 1000 pendientes se espera', (await reclamar()).motivo === (pend > 0 ? 'ESPERA' : 'SIN_PENDIENTES'));
+// Sin la FK para poder crear 1000 filas de cola sin sus registros (solo en esta prueba).
+await exec(db, `alter table public.abc_verifactu_envio_estado drop constraint abc_verifactu_envio_estado_registro_verifactu_id_fkey`);
+await exec(db, `insert into public.abc_verifactu_envio_estado(registro_verifactu_id, empresa_id, entidad_fiscal_id, secuencia, num_serie_factura)
+  select gen_random_uuid(), '${E}', '${ENT}', 100 + g, 'X-' || g from generate_series(1, 1000) g`);
+const mil = await reclamar();
+check('con 1000 pendientes se envía sin esperar y el lote no pasa de 1000', mil.ok === true && (await uno(db,
+  `select registros from public.abc_verifactu_envios where id = $1`, [mil.envio_id])).registros === 1000, JSON.stringify(mil).slice(0, 120));
+await exec(db, `delete from public.abc_verifactu_envio_estado where num_serie_factura like 'X-%'`);
+await exec(db, `delete from public.abc_verifactu_flujo; delete from public.abc_verifactu_envio_estado where estado = 'EN_ENVIO'`);
+
+// Parámetros y resultados inválidos
+check('límite fuera de rango rechazado', !(await intenta(db, `select public.abc_verifactu_qa_reclamar_lote($1, $2, 1001)`, [E, ENT])).ok);
+check('outcome desconocido rechazado', !(await intenta(db, `select public.abc_verifactu_qa_registrar_resultado($1, '{"outcome":"OK"}'::jsonb)`, [l8.envio_id])).ok);
+
+// 7. Seguridad e idempotencia
+for (const rol of ['anon', 'authenticated']) {
+  for (const [nombre, sql] of [
+    ['leer la cola', `select count(*) from public.abc_verifactu_envio_estado`],
+    ['leer los envíos', `select count(*) from public.abc_verifactu_envios`],
+    ['reclamar', `select public.abc_verifactu_qa_reclamar_lote('${E}', '${ENT}', 1)`],
+    ['anotar resultados', `select public.abc_verifactu_qa_registrar_resultado('${l8.envio_id}', '{"outcome":"ACCEPTED"}'::jsonb)`],
+    ['reanudar', `select public.abc_verifactu_qa_reanudar('${E}', '${ENT}')`],
+  ]) {
+    await exec(db, `set role ${rol}`);
+    const r = await intenta(db, sql);
+    await exec(db, 'reset role');
+    check(`${rol} no puede ${nombre}`, !r.ok && /permission denied/.test(r.error), r.error);
+  }
+}
+await exec(db, `grant usage on schema public to service_role`);
+await exec(db, 'set role service_role');
+const sr = await intenta(db, `select public.abc_verifactu_qa_reclamar_lote('${E}', '${ENT}', 1) r`);
+await exec(db, 'reset role');
+check('service_role sí puede reclamar', sr.ok, sr.error);
+const rlsN = await uno(db, `select count(*)::int n from pg_class where relrowsecurity and oid in
+  ('public.abc_verifactu_envios'::regclass, 'public.abc_verifactu_envio_estado'::regclass, 'public.abc_verifactu_flujo'::regclass)`);
+check('RLS activado en las tres tablas', rlsN.n === 3);
+
+// 8. Integración con el trabajador y una AEAT simulada
+await exec(db, `delete from public.abc_verifactu_flujo`);
+await emitir(db, venta(6)); await emitir(db, venta(7));
+const linea = CORRECTO.match(/<tikR:RespuestaLinea>.*<\/tikR:RespuestaLinea>/s)[0];
+const enviados = [];
+const ciclo = await procesarCiclo({
+  reclamar: async () => (await uno(db, `select public.abc_verifactu_qa_reclamar_lote($1, $2, 1000) r`, [E, ENT])).r,
+  enviar: async (sobre) => {
+    enviados.push(sobre);
+    const nums = [...sobre.matchAll(/<sum1:NumSerieFactura>([^<]+)<\/sum1:NumSerieFactura>/g)].map((x) => x[1]);
+    const propios = [...new Set(nums)];
+    const lineas = propios.map((n) => linea.replace(/T-2026\/000001/, n)).join('');
+    return { texto: CORRECTO.replace(/<tikR:RespuestaLinea>.*<\/tikR:RespuestaLinea>/s, lineas).replace('<tikR:TiempoEsperaEnvio>60<', '<tikR:TiempoEsperaEnvio>30<'), httpStatus: 200 };
+  },
+  registrar: async (envio, resultado) => (await uno(db, `select public.abc_verifactu_qa_registrar_resultado($1, $2::jsonb) r`, [envio, JSON.stringify(resultado)])).r,
+});
+check('el trabajador envía y anota el resultado', ciclo.enviado === true && ciclo.outcome === 'ACCEPTED' && ciclo.anotado?.ok === true, JSON.stringify(ciclo).slice(0, 300));
+const cuerpoEnviado = (enviados[0] ?? '').replace(/^.*<soapenv:Body>(.*)<\/soapenv:Body>.*$/s, '<?xml version="1.0" encoding="UTF-8"?>$1');
+const xsdEnv = validarConXsd(cuerpoEnviado, 'SuministroLR.xsd');
+check('el XML enviado pasa el XSD oficial', xsdEnv.ok, xsdEnv.errores.join(' | '));
+const huellasBd = (await db.query(`select r.huella from public.abc_verifactu_registros r join public.abc_verifactu_envio_estado s
+  on s.registro_verifactu_id = r.id where s.ultimo_envio_id = $1 order by r.secuencia`, [ciclo.envioId])).rows.map((x) => x.huella);
+check('el XML enviado lleva las huellas de la base de datos', huellasBd.length > 0 && huellasBd.every((h) => (enviados[0] ?? '').includes(`<sum1:Huella>${h}</sum1:Huella>`)), String(huellasBd.length));
+const tras = await db.query(`select estado, csv from public.abc_verifactu_envio_estado where ultimo_envio_id = $1`, [ciclo.envioId]);
+check('registros del envío ACEPTADO con CSV', tras.rows.length === ciclo.registros && tras.rows.every((x) => x.estado === 'ACEPTADO' && x.csv === 'A-ABCDEF0123456789'), JSON.stringify(tras.rows));
+check('espera de 30 s anotada', (await uno(db, `select tiempo_espera_segundos t from public.abc_verifactu_envios where id = $1`, [ciclo.envioId])).t === 30);
+check('el siguiente ciclo no envía nada si no hay pendientes', (await procesarCiclo({
+  reclamar: async () => (await uno(db, `select public.abc_verifactu_qa_reclamar_lote($1, $2, 1000) r`, [E, ENT])).r,
+  enviar: async () => { throw new Error('no debería enviar'); }, registrar: async () => { throw new Error('no debería anotar'); },
+})).motivo === 'SIN_PENDIENTES');
+
+const antes = (await uno(db, `select count(*)::int n from public.abc_verifactu_envio_estado`)).n;
+const m2 = await exec(db, MIG3);
+check('la migración aplicada dos veces no falla ni duplica la cola', m2.ok && (await uno(db, `select count(*)::int n from public.abc_verifactu_envio_estado`)).n === antes, m2.error);
+
+await db.close();
+console.log(fallos === 0 ? '\nVERIFACTU_F3_COLA=PASS' : `\nVERIFACTU_F3_COLA=FAIL (${fallos})`);
+process.exit(fallos === 0 ? 0 : 1);
