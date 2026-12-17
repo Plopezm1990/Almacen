@@ -206,6 +206,25 @@ atribuye a esta migración; la evidencia nueva de esta fase es 0 detalles PM12
 y 0 movimientos espaciales nuevos. La prueba funcional autenticada queda
 pendiente hasta preparar la activación controlada de QA-A2 y el contrato de
 cancelación/reversión espacial.
+
+## Cancelación espacial PM12
+
+La migración `20261218180000_espacios_locales_cancelacion_pm12.sql` añade
+`public.pm12_cancelar_conteo_stock_espacios(text,text,jsonb,jsonb)`. La
+cancelación exige el conteo original y su identidad de operación, bloquea el
+conteo y la operación de reversión, comprueba cobertura tanto en
+`stock_ubicacion` como en cada `stock_espacio_saldo`, y después crea los
+reversos enlazados en `movimientos_stock` y `stock_espacio_movimientos`.
+
+La operación de cancelación es idempotente, conserva el motivo, responsable y
+actor, actualiza el resultado del conteo original y deja su detalle espacial
+marcado como cancelado. Si falta cobertura, si ya existe un reverso o si el
+conteo no tiene detalle espacial, la transacción falla completa y no deja
+movimientos parciales.
+
+La RPC se ha preparado en el repositorio y queda pendiente de aplicar en QA
+hasta que el CI del commit anterior termine y se valide el contrato estático.
+No se activa QA-A2 ni se ejecutan cancelaciones en esta fase de preparación.
 4. Revisión por saldo para detectar cambios que vuelven al mismo número y
    pruebas de doble clic, respuesta perdida, concurrencia, permisos y RLS.
 5. Resolver de cargos personalizados en servidor para consultar, aplicar y

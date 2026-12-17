@@ -324,6 +324,9 @@ const EXCLUIDAS = new Set([
   // Confirmación de inventario por (producto, espacio): ventana QA posterior a F7;
   // el servidor calcula los deltas y se valida con el contrato estático de espacios.
   '20261218170000_espacios_locales_inventario_pm12.sql',
+  // Cancelación atómica del inventario espacial y su proyección heredada:
+  // ventana QA posterior a F7; se valida con el contrato estático de espacios.
+  '20261218180000_espacios_locales_cancelacion_pm12.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -508,6 +511,9 @@ const JUSTIFICACION = {
     'tests/espacios/estructura-contract.mjs',
   ],
   '20261218170000_espacios_locales_inventario_pm12.sql': [
+    'tests/espacios/estructura-contract.mjs',
+  ],
+  '20261218180000_espacios_locales_cancelacion_pm12.sql': [
     'tests/espacios/estructura-contract.mjs',
   ],
 };

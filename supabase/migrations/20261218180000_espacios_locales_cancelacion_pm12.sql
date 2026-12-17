@@ -1,0 +1,223 @@
+-- Espacios por local · cancelación atómica de inventario PM12 por espacio.
+-- QA primero. Revierte en una sola transacción el ledger espacial y su
+-- proyección heredada; no se conecta aún a la interfaz.
+
+create or replace function public.pm12_cancelar_conteo_stock_espacios(
+  p_empresa_id text,
+  p_local_id text,
+  p_conteo jsonb,
+  p_cancelacion jsonb
+) returns jsonb
+language plpgsql security definer
+set search_path = 'public','auth','private','pg_temp'
+as $$
+declare
+  original public.stock_operaciones%rowtype;
+  previous public.stock_operaciones%rowtype;
+  legacy public.movimientos_stock%rowtype;
+  spatial public.stock_espacio_movimientos%rowtype;
+  saldo public.stock_espacio_saldo%rowtype;
+  ubicacion public.stock_ubicacion%rowtype;
+  result jsonb;
+  document jsonb;
+  reversos jsonb := '[]'::jsonb;
+  v_conteo_id text;
+  v_corte text;
+  v_original_id text;
+  v_cancel_id text;
+  v_reverse_legacy_id bigint;
+  v_total numeric;
+  v_producto_id text;
+begin
+  if auth.uid() is null or not coalesce(private.pm07_puede_gestionar_stock(),false) then
+    raise exception 'cancelacion_no_autorizada';
+  end if;
+  if p_empresa_id is null or p_local_id is null or lower(p_local_id)='todos'
+     or not coalesce(private.la_tiene_empresa(p_empresa_id),false)
+     or not coalesce(private.la_tiene_local(p_empresa_id,p_local_id),false) then
+    raise exception 'contexto_no_autorizado';
+  end if;
+  if jsonb_typeof(p_conteo) is distinct from 'object'
+     or nullif(p_conteo->>'id','') is null
+     or p_conteo->>'empresaId' is distinct from p_empresa_id
+     or p_conteo->>'localId' is distinct from p_local_id
+     or jsonb_typeof(p_cancelacion) is distinct from 'object'
+     or nullif(btrim(p_cancelacion->>'motivo'),'') is null
+     or nullif(btrim(p_cancelacion->>'responsable'),'') is null then
+    raise exception 'cancelacion_incompleta';
+  end if;
+
+  v_conteo_id := p_conteo->>'id';
+  v_corte := coalesce(nullif(p_conteo->>'cerradoEn',''),nullif(p_conteo->>'iniciadoEn',''),nullif(p_conteo->>'fecha',''),'sin-corte');
+  v_original_id := coalesce(
+    nullif(p_conteo->>'ajustesOperationId',''),
+    'pm12-ajuste-conteo:'||v_conteo_id||':'||v_corte
+  );
+  v_cancel_id := 'pm12-cancelar-conteo:'||v_conteo_id||':'||v_corte;
+  if p_cancelacion->>'operationId' is distinct from v_cancel_id then
+    raise exception 'operation_id_conflict';
+  end if;
+
+  perform private.pm08_bloquear_operation_id('pm12-conteo:'||p_empresa_id||':'||p_local_id||':'||v_conteo_id);
+  perform private.pm09_bloquear_operation_id_stock(v_cancel_id);
+
+  select * into previous from public.stock_operaciones where operation_id=v_cancel_id;
+  if found then
+    if previous.tipo <> 'REVERSO' or previous.empresa_id <> p_empresa_id
+       or previous.local_id <> p_local_id
+       or previous.ref_operation_id <> v_original_id
+       or previous.payload->'resultado' is null then
+      raise exception 'operation_id_conflict';
+    end if;
+    return previous.payload->'resultado'||jsonb_build_object('replayed',true);
+  end if;
+
+  select * into original
+    from public.stock_operaciones
+   where operation_id=v_original_id
+     and tipo='INVENTARIO_PM12'
+     and empresa_id=p_empresa_id
+     and local_id=p_local_id
+   for update;
+  if not found then raise exception 'conteo_espacial_no_procesado'; end if;
+  if original.payload->'resultado' is null then raise exception 'conteo_espacial_incompleto'; end if;
+  if original.payload->'resultado'->'conteo'->>'estado'='CANCELADO' then
+    raise exception 'conteo_cancelado';
+  end if;
+  if not exists (select 1 from public.stock_espacio_operacion_detalle d where d.operation_id=v_original_id) then
+    raise exception 'detalle_espacial_no_encontrado';
+  end if;
+
+  -- Bloquear y validar las dos proyecciones antes de escribir ningún reverso.
+  for v_producto_id in
+    select distinct x.producto_id
+      from public.movimientos_stock x
+     where x.operation_id=v_original_id
+     order by x.producto_id
+  loop
+    select * into ubicacion
+      from public.stock_ubicacion
+     where empresa_id=p_empresa_id and local_id=p_local_id and producto_id=v_producto_id
+     for update;
+    if not found or not ubicacion.local_operable then raise exception 'stock_no_operable'; end if;
+    select coalesce(sum(m.delta_almacen),0)+coalesce(sum(m.delta_piso),0)
+      into v_total
+      from public.movimientos_stock m
+     where m.operation_id=v_original_id and m.producto_id=v_producto_id;
+    if ubicacion.almacen < (select coalesce(sum(m.delta_almacen),0) from public.movimientos_stock m where m.operation_id=v_original_id and m.producto_id=v_producto_id)
+       or ubicacion.piso < (select coalesce(sum(m.delta_piso),0) from public.movimientos_stock m where m.operation_id=v_original_id and m.producto_id=v_producto_id) then
+      raise exception 'reverso_sin_cobertura';
+    end if;
+  end loop;
+
+  for spatial in
+    select * from public.stock_espacio_movimientos
+     where operation_id=v_original_id
+     order by empresa_id,local_id,producto_id,espacio_id,id
+  loop
+    perform pg_advisory_xact_lock(hashtextextended(format('%s:%s:%s:%s',spatial.empresa_id,spatial.local_id,spatial.producto_id,spatial.espacio_id),0));
+    select * into saldo from public.stock_espacio_saldo
+     where empresa_id=spatial.empresa_id and local_id=spatial.local_id
+       and espacio_id=spatial.espacio_id and producto_id=spatial.producto_id
+     for update;
+    if not found or saldo.cantidad < spatial.delta_cantidad then
+      raise exception 'reverso_sin_cobertura';
+    end if;
+    if exists (select 1 from public.stock_espacio_movimientos where tipo='REVERSO' and movimiento_original_id=spatial.id) then
+      raise exception 'movimiento_ya_revertido';
+    end if;
+  end loop;
+
+  insert into public.stock_operaciones(
+    operation_id,tipo,empresa_id,local_id,producto_id,payload,actor_user_id,ref_operation_id
+  ) values (
+    v_cancel_id,'REVERSO',p_empresa_id,p_local_id,'__CONTEO__',
+    jsonb_build_object('conteoId',v_conteo_id,'originalOperationId',v_original_id,'cancelacion',p_cancelacion),
+    auth.uid(),v_original_id
+  );
+  insert into public.stock_espacio_operacion_detalle(
+    operation_id,solicitud_normalizada,asignacion_confirmada
+  ) values (
+    v_cancel_id,
+    jsonb_build_object('conteoId',v_conteo_id,'originalOperationId',v_original_id,'cancelacion',p_cancelacion),
+    jsonb_build_object('modelo','ESPACIOS','originalOperationId',v_original_id)
+  );
+
+  for legacy in
+    select * from public.movimientos_stock
+     where operation_id=v_original_id
+     order by producto_id,id
+  loop
+    update public.stock_ubicacion
+       set almacen=almacen-legacy.delta_almacen,
+           piso=piso-legacy.delta_piso,
+           updated_at=now()
+     where empresa_id=p_empresa_id and local_id=p_local_id and producto_id=legacy.producto_id;
+    insert into public.movimientos_stock(
+      operation_id,tipo,empresa_id,local_id,producto_id,delta_almacen,delta_piso,delta_total,
+      cantidad,movimiento_original_id,datos,actor_user_id
+    ) values (
+      v_cancel_id,'REVERSO',p_empresa_id,p_local_id,legacy.producto_id,
+      -legacy.delta_almacen,-legacy.delta_piso,-legacy.delta_total,legacy.cantidad,legacy.id,
+      legacy.datos||jsonb_build_object('operationId',v_cancel_id,'origen','cancelarConteoEspacial','motivo',p_cancelacion->>'motivo'),auth.uid()
+    ) returning id into v_reverse_legacy_id;
+    reversos := reversos||jsonb_build_array(jsonb_build_object(
+      'tipo','LEGACY','movimientoOriginalId',legacy.id,'movimientoReversoId',v_reverse_legacy_id,
+      'productoId',legacy.producto_id,'cantidad',legacy.cantidad
+    ));
+  end loop;
+
+  for spatial in
+    select * from public.stock_espacio_movimientos
+     where operation_id=v_original_id
+     order by empresa_id,local_id,producto_id,espacio_id,id
+  loop
+    perform private.stock_espacio_aplicar_delta(
+      spatial.empresa_id,spatial.local_id,spatial.espacio_id,spatial.producto_id,-spatial.delta_cantidad
+    );
+    select id into v_reverse_legacy_id
+      from public.movimientos_stock
+     where operation_id=v_cancel_id and producto_id=spatial.producto_id
+     order by id desc limit 1;
+    insert into public.stock_espacio_movimientos(
+      operation_id,linea_id,tipo,empresa_id,local_id,producto_id,espacio_id,
+      delta_cantidad,cantidad,movimiento_stock_id,movimiento_original_id,datos,actor_user_id
+    ) values (
+      v_cancel_id,'reversa:'||spatial.linea_id,'REVERSO',spatial.empresa_id,spatial.local_id,
+      spatial.producto_id,spatial.espacio_id,-spatial.delta_cantidad,spatial.cantidad,
+      v_reverse_legacy_id,spatial.id,
+      spatial.datos||jsonb_build_object('operationId',v_cancel_id,'origen','cancelarConteoEspacial','motivo',p_cancelacion->>'motivo'),auth.uid()
+    );
+    reversos := reversos||jsonb_build_array(jsonb_build_object(
+      'tipo','ESPACIAL','movimientoOriginalId',spatial.id,'productoId',spatial.producto_id,
+      'espacioId',spatial.espacio_id,'cantidad',spatial.cantidad
+    ));
+  end loop;
+
+  document := coalesce(original.payload->'resultado'->'conteo',p_conteo)||jsonb_build_object(
+    'estado','CANCELADO','cancelado',true,'canceladoEn',now(),
+    'motivoCancelacion',p_cancelacion->>'motivo','responsableCancelacion',p_cancelacion->>'responsable',
+    'cancelacionOperationId',v_cancel_id,'reversosCancelacion',reversos,
+    'cancelacion',p_cancelacion||jsonb_build_object('actorId',auth.uid())
+  );
+  result := jsonb_build_object('ok',true,'replayed',false,'cancelado',true,'operationId',v_cancel_id,
+    'originalOperationId',v_original_id,'revertidos',jsonb_array_length(reversos),'reversos',reversos,
+    'conteo',document);
+  update public.stock_operaciones
+     set payload=payload||jsonb_build_object('resultado',result)
+   where operation_id=v_cancel_id;
+  update public.stock_operaciones
+     set payload=jsonb_set(payload,'{resultado}',coalesce(payload->'resultado','{}'::jsonb)||jsonb_build_object('conteo',document))
+   where operation_id=v_original_id;
+  update public.stock_espacio_operacion_detalle
+     set resultado_confirmado=result,updated_at=now()
+   where operation_id=v_cancel_id;
+  update public.stock_espacio_operacion_detalle
+     set resultado_confirmado=resultado_confirmado||jsonb_build_object('cancelado',true,'cancelacionOperationId',v_cancel_id),updated_at=now()
+   where operation_id=v_original_id;
+  return result;
+end;
+$$;
+
+revoke all on function public.pm12_cancelar_conteo_stock_espacios(text,text,jsonb,jsonb) from public, anon;
+grant execute on function public.pm12_cancelar_conteo_stock_espacios(text,text,jsonb,jsonb) to authenticated;
