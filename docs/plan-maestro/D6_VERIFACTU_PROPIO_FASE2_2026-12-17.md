@@ -8,7 +8,7 @@
 
 La cadena C07-D de QA calcula su hash sobre un resumen interno del documento (`sha256(hash_anterior || snapshot)`). Ese resumen no contiene el NIF, la fecha, el IVA ni los totales. Por eso **no es la huella que exige la AEAT** y no se puede enviar.
 
-## 2. Qué hace la migración `20261217120000_abc_verifactu_f2_cadena_oficial_qa.sql`
+## 2. Qué hace la migración `20261218200000_abc_verifactu_f2_cadena_oficial_qa.sql`
 
 - **Crea una tabla nueva, `public.abc_verifactu_registros`,** con una fila por cada registro C07-D de emisión. Así no se toca la tabla C07-D, que es inmutable y tiene 82 filas en QA.
 - **Un disparador rellena esa fila en la misma transacción que la venta.** Lee el documento C05, la venta, sus líneas y la entidad fiscal, y guarda los datos AEAT con este formato:
@@ -95,4 +95,4 @@ Codex trabaja en paralelo en «espacios por local» (rama `codex/espacios-locale
 - **QA-A1 intacto:** huella `269370974a89161a8d59534938d4bae0` / 98 antes de cualquier paso de esta fase.
 - **Efecto sobre sus pruebas visuales:** si Codex emite una venta fiscal en QA-A2 después de aplicar esta migración, el disparador añade una fila en `abc_verifactu_registros`. No cambia la pantalla ni puede impedir la venta (los fallos quedan como `BLOQUEADO`). Crear el disparador bloquea la tabla de registros fiscales solo un instante; el último registro fiscal en QA es del 14/12.
 - **Conflictos de Git esperados** cuando las dos ramas lleguen a `release`: contadores de `.github/scripts/validar-manifiesto-ci.mjs` y de `tests/ci/manifiesto_clasificacion.json`, comentario de `.github/workflows/puerta-ci-release.yml` y listas `EXCLUIDAS`/`JUSTIFICACION` de `tests/cfg/f7-preflight-static-contract.mjs`. Quien fusione en segundo lugar une ambas listas y suma las entradas de los dos lados. No hay conflicto en `fuente.js`: esta fase no lo toca.
-- **Orden de fechas:** el nombre `20261217120000` queda antes que las migraciones de Codex (`20261217180000` en adelante), aunque se aplique después. Como los dominios son independientes, el orden no cambia el resultado. Si se prefiere un historial lineal, se puede renombrar a una fecha posterior a `20261218100000` antes de fusionar.
+- **Orden de fechas:** el nombre `20261218200000` queda antes que las migraciones de Codex (`20261217180000` en adelante), aunque se aplique después. Como los dominios son independientes, el orden no cambia el resultado. Si se prefiere un historial lineal, se puede renombrar a una fecha posterior a `20261218100000` antes de fusionar.
