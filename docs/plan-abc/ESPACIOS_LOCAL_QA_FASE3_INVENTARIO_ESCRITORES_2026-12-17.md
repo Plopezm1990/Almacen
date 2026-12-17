@@ -1,0 +1,73 @@
+# Espacios por local — fase 3: inventario de escritores de stock
+
+Fecha: 17/12/2026  
+Rama: `codex/espacios-locales-qa-20261217-v2`  
+Base: PR #260 sobre `release`
+
+## Objetivo
+
+Identificar todas las rutas que escriben o revierten existencias antes de
+activar `stock_espacio_activacion` en cualquier local. La fase no cambia
+comportamiento por sí sola: sirve para que cada adaptación conserve una única
+identidad `operation_id`, actualice el resumen heredado cuando corresponda y
+escriba el ledger por espacio en la misma transacción.
+
+## Inventario confirmado en el repositorio
+
+| Área | RPC o ruta actual | Modelo actual | Adaptación requerida |
+|---|---|---|---|
+| Venta rápida | `abc_venta_rapida_efectivo`, `abc_completar_venta_rapida` | Cobro y venta rápida; el descuento de stock llega por las rutas existentes | Resolver espacio de origen, llamar al ledger por línea y conservar reversión/idempotencia |
+| Venta TPV | `registrar_venta_stock_pm09`, `registrar_venta_stock_carrito_pm09`, `registrar_venta_stock_carrito` | `movimientos_stock`/`stock_ubicacion` | Distribución por espacio confirmada en servidor; no confiar en el navegador |
+| Anulación de venta | `revertir_venta_stock_pm09`, `revertir_venta_stock_carrito_pm09`, `revertir_venta_stock_carrito` | Reversos del movimiento heredado | Crear reversos por cada tramo espacial y bloquear doble reversión |
+| Traspaso local | `trasladar_stock_interno` | Almacén/piso heredados | Sustituir solo cuando el local esté `ACTIVO`; durante `PREPARADO` mantener ruta heredada |
+| Traspaso entre locales | `trasladar_stock_entre_locales` | Operación entre dos locales | Añadir origen y destino espacial, permisos y bloqueo de ambos locales |
+| Recepción | `registrar_entrada_stock` | Entrada al almacén heredado | Asignación de espacio principal o selección explícita; compatibilidad con recepción parcial |
+| Salida manual | `registrar_salida_stock` | Salida del almacén heredado | Registrar espacio de salida, motivo, actor y reverso |
+| Inventario/conteo | `pm12_confirmar_ajuste_stock`, `pm12_cancelar_conteo_stock` | Ajustes y cancelaciones por almacén/piso | Comparar por espacio, aplicar diferencias no negativas y revertir por tramo |
+| Producción | lógica de producción y `traspasarStock` en `fuente.js` | Stock agregado y piso/almacén | Consumir ingredientes y producir resultado en espacios configurables |
+| Cocina | `abc_resolver_merma_comanda_linea` y resoluciones A10 | Comandas y decisiones de merma | Conservar espacio de consumo o merma, sin doble descuento |
+| Devolución cliente | `registrar_devolucion_venta_pm09` / `registrar_devolucion_venta` | Entrada o merma según reglas | Devolver al espacio elegido y enlazar con la venta original |
+| Devolución proveedor | `registrar_devolucion_proveedor` | Salida del stock heredado | Salida espacial y reversión trazable |
+| Catálogo | `abc_catalogo_guardar_productos`, `abc_productos_guardar_lista` | Inicialización/actualización de saldos | No crear stock fuera de espacios asignados; resolver compatibilidad de productos |
+
+## Reglas de implementación
+
+1. No se harán escrituras directas desde React en `stock_espacio_saldo`,
+   `stock_espacio_movimientos` ni `stock_producto_espacios`.
+2. Cada escritor debe seguir usando una sola fila de `stock_operaciones` como
+   identidad global. El detalle por espacio debe referenciarla; no se crearán
+   identificadores paralelos.
+3. La asignación de espacio debe decidirse en servidor o validarse allí con
+   `stock_producto_espacios`; el navegador solo propone una selección.
+4. El resumen heredado y el ledger espacial deben quedar coordinados durante
+   la transición. No se crearán triggers bidireccionales ni dos fuentes de
+   verdad.
+5. Las operaciones que no tengan adaptación completa deben encontrar el local
+   en `PREPARADO` y usar la ruta heredada sin cambiar cantidades espaciales.
+6. La activación a `ACTIVO` solo será posible después de adaptar y probar todos
+   los escritores de la tabla anterior.
+7. El resolver de cargos personalizados debe sustituir las comprobaciones
+   genéricas de propietario/encargado donde el permiso sea configurable.
+
+## Orden de adaptación
+
+1. Recepción y salida manual: son las rutas más simples para probar saldo,
+   fraccionabilidad, mínimos y reverso.
+2. Traspaso interno: prueba origen/destino, bloqueo estable, parcial e
+   idempotencia.
+3. Inventario/conteo: prueba diferencias, cancelación y reconstrucción.
+4. Venta rápida y venta TPV: prueba consumo real, múltiples líneas y cobro.
+5. Anulación, devoluciones y mermas: prueba compensaciones y trazabilidad.
+6. Cocina y producción: prueba consumo de ingredientes y resultados.
+7. Traspaso entre locales y catálogo: cierra los casos multi-local.
+
+## Criterios de cierre de la fase
+
+- Cada escritor tiene una función de destino documentada y una prueba de
+  servidor.
+- Las rutas antiguas siguen funcionando cuando el local está `PREPARADO`.
+- No se activa QA-A2 hasta que la matriz de escritores esté completa.
+- No se aplica ninguna migración a producción.
+
+La implementación del núcleo y la preparación de QA-A2 están documentadas en
+`ESPACIOS_LOCAL_QA_FASE2_STOCK_NUCLEO_2026-12-17.md`.
