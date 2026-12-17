@@ -321,6 +321,9 @@ const EXCLUIDAS = new Set([
   // Proyección de los traspasos espaciales en stock_ubicacion y movimientos_stock:
   // ventana QA posterior a F7; se valida con el contrato estático de espacios.
   '20261218150000_espacios_locales_traspaso_proyeccion.sql',
+  // Confirmación de inventario por (producto, espacio): ventana QA posterior a F7;
+  // el servidor calcula los deltas y se valida con el contrato estático de espacios.
+  '20261218170000_espacios_locales_inventario_pm12.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -502,6 +505,9 @@ const JUSTIFICACION = {
     'tests/espacios/estructura-contract.mjs',
   ],
   '20261218150000_espacios_locales_traspaso_proyeccion.sql': [
+    'tests/espacios/estructura-contract.mjs',
+  ],
+  '20261218170000_espacios_locales_inventario_pm12.sql': [
     'tests/espacios/estructura-contract.mjs',
   ],
 };

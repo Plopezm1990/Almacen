@@ -165,6 +165,47 @@ Se mantiene como requisito previo antes de activar QA-A2:
    heredada en la misma transacción.
 3. Selector de espacio en la interfaz; no se reutilizarán los filtros
    agregados de «almacén», «piso» y «todo el local» como si fueran espacios.
+
+## Contrato servidor PM12 por espacio
+
+La migración `20261218170000_espacios_locales_inventario_pm12.sql` prepara la
+primera parte de esa adaptación en QA mediante
+`public.pm12_confirmar_ajuste_stock_espacios(text,text,text,jsonb,jsonb)`.
+Todavía no conecta la interfaz ni permite operar en locales `PREPARADO` o
+`PAUSADO`.
+
+El contrato exige, en el servidor:
+
+- identidad exacta `pm12-ajuste-conteo:<id>:<cerradoEn>`;
+- contexto de empresa/local autorizado y activación `ACTIVO`;
+- intención `modeloStock = ESPACIOS`, estado `PARCIAL` o `COMPLETADO` y lista
+  explícita de `espaciosIds`;
+- una base única por pareja `(productoId, espacioId)`, con `cantidadBase` y,
+  opcionalmente, `revisionBase` para rechazar recuentos obsoletos;
+- saldo espacial bloqueado en orden estable, cantidad no negativa y precisión
+  validada por el producto;
+- cálculo de los deltas en el servidor, sin confiar en un plan ejecutable
+  enviado por el navegador;
+- proyección heredada explícita mediante cubetas `ALMACEN` y `VENTA`, sin
+  inventar traspasos entre espacios y rechazando proyecciones ambiguas;
+- registro durable en `stock_operaciones`,
+  `stock_espacio_operacion_detalle`, `stock_espacio_movimientos` y
+  `movimientos_stock`, con replay idempotente y actor autenticado.
+
+Evidencia de aplicación, solo QA (`qjqorixtkilwsndqayyx`):
+
+- la RPC existe con la firma esperada;
+- QA-A2 conserva estado `PREPARADO`;
+- QA-A1 conserva 0 filas de activación;
+- no se creó ningún detalle ni movimiento espacial por esta preparación;
+- no se activó ningún local, no se ejecutó ningún conteo y producción no se
+  tocó.
+
+La cifra de movimientos heredados PM12 observada en QA es histórica y no se
+atribuye a esta migración; la evidencia nueva de esta fase es 0 detalles PM12
+y 0 movimientos espaciales nuevos. La prueba funcional autenticada queda
+pendiente hasta preparar la activación controlada de QA-A2 y el contrato de
+cancelación/reversión espacial.
 4. Revisión por saldo para detectar cambios que vuelven al mismo número y
    pruebas de doble clic, respuesta perdida, concurrencia, permisos y RLS.
 5. Resolver de cargos personalizados en servidor para consultar, aplicar y

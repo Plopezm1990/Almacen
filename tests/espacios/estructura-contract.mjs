@@ -10,6 +10,7 @@ const stockNucleus = fs.readFileSync(path.join(root, "supabase/migrations/202612
 const writerAdapters = fs.readFileSync(path.join(root, "supabase/migrations/20261218100000_espacios_locales_writer_adapters.sql"), "utf8");
 const compatibility = fs.readFileSync(path.join(root, "supabase/migrations/20261218130000_espacios_locales_cubeta_compatibilidad.sql"), "utf8");
 const transferProjection = fs.readFileSync(path.join(root, "supabase/migrations/20261218150000_espacios_locales_traspaso_proyeccion.sql"), "utf8");
+const inventoryPm12 = fs.readFileSync(path.join(root, "supabase/migrations/20261218170000_espacios_locales_inventario_pm12.sql"), "utf8");
 const source = fs.readFileSync(path.join(root, "source-recovery/fuente-recuperado.js"), "utf8");
 const preflight = fs.readFileSync(path.join(root, "docs/plan-abc/ESPACIOS_LOCAL_QA_PREFLIGHT_IGUALDAD_2026-12-17.sql"), "utf8");
 const qaSeed = fs.readFileSync(path.join(root, "supabase/qa-only/espacios-locales/01_cargar_compatibilidad_qa_a2.sql"), "utf8");
@@ -85,6 +86,21 @@ for (const token of [
   "cubeta_origen",
   "cubeta_destino"
 ]) assert.ok(transferProjection.includes(token), `Falta en la proyección heredada del traspaso: ${token}`);
+
+for (const token of [
+  "public.pm12_confirmar_ajuste_stock_espacios",
+  "modeloStock",
+  "espaciosIds",
+  "stock_espacio_activacion",
+  "stock_base_obsoleto",
+  "stock_revision_obsoleta",
+  "stock_insuficiente_proyeccion",
+  "stock_espacio_operacion_detalle",
+  "stock_espacio_movimientos",
+  "movimiento_stock_id",
+  "INVENTARIO_PM12",
+  "pm12-ajuste-conteo:"
+]) assert.ok(inventoryPm12.includes(token), `Falta en el contrato de inventario espacial PM12: ${token}`);
 
 assert.ok(!stockNucleus.includes("create or replace function public.registrar_venta_stock("), "El núcleo no debe reemplazar ventas todavía");
 assert.ok(!stockNucleus.includes("from public.stock_ubicacion"), "El núcleo no puede leer el saldo heredado como autoridad");
