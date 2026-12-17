@@ -81,6 +81,8 @@ for (const token of [
   "leerStockEspacialActivoPM17",
   "registrar_entrada_stock_espacio",
   "registrar_salida_stock_espacio",
+  "trasladar_stock_espacio",
+  "local_espacios",
   "stock_espacio_activacion"
 ]) assert.ok(source.includes(token), `Falta en la fuente: ${token}`);
 

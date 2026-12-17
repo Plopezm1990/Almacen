@@ -117110,14 +117110,28 @@ function crearLogicaTraspasos({ productos, setProductos, movimientos, setMovimie
       const operationId = uid();
       try {
         const supabase = await window.getSupabaseClient();
-        const r3 = await supabase.rpc("trasladar_stock_interno", { p_operation_id: operationId, p_empresa_id: empresaId, p_local_id: localActivoId, p_producto_id: productoId, p_origen: direccion === "a_piso" ? "almacen" : "piso", p_destino: direccion === "a_piso" ? "piso" : "almacen", p_cantidad: cant, p_datos: { direccion, referencia: "L&A Suite" } });
+        const usaStockEspacial = await leerStockEspacialActivoPM17(supabase, empresaId, localActivoId);
+        let r3;
+        if (usaStockEspacial) {
+          const espacios = await supabase.from("local_espacios").select("id,tipo").eq("empresa_id", empresaId).eq("local_id", localActivoId).eq("activo", true).in("tipo", ["ALMACEN", "VENTA"]);
+          if (espacios.error) throw espacios.error;
+          const origenTipo = direccion === "a_piso" ? "ALMACEN" : "VENTA";
+          const destinoTipo = direccion === "a_piso" ? "VENTA" : "ALMACEN";
+          const origen = (espacios.data || []).find((espacio) => espacio.tipo === origenTipo);
+          const destino = (espacios.data || []).find((espacio) => espacio.tipo === destinoTipo);
+          if (!origen || !destino) throw new Error("espacio_compatibilidad_requerida");
+          r3 = await supabase.rpc("trasladar_stock_espacio", { p_operation_id: operationId, p_empresa_id: empresaId, p_local_id: localActivoId, p_producto_id: productoId, p_espacio_origen_id: origen.id, p_espacio_destino_id: destino.id, p_cantidad: cant, p_datos: { direccion, referencia: "L&A Suite" } });
+        } else {
+          r3 = await supabase.rpc("trasladar_stock_interno", { p_operation_id: operationId, p_empresa_id: empresaId, p_local_id: localActivoId, p_producto_id: productoId, p_origen: direccion === "a_piso" ? "almacen" : "piso", p_destino: direccion === "a_piso" ? "piso" : "almacen", p_cantidad: cant, p_datos: { direccion, referencia: "L&A Suite" } });
+        }
         if (r3.error) throw r3.error;
         await sincronizarStockPm07({ setProductos, setMovimientos, localActivoId });
         setTraspasos((s22) => [{ id: operationId, operationId, localId: localActivoId || prod.localId || null, productoId, nombre: prod.nombre, cantidad: cant, direccion, fecha: todayISO(), hora: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 5), _pm07Servidor: true }, ...s22]);
         return { ok: true, operationId, replayed: !!r3.data?.replayed };
       } catch (error) {
         const msg = String(error?.message || "");
-        if (msg.includes("stock_insuficiente_ubicacion")) return { ok: false, error: "No hay stock suficiente en la ubicaci\xF3n de origen." };
+        if (msg.includes("stock_insuficiente_ubicacion") || msg.includes("stock_insuficiente_espacio")) return { ok: false, error: "No hay stock suficiente en la ubicaci\xF3n de origen." };
+        if (msg.includes("espacio_compatibilidad_requerida")) return { ok: false, error: "Configura un almacén y un piso de venta compatibles antes de trasladar stock." };
         return { ok: false, error: "No se pudo confirmar el traspaso con el servidor. No se modific\xF3 el stock local." };
       }
     }
