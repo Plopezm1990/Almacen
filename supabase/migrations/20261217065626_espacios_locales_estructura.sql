@@ -41,7 +41,20 @@ create unique index if not exists local_plantas_nombre_activo_uq
 create unique index if not exists local_espacios_nombre_activo_uq
   on public.local_espacios(empresa_id, local_id, lower(btrim(nombre)))
   where activo;
+create unique index if not exists local_plantas_scope_id_uq
+  on public.local_plantas(empresa_id, local_id, id);
+create unique index if not exists local_espacios_scope_id_uq
+  on public.local_espacios(empresa_id, local_id, id);
 
+alter table public.local_plantas
+  add constraint local_plantas_local_fk
+  foreign key (empresa_id, local_id) references public.locales(empresa_id, id) on delete restrict;
+alter table public.local_espacios
+  add constraint local_espacios_local_fk
+  foreign key (empresa_id, local_id) references public.locales(empresa_id, id) on delete restrict;
+alter table public.local_espacios
+  add constraint local_espacios_planta_scope_fk
+  foreign key (empresa_id, local_id, planta_id) references public.local_plantas(empresa_id, local_id, id) on delete restrict;
 -- Único saldo por producto y espacio. Durante esta fase se rellena desde
 -- stock_ubicacion, pero las RPC de venta no lo utilizan todavía.
 create table if not exists public.stock_espacio_saldo (
@@ -59,6 +72,9 @@ create table if not exists public.stock_espacio_saldo (
 
 create index if not exists stock_espacio_saldo_producto_idx
   on public.stock_espacio_saldo(empresa_id, local_id, producto_id);
+alter table public.stock_espacio_saldo
+  add constraint stock_espacio_saldo_espacio_scope_fk
+  foreign key (empresa_id, local_id, espacio_id) references public.local_espacios(empresa_id, local_id, id) on delete restrict;
 
 alter table public.local_plantas enable row level security;
 alter table public.local_espacios enable row level security;
