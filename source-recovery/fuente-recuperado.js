@@ -9725,6 +9725,14 @@ function validarProductoPM10(data, { parcial = false } = {}) {
   }
   return { ok: true, datos: salida };
 }
+async function leerStockEspacialActivoPM17(cliente, empresaId, localId) {
+  try {
+    const respuesta = await cliente.from("stock_espacio_activacion").select("estado").eq("empresa_id", empresaId).eq("local_id", localId).maybeSingle();
+    return !respuesta.error && respuesta.data?.estado === "ACTIVO";
+  } catch {
+    return false;
+  }
+}
 async function registrarSalidaServidorPM19({ empresaId, localActivoId, productoId, cantidad, movimientoId, motivo, referencia, loteId, costo, ingresoUnitario, iva, medioPago, setProductos, setMovimientos, esContextoVigente }) {
   if (!empresaId || !window.__nubeActiva || typeof window.getSupabaseClient !== "function") {
     return { ok: false, error: "Conéctate al servidor para confirmar esta salida." };
@@ -9734,11 +9742,17 @@ async function registrarSalidaServidorPM19({ empresaId, localActivoId, productoI
     const cliente = await window.getSupabaseClient();
     const contexto = { p_empresa_id: empresaId, p_local_id: localActivoId };
     const motivoServidor = motivo === "Rotura / rechazo" ? "Rotura" : motivo === "Merma de producción" ? "Producción" : motivo;
+    const usaStockEspacial = await leerStockEspacialActivoPM17(cliente, empresaId, localActivoId);
     const respuesta = motivo === "Venta"
       ? await cliente.rpc("registrar_venta_stock_carrito_pm09", { ...contexto, p_operation_id: movimientoId,
         p_lineas: [{ productoId, localId: localActivoId, cantidad, motivo, referencia: referencia || motivo,
           costoUnitario: costo, ingresoUnitario, ivaVentaAplicado: iva, medioPago, ventaId: movimientoId }],
         p_fecha: todayISO(), p_datos: { medioPago } })
+      : usaStockEspacial
+        ? await cliente.rpc("registrar_salida_stock_espacio", { ...contexto, p_operation_id: movimientoId,
+          p_producto_id: productoId, p_cantidad: cantidad, p_motivo: motivoServidor,
+          p_referencia: referencia || (motivoServidor !== motivo ? motivo : null), p_costo: costo, p_lote_id: loteId,
+          p_espacio_id: null })
       : await cliente.rpc("registrar_salida_stock", { ...contexto, p_producto_id: productoId,
         p_movimiento_id: movimientoId, p_cantidad: cantidad, p_motivo: motivoServidor,
         p_referencia: referencia || (motivoServidor !== motivo ? motivo : null), p_costo: costo, p_lote_id: loteId });
@@ -16621,6 +16635,7 @@ function crearLogicaAlbaranes({
         }
       }
       const cliente = await window.getSupabaseClient();
+      const usaStockEspacial = await leerStockEspacialActivoPM17(cliente, empresaId, localActivoId);
       const lineasStock = (lineasResueltas || []).map((linea) => {
         const producto = porId.get(linea.productoId) || {};
         return {
@@ -16632,11 +16647,12 @@ function crearLogicaAlbaranes({
           unidad: producto.unidad || linea.unidad || "ud"
         };
       });
-      const respuesta = await cliente.rpc("registrar_entrada_stock", {
+      const respuesta = await cliente.rpc(usaStockEspacial ? "registrar_entrada_stock_espacio" : "registrar_entrada_stock", {
         p_operation_id: operationId,
         p_empresa_id: empresaId,
         p_local_id: localActivoId,
         p_lineas: lineasStock,
+        ...(usaStockEspacial ? { p_espacio_id: null } : {}),
         p_datos: { origen: "albaran", documentoId, documentoNumero: documentoNumero || "", version: 1 }
       });
       if (respuesta.error) throw respuesta.error;

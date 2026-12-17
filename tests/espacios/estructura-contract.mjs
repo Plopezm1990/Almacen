@@ -77,7 +77,11 @@ for (const token of [
   "Almacén general",
   "Piso de venta",
   "+ Crear espacio",
-  "+ Crear planta"
+  "+ Crear planta",
+  "leerStockEspacialActivoPM17",
+  "registrar_entrada_stock_espacio",
+  "registrar_salida_stock_espacio",
+  "stock_espacio_activacion"
 ]) assert.ok(source.includes(token), `Falta en la fuente: ${token}`);
 
 assert.ok(!migration.includes("grant insert on public.local_plantas to authenticated"));
