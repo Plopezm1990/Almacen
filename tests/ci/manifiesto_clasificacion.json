@@ -1,8 +1,8 @@
 {
   "schema": "la-suite-puerta-ci-inventario-v1",
-  "total_inventory": 455,
+  "total_inventory": 456,
   "expected_counts": {
-    "active_contract": 438,
+    "active_contract": 439,
     "historical_expected_fail": 1,
     "utility": 11,
     "diagnostic": 5
@@ -21,7 +21,7 @@
       "diagnostic": 0
     },
     "pglite": {
-      "active_contract": 26,
+      "active_contract": 27,
       "historical_expected_fail": 0,
       "utility": 1,
       "diagnostic": 0
@@ -2304,6 +2304,11 @@
       "path": "tests/rediseno/qa-a2-tarjeta-simulada-contract.mjs",
       "classification": "active_contract",
       "environment": "node"
+    },
+    {
+      "path": "tests/rediseno/verifactu-f2-cadena-pglite-contract.mjs",
+      "classification": "active_contract",
+      "environment": "pglite"
     },
     {
       "path": "tests/ui-context-bridge.mjs",
