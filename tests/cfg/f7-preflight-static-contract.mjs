@@ -303,6 +303,10 @@ const EXCLUIDAS = new Set([
   // siempre en una transacción idempotente; aplicada en QA. Lo prueba:
   //   tests/rediseno/pm2-venta-rapida-efectivo-pglite-contract.mjs
   '20261213130000_pm2_venta_rapida_efectivo_una_operacion.sql',
+  // Espacios, plantas y saldos por local (17/12): estructura inicial preparada para QA.
+  // No forma parte de la foto histórica F7 ni se ha aplicado a QA o producción en esta fase.
+  // La integración autoritativa con movimientos de stock tendrá su propia ventana y contrato.
+  '20261217065626_espacios_locales_estructura.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -467,6 +471,9 @@ const JUSTIFICACION = {
   ],
   '20261213130000_pm2_venta_rapida_efectivo_una_operacion.sql': [
     'tests/rediseno/pm2-venta-rapida-efectivo-pglite-contract.mjs',
+  ],
+  '20261217065626_espacios_locales_estructura.sql': [
+    'tests/espacios/estructura-contract.mjs',
   ],
 };
 
