@@ -80,9 +80,12 @@ begin
     'espacioVentaId',v_venta_id,'espacioAlmacenId',v_almacen_id,'movimientoStockId',p_movimiento_stock_id);
   insert into public.stock_espacio_operacion_detalle(operation_id,solicitud_normalizada,asignacion_confirmada)
   values(p_operation_id,
-    jsonb_build_object('modelo','ESPACIOS','tipo','VENTA','empresaId',p_empresa_id,'localId',p_local_id,'productoId',p_producto_id,'cantidad',p_cantidad,'datos',coalesce(p_datos,'{}'::jsonb)),
-    v_payload)
-  on conflict (operation_id) do update set asignacion_confirmada=stock_espacio_operacion_detalle.asignacion_confirmada||excluded.asignacion_confirmada,updated_at=now();
+    jsonb_build_object('modelo','ESPACIOS','lineas',jsonb_build_array(jsonb_build_object('tipo','VENTA','empresaId',p_empresa_id,'localId',p_local_id,'productoId',p_producto_id,'cantidad',p_cantidad,'datos',coalesce(p_datos,'{}'::jsonb)))),
+    jsonb_build_object('modelo','ESPACIOS','lineas',jsonb_build_array(v_payload)))
+  on conflict (operation_id) do update set
+    solicitud_normalizada=jsonb_set(stock_espacio_operacion_detalle.solicitud_normalizada,'{lineas}',coalesce(stock_espacio_operacion_detalle.solicitud_normalizada->'lineas','[]'::jsonb)||excluded.solicitud_normalizada->'lineas'),
+    asignacion_confirmada=jsonb_set(stock_espacio_operacion_detalle.asignacion_confirmada,'{lineas}',coalesce(stock_espacio_operacion_detalle.asignacion_confirmada->'lineas','[]'::jsonb)||excluded.asignacion_confirmada->'lineas'),
+    updated_at=now();
 
   if v_tomar_venta > 0 then
     perform private.stock_espacio_aplicar_delta(p_empresa_id,p_local_id,v_venta_id,p_producto_id,-v_tomar_venta);
@@ -199,6 +202,11 @@ begin
   payload_norm:=jsonb_build_object('ventaOperationId',p_venta_operation_id,'motivo',coalesce(p_motivo,''));
   select * into op from public.stock_operaciones where operation_id=p_operation_id;
   if found then if op.tipo='REVERSO' and op.payload=payload_norm then select * into mov from public.movimientos_stock where operation_id=p_operation_id limit 1; return jsonb_build_object('ok',true,'replayed',true,'movimiento',to_jsonb(mov)); end if; raise exception 'operation_id_conflict'; end if;
+  if exists(select 1 from public.caja_operaciones where operation_id=p_operation_id)
+     or exists(select 1 from public.arqueos_caja where operation_id=p_operation_id)
+     or exists(select 1 from public.arqueos_caja_anulaciones where operation_id=p_operation_id) then
+    raise exception 'operation_id_conflict';
+  end if;
   if exists(select 1 from public.stock_operaciones where tipo='REVERSO' and ref_operation_id=p_venta_operation_id) then raise exception 'venta_stock_ya_revertida'; end if;
   if exists(select 1 from public.devoluciones_venta where venta_operation_id=p_venta_operation_id) then raise exception 'venta_con_devoluciones'; end if;
   select count(*)::integer into v_lineas from public.movimientos_stock where operation_id=p_venta_operation_id and tipo='VENTA';
@@ -286,6 +294,11 @@ begin
   payload_norm:=jsonb_build_object('ventaOperationId',p_venta_operation_id,'motivo',coalesce(p_motivo,''),'modo','CARRITO');
   select * into op from public.stock_operaciones where operation_id=p_operation_id;
   if found then if op.tipo='REVERSO' and op.payload=payload_norm then select coalesce(jsonb_agg(to_jsonb(m) order by m.id),'[]'::jsonb) into movimientos_json from public.movimientos_stock m where m.operation_id=p_operation_id; return jsonb_build_object('ok',true,'replayed',true,'movimientos',movimientos_json,'lineasAnuladas',jsonb_array_length(movimientos_json)); end if; raise exception 'operation_id_conflict'; end if;
+  if exists(select 1 from public.caja_operaciones where operation_id=p_operation_id)
+     or exists(select 1 from public.arqueos_caja where operation_id=p_operation_id)
+     or exists(select 1 from public.arqueos_caja_anulaciones where operation_id=p_operation_id) then
+    raise exception 'operation_id_conflict';
+  end if;
   if exists(select 1 from public.stock_operaciones where tipo='REVERSO' and ref_operation_id=p_venta_operation_id) then raise exception 'venta_stock_ya_revertida'; end if;
   if exists(select 1 from public.devoluciones_venta where venta_operation_id=p_venta_operation_id) then raise exception 'venta_con_devoluciones'; end if;
   for rec in select distinct m.producto_id from public.movimientos_stock m where m.operation_id=p_venta_operation_id and m.tipo='VENTA' order by m.producto_id loop
