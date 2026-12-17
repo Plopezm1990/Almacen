@@ -69,5 +69,26 @@ escriba el ledger por espacio en la misma transacción.
 - No se activa QA-A2 hasta que la matriz de escritores esté completa.
 - No se aplica ninguna migración a producción.
 
+## Primer adaptador aplicado en QA
+
+Como primer paso de implementación se añadió `20261218100000_espacios_locales_writer_adapters.sql`,
+registrado por Supabase QA como `20261217221147 / espacios_locales_writer_adapters`.
+
+- `registrar_entrada_stock_espacio` coordina recepción, `stock_ubicacion`,
+  `movimientos_stock` y `stock_espacio_movimientos` en una transacción.
+- `registrar_salida_stock_espacio` coordina salida manual, espacio compatible,
+  saldo espacial y resumen heredado en una transacción.
+- Ambos adaptadores exigen `ACTIVO`, sesión autenticada, permisos de stock,
+  asignación producto-espacio y una única identidad `operation_id`.
+- La salida rechaza espacios sin cubeta heredada compatible (`ALMACEN` o
+  `VENTA`) hasta que exista la tabla explícita de compatibilidad para zonas
+  nuevas.
+- En QA-A2 no se ejecutó ninguna operación: continúa `PREPARADO`, con 0
+  movimientos espaciales y saldo agregado 2102. QA-A1 mantiene 0 movimientos.
+
+La conexión de la interfaz y la activación del local quedan pendientes hasta
+terminar los adaptadores de traspasos, inventario, ventas, devoluciones,
+mermas, cocina y producción.
+
 La implementación del núcleo y la preparación de QA-A2 están documentadas en
 `ESPACIOS_LOCAL_QA_FASE2_STOCK_NUCLEO_2026-12-17.md`.

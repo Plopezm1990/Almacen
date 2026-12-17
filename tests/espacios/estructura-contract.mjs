@@ -7,6 +7,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const migration = fs.readFileSync(path.join(root, "supabase/migrations/20261217065626_espacios_locales_estructura.sql"), "utf8");
 const adminHardening = fs.readFileSync(path.join(root, "supabase/migrations/20261217180000_espacios_locales_admin_hardening.sql"), "utf8");
 const stockNucleus = fs.readFileSync(path.join(root, "supabase/migrations/20261217230000_espacios_locales_stock_nucleo.sql"), "utf8");
+const writerAdapters = fs.readFileSync(path.join(root, "supabase/migrations/20261218100000_espacios_locales_writer_adapters.sql"), "utf8");
 const source = fs.readFileSync(path.join(root, "source-recovery/fuente-recuperado.js"), "utf8");
 const preflight = fs.readFileSync(path.join(root, "docs/plan-abc/ESPACIOS_LOCAL_QA_PREFLIGHT_IGUALDAD_2026-12-17.sql"), "utf8");
 const qaSeed = fs.readFileSync(path.join(root, "supabase/qa-only/espacios-locales/01_cargar_compatibilidad_qa_a2.sql"), "utf8");
@@ -55,6 +56,14 @@ for (const token of [
   "ref_operation_id",
   "movimiento_stock_id"
 ]) assert.ok(stockNucleus.includes(token), `Falta en el núcleo transaccional: ${token}`);
+
+for (const token of [
+  "public.registrar_entrada_stock_espacio",
+  "public.registrar_salida_stock_espacio",
+  "stock_espacio_no_activo",
+  "movimiento_stock_id",
+  "stock_espacio_operacion_detalle"
+]) assert.ok(writerAdapters.includes(token), `Falta en los adaptadores de escritores: ${token}`);
 
 assert.ok(!stockNucleus.includes("create or replace function public.registrar_venta_stock("), "El núcleo no debe reemplazar ventas todavía");
 assert.ok(!stockNucleus.includes("from public.stock_ubicacion"), "El núcleo no puede leer el saldo heredado como autoridad");

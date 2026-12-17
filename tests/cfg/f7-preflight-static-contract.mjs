@@ -312,6 +312,9 @@ const EXCLUIDAS = new Set([
   // y no forman parte de la foto histórica F7.
   '20261217180000_espacios_locales_admin_hardening.sql',
   '20261217230000_espacios_locales_stock_nucleo.sql',
+  // Adaptadores de recepción y salida manual: ventana QA posterior a la foto F7;
+  // se validan con el contrato estático de espacios antes de activar escritores.
+  '20261218100000_espacios_locales_writer_adapters.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -484,6 +487,9 @@ const JUSTIFICACION = {
     'tests/espacios/estructura-contract.mjs',
   ],
   '20261217230000_espacios_locales_stock_nucleo.sql': [
+    'tests/espacios/estructura-contract.mjs',
+  ],
+  '20261218100000_espacios_locales_writer_adapters.sql': [
     'tests/espacios/estructura-contract.mjs',
   ],
 };
