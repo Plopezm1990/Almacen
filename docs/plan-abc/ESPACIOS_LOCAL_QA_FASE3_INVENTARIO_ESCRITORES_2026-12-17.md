@@ -122,3 +122,50 @@ los escritores siguientes; no activa ningún flujo ni cambia saldos.
 
 La implementación del núcleo y la preparación de QA-A2 están documentadas en
 `ESPACIOS_LOCAL_QA_FASE2_STOCK_NUCLEO_2026-12-17.md`.
+
+## Proyección heredada del traspaso
+
+La migración `20261218150000_espacios_locales_traspaso_proyeccion.sql` corrige
+la primera limitación detectada en la revisión profunda: cuando el local esté
+`ACTIVO`, un traspaso `ALMACEN -> VENTA` o `VENTA -> ALMACEN` actualiza en la
+misma transacción el saldo espacial y las columnas heredadas
+`stock_ubicacion.almacen/piso`. El movimiento de `movimientos_stock` queda
+enlazado desde los dos movimientos espaciales mediante `movimiento_stock_id`.
+
+La ruta exige que ambos espacios tengan una asignación explícita de cubeta
+`ALMACEN` o `VENTA`. Si uno pertenece solo a `PREPARACION`, `COCINA` o
+`PRODUCCION`, o no tiene asignación, devuelve `traslado_proyeccion_ambigua` y
+no cambia ningún saldo. Si ambos espacios pertenecen a la misma cubeta, el
+traslado conserva la proyección heredada sin inventar un movimiento agregado.
+
+La aplicación en QA se hizo solo como reemplazo de RPC, sin activar ningún
+local ni ejecutar traspasos:
+
+- QA-A2: estado `PREPARADO`, 0 movimientos espaciales y 0 asignaciones activas
+  de cubeta.
+- QA-A1: sin fila de activación, sin movimientos espaciales y sin cambios en
+  las tablas nuevas.
+- Producción: no se ejecutó ninguna escritura ni migración.
+
+## Decisión para inventario por espacio
+
+La revisión profunda de PM12 concluye que no es seguro añadir simplemente un
+`espacioId` al ajuste heredado. El conteo actual calcula diferencias agregadas
+y genera traspasos implícitos entre almacén y piso; esa semántica no representa
+un conteo físico de un almacén concreto. La siguiente adaptación debe usar un
+contrato explícito por pareja `(productoId, espacioId)`, conservar la base y
+su revisión, y hacer que el servidor calcule el delta y guarde el resultado.
+
+Se mantiene como requisito previo antes de activar QA-A2:
+
+1. RPC específica de confirmación espacial PM12, con la misma identidad
+   `pm12-ajuste-conteo:<id>:<cerradoEn>` y sin aceptar un plan ejecutable sin
+   recalcularlo en servidor.
+2. RPC hermana de cancelación que revierta el ledger espacial y la proyección
+   heredada en la misma transacción.
+3. Selector de espacio en la interfaz; no se reutilizarán los filtros
+   agregados de «almacén», «piso» y «todo el local» como si fueran espacios.
+4. Revisión por saldo para detectar cambios que vuelven al mismo número y
+   pruebas de doble clic, respuesta perdida, concurrencia, permisos y RLS.
+5. Resolver de cargos personalizados en servidor para consultar, aplicar y
+   revertir ajustes, separado de administrar espacios.

@@ -318,6 +318,9 @@ const EXCLUIDAS = new Set([
   // Compatibilidad explícita de cubetas heredadas: ventana QA posterior a F7;
   // permite mapear almacén, venta, preparación, cocina y producción sin copiar saldos.
   '20261218130000_espacios_locales_cubeta_compatibilidad.sql',
+  // Proyección de los traspasos espaciales en stock_ubicacion y movimientos_stock:
+  // ventana QA posterior a F7; se valida con el contrato estático de espacios.
+  '20261218150000_espacios_locales_traspaso_proyeccion.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -496,6 +499,9 @@ const JUSTIFICACION = {
     'tests/espacios/estructura-contract.mjs',
   ],
   '20261218130000_espacios_locales_cubeta_compatibilidad.sql': [
+    'tests/espacios/estructura-contract.mjs',
+  ],
+  '20261218150000_espacios_locales_traspaso_proyeccion.sql': [
     'tests/espacios/estructura-contract.mjs',
   ],
 };
