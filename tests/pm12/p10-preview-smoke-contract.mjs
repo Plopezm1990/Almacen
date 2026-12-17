@@ -4,6 +4,7 @@ import vm from 'node:vm';
 
 const resetSource = fs.readFileSync(new URL('../../reset-pruebas-preview.js', import.meta.url), 'utf8');
 const indexSource = fs.readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
+const stockAtomicoSource = fs.readFileSync(new URL('../../pm12-stock-atomico-v1.js', import.meta.url), 'utf8');
 
 function createStorage(seed = {}) {
   const data = new Map(Object.entries(seed));
@@ -103,3 +104,38 @@ assert.equal((indexSource.match(/pm12-conteo-estados-v1\.js/g) || []).length, 1)
 assert.equal((indexSource.match(/pm12-stock-atomico-v1\.js/g) || []).length, 1);
 assert.equal((indexSource.match(/pm12-p09-historial-informes-movil-v1\.js/g) || []).length, 1);
 console.log('P10_INDEX_ASSETS_PM12=PASS');
+
+const rpcCalls = [];
+const atomicoWindow = {
+  getSupabaseClient: async () => ({
+    async rpc(name, args) {
+      rpcCalls.push({ name, args });
+      return { data: { ok: true, conteo: {}, ajustados: 0, traspasados: [] }, error: null };
+    }
+  })
+};
+const atomicoSandbox = { window: atomicoWindow, globalThis: atomicoWindow };
+vm.createContext(atomicoSandbox);
+vm.runInContext(stockAtomicoSource, atomicoSandbox, { filename: 'pm12-stock-atomico-v1.js' });
+const permiso = { empresaId: 'QA-EMP-A', localId: 'QA-A2' };
+const conteoEspacial = {
+  id: 'p10-espacial', empresaId: permiso.empresaId, localId: permiso.localId,
+  cerradoEn: '2026-12-18T12:00:00.000Z', estado: 'COMPLETADO',
+  modeloStock: 'ESPACIOS', espaciosIds: ['almacen-1'], items: []
+};
+const basesEspaciales = [{ productoId: 'agua', espacioId: 'almacen-1', conteo: 3, cantidadBase: 2, revisionBase: 'rev-1' }];
+const spatialApplied = await atomicoWindow.__pm12StockAtomico.aplicar(
+  conteoEspacial, [], basesEspaciales, permiso,
+  'pm12-ajuste-conteo:p10-espacial:2026-12-18T12:00:00.000Z'
+);
+assert.equal(spatialApplied.ok, true);
+assert.equal(rpcCalls.at(-1).name, 'pm12_confirmar_ajuste_stock_espacios');
+assert.equal(rpcCalls.at(-1).args.p_bases[0].espacioId, 'almacen-1');
+const spatialCancelled = await atomicoWindow.__pm12StockAtomico.cancelar(
+  conteoEspacial,
+  { operationId: 'pm12-cancelar-conteo:p10-espacial:2026-12-18T12:00:00.000Z', motivo: 'Ensayo', responsable: 'P10' },
+  permiso
+);
+assert.equal(spatialCancelled.ok, true);
+assert.equal(rpcCalls.at(-1).name, 'pm12_cancelar_conteo_stock_espacios');
+console.log('P10_PM12_SPATIAL_ADAPTER=PASS');

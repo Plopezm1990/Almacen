@@ -20,9 +20,43 @@
       });
       return copia;
     }
+    function esEspacial(conteo, bases) {
+      return conteo && conteo.modeloStock === 'ESPACIOS' &&
+        Array.isArray(conteo.espaciosIds) && conteo.espaciosIds.length > 0 &&
+        Array.isArray(bases) && bases.length > 0 &&
+        bases.every(function (base) { return base && base.productoId && base.espacioId; });
+    }
     return {
       aplicar: function (conteo, plan, bases, permiso, operationId) {
         var documento = intencion(conteo);
+        if (esEspacial(conteo, bases)) {
+          documento.modeloStock = 'ESPACIOS';
+          documento.espaciosIds = Array.from(new Set(conteo.espaciosIds.map(String)));
+          documento.items = bases.map(function (base) {
+            return {
+              productoId: base.productoId,
+              espacioId: base.espacioId,
+              conteo: base.conteo,
+              cantidadBase: base.cantidadBase,
+              revisionBase: base.revisionBase || null
+            };
+          });
+          return ejecutar('pm12_confirmar_ajuste_stock_espacios', {
+            p_operation_id: operationId,
+            p_empresa_id: permiso.empresaId,
+            p_local_id: permiso.localId,
+            p_intencion: documento,
+            p_bases: bases.map(function (base) {
+              return {
+                productoId: base.productoId,
+                espacioId: base.espacioId,
+                conteo: base.conteo,
+                cantidadBase: base.cantidadBase,
+                revisionBase: base.revisionBase || null
+              };
+            })
+          });
+        }
         documento.items = (conteo.items || []).map(function (item) {
           var base = bases.find(function (b) { return b.productoId === item.productoId; });
           return base ? Object.assign({}, item, { conteo: base.conteo }) : item;
@@ -31,6 +65,14 @@
           p_intencion: Object.assign(documento, { ajustesPendientesRevision: conteo.ajustesPendientesRevision === true }), p_plan: plan, p_bases: bases });
       },
       cancelar: function (conteo, cancelacion, permiso) {
+        if (conteo && conteo.modeloStock === 'ESPACIOS' && Array.isArray(conteo.espaciosIds) && conteo.espaciosIds.length > 0) {
+          return ejecutar('pm12_cancelar_conteo_stock_espacios', {
+            p_empresa_id: permiso.empresaId,
+            p_local_id: permiso.localId,
+            p_conteo: intencion(conteo),
+            p_cancelacion: cancelacion
+          });
+        }
         return ejecutar('pm12_cancelar_conteo_stock', { p_empresa_id: permiso.empresaId, p_local_id: permiso.localId, p_conteo: conteo, p_cancelacion: cancelacion });
       }
     };
