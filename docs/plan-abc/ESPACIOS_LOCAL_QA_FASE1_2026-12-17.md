@@ -13,6 +13,8 @@ La fase prepara la estructura y la pantalla de administración, pero todavía no
 ## Entregado
 
 - Migración `20261217065626_espacios_locales_estructura.sql`.
+- La migración quedó limitada a estructura, restricciones, RLS y RPC; no copia datos de ningún local automáticamente.
+- Carga QA separada y acotada a `QA-EMP-A / QA-A2` en `supabase/qa-only/espacios-locales/01_cargar_compatibilidad_qa_a2.sql`, pendiente de autorización y ejecución remota.
 - Tablas `local_plantas`, `local_espacios` y `stock_espacio_saldo`.
 - Índices de ámbito y nombres activos únicos por empresa y local.
 - RLS de lectura por empresa/local y escrituras directas revocadas para usuarios autenticados.
@@ -29,6 +31,7 @@ La fase prepara la estructura y la pantalla de administración, pero todavía no
 ## Decisiones de seguridad
 
 - La migración no se ha aplicado a QA ni a producción en esta fase.
+- La carga inicial no se ejecuta desde la migración: el script QA usa identificadores explícitos y `ON CONFLICT DO NOTHING`, y debe ir seguida del preflight de igualdad.
 - La pantalla conserva la barrera técnica actual de gestión de stock (`private.pm07_puede_gestionar_stock()`). La sustitución completa por permisos de cargos personalizados debe hacerse antes de activar el espacio como fuente autoritativa del stock.
 - No se permite escritura directa en las tablas desde el cliente; las altas y cambios pasan por RPC con comprobación de empresa y local.
 - Los espacios iniciales heredados se pueden desactivar, pero no se ofrecen para eliminación desde la interfaz.
@@ -49,6 +52,7 @@ La fase prepara la estructura y la pantalla de administración, pero todavía no
 - El manifiesto y el validador CI están actualizados para una entrada adicional: 451 pruebas, 434 contratos activos.
 - La paridad exacta entre `fuente.js` y `source-recovery/fuente-recuperado.js` pasa mediante `python -I source-recovery/recuperar_candidato.py --check`.
 - El preview QA de la rama permitió abrir `Gestión → Organización → Locales de la empresa → Espacios`, ver los espacios iniciales y abrir el formulario de creación de planta sin escribir en el servidor.
+- Se ha preparado el preflight de igualdad [ESPACIOS_LOCAL_QA_PREFLIGHT_IGUALDAD_2026-12-17.sql](./ESPACIOS_LOCAL_QA_PREFLIGHT_IGUALDAD_2026-12-17.sql). Es de solo lectura y compara por empresa, local, producto y cubeta heredada antes de activar la integración de stock.
 
 ## Registro de la iteración administrativa
 

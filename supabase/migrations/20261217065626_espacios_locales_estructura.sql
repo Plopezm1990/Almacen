@@ -289,21 +289,8 @@ grant execute on function public.crear_espacio_local(text,text,text,text,text,te
 grant execute on function public.actualizar_espacio_local(text,text,text,text,text,text,integer,boolean) to authenticated;
 grant execute on function public.eliminar_espacio_local(text) to authenticated;
 
--- Compatibilidad inicial: dos espacios estables por cada saldo heredado.
-insert into public.local_espacios(id,empresa_id,local_id,nombre,tipo,orden)
-select distinct 'legacy:'||s.empresa_id||':'||s.local_id||':almacen-general', s.empresa_id, s.local_id, 'Almacén general', 'ALMACEN', 0
-from public.stock_ubicacion s
-on conflict (id) do nothing;
-insert into public.local_espacios(id,empresa_id,local_id,nombre,tipo,orden)
-select distinct 'legacy:'||s.empresa_id||':'||s.local_id||':piso-venta', s.empresa_id, s.local_id, 'Piso de venta', 'VENTA', 1
-from public.stock_ubicacion s
-on conflict (id) do nothing;
-
-insert into public.stock_espacio_saldo(empresa_id,local_id,espacio_id,producto_id,cantidad,minimo,fraccionable,precision_cantidad)
-select s.empresa_id,s.local_id,'legacy:'||s.empresa_id||':'||s.local_id||':almacen-general',s.producto_id,s.almacen,s.minimo,s.fraccionable,s.precision_cantidad
-from public.stock_ubicacion s
-on conflict (empresa_id,local_id,espacio_id,producto_id) do update set cantidad=excluded.cantidad,minimo=excluded.minimo,updated_at=now();
-insert into public.stock_espacio_saldo(empresa_id,local_id,espacio_id,producto_id,cantidad,minimo,fraccionable,precision_cantidad)
-select s.empresa_id,s.local_id,'legacy:'||s.empresa_id||':'||s.local_id||':piso-venta',s.producto_id,s.piso,0,s.fraccionable,s.precision_cantidad
-from public.stock_ubicacion s
-on conflict (empresa_id,local_id,espacio_id,producto_id) do update set cantidad=excluded.cantidad,updated_at=now();
+-- La migración es únicamente estructural. No carga saldos ni crea espacios
+-- heredados automáticamente: una migración no puede conocer qué local QA se
+-- ha autorizado ni debe copiar todos los locales de un proyecto. La carga
+-- acotada se ejecuta mediante el script explícito de `supabase/qa-only/` y se
+-- valida después con el preflight de solo lectura.

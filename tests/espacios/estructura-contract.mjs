@@ -6,6 +6,8 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const migration = fs.readFileSync(path.join(root, "supabase/migrations/20261217065626_espacios_locales_estructura.sql"), "utf8");
 const source = fs.readFileSync(path.join(root, "source-recovery/fuente-recuperado.js"), "utf8");
+const preflight = fs.readFileSync(path.join(root, "docs/plan-abc/ESPACIOS_LOCAL_QA_PREFLIGHT_IGUALDAD_2026-12-17.sql"), "utf8");
+const qaSeed = fs.readFileSync(path.join(root, "supabase/qa-only/espacios-locales/01_cargar_compatibilidad_qa_a2.sql"), "utf8");
 
 for (const token of [
   "create table if not exists public.local_plantas",
@@ -21,11 +23,7 @@ for (const token of [
   "with (security_invoker = true)",
   "private.espacios_puede_gestionar",
   "public.crear_planta_local",
-  "public.crear_espacio_local",
-  "almacen-general",
-  "piso-venta",
-  "Almacén general",
-  "Piso de venta"
+  "public.crear_espacio_local"
 ]) assert.ok(migration.includes(token), `Falta en la migración: ${token}`);
 
 for (const token of [
@@ -42,4 +40,35 @@ for (const token of [
 
 assert.ok(!migration.includes("grant insert on public.local_plantas to authenticated"));
 assert.ok(!migration.includes("grant update on public.local_espacios to authenticated"));
+assert.ok(!migration.includes("select distinct 'legacy:'"), "La migración estructural no debe sembrar espacios heredados");
+assert.ok(!migration.includes("from public.stock_ubicacion s"), "La migración estructural no debe copiar saldos heredados");
+assert.ok(!migration.includes("on conflict (empresa_id,local_id,espacio_id,producto_id) do update"), "La migración estructural no debe sobrescribir saldos");
+
+for (const token of [
+  "set transaction read only",
+  "public.stock_ubicacion",
+  "public.stock_espacio_saldo",
+  "cantidad_legado",
+  "cantidad_espacio",
+  "precision_legado",
+  "precision_espacio",
+  "rollback;"
+]) assert.ok(preflight.includes(token), `Falta en el preflight: ${token}`);
+
+assert.ok(!/\b(insert|update|delete|truncate|alter|drop)\s+(into\s+)?public\./i.test(preflight), "El preflight no puede escribir en tablas públicas");
+
+for (const token of [
+  "QA-EMP-A",
+  "QA-A2",
+  "QA Local A2",
+  "Almacén general",
+  "Piso de venta",
+  "legacy:QA-EMP-A:QA-A2:almacen-general",
+  "legacy:QA-EMP-A:QA-A2:piso-venta",
+  "on conflict (empresa_id, local_id, espacio_id, producto_id) do nothing",
+  "where s.empresa_id = 'QA-EMP-A'",
+  "and s.local_id = 'QA-A2'"
+]) assert.ok(qaSeed.includes(token), `Falta en la carga QA acotada: ${token}`);
+
+assert.ok(!/on conflict[\s\S]*do update/i.test(qaSeed), "La carga QA no puede sobrescribir saldos existentes");
 console.log("estructura de espacios: contrato estático correcto");
