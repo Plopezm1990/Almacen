@@ -8,6 +8,7 @@ const migration = fs.readFileSync(path.join(root, "supabase/migrations/202612170
 const adminHardening = fs.readFileSync(path.join(root, "supabase/migrations/20261217180000_espacios_locales_admin_hardening.sql"), "utf8");
 const stockNucleus = fs.readFileSync(path.join(root, "supabase/migrations/20261217230000_espacios_locales_stock_nucleo.sql"), "utf8");
 const writerAdapters = fs.readFileSync(path.join(root, "supabase/migrations/20261218100000_espacios_locales_writer_adapters.sql"), "utf8");
+const compatibility = fs.readFileSync(path.join(root, "supabase/migrations/20261218130000_espacios_locales_cubeta_compatibilidad.sql"), "utf8");
 const source = fs.readFileSync(path.join(root, "source-recovery/fuente-recuperado.js"), "utf8");
 const preflight = fs.readFileSync(path.join(root, "docs/plan-abc/ESPACIOS_LOCAL_QA_PREFLIGHT_IGUALDAD_2026-12-17.sql"), "utf8");
 const qaSeed = fs.readFileSync(path.join(root, "supabase/qa-only/espacios-locales/01_cargar_compatibilidad_qa_a2.sql"), "utf8");
@@ -64,6 +65,14 @@ for (const token of [
   "movimiento_stock_id",
   "stock_espacio_operacion_detalle"
 ]) assert.ok(writerAdapters.includes(token), `Falta en los adaptadores de escritores: ${token}`);
+
+for (const token of [
+  "stock_espacio_cubeta_compatibilidad",
+  "stock_espacio_cubeta_active_uq",
+  "PREPARACION",
+  "public.configurar_espacio_cubeta",
+  "espacio_cubeta_no_autorizado"
+]) assert.ok(compatibility.includes(token), `Falta en la compatibilidad de cubetas: ${token}`);
 
 assert.ok(!stockNucleus.includes("create or replace function public.registrar_venta_stock("), "El núcleo no debe reemplazar ventas todavía");
 assert.ok(!stockNucleus.includes("from public.stock_ubicacion"), "El núcleo no puede leer el saldo heredado como autoridad");

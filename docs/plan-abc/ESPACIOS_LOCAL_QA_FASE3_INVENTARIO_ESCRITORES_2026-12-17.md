@@ -103,5 +103,22 @@ que el flujo actual siga funcionando durante la transición.
 Los traspasos entre locales, las zonas de preparación y los inventarios por
 espacio todavía no están adaptados; se mantienen en el inventario pendiente.
 
+## Compatibilidad explícita de cubetas
+
+La migración `20261218130000_espacios_locales_cubeta_compatibilidad.sql` se
+aplicó únicamente en QA y quedó registrada como
+`20261217224451 / espacios_locales_cubeta_compatibilidad`.
+
+La tabla `stock_espacio_cubeta_compatibilidad` permite que el propietario
+asigne de forma explícita un espacio a `ALMACEN`, `VENTA`, `PREPARACION`,
+`COCINA` o `PRODUCCION`, con una sola asignación activa por cubeta y local.
+Incluye lectura RLS por local, escrituras directas revocadas y la RPC
+`configurar_espacio_cubeta`.
+
+La aplicación se verificó sin insertar asignaciones: QA-A1 tiene 0 filas,
+QA-A2 tiene 0 filas, QA-A1 continúa con 0 espacios y QA-A2 con sus 2 espacios.
+La tabla queda preparada para sustituir las inferencias por tipo de espacio en
+los escritores siguientes; no activa ningún flujo ni cambia saldos.
+
 La implementación del núcleo y la preparación de QA-A2 están documentadas en
 `ESPACIOS_LOCAL_QA_FASE2_STOCK_NUCLEO_2026-12-17.md`.

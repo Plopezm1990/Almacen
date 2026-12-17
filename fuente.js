@@ -117113,12 +117113,12 @@ function crearLogicaTraspasos({ productos, setProductos, movimientos, setMovimie
         const usaStockEspacial = await leerStockEspacialActivoPM17(supabase, empresaId, localActivoId);
         let r3;
         if (usaStockEspacial) {
-          const espacios = await supabase.from("local_espacios").select("id,tipo").eq("empresa_id", empresaId).eq("local_id", localActivoId).eq("activo", true).in("tipo", ["ALMACEN", "VENTA"]);
-          if (espacios.error) throw espacios.error;
-          const origenTipo = direccion === "a_piso" ? "ALMACEN" : "VENTA";
-          const destinoTipo = direccion === "a_piso" ? "VENTA" : "ALMACEN";
-          const origen = (espacios.data || []).find((espacio) => espacio.tipo === origenTipo);
-          const destino = (espacios.data || []).find((espacio) => espacio.tipo === destinoTipo);
+          const compatibilidad = await supabase.from("stock_espacio_cubeta_compatibilidad").select("espacio_id,cubeta").eq("empresa_id", empresaId).eq("local_id", localActivoId).eq("activo", true).in("cubeta", ["ALMACEN", "VENTA"]);
+          if (compatibilidad.error) throw compatibilidad.error;
+          const origenCubeta = direccion === "a_piso" ? "ALMACEN" : "VENTA";
+          const destinoCubeta = direccion === "a_piso" ? "VENTA" : "ALMACEN";
+          const origen = (compatibilidad.data || []).find((espacio) => espacio.cubeta === origenCubeta);
+          const destino = (compatibilidad.data || []).find((espacio) => espacio.cubeta === destinoCubeta);
           if (!origen || !destino) throw new Error("espacio_compatibilidad_requerida");
           r3 = await supabase.rpc("trasladar_stock_espacio", { p_operation_id: operationId, p_empresa_id: empresaId, p_local_id: localActivoId, p_producto_id: productoId, p_espacio_origen_id: origen.id, p_espacio_destino_id: destino.id, p_cantidad: cant, p_datos: { direccion, referencia: "L&A Suite" } });
         } else {

@@ -315,6 +315,9 @@ const EXCLUIDAS = new Set([
   // Adaptadores de recepción y salida manual: ventana QA posterior a la foto F7;
   // se validan con el contrato estático de espacios antes de activar escritores.
   '20261218100000_espacios_locales_writer_adapters.sql',
+  // Compatibilidad explícita de cubetas heredadas: ventana QA posterior a F7;
+  // permite mapear almacén, venta, preparación, cocina y producción sin copiar saldos.
+  '20261218130000_espacios_locales_cubeta_compatibilidad.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -490,6 +493,9 @@ const JUSTIFICACION = {
     'tests/espacios/estructura-contract.mjs',
   ],
   '20261218100000_espacios_locales_writer_adapters.sql': [
+    'tests/espacios/estructura-contract.mjs',
+  ],
+  '20261218130000_espacios_locales_cubeta_compatibilidad.sql': [
     'tests/espacios/estructura-contract.mjs',
   ],
 };
