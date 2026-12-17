@@ -1,0 +1,42 @@
+# Espacios por local — Fase 4: ventas y reversos
+
+Estado: implementado en QA, pendiente de pruebas funcionales autenticadas y revisión antes de pasar a producción.
+
+## Objetivo
+
+Conectar el ledger espacial con las dos RPC base de consumo (`registrar_venta_stock` y `registrar_venta_stock_carrito`) y con sus reversos, sin duplicar la venta económica ni cambiar el comportamiento de los locales que aún están en `PREPARADO`.
+
+## Qué se ha implementado
+
+- Nueva migración `20261218210000_espacios_locales_ventas_reversos.sql`.
+- En un local `PREPARADO` las RPC siguen usando únicamente `stock_ubicacion` y `movimientos_stock`.
+- En un local `ACTIVO`, el servidor resuelve las cubetas compatibles `VENTA` y `ALMACEN`, comprueba la asociación del producto con los espacios, bloquea el producto y distribuye el consumo de forma determinista: primero `VENTA` y después `ALMACEN`.
+- Cada consumo espacial conserva la misma `operation_id` global y referencia el `movimiento_stock_id` heredado.
+- Un fallo de configuración, saldo o concurrencia hace fallar toda la transacción; no se deja solo una parte del consumo.
+- Los reversos recuperan las cantidades en los espacios que realmente originaron la venta, no en la configuración actual del producto.
+- Se conserva la protección contra doble operación, conflicto de `operation_id`, doble reverso y venta con devoluciones.
+- Carrito y venta unitaria quedan cubiertos. Las rutas de TPV y venta rápida que consumen mediante las funciones de pedido pasan por su propio contrato ABC y no deben recibir un segundo descuento.
+
+## Límites deliberados de esta fase
+
+- No se ha activado ningún local de QA.
+- No se han creado movimientos espaciales en QA.
+- Las reservas de mesa siguen siendo agregadas hasta el consumo; aún no existe reserva por espacio.
+- Las devoluciones parciales siguen requiriendo un bloque propio: no se debe reponer silenciosamente en `piso` una venta espacial.
+- La compatibilidad automática solo cubre las cubetas `VENTA` y `ALMACEN`. Preparación, cocina y producción necesitan una política explícita antes de proyectarse en las columnas heredadas.
+- No se ha aplicado ninguna migración a producción.
+
+## Pruebas necesarias para cerrar la fase
+
+1. Base aislada: venta unitaria con consumo solo de `VENTA`, solo de `ALMACEN` y reparto entre ambas.
+2. Base aislada: carrito con varias líneas, línea repetida, stock insuficiente en la última línea y rollback completo.
+3. Base aislada: reintento idéntico, conflicto de datos y respuesta perdida.
+4. Base aislada: reverso unitario y de carrito, doble reverso, venta heredada y venta espacial.
+5. QA-A2, con activación expresa: una venta de prueba controlada y su reverso; verificar que el movimiento heredado y el espacial tienen la misma operación lógica.
+6. Concurrencia real: dos ventas sobre las últimas unidades y venta frente a traslado o inventario.
+7. Seguridad: otro local, otro cargo, llamada directa y estado `PAUSADO`.
+8. Repetir todos los contratos CI y registrar la evidencia en la matriz.
+
+## Criterio de aceptación
+
+La fase solo se considera cerrada cuando las pruebas anteriores tienen evidencia, QA-A1 permanece intacta, QA-A2 se deja en el estado original autorizado y el CI está en verde. La producción no forma parte de esta fase.

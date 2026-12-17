@@ -332,6 +332,9 @@ const EXCLUIDAS = new Set([
   '20261218200000_espacios_locales_pm12_legacy_guard.sql',
   // Endurecimiento de revisión y cero del RPC PM12 espacial; ventana QA.
   '20261218201000_espacios_locales_pm12_inventario_hardening.sql',
+  // Integración de ventas y reversos con el ledger espacial; ventana QA
+  // posterior a F7, cubierta por el contrato estático específico.
+  '20261218210000_espacios_locales_ventas_reversos.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -526,6 +529,9 @@ const JUSTIFICACION = {
   ],
   '20261218201000_espacios_locales_pm12_inventario_hardening.sql': [
     'tests/espacios/estructura-contract.mjs',
+  ],
+  '20261218210000_espacios_locales_ventas_reversos.sql': [
+    'tests/espacios/ventas-reversos-contract.mjs',
   ],
 };
 
