@@ -260,10 +260,13 @@ begin
      or v_nivel not in ('LINEAS', 'ENVIO') then
     raise exception 'verifactu_resultado_invalido';
   end if;
-  select * into v_envio from public.abc_verifactu_envios e where e.id = p_envio_id for update;
+  -- Mismo orden de bloqueos que reclamar_lote (primero el del obligado, después las filas) para no
+  -- bloquearse mutuamente si un reclamo da por abandonado este mismo envío.
+  select * into v_envio from public.abc_verifactu_envios e where e.id = p_envio_id;
   if not found then raise exception 'verifactu_envio_no_encontrado'; end if;
   perform pg_catalog.pg_advisory_xact_lock(
     pg_catalog.hashtextextended('verifactu-envio:' || v_envio.empresa_id || ':' || v_envio.entidad_fiscal_id::text, 0));
+  select * into v_envio from public.abc_verifactu_envios e where e.id = p_envio_id for update;
   if v_envio.estado <> 'EN_CURSO' then
     return pg_catalog.jsonb_build_object('ok', true, 'replayed', true, 'estado', v_envio.estado);
   end if;

@@ -307,6 +307,10 @@ const EXCLUIDAS = new Set([
   // AEAT encadenada por obligado. Se promueve con su propia puerta (fase 6), no con la foto F7. Lo prueba:
   //   tests/rediseno/verifactu-f2-cadena-pglite-contract.mjs
   '20261218200000_abc_verifactu_f2_cadena_oficial_qa.sql',
+  // VERI*FACTU propio, fase 3 (17/12, D6): cola de envío al entorno de pruebas de la AEAT, control de flujo
+  // por obligado y permiso de envío. Solo QA; se promueve con la puerta de la fase 6. Lo prueba:
+  //   tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs
+  '20261218210000_abc_verifactu_f3_cola_envio_qa.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -474,6 +478,9 @@ const JUSTIFICACION = {
   ],
   '20261218200000_abc_verifactu_f2_cadena_oficial_qa.sql': [
     'tests/rediseno/verifactu-f2-cadena-pglite-contract.mjs',
+  ],
+  '20261218210000_abc_verifactu_f3_cola_envio_qa.sql': [
+    'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
   ],
 };
 
