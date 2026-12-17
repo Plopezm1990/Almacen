@@ -32,3 +32,8 @@ docs/rediseno/auditoria-tpv/igualar-qa-prod/**/*.sql -text
 # son ese texto con guardas, y las funciones con CRLF tienen que quedar idénticas.
 supabase/migrations/20261212140000_b1_tpv_y_caja_igualar_produccion.sql -text
 supabase/migrations/20261212150000_b2_funciones_nuevas_igualar_produccion.sql -text
+
+# 17/12/2026: copias exactas de los esquemas oficiales de la AEAT (VERI*FACTU).
+# Se guardan byte a byte para que su sha256 coincida con el publicado en
+# fiscal/verifactu/aeat/FUENTES.md (el WSDL oficial viene con CRLF).
+fiscal/verifactu/aeat/** -text
