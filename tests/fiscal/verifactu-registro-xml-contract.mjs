@@ -162,3 +162,24 @@ test("el sistema informático declara L&A Suite y solo uso VERI*FACTU", () => {
   assert.equal(SISTEMA_INFORMATICO_LA_SUITE.idSistemaInformatico, "LA");
   assert.equal(SISTEMA_INFORMATICO_LA_SUITE.tipoUsoPosibleSoloVerifactu, "S");
 });
+
+test("revisión final: FechaHoraHusoGenRegistro exige fecha, hora y huso", async () => {
+  for (const fechaHoraHusoGenRegistro of ["2026-12-17T21:00:00", "2026-12-17 21:00:00+01:00", "17-12-2026T21:00:00+01:00", "2026-12-17T21:00:00Z"]) {
+    await assert.rejects(construirRegistroAlta(datosAlta({ fechaHoraHusoGenRegistro })), { code: "VF_FECHA_INVALIDA" }, fechaHoraHusoGenRegistro);
+    await assert.rejects(
+      construirRegistroAnulacion({
+        factura: { idEmisorFactura: "89890001K", numSerieFactura: "T-1", fechaExpedicionFactura: "17-12-2026" },
+        anterior: null,
+        fechaHoraHusoGenRegistro,
+      }),
+      { code: "VF_FECHA_INVALIDA" },
+    );
+  }
+});
+
+test("revisión final: la fecha de expedición debe existir en el calendario", async () => {
+  for (const fechaExpedicionFactura of ["31-02-2026", "00-01-2026", "29-02-2027", "17-13-2026"]) {
+    await assert.rejects(construirRegistroAlta(datosAlta({ fechaExpedicionFactura })), { code: "VF_FECHA_INVALIDA" }, fechaExpedicionFactura);
+  }
+  await construirRegistroAlta(datosAlta({ fechaExpedicionFactura: "29-02-2028" }));
+});

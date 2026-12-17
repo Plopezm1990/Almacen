@@ -35,6 +35,7 @@ const TIPOS_FACTURA = new Set(["F1", "F2", "R5"]);
 const IMPORTE = /^-?(0|[1-9]\d{0,11})\.\d{2}$/u;
 const TIPO_IMPOSITIVO = /^\d{1,3}(\.\d{1,2})?$/u;
 const FECHA = /^\d{2}-\d{2}-\d{4}$/u;
+const FECHA_HORA_HUSO = /^(\d{4})-(\d{2})-(\d{2})T([01]\d|2[0-3]):[0-5]\d:[0-5]\d[+-](0\d|1[0-4]):[0-5]\d$/u;
 const NIF = /^[A-Z0-9]{9}$/u;
 const MAX_REGISTROS = 1000;
 const MAX_DESGLOSE = 12;
@@ -67,9 +68,25 @@ function nif(valor, campo) {
   return t;
 }
 
+function diaExiste(dia, mes, anio) {
+  const d = new Date(Date.UTC(anio, mes - 1, dia));
+  return d.getUTCFullYear() === anio && d.getUTCMonth() === mes - 1 && d.getUTCDate() === dia;
+}
+
 function fecha(valor, campo) {
   const t = texto(valor, campo, 10);
   if (!FECHA.test(t)) fail("VF_FECHA_INVALIDA", `${campo} debe tener formato DD-MM-YYYY`);
+  const [dia, mes, anio] = t.split("-").map(Number);
+  if (!diaExiste(dia, mes, anio)) fail("VF_FECHA_INVALIDA", `${campo} no es un día válido`);
+  return t;
+}
+
+function fechaHoraHuso(valor, campo) {
+  const t = texto(valor, campo, 25);
+  const m = FECHA_HORA_HUSO.exec(t);
+  if (!m || !diaExiste(Number(m[3]), Number(m[2]), Number(m[1]))) {
+    fail("VF_FECHA_INVALIDA", `${campo} debe tener formato YYYY-MM-DDThh:mm:ss±hh:mm`);
+  }
   return t;
 }
 
@@ -160,7 +177,7 @@ export async function construirRegistroAlta(datos) {
   const cuotaTotal = importe(datos?.cuotaTotal, "cuotaTotal");
   const importeTotal = importe(datos?.importeTotal, "importeTotal");
   const anterior = normalizarAnterior(datos?.anterior);
-  const fechaHora = texto(datos?.fechaHoraHusoGenRegistro, "fechaHoraHusoGenRegistro", 25);
+  const fechaHora = fechaHoraHuso(datos?.fechaHoraHusoGenRegistro, "fechaHoraHusoGenRegistro");
 
   const cadena = cadenaHuellaAlta({
     idEmisorFactura: emisorNif,
@@ -204,7 +221,7 @@ export async function construirRegistroAnulacion(datos) {
   const numSerie = texto(datos?.factura?.numSerieFactura, "factura.numSerieFactura", 60);
   const fechaExp = fecha(datos?.factura?.fechaExpedicionFactura, "factura.fechaExpedicionFactura");
   const anterior = normalizarAnterior(datos?.anterior);
-  const fechaHora = texto(datos?.fechaHoraHusoGenRegistro, "fechaHoraHusoGenRegistro", 25);
+  const fechaHora = fechaHoraHuso(datos?.fechaHoraHusoGenRegistro, "fechaHoraHusoGenRegistro");
 
   const cadena = cadenaHuellaAnulacion({
     idEmisorFacturaAnulada: emisorNif,

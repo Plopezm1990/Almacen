@@ -26,7 +26,7 @@ Son módulos puros en `fiscal/verifactu/`, sin dependencias. Funcionan igual en 
 |---|---|---|
 | `aeat/` + `esquemas.mjs` | Copias exactas de los XSD y del WSDL oficiales, con el sha256 en `FUENTES.md`. `validarConXsd` (solo para pruebas) valida con `xmllint` sin red | `tests/fiscal/verifactu-esquemas-contract.mjs` (3) |
 | `huella.mjs` | Cadena y huella SHA-256 de alta y de anulación según la especificación oficial v0.1.2. Fecha con huso de Madrid | `tests/fiscal/verifactu-huella-contract.mjs` (11) |
-| `registro-xml.mjs` | `RegistroAlta` (F1, F2, R5), `RegistroAnulacion` y el envío `RegFactuSistemaFacturacion` completo, en el orden exacto del XSD | `tests/fiscal/verifactu-registro-xml-contract.mjs` (13) |
+| `registro-xml.mjs` | `RegistroAlta` (F1, F2, R5), `RegistroAnulacion` y el envío `RegFactuSistemaFacturacion` completo, en el orden exacto del XSD | `tests/fiscal/verifactu-registro-xml-contract.mjs` (15) |
 | `transporte.mjs` | Las cuatro direcciones del WSDL, congeladas. Producción bloqueada salvo permiso explícito. Sobre SOAP 1.1 | `tests/fiscal/verifactu-transporte-contract.mjs` (7) |
 | `respuesta.mjs` | Lee la respuesta de la AEAT y la convierte en ACCEPTED, ACCEPTED_WITH_ERRORS, REJECTED o UNKNOWN. Clasifica los fallos de red y limpia los mensajes | `tests/fiscal/verifactu-respuesta-contract.mjs` (13) |
 
@@ -50,7 +50,8 @@ Son módulos puros en `fiscal/verifactu/`, sin dependencias. Funcionan igual en 
   - registros de dos obligados distintos en el mismo envío;
   - el entorno de producción;
   - un importe mal formado, incluido `-0.00`;
-  - más de 12 líneas de IVA.
+  - más de 12 líneas de IVA;
+  - fechas imposibles (31-02) y una `FechaHoraHusoGenRegistro` sin huso o mal formada (añadido en la revisión final).
 - **Respuesta:** 9 respuestas de ejemplo. Las 6 válidas pasan el XSD oficial `RespuestaSuministro.xsd`. Una respuesta HTML, truncada, vacía, con un estado desconocido o sin líneas da siempre `UNKNOWN`, nunca aceptado ni rechazado.
 - **Manifiesto de la CI:** 5 pruebas nuevas activas (455 en total, 438 activas). `validar-manifiesto-ci.mjs` pasa.
 - **Batería local completa:** 380 pruebas; solo falla `tests/netlify-publish-boundary.mjs`, el fallo esperado de siempre porque necesita Tailwind (§6).
