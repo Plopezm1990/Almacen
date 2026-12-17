@@ -22,7 +22,7 @@ La fase prepara la estructura y la pantalla de administración, pero todavía no
 - RPC protegidas para crear, editar, desactivar y eliminar espacios, además de crear, editar y desactivar plantas.
 - Mapeo inicial compatible: `almacen` pasa a `Almacén general` y `piso` a `Piso de venta`.
 - Estado local persistente en `almacen_kv` mediante las claves `plantasLocales` y `espaciosLocales`.
-- Alta automática de los dos espacios iniciales para locales existentes que todavía no tienen espacios configurados.
+- Presentación inicial compatible en la interfaz para locales sin espacios configurados; la creación persistente de espacios heredados no se ejecuta automáticamente para todos los locales.
 - Pantalla `Locales → Espacios` con alta, edición, desactivación, reactivación y eliminación de espacios personalizados.
 - Creación de plantas o pisos con nombres elegidos por el propietario, edición, desactivación y reactivación, bloqueando la desactivación si todavía tienen espacios activos.
 - En modo sincronizado, la pantalla intenta hidratar plantas y espacios desde `local_plantas` y `local_espacios` dentro del ámbito empresa/local autorizado. Si esas tablas todavía no existen en el entorno, conserva el respaldo local y no genera avisos ni escrituras automáticas.
