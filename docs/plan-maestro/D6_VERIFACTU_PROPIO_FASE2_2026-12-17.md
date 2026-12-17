@@ -77,13 +77,19 @@ No se puede probar en PGlite: dos emisiones exactamente simultáneas, porque PGl
 
   La fase 2 fija `serie-000030` como el valor del servidor. La fase 4 hará que el ticket y el QR usen exactamente ese valor.
 
-## 5. Aplicación en QA (pendiente de autorización)
+## 5. Aplicación en QA (hecha el 17/12/2026, 22:55 UTC)
 
-Si Pedro lo autoriza:
+Se eligió el momento tras comprobar, solo con lecturas, que en QA no había ventas, pagos ni sesiones desde el 14/12 ni consultas en curso. La única actividad del día eran las migraciones de stock de Codex, que no tocan nada fiscal.
 
-1. Aplicar la migración en QA (`qjqorixtkilwsndqayyx`).
-2. Comprobar que existen la tabla, el disparador y las funciones; que no hay filas nuevas hasta la próxima venta; que la huella de QA-A1 no ha cambiado; y los avisos de seguridad del proyecto.
-3. Hacer una venta de prueba en QA-A2 (con autorización) y verificar su fila y `verificar_cadena`.
+1. Aplicada en QA (`qjqorixtkilwsndqayyx`) con el contenido exacto de `20261218200000_abc_verifactu_f2_cadena_oficial_qa.sql`. QA la registra como `20261217225527 abc_verifactu_f2_cadena_oficial_qa`.
+2. Comprobaciones posteriores:
+   - Tabla `abc_verifactu_registros` creada, con RLS activo, sin permisos para `anon`, `authenticated` ni `public`, y 0 filas (no hay relleno de histórico).
+   - Disparadores presentes: `abc_verifactu_registrar_alta` sobre `abc_c07d_registros_fiscales` y `abc_verifactu_registros_inmutable`, junto a los dos de C07-D que ya existían.
+   - 7 funciones `private.abc_verifactu_*`.
+   - La huella calculada en QA para el primer ejemplo oficial de la AEAT coincide: `3C464DAF61ACB827C65FDA19F352A4E3BDC2C640E9E9FC4CC058073F38F12F60`.
+   - QA-A1 sin cambios: `269370974a89161a8d59534938d4bae0` / 98.
+   - Avisos de seguridad: lo único nuevo es el aviso informativo «RLS activo sin políticas» de `abc_verifactu_registros`, que es lo buscado (tabla solo del servidor, igual que las otras 66 que lo tienen). Ninguna función nueva aparece en los avisos.
+3. Pendiente, con autorización aparte: una venta de prueba en QA-A2 y comprobar su fila y `verificar_cadena`.
 
 Producción no se toca en esta fase.
 
