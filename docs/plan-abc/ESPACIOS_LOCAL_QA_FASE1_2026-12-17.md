@@ -17,12 +17,13 @@ La fase prepara la estructura y la pantalla de administración, pero todavía no
 - Índices de ámbito y nombres activos únicos por empresa y local.
 - RLS de lectura por empresa/local y escrituras directas revocadas para usuarios autenticados.
 - Vista `stock_estado_espacio` con `security_invoker`.
-- RPC protegidas para crear, editar, desactivar y eliminar espacios, además de crear y editar plantas.
+- RPC protegidas para crear, editar, desactivar y eliminar espacios, además de crear, editar y desactivar plantas.
 - Mapeo inicial compatible: `almacen` pasa a `Almacén general` y `piso` a `Piso de venta`.
 - Estado local persistente en `almacen_kv` mediante las claves `plantasLocales` y `espaciosLocales`.
 - Alta automática de los dos espacios iniciales para locales existentes que todavía no tienen espacios configurados.
 - Pantalla `Locales → Espacios` con alta, edición, desactivación, reactivación y eliminación de espacios personalizados.
-- Creación de plantas o pisos con nombres elegidos por el propietario.
+- Creación de plantas o pisos con nombres elegidos por el propietario, edición, desactivación y reactivación, bloqueando la desactivación si todavía tienen espacios activos.
+- En modo sincronizado, la pantalla intenta hidratar plantas y espacios desde `local_plantas` y `local_espacios` dentro del ámbito empresa/local autorizado. Si esas tablas todavía no existen en el entorno, conserva el respaldo local y no genera avisos ni escrituras automáticas.
 - Prueba estática `tests/espacios/estructura-contract.mjs`, registrada en el manifiesto CI.
 
 ## Decisiones de seguridad
@@ -46,6 +47,17 @@ La fase prepara la estructura y la pantalla de administración, pero todavía no
 - `node --check source-recovery/fuente-recuperado.js` — correcto.
 - `node tests/espacios/estructura-contract.mjs` — correcto.
 - El manifiesto y el validador CI están actualizados para una entrada adicional: 451 pruebas, 434 contratos activos.
+- La paridad exacta entre `fuente.js` y `source-recovery/fuente-recuperado.js` pasa mediante `python -I source-recovery/recuperar_candidato.py --check`.
+- El preview QA de la rama permitió abrir `Gestión → Organización → Locales de la empresa → Espacios`, ver los espacios iniciales y abrir el formulario de creación de planta sin escribir en el servidor.
+
+## Registro de la iteración administrativa
+
+La revisión de la primera pantalla detectó dos huecos que se han cerrado sin ampliar el alcance de stock:
+
+1. Las plantas creadas solo podían aparecer, pero no editarse ni reactivarse desde la interfaz.
+2. La hidratación arrancaba únicamente desde `almacen_kv`, por lo que la configuración persistida en el servidor no se recuperaba al cambiar de dispositivo.
+
+La corrección añade las acciones administrativas y una lectura opcional, acotada a los `empresa_id` y `local_id` ya conocidos por la sesión. La lectura no sustituye todavía a la migración ni a la fuente autoritativa de stock: ante una tabla ausente, una respuesta no autorizada o un error de red se mantiene el estado local.
 
 ## Criterio de cierre de esta fase
 
