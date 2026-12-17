@@ -70,7 +70,8 @@ No se puede probar en PGlite: dos emisiones exactamente simultáneas, porque PGl
 - 82 registros C07-D.
 - 5 entidades fiscales simuladas, todas con NIF.
 - Las líneas de venta guardan `impuesto_pct`, la base y la cuota.
-- Simulación en solo lectura sobre las 30 últimas emisiones reales de QA: ninguna quedaría bloqueada. Todas tienen venta, son en EUR y tienen líneas con un IVA válido (10 %), sus totales cuadran y la serie más larga tiene 11 caracteres.
+- Simulación en solo lectura sobre las 30 últimas emisiones reales de QA: ninguna quedaría bloqueada por los datos de la venta. Todas tienen venta, son en EUR y tienen líneas con un IVA válido (10 %), sus totales cuadran y la serie más larga tiene 11 caracteres.
+  - **Corrección (17/12, tras la prueba de la sección 5):** esa simulación no comprobó el NIF. La entidad fiscal que usan QA-A1 y QA-A2 tiene como identificador `QA-A2-TEST`, que no tiene el formato de un NIF (9 letras o cifras). Por eso, mientras no tenga un NIF válido, todas las emisiones de QA quedan `BLOQUEADO` con motivo `SIN_NIF`. Es lo correcto: la AEAT no aceptaría ese identificador. Esa entidad no se cambia de forma permanente porque también la usa QA-A1.
 - La app muestra el número de documento de dos formas:
   - `serie-30` en el cobro normal;
   - `serie-000030` en la venta rápida.
@@ -89,7 +90,23 @@ Se eligió el momento tras comprobar, solo con lecturas, que en QA no había ven
    - La huella calculada en QA para el primer ejemplo oficial de la AEAT coincide: `3C464DAF61ACB827C65FDA19F352A4E3BDC2C640E9E9FC4CC058073F38F12F60`.
    - QA-A1 sin cambios: `269370974a89161a8d59534938d4bae0` / 98.
    - Avisos de seguridad: lo único nuevo es el aviso informativo «RLS activo sin políticas» de `abc_verifactu_registros`, que es lo buscado (tabla solo del servidor, igual que las otras 66 que lo tienen). Ninguna función nueva aparece en los avisos.
-3. Pendiente, con autorización aparte: una venta de prueba en QA-A2 y comprobar su fila y `verificar_cadena`.
+3. Venta de prueba en QA-A2 (autorizada el 17/12, hecha a las 23:02 UTC). Se hizo **dentro de una sola transacción que se deshace al final**, por dos motivos:
+   - En QA-A2 no había ninguna caja abierta: una prueba normal habría dejado una caja abierta y ventas reales.
+   - Una venta baja `stock_ubicacion` de QA-A2, pero todavía no el stock por espacio de Codex. Habría roto la comparación entre los dos stocks que Codex dejó con 0 diferencias.
+
+   Pasos, con el mismo usuario y las mismas funciones que usa la app: abrir caja (`abc_abrir_sesion_caja`), venta rápida en efectivo (`abc_venta_rapida_efectivo`) y emisión (`abc_c07d_emitir_checkout`), tres veces (1, 2 y 3 aguas).
+
+   | Venta | NIF de la entidad | Resultado VERI*FACTU |
+   |---|---|---|
+   | 1 | `QA-A2-TEST` (el actual) | `BLOQUEADO`, motivo `SIN_NIF`; la venta y la emisión se completan igual |
+   | 2 | `89890001K` (NIF del ejemplo oficial de la AEAT, puesto solo dentro de la transacción) | `ENCADENADO`, secuencia 1, sin huella anterior, `QA-A2-PR244-000032`, fecha `18-12-2026`, base 1.80, tipo 10.00, cuota 0.18, total 1.98 |
+   | 3 | `89890001K` | `ENCADENADO`, secuencia 2; su huella anterior es la de la venta 2 y el bloque «anterior» lleva su NIF, número y fecha; total 2.97 |
+
+   - `verificar_cadena`: `ok`, 2 encadenados, sin rotura.
+   - Intentar modificar un registro VERI*FACTU falla con `verifactu_registro_inmutable`.
+   - La fecha es la de Madrid (ya era 18/12 allí) con huso `+01:00`.
+
+   Comprobado después de deshacer la transacción: 0 filas VERI*FACTU, 82 registros C07-D, stock del agua en QA-A2 igual (piso 6, almacén 110), 0 cajas abiertas, NIF de la entidad sin cambiar (`QA-A2-TEST`), último número de documento 30, 0 pagos nuevos y QA-A1 intacto (`269370974a89161a8d59534938d4bae0` / 98).
 
 Producción no se toca en esta fase.
 

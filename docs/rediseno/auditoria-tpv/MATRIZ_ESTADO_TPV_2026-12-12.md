@@ -157,7 +157,7 @@ Los recuentos de cuentas de noviembre (85, 89, 90, 83, 82…) son históricos: *
 | D-19 | ¿Qué hacer con los datos del «modo local» al entrar con sesión? | Pedir confirmación antes de subirlos |
 | D-28 | ¿Pantalla para resolver una a una las cuentas con un pedido sin cobrar? | Sí: cobrar o anular desde una lista; sin cierre automático |
 | D3, D5 | Segundo factor de las empresas existentes y contraseña inicial | Adoptadas el 28/11; falta ejecutarlas o confirmarlas ([plan][plan]) |
-| D6 | Emisión fiscal y QR en producción | **Decidida el 17/12: opción B** (VERI*FACTU propio); fases 1 y 2 de 6 hechas en la rama; la 2 aplicada en QA el 17/12 (falta una venta de prueba en QA-A2) ([fase 2][d6f2]) |
+| D6 | Emisión fiscal y QR en producción | **Decidida el 17/12: opción B** (VERI*FACTU propio); fases 1 y 2 de 6 hechas en la rama; la 2 aplicada y probada en QA el 17/12 (venta de prueba en QA-A2 deshecha al final; QA necesita un NIF válido para encadenar) ([fase 2][d6f2]) |
 | Limpieza de QA | Cuentas de prueba, cuentas abiertas, ventas sin documento, stock del agua y notebooks | Decidir qué se limpia, sin tocar QA-A1 hasta que lo autorices |
 
 ## 5. Fases
