@@ -207,6 +207,30 @@ y 0 movimientos espaciales nuevos. La prueba funcional autenticada queda
 pendiente hasta preparar la activación controlada de QA-A2 y el contrato de
 cancelación/reversión espacial.
 
+## Conexión de la interfaz PM12 espacial
+
+El commit `f1cf6e43` conecta la pantalla de inventario ciego con el contrato
+espacial sin cambiar el comportamiento heredado:
+
+- el selector de espacios activos solo se muestra cuando el servidor devuelve
+  que el local está `ACTIVO` para stock espacial;
+- al iniciar el conteo, la interfaz lee `stock_estado_espacio` y conserva por
+  línea `productoId`, `espacioId`, `cantidadBase` y `revisionBase`;
+- el botón de aplicar no construye un plan legado: el adaptador envía las
+  bases al RPC PM12 espacial para que el servidor calcule los deltas;
+- si el local está `PREPARADO`, si no hay sesión sincronizada o si falta la
+  revisión de una base, la acción queda bloqueada y no se modifica stock;
+- `fuente.js` y `source-recovery/fuente-recuperado.js` mantienen paridad exacta.
+
+Pruebas locales de esta conexión: `P10_PM12_SPATIAL_ADAPTER=PASS`, contrato
+estructural de espacios correcto, preflight F7 correcto, manifiesto CI válido
+(451 entradas, 434 activas), comprobación de sintaxis y recuperación de fuente
+con `SOURCE_RECOVERY_CHECK=PASS`.
+
+Esto deja preparada la ruta de pantalla, pero no significa que el objetivo esté
+cerrado: QA-A2 continúa `PREPARADO`, no se ha creado ninguna asignación de
+cubeta ni se ha ejecutado un conteo espacial, y producción sigue sin cambios.
+
 ## Cancelación espacial PM12
 
 La migración `20261218180000_espacios_locales_cancelacion_pm12.sql` añade

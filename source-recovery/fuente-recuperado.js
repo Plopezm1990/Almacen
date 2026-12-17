@@ -5269,7 +5269,7 @@ function GestionAlmacen() {
       conteoLocalId: ctx.localId
     }).ok === true;
   })();
-  const { crearProductoEnConteo, iniciarConteo, actualizarConteoItem, actualizarResponsable, finalizarConteo, aplicarAjustes, eliminarConteo, revertirUltimaAplicacion } = crearLogicaConteos({ productos, setProductos, conteos, setConteos, movimientos, setMovimientos, registrarAuditoria, localActivoId, empresaActivaId: empresaDelLocalActivo && empresaDelLocalActivo.id || null, obtenerContextoActor: obtenerContextoAjusteConteo });
+  const { crearProductoEnConteo, iniciarConteo, iniciarConteoEspacial, actualizarConteoItem, actualizarResponsable, finalizarConteo, aplicarAjustes, eliminarConteo, revertirUltimaAplicacion } = crearLogicaConteos({ productos, setProductos, conteos, setConteos, movimientos, setMovimientos, registrarAuditoria, localActivoId, empresaActivaId: empresaDelLocalActivo && empresaDelLocalActivo.id || null, espacios: espaciosLocales, obtenerContextoActor: obtenerContextoAjusteConteo });
   const conteoAbierto = (0, import_react4.useMemo)(() => conteosDelLocalActivo.find((c22) => {
     const estado = String(c22.estado || "").trim().toUpperCase();
     const cerrado = c22.completado === true || c22.cancelado === true || ["CANCELADO", "ANULADO", "COMPLETADO", "FINALIZADO"].includes(estado);
@@ -6198,6 +6198,7 @@ function GestionAlmacen() {
       proveedores,
       conteos: conteosDelLocalActivo,
       iniciarConteo,
+      iniciarConteoEspacial,
       actualizarConteoItem,
       actualizarResponsable,
       finalizarConteo,
@@ -6208,7 +6209,10 @@ function GestionAlmacen() {
       crearProductoEnConteo,
       clasificacionABC: clasificacionABCDelLocalActivo,
       almacenCongelado,
-      puedeAplicarAjustes: puedeAplicarAjustesInventario
+      puedeAplicarAjustes: puedeAplicarAjustesInventario,
+      espaciosLocales,
+      localActivoId,
+      empresaId: empresaDelLocalActivo && empresaDelLocalActivo.id || null
     }
   ), tab === "reportes" && /* @__PURE__ */ import_react4.default.createElement(
     Reportes,
@@ -10403,7 +10407,7 @@ function crearLogicaFichasCosto({ productos, setFichasCosto, localActivoId, loca
   }
   return { addFichaCosto, updateFichaCosto, deleteFichaCosto, alergenosDeFicha };
 }
-function crearLogicaConteos({ productos, setProductos, conteos, setConteos, movimientos, setMovimientos, registrarAuditoria, localActivoId, empresaActivaId, obtenerContextoActor }) {
+function crearLogicaConteos({ productos, setProductos, conteos, setConteos, movimientos, setMovimientos, registrarAuditoria, localActivoId, empresaActivaId, espacios = [], obtenerContextoActor }) {
   const { aplicarMovimientoStock, aplicarLoteMovimientosStock, recuperarOperacionStock } = crearMotorStock({ productos, setProductos, movimientos, setMovimientos, registrarAuditoria });
   function remotoAtomico() { return typeof window !== "undefined" && window.__nubeActiva === true; }
   function sinConexionAtomica() { return { ok: false, codigo: "conexion_atomica_requerida", error: "Conecta para confirmar el ajuste completo. El conteo se conserva sin aplicar stock.", ajustados: 0, traspasados: [] }; }
@@ -10526,6 +10530,45 @@ function crearLogicaConteos({ productos, setProductos, conteos, setConteos, movi
     };
     setConteos((s22) => [conteo, ...s22]);
     return conteo.id;
+  }
+  async function iniciarConteoEspacial(espacioId) {
+    if (!localActivoId || !empresaActivaId || !espacioId) return { ok: false, error: "Selecciona un local y un espacio concretos." };
+    if (typeof window === "undefined" || !window.__nubeActiva || typeof window.getSupabaseClient !== "function") {
+      return { ok: false, error: "El inventario por espacio necesita una sesión sincronizada." };
+    }
+    const espacio = (espacios || []).find((item) => item.id === espacioId && item.localId === localActivoId && item.activo !== false);
+    if (!espacio) return { ok: false, error: "El espacio seleccionado ya no está disponible en este local." };
+    try {
+      const cliente = await window.getSupabaseClient();
+      if (!await leerStockEspacialActivoPM17(cliente, empresaActivaId, localActivoId)) {
+        return { ok: false, codigo: "stock_espacial_no_activo", error: "El inventario por espacio todavía no está activado para este local." };
+      }
+      const respuesta = await cliente.from("stock_estado_espacio")
+        .select("producto_id,espacio_id,cantidad,updated_at,espacio_nombre,espacio_activo")
+        .eq("empresa_id", empresaActivaId).eq("local_id", localActivoId).eq("espacio_id", espacioId)
+        .eq("espacio_activo", true).order("producto_id", { ascending: true });
+      if (respuesta.error) throw respuesta.error;
+      const filas = respuesta.data || [];
+      const items = filas.map((fila) => ({
+        productoId: fila.producto_id,
+        espacioId: fila.espacio_id,
+        cantidadBase: Number(fila.cantidad) || 0,
+        revisionBase: fila.updated_at || null,
+        conteo: ""
+      })).filter((item) => productos.some((producto) => producto.id === item.productoId && producto.localId === localActivoId));
+      if (!items.length) return { ok: false, error: "No hay productos configurados en este espacio para contar." };
+      const conteo = {
+        id: uid(), empresaId: empresaActivaId, localId: localActivoId, fecha: todayISO(),
+        iniciadoEn: (/* @__PURE__ */ new Date()).toISOString(), completado: false, estado: "BORRADOR",
+        ambito: "espacio", modeloStock: "ESPACIOS", espaciosIds: [espacioId],
+        espacioNombre: espacio.nombre || filas[0]?.espacio_nombre || espacioId,
+        responsables: { contadoPor: "", revisor: "" }, items
+      };
+      setConteos((actuales) => [conteo, ...actuales]);
+      return { ok: true, id: conteo.id };
+    } catch (error) {
+      return { ok: false, error: error?.message || "No se pudo cargar el stock de este espacio." };
+    }
   }
   function actualizarConteoItem(conteoId, productoId, campo, valor) {
     const conteo = conteos.find((c22) => c22.id === conteoId);
@@ -10775,6 +10818,18 @@ function crearLogicaConteos({ productos, setProductos, conteos, setConteos, movi
       if (normalizado.contado) preparados.push({ item, producto: p22, valorFinal: normalizado.valor });
     }
     if (preparados.length === 0) return { ok: false, codigo: "sin_lineas_contadas", error: "No hay cantidades válidas que aplicar.", ajustados: 0, traspasados: [] };
+    if (conteo.modeloStock === "ESPACIOS") {
+      const basesEspaciales = preparados.map(({ item, valorFinal, producto: p22 }) => ({
+        productoId: p22.id,
+        espacioId: item.espacioId,
+        conteo: valorFinal,
+        cantidadBase: Number(item.cantidadBase) || 0,
+        revisionBase: item.revisionBase || null
+      }));
+      if (basesEspaciales.some((base) => !base.espacioId || !base.revisionBase)) return { ok: false, codigo: "base_espacial_incompleta", error: "El conteo no conserva la revisión del espacio. Recarga el inventario y vuelve a iniciarlo.", ajustados: 0, traspasados: [] };
+      if (!remotoAtomico() || !window.__pm12StockAtomico) return sinConexionAtomica();
+      return publicarResultadoRemoto(window.__pm12StockAtomico.aplicar(conteo, [], basesEspaciales, permisoAjuste, operationIdDeEsteAjuste));
+    }
     const esPisoVenta = conteo.ambito === "piso_venta";
     const esAlmacen = conteo.ambito === "almacen";
 
@@ -20385,7 +20440,7 @@ function BloqueAplicarAjustes({ activo, procesandoCierre, onAplicar, onCerrarSin
   }
   return /* @__PURE__ */ import_react4.default.createElement("div", { className: "mt-4 flex gap-2 flex-wrap no-imprimir" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { disabled: procesandoCierre, onClick: onAplicar }, procesandoCierre ? "Aplicando…" : "Aplicar ajustes al stock"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: onCerrarSinAjustar, disabled: procesandoCierre }, "Cerrar sin ajustar"));
 }
-function InventarioCiego({ productos, proveedores, conteos, iniciarConteo, actualizarConteoItem, actualizarResponsable, finalizarConteo, aplicarAjustes, eliminarConteo, revertirUltimaAplicacion, productoPorId, crearProductoEnConteo, clasificacionABC, almacenCongelado, puedeAplicarAjustes = false, empresa = null }) {
+function InventarioCiego({ productos, proveedores, conteos, iniciarConteo, iniciarConteoEspacial, actualizarConteoItem, actualizarResponsable, finalizarConteo, aplicarAjustes, eliminarConteo, revertirUltimaAplicacion, productoPorId, crearProductoEnConteo, clasificacionABC, almacenCongelado, puedeAplicarAjustes = false, empresa = null, espaciosLocales = [], localActivoId = null, empresaId = null }) {
   const [activoId, setActivoId] = (0, import_react4.useState)(null);
   const activo = conteos.find((c22) => c22.id === activoId);
   const [showNuevo, setShowNuevo] = (0, import_react4.useState)(false);
@@ -20401,6 +20456,36 @@ function InventarioCiego({ productos, proveedores, conteos, iniciarConteo, actua
   const [confirmarCierreParcial, setConfirmarCierreParcial] = (0, import_react4.useState)(false);
   const [motivoCierreParcial, setMotivoCierreParcial] = (0, import_react4.useState)("");
   const [errorCierre, setErrorCierre] = (0, import_react4.useState)("");
+  const [espacioInventarioId, setEspacioInventarioId] = (0, import_react4.useState)("");
+  const [procesandoConteoEspacial, setProcesandoConteoEspacial] = (0, import_react4.useState)(false);
+  const [errorConteoEspacial, setErrorConteoEspacial] = (0, import_react4.useState)("");
+  const [stockEspacialActivo, setStockEspacialActivo] = (0, import_react4.useState)(false);
+  const espaciosActivosLocal = (espaciosLocales || []).filter((espacio) => espacio.localId === localActivoId && espacio.activo !== false);
+  (0, import_react4.useEffect)(() => {
+    let cancelado = false;
+    setStockEspacialActivo(false);
+    if (!empresaId || !localActivoId || typeof window === "undefined" || !window.__nubeActiva || typeof window.getSupabaseClient !== "function") return () => { cancelado = true; };
+    window.getSupabaseClient().then((cliente) => leerStockEspacialActivoPM17(cliente, empresaId, localActivoId)).then((activoServidor) => {
+      if (!cancelado) setStockEspacialActivo(activoServidor === true);
+    }).catch(() => {
+      if (!cancelado) setStockEspacialActivo(false);
+    });
+    return () => { cancelado = true; };
+  }, [empresaId, localActivoId, espaciosLocales.length]);
+  async function comenzarConteoEspacial() {
+    if (!espacioInventarioId || typeof iniciarConteoEspacial !== "function") return;
+    setErrorConteoEspacial("");
+    setProcesandoConteoEspacial(true);
+    try {
+      const resultado = await iniciarConteoEspacial(espacioInventarioId);
+      if (resultado?.ok) setActivoId(resultado.id);
+      else setErrorConteoEspacial(resultado?.error || "No se pudo iniciar el conteo por espacio.");
+    } catch (error) {
+      setErrorConteoEspacial(error?.message || "No se pudo iniciar el conteo por espacio.");
+    } finally {
+      setProcesandoConteoEspacial(false);
+    }
+  }
   const blankNuevo = { codigo: "", nombre: "", categoria: "", unidad: "unidad", costo: "", precioVenta: "", stockMinimo: "", ubicacion: "", proveedorId: "", cantidadContada: "" };
   const [nuevo, setNuevo] = (0, import_react4.useState)(blankNuevo);
   const [errorNuevo, setErrorNuevo] = (0, import_react4.useState)("");
@@ -20452,7 +20537,11 @@ function InventarioCiego({ productos, proveedores, conteos, iniciarConteo, actua
     setConfirmarCierreParcial(false);
     setMotivoCierreParcial("");
   }
-  function referenciaSistema(p22) {
+  function referenciaSistema(p22, item = null) {
+    if (activo?.modeloStock === "ESPACIOS") {
+      const baseEspacial = item || (activo.items || []).find((fila) => fila.productoId === p22.id);
+      return Number(baseEspacial?.cantidadBase) || 0;
+    }
     if (esPisoVenta) return Number(p22.stockPisoVenta) || 0;
     if (esAlmacen) return Math.max(0, (Number(p22.stock) || 0) - (Number(p22.stockPisoVenta) || 0));
     return Number(p22.stock) || 0;
@@ -20462,7 +20551,7 @@ function InventarioCiego({ productos, proveedores, conteos, iniciarConteo, actua
     if (!p22) return null;
     const cf = valorCF(it2);
     if (cf === null) return null;
-    const referencia = referenciaSistema(p22);
+    const referencia = referenciaSistema(p22, it2);
     const dif = cf - referencia;
     const impacto = dif * (Number(p22.costo) || 0);
     return { producto: p22, item: it2, cf, dif, impacto };
@@ -20529,10 +20618,11 @@ ${cuerpo}`;
     doc.save(nombreArchivo);
     window.open(`https://wa.me/?text=${encodeURIComponent(textoResultadoConteo())}`, "_blank");
   }
+  const controlesEspaciales = /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, errorConteoEspacial && /* @__PURE__ */ import_react4.default.createElement("div", { role: "alert", className: "mb-2 rounded-lg px-3 py-2 text-[12px]", style: { background: C2.redSoft, color: C2.red } }, errorConteoEspacial), stockEspacialActivo && !activo && espaciosActivosLocal.length > 0 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center gap-2 flex-wrap" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: espacioInventarioId, onChange: (e2) => { setEspacioInventarioId(e2.target.value); setErrorConteoEspacial(""); }, className: "rounded-lg px-2 py-1.5 text-[12px]", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } }, /* @__PURE__ */ import_react4.default.createElement("option", { value: "" }, "Espacio…"), espaciosActivosLocal.map((espacio) => /* @__PURE__ */ import_react4.default.createElement("option", { key: espacio.id, value: espacio.id }, espacio.nombre || espacio.id))), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, disabled: !espacioInventarioId || procesandoConteoEspacial, onClick: comenzarConteoEspacial }, procesandoConteoEspacial ? "Cargando…" : "Contar espacio")));
   return /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement(
     SectionTitle,
     {
-      action: /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setVerHoja(true) }, /* @__PURE__ */ import_react4.default.createElement(ClipboardList, { size: 15 }), " Hoja para contar"), !activo && /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: () => setActivoId(iniciarConteo("total")) }, /* @__PURE__ */ import_react4.default.createElement(Plus, { size: 15 }), " Contar todo el local"), !activo && /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setActivoId(iniciarConteo("piso_venta")) }, /* @__PURE__ */ import_react4.default.createElement(Plus, { size: 15 }), " Contar solo el piso de venta"), !activo && /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setActivoId(iniciarConteo("almacen")) }, /* @__PURE__ */ import_react4.default.createElement(Plus, { size: 15 }), " Contar solo el almac\xE9n (trastienda, sin elaborados)"))
+      action: /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2 flex-wrap items-center" }, controlesEspaciales, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setVerHoja(true) }, /* @__PURE__ */ import_react4.default.createElement(ClipboardList, { size: 15 }), " Hoja para contar"), !activo && /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: () => setActivoId(iniciarConteo("total")) }, /* @__PURE__ */ import_react4.default.createElement(Plus, { size: 15 }), " Contar todo el local"), !activo && /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setActivoId(iniciarConteo("piso_venta")) }, /* @__PURE__ */ import_react4.default.createElement(Plus, { size: 15 }), " Contar solo el piso de venta"), !activo && /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setActivoId(iniciarConteo("almacen")) }, /* @__PURE__ */ import_react4.default.createElement(Plus, { size: 15 }), " Contar solo el almac\xE9n (trastienda, sin elaborados)"))
     },
     "Inventario ciego"
   ), confirmarCierreParcial && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => { setConfirmarCierreParcial(false); setMotivoCierreParcial(""); }, title: "Cerrar conteo parcial" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] mb-3" }, "Has contado ", /* @__PURE__ */ import_react4.default.createElement("b", null, coberturaActivo.contados, " de ", coberturaActivo.total), " productos. Los ", coberturaActivo.pendientes, " restantes quedarán identificados como pendientes; no se tratarán como cero."), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Motivo del cierre parcial" }, /* @__PURE__ */ import_react4.default.createElement("textarea", { value: motivoCierreParcial, onChange: (e2) => setMotivoCierreParcial(e2.target.value), rows: 3, placeholder: "Ej.: faltaba revisar la cámara frigorífica", className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } })), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2 mt-3" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => { setConfirmarCierreParcial(false); setMotivoCierreParcial(""); } }, "Seguir contando"), /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: confirmarFinalizacionParcial }, "Confirmar cierre parcial"))), resumenCierre && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: C2.accentSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-start justify-between gap-2" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]" }, resumenCierre.ok === false ? resumenCierre.error : resumenCierre.ajustados === 0 ? "Todo coincid\xEDa \u2014 no hizo falta ning\xFAn ajuste." : /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, resumenCierre.ajustados, " producto(s) ajustado(s).", resumenCierre.traspasados.filter((t22) => t22.tipoTraspaso === "sobra").length > 0 && /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, " ", "De ellos, ", resumenCierre.traspasados.filter((t22) => t22.tipoTraspaso === "sobra").length, " ten\xEDan sobrante y se traspasaron solos al piso de venta:", " ", resumenCierre.traspasados.filter((t22) => t22.tipoTraspaso === "sobra").map((t22) => `${t22.nombre} (+${fmt(t22.cantidad)})`).join(", "), "."), resumenCierre.traspasados.filter((t22) => t22.tipoTraspaso === "falta").length > 0 && /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, " ", resumenCierre.traspasados.filter((t22) => t22.tipoTraspaso === "falta").length, " ten\xEDan menos de lo esperado en almac\xE9n \u2014 se asume que ya estaban en el piso de venta sin registrar, y se traspasaron ah\xED (el total no cambi\xF3, no se cuenta como merma):", " ", resumenCierre.traspasados.filter((t22) => t22.tipoTraspaso === "falta").map((t22) => `${t22.nombre} (+${fmt(t22.cantidad)})`).join(", "), "."))), /* @__PURE__ */ import_react4.default.createElement("button", { onClick: () => setResumenCierre(null), className: "shrink-0", style: { color: C2.inkSoft } }, /* @__PURE__ */ import_react4.default.createElement(X2, { size: 16 })))), almacenCongelado && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: C2.amberSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-start gap-2 text-[12.5px]" }, /* @__PURE__ */ import_react4.default.createElement(TriangleAlert, { size: 16, color: C2.amber, style: { marginTop: 2, flexShrink: 0 } }), /* @__PURE__ */ import_react4.default.createElement("span", null, /* @__PURE__ */ import_react4.default.createElement("b", null, "Almac\xE9n congelado."), " Mientras haya un conteo abierto no se pueden registrar entradas ni salidas, para que el descuadre no salga falseado. Finaliza el conteo para desbloquearlo."))), !activo && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: C2.accentSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-start gap-2 text-[12.5px]", style: { color: C2.ink } }, /* @__PURE__ */ import_react4.default.createElement(EyeOff, { size: 16, style: { marginTop: 2, flexShrink: 0 } }), /* @__PURE__ */ import_react4.default.createElement("span", null, "Durante el conteo no se muestra la existencia del sistema: cuentas f\xEDsicamente y anotas la cantidad. Al finalizar ver\xE1s las diferencias contra el stock registrado, valoradas en euros."))), activo && !activo.completado && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] font-semibold mb-3 flex items-center gap-1.5" }, /* @__PURE__ */ import_react4.default.createElement(Eye, { size: 15 }), " Captura de conteos", /* @__PURE__ */ import_react4.default.createElement(Pill2, { color: esPisoVenta || esAlmacen ? C2.amber : C2.inkSoft }, esPisoVenta ? "Solo piso de venta" : esAlmacen ? "Solo almac\xE9n (trastienda)" : "Todo el local")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid grid-cols-2 gap-x-3 mb-4" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Contado por" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: (activo.responsables || {}).contadoPor || "", onChange: (e2) => actualizarResponsable(activo.id, "contadoPor", e2.target.value), placeholder: "Nombre" })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Revisado por (opcional)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: (activo.responsables || {}).revisor || "", onChange: (e2) => actualizarResponsable(activo.id, "revisor", e2.target.value), placeholder: "Responsable" }))), /* @__PURE__ */ import_react4.default.createElement("div", { style: { overflowX: "auto" } }, /* @__PURE__ */ import_react4.default.createElement("table", { className: "w-full text-[12px]", style: { borderCollapse: "collapse" } }, /* @__PURE__ */ import_react4.default.createElement("thead", null, /* @__PURE__ */ import_react4.default.createElement("tr", null, /* @__PURE__ */ import_react4.default.createElement("th", { className: "py-2 px-2 text-left", style: { background: C2.chrome, color: "#fff", width: 30 } }, "N\xBA"), /* @__PURE__ */ import_react4.default.createElement("th", { className: "py-2 px-2 text-left", style: { background: C2.chrome, color: "#fff" } }, "Descripci\xF3n del producto"), /* @__PURE__ */ import_react4.default.createElement("th", { className: "py-2 px-2 text-center", style: { background: C2.chrome, color: "#fff", width: 58 } }, "U/M"), /* @__PURE__ */ import_react4.default.createElement("th", { className: "py-2 px-2 text-center", style: { background: C2.chrome, color: "#fff", width: 96 } }, "Conteo"))), /* @__PURE__ */ import_react4.default.createElement("tbody", null, (() => {
