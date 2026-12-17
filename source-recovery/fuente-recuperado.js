@@ -9742,7 +9742,12 @@ async function registrarSalidaServidorPM19({ empresaId, localActivoId, productoI
     const cliente = await window.getSupabaseClient();
     const contexto = { p_empresa_id: empresaId, p_local_id: localActivoId };
     const motivoServidor = motivo === "Rotura / rechazo" ? "Rotura" : motivo === "Merma de producción" ? "Producción" : motivo;
-    const usaStockEspacial = await leerStockEspacialActivoPM17(cliente, empresaId, localActivoId);
+    // Los contratos PM19 aíslan esta función de sus helpers de contexto. Si el
+    // helper espacial no está disponible en ese entorno reducido, conserva la
+    // ruta heredada; en la aplicación completa el helper sí está presente.
+    const usaStockEspacial = typeof leerStockEspacialActivoPM17 === "function"
+      ? await leerStockEspacialActivoPM17(cliente, empresaId, localActivoId)
+      : false;
     const respuesta = motivo === "Venta"
       ? await cliente.rpc("registrar_venta_stock_carrito_pm09", { ...contexto, p_operation_id: movimientoId,
         p_lineas: [{ productoId, localId: localActivoId, cantidad, motivo, referencia: referencia || motivo,
