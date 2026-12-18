@@ -348,3 +348,20 @@ las pruebas autenticadas de QA-A2.
 ## Límites de esta fase
 
 No se activa QA-A2 ni se cambia producción con esta documentación. Las dos migraciones documentales están preparadas en el PR, pero todavía no se han aplicado al servidor QA compartido. La fase no se considera cerrada hasta que exista la migración, la consulta esté conectada a la pantalla de cierre, las pruebas aisladas pasen y haya evidencia autenticada en el QA autorizado.
+
+## Registro de cierre técnico de CI — 18/12/2026
+
+El commit `07179301` dejó verde la puerta general del PR #260:
+
+- `node-y-postgres`: correcto;
+- `a09_postgres17`: correcto después de corregir el filtro de la prueba de aprobación efectiva;
+- `pm12-p08-supabase-full`: correcto;
+- `pm33-p05-supabase-full`: correcto;
+- `gate-final`: correcto;
+- inventario validado por CI: 453 pruebas, 436 contratos activos y 1 histórico esperado en rojo.
+
+Este resultado cierra la parte de integración automática del código, pero no cierra
+el objetivo completo. Sigue pendiente la ejecución controlada sobre QA-A2, la
+prueba autenticada visual y funcional, el preflight de compatibilidad posterior,
+el acta final y cualquier autorización separada para producción. QA-A1 y
+producción permanecen sin cambios.
