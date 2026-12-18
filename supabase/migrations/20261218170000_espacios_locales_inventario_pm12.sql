@@ -125,6 +125,16 @@ begin
     raise exception 'cobertura_invalida';
   end if;
 
+  -- Todas las rutas que coordinan stock general y espacial bloquean primero
+  -- la identidad estable del producto, en orden determinista.
+  for v_producto_id in
+    select distinct x->>'productoId'
+      from jsonb_array_elements(p_bases) x
+     order by 1
+  loop
+    perform pg_advisory_xact_lock(hashtextextended(format('%s:%s:%s',p_empresa_id,p_local_id,v_producto_id),0));
+  end loop;
+
   -- Primero se bloquean y validan todos los saldos espaciales en orden fijo.
   for base in select value from jsonb_array_elements(p_bases) order by value->>'productoId', value->>'espacioId' loop
     v_producto_id := base->>'productoId';
@@ -240,6 +250,11 @@ begin
       'ajustesEmpresaId',p_empresa_id,'ajustesLocalId',p_local_id));
   update public.stock_operaciones set payload=payload||jsonb_build_object('resultado',result) where operation_id=p_operation_id;
   update public.stock_espacio_operacion_detalle set resultado_confirmado=result,updated_at=now() where operation_id=p_operation_id;
+  update public.pm12_conteo_cierres
+     set conteo=result->'conteo',updated_at=now()
+   where empresa_id=p_empresa_id and local_id=p_local_id
+     and conteo_id=p_intencion->>'id'
+     and coalesce(conteo->>'estado','')<>'CANCELADO';
   return result;
 end;
 $$;

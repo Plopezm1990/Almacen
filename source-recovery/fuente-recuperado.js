@@ -10611,7 +10611,8 @@ function crearLogicaConteos({ productos, setProductos, conteos, setConteos, movi
     );
   }
   async function guardarDocumentoCierre(conteo) {
-    if (!remotoAtomico() || typeof window.getSupabaseClient !== "function") return { ok: true, conteo };
+    if (!remotoAtomico()) return { ok: true, conteo };
+    if (typeof window.getSupabaseClient !== "function") return { ok: false, codigo: "cliente_remoto_no_disponible", error: "No se pudo contactar con el servidor. Conserva el conteo y reintenta." };
     try {
       const cliente = await window.getSupabaseClient();
       const respuesta = await cliente.rpc("pm12_cerrar_conteo", {
@@ -10634,16 +10635,17 @@ function crearLogicaConteos({ productos, setProductos, conteos, setConteos, movi
     const cierre = estadosApi.validarCierre(conteo, { responsable: conteo.responsables && conteo.responsables.contadoPor, confirmarParcial: opciones.confirmarParcial === true, motivoParcial: opciones.motivoParcial });
     const mensajes = { sin_productos: "Este conteo no contiene productos y no se puede cerrar.", cantidades_invalidas: "Hay cantidades inválidas. Corrígelas antes de cerrar.", conteo_vacio: "Aún no has contado ningún producto. Introduce al menos una cantidad.", responsable_obligatorio: "Indica quién realizó el conteo.", cobertura_incompleta: "Faltan productos por contar.", motivo_parcial_obligatorio: "Explica por qué se cierra el conteo incompleto." };
     if (!cierre.ok) return { ok: false, codigo: cierre.error, error: mensajes[cierre.error] || "No se puede cerrar el conteo.", cobertura: cierre.cobertura };
-    const cerradoEn = (/* @__PURE__ */ new Date()).toISOString();
+    const cerradoEn = conteo._pm12CierrePendiente?.cerradoEn || conteo.cierre?.cerradoEn || conteo.cerradoEn || (/* @__PURE__ */ new Date()).toISOString();
     const motivoParcial = cierre.estado === estadosApi.ESTADOS.PARCIAL ? String(opciones.motivoParcial || "").trim() : null;
     const actorId = String(opciones.actorId || "").trim();
     const actorNombre = String(opciones.actorNombre || cierre.responsable).trim();
     const registroCierre = { actorId: actorId || null, actorNombre, responsableId: actorId || null, responsableNombre: actorNombre, cerradoEn, motivoParcial, cobertura: cierre.cobertura };
-    const documentoLocal = { ...conteo, completado: true, estado: cierre.estado, cerradoEn, motivoParcial, coberturaCierre: cierre.cobertura, cierre: registroCierre };
+    const documentoLocal = { ...conteo, completado: true, estado: cierre.estado, cerradoEn, motivoParcial, coberturaCierre: cierre.cobertura, cierre: registroCierre, _pm12CierrePendiente: { cerradoEn, actorId: actorId || null, actorNombre, motivoParcial } };
+    setConteos((s22) => s22.map((c22) => c22.id === conteoId ? { ...c22, _pm12CierrePendiente: documentoLocal._pm12CierrePendiente } : c22));
     const documentoRemoto = await guardarDocumentoCierre(documentoLocal);
     if (!documentoRemoto.ok) return { ...documentoRemoto, cobertura: cierre.cobertura };
     const documentoConfirmado = documentoRemoto.conteo || documentoLocal;
-    setConteos((s22) => s22.map((c22) => c22.id === conteoId ? { ...documentoConfirmado, _pm12Servidor: remotoAtomico() || c22._pm12Servidor } : c22));
+    setConteos((s22) => s22.map((c22) => c22.id === conteoId ? { ...documentoConfirmado, _pm12CierrePendiente: null, _pm12Servidor: remotoAtomico() || c22._pm12Servidor } : c22));
     registrarAuditoria("Finalizar conteo", `${cierre.estado} · ${cierre.cobertura.contados}/${cierre.cobertura.total} producto(s) · responsable: ${cierre.responsable}`);
     return { ok: true, estado: documentoConfirmado.estado || cierre.estado, cobertura: cierre.cobertura, replayed: documentoRemoto.replayed === true };
   }

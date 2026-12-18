@@ -39,6 +39,15 @@ La migración `20261218220000_espacios_locales_cierres_diagnostico.sql` añade `
 
 Avance de esta iteración: la migración `20261218230000_espacios_locales_pm12_documento_hardening.sql` endurece el replay de `pm12_cerrar_conteo`: el mismo identificador con contenido distinto devuelve `operation_id_conflict`. También añade `pm12_cancelar_conteo`, que cambia únicamente el documento a `CANCELADO` cuando todavía no se ha aplicado. La revisión Astra detectó que las marcas JSON no bastaban para demostrar que no había un ajuste aplicado; por eso `20261218240000_espacios_locales_pm12_documento_coordination.sql` añade un bloqueo común, consulta `stock_operaciones` como fuente autoritativa, protege la aplicación con un disparador y compara el motivo de los reintentos de cancelación. Ninguna de las rutas documentales escribe saldos ni movimientos directamente.
 
+Corrección adicional de integridad: la coordinación exige ahora que exista un
+documento PM12 cerrado del mismo local y que coincidan sus campos de negocio
+(`id`, empresa, local, estado, modelo, espacios, líneas, cantidades y revisión)
+antes de insertar una aplicación de stock. La aplicación y la reversión PM12
+actualizan también el documento canónico con el resultado confirmado. Las
+rutas coordinadas bloquean primero por producto en orden estable, y la
+reversión espacial genérica rechaza operaciones que tienen movimientos
+heredados y deben pasar por su ruta coordinada.
+
 ### B. Diagnóstico de stock para cierres
 
 Crear una consulta autorizada y de solo lectura que devuelva:
@@ -94,7 +103,10 @@ todavía a una prueba real con un local `ACTIVO`: QA-A2 continúa `PREPARADO`.
 La sincronización también recupera el documento PM12 y la operación de stock
 y los une por el ID del conteo, conservando el `operation_id` para que una
 recarga no confunda la cancelación documental con la reversión de un ajuste
-aplicado. Esta integración aún necesita una prueba autenticada en QA.
+aplicado. Un cierre pendiente conserva su hora de intención para reintentar
+sin crear un conflicto falso, y la nube activa sin cliente remoto ya no se
+marca como confirmada. Esta integración aún necesita una prueba autenticada
+en QA.
 
 ### E. Evidencia visual del preview — lectura sin mutaciones
 
@@ -127,6 +139,7 @@ Esta evidencia confirma la navegación y la presentación básica, pero no susti
 - Falta persistir un snapshot versionado del diagnóstico ligado al cierre y devolver el mismo snapshot en replay/reapertura.
 - La pantalla ya intenta usar `pm12_cerrar_conteo`, `pm12_listar_cierres` y `pm12_cancelar_conteo`, con fallback para instalaciones antiguas; falta demostrar en QA la recarga completa y enlazar de forma autoritativa el documento con la operación de ajuste aplicada.
 - Falta unificar el orden de bloqueos entre inventario, ventas, traspasos y reversión y demostrarlo con conexiones independientes.
+- La unificación de bloqueo por producto ya está incorporada en las rutas PM12 y reversión genérica; falta demostrarla con conexiones PostgreSQL independientes y completar las rutas heredadas restantes.
 - Faltan pruebas y reglas finales para cargos personalizados, cocina/producción, devoluciones parciales y otros espacios distintos de almacén/venta.
 
 ## Límites de esta fase

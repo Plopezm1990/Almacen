@@ -88,6 +88,16 @@ begin
     raise exception 'detalle_espacial_no_encontrado';
   end if;
 
+  -- Mantener el mismo orden de bloqueo que ventas y aplicación de inventario.
+  for v_producto_id in
+    select distinct m.producto_id
+      from public.movimientos_stock m
+     where m.operation_id=v_original_id
+     order by m.producto_id
+  loop
+    perform pg_advisory_xact_lock(hashtextextended(format('%s:%s:%s',p_empresa_id,p_local_id,v_producto_id),0));
+  end loop;
+
   -- Bloquear y validar las dos proyecciones antes de escribir ningún reverso.
   for v_producto_id in
     select distinct x.producto_id
@@ -209,6 +219,9 @@ begin
   update public.stock_operaciones
      set payload=jsonb_set(payload,'{resultado}',coalesce(payload->'resultado','{}'::jsonb)||jsonb_build_object('conteo',document))
    where operation_id=v_original_id;
+  update public.pm12_conteo_cierres
+     set conteo=document,updated_at=now()
+   where empresa_id=p_empresa_id and local_id=p_local_id and conteo_id=v_conteo_id;
   update public.stock_espacio_operacion_detalle
      set resultado_confirmado=result,updated_at=now()
    where operation_id=v_cancel_id;

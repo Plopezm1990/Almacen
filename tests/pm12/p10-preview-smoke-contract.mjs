@@ -16,6 +16,8 @@ for (const [nombre, codigo] of [['fuente.js', fuenteSource], ['source-recovery/f
   assert.match(codigo, /rpc\("pm12_cerrar_conteo"/, `${nombre}: el cierre documental debe usar el contrato servidor`);
   assert.match(codigo, /operation_id,empresa_id,local_id,payload/, `${nombre}: la recuperación debe enlazar la operación espacial`);
   assert.match(codigo, /_pm12OperacionId/, `${nombre}: la recuperación debe conservar el identificador de operación`);
+  assert.match(codigo, /cliente_remoto_no_disponible/, `${nombre}: nube activa sin cliente no puede confirmar localmente`);
+  assert.match(codigo, /_pm12CierrePendiente/, `${nombre}: un reintento debe conservar la identidad del cierre`);
 }
 console.log('P10_INVENTARIO_ESPACIAL_UI_WIRING=PASS');
 

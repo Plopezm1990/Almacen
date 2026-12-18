@@ -602,6 +602,21 @@ begin
    where operation_id=p_original_operation_id
    order by id
    limit 1;
+  if not coalesce(private.la_tiene_empresa(first_original.empresa_id),false)
+     or not coalesce(private.la_tiene_local(first_original.empresa_id,first_original.local_id),false) then
+    raise exception 'contexto_no_autorizado';
+  end if;
+  if exists (
+    select 1
+      from public.movimientos_stock m
+      join public.stock_operaciones o on o.operation_id=m.operation_id
+     where m.operation_id=p_original_operation_id
+       and o.empresa_id=first_original.empresa_id
+       and o.local_id=first_original.local_id
+  ) then
+    raise exception 'reverso_requiere_ruta_coordinada';
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended(format('%s:%s:%s',first_original.empresa_id,first_original.local_id,first_original.producto_id),0));
   select count(*) into v_existing
     from public.stock_espacio_movimientos
    where operation_id=p_operation_id and tipo='REVERSO';

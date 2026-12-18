@@ -1,6 +1,27 @@
 -- Espacios por local · coordinación transaccional del documento PM12.
 -- QA primero. Cierra la carrera entre aplicar inventario y cancelar el documento.
 
+create or replace function private.pm12_normalizar_intencion_conteo(p_conteo jsonb)
+returns jsonb
+language sql
+immutable
+set search_path='pg_catalog','public','pg_temp'
+as $$
+  select jsonb_build_object(
+    'id',p_conteo->>'id',
+    'empresaId',p_conteo->>'empresaId',
+    'localId',p_conteo->>'localId',
+    'completado',coalesce((p_conteo->>'completado')::boolean,false),
+    'estado',p_conteo->>'estado',
+    'modeloStock',p_conteo->>'modeloStock',
+    'espaciosIds',coalesce(p_conteo->'espaciosIds','[]'::jsonb),
+    'items',coalesce(p_conteo->'items','[]'::jsonb),
+    'cerradoEn',p_conteo->>'cerradoEn',
+    'motivoParcial',p_conteo->>'motivoParcial'
+  );
+$$;
+revoke all on function private.pm12_normalizar_intencion_conteo(jsonb) from public,anon,authenticated,service_role;
+
 create or replace function private.pm12_bloquear_conteo_documental(
   p_empresa_id text,
   p_local_id text,
@@ -23,17 +44,30 @@ as $$
 declare
   v_conteo_id text;
   v_documento jsonb;
+  v_intencion jsonb;
 begin
   if new.tipo='INVENTARIO_PM12' and new.producto_id='__CONTEO__' then
     v_conteo_id:=nullif(new.payload->'intencion'->>'id','');
     if v_conteo_id is not null then
+      v_intencion:=new.payload->'intencion';
       perform private.pm12_bloquear_conteo_documental(new.empresa_id,new.local_id,v_conteo_id);
       select c.conteo into v_documento
         from public.pm12_conteo_cierres c
        where c.empresa_id=new.empresa_id and c.local_id=new.local_id and c.conteo_id=v_conteo_id
        for update;
+      if v_documento is null then
+        raise exception 'conteo_documento_no_encontrado';
+      end if;
       if coalesce(v_documento->>'estado','')='CANCELADO' then
         raise exception 'conteo_cancelado';
+      end if;
+      if coalesce((v_documento->>'completado')::boolean,false) is not true
+         or coalesce(v_documento->>'estado','') not in ('COMPLETADO','PARCIAL') then
+        raise exception 'conteo_documento_no_cerrado';
+      end if;
+      if private.pm12_normalizar_intencion_conteo(v_documento)
+         is distinct from private.pm12_normalizar_intencion_conteo(v_intencion) then
+        raise exception 'conteo_documento_conflicto';
       end if;
     end if;
   end if;
