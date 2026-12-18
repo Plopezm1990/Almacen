@@ -263,6 +263,23 @@ la prueba con dos conexiones y la cobertura autenticada en QA-A2. No se debe
 marcar la fase como cerrada ni aplicar `20261218260000` hasta completar esas
 pruebas y revisar las acciones de eliminación, edición y traspaso en la UI.
 
+En la iteración posterior de seguridad se añadió además:
+
+- bloqueo de operaciones PM12 cuando la contraseña inicial sigue pendiente;
+- exigencia conjunta de cancelar y revertir en la ruta histórica que realmente
+  tiene movimientos aplicados;
+- comprobación independiente del permiso de edición cuando una actualización
+  de planta o espacio cambia contenido además de su estado;
+- cierre preventivo de la RPC genérica de bajo nivel, que ahora exige utilizar
+  la ruta coordinada para no dejar divergencias entre el ledger espacial y
+  `stock_ubicacion`/`movimientos_stock`.
+
+Estos cambios siguen pendientes de revisión SQL efectiva en CI y de pruebas de
+replay/concurrencia. El cierre preventivo puede devolver
+`ruta_coordinada_requerida` a integraciones antiguas; antes de habilitar QA-A2
+hay que confirmar que todos los escritores existentes usan las rutas
+coordinadas documentadas.
+
 ## Pruebas obligatorias
 
 - cerrar PM12 sin aplicar produce cero movimientos;

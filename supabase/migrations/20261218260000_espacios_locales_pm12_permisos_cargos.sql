@@ -90,7 +90,8 @@ security definer
 set search_path = 'pg_catalog','public','private','auth','pg_temp'
 as $$
   select case
-    when not coalesce(private.la_usuario_activo(),false) then false
+    when not coalesce(private.la_usuario_activo(),false)
+      or coalesce(private.plataforma_debe_cambiar_password(),false) then false
     else coalesce((private.pm12_resolver_permiso_espacios(
       p_empresa_id,
       p_local_id,
@@ -810,7 +811,8 @@ begin
       raise exception 'operation_id_conflict';
     end if;
     if coalesce((previous.payload->'resultado'->>'revertidos')::integer,0)>0
-       and not private.pm12_permiso_espacios(p_empresa_id,p_local_id,'PM12_STOCK_CANCELAR','ANULAR_ELIMINAR','LOCAL') then
+       and (not private.pm12_permiso_espacios(p_empresa_id,p_local_id,'PM12_STOCK_CANCELAR','ANULAR_ELIMINAR','LOCAL')
+         or not private.pm12_permiso_espacios(p_empresa_id,p_local_id,'PM12_STOCK_REVERTIR','ANULAR_ELIMINAR','LOCAL')) then
       raise exception 'ajuste_no_autorizado';
     end if;
     return previous.payload->'resultado'||jsonb_build_object('replayed',true);
@@ -843,12 +845,16 @@ begin
   ) then
     raise exception 'cancelacion_requiere_ruta_coordinada';
   end if;
+  if exists (select 1 from public.movimientos_stock where operation_id=original.operation_id) then
+    if not private.pm12_permiso_espacios(p_empresa_id,p_local_id,'PM12_STOCK_CANCELAR','ANULAR_ELIMINAR','LOCAL')
+       or not private.pm12_permiso_espacios(p_empresa_id,p_local_id,'PM12_STOCK_REVERTIR','ANULAR_ELIMINAR','LOCAL') then
+      raise exception 'ajuste_no_autorizado';
+    end if;
+  elsif not private.pm12_permiso_espacios(p_empresa_id,p_local_id,'PM12_STOCK_CANCELAR','ANULAR_ELIMINAR','LOCAL') then
+    raise exception 'cancelacion_no_autorizada';
+  end if;
   if original.payload->'resultado'->'conteo'->>'estado'='CANCELADO' then
     raise exception 'conteo_cancelado';
-  end if;
-  if exists(select 1 from public.movimientos_stock where operation_id=original.operation_id)
-     and not private.pm12_permiso_espacios(p_empresa_id,p_local_id,'PM12_STOCK_CANCELAR','ANULAR_ELIMINAR','LOCAL') then
-    raise exception 'ajuste_no_autorizado';
   end if;
   for rec in
     select producto_id,sum(delta_almacen) da,sum(delta_piso) dp
@@ -972,7 +978,12 @@ begin
     if not private.pm12_permiso_espacios(v.empresa_id,v.local_id,'PM12_ESPACIOS_DESACTIVAR','ANULAR_ELIMINAR','LOCAL') then raise exception 'espacios_no_autorizado'; end if;
   elsif p_activo is true then
     if not private.pm12_permiso_espacios(v.empresa_id,v.local_id,'PM12_ESPACIOS_REACTIVAR','EDITAR','LOCAL') then raise exception 'espacios_no_autorizado'; end if;
-  elsif not private.pm12_permiso_espacios(v.empresa_id,v.local_id,'PM12_ESPACIOS_EDITAR','EDITAR','LOCAL') then
+  end if;
+  if p_nombre is not null or p_orden is not null or p_descripcion is not null then
+    if not private.pm12_permiso_espacios(v.empresa_id,v.local_id,'PM12_ESPACIOS_EDITAR','EDITAR','LOCAL') then
+      raise exception 'espacios_no_autorizado';
+    end if;
+  elsif p_activo is null and not private.pm12_permiso_espacios(v.empresa_id,v.local_id,'PM12_ESPACIOS_EDITAR','EDITAR','LOCAL') then
     raise exception 'espacios_no_autorizado';
   end if;
   if p_nombre is not null and nullif(btrim(p_nombre), '') is null then
@@ -1065,7 +1076,13 @@ begin
     if not private.pm12_permiso_espacios(v.empresa_id,v.local_id,'PM12_ESPACIOS_DESACTIVAR','ANULAR_ELIMINAR','LOCAL') then raise exception 'espacios_no_autorizado'; end if;
   elsif p_activo is true then
     if not private.pm12_permiso_espacios(v.empresa_id,v.local_id,'PM12_ESPACIOS_REACTIVAR','EDITAR','LOCAL') then raise exception 'espacios_no_autorizado'; end if;
-  elsif not private.pm12_permiso_espacios(v.empresa_id,v.local_id,'PM12_ESPACIOS_EDITAR','EDITAR','LOCAL') then
+  end if;
+  if p_planta_id is not null or p_nombre is not null or p_tipo is not null
+     or p_ubicacion_detalle is not null or p_descripcion is not null or p_orden is not null then
+    if not private.pm12_permiso_espacios(v.empresa_id,v.local_id,'PM12_ESPACIOS_EDITAR','EDITAR','LOCAL') then
+      raise exception 'espacios_no_autorizado';
+    end if;
+  elsif p_activo is null and not private.pm12_permiso_espacios(v.empresa_id,v.local_id,'PM12_ESPACIOS_EDITAR','EDITAR','LOCAL') then
     raise exception 'espacios_no_autorizado';
   end if;
   if p_nombre is not null and nullif(btrim(p_nombre), '') is null then
@@ -1252,6 +1269,11 @@ begin
   if p_tipo not in ('RECEPCION','SALIDA_MANUAL','INVENTARIO_PM12','VENTA','REVERSO') then
     raise exception 'tipo_movimiento_invalido';
   end if;
+  -- Esta RPC es un escritor de bajo nivel espacial. Las operaciones que
+  -- conviven con stock_ubicacion y movimientos_stock deben pasar por sus
+  -- rutas coordinadas (recepción, salida, inventario, venta o reversión);
+  -- aceptar aquí solo el ledger espacial dejaría dos saldos divergentes.
+  raise exception 'ruta_coordinada_requerida';
   if p_tipo = 'VENTA' then
     if not private.pm07_puede_vender() then raise exception 'stock_no_autorizado'; end if;
   elsif p_tipo in ('RECEPCION','SALIDA_MANUAL','INVENTARIO_PM12') then
