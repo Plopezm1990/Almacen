@@ -365,3 +365,22 @@ el objetivo completo. Sigue pendiente la ejecución controlada sobre QA-A2, la
 prueba autenticada visual y funcional, el preflight de compatibilidad posterior,
 el acta final y cualquier autorización separada para producción. QA-A1 y
 producción permanecen sin cambios.
+
+## Revisión estática de escritores — 18/12/2026
+
+Se revisaron las referencias a las rutas espaciales en la fuente y en las
+migraciones del PR. Los escritores identificados quedan separados así:
+
+- entradas y salidas manuales: adaptadores coordinados de escritores;
+- traspasos: `trasladar_stock_espacio`;
+- inventarios y cancelaciones: `pm12_*_espacios`;
+- ventas y reversos: adaptadores de venta/reverso;
+- diagnóstico de cierre: solo lectura;
+- cliente: llamadas RPC, sin `insert/update/delete` directo sobre el ledger.
+
+La RPC genérica `registrar_movimiento_stock_espacio` permanece cerrada con
+`ruta_coordinada_requerida` para impedir que una integración antigua actualice
+solo el ledger espacial y deje desincronizados `stock_ubicacion` o
+`movimientos_stock`. La revisión estática no sustituye la comprobación en una
+base PostgreSQL aplicada: esa verificación, junto con el estado `PAUSADO` y dos
+conexiones concurrentes, queda para la fase de QA-A2 autorizada.
