@@ -204,6 +204,37 @@ En el preview del PR #260 se comprobó la pantalla de acceso a 1440×900, 1024×
 
 Esta evidencia confirma la navegación y la presentación básica, pero no sustituye la prueba autenticada de alta, edición, desactivación, reactivación y aislamiento que debe ejecutarse en el local QA autorizado sin tocar QA-A1.
 
+### F. Continuación documentada — revisión de permisos y cargos personalizados
+
+En `ff499a6a` se cerró una incoherencia del motor local de autorización de
+ajustes: un cargo personalizado puede continuar cuando el resolver PM13 de
+nube devuelve permiso explícito, aunque su rol técnico no sea
+`Propietario`/`Encargado`; si la bandera está pendiente, ausente o denegada,
+la operación se rechaza. El modo local conserva la lista histórica y no recibe
+una autorización implícita.
+
+La migración incremental `20261218260000_espacios_locales_pm12_permisos_cargos.sql`
+mantiene además el catálogo de acciones PM12 y la protección en servidor para
+espacios, conteos, ajustes, cancelaciones, reversiones y traspasos. La
+interfaz de gestión de plantas/espacios todavía muestra las acciones por la
+regla histórica de propietario; la cobertura visual independiente por acción
+debe implementarse y probarse antes de cerrar esta fase. No se debe interpretar
+el catálogo servidor como evidencia de que esa UI ya está terminada.
+
+Contratos comprobados en esta continuación:
+
+- `PM12_P07_PERMISOS_AISLAMIENTO_AJUSTES=PASS`, incluyendo cargo personalizado
+  autorizado y cargo personalizado sin resolución.
+- `f7-preflight-static-contract=OK`.
+- Manifiesto CI: `453` pruebas inventariadas, `436` activas.
+- Paridad exacta de `fuente.js` y `source-recovery/fuente-recuperado.js`.
+- Batería PM12 P02–P10, estructura de espacios, ventas/reversos y contratos
+  visuales de espacios en verde.
+
+Esta evidencia sigue siendo local/estática. Las migraciones incrementales no se
+han aplicado al servidor QA compartido, QA-A2 continúa `PREPARADO`, QA-A1 no se
+ha tocado y producción permanece fuera del alcance.
+
 ## Pruebas obligatorias
 
 - cerrar PM12 sin aplicar produce cero movimientos;
