@@ -462,7 +462,8 @@ for (const marca of [
     getItem: (clave) => estado.get(clave) ?? null,
     removeItem: (clave) => estado.delete(clave),
   };
-  const contexto = vm.createContext({ localStorage, JSON, Error, String, Number, Array, Date, RegExp });
+  const claveUltimaCuentaA02 = (empresaId, localId) => `la_suite_a02_1_ultima_cuenta_v1:${empresaId}:${localId}`;
+  const contexto = vm.createContext({ localStorage, claveUltimaCuentaA02, JSON, Error, String, Number, Array, Date, RegExp });
   vm.runInContext(`${lector}; this.leer = leerContextoCuentaA02;`, contexto);
   assert.equal(contexto.leer('E', 'L'), null, 'JSON corrupto se trata como puntero ausente');
   assert.equal(estado.size, 0, 'JSON corrupto se limpia sin tocar otras claves');

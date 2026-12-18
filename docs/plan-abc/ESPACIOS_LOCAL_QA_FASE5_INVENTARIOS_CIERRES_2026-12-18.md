@@ -384,3 +384,89 @@ solo el ledger espacial y deje desincronizados `stock_ubicacion` o
 `movimientos_stock`. La revisión estática no sustituye la comprobación en una
 base PostgreSQL aplicada: esa verificación, junto con el estado `PAUSADO` y dos
 conexiones concurrentes, queda para la fase de QA-A2 autorizada.
+
+## Continuación de QA-A2 autorizada — 18/12/2026
+
+Esta sección actualiza los límites anteriores con la ejecución posterior autorizada
+por el propietario. No modifica ni invalida la evidencia histórica: registra qué se
+aplicó realmente y qué queda pendiente de limpieza.
+
+### Migraciones y activación controlada
+
+Con autorización explícita se aplicaron únicamente en el proyecto QA
+`qjqorixtkilwsndqayyx` las cuatro migraciones incrementales siguientes:
+
+- `20261218230000_espacios_locales_pm12_documento_hardening.sql`;
+- `20261218240000_espacios_locales_pm12_documento_coordination.sql`;
+- `20261218250000_espacios_locales_pm12_p0_incremental.sql`;
+- `20261218260000_espacios_locales_pm12_permisos_cargos.sql`.
+
+Supabase confirmó las cuatro versiones aplicadas. QA-A1 y producción quedaron fuera
+del alcance y no se ejecutó ningún `merge_branch` ni publicación de migraciones a
+producción.
+
+La activación temporal de QA-A2 se hizo sobre la única fila previamente preparada:
+
+```text
+empresa QA-EMP-A · local QA-A2 · PREPARADO → ACTIVO
+operación: qa-pr260-espacios-activacion-20261218
+versión resultante: 2
+```
+
+La activación se hizo solo para la prueba autenticada. Al cerrar la evidencia y
+limpiar los datos de ensayo, QA-A2 debe volver a `PREPARADO`; no se debe dejar
+activa por accidente.
+
+### Evidencia funcional y visual autenticada
+
+En el deploy inmutable correspondiente al commit `ee6e3725` se comprobó con la
+cuenta de QA autorizada y el local QA-A2:
+
+- la planta existente se cargó desde servidor, se editó y la UI mostró
+  `Planta actualizada.`;
+- se creó `QA PR260 Almacen Test`, se asignó a la planta y la UI mostró
+  `Espacio guardado.`;
+- la misma fila se desactivó y reactivó desde la UI, mostrando respectivamente
+  `Espacio desactivado.` y `Espacio reactivado.`;
+- una consulta posterior confirmó la planta y el espacio activos, sin depender de
+  `almacen_kv`.
+
+Durante la primera pasada se detectó una advertencia de caché local: después de
+guardar una planta o un espacio, la interfaz intentaba guardar esas colecciones en
+`almacen_kv` aunque en nube son estructuras del servidor. El RPC sí había guardado
+la fila correctamente, pero el aviso podía confundir al usuario. El commit
+`d8589948` evitó ese intento de caché en modo nube y el contrato de UI lo protege.
+La comprobación repetida en el deploy inmutable no mostró el aviso.
+
+### Cierre de caja y límite encontrado en el TPV
+
+La sesión temporal de QA-A2 se abrió con fondo `0,00 €`, se inició el cierre, se
+confirmó el cierre provisional, se obtuvo `APTO_CIERRE` y se finalizó como
+`CERRADA_FINAL`. No se registró ningún pago ni venta fiscal de ensayo en esta
+pasada.
+
+La venta rápida de `Agua 50 cl (QA)` por `0,99 €` no pudo completar el cobro porque
+el navegador tenía un puntero local de cuenta corrupto. El servidor conservó la
+cuenta abierta, pero el cliente mostraba `El contexto guardado de la cuenta o el
+pedido no es válido` antes de recuperar la cuenta. La causa no estaba en las
+migraciones espaciales: era una inconsistencia del puntero de recuperación local.
+
+La corrección se incorpora en `e2e0039a`: un JSON, esquema o UUID inválido en ese
+puntero se elimina de forma autocorrectiva y se trata como ausencia, permitiendo
+que la recuperación explícita consulte el servidor. La clave de idempotencia de
+operaciones pendientes no se toca. La copia `source-recovery/fuente-recuperado.js`
+se sincronizó con paridad exacta.
+
+### Estado de cierre de esta continuación
+
+La migración, la activación controlada, la persistencia de planta/espacio y el
+cierre de sesión tienen evidencia positiva. La continuación todavía no se marca
+como completamente cerrada hasta:
+
+1. desplegar `e2e0039a` en un preview nuevo;
+2. recuperar y cancelar la cuenta de ensayo sin duplicar operaciones;
+3. cerrar definitivamente la sesión de QA-A2;
+4. retirar o desactivar las filas creadas para la prueba;
+5. devolver la activación de QA-A2 a `PREPARADO`;
+6. comprobar que no quedan operaciones espaciales ni sesiones de ensayo abiertas;
+7. registrar el resultado final y dejar el PR #260 en borrador, sin fusionar.
