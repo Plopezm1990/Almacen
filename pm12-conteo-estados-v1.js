@@ -174,7 +174,20 @@
     var conteoEmpresaId = String(contexto.conteoEmpresaId || '').trim();
     var conteoLocalId = String(contexto.conteoLocalId || '').trim();
 
-    if (ROLES_AJUSTE_INVENTARIO.indexOf(rol) < 0) {
+    // En nube, el resolver PM13 es la fuente de autorización efectiva. La
+    // bandera solo llega después de la consulta RPC; mientras está pendiente
+    // se mantiene false en la UI para no enseñar una acción que el servidor
+    // rechazará. En modo local no se añade la bandera y se conserva el contrato
+    // offline existente.
+    if (contexto.permisoServidorAjuste === false) {
+      return { ok: false, error: 'ajuste_no_autorizado', rol: rol || null };
+    }
+    // En nube, un cargo personalizado puede recibir el permiso PM12 desde
+    // PM13 aunque su rol técnico no sea Propietario/Encargado. En local
+    // seguimos aplicando la lista histórica para conservar el contrato
+    // offline y no abrir una vía de ajuste sin resolver servidor.
+    var permisoServidorConcedido = contexto.permisoServidorAjuste === true;
+    if (!permisoServidorConcedido && ROLES_AJUSTE_INVENTARIO.indexOf(rol) < 0) {
       return { ok: false, error: 'ajuste_no_autorizado', rol: rol || null };
     }
     if (!actorId && !actorNombre) return { ok: false, error: 'actor_ajuste_obligatorio' };

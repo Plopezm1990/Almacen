@@ -101881,6 +101881,19 @@ function nombreColeccionAvisoF101(key) {
   return NOMBRES_COLECCION_AVISO_F101[key] || "datos de la aplicación";
 }
 async function saveKey(key, value) {
+  // PM12 espacios: plantas y espacios tienen una fuente de verdad propia en
+  // Supabase y se modifican mediante RPC. No vuelvas a enviarlos a
+  // `almacen_kv` cuando hay nube activa: además de duplicar el estado, esa
+  // colección está protegida para impedir que el navegador la use como
+  // respaldo de estructura. El modo local/offline conserva el comportamiento
+  // anterior.
+  if (["plantasLocales", "espaciosLocales"].includes(key)
+      && typeof window !== "undefined" && window.__nubeActiva && window.__nubeCliente) {
+    if (typeof window.dispatchEvent === "function") {
+      window.dispatchEvent(new CustomEvent("guardado-confirmado", { detail: { key, cacheLocalOmitida: true, estructuraServidor: true } }));
+    }
+    return;
+  }
   // PM08 ledger: cuando la cuenta está sincronizada, devoluciones ya se ha
   // confirmado por RPC y se vuelve a hidratar desde Supabase. No duplicamos
   // toda la colección en localStorage (límite aproximado de 5 MB), pero sí
@@ -101911,13 +101924,34 @@ function claveContextoPm07({ empresaId = null, localId = null, periodo = null } 
 }
 async function sincronizarConteosPm12({ setConteos, empresaId = null, localActivoId = null, esContextoVigente = () => true }) {
   const cliente = await window.getSupabaseClient();
-  let consulta = cliente.from("stock_operaciones").select("empresa_id,local_id,payload").eq("tipo", "INVENTARIO_PM12");
+  let documentos = null;
+  if (empresaId && localActivoId) {
+    const cierres = await cliente.rpc("pm12_listar_cierres", { p_empresa_id: empresaId, p_local_id: localActivoId });
+    if (!cierres.error && Array.isArray(cierres.data)) documentos = cierres.data;
+  }
+  let consulta = cliente.from("stock_operaciones").select("operation_id,empresa_id,local_id,payload").eq("tipo", "INVENTARIO_PM12");
   if (empresaId) consulta = consulta.eq("empresa_id", empresaId);
   if (localActivoId) consulta = consulta.eq("local_id", localActivoId);
-  const r = await consulta;
-  if (r.error) throw r.error;
+  const operaciones = await consulta;
+  if (operaciones.error) {
+    if (!documentos) throw operaciones.error;
+  } else {
+    const operacionesServidor = (operaciones.data || []).map((op) => ({
+      id: op.payload?.resultado?.conteo?.id || op.payload?.intencion?.id,
+      resultado: op.payload?.resultado?.conteo || null,
+      operationId: op.operation_id || null
+    })).filter((op) => op.id);
+    if (!documentos) documentos = operacionesServidor.map((op) => op.resultado).filter(Boolean);
+    else {
+      const porConteo = new Map(operacionesServidor.map((op) => [String(op.id), op]));
+      documentos = documentos.map((documento) => {
+        const operacion = porConteo.get(String(documento.id));
+        return operacion?.resultado ? { ...documento, ...operacion.resultado, _pm12OperacionId: operacion.operationId } : documento;
+      });
+    }
+  }
+  if (!documentos) documentos = [];
   if (!esContextoVigente()) return { ok: false, obsoleto: true };
-  const documentos = (r.data || []).map((op) => op.payload && op.payload.resultado && op.payload.resultado.conteo).filter(Boolean);
   if (!esContextoVigente()) return { ok: false, obsoleto: true };
   setConteos((cs) => {
     const idsServidor = new Set(documentos.map((documento) => documento.id));
@@ -105350,6 +105384,8 @@ function GestionAlmacen() {
   const [movimientosCaja, setMovimientosCaja] = (0, import_react4.useState)([]);
   const [devoluciones, setDevoluciones] = (0, import_react4.useState)([]);
   const [locales, setLocales] = (0, import_react4.useState)([]);
+  const [plantasLocales, setPlantasLocales] = (0, import_react4.useState)([]);
+  const [espaciosLocales, setEspaciosLocales] = (0, import_react4.useState)([]);
   const [configEmpresa, setConfigEmpresa] = (0, import_react4.useState)({
     marca: "",
     lema: "",
@@ -105444,6 +105480,57 @@ function GestionAlmacen() {
     }
     return empresas.length === 1 ? principal || configEmpresa || null : null;
   }, [empresas, locales, localActivoId, configEmpresa]);
+  const [permisosPM12, setPermisosPM12] = (0, import_react4.useState)(null);
+  (0, import_react4.useEffect)(() => {
+    let activo = true;
+    const empresaId = empresaDelLocalActivo?.id || "";
+    const localId = localActivoId || "";
+    const vacio = { consultar: false, ajustar: false, cerrar: false, cancelar: false, traspasar: false, espaciosConsultar: false, espaciosCrear: false, espaciosEditar: false, espaciosDesactivar: false, espaciosReactivar: false, espaciosEliminar: false };
+    if (!ready || typeof window === "undefined" || !window.__nubeActiva || !empresaId || !localId || typeof window.getSupabaseClient !== "function") {
+      setPermisosPM12(null);
+      return () => { activo = false; };
+    }
+    if (miPerfil?.rol === "Propietario") {
+      const todos = { consultar: true, ajustar: true, cerrar: true, cancelar: true, traspasar: true, espaciosConsultar: true, espaciosCrear: true, espaciosEditar: true, espaciosDesactivar: true, espaciosReactivar: true, espaciosEliminar: true };
+      if (typeof window !== "undefined") window.__pm12PermisosEspacios = todos;
+      setPermisosPM12(todos);
+      return () => { activo = false; };
+    }
+    (async () => {
+      try {
+        const supabase = await window.getSupabaseClient();
+        const claves = [
+          ["consultar", "PM12_STOCK_CONSULTAR", "CONSULTAR"],
+          ["ajustar", "PM12_STOCK_AJUSTAR", "EDITAR"],
+          ["cerrar", "PM12_STOCK_CONTEO_CERRAR", "EDITAR"],
+          ["cancelar", "PM12_STOCK_CANCELAR", "ANULAR_ELIMINAR"],
+          ["traspasar", "PM12_STOCK_TRASPASAR", "CREAR"],
+          ["espaciosConsultar", "PM12_ESPACIOS_CONSULTAR", "CONSULTAR"],
+          ["espaciosCrear", "PM12_ESPACIOS_CREAR", "CREAR"],
+          ["espaciosEditar", "PM12_ESPACIOS_EDITAR", "EDITAR"],
+          ["espaciosDesactivar", "PM12_ESPACIOS_DESACTIVAR", "ANULAR_ELIMINAR"],
+          ["espaciosReactivar", "PM12_ESPACIOS_REACTIVAR", "EDITAR"],
+          ["espaciosEliminar", "PM12_ESPACIOS_ELIMINAR", "ANULAR_ELIMINAR"]
+        ];
+        const respuestas = await Promise.all(claves.map(([, clave, accion]) => supabase.rpc("pm13_resolver_cargo_permiso", {
+          p_empresa_id: empresaId,
+          p_local_id: localId,
+          p_clave: clave,
+          p_accion: accion,
+          p_alcance: "LOCAL",
+          p_empleado_id: null
+        })));
+        if (!activo) return;
+        const permitido = (respuesta) => !!(respuesta && !respuesta.error && respuesta.data?.ok === true && respuesta.data?.permitido === true);
+        const resultado = Object.fromEntries(claves.map(([nombre], indice) => [nombre, permitido(respuestas[indice])]));
+        if (typeof window !== "undefined") window.__pm12PermisosEspacios = Object.fromEntries(Object.entries(resultado).filter(([nombre]) => nombre.startsWith("espacios")));
+        setPermisosPM12(resultado)
+      } catch {
+        if (activo) setPermisosPM12(vacio);
+      }
+    })();
+    return () => { activo = false; };
+  }, [ready, empresaDelLocalActivo?.id, localActivoId, miPerfil?.rol]);
   (0, import_react4.useEffect)(() => {
     // Punto 3: el listado de clientes debe hidratarse desde la tabla
     // empresarial también cuando la caché local del navegador está vacía o
@@ -105749,7 +105836,7 @@ function GestionAlmacen() {
   const [historial, setHistorial] = (0, import_react4.useState)([]);
   (0, import_react4.useEffect)(() => {
     (async () => {
-      const [p22, pr, pe2, mo, co, fc, hi, al, cp, gg, em, fj, ra, pc, cl, en, aq, tu, to, me2, pin, au, op, tr, ua, fd2, pf, nom, fre, rac, entr, mc, dev, ce2, emps, loc, lai] = await Promise.all([
+      const [p22, pr, pe2, mo, co, fc, hi, al, cp, gg, em, fj, ra, pc, cl, en, aq, tu, to, me2, pin, au, op, tr, ua, fd2, pf, nom, fre, rac, entr, mc, dev, ce2, emps, loc, lai, plantasGuardadas, espaciosGuardados] = await Promise.all([
         loadKey("proveedores", []),
         loadKey("productos", []),
         loadKey("pedidos", []),
@@ -105786,7 +105873,9 @@ function GestionAlmacen() {
         loadKey("configEmpresa", null),
         loadKey("empresas", []),
         loadKey("locales", []),
-        loadKey("localActivoId", null)
+        loadKey("localActivoId", null),
+        loadKey("plantasLocales", []),
+        loadKey("espaciosLocales", [])
       ]);
       const alLimpios = (al || []).map((a22) => {
         if (!a22 || a22.fotoOrigenIA === void 0) return a22;
@@ -105935,6 +106024,28 @@ function GestionAlmacen() {
       const freidorasFinales = (fre || []).map((f22) => f22.localId ? f22 : { ...f22, localId: localPorProductoMigracion.get(f22.productoAceiteId) || localActivoFinal || null });
       const localPorFreidoraMigracion = new Map(freidorasFinales.map((f22) => [f22.id, f22.localId || localActivoFinal || null]));
       const registrosAceiteFinales = (rac || []).map((r2) => r2.localId ? r2 : { ...r2, localId: localPorFreidoraMigracion.get(r2.freidoraId) || localPorProductoMigracion.get(r2.productoAceiteId) || localActivoFinal || null });
+      const estructuraBaseEspacios = estructuraEspaciosIniciales(localesFinales, Array.isArray(plantasGuardadas) ? plantasGuardadas : [], Array.isArray(espaciosGuardados) ? espaciosGuardados : []);
+      const estructuraServidorEspacios = await leerEstructuraEspaciosServidor(
+        localesFinales.map((local) => local?.empresaId).filter(Boolean),
+        localesFinales.map((local) => local?.id).filter(Boolean)
+      );
+      const claveEstructuraEspacio = (item) => `${item?.empresaId || ""}::${item?.localId || ""}`;
+      const combinarEstructuraEspacios = (base, servidor) => {
+        if (!servidor) return base;
+        const clavesServidor = new Set([
+          ...(servidor.plantas || []).map(claveEstructuraEspacio),
+          ...(servidor.espacios || []).map(claveEstructuraEspacio)
+        ]);
+        const plantasBase = (base.plantas || []).filter((item) => !clavesServidor.has(claveEstructuraEspacio(item)));
+        const espaciosBase = (base.espacios || []).filter((item) => !clavesServidor.has(claveEstructuraEspacio(item)));
+        return {
+          plantas: [...plantasBase, ...(servidor.plantas || [])],
+          espacios: [...espaciosBase, ...(servidor.espacios || [])]
+        };
+      };
+      const estructuraEspacios = combinarEstructuraEspacios(estructuraBaseEspacios, estructuraServidorEspacios);
+      setPlantasLocales(estructuraEspacios.plantas);
+      setEspaciosLocales(estructuraEspacios.espacios);
       setLocales(localesFinales);
       setLocalActivoId(localActivoFinal);
       // La vista de informes usa su propio selector. Al arrancar debe
@@ -105961,6 +106072,8 @@ function GestionAlmacen() {
       setRegistrosAppcc(registrosAppccFinales);
       setFreidoras(freidorasFinales);
       setRegistrosAceite(registrosAceiteFinales);
+      if (JSON.stringify(estructuraEspacios.plantas) !== JSON.stringify(Array.isArray(plantasGuardadas) ? plantasGuardadas : [])) await saveKey("plantasLocales", estructuraEspacios.plantas);
+      if (JSON.stringify(estructuraEspacios.espacios) !== JSON.stringify(Array.isArray(espaciosGuardados) ? espaciosGuardados : [])) await saveKey("espaciosLocales", estructuraEspacios.espacios);
       if (JSON.stringify(localesFinales) !== JSON.stringify(Array.isArray(loc) ? loc : [])) await saveKey("locales", localesFinales);
       if (localActivoFinal !== (lai || null)) await saveKey("localActivoId", localActivoFinal);
       if (JSON.stringify(productosFinales) !== JSON.stringify(pr || [])) {
@@ -106157,6 +106270,12 @@ function GestionAlmacen() {
     if (ready && !skipSaveRef.current) saveKey("locales", locales);
   }, [locales, ready]);
   (0, import_react4.useEffect)(() => {
+    if (ready && !skipSaveRef.current) saveKey("plantasLocales", plantasLocales);
+  }, [plantasLocales, ready]);
+  (0, import_react4.useEffect)(() => {
+    if (ready && !skipSaveRef.current) saveKey("espaciosLocales", espaciosLocales);
+  }, [espaciosLocales, ready]);
+  (0, import_react4.useEffect)(() => {
     if (ready && !skipSaveRef.current) saveKey("empresas", empresas);
   }, [empresas, ready]);
   (0, import_react4.useEffect)(() => {
@@ -106339,6 +106458,7 @@ function GestionAlmacen() {
   const { addArqueo, deleteArqueo, leerBorradorArqueo } = crearLogicaCaja({ arqueos, setArqueos, movimientosCaja, setMovimientosCaja, localActivoId, empresaId: empresaDelLocalActivo?.id || null });
   const { registrarMovimientoCaja, eliminarMovimientoCaja, leerBorradorMovimientoCaja } = crearLogicaMovimientosCaja({ movimientosCaja, setMovimientosCaja, arqueos, setArqueos, registrarAuditoria, localActivoId, empresaId: empresaDelLocalActivo?.id || null });
   const { crearLocal, actualizarLocal, desactivarLocal, cambiarLocalActivo } = crearLogicaLocales({ locales, setLocales, localActivoId, setLocalActivoId, registrarAuditoria });
+  const { crearPlantaLocal, actualizarPlantaLocal, desactivarPlantaLocal, crearEspacioLocal, actualizarEspacioLocal, desactivarEspacioLocal, eliminarEspacioLocal } = crearLogicaEspaciosLocales({ plantas: plantasLocales, setPlantas: setPlantasLocales, espacios: espaciosLocales, setEspacios: setEspaciosLocales, registrarAuditoria, locales });
   // Cambiar de local o de empresa con un formulario abierto no perdia nada,
   // pero movia el contexto por debajo: lo que estabas escribiendo pasaba a
   // guardarse en el local nuevo sin que nadie te avisara. En «Empresas y
@@ -106388,7 +106508,8 @@ function GestionAlmacen() {
       actorNombre,
       empresaId: empresaDelLocalActivo && empresaDelLocalActivo.id || null,
       localId: localActivoId || null,
-      todosLosLocales: String(localActivoId || "").toLowerCase() === "todos"
+      todosLosLocales: String(localActivoId || "").toLowerCase() === "todos",
+      permisoServidorAjuste: typeof window !== "undefined" && window.__nubeActiva === true ? permisosPM12?.ajustar === true : void 0
     };
   }
   const puedeAplicarAjustesInventario = (() => {
@@ -106401,7 +106522,7 @@ function GestionAlmacen() {
       conteoLocalId: ctx.localId
     }).ok === true;
   })();
-  const { crearProductoEnConteo, iniciarConteo, actualizarConteoItem, actualizarResponsable, finalizarConteo, aplicarAjustes, eliminarConteo, revertirUltimaAplicacion } = crearLogicaConteos({ productos, setProductos, conteos, setConteos, movimientos, setMovimientos, registrarAuditoria, localActivoId, empresaActivaId: empresaDelLocalActivo && empresaDelLocalActivo.id || null, obtenerContextoActor: obtenerContextoAjusteConteo });
+  const { crearProductoEnConteo, iniciarConteo, iniciarConteoEspacial, actualizarConteoItem, actualizarResponsable, finalizarConteo, aplicarAjustes, eliminarConteo, revertirUltimaAplicacion } = crearLogicaConteos({ productos, setProductos, conteos, setConteos, movimientos, setMovimientos, registrarAuditoria, localActivoId, empresaActivaId: empresaDelLocalActivo && empresaDelLocalActivo.id || null, espacios: espaciosLocales, obtenerContextoActor: obtenerContextoAjusteConteo });
   const conteoAbierto = (0, import_react4.useMemo)(() => conteosDelLocalActivo.find((c22) => {
     const estado = String(c22.estado || "").trim().toUpperCase();
     const cerrado = c22.completado === true || c22.cancelado === true || ["CANCELADO", "ANULADO", "COMPLETADO", "FINALIZADO"].includes(estado);
@@ -107330,6 +107451,7 @@ function GestionAlmacen() {
       proveedores,
       conteos: conteosDelLocalActivo,
       iniciarConteo,
+      iniciarConteoEspacial,
       actualizarConteoItem,
       actualizarResponsable,
       finalizarConteo,
@@ -107340,7 +107462,10 @@ function GestionAlmacen() {
       crearProductoEnConteo,
       clasificacionABC: clasificacionABCDelLocalActivo,
       almacenCongelado,
-      puedeAplicarAjustes: puedeAplicarAjustesInventario
+      puedeAplicarAjustes: puedeAplicarAjustesInventario,
+      espaciosLocales,
+      localActivoId,
+      empresaId: empresaDelLocalActivo && empresaDelLocalActivo.id || null
     }
   ), tab === "reportes" && /* @__PURE__ */ import_react4.default.createElement(
     Reportes,
@@ -107600,7 +107725,7 @@ function GestionAlmacen() {
       establecerPin,
       activarModoEmpleado
     }
-  ), tab === "auditoria" && /* @__PURE__ */ import_react4.default.createElement(Auditoria, { auditoria, cargarPaginaAuditoria, auditoriaDesdeServidor, auditoriaHayMas, auditoriaCargando, auditoriaError }), tab === "diagnostico" && /* @__PURE__ */ import_react4.default.createElement(DiagnosticoStock, { diagnostico: diagnosticoStockDelLocalActivo, corregirProducto, movimientosParaReconciliar }), tab === "notificaciones" && /* @__PURE__ */ import_react4.default.createElement(Notificaciones, { localActivoId }), tab === "errores_sistema" && /* @__PURE__ */ import_react4.default.createElement(ErroresSistema, { diagnosticoLegadosPM10 }), tab === "locales" && /* @__PURE__ */ import_react4.default.createElement(Locales, { locales, localActivoId, esPropietario: esPropietarioPM29, fallosGuardado, registrarAuditoria, crearLocal, actualizarLocal, desactivarLocal, cambiarLocalActivo: cambiarLocalActivoConVista, configEmpresa, empresas, setEmpresas, marcarFormularioAbiertoPM15 }), tab === "descuentos" && /* @__PURE__ */ import_react4.default.createElement(PoliticasDescuentos, { empresa: empresaDelLocalActivo, localId: localActivoId, localNombre: locales.find((l22) => l22.id === localActivoId)?.nombre || "", esPropietario: esPropietarioPM29 }), tab === "configuracion" && /* @__PURE__ */ import_react4.default.createElement(ConfiguracionLocal, { empresa: empresaDelLocalActivo, localId: localActivoId, localNombre: locales.find((l22) => l22.id === localActivoId)?.nombre || "", esPropietario: esPropietarioPM29, empleados, procesarColaFiscalQaC07D, cargarMapaConfiguracionSala: cargarMapaConfiguracionSalaA07 }));
+  ), tab === "auditoria" && /* @__PURE__ */ import_react4.default.createElement(Auditoria, { auditoria, cargarPaginaAuditoria, auditoriaDesdeServidor, auditoriaHayMas, auditoriaCargando, auditoriaError }), tab === "diagnostico" && /* @__PURE__ */ import_react4.default.createElement(DiagnosticoStock, { diagnostico: diagnosticoStockDelLocalActivo, corregirProducto, movimientosParaReconciliar }), tab === "notificaciones" && /* @__PURE__ */ import_react4.default.createElement(Notificaciones, { localActivoId }), tab === "errores_sistema" && /* @__PURE__ */ import_react4.default.createElement(ErroresSistema, { diagnosticoLegadosPM10 }), tab === "locales" && /* @__PURE__ */ import_react4.default.createElement(Locales, { locales, localActivoId, esPropietario: esPropietarioPM29, fallosGuardado, registrarAuditoria, crearLocal, actualizarLocal, desactivarLocal, cambiarLocalActivo: cambiarLocalActivoConVista, configEmpresa, empresas, setEmpresas, marcarFormularioAbiertoPM15, plantasLocales, espaciosLocales, crearPlantaLocal, actualizarPlantaLocal, desactivarPlantaLocal, crearEspacioLocal, actualizarEspacioLocal, desactivarEspacioLocal, eliminarEspacioLocal }), tab === "descuentos" && /* @__PURE__ */ import_react4.default.createElement(PoliticasDescuentos, { empresa: empresaDelLocalActivo, localId: localActivoId, localNombre: locales.find((l22) => l22.id === localActivoId)?.nombre || "", esPropietario: esPropietarioPM29 }), tab === "configuracion" && /* @__PURE__ */ import_react4.default.createElement(ConfiguracionLocal, { empresa: empresaDelLocalActivo, localId: localActivoId, localNombre: locales.find((l22) => l22.id === localActivoId)?.nombre || "", esPropietario: esPropietarioPM29, empleados, procesarColaFiscalQaC07D, cargarMapaConfiguracionSala: cargarMapaConfiguracionSalaA07 }));
   // PM13-P04.2: claves estables de capacidad de consulta, separadas del texto visible y de la navegacion.
   const CAPACIDADES_CONSULTA_PANTALLA = Object.freeze({
     dashboard: "ABC_PANTALLA_DASHBOARD_CONSULTAR",
@@ -110857,6 +110982,14 @@ function validarProductoPM10(data, { parcial = false } = {}) {
   }
   return { ok: true, datos: salida };
 }
+async function leerStockEspacialActivoPM17(cliente, empresaId, localId) {
+  try {
+    const respuesta = await cliente.from("stock_espacio_activacion").select("estado").eq("empresa_id", empresaId).eq("local_id", localId).maybeSingle();
+    return !respuesta.error && respuesta.data?.estado === "ACTIVO";
+  } catch {
+    return false;
+  }
+}
 async function registrarSalidaServidorPM19({ empresaId, localActivoId, productoId, cantidad, movimientoId, motivo, referencia, loteId, costo, ingresoUnitario, iva, medioPago, setProductos, setMovimientos, esContextoVigente }) {
   if (!empresaId || !window.__nubeActiva || typeof window.getSupabaseClient !== "function") {
     return { ok: false, error: "Conéctate al servidor para confirmar esta salida." };
@@ -110866,11 +110999,22 @@ async function registrarSalidaServidorPM19({ empresaId, localActivoId, productoI
     const cliente = await window.getSupabaseClient();
     const contexto = { p_empresa_id: empresaId, p_local_id: localActivoId };
     const motivoServidor = motivo === "Rotura / rechazo" ? "Rotura" : motivo === "Merma de producción" ? "Producción" : motivo;
+    // Los contratos PM19 aíslan esta función de sus helpers de contexto. Si el
+    // helper espacial no está disponible en ese entorno reducido, conserva la
+    // ruta heredada; en la aplicación completa el helper sí está presente.
+    const usaStockEspacial = typeof leerStockEspacialActivoPM17 === "function"
+      ? await leerStockEspacialActivoPM17(cliente, empresaId, localActivoId)
+      : false;
     const respuesta = motivo === "Venta"
       ? await cliente.rpc("registrar_venta_stock_carrito_pm09", { ...contexto, p_operation_id: movimientoId,
         p_lineas: [{ productoId, localId: localActivoId, cantidad, motivo, referencia: referencia || motivo,
           costoUnitario: costo, ingresoUnitario, ivaVentaAplicado: iva, medioPago, ventaId: movimientoId }],
         p_fecha: todayISO(), p_datos: { medioPago } })
+      : usaStockEspacial
+        ? await cliente.rpc("registrar_salida_stock_espacio", { ...contexto, p_operation_id: movimientoId,
+          p_producto_id: productoId, p_cantidad: cantidad, p_motivo: motivoServidor,
+          p_referencia: referencia || (motivoServidor !== motivo ? motivo : null), p_costo: costo, p_lote_id: loteId,
+          p_espacio_id: null })
       : await cliente.rpc("registrar_salida_stock", { ...contexto, p_producto_id: productoId,
         p_movimiento_id: movimientoId, p_cantidad: cantidad, p_motivo: motivoServidor,
         p_referencia: referencia || (motivoServidor !== motivo ? motivo : null), p_costo: costo, p_lote_id: loteId });
@@ -111517,6 +111661,7 @@ function crearLogicaFichasCosto({ productos, setFichasCosto, localActivoId, loca
   return { addFichaCosto, updateFichaCosto, deleteFichaCosto, alergenosDeFicha };
 }
 function crearLogicaConteos({ productos, setProductos, conteos, setConteos, movimientos, setMovimientos, registrarAuditoria, localActivoId, empresaActivaId, obtenerContextoActor }) {
+  const espacios = arguments[0].espacios || [];
   const { aplicarMovimientoStock, aplicarLoteMovimientosStock, recuperarOperacionStock } = crearMotorStock({ productos, setProductos, movimientos, setMovimientos, registrarAuditoria });
   function remotoAtomico() { return typeof window !== "undefined" && window.__nubeActiva === true; }
   function sinConexionAtomica() { return { ok: false, codigo: "conexion_atomica_requerida", error: "Conecta para confirmar el ajuste completo. El conteo se conserva sin aplicar stock.", ajustados: 0, traspasados: [] }; }
@@ -111565,6 +111710,7 @@ function crearLogicaConteos({ productos, setProductos, conteos, setConteos, movi
       empresaId: empresaContexto,
       localId: localContexto,
       todosLosLocales: base.todosLosLocales === true || String(localContexto || "").toLowerCase() === "todos",
+      permisoServidorAjuste: base.permisoServidorAjuste,
       conteoEmpresaId: (conteo && conteo.empresaId) || empresaContexto,
       conteoLocalId: localConteo || (conteo && conteo.localId) || null
     };
@@ -111579,7 +111725,7 @@ function crearLogicaConteos({ productos, setProductos, conteos, setConteos, movi
   function respuestaPermisoAjuste(permiso) {
     const codigo = permiso && permiso.error || "ajuste_no_autorizado";
     const mensajes = {
-      ajuste_no_autorizado: "Solo Propietario o Encargado puede aplicar o revertir ajustes de inventario.",
+      ajuste_no_autorizado: "No tienes permiso para aplicar o revertir ajustes de inventario en este local.",
       actor_ajuste_obligatorio: "No se pudo identificar a la persona responsable del ajuste.",
       contexto_ajuste_incompleto: "Selecciona una empresa y un local concreto antes de ajustar inventario.",
       todos_no_es_destino: "Todos los locales es una vista de consulta y no puede recibir ajustes de inventario.",
@@ -111640,6 +111786,47 @@ function crearLogicaConteos({ productos, setProductos, conteos, setConteos, movi
     setConteos((s22) => [conteo, ...s22]);
     return conteo.id;
   }
+  async function iniciarConteoEspacial(espacioId) {
+    if (!localActivoId || !empresaActivaId || !espacioId) return { ok: false, error: "Selecciona un local y un espacio concretos." };
+    if (typeof window === "undefined" || !window.__nubeActiva || typeof window.getSupabaseClient !== "function") {
+      return { ok: false, error: "El inventario por espacio necesita una sesión sincronizada." };
+    }
+    const espacio = (espacios || []).find((item) => item.id === espacioId && item.localId === localActivoId && item.activo !== false);
+    if (!espacio) return { ok: false, error: "El espacio seleccionado ya no está disponible en este local." };
+    try {
+      const cliente = await window.getSupabaseClient();
+      if (!await leerStockEspacialActivoPM17(cliente, empresaActivaId, localActivoId)) {
+        return { ok: false, codigo: "stock_espacial_no_activo", error: "El inventario por espacio todavía no está activado para este local." };
+      }
+      const respuesta = await cliente.from("stock_estado_espacio")
+        .select("producto_id,espacio_id,cantidad,updated_at,espacio_nombre,espacio_activo")
+        .eq("empresa_id", empresaActivaId).eq("local_id", localActivoId).eq("espacio_id", espacioId)
+        .eq("espacio_activo", true).order("producto_id", { ascending: true });
+      if (respuesta.error) throw respuesta.error;
+      const filas = respuesta.data || [];
+      const productosDelLocal = new Set(productos.filter((producto) => producto.localId === localActivoId).map((producto) => producto.id));
+      if (filas.some((fila) => !productosDelLocal.has(fila.producto_id))) return { ok: false, error: "El catálogo local no contiene todos los productos de este espacio. Recarga el catálogo antes de contar." };
+      const items = filas.map((fila) => ({
+        productoId: fila.producto_id,
+        espacioId: fila.espacio_id,
+        cantidadBase: Number(fila.cantidad) || 0,
+        revisionBase: fila.updated_at || null,
+        conteo: ""
+      })).filter((item) => productos.some((producto) => producto.id === item.productoId && producto.localId === localActivoId));
+      if (!items.length) return { ok: false, error: "No hay productos configurados en este espacio para contar." };
+      const conteo = {
+        id: uid(), empresaId: empresaActivaId, localId: localActivoId, fecha: todayISO(),
+        iniciadoEn: (/* @__PURE__ */ new Date()).toISOString(), completado: false, estado: "BORRADOR",
+        ambito: "espacio", modeloStock: "ESPACIOS", espaciosIds: [espacioId],
+        espacioNombre: espacio.nombre || filas[0]?.espacio_nombre || espacioId,
+        responsables: { contadoPor: "", revisor: "" }, items
+      };
+      setConteos((actuales) => [conteo, ...actuales]);
+      return { ok: true, id: conteo.id };
+    } catch (error) {
+      return { ok: false, error: error?.message || "No se pudo cargar el stock de este espacio." };
+    }
+  }
   function actualizarConteoItem(conteoId, productoId, campo, valor) {
     const conteo = conteos.find((c22) => c22.id === conteoId);
     if (!conteoEsDelLocalActivo(conteo)) return false;
@@ -111656,7 +111843,24 @@ function crearLogicaConteos({ productos, setProductos, conteos, setConteos, movi
       (s22) => s22.map((c22) => c22.id === conteoId ? { ...c22, responsables: { ...c22.responsables || {}, [campo]: valor } } : c22)
     );
   }
-  function finalizarConteo(conteoId, opciones = {}) {
+  async function guardarDocumentoCierre(conteo) {
+    if (!remotoAtomico()) return { ok: true, conteo };
+    if (typeof window.getSupabaseClient !== "function") return { ok: false, codigo: "cliente_remoto_no_disponible", error: "No se pudo contactar con el servidor. Conserva el conteo y reintenta." };
+    try {
+      const cliente = await window.getSupabaseClient();
+      const respuesta = await cliente.rpc("pm12_cerrar_conteo", {
+        p_empresa_id: conteo.empresaId || empresaActivaId,
+        p_local_id: conteo.localId || localActivoId,
+        p_conteo: conteo
+      });
+      if (respuesta.error) return { ok: false, codigo: respuesta.error.code || "cierre_documental_rechazado", error: respuesta.error.message || "No se pudo guardar el cierre documental." };
+      if (!respuesta.data || respuesta.data.ok !== true || !respuesta.data.conteo) return { ok: false, codigo: "respuesta_cierre_documental_invalida", error: "El servidor no devolvió el documento de cierre." };
+      return { ok: true, ...respuesta.data, conteo: respuesta.data.conteo };
+    } catch (error) {
+      return { ok: false, codigo: error?.code || "cierre_documental_pendiente", error: error?.message || "No se pudo guardar el cierre documental. Conserva el conteo y reintenta." };
+    }
+  }
+  async function finalizarConteo(conteoId, opciones = {}) {
     const conteo = conteos.find((c22) => c22.id === conteoId);
     if (!conteoEsDelLocalActivo(conteo)) return { ok: false, codigo: "fuera_de_contexto", error: "Conteo no disponible en el local activo." };
     const estadosApi = typeof window !== "undefined" ? window.__pm12ConteoEstados : null;
@@ -111664,12 +111868,19 @@ function crearLogicaConteos({ productos, setProductos, conteos, setConteos, movi
     const cierre = estadosApi.validarCierre(conteo, { responsable: conteo.responsables && conteo.responsables.contadoPor, confirmarParcial: opciones.confirmarParcial === true, motivoParcial: opciones.motivoParcial });
     const mensajes = { sin_productos: "Este conteo no contiene productos y no se puede cerrar.", cantidades_invalidas: "Hay cantidades inválidas. Corrígelas antes de cerrar.", conteo_vacio: "Aún no has contado ningún producto. Introduce al menos una cantidad.", responsable_obligatorio: "Indica quién realizó el conteo.", cobertura_incompleta: "Faltan productos por contar.", motivo_parcial_obligatorio: "Explica por qué se cierra el conteo incompleto." };
     if (!cierre.ok) return { ok: false, codigo: cierre.error, error: mensajes[cierre.error] || "No se puede cerrar el conteo.", cobertura: cierre.cobertura };
-    const cerradoEn = (/* @__PURE__ */ new Date()).toISOString();
+    const cerradoEn = conteo._pm12CierrePendiente?.cerradoEn || conteo.cierre?.cerradoEn || conteo.cerradoEn || (/* @__PURE__ */ new Date()).toISOString();
     const motivoParcial = cierre.estado === estadosApi.ESTADOS.PARCIAL ? String(opciones.motivoParcial || "").trim() : null;
-    const registroCierre = { actorId: String(opciones.actorId || cierre.responsable).trim(), actorNombre: String(opciones.actorNombre || cierre.responsable).trim(), cerradoEn, motivoParcial, cobertura: cierre.cobertura };
-    setConteos((s22) => s22.map((c22) => c22.id === conteoId ? { ...c22, completado: true, estado: cierre.estado, cerradoEn, motivoParcial, coberturaCierre: cierre.cobertura, cierre: registroCierre } : c22));
+    const actorId = String(opciones.actorId || "").trim();
+    const actorNombre = String(opciones.actorNombre || cierre.responsable).trim();
+    const registroCierre = { actorId: actorId || null, actorNombre, responsableId: actorId || null, responsableNombre: actorNombre, cerradoEn, motivoParcial, cobertura: cierre.cobertura };
+    const documentoLocal = { ...conteo, completado: true, estado: cierre.estado, cerradoEn, motivoParcial, coberturaCierre: cierre.cobertura, cierre: registroCierre, _pm12CierrePendiente: { cerradoEn, actorId: actorId || null, actorNombre, motivoParcial } };
+    setConteos((s22) => s22.map((c22) => c22.id === conteoId ? { ...c22, _pm12CierrePendiente: documentoLocal._pm12CierrePendiente } : c22));
+    const documentoRemoto = await guardarDocumentoCierre(documentoLocal);
+    if (!documentoRemoto.ok) return { ...documentoRemoto, cobertura: cierre.cobertura };
+    const documentoConfirmado = documentoRemoto.conteo || documentoLocal;
+    setConteos((s22) => s22.map((c22) => c22.id === conteoId ? { ...documentoConfirmado, _pm12CierrePendiente: null, _pm12Servidor: remotoAtomico() || c22._pm12Servidor } : c22));
     registrarAuditoria("Finalizar conteo", `${cierre.estado} · ${cierre.cobertura.contados}/${cierre.cobertura.total} producto(s) · responsable: ${cierre.responsable}`);
-    return { ok: true, estado: cierre.estado, cobertura: cierre.cobertura };
+    return { ok: true, estado: documentoConfirmado.estado || cierre.estado, cobertura: cierre.cobertura, replayed: documentoRemoto.replayed === true };
   }
   function eliminarConteo(conteoId, opciones = {}) {
     const conteo = conteos.find((c) => c.id === conteoId);
@@ -111888,6 +112099,18 @@ function crearLogicaConteos({ productos, setProductos, conteos, setConteos, movi
       if (normalizado.contado) preparados.push({ item, producto: p22, valorFinal: normalizado.valor });
     }
     if (preparados.length === 0) return { ok: false, codigo: "sin_lineas_contadas", error: "No hay cantidades válidas que aplicar.", ajustados: 0, traspasados: [] };
+    if (conteo.modeloStock === "ESPACIOS") {
+      const basesEspaciales = preparados.map(({ item, valorFinal, producto: p22 }) => ({
+        productoId: p22.id,
+        espacioId: item.espacioId,
+        conteo: valorFinal,
+        cantidadBase: Number(item.cantidadBase) || 0,
+        revisionBase: item.revisionBase || null
+      }));
+      if (basesEspaciales.some((base) => !base.espacioId || !base.revisionBase)) return { ok: false, codigo: "base_espacial_incompleta", error: "El conteo no conserva la revisión del espacio. Recarga el inventario y vuelve a iniciarlo.", ajustados: 0, traspasados: [] };
+      if (!remotoAtomico() || !window.__pm12StockAtomico) return sinConexionAtomica();
+      return publicarResultadoRemoto(window.__pm12StockAtomico.aplicar(conteo, [], basesEspaciales, permisoAjuste, operationIdDeEsteAjuste));
+    }
     const esPisoVenta = conteo.ambito === "piso_venta";
     const esAlmacen = conteo.ambito === "almacen";
 
@@ -111997,7 +112220,7 @@ agregarPlan(p22, "total-limite-piso", {
     }
     return confirmarDocumento({ ...resultadoPreparado, replayed: !!resultadoLote.replayed });
   }
-  return { crearProductoEnConteo, iniciarConteo, actualizarConteoItem, actualizarResponsable, finalizarConteo, aplicarAjustes, eliminarConteo, revertirUltimaAplicacion };
+  return { crearProductoEnConteo, iniciarConteo, iniciarConteoEspacial, actualizarConteoItem, actualizarResponsable, finalizarConteo, aplicarAjustes, eliminarConteo, revertirUltimaAplicacion };
 }
 function crearLogicaProduccion({ fichasCosto, productos, setProductos, movimientos, setMovimientos, setOrdenesProduccion, registrarAuditoria, localActivoId, locales = [] }) {
   const productoEsDelLocalActivoProduccion = (p22) => !!p22 && (!localActivoId || p22.localId === localActivoId);
@@ -113162,6 +113385,9 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
   function uuidTextoCatalogoA02(valor) {
     return typeof valor === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(valor);
   }
+  function uuidCanonicoServidorA02(valor) {
+    return typeof valor === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(valor);
+  }
   function validarContextoCuentaA02(contexto, empresaId, localId) {
     if (!contexto || contexto.schemaVersion !== 1) throw new Error("contexto_cuenta_persistido_invalido");
     if (contexto.empresaId !== empresaId || contexto.localId !== localId) throw new Error("contexto_cuenta_persistido_invalido");
@@ -113173,7 +113399,10 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
       throw new Error("contexto_cuenta_persistido_invalido");
     }
     contexto.pedidoEstado = pedidoEstadoA05;
-    if (!uuidPersistidoA02(contexto.terminalId) || !uuidPersistidoA02(contexto.sessionId)) throw new Error("contexto_cuenta_persistido_invalido");
+    // Terminales de fixtures/instalaciones antiguas pueden usar UUID canónico
+    // sin bits RFC de versión. Siguen siendo identificadores server-side
+    // válidos; la cuenta, pedido y líneas mantienen la validación estricta.
+    if (!uuidCanonicoServidorA02(contexto.terminalId) || !uuidCanonicoServidorA02(contexto.sessionId)) throw new Error("contexto_cuenta_persistido_invalido");
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(contexto.operatingDay || ""))) throw new Error("contexto_cuenta_persistido_invalido");
     if (!/^[A-Z]{3}$/.test(String(contexto.currencyCode || ""))) throw new Error("contexto_cuenta_persistido_invalido");
     if (!Array.isArray(contexto.lineas) || contexto.lineas.length === 0) throw new Error("contexto_cuenta_persistido_invalido");
@@ -113191,9 +113420,10 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
     return contexto;
   }
   function leerContextoCuentaA02(empresaId, localId) {
+    const clave = claveUltimaCuentaA02(empresaId, localId);
     let raw = null;
     try {
-      raw = localStorage.getItem(claveUltimaCuentaA02(empresaId, localId));
+      raw = localStorage.getItem(clave);
     } catch (e2) {
       throw new Error("persistencia_contexto_cuenta_no_disponible");
     }
@@ -113202,9 +113432,20 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
     try {
       contexto = JSON.parse(raw);
     } catch (e2) {
-      throw new Error("contexto_cuenta_persistido_invalido");
+      // Es solo un puntero de recuperación local. Si se corrompe, se elimina
+      // para poder recuperar la cuenta desde el servidor; la clave de
+      // idempotencia pendiente se conserva y no se toca.
+      try { localStorage.removeItem(clave); } catch (e3) { /* best effort */ }
+      return null;
     }
-    return validarContextoCuentaA02(contexto, empresaId, localId);
+    try {
+      return validarContextoCuentaA02(contexto, empresaId, localId);
+    } catch (e2) {
+      // Un esquema/versionado obsoleto o un UUID incompleto no debe bloquear
+      // la recuperación explícita de una cuenta abierta que sigue en servidor.
+      try { localStorage.removeItem(clave); } catch (e3) { /* best effort */ }
+      return null;
+    }
   }
   function guardarContextoCuentaA02(empresaId, localId, contexto) {
     const validado = validarContextoCuentaA02(contexto, empresaId, localId);
@@ -115436,6 +115677,15 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
         terminalesSesion: nombresPM5.terminalesSesion,
         terminalId: base.terminalId || nombresPM5.terminalIdSesion
       });
+      let stockDiagnostico = null;
+      let stockDiagnosticoError = "";
+      const diagnosticoStockR = await contexto.supabase.rpc("abc_consultar_estado_stock_cierre", {
+        p_empresa_id: contexto.empresaId,
+        p_local_id: contexto.localId,
+        p_session_id: contexto.sessionId
+      });
+      if (diagnosticoStockR?.error) stockDiagnosticoError = errorRpcA02(diagnosticoStockR.error);
+      else stockDiagnostico = diagnosticoStockR?.data || null;
       if (contexto.sessionEstado === "EN_CIERRE") {
         const { data, error } = await contexto.supabase.rpc("abc_previsualizar_arqueo_caja", {
           p_empresa_id: contexto.empresaId,
@@ -115445,15 +115695,15 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
           p_currency_code: "EUR"
         });
         if (error) return { ...base, arqueoError: errorRpcA02(error) };
-        return { ...base, arqueoPrevio: data || null };
+        return { ...base, arqueoPrevio: data || null, stockDiagnostico, stockDiagnosticoError };
       }
-      if (!["CIERRE_PROVISIONAL", "CERRADA_FINAL"].includes(contexto.sessionEstado)) return base;
+      if (!["CIERRE_PROVISIONAL", "CERRADA_FINAL"].includes(contexto.sessionEstado)) return { ...base, stockDiagnostico, stockDiagnosticoError };
       const { data, error } = await contexto.supabase.rpc("abc_obtener_diferencia_caja", {
         p_empresa_id: contexto.empresaId,
         p_local_id: contexto.localId,
         p_session_id: contexto.sessionId
       });
-      if (error) return { ...base, diferenciaError: errorRpcA02(error) };
+      if (error) return { ...base, diferenciaError: errorRpcA02(error), stockDiagnostico, stockDiagnosticoError };
       const cierre = data || {};
       let conteo = null;
       let conteoError = "";
@@ -115466,7 +115716,7 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
         if (recuperado?.error) conteoError = errorRpcA02(recuperado.error);
         else conteo = recuperado?.data?.conteo || null;
       }
-      return { ...base, ...cierre, ok: true, sessionEstado: contexto.sessionEstado, conteo, conteoError };
+      return { ...base, ...cierre, ok: true, sessionEstado: contexto.sessionEstado, conteo, conteoError, stockDiagnostico, stockDiagnosticoError };
     } catch (error) {
       return respuestaErrorA06(error);
     }
@@ -117061,14 +117311,28 @@ function crearLogicaTraspasos({ productos, setProductos, movimientos, setMovimie
       const operationId = uid();
       try {
         const supabase = await window.getSupabaseClient();
-        const r3 = await supabase.rpc("trasladar_stock_interno", { p_operation_id: operationId, p_empresa_id: empresaId, p_local_id: localActivoId, p_producto_id: productoId, p_origen: direccion === "a_piso" ? "almacen" : "piso", p_destino: direccion === "a_piso" ? "piso" : "almacen", p_cantidad: cant, p_datos: { direccion, referencia: "L&A Suite" } });
+        const usaStockEspacial = await leerStockEspacialActivoPM17(supabase, empresaId, localActivoId);
+        let r3;
+        if (usaStockEspacial) {
+          const compatibilidad = await supabase.from("stock_espacio_cubeta_compatibilidad").select("espacio_id,cubeta").eq("empresa_id", empresaId).eq("local_id", localActivoId).eq("activo", true).in("cubeta", ["ALMACEN", "VENTA"]);
+          if (compatibilidad.error) throw compatibilidad.error;
+          const origenCubeta = direccion === "a_piso" ? "ALMACEN" : "VENTA";
+          const destinoCubeta = direccion === "a_piso" ? "VENTA" : "ALMACEN";
+          const origen = (compatibilidad.data || []).find((espacio) => espacio.cubeta === origenCubeta);
+          const destino = (compatibilidad.data || []).find((espacio) => espacio.cubeta === destinoCubeta);
+          if (!origen || !destino) throw new Error("espacio_compatibilidad_requerida");
+          r3 = await supabase.rpc("trasladar_stock_espacio", { p_operation_id: operationId, p_empresa_id: empresaId, p_local_id: localActivoId, p_producto_id: productoId, p_espacio_origen_id: origen.id, p_espacio_destino_id: destino.id, p_cantidad: cant, p_datos: { direccion, referencia: "L&A Suite" } });
+        } else {
+          r3 = await supabase.rpc("trasladar_stock_interno", { p_operation_id: operationId, p_empresa_id: empresaId, p_local_id: localActivoId, p_producto_id: productoId, p_origen: direccion === "a_piso" ? "almacen" : "piso", p_destino: direccion === "a_piso" ? "piso" : "almacen", p_cantidad: cant, p_datos: { direccion, referencia: "L&A Suite" } });
+        }
         if (r3.error) throw r3.error;
         await sincronizarStockPm07({ setProductos, setMovimientos, localActivoId });
         setTraspasos((s22) => [{ id: operationId, operationId, localId: localActivoId || prod.localId || null, productoId, nombre: prod.nombre, cantidad: cant, direccion, fecha: todayISO(), hora: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 5), _pm07Servidor: true }, ...s22]);
         return { ok: true, operationId, replayed: !!r3.data?.replayed };
       } catch (error) {
         const msg = String(error?.message || "");
-        if (msg.includes("stock_insuficiente_ubicacion")) return { ok: false, error: "No hay stock suficiente en la ubicaci\xF3n de origen." };
+        if (msg.includes("stock_insuficiente_ubicacion") || msg.includes("stock_insuficiente_espacio")) return { ok: false, error: "No hay stock suficiente en la ubicaci\xF3n de origen." };
+        if (msg.includes("espacio_compatibilidad_requerida")) return { ok: false, error: "Configura un almacén y un piso de venta compatibles antes de trasladar stock." };
         return { ok: false, error: "No se pudo confirmar el traspaso con el servidor. No se modific\xF3 el stock local." };
       }
     }
@@ -117753,6 +118017,7 @@ function crearLogicaAlbaranes({
         }
       }
       const cliente = await window.getSupabaseClient();
+      const usaStockEspacial = await leerStockEspacialActivoPM17(cliente, empresaId, localActivoId);
       const lineasStock = (lineasResueltas || []).map((linea) => {
         const producto = porId.get(linea.productoId) || {};
         return {
@@ -117764,11 +118029,12 @@ function crearLogicaAlbaranes({
           unidad: producto.unidad || linea.unidad || "ud"
         };
       });
-      const respuesta = await cliente.rpc("registrar_entrada_stock", {
+      const respuesta = await cliente.rpc(usaStockEspacial ? "registrar_entrada_stock_espacio" : "registrar_entrada_stock", {
         p_operation_id: operationId,
         p_empresa_id: empresaId,
         p_local_id: localActivoId,
         p_lineas: lineasStock,
+        ...(usaStockEspacial ? { p_espacio_id: null } : {}),
         p_datos: { origen: "albaran", documentoId, documentoNumero: documentoNumero || "", version: 1 }
       });
       if (respuesta.error) throw respuesta.error;
@@ -121482,7 +121748,7 @@ function BloqueAplicarAjustes({ activo, procesandoCierre, onAplicar, onCerrarSin
   }
   return /* @__PURE__ */ import_react4.default.createElement("div", { className: "mt-4 flex gap-2 flex-wrap no-imprimir" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { disabled: procesandoCierre, onClick: onAplicar }, procesandoCierre ? "Aplicando…" : "Aplicar ajustes al stock"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: onCerrarSinAjustar, disabled: procesandoCierre }, "Cerrar sin ajustar"));
 }
-function InventarioCiego({ productos, proveedores, conteos, iniciarConteo, actualizarConteoItem, actualizarResponsable, finalizarConteo, aplicarAjustes, eliminarConteo, revertirUltimaAplicacion, productoPorId, crearProductoEnConteo, clasificacionABC, almacenCongelado, puedeAplicarAjustes = false, empresa = null }) {
+function InventarioCiego({ productos, proveedores, conteos, iniciarConteo, iniciarConteoEspacial, actualizarConteoItem, actualizarResponsable, finalizarConteo, aplicarAjustes, eliminarConteo, revertirUltimaAplicacion, productoPorId, crearProductoEnConteo, clasificacionABC, almacenCongelado, puedeAplicarAjustes = false, empresa = null, espaciosLocales = [], localActivoId = null, empresaId = null }) {
   const [activoId, setActivoId] = (0, import_react4.useState)(null);
   const activo = conteos.find((c22) => c22.id === activoId);
   const [showNuevo, setShowNuevo] = (0, import_react4.useState)(false);
@@ -121498,6 +121764,36 @@ function InventarioCiego({ productos, proveedores, conteos, iniciarConteo, actua
   const [confirmarCierreParcial, setConfirmarCierreParcial] = (0, import_react4.useState)(false);
   const [motivoCierreParcial, setMotivoCierreParcial] = (0, import_react4.useState)("");
   const [errorCierre, setErrorCierre] = (0, import_react4.useState)("");
+  const [espacioInventarioId, setEspacioInventarioId] = (0, import_react4.useState)("");
+  const [procesandoConteoEspacial, setProcesandoConteoEspacial] = (0, import_react4.useState)(false);
+  const [errorConteoEspacial, setErrorConteoEspacial] = (0, import_react4.useState)("");
+  const [stockEspacialActivo, setStockEspacialActivo] = (0, import_react4.useState)(false);
+  const espaciosActivosLocal = (espaciosLocales || []).filter((espacio) => espacio.localId === localActivoId && espacio.activo !== false);
+  (0, import_react4.useEffect)(() => {
+    let cancelado = false;
+    setStockEspacialActivo(false);
+    if (!empresaId || !localActivoId || typeof window === "undefined" || !window.__nubeActiva || typeof window.getSupabaseClient !== "function") return () => { cancelado = true; };
+    window.getSupabaseClient().then((cliente) => leerStockEspacialActivoPM17(cliente, empresaId, localActivoId)).then((activoServidor) => {
+      if (!cancelado) setStockEspacialActivo(activoServidor === true);
+    }).catch(() => {
+      if (!cancelado) setStockEspacialActivo(false);
+    });
+    return () => { cancelado = true; };
+  }, [empresaId, localActivoId, espaciosLocales.length]);
+  async function comenzarConteoEspacial() {
+    if (!espacioInventarioId || typeof iniciarConteoEspacial !== "function") return;
+    setErrorConteoEspacial("");
+    setProcesandoConteoEspacial(true);
+    try {
+      const resultado = await iniciarConteoEspacial(espacioInventarioId);
+      if (resultado?.ok) setActivoId(resultado.id);
+      else setErrorConteoEspacial(resultado?.error || "No se pudo iniciar el conteo por espacio.");
+    } catch (error) {
+      setErrorConteoEspacial(error?.message || "No se pudo iniciar el conteo por espacio.");
+    } finally {
+      setProcesandoConteoEspacial(false);
+    }
+  }
   const blankNuevo = { codigo: "", nombre: "", categoria: "", unidad: "unidad", costo: "", precioVenta: "", stockMinimo: "", ubicacion: "", proveedorId: "", cantidadContada: "" };
   const [nuevo, setNuevo] = (0, import_react4.useState)(blankNuevo);
   const [errorNuevo, setErrorNuevo] = (0, import_react4.useState)("");
@@ -121523,6 +121819,10 @@ function InventarioCiego({ productos, proveedores, conteos, iniciarConteo, actua
       return;
     }
     setErrorNuevo("");
+    if (activo.modeloStock === "ESPACIOS") {
+      setErrorNuevo("En un conteo por espacio no se pueden dar de alta productos sin asignación espacial.");
+      return;
+    }
     const { cantidadContada, ...datosProducto } = nuevo;
     crearProductoEnConteo(activo.id, datosProducto, cantidadContada);
     setNuevo(blankNuevo);
@@ -121531,25 +121831,29 @@ function InventarioCiego({ productos, proveedores, conteos, iniciarConteo, actua
   const esPisoVenta = activo?.ambito === "piso_venta";
   const esAlmacen = activo?.ambito === "almacen";
   const coberturaActivo = activo && typeof window !== "undefined" && window.__pm12ConteoEstados ? window.__pm12ConteoEstados.resumenCobertura(activo.items) : { total: 0, contados: 0, pendientes: 0, invalidos: 0, porcentaje: 0 };
-  function solicitarFinalizacion() {
+  async function solicitarFinalizacion() {
     if (!activo) return;
     setErrorCierre("");
     const responsable = String((activo.responsables || {}).contadoPor || "").trim();
-    const resultado = finalizarConteo(activo.id, { actorId: responsable, actorNombre: responsable });
+    const resultado = await finalizarConteo(activo.id, { actorNombre: responsable });
     if (resultado.ok) return;
     if (resultado.codigo === "cobertura_incompleta") { setConfirmarCierreParcial(true); return; }
     setErrorCierre(resultado.error);
   }
-  function confirmarFinalizacionParcial() {
+  async function confirmarFinalizacionParcial() {
     if (!activo) return;
     setErrorCierre("");
     const responsable = String((activo.responsables || {}).contadoPor || "").trim();
-    const resultado = finalizarConteo(activo.id, { confirmarParcial: true, motivoParcial: motivoCierreParcial, actorId: responsable, actorNombre: responsable });
+    const resultado = await finalizarConteo(activo.id, { confirmarParcial: true, motivoParcial: motivoCierreParcial, actorNombre: responsable });
     if (!resultado.ok) { setErrorCierre(resultado.error); return; }
     setConfirmarCierreParcial(false);
     setMotivoCierreParcial("");
   }
-  function referenciaSistema(p22) {
+  function referenciaSistema(p22, item = null) {
+    if (activo?.modeloStock === "ESPACIOS") {
+      const baseEspacial = item || (activo.items || []).find((fila) => fila.productoId === p22.id);
+      return Number(baseEspacial?.cantidadBase) || 0;
+    }
     if (esPisoVenta) return Number(p22.stockPisoVenta) || 0;
     if (esAlmacen) return Math.max(0, (Number(p22.stock) || 0) - (Number(p22.stockPisoVenta) || 0));
     return Number(p22.stock) || 0;
@@ -121559,7 +121863,7 @@ function InventarioCiego({ productos, proveedores, conteos, iniciarConteo, actua
     if (!p22) return null;
     const cf = valorCF(it2);
     if (cf === null) return null;
-    const referencia = referenciaSistema(p22);
+    const referencia = referenciaSistema(p22, it2);
     const dif = cf - referencia;
     const impacto = dif * (Number(p22.costo) || 0);
     return { producto: p22, item: it2, cf, dif, impacto };
@@ -121626,10 +121930,11 @@ ${cuerpo}`;
     doc.save(nombreArchivo);
     window.open(`https://wa.me/?text=${encodeURIComponent(textoResultadoConteo())}`, "_blank");
   }
+  const controlesEspaciales = /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, errorConteoEspacial && /* @__PURE__ */ import_react4.default.createElement("div", { role: "alert", className: "mb-2 rounded-lg px-3 py-2 text-[12px]", style: { background: C2.redSoft, color: C2.red } }, errorConteoEspacial), activo?.modeloStock === "ESPACIOS" && /* @__PURE__ */ import_react4.default.createElement("span", { className: "text-[12px] px-2 py-1 rounded-lg", style: { background: C2.accentSoft, color: C2.ink } }, "Espacio: ", activo.espacioNombre || activo.espaciosIds?.[0] || "seleccionado"), stockEspacialActivo && !activo && espaciosActivosLocal.length > 0 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center gap-2 flex-wrap" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: espacioInventarioId, onChange: (e2) => { setEspacioInventarioId(e2.target.value); setErrorConteoEspacial(""); }, className: "rounded-lg px-2 py-1.5 text-[12px]", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } }, /* @__PURE__ */ import_react4.default.createElement("option", { value: "" }, "Espacio…"), espaciosActivosLocal.map((espacio) => /* @__PURE__ */ import_react4.default.createElement("option", { key: espacio.id, value: espacio.id }, espacio.nombre || espacio.id))), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, disabled: !espacioInventarioId || procesandoConteoEspacial, onClick: comenzarConteoEspacial }, procesandoConteoEspacial ? "Cargando…" : "Contar espacio")));
   return /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement(
     SectionTitle,
     {
-      action: /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setVerHoja(true) }, /* @__PURE__ */ import_react4.default.createElement(ClipboardList, { size: 15 }), " Hoja para contar"), !activo && /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: () => setActivoId(iniciarConteo("total")) }, /* @__PURE__ */ import_react4.default.createElement(Plus, { size: 15 }), " Contar todo el local"), !activo && /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setActivoId(iniciarConteo("piso_venta")) }, /* @__PURE__ */ import_react4.default.createElement(Plus, { size: 15 }), " Contar solo el piso de venta"), !activo && /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setActivoId(iniciarConteo("almacen")) }, /* @__PURE__ */ import_react4.default.createElement(Plus, { size: 15 }), " Contar solo el almac\xE9n (trastienda, sin elaborados)"))
+      action: /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2 flex-wrap items-center" }, controlesEspaciales, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setVerHoja(true) }, /* @__PURE__ */ import_react4.default.createElement(ClipboardList, { size: 15 }), " Hoja para contar"), !activo && !stockEspacialActivo && /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: () => setActivoId(iniciarConteo("total")) }, /* @__PURE__ */ import_react4.default.createElement(Plus, { size: 15 }), " Contar todo el local"), !activo && !stockEspacialActivo && /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setActivoId(iniciarConteo("piso_venta")) }, /* @__PURE__ */ import_react4.default.createElement(Plus, { size: 15 }), " Contar solo el piso de venta"), !activo && !stockEspacialActivo && /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setActivoId(iniciarConteo("almacen")) }, /* @__PURE__ */ import_react4.default.createElement(Plus, { size: 15 }), " Contar solo el almac\xE9n (trastienda, sin elaborados)"))
     },
     "Inventario ciego"
   ), confirmarCierreParcial && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => { setConfirmarCierreParcial(false); setMotivoCierreParcial(""); }, title: "Cerrar conteo parcial" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] mb-3" }, "Has contado ", /* @__PURE__ */ import_react4.default.createElement("b", null, coberturaActivo.contados, " de ", coberturaActivo.total), " productos. Los ", coberturaActivo.pendientes, " restantes quedarán identificados como pendientes; no se tratarán como cero."), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Motivo del cierre parcial" }, /* @__PURE__ */ import_react4.default.createElement("textarea", { value: motivoCierreParcial, onChange: (e2) => setMotivoCierreParcial(e2.target.value), rows: 3, placeholder: "Ej.: faltaba revisar la cámara frigorífica", className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } })), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2 mt-3" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => { setConfirmarCierreParcial(false); setMotivoCierreParcial(""); } }, "Seguir contando"), /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: confirmarFinalizacionParcial }, "Confirmar cierre parcial"))), resumenCierre && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: C2.accentSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-start justify-between gap-2" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]" }, resumenCierre.ok === false ? resumenCierre.error : resumenCierre.ajustados === 0 ? "Todo coincid\xEDa \u2014 no hizo falta ning\xFAn ajuste." : /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, resumenCierre.ajustados, " producto(s) ajustado(s).", resumenCierre.traspasados.filter((t22) => t22.tipoTraspaso === "sobra").length > 0 && /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, " ", "De ellos, ", resumenCierre.traspasados.filter((t22) => t22.tipoTraspaso === "sobra").length, " ten\xEDan sobrante y se traspasaron solos al piso de venta:", " ", resumenCierre.traspasados.filter((t22) => t22.tipoTraspaso === "sobra").map((t22) => `${t22.nombre} (+${fmt(t22.cantidad)})`).join(", "), "."), resumenCierre.traspasados.filter((t22) => t22.tipoTraspaso === "falta").length > 0 && /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, " ", resumenCierre.traspasados.filter((t22) => t22.tipoTraspaso === "falta").length, " ten\xEDan menos de lo esperado en almac\xE9n \u2014 se asume que ya estaban en el piso de venta sin registrar, y se traspasaron ah\xED (el total no cambi\xF3, no se cuenta como merma):", " ", resumenCierre.traspasados.filter((t22) => t22.tipoTraspaso === "falta").map((t22) => `${t22.nombre} (+${fmt(t22.cantidad)})`).join(", "), "."))), /* @__PURE__ */ import_react4.default.createElement("button", { onClick: () => setResumenCierre(null), className: "shrink-0", style: { color: C2.inkSoft } }, /* @__PURE__ */ import_react4.default.createElement(X2, { size: 16 })))), almacenCongelado && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: C2.amberSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-start gap-2 text-[12.5px]" }, /* @__PURE__ */ import_react4.default.createElement(TriangleAlert, { size: 16, color: C2.amber, style: { marginTop: 2, flexShrink: 0 } }), /* @__PURE__ */ import_react4.default.createElement("span", null, /* @__PURE__ */ import_react4.default.createElement("b", null, "Almac\xE9n congelado."), " Mientras haya un conteo abierto no se pueden registrar entradas ni salidas, para que el descuadre no salga falseado. Finaliza el conteo para desbloquearlo."))), !activo && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: C2.accentSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-start gap-2 text-[12.5px]", style: { color: C2.ink } }, /* @__PURE__ */ import_react4.default.createElement(EyeOff, { size: 16, style: { marginTop: 2, flexShrink: 0 } }), /* @__PURE__ */ import_react4.default.createElement("span", null, "Durante el conteo no se muestra la existencia del sistema: cuentas f\xEDsicamente y anotas la cantidad. Al finalizar ver\xE1s las diferencias contra el stock registrado, valoradas en euros."))), activo && !activo.completado && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] font-semibold mb-3 flex items-center gap-1.5" }, /* @__PURE__ */ import_react4.default.createElement(Eye, { size: 15 }), " Captura de conteos", /* @__PURE__ */ import_react4.default.createElement(Pill2, { color: esPisoVenta || esAlmacen ? C2.amber : C2.inkSoft }, esPisoVenta ? "Solo piso de venta" : esAlmacen ? "Solo almac\xE9n (trastienda)" : "Todo el local")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid grid-cols-2 gap-x-3 mb-4" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Contado por" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: (activo.responsables || {}).contadoPor || "", onChange: (e2) => actualizarResponsable(activo.id, "contadoPor", e2.target.value), placeholder: "Nombre" })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Revisado por (opcional)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: (activo.responsables || {}).revisor || "", onChange: (e2) => actualizarResponsable(activo.id, "revisor", e2.target.value), placeholder: "Responsable" }))), /* @__PURE__ */ import_react4.default.createElement("div", { style: { overflowX: "auto" } }, /* @__PURE__ */ import_react4.default.createElement("table", { className: "w-full text-[12px]", style: { borderCollapse: "collapse" } }, /* @__PURE__ */ import_react4.default.createElement("thead", null, /* @__PURE__ */ import_react4.default.createElement("tr", null, /* @__PURE__ */ import_react4.default.createElement("th", { className: "py-2 px-2 text-left", style: { background: C2.chrome, color: "#fff", width: 30 } }, "N\xBA"), /* @__PURE__ */ import_react4.default.createElement("th", { className: "py-2 px-2 text-left", style: { background: C2.chrome, color: "#fff" } }, "Descripci\xF3n del producto"), /* @__PURE__ */ import_react4.default.createElement("th", { className: "py-2 px-2 text-center", style: { background: C2.chrome, color: "#fff", width: 58 } }, "U/M"), /* @__PURE__ */ import_react4.default.createElement("th", { className: "py-2 px-2 text-center", style: { background: C2.chrome, color: "#fff", width: 96 } }, "Conteo"))), /* @__PURE__ */ import_react4.default.createElement("tbody", null, (() => {
@@ -123168,8 +123473,252 @@ function GestorEmpresas({ empresas, setEmpresas, locales = [], esPropietario = t
 function empresaDestinoParaNuevoLocalPM15(empresaNuevaId, empresaPrincipalId) {
   return empresaNuevaId || empresaPrincipalId || "";
 }
-function Locales({ locales, localActivoId, esPropietario = true, fallosGuardado = [], registrarAuditoria = () => {
-}, crearLocal, actualizarLocal, desactivarLocal, cambiarLocalActivo, configEmpresa, empresas, setEmpresas, marcarFormularioAbiertoPM15 = () => {} }) {
+const TIPOS_ESPACIO_LOCAL = [
+  { id: "ALMACEN", label: "Almacén" },
+  { id: "VENTA", label: "Venta" },
+  { id: "PREPARACION", label: "Preparación" }
+];
+
+function estructuraEspaciosIniciales(locales, plantas, espacios) {
+  const plantasFinales = Array.isArray(plantas) ? [...plantas] : [];
+  const espaciosFinales = Array.isArray(espacios) ? [...espacios] : [];
+  const activos = (locales || []).filter((local) => local && local.activo !== false && !local.fusionadoEn);
+  activos.forEach((local) => {
+    if (espaciosFinales.some((espacio) => espacio.localId === local.id)) return;
+    const base = `legacy:${local.id}:`;
+    espaciosFinales.push({ id: `${base}almacen-general`, localId: local.id, empresaId: local.empresaId || null, plantaId: null, nombre: "Almacén general", tipo: "ALMACEN", ubicacionDetalle: "", descripcion: "Espacio inicial del local", orden: 0, activo: true, heredado: true });
+    espaciosFinales.push({ id: `${base}piso-venta`, localId: local.id, empresaId: local.empresaId || null, plantaId: null, nombre: "Piso de venta", tipo: "VENTA", ubicacionDetalle: "", descripcion: "Espacio inicial del local", orden: 1, activo: true, heredado: true });
+  });
+  return { plantas: plantasFinales, espacios: espaciosFinales };
+}
+
+async function leerEstructuraEspaciosServidor(empresaIds, localIds) {
+  if (typeof window === "undefined" || !window.__nubeActiva || typeof window.getSupabaseClient !== "function") return null;
+  const empresas = [...new Set((empresaIds || []).map((id) => String(id || "").trim()).filter(Boolean))];
+  const locales = [...new Set((localIds || []).map((id) => String(id || "").trim()).filter(Boolean))];
+  if (!empresas.length || !locales.length) return null;
+  try {
+    const supabase = await window.getSupabaseClient();
+    if (!supabase) return null;
+    const [plantasRespuesta, espaciosRespuesta] = await Promise.all([
+      supabase.from("local_plantas").select("id,empresa_id,local_id,nombre,orden,descripcion,activo,created_at,updated_at").in("empresa_id", empresas).in("local_id", locales).order("orden", { ascending: true }).order("nombre", { ascending: true }),
+      supabase.from("local_espacios").select("id,empresa_id,local_id,planta_id,nombre,tipo,ubicacion_detalle,descripcion,orden,activo,created_at,updated_at").in("empresa_id", empresas).in("local_id", locales).order("orden", { ascending: true }).order("nombre", { ascending: true })
+    ]);
+    if (plantasRespuesta.error || espaciosRespuesta.error) return null;
+    const plantas = (plantasRespuesta.data || []).map((fila) => ({
+      id: fila.id,
+      localId: fila.local_id,
+      empresaId: fila.empresa_id,
+      nombre: fila.nombre,
+      orden: Number(fila.orden) || 0,
+      descripcion: fila.descripcion || "",
+      activo: fila.activo !== false,
+      creadoEn: fila.created_at || null,
+      actualizadoEn: fila.updated_at || null,
+      heredado: String(fila.id || "").startsWith("legacy:")
+    }));
+    const espacios = (espaciosRespuesta.data || []).map((fila) => ({
+      id: fila.id,
+      localId: fila.local_id,
+      empresaId: fila.empresa_id,
+      plantaId: fila.planta_id || null,
+      nombre: fila.nombre,
+      tipo: fila.tipo || "ALMACEN",
+      ubicacionDetalle: fila.ubicacion_detalle || "",
+      descripcion: fila.descripcion || "",
+      orden: Number(fila.orden) || 0,
+      activo: fila.activo !== false,
+      creadoEn: fila.created_at || null,
+      actualizadoEn: fila.updated_at || null,
+      heredado: String(fila.id || "").startsWith("legacy:")
+    }));
+    return { plantas, espacios };
+  } catch (_error) {
+    // La migración es opt-in por entorno durante esta fase. Si todavía no
+    // existe en el servidor compartido, la aplicación conserva el respaldo
+    // local sin mostrar un error ni intentar escribir nada automáticamente.
+    return null;
+  }
+}
+
+function crearLogicaEspaciosLocales({ plantas, setPlantas, espacios, setEspacios, registrarAuditoria = () => {}, locales = [] }) {
+  const rpcEspacios = async (nombre, parametros) => {
+    if (typeof window === "undefined" || !window.__nubeActiva) return null;
+    const supabase = await window.getSupabaseClient();
+    const { data, error } = await supabase.rpc(nombre, parametros);
+    if (error) throw error;
+    return data;
+  };
+  const localValido = (id) => locales.find((local) => local.id === id && local.activo !== false && !local.fusionadoEn);
+  const tipoValido = (tipo) => TIPOS_ESPACIO_LOCAL.some((item) => item.id === tipo) ? tipo : "ALMACEN";
+  const nombreDuplicado = (lista, localId, nombre, excluirId = null) => lista.some((item) => item.localId === localId && item.id !== excluirId && item.activo !== false && String(item.nombre).trim().toLowerCase() === nombre.toLowerCase());
+  async function crearPlantaLocal({ localId, empresaId, nombre, orden = 0, descripcion = "" }) {
+    const local = localValido(localId);
+    const limpio = String(nombre || "").trim();
+    if (!local || !empresaId) return { ok: false, error: "Selecciona un local válido." };
+    if (!limpio) return { ok: false, error: "Ponle un nombre a la planta o piso." };
+    if (limpio.length > 120) return { ok: false, error: "El nombre no puede superar 120 caracteres." };
+    if (nombreDuplicado(plantas, localId, limpio)) return { ok: false, error: "Ya existe una planta activa con ese nombre en este local." };
+    const id = uid();
+    try {
+      const remoto = await rpcEspacios("crear_planta_local", { p_id: id, p_empresa_id: empresaId, p_local_id: localId, p_nombre: limpio, p_orden: Number(orden) || 0, p_descripcion: String(descripcion || "").trim() });
+      const nueva = { id, localId, empresaId, nombre: limpio, orden: Number(orden) || 0, descripcion: String(descripcion || "").trim(), activo: true, creadoEn: (/* @__PURE__ */ new Date()).toISOString() };
+      setPlantas((actuales) => [...actuales, remoto && typeof remoto === "object" ? { ...nueva, ...remoto, id: remoto.id || id } : nueva]);
+      registrarAuditoria("Crear planta", `${limpio} · ${local.nombre}`);
+      return { ok: true, planta: nueva };
+    } catch (error) { return { ok: false, error: error?.message || "No se pudo guardar la planta." }; }
+  }
+  async function actualizarPlantaLocal(id, datos) {
+    const actual = plantas.find((item) => item.id === id);
+    if (!actual) return { ok: false, error: "No se encontró la planta." };
+    const nombre = datos.nombre === undefined ? actual.nombre : String(datos.nombre || "").trim();
+    if (!nombre) return { ok: false, error: "Ponle un nombre a la planta o piso." };
+    if (nombreDuplicado(plantas, actual.localId, nombre, id)) return { ok: false, error: "Ya existe otra planta activa con ese nombre." };
+    try {
+      await rpcEspacios("actualizar_planta_local", { p_id: id, p_nombre: nombre, p_orden: datos.orden === undefined ? null : Number(datos.orden) || 0, p_descripcion: datos.descripcion === undefined ? null : String(datos.descripcion || "").trim(), p_activo: datos.activo === undefined ? null : !!datos.activo });
+      setPlantas((actuales) => actuales.map((planta) => planta.id === id ? { ...planta, ...datos, nombre } : planta));
+      return { ok: true };
+    } catch (error) { return { ok: false, error: error?.message || "No se pudo actualizar la planta." }; }
+  }
+  async function desactivarPlantaLocal(id) {
+    if (espacios.some((espacio) => espacio.plantaId === id && espacio.activo !== false)) return { ok: false, error: "Desplaza o desactiva primero los espacios de esta planta." };
+    return actualizarPlantaLocal(id, { activo: false });
+  }
+  async function crearEspacioLocal({ localId, empresaId, plantaId = null, nombre, tipo = "ALMACEN", ubicacionDetalle = "", descripcion = "", orden = 0 }) {
+    const local = localValido(localId);
+    const limpio = String(nombre || "").trim();
+    if (!local || !empresaId) return { ok: false, error: "Selecciona un local válido." };
+    if (!limpio) return { ok: false, error: "Ponle un nombre al espacio." };
+    if (limpio.length > 120) return { ok: false, error: "El nombre no puede superar 120 caracteres." };
+    if (plantaId && !plantas.some((planta) => planta.id === plantaId && planta.localId === localId && planta.activo !== false)) return { ok: false, error: "Selecciona una planta activa de este local." };
+    if (nombreDuplicado(espacios, localId, limpio)) return { ok: false, error: "Ya existe un espacio activo con ese nombre en este local." };
+    const id = uid();
+    try {
+      const remoto = await rpcEspacios("crear_espacio_local", { p_id: id, p_empresa_id: empresaId, p_local_id: localId, p_planta_id: plantaId || null, p_nombre: limpio, p_tipo: tipoValido(tipo), p_ubicacion_detalle: String(ubicacionDetalle || "").trim(), p_descripcion: String(descripcion || "").trim(), p_orden: Number(orden) || 0 });
+      const nuevo = { id, localId, empresaId, plantaId: plantaId || null, nombre: limpio, tipo: tipoValido(tipo), ubicacionDetalle: String(ubicacionDetalle || "").trim(), descripcion: String(descripcion || "").trim(), orden: Number(orden) || 0, activo: true, creadoEn: (/* @__PURE__ */ new Date()).toISOString() };
+      setEspacios((actuales) => [...actuales, remoto && typeof remoto === "object" ? { ...nuevo, ...remoto, id: remoto.id || id } : nuevo]);
+      registrarAuditoria("Crear espacio", `${limpio} · ${local.nombre}`);
+      return { ok: true, espacio: nuevo };
+    } catch (error) { return { ok: false, error: error?.message || "No se pudo guardar el espacio." }; }
+  }
+  async function actualizarEspacioLocal(id, datos) {
+    const actual = espacios.find((item) => item.id === id);
+    if (!actual) return { ok: false, error: "No se encontró el espacio." };
+    const nombre = datos.nombre === undefined ? actual.nombre : String(datos.nombre || "").trim();
+    if (!nombre) return { ok: false, error: "Ponle un nombre al espacio." };
+    if (nombreDuplicado(espacios, actual.localId, nombre, id)) return { ok: false, error: "Ya existe otro espacio activo con ese nombre." };
+    try {
+      await rpcEspacios("actualizar_espacio_local", { p_id: id, p_planta_id: datos.plantaId === undefined ? null : datos.plantaId || "", p_nombre: nombre, p_tipo: datos.tipo === undefined ? null : tipoValido(datos.tipo), p_ubicacion_detalle: datos.ubicacionDetalle === undefined ? null : String(datos.ubicacionDetalle || "").trim(), p_descripcion: datos.descripcion === undefined ? null : String(datos.descripcion || "").trim(), p_orden: datos.orden === undefined ? null : Number(datos.orden) || 0, p_activo: datos.activo === undefined ? null : !!datos.activo });
+      setEspacios((actuales) => actuales.map((espacio) => espacio.id === id ? { ...espacio, ...datos, nombre } : espacio));
+      return { ok: true };
+    } catch (error) { return { ok: false, error: error?.message || "No se pudo actualizar el espacio." }; }
+  }
+  async function desactivarEspacioLocal(id) { return actualizarEspacioLocal(id, { activo: false }); }
+  async function eliminarEspacioLocal(id) {
+    const espacio = espacios.find((item) => item.id === id);
+    if (!espacio) return { ok: false, error: "No se encontró el espacio." };
+    if (espacio.heredado) return { ok: false, error: "Los espacios iniciales se desactivan, no se eliminan." };
+    try { await rpcEspacios("eliminar_espacio_local", { p_id: id }); setEspacios((actuales) => actuales.filter((item) => item.id !== id)); return { ok: true }; }
+    catch (error) { return { ok: false, error: error?.message || "No se puede eliminar un espacio con stock o historial." }; }
+  }
+  return { crearPlantaLocal, actualizarPlantaLocal, desactivarPlantaLocal, crearEspacioLocal, actualizarEspacioLocal, desactivarEspacioLocal, eliminarEspacioLocal };
+}
+
+function GestionEspaciosLocalLegacy({ local, plantas = [], espacios = [], esPropietario = false, permisosEspacios = null, crearPlantaLocal, actualizarPlantaLocal, desactivarPlantaLocal, actualizarEspacioLocal, desactivarEspacioLocal, crearEspacioLocal, eliminarEspacioLocal }) {
+  const h = import_react4.default.createElement;
+  const [mostrarPlanta, setMostrarPlanta] = import_react4.default.useState(false);
+  const [mostrarEspacio, setMostrarEspacio] = import_react4.default.useState(false);
+  const [plantaNombre, setPlantaNombre] = import_react4.default.useState("");
+  const [plantaEditando, setPlantaEditando] = import_react4.default.useState(null);
+  const [editando, setEditando] = import_react4.default.useState(null);
+  const [form, setForm] = import_react4.default.useState({ nombre: "", tipo: "ALMACEN", plantaId: "", ubicacionDetalle: "", descripcion: "" });
+  const [mensaje, setMensaje] = import_react4.default.useState("");
+  const [error, setError] = import_react4.default.useState("");
+  const permisos = permisosEspacios || (typeof window !== "undefined" ? window.__pm12PermisosEspacios : null);
+  const puede = (clave) => esPropietario || permisos?.[clave] === true;
+  const plantasLocal = plantas.filter((planta) => planta.localId === local.id && planta.activo !== false);
+  const plantasTodasLocal = plantas.filter((planta) => planta.localId === local.id);
+  const espaciosLocal = espacios.filter((espacio) => espacio.localId === local.id);
+  const cerrarForm = () => { setMostrarEspacio(false); setEditando(null); setForm({ nombre: "", tipo: "ALMACEN", plantaId: "", ubicacionDetalle: "", descripcion: "" }); };
+  const guardarPlanta = async () => {
+    if (!puede(plantaEditando ? "espaciosEditar" : "espaciosCrear")) return setError("No tienes permiso para modificar plantas o pisos en este local.");
+    const r = plantaEditando
+      ? await actualizarPlantaLocal(plantaEditando, { nombre: plantaNombre })
+      : await crearPlantaLocal({ localId: local.id, empresaId: local.empresaId, nombre: plantaNombre });
+    if (!r.ok) return setError(r.error);
+    setPlantaNombre("");
+    setPlantaEditando(null);
+    setMostrarPlanta(false);
+    setError("");
+    setMensaje(plantaEditando ? "Planta actualizada." : "Planta guardada.");
+  };
+  const guardar = async () => { if (!puede(editando ? "espaciosEditar" : "espaciosCrear")) return setError("No tienes permiso para modificar espacios en este local."); const r = editando ? await actualizarEspacioLocal(editando, { ...form, plantaId: form.plantaId || "" }) : await crearEspacioLocal({ localId: local.id, empresaId: local.empresaId, ...form, plantaId: form.plantaId || null }); if (!r.ok) return setError(r.error); setError(""); setMensaje(editando ? "Espacio actualizado." : "Espacio guardado."); cerrarForm(); };
+  return h(Card, { className: "mt-3", style: { background: C2.surfaceSoft, border: `1px solid ${C2.line}` } },
+    h("div", { className: "flex items-start justify-between gap-2 flex-wrap" }, h("div", null, h("div", { className: "font-semibold text-[13px]" }, "Espacios de ", local.nombre), h("div", { className: "text-[11.5px]", style: { color: C2.inkSoft } }, "Almacenes, venta y preparación con nombres propios de este local.")), (puede("espaciosCrear") || puede("espaciosEditar")) && h("div", { className: "flex gap-2 flex-wrap" }, puede("espaciosCrear") && h(Btn, { small: true, onClick: () => { setMostrarEspacio(true); setEditando(null); setError(""); } }, "+ Crear espacio"), puede("espaciosCrear") && h(Btn, { small: true, variant: "ghost", onClick: () => { setPlantaEditando(null); setPlantaNombre(""); setMostrarPlanta((v) => !v); } }, "+ Crear planta"))),
+    mensaje && h("div", { className: "text-[12px] mt-2", role: "status", style: { color: C2.green } }, mensaje), error && h("div", { className: "text-[12px] mt-2", role: "alert", style: { color: C2.red } }, error),
+    mostrarPlanta && h("div", { className: "mt-3 p-3 rounded-lg", style: { background: C2.surface } }, h(Field, { label: plantaEditando ? "Nombre de la planta o piso" : "Nombre de la planta o piso" }, h(Input, { value: plantaNombre, onChange: (e) => setPlantaNombre(e.target.value), placeholder: "Ej: Planta baja" })), h("div", { className: "flex gap-2" }, h(Btn, { small: true, onClick: guardarPlanta }, plantaEditando ? "Guardar cambios" : "Guardar planta"), h(Btn, { small: true, variant: "ghost", onClick: () => { setMostrarPlanta(false); setPlantaEditando(null); setPlantaNombre(""); } }, "Cancelar"))),
+    mostrarEspacio && h("div", { className: "mt-3 p-3 rounded-lg", style: { background: C2.surface } }, h("div", { className: "font-semibold text-[12.5px] mb-2" }, editando ? "Editar espacio" : "Nuevo espacio"), h("div", { className: "grid md:grid-cols-2 gap-x-3" }, h(Field, { label: "Nombre" }, h(Input, { value: form.nombre, onChange: (e) => setForm({ ...form, nombre: e.target.value }), placeholder: "Ej: Cámara de frío" })), h(Field, { label: "Uso" }, h("select", { value: form.tipo, onChange: (e) => setForm({ ...form, tipo: e.target.value }), className: "w-full rounded-lg px-3 py-2", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } }, TIPOS_ESPACIO_LOCAL.map((tipo) => h("option", { key: tipo.id, value: tipo.id }, tipo.label)))), h(Field, { label: "Planta o piso" }, h("select", { value: form.plantaId, onChange: (e) => setForm({ ...form, plantaId: e.target.value }), className: "w-full rounded-lg px-3 py-2", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } }, h("option", { value: "" }, "Sin planta"), plantasLocal.map((planta) => h("option", { key: planta.id, value: planta.id }, planta.nombre)))), h(Field, { label: "Ubicación detallada (opcional)" }, h(Input, { value: form.ubicacionDetalle, onChange: (e) => setForm({ ...form, ubicacionDetalle: e.target.value }), placeholder: "Ej: Estante 3" }))), h("div", { className: "flex gap-2 mt-2" }, h(Btn, { small: true, onClick: guardar }, editando ? "Guardar cambios" : "Guardar espacio"), h(Btn, { small: true, variant: "ghost", onClick: cerrarForm }, "Cancelar"))),
+    plantasTodasLocal.length > 0 && h("div", { className: "space-y-2 mt-3" }, h("div", { className: "text-[11px] font-semibold uppercase tracking-wide", style: { color: C2.inkSoft } }, "Plantas y pisos"), plantasTodasLocal.map((planta) => h("div", { key: planta.id, className: "flex items-center justify-between gap-2 flex-wrap p-2.5 rounded-lg", style: { background: C2.surface, opacity: planta.activo === false ? 0.62 : 1 } }, h("div", null, h("div", { className: "font-medium text-[12.5px]" }, planta.nombre), h("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, planta.activo === false ? "Desactivada" : "Activa")), (puede("espaciosEditar") || puede("espaciosDesactivar") || puede("espaciosReactivar")) && h("div", { className: "flex gap-2 flex-wrap" }, planta.activo !== false && puede("espaciosEditar") && h(Btn, { small: true, variant: "ghost", onClick: () => { setPlantaEditando(planta.id); setPlantaNombre(planta.nombre || ""); setMostrarPlanta(true); setError(""); } }, "Editar"), planta.activo !== false && puede("espaciosDesactivar") && h(Btn, { small: true, variant: "danger", onClick: async () => { const r = await desactivarPlantaLocal(planta.id); setError(r.ok ? "" : r.error); setMensaje(r.ok ? "Planta desactivada." : ""); } }, "Desactivar"), planta.activo === false && puede("espaciosReactivar") && h(Btn, { small: true, variant: "ghost", onClick: async () => { const r = await actualizarPlantaLocal(planta.id, { activo: true }); setError(r.ok ? "" : r.error); setMensaje(r.ok ? "Planta reactivada." : ""); } }, "Reactivar"))))),
+    espaciosLocal.length === 0 ? h(Empty, { text: "Todavía no hay espacios configurados." }) : h("div", { className: "space-y-2 mt-3" }, espaciosLocal.map((espacio) => h("div", { key: espacio.id, className: "flex items-center justify-between gap-2 flex-wrap p-2.5 rounded-lg", style: { background: C2.surface, opacity: espacio.activo === false ? 0.62 : 1 } }, [h("div", { key: "info" }, h("div", { className: "font-medium text-[12.5px]" }, espacio.nombre, espacio.heredado && h(Pill2, { color: C2.inkSoft }, " inicial")), h("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, TIPOS_ESPACIO_LOCAL.find((t) => t.id === espacio.tipo)?.label || espacio.tipo, " · ", plantasLocal.find((p) => p.id === espacio.plantaId)?.nombre || "Sin planta", espacio.ubicacionDetalle ? ` · ${espacio.ubicacionDetalle}` : "")), (puede("espaciosEditar") || puede("espaciosDesactivar") || puede("espaciosReactivar") || puede("espaciosEliminar")) && h("div", { key: "actions", className: "flex gap-2 flex-wrap" }, espacio.activo !== false && puede("espaciosEditar") && h(Btn, { small: true, variant: "ghost", onClick: () => { setEditando(espacio.id); setForm({ nombre: espacio.nombre || "", tipo: espacio.tipo || "ALMACEN", plantaId: espacio.plantaId || "", ubicacionDetalle: espacio.ubicacionDetalle || "", descripcion: espacio.descripcion || "" }); setMostrarEspacio(true); } }, "Editar"), espacio.activo !== false && puede("espaciosDesactivar") && h(Btn, { small: true, variant: "danger", onClick: async () => { const r = await desactivarEspacioLocal(espacio.id); setError(r.ok ? "" : r.error); setMensaje(r.ok ? "Espacio desactivado." : ""); } }, "Desactivar"), espacio.activo === false && puede("espaciosReactivar") && h(Btn, { small: true, variant: "ghost", onClick: async () => { const r = await actualizarEspacioLocal(espacio.id, { activo: true }); setError(r.ok ? "" : r.error); setMensaje(r.ok ? "Espacio reactivado." : ""); } }, "Reactivar"), !espacio.heredado && puede("espaciosEliminar") && h(Btn, { small: true, variant: "danger", onClick: async () => { const r = await eliminarEspacioLocal(espacio.id); setError(r.ok ? "" : r.error); setMensaje(r.ok ? "Espacio eliminado." : ""); } }, "Eliminar"))]))));
+}
+
+function GestionEspaciosLocal({ local, plantas = [], espacios = [], esPropietario = false, permisosEspacios = null, crearPlantaLocal, actualizarPlantaLocal, desactivarPlantaLocal, actualizarEspacioLocal, desactivarEspacioLocal, crearEspacioLocal, eliminarEspacioLocal }) {
+  const h = import_react4.default.createElement;
+  const [mostrarPlanta, setMostrarPlanta] = import_react4.default.useState(false);
+  const [mostrarEspacio, setMostrarEspacio] = import_react4.default.useState(false);
+  const [plantaNombre, setPlantaNombre] = import_react4.default.useState("");
+  const [plantaEditando, setPlantaEditando] = import_react4.default.useState(null);
+  const [editando, setEditando] = import_react4.default.useState(null);
+  const [form, setForm] = import_react4.default.useState({ nombre: "", tipo: "ALMACEN", plantaId: "", ubicacionDetalle: "", descripcion: "" });
+  const [mensaje, setMensaje] = import_react4.default.useState("");
+  const [error, setError] = import_react4.default.useState("");
+  const permisos = permisosEspacios || (typeof window !== "undefined" ? window.__pm12PermisosEspacios : null);
+  const puede = (clave) => esPropietario || permisos?.[clave] === true;
+  const plantasLocal = plantas.filter((planta) => planta.localId === local.id && planta.activo !== false);
+  const plantasTodasLocal = plantas.filter((planta) => planta.localId === local.id);
+  const espaciosLocal = espacios.filter((espacio) => espacio.localId === local.id);
+  const cerrarForm = () => { setMostrarEspacio(false); setEditando(null); setForm({ nombre: "", tipo: "ALMACEN", plantaId: "", ubicacionDetalle: "", descripcion: "" }); };
+  const guardarPlanta = async () => {
+    const accion = plantaEditando ? "espaciosEditar" : "espaciosCrear";
+    if (!puede(accion)) return setError("No tienes permiso para modificar plantas o pisos en este local.");
+    const r = plantaEditando ? await actualizarPlantaLocal(plantaEditando, { nombre: plantaNombre }) : await crearPlantaLocal({ localId: local.id, empresaId: local.empresaId, nombre: plantaNombre });
+    if (!r.ok) return setError(r.error);
+    setPlantaNombre(""); setPlantaEditando(null); setMostrarPlanta(false); setError(""); setMensaje(plantaEditando ? "Planta actualizada." : "Planta guardada.");
+  };
+  const guardarEspacio = async () => {
+    const accion = editando ? "espaciosEditar" : "espaciosCrear";
+    if (!puede(accion)) return setError("No tienes permiso para modificar espacios en este local.");
+    const r = editando ? await actualizarEspacioLocal(editando, { ...form, plantaId: form.plantaId || "" }) : await crearEspacioLocal({ localId: local.id, empresaId: local.empresaId, ...form, plantaId: form.plantaId || null });
+    if (!r.ok) return setError(r.error);
+    setError(""); setMensaje(editando ? "Espacio actualizado." : "Espacio guardado."); cerrarForm();
+  };
+  const accionesPlanta = (planta) => h("div", { className: "flex gap-2 flex-wrap" },
+    planta.activo !== false && puede("espaciosEditar") && h(Btn, { small: true, variant: "ghost", onClick: () => { setPlantaEditando(planta.id); setPlantaNombre(planta.nombre || ""); setMostrarPlanta(true); setError(""); } }, "Editar"),
+    planta.activo !== false && puede("espaciosDesactivar") && h(Btn, { small: true, variant: "danger", onClick: async () => { const r = await desactivarPlantaLocal(planta.id); setError(r.ok ? "" : r.error); setMensaje(r.ok ? "Planta desactivada." : ""); } }, "Desactivar"),
+    planta.activo === false && puede("espaciosReactivar") && h(Btn, { small: true, variant: "ghost", onClick: async () => { const r = await actualizarPlantaLocal(planta.id, { activo: true }); setError(r.ok ? "" : r.error); setMensaje(r.ok ? "Planta reactivada." : ""); } }, "Reactivar")
+  );
+  const accionesEspacio = (espacio) => h("div", { key: "actions", className: "flex gap-2 flex-wrap" },
+    espacio.activo !== false && puede("espaciosEditar") && h(Btn, { small: true, variant: "ghost", onClick: () => { setEditando(espacio.id); setForm({ nombre: espacio.nombre || "", tipo: espacio.tipo || "ALMACEN", plantaId: espacio.plantaId || "", ubicacionDetalle: espacio.ubicacionDetalle || "", descripcion: espacio.descripcion || "" }); setMostrarEspacio(true); } }, "Editar"),
+    espacio.activo !== false && puede("espaciosDesactivar") && h(Btn, { small: true, variant: "danger", onClick: async () => { const r = await desactivarEspacioLocal(espacio.id); setError(r.ok ? "" : r.error); setMensaje(r.ok ? "Espacio desactivado." : ""); } }, "Desactivar"),
+    espacio.activo === false && puede("espaciosReactivar") && h(Btn, { small: true, variant: "ghost", onClick: async () => { const r = await actualizarEspacioLocal(espacio.id, { activo: true }); setError(r.ok ? "" : r.error); setMensaje(r.ok ? "Espacio reactivado." : ""); } }, "Reactivar"),
+    !espacio.heredado && puede("espaciosEliminar") && h(Btn, { small: true, variant: "danger", onClick: async () => { const r = await eliminarEspacioLocal(espacio.id); setError(r.ok ? "" : r.error); setMensaje(r.ok ? "Espacio eliminado." : ""); } }, "Eliminar")
+  );
+  return h(Card, { className: "mt-3", style: { background: C2.surfaceSoft, border: `1px solid ${C2.line}` } },
+    h("div", { className: "flex items-start justify-between gap-2 flex-wrap" },
+      h("div", null, h("div", { className: "font-semibold text-[13px]" }, "Espacios de ", local.nombre), h("div", { className: "text-[11.5px]", style: { color: C2.inkSoft } }, "Almacenes, venta y preparación con nombres propios de este local.")),
+      (puede("espaciosCrear") || puede("espaciosEditar")) && h("div", { className: "flex gap-2 flex-wrap" }, puede("espaciosCrear") && h(Btn, { small: true, onClick: () => { setMostrarEspacio(true); setEditando(null); setError(""); } }, "+ Crear espacio"), puede("espaciosCrear") && h(Btn, { small: true, variant: "ghost", onClick: () => { setPlantaEditando(null); setPlantaNombre(""); setMostrarPlanta((v) => !v); } }, "+ Crear planta"))
+    ),
+    mensaje && h("div", { className: "text-[12px] mt-2", role: "status", style: { color: C2.green } }, mensaje),
+    error && h("div", { className: "text-[12px] mt-2", role: "alert", style: { color: C2.red } }, error),
+    mostrarPlanta && h("div", { className: "mt-3 p-3 rounded-lg", style: { background: C2.surface } }, h(Field, { label: "Nombre de la planta o piso" }, h(Input, { value: plantaNombre, onChange: (e) => setPlantaNombre(e.target.value), placeholder: "Ej: Planta baja" })), h("div", { className: "flex gap-2" }, h(Btn, { small: true, onClick: guardarPlanta }, plantaEditando ? "Guardar cambios" : "Guardar planta"), h(Btn, { small: true, variant: "ghost", onClick: () => { setMostrarPlanta(false); setPlantaEditando(null); setPlantaNombre(""); } }, "Cancelar"))),
+    mostrarEspacio && h("div", { className: "mt-3 p-3 rounded-lg", style: { background: C2.surface } }, h("div", { className: "font-semibold text-[12.5px] mb-2" }, editando ? "Editar espacio" : "Nuevo espacio"), h("div", { className: "grid md:grid-cols-2 gap-x-3" }, h(Field, { label: "Nombre" }, h(Input, { value: form.nombre, onChange: (e) => setForm({ ...form, nombre: e.target.value }), placeholder: "Ej: Cámara de frío" })), h(Field, { label: "Uso" }, h("select", { value: form.tipo, onChange: (e) => setForm({ ...form, tipo: e.target.value }), className: "w-full rounded-lg px-3 py-2", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } }, TIPOS_ESPACIO_LOCAL.map((tipo) => h("option", { key: tipo.id, value: tipo.id }, tipo.label)))), h(Field, { label: "Planta o piso" }, h("select", { value: form.plantaId, onChange: (e) => setForm({ ...form, plantaId: e.target.value }), className: "w-full rounded-lg px-3 py-2", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } }, h("option", { value: "" }, "Sin planta"), plantasLocal.map((planta) => h("option", { key: planta.id, value: planta.id }, planta.nombre)))), h(Field, { label: "Ubicación detallada (opcional)" }, h(Input, { value: form.ubicacionDetalle, onChange: (e) => setForm({ ...form, ubicacionDetalle: e.target.value }), placeholder: "Ej: Estante 3" }))), h("div", { className: "flex gap-2 mt-2" }, h(Btn, { small: true, onClick: guardarEspacio }, editando ? "Guardar cambios" : "Guardar espacio"), h(Btn, { small: true, variant: "ghost", onClick: cerrarForm }, "Cancelar"))),
+    plantasTodasLocal.length > 0 && h("div", { className: "space-y-2 mt-3" }, h("div", { className: "text-[11px] font-semibold uppercase tracking-wide", style: { color: C2.inkSoft } }, "Plantas y pisos"), plantasTodasLocal.map((planta) => h("div", { key: planta.id, className: "flex items-center justify-between gap-2 flex-wrap p-2.5 rounded-lg", style: { background: C2.surface, opacity: planta.activo === false ? 0.62 : 1 } }, h("div", null, h("div", { className: "font-medium text-[12.5px]" }, planta.nombre), h("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, planta.activo === false ? "Desactivada" : "Activa")), accionesPlanta(planta)))),
+    espaciosLocal.length === 0 ? h(Empty, { text: "Todavía no hay espacios configurados." }) : h("div", { className: "space-y-2 mt-3" }, espaciosLocal.map((espacio) => h("div", { key: espacio.id, className: "flex items-center justify-between gap-2 flex-wrap p-2.5 rounded-lg", style: { background: C2.surface, opacity: espacio.activo === false ? 0.62 : 1 } }, [h("div", { key: "info" }, h("div", { className: "font-medium text-[12.5px]" }, espacio.nombre, espacio.heredado && h(Pill2, { color: C2.inkSoft }, " inicial")), h("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, TIPOS_ESPACIO_LOCAL.find((t) => t.id === espacio.tipo)?.label || espacio.tipo, " · ", plantasLocal.find((p) => p.id === espacio.plantaId)?.nombre || "Sin planta", espacio.ubicacionDetalle ? ` · ${espacio.ubicacionDetalle}` : "")), accionesEspacio(espacio)])))
+  );
+}
+
+function Locales({ locales, localActivoId, esPropietario = true, permisosEspacios = null, fallosGuardado = [], registrarAuditoria = () => {
+}, crearLocal, actualizarLocal, desactivarLocal, cambiarLocalActivo, configEmpresa, empresas, setEmpresas, marcarFormularioAbiertoPM15 = () => {}, plantasLocales = [], espaciosLocales = [], crearPlantaLocal, actualizarPlantaLocal, desactivarPlantaLocal, crearEspacioLocal, actualizarEspacioLocal, desactivarEspacioLocal, eliminarEspacioLocal }) {
   const [mostrarForm, setMostrarForm] = import_react4.default.useState(false);
   import_react4.default.useEffect(() => {
     marcarFormularioAbiertoPM15(mostrarForm);
@@ -123180,6 +123729,11 @@ function Locales({ locales, localActivoId, esPropietario = true, fallosGuardado 
   const [confirmarDesactivar, setConfirmarDesactivar] = import_react4.default.useState(null);
   const [momentoDesactivarPM29, setMomentoDesactivarPM29] = import_react4.default.useState(null);
   const [empresaNuevaId, setEmpresaNuevaId] = import_react4.default.useState("");
+  const [localEspaciosAbierto, setLocalEspaciosAbierto] = import_react4.default.useState(null);
+  import_react4.default.useEffect(() => {
+    const consulta = esPropietario || (typeof window !== "undefined" && window.__pm12PermisosEspacios?.espaciosConsultar === true);
+    if (consulta && !esPropietario && localActivoId && localEspaciosAbierto === null) setLocalEspaciosAbierto(localActivoId);
+  }, [esPropietario, localActivoId, localEspaciosAbierto]);
   const activos = locales.filter((l22) => l22.activo !== false && !l22.fusionadoEn);
   const inactivos = locales.filter((l22) => l22.activo === false && !l22.fusionadoEn);
   const falloDesactivarPM29 = momentoDesactivarPM29 ? (fallosGuardado || []).find((f22) => f22 && f22.key === "locales" && f22.fecha >= momentoDesactivarPM29) || null : null;
@@ -123203,7 +123757,7 @@ function Locales({ locales, localActivoId, esPropietario = true, fallosGuardado 
     setError("");
     setMostrarForm(false);
   }
-  return /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement(SectionTitle, null, "Empresas y locales"), /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: C2.amberSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]" }, "La separaci\xF3n por local ya est\xE1 activa en Panel general, Resultados y Libro de IVA. El resto de m\xF3dulos mantiene de momento la vista conjunta mientras se completa la separaci\xF3n por local.")), falloDesactivarPM29 && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: C2.redSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-2", role: "alert" }, "No se ha podido confirmar la desactivaci\xF3n del local en el servidor", falloDesactivarPM29.mensaje ? ": " + falloDesactivarPM29.mensaje : ".", " Recarga la p\xE1gina para comprobar c\xF3mo ha quedado antes de volver a intentarlo."), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => setMomentoDesactivarPM29(null) }, "Entendido")), !esPropietario && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: C2.amberSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]" }, "Solo el propietario puede desactivar locales. Puedes consultarlos, pero no modificarlos.")), /* @__PURE__ */ import_react4.default.createElement(GestorEmpresas, { empresas, setEmpresas, locales, esPropietario, registrarAuditoria }), /* @__PURE__ */ import_react4.default.createElement(DiagnosticoSincronizacion, null), /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-2 mb-4" }, activos.map((l22) => /* @__PURE__ */ import_react4.default.createElement(Card, { key: l22.id }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between" }, /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "font-medium text-[13px] flex items-center gap-1.5" }, l22.nombre, l22.id === localActivoId && /* @__PURE__ */ import_react4.default.createElement(Pill2, { color: C2.accent }, "activo en este dispositivo")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px]", style: { color: C2.inkSoft } }, `Empresa: ${empresaDeLocal(l22)?.razonSocial || empresaDeLocal(l22)?.marca || "Sin asignar"}`), esPropietario && esUltimoActivoDeSuEmpresaPM29(l22) && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px]", style: { color: C2.inkSoft } }, `Es el \xFAnico local activo de ${empresaDeLocal(l22)?.razonSocial || empresaDeLocal(l22)?.marca || "su empresa"}.`), l22.direccion && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px]", style: { color: C2.inkSoft } }, l22.direccion)), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, l22.id !== localActivoId && /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => cambiarLocalActivo(l22.id) }, "Usar este"), /* @__PURE__ */ import_react4.default.createElement(FichaDatosLocal, { local: l22, actualizarLocal }), esPropietario && /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "danger", disabled: esUltimoActivoDeSuEmpresaPM29(l22), onClick: () => setConfirmarDesactivar(l22) }, "Desactivar")))))), esPropietario && activos.some(esUltimoActivoDeSuEmpresaPM29) && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px] mb-3", style: { color: C2.inkSoft } }, "Una empresa activa no puede quedarse sin locales, as\xED que su \xFAltimo local no se puede desactivar. Si quieres cerrar esa empresa entera, desact\xEDvala arriba: sus locales se desactivan con ella."), mostrarForm ? /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Nombre del local" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: nombre, onChange: (e2) => setNombre(e2.target.value), placeholder: "Ej: Centro", autoFocus: true })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Empresa" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: empresaNuevaId || empresaPrincipalId || "", onChange: (e2) => setEmpresaNuevaId(e2.target.value), className: "w-full rounded-xl border px-3 py-2 bg-transparent", style: { borderColor: C2.line, color: C2.ink } }, empresas.map((e2) => /* @__PURE__ */ import_react4.default.createElement("option", { key: e2.id, value: e2.id }, e2.razonSocial || e2.marca || "Empresa")))), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Direcci\xF3n (opcional)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: direccion, onChange: (e2) => setDireccion(e2.target.value) })), error && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mb-2", role: "alert", style: { color: C2.red } }, error), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: enviar }, "Crear local"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => {
+  return /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement(SectionTitle, null, "Empresas y locales"), /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: C2.amberSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]" }, "La separaci\xF3n por local ya est\xE1 activa en Panel general, Resultados y Libro de IVA. El resto de m\xF3dulos mantiene de momento la vista conjunta mientras se completa la separaci\xF3n por local.")), falloDesactivarPM29 && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: C2.redSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-2", role: "alert" }, "No se ha podido confirmar la desactivaci\xF3n del local en el servidor", falloDesactivarPM29.mensaje ? ": " + falloDesactivarPM29.mensaje : ".", " Recarga la p\xE1gina para comprobar c\xF3mo ha quedado antes de volver a intentarlo."), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => setMomentoDesactivarPM29(null) }, "Entendido")), !esPropietario && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: C2.amberSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]" }, "Solo el propietario puede desactivar locales. Puedes consultarlos, pero no modificarlos.")), /* @__PURE__ */ import_react4.default.createElement(GestorEmpresas, { empresas, setEmpresas, locales, esPropietario, registrarAuditoria }), /* @__PURE__ */ import_react4.default.createElement(DiagnosticoSincronizacion, null), /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-2 mb-4" }, activos.map((l22) => /* @__PURE__ */ import_react4.default.createElement(Card, { key: l22.id }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between" }, /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "font-medium text-[13px] flex items-center gap-1.5" }, l22.nombre, l22.id === localActivoId && /* @__PURE__ */ import_react4.default.createElement(Pill2, { color: C2.accent }, "activo en este dispositivo")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px]", style: { color: C2.inkSoft } }, `Empresa: ${empresaDeLocal(l22)?.razonSocial || empresaDeLocal(l22)?.marca || "Sin asignar"}`), esPropietario && esUltimoActivoDeSuEmpresaPM29(l22) && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px]", style: { color: C2.inkSoft } }, `Es el \xFAnico local activo de ${empresaDeLocal(l22)?.razonSocial || empresaDeLocal(l22)?.marca || "su empresa"}.`), l22.direccion && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px]", style: { color: C2.inkSoft } }, l22.direccion)), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2 flex-wrap" }, l22.id !== localActivoId && /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => cambiarLocalActivo(l22.id) }, "Usar este"), /* @__PURE__ */ import_react4.default.createElement(FichaDatosLocal, { local: l22, actualizarLocal }), esPropietario && /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => setLocalEspaciosAbierto(localEspaciosAbierto === l22.id ? null : l22.id) }, localEspaciosAbierto === l22.id ? "Ocultar espacios" : "Espacios"), esPropietario && /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "danger", disabled: esUltimoActivoDeSuEmpresaPM29(l22), onClick: () => setConfirmarDesactivar(l22) }, "Desactivar")))))), localEspaciosAbierto && (() => { const localEspacios = locales.find((local) => local.id === localEspaciosAbierto); return localEspacios ? /* @__PURE__ */ import_react4.default.createElement(GestionEspaciosLocal, { local: localEspacios, plantas: plantasLocales, espacios: espaciosLocales, esPropietario, crearPlantaLocal, actualizarPlantaLocal, actualizarEspacioLocal, desactivarPlantaLocal, crearEspacioLocal, desactivarEspacioLocal, eliminarEspacioLocal }) : null; })(), esPropietario && activos.some(esUltimoActivoDeSuEmpresaPM29) && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px] mb-3", style: { color: C2.inkSoft } }, "Una empresa activa no puede quedarse sin locales, as\xED que su \xFAltimo local no se puede desactivar. Si quieres cerrar esa empresa entera, desact\xEDvala arriba: sus locales se desactivan con ella."), mostrarForm ? /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Nombre del local" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: nombre, onChange: (e2) => setNombre(e2.target.value), placeholder: "Ej: Centro", autoFocus: true })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Empresa" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: empresaNuevaId || empresaPrincipalId || "", onChange: (e2) => setEmpresaNuevaId(e2.target.value), className: "w-full rounded-xl border px-3 py-2 bg-transparent", style: { borderColor: C2.line, color: C2.ink } }, empresas.map((e2) => /* @__PURE__ */ import_react4.default.createElement("option", { key: e2.id, value: e2.id }, e2.razonSocial || e2.marca || "Empresa")))), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Direcci\xF3n (opcional)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: direccion, onChange: (e2) => setDireccion(e2.target.value) })), error && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mb-2", role: "alert", style: { color: C2.red } }, error), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: enviar }, "Crear local"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => {
     setMostrarForm(false);
     setError("");
   } }, "Cancelar"))) : /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setMostrarForm(true) }, "+ A\xF1adir local nuevo"), inactivos.length > 0 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "mt-6" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px] font-semibold uppercase tracking-wide mb-1", style: { color: C2.inkSoft } }, "Locales desactivados"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-2" }, inactivos.map((l22) => /* @__PURE__ */ import_react4.default.createElement(Card, { key: l22.id, style: { opacity: 0.6 } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px]" }, l22.nombre))))), confirmarDesactivar && /* @__PURE__ */ import_react4.default.createElement(ConfirmarConContrasenaPM29, { titulo: "Desactivar local", textoConfirmar: "S\xED, desactivar", onCancelar: () => setConfirmarDesactivar(null), onConfirmar: () => {
@@ -128431,6 +128985,28 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
     }
   }
   const estadoDiferencia = (valor) => valor === 0 ? "Cuadra" : valor > 0 ? `+\u20AC${fmt(valor)}` : `\u2212\u20AC${fmt(Math.abs(valor))}`;
+  const renderDiagnosticoStockCierre = () => {
+    const diagnostico = estadoCierre?.stockDiagnostico;
+    const errorDiagnostico = String(estadoCierre?.stockDiagnosticoError || "").trim();
+    if (errorDiagnostico) return h3(Card, { className: "mb-4", style: { background: C2.amberSoft, border: "none" }, role: "status", "data-arqueo-stock-diagnostico": "error" }, h3("div", { className: "text-[12.5px] font-semibold mb-1" }, "Diagnóstico de stock"), h3("div", { className: "text-[11.5px]", style: { color: C2.inkSoft } }, "No se ha podido consultar el estado del stock. Esto no bloquea el arqueo ni el cierre de caja."));
+    if (!diagnostico || typeof diagnostico !== "object") return null;
+    const discrepancias = Array.isArray(diagnostico.discrepancias) ? diagnostico.discrepancias : [];
+    const incompletas = Number(diagnostico.operacionesEspacialesIncompletas) || 0;
+    const sinProyeccion = Number(diagnostico.movimientosSinProyeccion) || 0;
+    const tieneIncidencias = discrepancias.length > 0 || incompletas > 0 || sinProyeccion > 0;
+    return h3(Card, { className: "mb-4", style: { background: tieneIncidencias ? C2.amberSoft : C2.accentSoft, border: "none" }, "data-arqueo-stock-diagnostico": "1" },
+      h3("div", { className: "text-[12.5px] font-semibold mb-1" }, "Estado del stock por espacios"),
+      h3("div", { className: "text-[11.5px] mb-2", style: { color: C2.inkSoft } }, `Consulta ${diagnostico.alcance === "LOCAL" ? "del local" : "de la sesión"}. Es informativa y no modifica caja ni existencias.`),
+      h3("div", { className: "grid grid-cols-2 sm:grid-cols-4 gap-2 text-[10.5px]" },
+        h3("div", null, h3("div", { style: { color: C2.inkSoft } }, "Conteos cerrados"), h3("div", { className: "font-semibold" }, String(Number(diagnostico.conteosCerrados) || 0))),
+        h3("div", null, h3("div", { style: { color: C2.inkSoft } }, "Ajustes"), h3("div", { className: "font-semibold" }, String(Number(diagnostico.ajustesInventario) || 0))),
+        h3("div", null, h3("div", { style: { color: C2.inkSoft } }, "Operaciones incompletas"), h3("div", { className: "font-semibold" }, String(incompletas))),
+        h3("div", null, h3("div", { style: { color: C2.inkSoft } }, "Sin proyección"), h3("div", { className: "font-semibold" }, String(sinProyeccion)))
+      ),
+      discrepancias.length ? h3("div", { className: "text-[11px] mt-2", role: "status" }, h3("div", { className: "font-semibold mb-1" }, `Discrepancias detectadas: ${discrepancias.length}`), h3("div", null, discrepancias.slice(0, 3).map((fila) => `${fila.productoId || "Producto"}: ${Number(fila.diferencia) > 0 ? "+" : ""}${Number(fila.diferencia) || 0}`).join(" · "))) : null,
+      !tieneIncidencias ? h3("div", { className: "text-[11px] mt-2", style: { color: C2.inkSoft } }, "Sin incidencias de stock detectadas en esta consulta.") : h3("div", { className: "text-[11px] mt-2", style: { color: C2.inkSoft } }, "Revisa las incidencias en Reconciliación de stock. El arqueo y el cierre siguen siendo independientes.")
+    );
+  };
   const conteoRecuperado = estadoCierre?.conteo && typeof estadoCierre.conteo === "object" ? estadoCierre.conteo : null;
   const denominacionesRecuperadas = conteoRecuperado?.denominaciones && typeof conteoRecuperado.denominaciones === "object" ? conteoRecuperado.denominaciones : {};
   const unidadesRecuperadas = denominacionesRecuperadas.unidades && typeof denominacionesRecuperadas.unidades === "object" ? denominacionesRecuperadas.unidades : denominacionesRecuperadas;
@@ -128488,6 +129064,7 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
       )
     ) : null,
     renderDiferenciaCierre(),
+    renderDiagnosticoStockCierre(),
     conteoRecuperado && h3(Card, { className: "mb-4", style: { background: C2.accentSoft, border: "none" }, "data-arqueo-conteo-recuperado": "1" },
       h3("div", { className: "text-[12.5px] font-semibold mb-1" }, "Conteo recuperado del cierre"),
       h3("div", { className: "text-[11.5px] mb-2", style: { color: C2.inkSoft } }, "Se ha recuperado desde el registro autoritativo del servidor; no se reutiliza un borrador de otra sesión."),

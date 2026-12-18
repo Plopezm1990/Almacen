@@ -595,7 +595,9 @@ try {
   assert.equal(concurrentApprovals.filter((x)=>x.error==='descuento_ya_aprobado').length,1);
   const winningAttempt=(await db.query(`select attempt_id,autorizador_id
     from public.abc_descuento_aprobacion_intentos
-    where operation_id='a09.pg.dual.valid' and resultado->>'status'='APROBADA'`)).rows[0];
+    where operation_id='a09.pg.dual.valid'
+      and resultado->>'status'='APROBADA'
+      and resultado->>'ok'='true'`)).rows[0];
   const winningDb=winningAttempt.autorizador_id===approverId?other:db;
   await actor(winningDb,winningAttempt.autorizador_id);
   await winningDb.query('set role authenticated');
