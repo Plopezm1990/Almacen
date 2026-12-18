@@ -27627,6 +27627,28 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
     }
   }
   const estadoDiferencia = (valor) => valor === 0 ? "Cuadra" : valor > 0 ? `+\u20AC${fmt(valor)}` : `\u2212\u20AC${fmt(Math.abs(valor))}`;
+  const renderDiagnosticoStockCierre = () => {
+    const diagnostico = estadoCierre?.stockDiagnostico;
+    const errorDiagnostico = String(estadoCierre?.stockDiagnosticoError || "").trim();
+    if (errorDiagnostico) return h3(Card, { className: "mb-4", style: { background: C2.amberSoft, border: "none" }, role: "status", "data-arqueo-stock-diagnostico": "error" }, h3("div", { className: "text-[12.5px] font-semibold mb-1" }, "Diagnóstico de stock"), h3("div", { className: "text-[11.5px]", style: { color: C2.inkSoft } }, "No se ha podido consultar el estado del stock. Esto no bloquea el arqueo ni el cierre de caja."));
+    if (!diagnostico || typeof diagnostico !== "object") return null;
+    const discrepancias = Array.isArray(diagnostico.discrepancias) ? diagnostico.discrepancias : [];
+    const incompletas = Number(diagnostico.operacionesEspacialesIncompletas) || 0;
+    const sinProyeccion = Number(diagnostico.movimientosSinProyeccion) || 0;
+    const tieneIncidencias = discrepancias.length > 0 || incompletas > 0 || sinProyeccion > 0;
+    return h3(Card, { className: "mb-4", style: { background: tieneIncidencias ? C2.amberSoft : C2.accentSoft, border: "none" }, "data-arqueo-stock-diagnostico": "1" },
+      h3("div", { className: "text-[12.5px] font-semibold mb-1" }, "Estado del stock por espacios"),
+      h3("div", { className: "text-[11.5px] mb-2", style: { color: C2.inkSoft } }, `Consulta ${diagnostico.alcance === "LOCAL" ? "del local" : "de la sesión"}. Es informativa y no modifica caja ni existencias.`),
+      h3("div", { className: "grid grid-cols-2 sm:grid-cols-4 gap-2 text-[10.5px]" },
+        h3("div", null, h3("div", { style: { color: C2.inkSoft } }, "Conteos cerrados"), h3("div", { className: "font-semibold" }, String(Number(diagnostico.conteosCerrados) || 0))),
+        h3("div", null, h3("div", { style: { color: C2.inkSoft } }, "Ajustes"), h3("div", { className: "font-semibold" }, String(Number(diagnostico.ajustesInventario) || 0))),
+        h3("div", null, h3("div", { style: { color: C2.inkSoft } }, "Operaciones incompletas"), h3("div", { className: "font-semibold" }, String(incompletas))),
+        h3("div", null, h3("div", { style: { color: C2.inkSoft } }, "Sin proyección"), h3("div", { className: "font-semibold" }, String(sinProyeccion)))
+      ),
+      discrepancias.length ? h3("div", { className: "text-[11px] mt-2", role: "status" }, h3("div", { className: "font-semibold mb-1" }, `Discrepancias detectadas: ${discrepancias.length}`), h3("div", null, discrepancias.slice(0, 3).map((fila) => `${fila.productoId || "Producto"}: ${Number(fila.diferencia) > 0 ? "+" : ""}${Number(fila.diferencia) || 0}`).join(" · "))) : null,
+      !tieneIncidencias ? h3("div", { className: "text-[11px] mt-2", style: { color: C2.inkSoft } }, "Sin incidencias de stock detectadas en esta consulta.") : h3("div", { className: "text-[11px] mt-2", style: { color: C2.inkSoft } }, "Revisa las incidencias en Reconciliación de stock. El arqueo y el cierre siguen siendo independientes.")
+    );
+  };
   const conteoRecuperado = estadoCierre?.conteo && typeof estadoCierre.conteo === "object" ? estadoCierre.conteo : null;
   const denominacionesRecuperadas = conteoRecuperado?.denominaciones && typeof conteoRecuperado.denominaciones === "object" ? conteoRecuperado.denominaciones : {};
   const unidadesRecuperadas = denominacionesRecuperadas.unidades && typeof denominacionesRecuperadas.unidades === "object" ? denominacionesRecuperadas.unidades : denominacionesRecuperadas;
@@ -27684,6 +27706,7 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
       )
     ) : null,
     renderDiferenciaCierre(),
+    renderDiagnosticoStockCierre(),
     conteoRecuperado && h3(Card, { className: "mb-4", style: { background: C2.accentSoft, border: "none" }, "data-arqueo-conteo-recuperado": "1" },
       h3("div", { className: "text-[12.5px] font-semibold mb-1" }, "Conteo recuperado del cierre"),
       h3("div", { className: "text-[11.5px] mb-2", style: { color: C2.inkSoft } }, "Se ha recuperado desde el registro autoritativo del servidor; no se reutiliza un borrador de otra sesión."),
