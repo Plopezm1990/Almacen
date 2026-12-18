@@ -256,6 +256,18 @@ protegidos estos puntos, todavía sin aplicar la migración en ningún servidor:
   heredado enlazado y la referencia `movimiento_stock_id` en ambas líneas
   espaciales.
 
+En la siguiente revisión se corrigieron dos casos de reintento que no deben
+depender del estado actual de la proyección:
+
+- `trasladar_stock_espacio` reconoce primero las dos líneas espaciales ya
+  completadas, bajo el mismo bloqueo por producto, y devuelve también la
+  proyección registrada y el `movimiento_stock_id`; solo una operación nueva
+  llega a la comprobación de saldo proyectado.
+- `pm12_cancelar_conteo_stock_espacios` no devuelve un replay solo por coincidir
+  el `operation_id`: compara motivo, responsable, actor y usuario ejecutor, y
+  vuelve a exigir `PM12_STOCK_REVERTIR` si el resultado original ya aplicó
+  ajustes.
+
 Los contratos locales de permisos, cierres, F7, sintaxis, paridad de fuentes y
 `git diff --check` pasan después de la corrección. Astra mantiene como pendiente
 la reconstrucción en PostgreSQL aislado de la cadena completa de migraciones,
@@ -275,7 +287,7 @@ En la iteración posterior de seguridad se añadió además:
   `stock_ubicacion`/`movimientos_stock`.
 
 Estos cambios siguen pendientes de revisión SQL efectiva en CI y de pruebas de
-replay/concurrencia. El cierre preventivo puede devolver
+replay/concurrencia en PostgreSQL. El cierre preventivo puede devolver
 `ruta_coordinada_requerida` a integraciones antiguas; antes de habilitar QA-A2
 hay que confirmar que todos los escritores existentes usan las rutas
 coordinadas documentadas.
@@ -285,9 +297,9 @@ separación histórica cancelar+revertir y la comprobación independiente de
 edición ya están incorporadas en el commit `adcdfa94`. El riesgo de la RPC
 genérica se convierte deliberadamente en un rechazo seguro hasta que se
 demuestre que ningún escritor válido depende de ella sin coordinación. Por
-eso el objetivo sigue abierto: faltan la ejecución SQL real, la comprobación
-de reintentos, la política completa de `PAUSADO`, la UI de permisos por acción
-y las pruebas autenticadas de QA-A2.
+eso el objetivo sigue abierto: faltan la ejecución SQL real, la prueba con dos
+conexiones, la validación completa de `PAUSADO`, la UI de permisos por acción y
+las pruebas autenticadas de QA-A2.
 
 ## Pruebas obligatorias
 
@@ -310,6 +322,7 @@ y las pruebas autenticadas de QA-A2.
 - La pantalla ya intenta usar `pm12_cerrar_conteo`, `pm12_listar_cierres` y `pm12_cancelar_conteo`, con fallback para instalaciones antiguas; falta demostrar en QA la recarga completa y enlazar de forma autoritativa el documento con la operación de ajuste aplicada.
 - Falta unificar el orden de bloqueos entre inventario, ventas, traspasos y reversión y demostrarlo con conexiones independientes.
 - La unificación de bloqueo por producto ya está incorporada en las rutas PM12 y reversión genérica; falta demostrarla con conexiones PostgreSQL independientes y completar las rutas heredadas restantes.
+- El contrato estático ya protege el orden replay→proyección del traspaso y la identidad completa del replay de cancelación; falta ejecutarlo contra una instalación PostgreSQL real, no solo contra el texto de la migración.
 - Faltan pruebas y reglas finales para cargos personalizados, cocina/producción, devoluciones parciales y otros espacios distintos de almacén/venta.
 - El catálogo PM13 de acciones PM12 y el wiring servidor ya están preparados en la migración incremental; falta la cobertura visual completa de las acciones independientes y su prueba autenticada con cargos reales.
 - El motor local de autorización de ajustes ya acepta un cargo personalizado cuando

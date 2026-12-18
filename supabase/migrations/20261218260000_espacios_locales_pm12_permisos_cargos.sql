@@ -179,6 +179,17 @@ begin
        or previous.payload->'resultado' is null then
       raise exception 'operation_id_conflict';
     end if;
+    if previous.payload->'cancelacion' is null
+       or previous.payload->'cancelacion'->>'motivo' is distinct from p_cancelacion->>'motivo'
+       or previous.payload->'cancelacion'->>'responsable' is distinct from p_cancelacion->>'responsable'
+       or previous.payload->'cancelacion'->>'actorId' is distinct from auth.uid()::text
+       or previous.actor_user_id is distinct from auth.uid() then
+      raise exception 'operation_id_conflict';
+    end if;
+    if coalesce((previous.payload->'resultado'->'conteo'->>'ajustesAplicados')::boolean,false)
+       and not private.pm12_permiso_espacios(p_empresa_id,p_local_id,'PM12_STOCK_REVERTIR','ANULAR_ELIMINAR','LOCAL') then
+      raise exception 'reversion_no_autorizada';
+    end if;
     return previous.payload->'resultado'||jsonb_build_object('replayed',true);
   end if;
 
@@ -1508,16 +1519,6 @@ begin
   perform pg_advisory_xact_lock(
     hashtextextended(format('%s:%s:%s',p_empresa_id,p_local_id,p_producto_id),0)
   );
-  select * into ubicacion
-    from public.stock_ubicacion
-   where empresa_id=p_empresa_id and local_id=p_local_id and producto_id=p_producto_id
-   for update;
-  if not found or not ubicacion.local_operable then
-    raise exception 'stock_no_operable';
-  end if;
-  if ubicacion.almacen + v_delta_almacen < 0 or ubicacion.piso + v_delta_piso < 0 then
-    raise exception 'stock_insuficiente_proyeccion';
-  end if;
   select * into v_origen from public.stock_espacio_movimientos
    where operation_id=p_operation_id and linea_id='origen:'||v_linea and espacio_id=p_espacio_origen_id
    for update;
@@ -1532,9 +1533,32 @@ begin
        where empresa_id=p_empresa_id and local_id=p_local_id and espacio_id=p_espacio_origen_id and producto_id=p_producto_id;
       select * into s_destino from public.stock_espacio_saldo
        where empresa_id=p_empresa_id and local_id=p_local_id and espacio_id=p_espacio_destino_id and producto_id=p_producto_id;
-      return jsonb_build_object('ok',true,'replayed',true,'origen',to_jsonb(v_origen),'destino',to_jsonb(v_destino),'saldo_origen',to_jsonb(s_origen),'saldo_destino',to_jsonb(s_destino));
+      select * into movimiento_legacy
+        from public.movimientos_stock
+       where operation_id=p_operation_id and tipo='TRASLADO_INTERNO'
+       order by id desc
+       limit 1;
+      return jsonb_build_object(
+        'ok',true,'replayed',true,
+        'origen',to_jsonb(v_origen),'destino',to_jsonb(v_destino),
+        'saldo_origen',to_jsonb(s_origen),'saldo_destino',to_jsonb(s_destino),
+        'proyeccion',jsonb_build_object(
+          'delta_almacen',v_delta_almacen,'delta_piso',v_delta_piso,
+          'movimiento_stock_id',nullif(movimiento_legacy.id,0)
+        )
+      );
     end if;
     raise exception 'operation_id_conflict';
+  end if;
+  select * into ubicacion
+    from public.stock_ubicacion
+   where empresa_id=p_empresa_id and local_id=p_local_id and producto_id=p_producto_id
+   for update;
+  if not found or not ubicacion.local_operable then
+    raise exception 'stock_no_operable';
+  end if;
+  if ubicacion.almacen + v_delta_almacen < 0 or ubicacion.piso + v_delta_piso < 0 then
+    raise exception 'stock_insuficiente_proyeccion';
   end if;
   select * into s_origen from public.stock_espacio_saldo
    where empresa_id=p_empresa_id and local_id=p_local_id and espacio_id=p_espacio_origen_id and producto_id=p_producto_id
