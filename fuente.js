@@ -111702,7 +111702,7 @@ function crearLogicaConteos({ productos, setProductos, conteos, setConteos, movi
   function respuestaPermisoAjuste(permiso) {
     const codigo = permiso && permiso.error || "ajuste_no_autorizado";
     const mensajes = {
-      ajuste_no_autorizado: "Solo Propietario o Encargado puede aplicar o revertir ajustes de inventario.",
+      ajuste_no_autorizado: "No tienes permiso para aplicar o revertir ajustes de inventario en este local.",
       actor_ajuste_obligatorio: "No se pudo identificar a la persona responsable del ajuste.",
       contexto_ajuste_incompleto: "Selecciona una empresa y un local concreto antes de ajustar inventario.",
       todos_no_es_destino: "Todos los locales es una vista de consulta y no puede recibir ajustes de inventario.",

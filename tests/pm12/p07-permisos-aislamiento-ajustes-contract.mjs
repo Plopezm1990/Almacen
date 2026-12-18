@@ -75,7 +75,7 @@ for (const [nombre, codigo] of fuentes) {
   assert.match(codigo, /function obtenerContextoAjusteConteo\(\)/, `${nombre}: contexto UI resuelto`);
   assert.match(codigo, /permisoServidorAjuste: base\.permisoServidorAjuste/, `${nombre}: permiso servidor conservado en el recorrido`);
   assert.match(codigo, /puedeAplicarAjustesInventario/, `${nombre}: permiso calculado para UX`);
-  assert.match(codigo, /solo Propietario o Encargado puede aplicar ajustes al stock/i, `${nombre}: UX explica restricción`);
+  assert.match(codigo, /No tienes permiso para aplicar o revertir ajustes de inventario en este local/i, `${nombre}: UX explica restricción`);
   assert.match(codigo, /puedeAplicar: puedeAplicarAjustes/, `${nombre}: permiso llega al bloque de acción`);
 }
 
