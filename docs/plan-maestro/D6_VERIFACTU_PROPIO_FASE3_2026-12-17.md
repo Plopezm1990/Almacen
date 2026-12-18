@@ -1,6 +1,6 @@
 # D6 · VERI*FACTU propio — Fase 3: envío al entorno de pruebas de la AEAT — 17/12/2026
 
-**Estado:** código y pruebas terminados en la rama `claude/determined-noether-ezmebw`. **Nada de esta fase está aplicado ni desplegado en QA todavía.** El primer envío real al entorno de pruebas necesita un certificado electrónico que Pedro guarde él mismo en el servidor (sección 5). No se ha tocado producción.
+**Estado:** código y pruebas terminados en la rama `claude/determined-noether-ezmebw`. **El 18/12 se aplicó la migración y se desplegó la función en QA (sección 6); la cola está vacía y no se ha enviado nada a la AEAT.** El primer envío real al entorno de pruebas necesita un certificado electrónico que Pedro guarde él mismo en el servidor (sección 5). No se ha tocado producción.
 **Fase anterior:** [fase 2](D6_VERIFACTU_PROPIO_FASE2_2026-12-17.md) · **Hoja de ruta:** [plan de la fase 1](../superpowers/plans/2026-12-17-verifactu-fase1-nucleo.md)
 
 ## 1. Qué resuelve
@@ -63,10 +63,33 @@ La fase 2 deja en la base de datos cada registro VERI*FACTU con su huella oficia
 3. **Guardarlo como secretos del proyecto QA** en Supabase (Edge Functions → Secrets): `VERIFACTU_QA_CERT_PEM` con el contenido de `cert.pem` y `VERIFACTU_QA_KEY_PEM` con el de `key.pem`. Después, borrar los `.pem` del ordenador.
 4. **Decidir la entidad fiscal de pruebas** con el NIF del titular del certificado. Se recomienda una entidad nueva solo para estas pruebas, en lugar de cambiar la de QA-A1/QA-A2.
 
-## 6. Pasos siguientes en QA (cada uno con autorización)
+## 6. Aplicación en QA (18/12/2026, con autorización)
 
-1. Aplicar la migración `20261219120000` en QA y comprobar objetos, permisos, QA-A1 y avisos de seguridad.
-2. Desplegar la función `verifactu-worker-qa` en QA.
-3. Con el certificado guardado y la entidad de pruebas lista: una venta en QA, envío al entorno de pruebas, y comprobar el CSV, el estado del registro y el tiempo de espera.
+**Migración.** `20261219120000_abc_verifactu_f3_cola_envio_qa.sql` (sha256 `6de4f65c…2249`) aplicada con `apply_migration` tras aceptar la confirmación de Supabase. QA la registra como `20261218063236 abc_verifactu_f3_cola_envio_qa` (la versión la pone el servidor, igual que con la fase 2). Comprobado después:
+
+| Comprobación | Resultado |
+|---|---|
+| Tablas `abc_verifactu_envios`, `abc_verifactu_envio_estado`, `abc_verifactu_flujo` | Existen, con RLS; 0 permisos para `anon`, `authenticated` y `PUBLIC` |
+| Disparador `abc_verifactu_encolar` | Presente; cola vacía (0 registros), como se esperaba |
+| Quién puede ejecutar cada función | `reclamar_lote`, `registrar_resultado` y `reanudar`: solo `service_role`. `autorizar_envio`: solo `authenticated`. `encolar` (privada): nadie desde la API |
+| QA-A1 | `269370974a89161a8d59534938d4bae0` / 98, sin cambios |
+| Avisos de seguridad | Solo los previstos: `rls_enabled_no_policy` (INFO) en las tres tablas nuevas, igual que en la fase 2, y `autorizar_envio` ejecutable por `authenticated`, que es intencionado (comprueba sesión y capacidad dentro) |
+
+**Función.** `verifactu-worker-qa` desplegada en QA (versión 1, `verify_jwt` activo) con `index.ts` y los cinco módulos de `_shared/verifactu/`. El código leído de vuelta desde Supabase es el del repositorio. Comprobado desde fuera, sin ninguna sesión de usuario:
+
+| Petición | Respuesta |
+|---|---|
+| `OPTIONS` desde el sitio de Netlify | 200 |
+| `POST` sin cabecera de autorización | 401 (pasarela de Supabase) |
+| `POST` con la clave pública y sin sesión de usuario | 401 «No se pudo verificar la sesión.» (la función arranca y encuentra sus módulos) |
+| `POST` con la clave pública y cuerpo vacío | 400 «Se necesitan empresaId, localId y modo AEAT_PRUEBAS.» |
+| `POST` desde otro origen | 403 «Origen no permitido.» |
+
+No se ha enviado nada a la AEAT: no hay certificado guardado y la cola está vacía.
+
+## 7. Pasos siguientes en QA (cada uno con autorización)
+
+1. Pedro guarda el certificado de pruebas (sección 5) y se decide la entidad fiscal de pruebas con el NIF del titular.
+2. Una venta en QA, envío al entorno de pruebas, y comprobar el CSV, el estado del registro y el tiempo de espera.
 
 Producción no se toca en esta fase.
