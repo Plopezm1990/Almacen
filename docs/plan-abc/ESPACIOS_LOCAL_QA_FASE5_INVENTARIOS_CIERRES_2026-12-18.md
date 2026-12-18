@@ -324,7 +324,11 @@ las pruebas autenticadas de QA-A2.
 - La unificación de bloqueo por producto ya está incorporada en las rutas PM12 y reversión genérica; falta demostrarla con conexiones PostgreSQL independientes y completar las rutas heredadas restantes.
 - El contrato estático ya protege el orden replay→proyección del traspaso y la identidad completa del replay de cancelación; falta ejecutarlo contra una instalación PostgreSQL real, no solo contra el texto de la migración.
 - Faltan pruebas y reglas finales para cargos personalizados, cocina/producción, devoluciones parciales y otros espacios distintos de almacén/venta.
-- El catálogo PM13 de acciones PM12 y el wiring servidor ya están preparados en la migración incremental; falta la cobertura visual completa de las acciones independientes y su prueba autenticada con cargos reales.
+- El catálogo PM13 de acciones PM12, el wiring servidor y el componente de gestión de
+  espacios ya separan consultar, crear, editar, desactivar, reactivar y eliminar;
+  la interfaz oculta cada acción sin permiso y conserva el rechazo del servidor.
+  Falta la prueba visual autenticada con cargos reales y la revisión de accesibilidad
+  en móvil/tablet.
 - El motor local de autorización de ajustes ya acepta un cargo personalizado cuando
   el resolver PM13 de nube lo concede explícitamente; si la resolución está
   pendiente o denegada, la UI permanece cerrada. El modo local conserva la lista

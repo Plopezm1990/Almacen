@@ -4305,13 +4305,15 @@ function GestionAlmacen() {
     let activo = true;
     const empresaId = empresaDelLocalActivo?.id || "";
     const localId = localActivoId || "";
-    const vacio = { consultar: false, ajustar: false, cerrar: false, cancelar: false, traspasar: false };
+    const vacio = { consultar: false, ajustar: false, cerrar: false, cancelar: false, traspasar: false, espaciosConsultar: false, espaciosCrear: false, espaciosEditar: false, espaciosDesactivar: false, espaciosReactivar: false, espaciosEliminar: false };
     if (!ready || typeof window === "undefined" || !window.__nubeActiva || !empresaId || !localId || typeof window.getSupabaseClient !== "function") {
       setPermisosPM12(null);
       return () => { activo = false; };
     }
     if (miPerfil?.rol === "Propietario") {
-      setPermisosPM12({ consultar: true, ajustar: true, cerrar: true, cancelar: true, traspasar: true });
+      const todos = { consultar: true, ajustar: true, cerrar: true, cancelar: true, traspasar: true, espaciosConsultar: true, espaciosCrear: true, espaciosEditar: true, espaciosDesactivar: true, espaciosReactivar: true, espaciosEliminar: true };
+      if (typeof window !== "undefined") window.__pm12PermisosEspacios = todos;
+      setPermisosPM12(todos);
       return () => { activo = false; };
     }
     (async () => {
@@ -4322,7 +4324,13 @@ function GestionAlmacen() {
           ["ajustar", "PM12_STOCK_AJUSTAR", "EDITAR"],
           ["cerrar", "PM12_STOCK_CONTEO_CERRAR", "EDITAR"],
           ["cancelar", "PM12_STOCK_CANCELAR", "ANULAR_ELIMINAR"],
-          ["traspasar", "PM12_STOCK_TRASPASAR", "CREAR"]
+          ["traspasar", "PM12_STOCK_TRASPASAR", "CREAR"],
+          ["espaciosConsultar", "PM12_ESPACIOS_CONSULTAR", "CONSULTAR"],
+          ["espaciosCrear", "PM12_ESPACIOS_CREAR", "CREAR"],
+          ["espaciosEditar", "PM12_ESPACIOS_EDITAR", "EDITAR"],
+          ["espaciosDesactivar", "PM12_ESPACIOS_DESACTIVAR", "ANULAR_ELIMINAR"],
+          ["espaciosReactivar", "PM12_ESPACIOS_REACTIVAR", "EDITAR"],
+          ["espaciosEliminar", "PM12_ESPACIOS_ELIMINAR", "ANULAR_ELIMINAR"]
         ];
         const respuestas = await Promise.all(claves.map(([, clave, accion]) => supabase.rpc("pm13_resolver_cargo_permiso", {
           p_empresa_id: empresaId,
@@ -4334,7 +4342,9 @@ function GestionAlmacen() {
         })));
         if (!activo) return;
         const permitido = (respuesta) => !!(respuesta && !respuesta.error && respuesta.data?.ok === true && respuesta.data?.permitido === true);
-        setPermisosPM12(Object.fromEntries(claves.map(([nombre], indice) => [nombre, permitido(respuestas[indice])])))
+        const resultado = Object.fromEntries(claves.map(([nombre], indice) => [nombre, permitido(respuestas[indice])]));
+        if (typeof window !== "undefined") window.__pm12PermisosEspacios = Object.fromEntries(Object.entries(resultado).filter(([nombre]) => nombre.startsWith("espacios")));
+        setPermisosPM12(resultado)
       } catch {
         if (activo) setPermisosPM12(vacio);
       }
@@ -22416,7 +22426,7 @@ function crearLogicaEspaciosLocales({ plantas, setPlantas, espacios, setEspacios
   return { crearPlantaLocal, actualizarPlantaLocal, desactivarPlantaLocal, crearEspacioLocal, actualizarEspacioLocal, desactivarEspacioLocal, eliminarEspacioLocal };
 }
 
-function GestionEspaciosLocal({ local, plantas = [], espacios = [], esPropietario = false, crearPlantaLocal, actualizarPlantaLocal, desactivarPlantaLocal, actualizarEspacioLocal, desactivarEspacioLocal, crearEspacioLocal, eliminarEspacioLocal }) {
+function GestionEspaciosLocalLegacy({ local, plantas = [], espacios = [], esPropietario = false, permisosEspacios = null, crearPlantaLocal, actualizarPlantaLocal, desactivarPlantaLocal, actualizarEspacioLocal, desactivarEspacioLocal, crearEspacioLocal, eliminarEspacioLocal }) {
   const h = import_react4.default.createElement;
   const [mostrarPlanta, setMostrarPlanta] = import_react4.default.useState(false);
   const [mostrarEspacio, setMostrarEspacio] = import_react4.default.useState(false);
@@ -22426,11 +22436,14 @@ function GestionEspaciosLocal({ local, plantas = [], espacios = [], esPropietari
   const [form, setForm] = import_react4.default.useState({ nombre: "", tipo: "ALMACEN", plantaId: "", ubicacionDetalle: "", descripcion: "" });
   const [mensaje, setMensaje] = import_react4.default.useState("");
   const [error, setError] = import_react4.default.useState("");
+  const permisos = permisosEspacios || (typeof window !== "undefined" ? window.__pm12PermisosEspacios : null);
+  const puede = (clave) => esPropietario || permisos?.[clave] === true;
   const plantasLocal = plantas.filter((planta) => planta.localId === local.id && planta.activo !== false);
   const plantasTodasLocal = plantas.filter((planta) => planta.localId === local.id);
   const espaciosLocal = espacios.filter((espacio) => espacio.localId === local.id);
   const cerrarForm = () => { setMostrarEspacio(false); setEditando(null); setForm({ nombre: "", tipo: "ALMACEN", plantaId: "", ubicacionDetalle: "", descripcion: "" }); };
   const guardarPlanta = async () => {
+    if (!puede(plantaEditando ? "espaciosEditar" : "espaciosCrear")) return setError("No tienes permiso para modificar plantas o pisos en este local.");
     const r = plantaEditando
       ? await actualizarPlantaLocal(plantaEditando, { nombre: plantaNombre })
       : await crearPlantaLocal({ localId: local.id, empresaId: local.empresaId, nombre: plantaNombre });
@@ -22441,17 +22454,72 @@ function GestionEspaciosLocal({ local, plantas = [], espacios = [], esPropietari
     setError("");
     setMensaje(plantaEditando ? "Planta actualizada." : "Planta guardada.");
   };
-  const guardar = async () => { const r = editando ? await actualizarEspacioLocal(editando, { ...form, plantaId: form.plantaId || "" }) : await crearEspacioLocal({ localId: local.id, empresaId: local.empresaId, ...form, plantaId: form.plantaId || null }); if (!r.ok) return setError(r.error); setError(""); setMensaje(editando ? "Espacio actualizado." : "Espacio guardado."); cerrarForm(); };
+  const guardar = async () => { if (!puede(editando ? "espaciosEditar" : "espaciosCrear")) return setError("No tienes permiso para modificar espacios en este local."); const r = editando ? await actualizarEspacioLocal(editando, { ...form, plantaId: form.plantaId || "" }) : await crearEspacioLocal({ localId: local.id, empresaId: local.empresaId, ...form, plantaId: form.plantaId || null }); if (!r.ok) return setError(r.error); setError(""); setMensaje(editando ? "Espacio actualizado." : "Espacio guardado."); cerrarForm(); };
   return h(Card, { className: "mt-3", style: { background: C2.surfaceSoft, border: `1px solid ${C2.line}` } },
-    h("div", { className: "flex items-start justify-between gap-2 flex-wrap" }, h("div", null, h("div", { className: "font-semibold text-[13px]" }, "Espacios de ", local.nombre), h("div", { className: "text-[11.5px]", style: { color: C2.inkSoft } }, "Almacenes, venta y preparación con nombres propios de este local.")), esPropietario && h("div", { className: "flex gap-2 flex-wrap" }, h(Btn, { small: true, onClick: () => { setMostrarEspacio(true); setEditando(null); setError(""); } }, "+ Crear espacio"), h(Btn, { small: true, variant: "ghost", onClick: () => { setPlantaEditando(null); setPlantaNombre(""); setMostrarPlanta((v) => !v); } }, "+ Crear planta"))),
+    h("div", { className: "flex items-start justify-between gap-2 flex-wrap" }, h("div", null, h("div", { className: "font-semibold text-[13px]" }, "Espacios de ", local.nombre), h("div", { className: "text-[11.5px]", style: { color: C2.inkSoft } }, "Almacenes, venta y preparación con nombres propios de este local.")), (puede("espaciosCrear") || puede("espaciosEditar")) && h("div", { className: "flex gap-2 flex-wrap" }, puede("espaciosCrear") && h(Btn, { small: true, onClick: () => { setMostrarEspacio(true); setEditando(null); setError(""); } }, "+ Crear espacio"), puede("espaciosCrear") && h(Btn, { small: true, variant: "ghost", onClick: () => { setPlantaEditando(null); setPlantaNombre(""); setMostrarPlanta((v) => !v); } }, "+ Crear planta"))),
     mensaje && h("div", { className: "text-[12px] mt-2", role: "status", style: { color: C2.green } }, mensaje), error && h("div", { className: "text-[12px] mt-2", role: "alert", style: { color: C2.red } }, error),
     mostrarPlanta && h("div", { className: "mt-3 p-3 rounded-lg", style: { background: C2.surface } }, h(Field, { label: plantaEditando ? "Nombre de la planta o piso" : "Nombre de la planta o piso" }, h(Input, { value: plantaNombre, onChange: (e) => setPlantaNombre(e.target.value), placeholder: "Ej: Planta baja" })), h("div", { className: "flex gap-2" }, h(Btn, { small: true, onClick: guardarPlanta }, plantaEditando ? "Guardar cambios" : "Guardar planta"), h(Btn, { small: true, variant: "ghost", onClick: () => { setMostrarPlanta(false); setPlantaEditando(null); setPlantaNombre(""); } }, "Cancelar"))),
     mostrarEspacio && h("div", { className: "mt-3 p-3 rounded-lg", style: { background: C2.surface } }, h("div", { className: "font-semibold text-[12.5px] mb-2" }, editando ? "Editar espacio" : "Nuevo espacio"), h("div", { className: "grid md:grid-cols-2 gap-x-3" }, h(Field, { label: "Nombre" }, h(Input, { value: form.nombre, onChange: (e) => setForm({ ...form, nombre: e.target.value }), placeholder: "Ej: Cámara de frío" })), h(Field, { label: "Uso" }, h("select", { value: form.tipo, onChange: (e) => setForm({ ...form, tipo: e.target.value }), className: "w-full rounded-lg px-3 py-2", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } }, TIPOS_ESPACIO_LOCAL.map((tipo) => h("option", { key: tipo.id, value: tipo.id }, tipo.label)))), h(Field, { label: "Planta o piso" }, h("select", { value: form.plantaId, onChange: (e) => setForm({ ...form, plantaId: e.target.value }), className: "w-full rounded-lg px-3 py-2", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } }, h("option", { value: "" }, "Sin planta"), plantasLocal.map((planta) => h("option", { key: planta.id, value: planta.id }, planta.nombre)))), h(Field, { label: "Ubicación detallada (opcional)" }, h(Input, { value: form.ubicacionDetalle, onChange: (e) => setForm({ ...form, ubicacionDetalle: e.target.value }), placeholder: "Ej: Estante 3" }))), h("div", { className: "flex gap-2 mt-2" }, h(Btn, { small: true, onClick: guardar }, editando ? "Guardar cambios" : "Guardar espacio"), h(Btn, { small: true, variant: "ghost", onClick: cerrarForm }, "Cancelar"))),
-    plantasTodasLocal.length > 0 && h("div", { className: "space-y-2 mt-3" }, h("div", { className: "text-[11px] font-semibold uppercase tracking-wide", style: { color: C2.inkSoft } }, "Plantas y pisos"), plantasTodasLocal.map((planta) => h("div", { key: planta.id, className: "flex items-center justify-between gap-2 flex-wrap p-2.5 rounded-lg", style: { background: C2.surface, opacity: planta.activo === false ? 0.62 : 1 } }, h("div", null, h("div", { className: "font-medium text-[12.5px]" }, planta.nombre), h("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, planta.activo === false ? "Desactivada" : "Activa")), esPropietario && h("div", { className: "flex gap-2 flex-wrap" }, planta.activo !== false && h(Btn, { small: true, variant: "ghost", onClick: () => { setPlantaEditando(planta.id); setPlantaNombre(planta.nombre || ""); setMostrarPlanta(true); setError(""); } }, "Editar"), planta.activo !== false && h(Btn, { small: true, variant: "danger", onClick: async () => { const r = await desactivarPlantaLocal(planta.id); setError(r.ok ? "" : r.error); setMensaje(r.ok ? "Planta desactivada." : ""); } }, "Desactivar"), planta.activo === false && h(Btn, { small: true, variant: "ghost", onClick: async () => { const r = await actualizarPlantaLocal(planta.id, { activo: true }); setError(r.ok ? "" : r.error); setMensaje(r.ok ? "Planta reactivada." : ""); } }, "Reactivar"))))),
-    espaciosLocal.length === 0 ? h(Empty, { text: "Todavía no hay espacios configurados." }) : h("div", { className: "space-y-2 mt-3" }, espaciosLocal.map((espacio) => h("div", { key: espacio.id, className: "flex items-center justify-between gap-2 flex-wrap p-2.5 rounded-lg", style: { background: C2.surface, opacity: espacio.activo === false ? 0.62 : 1 } }, [h("div", { key: "info" }, h("div", { className: "font-medium text-[12.5px]" }, espacio.nombre, espacio.heredado && h(Pill2, { color: C2.inkSoft }, " inicial")), h("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, TIPOS_ESPACIO_LOCAL.find((t) => t.id === espacio.tipo)?.label || espacio.tipo, " · ", plantasLocal.find((p) => p.id === espacio.plantaId)?.nombre || "Sin planta", espacio.ubicacionDetalle ? ` · ${espacio.ubicacionDetalle}` : "")), esPropietario && h("div", { key: "actions", className: "flex gap-2 flex-wrap" }, espacio.activo !== false && h(Btn, { small: true, variant: "ghost", onClick: () => { setEditando(espacio.id); setForm({ nombre: espacio.nombre || "", tipo: espacio.tipo || "ALMACEN", plantaId: espacio.plantaId || "", ubicacionDetalle: espacio.ubicacionDetalle || "", descripcion: espacio.descripcion || "" }); setMostrarEspacio(true); } }, "Editar"), espacio.activo !== false && h(Btn, { small: true, variant: "danger", onClick: async () => { const r = await desactivarEspacioLocal(espacio.id); setError(r.ok ? "" : r.error); setMensaje(r.ok ? "Espacio desactivado." : ""); } }, "Desactivar"), espacio.activo === false && h(Btn, { small: true, variant: "ghost", onClick: async () => { const r = await actualizarEspacioLocal(espacio.id, { activo: true }); setError(r.ok ? "" : r.error); setMensaje(r.ok ? "Espacio reactivado." : ""); } }, "Reactivar"), !espacio.heredado && h(Btn, { small: true, variant: "danger", onClick: async () => { const r = await eliminarEspacioLocal(espacio.id); setError(r.ok ? "" : r.error); setMensaje(r.ok ? "Espacio eliminado." : ""); } }, "Eliminar"))]))));
+    plantasTodasLocal.length > 0 && h("div", { className: "space-y-2 mt-3" }, h("div", { className: "text-[11px] font-semibold uppercase tracking-wide", style: { color: C2.inkSoft } }, "Plantas y pisos"), plantasTodasLocal.map((planta) => h("div", { key: planta.id, className: "flex items-center justify-between gap-2 flex-wrap p-2.5 rounded-lg", style: { background: C2.surface, opacity: planta.activo === false ? 0.62 : 1 } }, h("div", null, h("div", { className: "font-medium text-[12.5px]" }, planta.nombre), h("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, planta.activo === false ? "Desactivada" : "Activa")), (puede("espaciosEditar") || puede("espaciosDesactivar") || puede("espaciosReactivar")) && h("div", { className: "flex gap-2 flex-wrap" }, planta.activo !== false && puede("espaciosEditar") && h(Btn, { small: true, variant: "ghost", onClick: () => { setPlantaEditando(planta.id); setPlantaNombre(planta.nombre || ""); setMostrarPlanta(true); setError(""); } }, "Editar"), planta.activo !== false && puede("espaciosDesactivar") && h(Btn, { small: true, variant: "danger", onClick: async () => { const r = await desactivarPlantaLocal(planta.id); setError(r.ok ? "" : r.error); setMensaje(r.ok ? "Planta desactivada." : ""); } }, "Desactivar"), planta.activo === false && puede("espaciosReactivar") && h(Btn, { small: true, variant: "ghost", onClick: async () => { const r = await actualizarPlantaLocal(planta.id, { activo: true }); setError(r.ok ? "" : r.error); setMensaje(r.ok ? "Planta reactivada." : ""); } }, "Reactivar"))))),
+    espaciosLocal.length === 0 ? h(Empty, { text: "Todavía no hay espacios configurados." }) : h("div", { className: "space-y-2 mt-3" }, espaciosLocal.map((espacio) => h("div", { key: espacio.id, className: "flex items-center justify-between gap-2 flex-wrap p-2.5 rounded-lg", style: { background: C2.surface, opacity: espacio.activo === false ? 0.62 : 1 } }, [h("div", { key: "info" }, h("div", { className: "font-medium text-[12.5px]" }, espacio.nombre, espacio.heredado && h(Pill2, { color: C2.inkSoft }, " inicial")), h("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, TIPOS_ESPACIO_LOCAL.find((t) => t.id === espacio.tipo)?.label || espacio.tipo, " · ", plantasLocal.find((p) => p.id === espacio.plantaId)?.nombre || "Sin planta", espacio.ubicacionDetalle ? ` · ${espacio.ubicacionDetalle}` : "")), (puede("espaciosEditar") || puede("espaciosDesactivar") || puede("espaciosReactivar") || puede("espaciosEliminar")) && h("div", { key: "actions", className: "flex gap-2 flex-wrap" }, espacio.activo !== false && puede("espaciosEditar") && h(Btn, { small: true, variant: "ghost", onClick: () => { setEditando(espacio.id); setForm({ nombre: espacio.nombre || "", tipo: espacio.tipo || "ALMACEN", plantaId: espacio.plantaId || "", ubicacionDetalle: espacio.ubicacionDetalle || "", descripcion: espacio.descripcion || "" }); setMostrarEspacio(true); } }, "Editar"), espacio.activo !== false && puede("espaciosDesactivar") && h(Btn, { small: true, variant: "danger", onClick: async () => { const r = await desactivarEspacioLocal(espacio.id); setError(r.ok ? "" : r.error); setMensaje(r.ok ? "Espacio desactivado." : ""); } }, "Desactivar"), espacio.activo === false && puede("espaciosReactivar") && h(Btn, { small: true, variant: "ghost", onClick: async () => { const r = await actualizarEspacioLocal(espacio.id, { activo: true }); setError(r.ok ? "" : r.error); setMensaje(r.ok ? "Espacio reactivado." : ""); } }, "Reactivar"), !espacio.heredado && puede("espaciosEliminar") && h(Btn, { small: true, variant: "danger", onClick: async () => { const r = await eliminarEspacioLocal(espacio.id); setError(r.ok ? "" : r.error); setMensaje(r.ok ? "Espacio eliminado." : ""); } }, "Eliminar"))]))));
 }
 
-function Locales({ locales, localActivoId, esPropietario = true, fallosGuardado = [], registrarAuditoria = () => {
+function GestionEspaciosLocal({ local, plantas = [], espacios = [], esPropietario = false, permisosEspacios = null, crearPlantaLocal, actualizarPlantaLocal, desactivarPlantaLocal, actualizarEspacioLocal, desactivarEspacioLocal, crearEspacioLocal, eliminarEspacioLocal }) {
+  const h = import_react4.default.createElement;
+  const [mostrarPlanta, setMostrarPlanta] = import_react4.default.useState(false);
+  const [mostrarEspacio, setMostrarEspacio] = import_react4.default.useState(false);
+  const [plantaNombre, setPlantaNombre] = import_react4.default.useState("");
+  const [plantaEditando, setPlantaEditando] = import_react4.default.useState(null);
+  const [editando, setEditando] = import_react4.default.useState(null);
+  const [form, setForm] = import_react4.default.useState({ nombre: "", tipo: "ALMACEN", plantaId: "", ubicacionDetalle: "", descripcion: "" });
+  const [mensaje, setMensaje] = import_react4.default.useState("");
+  const [error, setError] = import_react4.default.useState("");
+  const permisos = permisosEspacios || (typeof window !== "undefined" ? window.__pm12PermisosEspacios : null);
+  const puede = (clave) => esPropietario || permisos?.[clave] === true;
+  const plantasLocal = plantas.filter((planta) => planta.localId === local.id && planta.activo !== false);
+  const plantasTodasLocal = plantas.filter((planta) => planta.localId === local.id);
+  const espaciosLocal = espacios.filter((espacio) => espacio.localId === local.id);
+  const cerrarForm = () => { setMostrarEspacio(false); setEditando(null); setForm({ nombre: "", tipo: "ALMACEN", plantaId: "", ubicacionDetalle: "", descripcion: "" }); };
+  const guardarPlanta = async () => {
+    const accion = plantaEditando ? "espaciosEditar" : "espaciosCrear";
+    if (!puede(accion)) return setError("No tienes permiso para modificar plantas o pisos en este local.");
+    const r = plantaEditando ? await actualizarPlantaLocal(plantaEditando, { nombre: plantaNombre }) : await crearPlantaLocal({ localId: local.id, empresaId: local.empresaId, nombre: plantaNombre });
+    if (!r.ok) return setError(r.error);
+    setPlantaNombre(""); setPlantaEditando(null); setMostrarPlanta(false); setError(""); setMensaje(plantaEditando ? "Planta actualizada." : "Planta guardada.");
+  };
+  const guardarEspacio = async () => {
+    const accion = editando ? "espaciosEditar" : "espaciosCrear";
+    if (!puede(accion)) return setError("No tienes permiso para modificar espacios en este local.");
+    const r = editando ? await actualizarEspacioLocal(editando, { ...form, plantaId: form.plantaId || "" }) : await crearEspacioLocal({ localId: local.id, empresaId: local.empresaId, ...form, plantaId: form.plantaId || null });
+    if (!r.ok) return setError(r.error);
+    setError(""); setMensaje(editando ? "Espacio actualizado." : "Espacio guardado."); cerrarForm();
+  };
+  const accionesPlanta = (planta) => h("div", { className: "flex gap-2 flex-wrap" },
+    planta.activo !== false && puede("espaciosEditar") && h(Btn, { small: true, variant: "ghost", onClick: () => { setPlantaEditando(planta.id); setPlantaNombre(planta.nombre || ""); setMostrarPlanta(true); setError(""); } }, "Editar"),
+    planta.activo !== false && puede("espaciosDesactivar") && h(Btn, { small: true, variant: "danger", onClick: async () => { const r = await desactivarPlantaLocal(planta.id); setError(r.ok ? "" : r.error); setMensaje(r.ok ? "Planta desactivada." : ""); } }, "Desactivar"),
+    planta.activo === false && puede("espaciosReactivar") && h(Btn, { small: true, variant: "ghost", onClick: async () => { const r = await actualizarPlantaLocal(planta.id, { activo: true }); setError(r.ok ? "" : r.error); setMensaje(r.ok ? "Planta reactivada." : ""); } }, "Reactivar")
+  );
+  const accionesEspacio = (espacio) => h("div", { key: "actions", className: "flex gap-2 flex-wrap" },
+    espacio.activo !== false && puede("espaciosEditar") && h(Btn, { small: true, variant: "ghost", onClick: () => { setEditando(espacio.id); setForm({ nombre: espacio.nombre || "", tipo: espacio.tipo || "ALMACEN", plantaId: espacio.plantaId || "", ubicacionDetalle: espacio.ubicacionDetalle || "", descripcion: espacio.descripcion || "" }); setMostrarEspacio(true); } }, "Editar"),
+    espacio.activo !== false && puede("espaciosDesactivar") && h(Btn, { small: true, variant: "danger", onClick: async () => { const r = await desactivarEspacioLocal(espacio.id); setError(r.ok ? "" : r.error); setMensaje(r.ok ? "Espacio desactivado." : ""); } }, "Desactivar"),
+    espacio.activo === false && puede("espaciosReactivar") && h(Btn, { small: true, variant: "ghost", onClick: async () => { const r = await actualizarEspacioLocal(espacio.id, { activo: true }); setError(r.ok ? "" : r.error); setMensaje(r.ok ? "Espacio reactivado." : ""); } }, "Reactivar"),
+    !espacio.heredado && puede("espaciosEliminar") && h(Btn, { small: true, variant: "danger", onClick: async () => { const r = await eliminarEspacioLocal(espacio.id); setError(r.ok ? "" : r.error); setMensaje(r.ok ? "Espacio eliminado." : ""); } }, "Eliminar")
+  );
+  return h(Card, { className: "mt-3", style: { background: C2.surfaceSoft, border: `1px solid ${C2.line}` } },
+    h("div", { className: "flex items-start justify-between gap-2 flex-wrap" },
+      h("div", null, h("div", { className: "font-semibold text-[13px]" }, "Espacios de ", local.nombre), h("div", { className: "text-[11.5px]", style: { color: C2.inkSoft } }, "Almacenes, venta y preparación con nombres propios de este local.")),
+      (puede("espaciosCrear") || puede("espaciosEditar")) && h("div", { className: "flex gap-2 flex-wrap" }, puede("espaciosCrear") && h(Btn, { small: true, onClick: () => { setMostrarEspacio(true); setEditando(null); setError(""); } }, "+ Crear espacio"), puede("espaciosCrear") && h(Btn, { small: true, variant: "ghost", onClick: () => { setPlantaEditando(null); setPlantaNombre(""); setMostrarPlanta((v) => !v); } }, "+ Crear planta"))
+    ),
+    mensaje && h("div", { className: "text-[12px] mt-2", role: "status", style: { color: C2.green } }, mensaje),
+    error && h("div", { className: "text-[12px] mt-2", role: "alert", style: { color: C2.red } }, error),
+    mostrarPlanta && h("div", { className: "mt-3 p-3 rounded-lg", style: { background: C2.surface } }, h(Field, { label: "Nombre de la planta o piso" }, h(Input, { value: plantaNombre, onChange: (e) => setPlantaNombre(e.target.value), placeholder: "Ej: Planta baja" })), h("div", { className: "flex gap-2" }, h(Btn, { small: true, onClick: guardarPlanta }, plantaEditando ? "Guardar cambios" : "Guardar planta"), h(Btn, { small: true, variant: "ghost", onClick: () => { setMostrarPlanta(false); setPlantaEditando(null); setPlantaNombre(""); } }, "Cancelar"))),
+    mostrarEspacio && h("div", { className: "mt-3 p-3 rounded-lg", style: { background: C2.surface } }, h("div", { className: "font-semibold text-[12.5px] mb-2" }, editando ? "Editar espacio" : "Nuevo espacio"), h("div", { className: "grid md:grid-cols-2 gap-x-3" }, h(Field, { label: "Nombre" }, h(Input, { value: form.nombre, onChange: (e) => setForm({ ...form, nombre: e.target.value }), placeholder: "Ej: Cámara de frío" })), h(Field, { label: "Uso" }, h("select", { value: form.tipo, onChange: (e) => setForm({ ...form, tipo: e.target.value }), className: "w-full rounded-lg px-3 py-2", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } }, TIPOS_ESPACIO_LOCAL.map((tipo) => h("option", { key: tipo.id, value: tipo.id }, tipo.label)))), h(Field, { label: "Planta o piso" }, h("select", { value: form.plantaId, onChange: (e) => setForm({ ...form, plantaId: e.target.value }), className: "w-full rounded-lg px-3 py-2", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } }, h("option", { value: "" }, "Sin planta"), plantasLocal.map((planta) => h("option", { key: planta.id, value: planta.id }, planta.nombre)))), h(Field, { label: "Ubicación detallada (opcional)" }, h(Input, { value: form.ubicacionDetalle, onChange: (e) => setForm({ ...form, ubicacionDetalle: e.target.value }), placeholder: "Ej: Estante 3" }))), h("div", { className: "flex gap-2 mt-2" }, h(Btn, { small: true, onClick: guardarEspacio }, editando ? "Guardar cambios" : "Guardar espacio"), h(Btn, { small: true, variant: "ghost", onClick: cerrarForm }, "Cancelar"))),
+    plantasTodasLocal.length > 0 && h("div", { className: "space-y-2 mt-3" }, h("div", { className: "text-[11px] font-semibold uppercase tracking-wide", style: { color: C2.inkSoft } }, "Plantas y pisos"), plantasTodasLocal.map((planta) => h("div", { key: planta.id, className: "flex items-center justify-between gap-2 flex-wrap p-2.5 rounded-lg", style: { background: C2.surface, opacity: planta.activo === false ? 0.62 : 1 } }, h("div", null, h("div", { className: "font-medium text-[12.5px]" }, planta.nombre), h("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, planta.activo === false ? "Desactivada" : "Activa")), accionesPlanta(planta)))),
+    espaciosLocal.length === 0 ? h(Empty, { text: "Todavía no hay espacios configurados." }) : h("div", { className: "space-y-2 mt-3" }, espaciosLocal.map((espacio) => h("div", { key: espacio.id, className: "flex items-center justify-between gap-2 flex-wrap p-2.5 rounded-lg", style: { background: C2.surface, opacity: espacio.activo === false ? 0.62 : 1 } }, [h("div", { key: "info" }, h("div", { className: "font-medium text-[12.5px]" }, espacio.nombre, espacio.heredado && h(Pill2, { color: C2.inkSoft }, " inicial")), h("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, TIPOS_ESPACIO_LOCAL.find((t) => t.id === espacio.tipo)?.label || espacio.tipo, " · ", plantasLocal.find((p) => p.id === espacio.plantaId)?.nombre || "Sin planta", espacio.ubicacionDetalle ? ` · ${espacio.ubicacionDetalle}` : "")), accionesEspacio(espacio)])))
+  );
+}
+
+function Locales({ locales, localActivoId, esPropietario = true, permisosEspacios = null, fallosGuardado = [], registrarAuditoria = () => {
 }, crearLocal, actualizarLocal, desactivarLocal, cambiarLocalActivo, configEmpresa, empresas, setEmpresas, marcarFormularioAbiertoPM15 = () => {}, plantasLocales = [], espaciosLocales = [], crearPlantaLocal, actualizarPlantaLocal, desactivarPlantaLocal, crearEspacioLocal, actualizarEspacioLocal, desactivarEspacioLocal, eliminarEspacioLocal }) {
   const [mostrarForm, setMostrarForm] = import_react4.default.useState(false);
   import_react4.default.useEffect(() => {
@@ -22464,6 +22532,10 @@ function Locales({ locales, localActivoId, esPropietario = true, fallosGuardado 
   const [momentoDesactivarPM29, setMomentoDesactivarPM29] = import_react4.default.useState(null);
   const [empresaNuevaId, setEmpresaNuevaId] = import_react4.default.useState("");
   const [localEspaciosAbierto, setLocalEspaciosAbierto] = import_react4.default.useState(null);
+  import_react4.default.useEffect(() => {
+    const consulta = esPropietario || (typeof window !== "undefined" && window.__pm12PermisosEspacios?.espaciosConsultar === true);
+    if (consulta && !esPropietario && localActivoId && localEspaciosAbierto === null) setLocalEspaciosAbierto(localActivoId);
+  }, [esPropietario, localActivoId, localEspaciosAbierto]);
   const activos = locales.filter((l22) => l22.activo !== false && !l22.fusionadoEn);
   const inactivos = locales.filter((l22) => l22.activo === false && !l22.fusionadoEn);
   const falloDesactivarPM29 = momentoDesactivarPM29 ? (fallosGuardado || []).find((f22) => f22 && f22.key === "locales" && f22.fecha >= momentoDesactivarPM29) || null : null;
