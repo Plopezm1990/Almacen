@@ -16,12 +16,12 @@ as $$
       'espacioId',i->>'espacioId',
       'conteo',case
         when nullif(btrim(i->>'conteo'),'') is null then null
-        when replace(i->>'conteo',',','.') ~ '^-?[0-9]+(\.[0-9]+)?$' then to_jsonb((replace(i->>'conteo',',','.'))::numeric)
+        when replace(btrim(i->>'conteo'),',','.') ~ '^-?[0-9]+([.][0-9]+)?$' then to_jsonb((replace(btrim(i->>'conteo'),',','.'))::numeric)
         else to_jsonb(i->>'conteo')
       end,
       'cantidadBase',case
         when nullif(btrim(i->>'cantidadBase'),'') is null then null
-        when replace(i->>'cantidadBase',',','.') ~ '^-?[0-9]+(\.[0-9]+)?$' then to_jsonb((replace(i->>'cantidadBase',',','.'))::numeric)
+        when replace(btrim(i->>'cantidadBase'),',','.') ~ '^-?[0-9]+([.][0-9]+)?$' then to_jsonb((replace(btrim(i->>'cantidadBase'),',','.'))::numeric)
         else to_jsonb(i->>'cantidadBase')
       end,
       'revisionBase',i->>'revisionBase'

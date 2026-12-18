@@ -64,9 +64,13 @@ solicitar cualquier aplicación en QA:
   La actualización final usa ese ID canónico y falla si la fila desapareció.
 
 Como las migraciones anteriores pueden estar instaladas con otro historial en
-el servidor compartido, se añadió `20261218250000_espacios_locales_pm12_p0_incremental.sql`.
+el servidor compartido, se añadió 20261218250000_espacios_locales_pm12_p0_incremental.sql.
 Esta migración vuelve a definir las funciones endurecidas en una migración
 nueva, sin depender de editar retrospectivamente una migración ya aplicada.
+Incluye la coordinación documental, la confirmación espacial, la reversión
+genérica conservadora, la recreación del disparador y una barrera explícita
+en la cancelación heredada cuando detecta ledger espacial. El patrón decimal
+usa [.] y btrim para que su interpretación sea estable en PostgreSQL.
 Está preparada para revisión, pero todavía no se ha ejecutado en QA ni en
 producción.
 
