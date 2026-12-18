@@ -13,6 +13,7 @@
  *      REJECTED vuelve a PENDIENTE y detiene al obligado hasta reanudarlo.
  *   6. Envío abandonado (5 minutos sin respuesta): sus registros quedan DESCONOCIDO y se reintentan.
  *   7. Seguridad (solo service_role) e idempotencia.
+ *   (11. Fase 4: envío automático con pg_net, pg_cron y Vault simulados.)
  *   8. Integración con el trabajador real (fiscal/verifactu/trabajador.mjs) y una AEAT simulada:
  *      las huellas de la base de datos coinciden con las del XML y el resultado queda anotado.
  */
@@ -31,6 +32,7 @@ const CORRECTO = await readFile(path.join(raiz, 'tests/fiscal/fixtures/verifactu
 const MIG3 = await readFile(path.join(raiz, 'supabase/migrations/20261219120000_abc_verifactu_f3_cola_envio_qa.sql'), 'utf8');
 const MIG3B = await readFile(path.join(raiz, 'supabase/migrations/20261219130000_abc_verifactu_f3b_fabricante_reenvio_qa.sql'), 'utf8');
 const MIG3C = await readFile(path.join(raiz, 'supabase/migrations/20261219140000_abc_verifactu_f3c_panel_qa.sql'), 'utf8');
+const MIG4 = await readFile(path.join(raiz, 'supabase/migrations/20261219150000_abc_verifactu_f4_envio_automatico_qa.sql'), 'utf8');
 
 let fallos = 0;
 function check(nombre, ok, detalle = '') {
@@ -441,6 +443,139 @@ const p5 = await intenta(db, `select has_function_privilege('service_role', 'pub
   has_function_privilege('authenticated', 'public.abc_verifactu_qa_estado_local(text,text,integer)', 'execute') b`);
 check('panel: solo authenticated puede ejecutarla', p5.ok && p5.filas[0].a === false && p5.filas[0].b === true, JSON.stringify(p5));
 check('la migración de la fase 3c aplicada dos veces no falla', (await exec(db, MIG3C)).ok);
+
+// 11. Fase 4: envío automático (pg_net, pg_cron y Vault simulados)
+check('andamio de pg_net, pg_cron y Vault', (await exec(db, `
+  create schema if not exists net;
+  create table net.llamadas (id bigserial primary key, url text, body jsonb, headers jsonb, timeout_ms integer);
+  create function net.http_post(url text, body jsonb default '{}'::jsonb, params jsonb default '{}'::jsonb,
+    headers jsonb default '{}'::jsonb, timeout_milliseconds integer default 5000) returns bigint language sql as $$
+    insert into net.llamadas(url, body, headers, timeout_ms) values (url, body, headers, timeout_milliseconds) returning id $$;
+  create schema if not exists vault;
+  create table vault.secrets (id uuid primary key default gen_random_uuid(), name text unique, secret text, description text);
+  create view vault.decrypted_secrets as select id, name, secret as decrypted_secret, description from vault.secrets;
+  create function vault.create_secret(new_secret text, new_name text default null, new_description text default '') returns uuid
+    language sql as $$ insert into vault.secrets(name, secret, description) values (new_name, new_secret, new_description) returning id $$;
+  create schema if not exists cron;
+  create table cron.job (jobid bigserial primary key, jobname text unique, schedule text, command text);
+  create function cron.schedule(job_name text, schedule text, command text) returns bigint language sql as $$
+    insert into cron.job(jobname, schedule, command) values (job_name, schedule, command)
+    on conflict (jobname) do update set schedule = excluded.schedule, command = excluded.command returning jobid $$;`)).ok);
+const m4 = await exec(db, MIG4);
+check('la migración de la fase 4 se aplica', m4.ok, m4.error);
+const token = (await uno(db, `select decrypted_secret t from vault.decrypted_secrets where name = 'verifactu_qa_auto_token'`)).t;
+check('el token del aviso se genera en Vault (64 caracteres) y no está en la migración', /^[0-9a-f]{64}$/.test(token) && !MIG4.includes(token));
+check('la migración no lleva claves escritas', !/eyJ[a-zA-Z0-9_-]{20,}|sb_publishable_|sb_secret_/.test(MIG4));
+const job = await uno(db, `select schedule, command from cron.job where jobname = 'verifactu-qa-barrido'`);
+check('barrido programado cada minuto', job?.schedule === '* * * * *' && /abc_verifactu_qa_barrido\(\)/.test(job.command));
+const llamadas = async () => (await db.query(`select * from net.llamadas order by id`)).rows;
+const U1 = '11111111-1111-4111-8111-111111111111';
+const comoPersona = async (usuario, rol, sql, params) => {
+  if (usuario) await exec(db, `set request.jwt.claim.sub = '${usuario}'`);
+  await exec(db, `set role ${rol}`);
+  const r = await intenta(db, sql, params);
+  await exec(db, 'reset role');
+  await exec(db, `set request.jwt.claim.sub = ''`);
+  return r;
+};
+const configurar = (activo, usuario = U1, rol = 'authenticated') =>
+  comoPersona(usuario, rol, `select public.abc_verifactu_qa_configurar_auto($1, $2, $3) r`, [E, L, activo]);
+const autoEstado = (usuario = U1) => comoPersona(usuario, 'authenticated', `select public.abc_verifactu_qa_auto_estado($1, $2) r`, [E, L]);
+await exec(db, `update public.abc_verifactu_flujo set detenido_motivo = null, detenido_at = null, envio_en_curso = null, no_antes_de = null`);
+
+await emitir(db, venta());
+check('desactivado por defecto: una venta no avisa a nadie', (await llamadas()).length === 0);
+const c1 = await configurar(true, '22222222-2222-4222-8222-222222222222');
+check('activar sin la capacidad: SIN_PERMISO', c1.ok && c1.filas[0].r.motivo === 'SIN_PERMISO', c1.error);
+const c2 = await configurar(true, null, 'anon');
+check('anon no puede activar', !c2.ok && /permission denied/.test(c2.error), c2.error);
+const c3 = await configurar(true);
+check('sin la clave pública en Vault: SIN_CONFIGURAR y sigue desactivado', c3.ok && c3.filas[0].r.motivo === 'SIN_CONFIGURAR'
+  && (await uno(db, `select count(*)::int n from private.abc_verifactu_auto_qa where activo`)).n === 0, JSON.stringify(c3));
+await exec(db, `select vault.create_secret(repeat('k', 40), 'verifactu_qa_clave_publica', 'prueba')`);
+const c4 = await configurar(true);
+const tras4 = await llamadas();
+check('activar con permiso: queda activo y avisa al momento porque hay pendientes', c4.ok && c4.filas[0].r.ok === true
+  && tras4.length === 1 && tras4[0].body.origen === 'ACTIVACION', JSON.stringify([c4, tras4.length]));
+const av = tras4[0];
+check('el aviso va al trabajador de QA con el token, la clave pública y el obligado del servidor', av
+  && av.url === 'https://qjqorixtkilwsndqayyx.supabase.co/functions/v1/verifactu-worker-qa'
+  && av.headers['x-verifactu-auto'] === token && av.headers.Authorization === 'Bearer ' + 'k'.repeat(40)
+  && av.body.modo === 'AUTOMATICO' && av.body.empresaId === E && av.body.entidadFiscalId === ENT && av.timeout_ms === 60000);
+const ae1 = await autoEstado();
+check('estado para el panel: activo y configurado, sin token ni clave', ae1.ok && ae1.filas[0].r.activo === true
+  && ae1.filas[0].r.configurado === true && ae1.filas[0].r.ultimo_aviso_origen === 'ACTIVACION'
+  && !JSON.stringify(ae1.filas[0].r).includes(token) && !JSON.stringify(ae1.filas[0].r).includes("kkkk"), JSON.stringify(ae1));
+check('estado sin la capacidad: SIN_PERMISO', (await autoEstado('22222222-2222-4222-8222-222222222222')).filas?.[0]?.r?.motivo === 'SIN_PERMISO');
+
+await emitir(db, venta());
+check('una venta a menos de 10 s del último aviso no repite el aviso', (await llamadas()).length === 1);
+const atras = () => exec(db, `update private.abc_verifactu_auto_qa set ultimo_aviso_at = now() - interval '11 seconds'`);
+await atras();
+await emitir(db, venta());
+let ll = await llamadas();
+check('tras una venta se avisa al trabajador (origen VENTA)', ll.length === 2 && ll[1].body.origen === 'VENTA', JSON.stringify(ll.map((x) => x.body.origen)));
+await atras();
+await exec(db, `update public.abc_verifactu_flujo set no_antes_de = now() + interval '50 seconds' where empresa_id = '${E}' and entidad_fiscal_id = '${ENT}'`);
+await emitir(db, venta());
+check('si la AEAT pide esperar, la venta no avisa', (await llamadas()).length === 2);
+check('si la AEAT pide esperar, el barrido tampoco', (await uno(db, `select private.abc_verifactu_qa_barrido() n`)).n === 0 && (await llamadas()).length === 2);
+await exec(db, `update public.abc_verifactu_flujo set no_antes_de = now() - interval '1 second' where empresa_id = '${E}' and entidad_fiscal_id = '${ENT}'`);
+const b1 = (await uno(db, `select private.abc_verifactu_qa_barrido() n`)).n;
+ll = await llamadas();
+check('pasada la espera, el barrido avisa (origen BARRIDO)', b1 === 1 && ll.length === 3 && ll[2].body.origen === 'BARRIDO');
+await atras();
+await exec(db, `update public.abc_verifactu_flujo set detenido_motivo = 'prueba', detenido_at = now() where empresa_id = '${E}' and entidad_fiscal_id = '${ENT}'`);
+check('con el obligado detenido no se avisa', (await uno(db, `select private.abc_verifactu_qa_barrido() n`)).n === 0);
+await exec(db, `update public.abc_verifactu_flujo set detenido_motivo = null, detenido_at = null where empresa_id = '${E}' and entidad_fiscal_id = '${ENT}'`);
+await exec(db, `begin`);
+await emitir(db, venta());
+await exec(db, `rollback`);
+check('una venta deshecha no deja aviso', (await llamadas()).length === 3);
+
+// Un fallo de pg_net no bloquea la venta.
+await atras();
+await exec(db, `alter function net.http_post(text, jsonb, jsonb, jsonb, integer) rename to http_post_ok;
+  create function net.http_post(url text, body jsonb default '{}'::jsonb, params jsonb default '{}'::jsonb,
+    headers jsonb default '{}'::jsonb, timeout_milliseconds integer default 5000) returns bigint language plpgsql as $$
+    begin raise exception 'pg_net caído'; end $$;`);
+const ventaConFallo = await intenta(db, `select 1`).then(async () => {
+  try { await emitir(db, venta()); return true; } catch (e) { return String(e.message || e); }
+});
+check('si pg_net falla, la venta se cobra igual', ventaConFallo === true, String(ventaConFallo));
+await exec(db, `drop function net.http_post(text, jsonb, jsonb, jsonb, integer);
+  alter function net.http_post_ok(text, jsonb, jsonb, jsonb, integer) rename to http_post;`);
+
+// Comprobación del token en el trabajador
+const validar = (tok, ent = ENT) => uno(db, `select public.abc_verifactu_qa_validar_auto($1, $2, $3) r`, [tok, E, ent]);
+check('token correcto y activado: ok', (await validar(token)).r.ok === true);
+check('token incorrecto: TOKEN_NO_VALIDO', (await validar('0'.repeat(64))).r.motivo === 'TOKEN_NO_VALIDO');
+check('sin token: TOKEN_NO_VALIDO', (await validar(null)).r.motivo === 'TOKEN_NO_VALIDO');
+check('obligado sin activar: DESACTIVADO', (await validar(token, ENT_SIN_NIF)).r.motivo === 'DESACTIVADO');
+const permisos4 = await uno(db, `select
+  has_function_privilege('service_role', 'public.abc_verifactu_qa_validar_auto(text,text,uuid)', 'execute') sv,
+  has_function_privilege('authenticated', 'public.abc_verifactu_qa_validar_auto(text,text,uuid)', 'execute') au,
+  has_function_privilege('anon', 'public.abc_verifactu_qa_validar_auto(text,text,uuid)', 'execute') an,
+  has_function_privilege('anon', 'public.abc_verifactu_qa_configurar_auto(text,text,boolean)', 'execute') an2,
+  has_function_privilege('authenticated', 'private.abc_verifactu_qa_barrido()', 'execute') au2,
+  has_function_privilege('authenticated', 'private.abc_verifactu_qa_avisar(text,uuid,text)', 'execute') au3`);
+check('validar el token: solo service_role; barrido y aviso: nadie', permisos4.sv && !permisos4.au && !permisos4.an && !permisos4.an2 && !permisos4.au3 && !permisos4.au2, JSON.stringify(permisos4));
+const lecturaTabla = await comoPersona(U1, 'authenticated', `select * from private.abc_verifactu_auto_qa`);
+check('nadie con sesión lee la tabla de activación', !lecturaTabla.ok && /permission denied/.test(lecturaTabla.error), lecturaTabla.error);
+
+const c5 = await configurar(false);
+await atras();
+await emitir(db, venta());
+check('desactivado otra vez: la venta no avisa y el token deja de valer', c5.ok && (await llamadas()).length === 3
+  && (await validar(token)).r.motivo === 'DESACTIVADO');
+await exec(db, `update public.entidades_fiscales set identificador_fiscal = 'QA-A2-TEST' where id = '${ENT}'`);
+const c6 = await configurar(true);
+check('con un NIF que no es de 9 caracteres no se activa', c6.ok && c6.filas[0].r.motivo === 'NIF_NO_VALIDO', JSON.stringify(c6));
+await exec(db, `update public.entidades_fiscales set identificador_fiscal = '89890001K' where id = '${ENT}'`);
+const m4b = await exec(db, MIG4);
+check('la migración de la fase 4 aplicada dos veces no falla, conserva el token y no duplica el barrido', m4b.ok
+  && (await uno(db, `select decrypted_secret t from vault.decrypted_secrets where name = 'verifactu_qa_auto_token'`)).t === token
+  && (await uno(db, `select count(*)::int n from cron.job`)).n === 1, m4b.error);
 
 await db.close();
 console.log(fallos === 0 ? '\nVERIFACTU_F3_COLA=PASS' : `\nVERIFACTU_F3_COLA=FAIL (${fallos})`);

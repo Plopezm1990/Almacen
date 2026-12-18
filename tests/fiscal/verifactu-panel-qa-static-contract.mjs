@@ -38,3 +38,14 @@ test("el NIF del obligado se muestra enmascarado", () => {
   assert.match(panel, /NIF ···\$\{datos\.emisor\.nif_final\}/);
   assert.doesNotMatch(panel, /identificador_fiscal/);
 });
+
+test("fase 4: el interruptor del envío automático usa solo sus dos funciones y nunca el token", () => {
+  const rpcs = [...panel.matchAll(/configRpc\("([^"]+)"/g)].map((m) => m[1]).sort();
+  assert.deepEqual(rpcs, ["abc_verifactu_qa_auto_estado", "abc_verifactu_qa_configurar_auto", "abc_verifactu_qa_estado_local"]);
+  assert.match(panel, /configRpc\("abc_verifactu_qa_configurar_auto", \{ p_empresa_id: empresaId, p_local_id: localId, p_activo: activo \}\)/);
+  assert.doesNotMatch(panel, /validar_auto|x-verifactu-auto|AUTOMATICO|verifactu_qa_auto_token|verifactu_qa_clave_publica/);
+  // Solo se puede activar si el servidor está preparado; el refresco solo corre con algo pendiente.
+  assert.match(panel, /\(!autoActivo && auto\.configurado !== true\)/);
+  assert.match(panel, /const refrescar = !!datos\?\.ok && autoActivo && \(pendientes > 0 \|\| datos\?\.flujo\?\.envio_en_curso === true\);/);
+  assert.match(panel, /return \(\) => clearInterval\(t2\);\n  \}, \[refrescar, empresaId, localId\]\);/);
+});

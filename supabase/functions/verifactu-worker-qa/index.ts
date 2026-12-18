@@ -3,6 +3,9 @@
 // - Solo funciona en el proyecto QA y solo envía a prewww1/prewww10 (endpoints del WSDL oficial).
 // - Lo llama una persona con sesión y la capacidad ABC_EMISOR_CAMBIAR en el local
 //   (abc_verifactu_qa_autorizar_envio). El obligado lo decide el servidor, no el navegador.
+// - Fase 4: también lo avisa la propia base de datos (modo AUTOMATICO, con pg_net) tras cada venta y
+//   en un barrido de cada minuto. Ese aviso lleva un token de Vault que comprueba la base de datos
+//   (abc_verifactu_qa_validar_auto), y solo vale si el envío automático está activado para el obligado.
 // - La cola la maneja la base de datos (abc_verifactu_qa_reclamar_lote / registrar_resultado),
 //   con service_role, que solo existe dentro de esta función.
 // - El certificado de pruebas lo guarda Pedro como secretos del servidor:
@@ -17,6 +20,7 @@ const QA_PROJECT_REF = "qjqorixtkilwsndqayyx";
 const SITE_HOST = "chic-entremet-9107cf.netlify.app";
 const TIEMPO_MAXIMO_MS = 30_000;
 const MAX_CICLOS = 3;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function origenPermitido(origen: string) {
   if (!origen) return true;
@@ -109,30 +113,55 @@ Deno.serve(async (req: Request) => {
     return json(req, { ok: false, qa: true, error: "Este trabajador solo funciona en QA." }, 403);
   }
 
-  const authorization = req.headers.get("Authorization") || "";
-  if (!authorization.startsWith("Bearer ")) return json(req, { ok: false, qa: true, error: "Sesión no válida." }, 401);
-
   const body = await req.json().catch(() => ({}));
   const empresaId = texto(body?.empresaId, 160);
-  const localId = texto(body?.localId, 160);
   const modo = texto(body?.modo, 40).toUpperCase();
-  if (!empresaId || !localId || modo !== "AEAT_PRUEBAS") {
+  let entidadFiscalId = "";
+
+  if (modo === "AEAT_PRUEBAS") {
+    // Envío pedido por una persona desde el panel: su sesión y su permiso en el local.
+    const authorization = req.headers.get("Authorization") || "";
+    if (!authorization.startsWith("Bearer ")) return json(req, { ok: false, qa: true, error: "Sesión no válida." }, 401);
+    const localId = texto(body?.localId, 160);
+    if (!empresaId || !localId) {
+      return json(req, { ok: false, qa: true, error: "Se necesitan empresaId, localId y modo AEAT_PRUEBAS." }, 400);
+    }
+    const caller = createClient(supabaseUrl, anonKey, {
+      global: { headers: { Authorization: authorization } },
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data: sesion, error: sesionError } = await caller.auth.getUser();
+    if (sesionError || !sesion?.user) return json(req, { ok: false, qa: true, error: "No se pudo verificar la sesión." }, 401);
+
+    const { data: permiso, error: permisoError } = await caller.rpc("abc_verifactu_qa_autorizar_envio", {
+      p_empresa_id: empresaId,
+      p_local_id: localId,
+    });
+    if (permisoError || !permiso?.ok || !permiso?.entidad_fiscal_id) {
+      return json(req, { ok: false, qa: true, error: "No tienes permiso para enviar registros VERI*FACTU en este local." }, 403);
+    }
+    entidadFiscalId = String(permiso.entidad_fiscal_id);
+  } else if (modo === "AUTOMATICO") {
+    // Fase 4: aviso de la propia base de datos (tras una venta o en el barrido de cada minuto).
+    // Lleva un token que solo conoce Vault; lo comprueba la base de datos, que además exige que el
+    // envío automático esté activado para ese obligado.
+    const token = texto(req.headers.get("x-verifactu-auto"), 200);
+    const obligadoAviso = texto(body?.entidadFiscalId, 64);
+    if (!token || !empresaId || !UUID.test(obligadoAviso)) {
+      return json(req, { ok: false, qa: true, error: "Aviso automático incompleto." }, 400);
+    }
+    const verificador = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data: aviso, error: avisoError } = await verificador.rpc("abc_verifactu_qa_validar_auto", {
+      p_token: token,
+      p_empresa_id: empresaId,
+      p_entidad_fiscal_id: obligadoAviso,
+    });
+    if (avisoError || !aviso?.ok || !aviso?.entidad_fiscal_id) {
+      return json(req, { ok: false, qa: true, error: "Aviso automático no autorizado." }, 403);
+    }
+    entidadFiscalId = String(aviso.entidad_fiscal_id);
+  } else {
     return json(req, { ok: false, qa: true, error: "Se necesitan empresaId, localId y modo AEAT_PRUEBAS." }, 400);
-  }
-
-  const caller = createClient(supabaseUrl, anonKey, {
-    global: { headers: { Authorization: authorization } },
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-  const { data: sesion, error: sesionError } = await caller.auth.getUser();
-  if (sesionError || !sesion?.user) return json(req, { ok: false, qa: true, error: "No se pudo verificar la sesión." }, 401);
-
-  const { data: permiso, error: permisoError } = await caller.rpc("abc_verifactu_qa_autorizar_envio", {
-    p_empresa_id: empresaId,
-    p_local_id: localId,
-  });
-  if (permisoError || !permiso?.ok || !permiso?.entidad_fiscal_id) {
-    return json(req, { ok: false, qa: true, error: "No tienes permiso para enviar registros VERI*FACTU en este local." }, 403);
   }
 
   const cert = Deno.env.get("VERIFACTU_QA_CERT_PEM") || "";
@@ -144,7 +173,6 @@ Deno.serve(async (req: Request) => {
   const tipoCertificado = Deno.env.get("VERIFACTU_QA_TIPO_CERTIFICADO") === "sello" ? "sello" : "certificado";
 
   const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
-  const entidadFiscalId = String(permiso.entidad_fiscal_id);
   const enviar = crearEnvio(cert, key, tipoCertificado);
   const ciclos: unknown[] = [];
   try {
@@ -173,7 +201,7 @@ Deno.serve(async (req: Request) => {
       // Tras un envío la AEAT impone un tiempo de espera: el siguiente ciclo lo comprobará la base de datos.
       if (!(ciclo as { enviado?: boolean }).enviado) break;
     }
-    return json(req, { ok: true, qa: true, modo: "AEAT_PRUEBAS", entorno: "PRUEBAS", ciclos });
+    return json(req, { ok: true, qa: true, modo, entorno: "PRUEBAS", ciclos });
   } catch (error) {
     return json(req, { ok: false, qa: true, error: mensaje(error) || "No se pudo procesar la cola VERI*FACTU.", ciclos }, 500);
   }

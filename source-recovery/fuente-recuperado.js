@@ -2910,6 +2910,15 @@ function ConfigCargos({ empresa = null, empleados = [], localId = "", localNombr
 // D6 · VERI*FACTU propio · panel de pruebas (fase 3c). Solo en la vista previa de QA:
 // muestra los registros VERI*FACTU del local y envía la cola al ENTORNO DE PRUEBAS de la AEAT
 // con la función de servidor verifactu-worker-qa (el certificado vive solo en el servidor).
+// Fase 4: interruptor del envío automático (la base de datos avisa al trabajador tras cada venta y
+// cada minuto) y refresco solo mientras haya algo pendiente.
+var VERIFACTU_QA_AUTO_ORIGEN = { VENTA: "tras una venta", BARRIDO: "revisión de cada minuto", ACTIVACION: "al activarlo" };
+var VERIFACTU_QA_AUTO_MOTIVO = {
+  SIN_PERMISO: "Necesitas el permiso para cambiar el emisor fiscal de este local.",
+  SIN_ENTIDAD_FISCAL: "Este local no tiene una entidad fiscal activa.",
+  NIF_NO_VALIDO: "El obligado no tiene un NIF válido: el envío automático no se puede activar.",
+  SIN_CONFIGURAR: "El servidor todavía no está preparado para el envío automático."
+};
 var VERIFACTU_QA_ESTADOS = {
   PENDIENTE: ["Pendiente de enviar", "amber"],
   EN_ENVIO: ["Enviándose", "amber"],
@@ -2942,23 +2951,29 @@ function VerifactuPanelQa({ empresaId, localId }) {
   const [error, setError] = (0, import_react4.useState)("");
   const [aviso, setAviso] = (0, import_react4.useState)("");
   const [ahora, setAhora] = (0, import_react4.useState)(() => Date.now());
+  const [auto, setAuto] = (0, import_react4.useState)(null);
+  const [cambiandoAuto, setCambiandoAuto] = (0, import_react4.useState)(false);
   const solicitud = (0, import_react4.useRef)(0);
-  const cargar = async () => {
+  const cargar = async (silencioso = false) => {
     if (!empresaId || !localId) return;
     const n = ++solicitud.current;
-    setCargando(true);
+    if (!silencioso) setCargando(true);
     try {
-      const r2 = await configRpc("abc_verifactu_qa_estado_local", { p_empresa_id: empresaId, p_local_id: localId, p_limite: 20 });
+      const [r2, a2] = await Promise.all([
+        configRpc("abc_verifactu_qa_estado_local", { p_empresa_id: empresaId, p_local_id: localId, p_limite: 20 }),
+        configRpc("abc_verifactu_qa_auto_estado", { p_empresa_id: empresaId, p_local_id: localId }).catch(() => null)
+      ]);
       if (n !== solicitud.current) return;
       setDatos(r2 || null);
+      setAuto(a2?.ok ? a2 : null);
       setAhora(Date.now());
     } catch (e2) {
-      if (n === solicitud.current) setError(configMensajeError(e2));
+      if (n === solicitud.current && !silencioso) setError(configMensajeError(e2));
     } finally {
-      if (n === solicitud.current) setCargando(false);
+      if (n === solicitud.current && !silencioso) setCargando(false);
     }
   };
-  (0, import_react4.useEffect)(() => { setDatos(null); setError(""); setAviso(""); cargar(); }, [empresaId, localId]);
+  (0, import_react4.useEffect)(() => { setDatos(null); setAuto(null); setError(""); setAviso(""); cargar(); }, [empresaId, localId]);
   const noAntesDe = datos?.flujo?.no_antes_de ? Date.parse(datos.flujo.no_antes_de) : NaN;
   const segundosEspera = Number.isFinite(noAntesDe) ? Math.ceil((noAntesDe - ahora) / 1000) : 0;
   (0, import_react4.useEffect)(() => {
@@ -2966,6 +2981,19 @@ function VerifactuPanelQa({ empresaId, localId }) {
     const t2 = setInterval(() => setAhora(Date.now()), 1000);
     return () => clearInterval(t2);
   }, [segundosEspera > 0]);
+  const cambiarAuto = async (activo) => {
+    setError(""); setAviso(""); setCambiandoAuto(true);
+    try {
+      const r2 = await configRpc("abc_verifactu_qa_configurar_auto", { p_empresa_id: empresaId, p_local_id: localId, p_activo: activo });
+      if (!r2?.ok) throw new Error(VERIFACTU_QA_AUTO_MOTIVO[r2?.motivo] || "No se pudo cambiar el envío automático.");
+      setAviso(activo ? "Envío automático activado: cada venta se enviará sola al entorno de pruebas de la AEAT." : "Envío automático desactivado: los registros esperarán a que pulses «Enviar a la AEAT (pruebas)».");
+    } catch (e2) {
+      setError(e2?.message || configMensajeError(e2));
+    } finally {
+      setCambiandoAuto(false);
+      await cargar();
+    }
+  };
   const enviar = async () => {
     setError(""); setAviso(""); setEnviando(true);
     try {
@@ -3002,6 +3030,14 @@ function VerifactuPanelQa({ empresaId, localId }) {
   const detenido = datos?.flujo?.detenido_motivo || "";
   const pendientes = Number(resumen.pendientes || 0);
   const puedeEnviar = !!datos?.ok && !enviando && !cargando && !detenido && pendientes > 0 && !(segundosEspera > 0 && pendientes < 1000);
+  const autoActivo = auto?.activo === true;
+  // Con el envío automático activo, la pantalla se refresca sola cada 10 s mientras haya algo por enviar.
+  const refrescar = !!datos?.ok && autoActivo && (pendientes > 0 || datos?.flujo?.envio_en_curso === true);
+  (0, import_react4.useEffect)(() => {
+    if (!refrescar) return void 0;
+    const t2 = setInterval(() => { cargar(true); }, 1e4);
+    return () => clearInterval(t2);
+  }, [refrescar, empresaId, localId]);
   return h(Card, { className: "mb-3", "data-verifactu-panel-qa": "pruebas" },
     h("div", { className: "flex flex-wrap items-start justify-between gap-2 mb-1" },
       h("div", { className: "font-semibold" }, "VERI*FACTU · entorno de pruebas de la AEAT"),
@@ -3019,6 +3055,14 @@ function VerifactuPanelQa({ empresaId, localId }) {
         h("span", { className: "text-[12px] px-2 py-1 rounded-lg", style: color("red") }, `${Number(resumen.rechazados || 0)} rechazado${Number(resumen.rechazados || 0) === 1 ? "" : "s"}`),
         segundosEspera > 0 ? h("span", { className: "text-[12px] px-2 py-1 rounded-lg", style: { border: `1px solid ${C2.line}` } }, `La AEAT pide esperar: próximo envío en ${segundosEspera} s`) : null),
       detenido ? h("div", { role: "alert", className: "mb-3 p-2 rounded-lg text-[12px]", style: color("red") }, `Envíos detenidos: ${detenido}`) : null,
+      auto ? h("div", { className: "flex flex-wrap items-center gap-2 mb-3 p-2 rounded-lg text-[12px]", style: { border: `1px solid ${C2.line}` }, "data-verifactu-auto": autoActivo ? "activo" : "inactivo" },
+        h("span", { className: "font-medium" }, "Envío automático: "),
+        h("span", { className: "text-[11px] px-2 py-0.5 rounded-full", style: autoActivo ? color("green") : { border: `1px solid ${C2.line}` } }, autoActivo ? "Activado" : "Desactivado"),
+        h("span", { style: { color: C2.inkSoft } }, autoActivo
+          ? (auto.ultimo_aviso_at ? `Último aviso al servidor: ${verifactuQaFecha(auto.ultimo_aviso_at)} (${VERIFACTU_QA_AUTO_ORIGEN[auto.ultimo_aviso_origen] || "—"})` : "Se enviará en cuanto haya una venta.")
+          : "Las ventas quedan pendientes hasta que las envíes a mano."),
+        h(Btn, { small: true, variant: "ghost", onClick: () => cambiarAuto(!autoActivo), disabled: cambiandoAuto || cargando || enviando || (!autoActivo && auto.configurado !== true) },
+          cambiandoAuto ? "Guardando…" : autoActivo ? "Desactivar envío automático" : "Activar envío automático")) : null,
       h("div", { className: "flex flex-wrap items-center gap-2 mb-3" },
         h(Btn, { small: true, onClick: enviar, disabled: !puedeEnviar }, enviando ? "Enviando a la AEAT…" : "Enviar a la AEAT (pruebas)"),
         h(Btn, { small: true, variant: "ghost", onClick: () => { setError(""); setAviso(""); cargar(); }, disabled: cargando || enviando }, cargando ? "Actualizando…" : "Actualizar")),

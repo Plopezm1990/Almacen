@@ -316,6 +316,10 @@ const EXCLUIDAS = new Set([
   //   tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs
   '20261219130000_abc_verifactu_f3b_fabricante_reenvio_qa.sql',
   '20261219140000_abc_verifactu_f3c_panel_qa.sql',
+  // VERI*FACTU propio, fase 4 (18/12, D6): envío automático al entorno de pruebas (pg_net tras cada
+  // venta, barrido de pg_cron cada minuto, token en Vault). Solo QA. Lo prueba:
+  //   tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs
+  '20261219150000_abc_verifactu_f4_envio_automatico_qa.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -491,6 +495,9 @@ const JUSTIFICACION = {
     'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
   ],
   '20261219140000_abc_verifactu_f3c_panel_qa.sql': [
+    'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
+  ],
+  '20261219150000_abc_verifactu_f4_envio_automatico_qa.sql': [
     'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
   ],
 };

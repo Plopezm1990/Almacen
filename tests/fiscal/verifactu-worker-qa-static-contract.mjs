@@ -34,15 +34,34 @@ test("orden de las barreras: sesión, permiso, certificado y después la cola", 
   const sesion = posicion(/caller\.auth\.getUser\(\)/);
   const permiso = posicion(/caller\.rpc\("abc_verifactu_qa_autorizar_envio"/);
   const certificado = posicion(/Deno\.env\.get\("VERIFACTU_QA_CERT_PEM"\)/);
-  const admin = posicion(/createClient\(supabaseUrl, serviceKey/);
+  const aviso = posicion(/verificador\.rpc\("abc_verifactu_qa_validar_auto"/);
+  const admin = posicion(/const admin = createClient\(supabaseUrl, serviceKey/);
   const cola = posicion(/admin\.rpc\("abc_verifactu_qa_reclamar_lote"/);
-  assert.ok(sesion < permiso && permiso < certificado && certificado < admin && admin < cola);
-  assert.match(fuente, /modo !== "AEAT_PRUEBAS"/);
+  assert.ok(sesion < permiso && permiso < aviso && aviso < certificado && certificado < admin && admin < cola);
+  // Solo dos modos; cualquier otro se rechaza antes de tocar nada.
+  assert.match(fuente, /if \(modo === "AEAT_PRUEBAS"\) \{/);
+  assert.match(fuente, /\} else if \(modo === "AUTOMATICO"\) \{/);
+  assert.match(fuente, /\} else \{\n    return json\(req, \{ ok: false[^\n]*\}, 400\);\n  \}/);
 });
 
 test("el obligado lo decide el servidor, no el cuerpo de la petición", () => {
-  assert.match(fuente, /const entidadFiscalId = String\(permiso\.entidad_fiscal_id\);/);
-  assert.doesNotMatch(fuente, /body\?\.entidad/i);
+  assert.match(fuente, /entidadFiscalId = String\(permiso\.entidad_fiscal_id\);/);
+  assert.match(fuente, /entidadFiscalId = String\(aviso\.entidad_fiscal_id\);/);
+  // En el aviso automático el obligado del cuerpo solo se usa para que la base de datos lo compruebe.
+  const usos = [...fuente.matchAll(/obligadoAviso/g)].length;
+  assert.equal(usos, 3, "obligadoAviso: leerlo, validar su formato y pasarlo a abc_verifactu_qa_validar_auto");
+  assert.equal([...fuente.matchAll(/body\?\.entidad/gi)].length, 1);
+});
+
+test("fase 4: el aviso automático exige el token de Vault y no usa la sesión de nadie", () => {
+  const inicio = posicion(/\} else if \(modo === "AUTOMATICO"\) \{/);
+  const fin = fuente.indexOf("} else {", inicio);
+  const rama = fuente.slice(inicio, fin);
+  assert.match(rama, /req\.headers\.get\("x-verifactu-auto"\)/);
+  assert.match(rama, /if \(!token \|\| !empresaId \|\| !UUID\.test\(obligadoAviso\)\)/);
+  assert.match(rama, /if \(avisoError \|\| !aviso\?\.ok \|\| !aviso\?\.entidad_fiscal_id\)/);
+  assert.doesNotMatch(rama, /reclamar|registrar_resultado|VERIFACTU_QA_CERT_PEM/);
+  assert.doesNotMatch(fuente, /json\(req, \{[^}]*token/);
 });
 
 test("el certificado no sale de la función", () => {

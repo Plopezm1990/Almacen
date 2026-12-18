@@ -45,6 +45,11 @@ assert.match(verifactuQa, /endpointVerifactu\("PRUEBAS", tipoCertificado\)/);
 assert.doesNotMatch(verifactuQa, /PRODUCCION|permitirProduccion/);
 assert.ok(verifactuQa.indexOf('caller.rpc("abc_verifactu_qa_autorizar_envio"') < verifactuQa.indexOf('createClient(supabaseUrl, serviceKey'),
   'service_role solo después de autorizar');
+// D6 fase 4: el aviso automático de la base de datos solo usa service_role para comprobar su token, y la cola
+// solo se toca después (cliente admin creado tras el certificado).
+assert.ok(verifactuQa.indexOf('verificador.rpc("abc_verifactu_qa_validar_auto"') > verifactuQa.indexOf('caller.rpc("abc_verifactu_qa_autorizar_envio"'));
+assert.ok(verifactuQa.indexOf('verificador.rpc("abc_verifactu_qa_validar_auto"') < verifactuQa.indexOf('const admin = createClient(supabaseUrl, serviceKey'),
+  'la cola solo se toca después de comprobar el aviso');
 
 assert.match(createAccount, /SUPABASE_SERVICE_ROLE_KEY/);
 assert.match(createAccount, /caller\.auth\.getUser\(\)/);
