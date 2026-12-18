@@ -1,6 +1,6 @@
 # Espacios por local — Fase 4: ventas y reversos
 
-Estado: implementado en QA, pendiente de pruebas funcionales autenticadas y revisión antes de pasar a producción.
+Estado: implementado y endurecido en QA, pendiente de pruebas funcionales autenticadas y revisión antes de pasar a producción.
 
 ## Objetivo
 
@@ -14,6 +14,12 @@ Conectar el ledger espacial con las dos RPC base de consumo (`registrar_venta_st
 - Cada consumo espacial conserva la misma `operation_id` global y referencia el `movimiento_stock_id` heredado.
 - Un fallo de configuración, saldo o concurrencia hace fallar toda la transacción; no se deja solo una parte del consumo.
 - Los reversos recuperan las cantidades en los espacios que realmente originaron la venta, no en la configuración actual del producto.
+- La activación `PAUSADO` bloquea nuevas ventas espaciales y no cae silenciosamente a la ruta heredada.
+- La distribución espacial se compara con `stock_ubicacion` bajo el mismo bloqueo; una discrepancia exige reconciliación y aborta la operación.
+- Los carritos usan identificadores espaciales por producto y cubeta, evitando colisiones cuando varias líneas consumen del mismo espacio.
+- El reverso interno ABC también coordina el ledger espacial.
+- Las devoluciones parciales de ventas espaciales se bloquean antes de insertar efectos, porque aún no existe una asignación de reposición por espacio.
+- El orden de bloqueo de producto y `stock_ubicacion` se alinea con los traspasos para reducir interbloqueos.
 - Se conserva la protección contra doble operación, conflicto de `operation_id`, doble reverso y venta con devoluciones.
 - Carrito y venta unitaria quedan cubiertos. Las rutas de TPV y venta rápida que consumen mediante las funciones de pedido pasan por su propio contrato ABC y no deben recibir un segundo descuento.
 
@@ -22,7 +28,7 @@ Conectar el ledger espacial con las dos RPC base de consumo (`registrar_venta_st
 - No se ha activado ningún local de QA.
 - No se han creado movimientos espaciales en QA.
 - Las reservas de mesa siguen siendo agregadas hasta el consumo; aún no existe reserva por espacio.
-- Las devoluciones parciales siguen requiriendo un bloque propio: no se debe reponer silenciosamente en `piso` una venta espacial.
+- Las devoluciones parciales siguen requiriendo un bloque propio: ahora se rechazan explícitamente con `devolucion_venta_espacial_no_soportada` y no se repone silenciosamente en `piso`.
 - La compatibilidad automática solo cubre las cubetas `VENTA` y `ALMACEN`. Preparación, cocina y producción necesitan una política explícita antes de proyectarse en las columnas heredadas.
 - No se ha aplicado ninguna migración a producción.
 
@@ -36,6 +42,8 @@ Conectar el ledger espacial con las dos RPC base de consumo (`registrar_venta_st
 6. Concurrencia real: dos ventas sobre las últimas unidades y venta frente a traslado o inventario.
 7. Seguridad: otro local, otro cargo, llamada directa y estado `PAUSADO`.
 8. Repetir todos los contratos CI y registrar la evidencia en la matriz.
+
+La revisión Astra del primer corte encontró y se corrigió antes de activar QA: colisión de claves de carrito, falta de conciliación entre modelos, fallback incorrecto en `PAUSADO`, reverso ABC incompleto, payload de reverso unitario, orden de bloqueos y detalle durable incompleto. La revisión no sustituye las pruebas autenticadas.
 
 ## Criterio de aceptación
 

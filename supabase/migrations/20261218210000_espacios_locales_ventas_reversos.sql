@@ -8,6 +8,8 @@ create or replace function private.pm12_registrar_venta_espacial(
   p_local_id text,
   p_producto_id text,
   p_cantidad numeric,
+  p_legacy_piso numeric,
+  p_legacy_almacen numeric,
   p_movimiento_stock_id bigint,
   p_datos jsonb default '{}'::jsonb
 ) returns jsonb
@@ -23,13 +25,15 @@ declare
   v_tomar_almacen numeric := 0;
   v_result jsonb := '[]'::jsonb;
   v_payload jsonb;
+  v_estado text;
 begin
-  if not exists (
-    select 1 from public.stock_espacio_activacion a
-     where a.empresa_id=p_empresa_id and a.local_id=p_local_id and a.estado='ACTIVO'
-  ) then
+  select a.estado into v_estado from public.stock_espacio_activacion a
+   where a.empresa_id=p_empresa_id and a.local_id=p_local_id;
+  if v_estado is null or v_estado='PREPARADO' then
     return jsonb_build_object('activo',false,'movimientos','[]'::jsonb);
   end if;
+  if v_estado='PAUSADO' then raise exception 'stock_espacio_pausado'; end if;
+  if v_estado<>'ACTIVO' then raise exception 'stock_espacio_estado_invalido'; end if;
 
   if p_cantidad <= 0 then raise exception 'cantidad_invalida'; end if;
   perform pg_advisory_xact_lock(hashtextextended(format('%s:%s:%s',p_empresa_id,p_local_id,p_producto_id),0));
@@ -50,7 +54,7 @@ begin
    order by pe.es_principal desc, pe.prioridad, c.espacio_id
    limit 1;
 
-  if v_venta_id is null and v_almacen_id is null then
+  if v_venta_id is null or v_almacen_id is null then
     raise exception 'producto_espacio_venta_no_configurado';
   end if;
   if v_venta_id is not null and v_venta_id=v_almacen_id then
@@ -68,6 +72,11 @@ begin
      where empresa_id=p_empresa_id and local_id=p_local_id and espacio_id=v_almacen_id and producto_id=p_producto_id
      for update;
     v_tomar_almacen:=p_cantidad-v_tomar_venta;
+  end if;
+  if v_venta.id is null or v_almacen.id is null
+     or round(v_venta.cantidad,6)<>round(coalesce(p_legacy_piso,0),6)
+     or round(v_almacen.cantidad,6)<>round(coalesce(p_legacy_almacen,0),6) then
+    raise exception 'stock_espacio_reconciliacion_requerida';
   end if;
   if v_tomar_almacen > 0 and v_almacen_id is null then
     raise exception 'stock_insuficiente_espacio';
@@ -90,17 +99,20 @@ begin
   if v_tomar_venta > 0 then
     perform private.stock_espacio_aplicar_delta(p_empresa_id,p_local_id,v_venta_id,p_producto_id,-v_tomar_venta);
     insert into public.stock_espacio_movimientos(operation_id,linea_id,tipo,empresa_id,local_id,producto_id,espacio_id,delta_cantidad,cantidad,movimiento_stock_id,datos,actor_user_id)
-    values(p_operation_id,'VENTA', 'VENTA',p_empresa_id,p_local_id,p_producto_id,v_venta_id,-v_tomar_venta,v_tomar_venta,p_movimiento_stock_id,coalesce(p_datos,'{}'::jsonb)||jsonb_build_object('cubeta','VENTA'),auth.uid());
+    values(p_operation_id,'VENTA:'||p_producto_id, 'VENTA',p_empresa_id,p_local_id,p_producto_id,v_venta_id,-v_tomar_venta,v_tomar_venta,p_movimiento_stock_id,coalesce(p_datos,'{}'::jsonb)||jsonb_build_object('cubeta','VENTA'),auth.uid());
     v_result:=v_result||jsonb_build_array(jsonb_build_object('espacioId',v_venta_id,'cubeta','VENTA','cantidad',v_tomar_venta));
   end if;
   if v_tomar_almacen > 0 then
     perform private.stock_espacio_aplicar_delta(p_empresa_id,p_local_id,v_almacen_id,p_producto_id,-v_tomar_almacen);
     insert into public.stock_espacio_movimientos(operation_id,linea_id,tipo,empresa_id,local_id,producto_id,espacio_id,delta_cantidad,cantidad,movimiento_stock_id,datos,actor_user_id)
-    values(p_operation_id,'ALMACEN', 'VENTA',p_empresa_id,p_local_id,p_producto_id,v_almacen_id,-v_tomar_almacen,v_tomar_almacen,p_movimiento_stock_id,coalesce(p_datos,'{}'::jsonb)||jsonb_build_object('cubeta','ALMACEN'),auth.uid());
+    values(p_operation_id,'ALMACEN:'||p_producto_id, 'VENTA',p_empresa_id,p_local_id,p_producto_id,v_almacen_id,-v_tomar_almacen,v_tomar_almacen,p_movimiento_stock_id,coalesce(p_datos,'{}'::jsonb)||jsonb_build_object('cubeta','ALMACEN'),auth.uid());
     v_result:=v_result||jsonb_build_array(jsonb_build_object('espacioId',v_almacen_id,'cubeta','ALMACEN','cantidad',v_tomar_almacen));
   end if;
   update public.stock_espacio_operacion_detalle
-     set resultado_confirmado=jsonb_build_object('ok',true,'modelo','ESPACIOS','movimientos',v_result),updated_at=now()
+     set resultado_confirmado=jsonb_set(
+       coalesce(resultado_confirmado,'{}'::jsonb)||jsonb_build_object('ok',true,'modelo','ESPACIOS'),
+       '{movimientos}',coalesce(resultado_confirmado->'movimientos','[]'::jsonb)||v_result
+     ),updated_at=now()
    where operation_id=p_operation_id;
   return jsonb_build_object('activo',true,'movimientos',v_result);
 end;
@@ -165,6 +177,7 @@ begin
   if auth.uid() is null or not private.pm07_puede_vender() then raise exception 'stock_no_autorizado'; end if;
   if not private.la_tiene_empresa(p_empresa_id) or not private.la_tiene_local(p_empresa_id,p_local_id) then raise exception 'contexto_no_autorizado'; end if;
   v_operation_id:=private.pm09_bloquear_operation_id_stock(p_operation_id);
+  perform pg_advisory_xact_lock(hashtextextended(format('%s:%s:%s',p_empresa_id,p_local_id,p_producto_id),0));
   select * into s from public.stock_ubicacion where empresa_id=p_empresa_id and local_id=p_local_id and producto_id=p_producto_id for update;
   if not found then raise exception 'stock_no_configurado'; end if;
   if not s.local_operable then raise exception 'local_inactivo'; end if;
@@ -184,7 +197,7 @@ begin
   insert into public.stock_operaciones(operation_id,tipo,empresa_id,local_id,producto_id,payload,actor_user_id) values(v_operation_id,'VENTA',p_empresa_id,p_local_id,p_producto_id,payload_norm,auth.uid());
   insert into public.movimientos_stock(operation_id,tipo,empresa_id,local_id,producto_id,delta_almacen,delta_piso,delta_total,cantidad,datos,actor_user_id)
   values(v_operation_id,'VENTA',p_empresa_id,p_local_id,p_producto_id,-tomar_almacen,-tomar_piso,-cant,cant,coalesce(p_datos,'{}'::jsonb),auth.uid()) returning * into mov;
-  spatial:=private.pm12_registrar_venta_espacial(v_operation_id,p_empresa_id,p_local_id,p_producto_id,cant,mov.id,p_datos);
+    spatial:=private.pm12_registrar_venta_espacial(v_operation_id,p_empresa_id,p_local_id,p_producto_id,cant,s.piso,s.almacen,mov.id,p_datos);
   return jsonb_build_object('ok',true,'replayed',false,'movimiento',to_jsonb(mov),'spatial',spatial,'saldo',jsonb_build_object('almacen',s.almacen-tomar_almacen,'piso',s.piso-tomar_piso,'total',s.almacen+s.piso-cant));
 end;
 $function$;
@@ -195,13 +208,19 @@ create or replace function public.revertir_venta_stock(
 declare original_op public.stock_operaciones%rowtype; original public.movimientos_stock%rowtype; op public.stock_operaciones%rowtype; mov public.movimientos_stock%rowtype; payload_norm jsonb; datos_reverso jsonb; v_lineas integer; spatial jsonb;
 begin
   if auth.uid() is null or not private.pm07_puede_gestionar_stock() then raise exception 'reverso_no_autorizado'; end if;
-  p_operation_id:=private.pm08_validar_operation_id(p_operation_id); perform private.pm08_bloquear_operation_id(p_operation_id);
+  p_operation_id:=private.pm08_validar_operation_id(p_operation_id); perform private.pm09_bloquear_operation_id_stock(p_operation_id);
   select * into original_op from public.stock_operaciones where operation_id=p_venta_operation_id and tipo='VENTA' for update;
   if not found then raise exception 'venta_stock_no_encontrada'; end if;
   if not private.la_tiene_local(original_op.empresa_id,original_op.local_id) then raise exception 'contexto_no_autorizado'; end if;
-  payload_norm:=jsonb_build_object('ventaOperationId',p_venta_operation_id,'motivo',coalesce(p_motivo,''));
+  payload_norm:=jsonb_build_object('ventaOperationId',p_venta_operation_id,'motivo',coalesce(p_motivo,''),'modo','INDIVIDUAL');
   select * into op from public.stock_operaciones where operation_id=p_operation_id;
-  if found then if op.tipo='REVERSO' and op.payload=payload_norm then select * into mov from public.movimientos_stock where operation_id=p_operation_id limit 1; return jsonb_build_object('ok',true,'replayed',true,'movimiento',to_jsonb(mov)); end if; raise exception 'operation_id_conflict'; end if;
+  if found then
+    if op.tipo='REVERSO' and op.payload=payload_norm then
+      select * into mov from public.movimientos_stock where operation_id=p_operation_id limit 1;
+      return jsonb_build_object('ok',true,'replayed',true,'movimiento',to_jsonb(mov),'localId',original_op.local_id);
+    end if;
+    raise exception 'operation_id_conflict';
+  end if;
   if exists(select 1 from public.caja_operaciones where operation_id=p_operation_id)
      or exists(select 1 from public.arqueos_caja where operation_id=p_operation_id)
      or exists(select 1 from public.arqueos_caja_anulaciones where operation_id=p_operation_id) then
@@ -213,6 +232,13 @@ begin
   if v_lineas<>1 then raise exception 'usar_reverso_carrito'; end if;
   select * into original from public.movimientos_stock where operation_id=p_venta_operation_id and tipo='VENTA' for update;
   if exists(select 1 from public.movimientos_stock where tipo='REVERSO' and movimiento_original_id=original.id) then raise exception 'venta_stock_ya_revertida'; end if;
+  if original.empresa_id is distinct from original_op.empresa_id
+     or original.local_id is distinct from original_op.local_id
+     or original.producto_id is distinct from original_op.producto_id
+     or original_op.producto_id='__CARRITO__' then
+    raise exception 'venta_stock_inconsistente';
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended(format('%s:%s:%s',original.empresa_id,original.local_id,original.producto_id),0));
   perform 1 from public.stock_ubicacion where empresa_id=original.empresa_id and local_id=original.local_id and producto_id=original.producto_id for update;
   if not found then raise exception 'stock_no_configurado'; end if;
   update public.stock_ubicacion set almacen=almacen-original.delta_almacen,piso=piso-original.delta_piso,updated_at=now() where empresa_id=original.empresa_id and local_id=original.local_id and producto_id=original.producto_id;
@@ -222,11 +248,11 @@ begin
   insert into public.movimientos_stock(operation_id,tipo,empresa_id,local_id,producto_id,delta_almacen,delta_piso,delta_total,cantidad,movimiento_original_id,datos,actor_user_id)
   values(p_operation_id,'REVERSO',original.empresa_id,original.local_id,original.producto_id,-original.delta_almacen,-original.delta_piso,-original.delta_total,original.cantidad,original.id,datos_reverso,auth.uid()) returning * into mov;
   spatial:=private.pm12_revertir_venta_espacial(p_operation_id,p_venta_operation_id,p_motivo);
-  return jsonb_build_object('ok',true,'replayed',false,'movimiento',to_jsonb(mov),'spatial',spatial);
+  return jsonb_build_object('ok',true,'replayed',false,'movimiento',to_jsonb(mov),'spatial',spatial,'localId',original_op.local_id);
 end;
 $function$;
 
-revoke all on function private.pm12_registrar_venta_espacial(text,text,text,text,numeric,bigint,jsonb) from public,anon,authenticated;
+revoke all on function private.pm12_registrar_venta_espacial(text,text,text,text,numeric,numeric,numeric,bigint,jsonb) from public,anon,authenticated;
 revoke all on function private.pm12_revertir_venta_espacial(text,text,text) from public,anon,authenticated;
 revoke all on function public.registrar_venta_stock(text,text,text,text,numeric,jsonb) from public,anon;
 revoke all on function public.revertir_venta_stock(text,text,text) from public,anon;
@@ -259,6 +285,7 @@ begin
     raise exception 'operation_id_conflict';
   end if;
   for rec in select x->>'productoId' producto_id,(x->>'cantidad')::numeric cantidad from jsonb_array_elements(lineas_norm) x order by x->>'productoId' loop
+    perform pg_advisory_xact_lock(hashtextextended(format('%s:%s:%s',p_empresa_id,p_local_id,rec.producto_id),0));
     select * into s from public.stock_ubicacion where empresa_id=p_empresa_id and local_id=p_local_id and producto_id=rec.producto_id for update;
     if not found then raise exception 'stock_no_configurado:%',rec.producto_id; end if;
     if not s.local_operable then raise exception 'local_inactivo'; end if;
@@ -272,7 +299,7 @@ begin
     line_datos:=coalesce((select elem from jsonb_array_elements(p_lineas) elem where coalesce(elem->>'productoId',elem->>'producto_id')=rec.producto_id limit 1),'{}'::jsonb);
     update public.stock_ubicacion set piso=piso-tomar_piso,almacen=almacen-tomar_almacen,updated_at=now() where empresa_id=p_empresa_id and local_id=p_local_id and producto_id=rec.producto_id;
     insert into public.movimientos_stock(operation_id,tipo,empresa_id,local_id,producto_id,delta_almacen,delta_piso,delta_total,cantidad,datos,actor_user_id) values(v_operation_id,'VENTA',p_empresa_id,p_local_id,rec.producto_id,-tomar_almacen,-tomar_piso,-cant,cant,line_datos,auth.uid()) returning * into mov;
-    spatial:=private.pm12_registrar_venta_espacial(v_operation_id,p_empresa_id,p_local_id,rec.producto_id,cant,mov.id,line_datos);
+    spatial:=private.pm12_registrar_venta_espacial(v_operation_id,p_empresa_id,p_local_id,rec.producto_id,cant,s.piso,s.almacen,mov.id,line_datos);
     spatial_items:=spatial_items||jsonb_build_array(jsonb_build_object('productoId',rec.producto_id,'resultado',spatial));
   end loop;
   select coalesce(jsonb_agg(to_jsonb(m) order by m.id),'[]'::jsonb) into movimientos_json from public.movimientos_stock m where m.operation_id=v_operation_id;
@@ -287,7 +314,7 @@ create or replace function public.revertir_venta_stock_carrito(
 declare original_op public.stock_operaciones%rowtype; op public.stock_operaciones%rowtype; rec record; payload_norm jsonb; movimientos_json jsonb; datos_reverso jsonb; spatial jsonb;
 begin
   if auth.uid() is null or not private.pm07_puede_gestionar_stock() then raise exception 'reverso_no_autorizado'; end if;
-  p_operation_id:=private.pm08_validar_operation_id(p_operation_id); perform private.pm08_bloquear_operation_id(p_operation_id);
+  p_operation_id:=private.pm08_validar_operation_id(p_operation_id); perform private.pm09_bloquear_operation_id_stock(p_operation_id);
   select * into original_op from public.stock_operaciones where operation_id=p_venta_operation_id and tipo='VENTA' for update;
   if not found then raise exception 'venta_stock_no_encontrada'; end if;
   if not private.la_tiene_local(original_op.empresa_id,original_op.local_id) then raise exception 'contexto_no_autorizado'; end if;
@@ -302,6 +329,7 @@ begin
   if exists(select 1 from public.stock_operaciones where tipo='REVERSO' and ref_operation_id=p_venta_operation_id) then raise exception 'venta_stock_ya_revertida'; end if;
   if exists(select 1 from public.devoluciones_venta where venta_operation_id=p_venta_operation_id) then raise exception 'venta_con_devoluciones'; end if;
   for rec in select distinct m.producto_id from public.movimientos_stock m where m.operation_id=p_venta_operation_id and m.tipo='VENTA' order by m.producto_id loop
+    perform pg_advisory_xact_lock(hashtextextended(format('%s:%s:%s',original_op.empresa_id,original_op.local_id,rec.producto_id),0));
     perform 1 from public.stock_ubicacion s where s.empresa_id=original_op.empresa_id and s.local_id=original_op.local_id and s.producto_id=rec.producto_id for update;
     if not found then raise exception 'stock_no_configurado:%',rec.producto_id; end if;
   end loop;
@@ -323,3 +351,82 @@ revoke all on function public.registrar_venta_stock_carrito(text,text,text,jsonb
 revoke all on function public.revertir_venta_stock_carrito(text,text,text) from public,anon;
 grant execute on function public.registrar_venta_stock_carrito(text,text,text,jsonb,jsonb) to authenticated;
 grant execute on function public.revertir_venta_stock_carrito(text,text,text) to authenticated;
+
+-- ABC consume las mismas RPC base. Se toma el bloqueo de producto antes de
+-- bloquear stock_ubicacion para mantener el mismo orden que los traspasos.
+create or replace function private.abc_stock_consumir_linea(
+  p_linea public.pedido_lineas,p_modalidad text,p_motivo text
+) returns void language plpgsql volatile security definer set search_path='' as $$
+declare
+  v_stock public.stock_ubicacion%rowtype; v_row public.abc_stock_lineas%rowtype; v_found boolean;
+  v_op text:='abc.stock.consume.'||p_linea.id::text;
+  v_iva numeric:=coalesce((p_linea.snapshot_comercial->>'impuesto_pct')::numeric,case when coalesce(p_linea.base,0)<>0 then (coalesce(p_linea.impuestos,0)/p_linea.base)*100 else 0 end,0);
+begin
+  perform pg_advisory_xact_lock(hashtextextended(format('%s:%s:%s',p_linea.empresa_id,p_linea.local_id,p_linea.producto_id),0));
+  select * into v_stock from public.stock_ubicacion where empresa_id=p_linea.empresa_id and local_id=p_linea.local_id and producto_id=p_linea.producto_id for update;
+  if not found then return; end if;
+  select * into v_row from public.abc_stock_lineas where empresa_id=p_linea.empresa_id and local_id=p_linea.local_id and linea_id=p_linea.id for update;
+  v_found:=found;
+  if v_found and v_row.estado in ('CONSUMIDA','MERMA','REVERTIDA','CANCELADA') then return; end if;
+  perform public.registrar_venta_stock_pm09(v_op,p_linea.empresa_id,p_linea.local_id,p_linea.producto_id,p_linea.cantidad,p_linea.created_operating_day,
+    jsonb_build_object('origen','ABC_PEDIDO_LINEA','linea_id',p_linea.id,'pedido_id',p_linea.pedido_id,'modalidad',upper(p_modalidad),'motivo',p_motivo,
+      'precioUnitarioNeto',coalesce(p_linea.precio_unitario,0),'ingresoUnitario',coalesce(p_linea.precio_unitario,0),'ivaVentaAplicado',v_iva,
+      'baseLinea',coalesce(p_linea.base,0),'impuestosLinea',coalesce(p_linea.impuestos,0),'importeLinea',coalesce(p_linea.total,0),
+      'precioUnitarioConImpuesto',case when coalesce(p_linea.cantidad,0)<>0 then coalesce(p_linea.total,0)/p_linea.cantidad else 0 end));
+  if v_found then
+    update public.abc_stock_lineas set estado='CONSUMIDA',consume_operation_id=v_op,motivo=p_motivo,version=version+1,updated_at=now()
+     where empresa_id=p_linea.empresa_id and local_id=p_linea.local_id and linea_id=p_linea.id;
+  else
+    insert into public.abc_stock_lineas(empresa_id,local_id,linea_id,pedido_id,producto_id,modalidad,cantidad,estado,consume_operation_id,motivo)
+    values(p_linea.empresa_id,p_linea.local_id,p_linea.id,p_linea.pedido_id,p_linea.producto_id,upper(p_modalidad),p_linea.cantidad,'CONSUMIDA',v_op,p_motivo);
+  end if;
+end $$;
+
+create or replace function private.abc_stock_revertir_linea(
+  p_linea public.pedido_lineas,p_motivo text
+) returns void language plpgsql volatile security definer set search_path='' as $$
+declare
+  v_row public.abc_stock_lineas%rowtype; v_original public.stock_operaciones%rowtype; v_stock public.stock_ubicacion%rowtype;
+  v_reverse_op text:='abc.stock.revert.'||p_linea.id::text; v_mov public.movimientos_stock%rowtype; v_spatial jsonb;
+begin
+  select * into v_row from public.abc_stock_lineas where empresa_id=p_linea.empresa_id and local_id=p_linea.local_id and linea_id=p_linea.id for update;
+  if not found or v_row.estado<>'CONSUMIDA' or v_row.consume_operation_id is null then return; end if;
+  select * into v_original from public.stock_operaciones where operation_id=v_row.consume_operation_id and tipo='VENTA' for update;
+  if not found then raise exception 'stock_consumo_no_encontrado'; end if;
+  if exists(select 1 from public.stock_operaciones where tipo='REVERSO' and ref_operation_id=v_row.consume_operation_id) then
+    update public.abc_stock_lineas set estado='REVERTIDA',revert_operation_id=v_reverse_op,motivo=p_motivo,version=version+1,updated_at=now()
+     where empresa_id=p_linea.empresa_id and local_id=p_linea.local_id and linea_id=p_linea.id;
+    return;
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended(format('%s:%s:%s',p_linea.empresa_id,p_linea.local_id,p_linea.producto_id),0));
+  select * into v_stock from public.stock_ubicacion where empresa_id=p_linea.empresa_id and local_id=p_linea.local_id and producto_id=p_linea.producto_id for update;
+  if not found then raise exception 'stock_no_configurado'; end if;
+  insert into public.stock_operaciones(operation_id,tipo,empresa_id,local_id,producto_id,payload,actor_user_id,ref_operation_id)
+  values(v_reverse_op,'REVERSO',p_linea.empresa_id,p_linea.local_id,p_linea.producto_id,jsonb_build_object('origen','ABC_PEDIDO_LINEA','linea_id',p_linea.id,'motivo',p_motivo),auth.uid(),v_row.consume_operation_id);
+  for v_mov in select * from public.movimientos_stock where operation_id=v_row.consume_operation_id order by id loop
+    update public.stock_ubicacion set almacen=almacen-v_mov.delta_almacen,piso=piso-v_mov.delta_piso,updated_at=now()
+     where empresa_id=p_linea.empresa_id and local_id=p_linea.local_id and producto_id=p_linea.producto_id;
+    insert into public.movimientos_stock(operation_id,tipo,empresa_id,local_id,producto_id,delta_almacen,delta_piso,delta_total,cantidad,movimiento_original_id,datos,actor_user_id)
+    values(v_reverse_op,'REVERSO',p_linea.empresa_id,p_linea.local_id,p_linea.producto_id,-v_mov.delta_almacen,-v_mov.delta_piso,-v_mov.delta_total,v_mov.cantidad,v_mov.id,
+      jsonb_build_object('origen','ABC_PEDIDO_LINEA','linea_id',p_linea.id,'motivo',p_motivo),auth.uid());
+  end loop;
+  select private.pm12_revertir_venta_espacial(v_reverse_op,v_row.consume_operation_id,p_motivo) into v_spatial;
+  update public.abc_stock_lineas set estado='REVERTIDA',revert_operation_id=v_reverse_op,motivo=p_motivo,version=version+1,updated_at=now()
+   where empresa_id=p_linea.empresa_id and local_id=p_linea.local_id and linea_id=p_linea.id;
+end $$;
+
+-- Las devoluciones parciales todavía no tienen asignación espacial por pata.
+-- Se bloquean antes de insertar la devolución para no reponer solo en piso.
+create or replace function private.pm12_bloquear_devolucion_espacial()
+returns trigger language plpgsql security definer set search_path='public','auth','private','pg_temp' as $$
+begin
+  if exists(select 1 from public.stock_espacio_movimientos where operation_id=NEW.venta_operation_id and tipo='VENTA') then
+    raise exception 'devolucion_venta_espacial_no_soportada';
+  end if;
+  return NEW;
+end;
+$$;
+drop trigger if exists pm12_rechazar_devolucion_espacial on public.devoluciones_venta;
+create trigger pm12_rechazar_devolucion_espacial
+before insert on public.devoluciones_venta
+for each row execute function private.pm12_bloquear_devolucion_espacial();

@@ -19,7 +19,7 @@ for (const name of [
   assert.match(migration, new RegExp(`create or replace function ${name.replace('.', '\\.')}`));
 }
 
-assert.match(migration, /estado='ACTIVO'/);
+assert.match(migration, /v_estado<>'ACTIVO'/);
 assert.match(migration, /return jsonb_build_object\('activo',false/);
 assert.match(migration, /stock_espacio_cubeta_compatibilidad/);
 assert.match(migration, /stock_producto_espacios/);
@@ -27,6 +27,11 @@ assert.match(migration, /movimiento_stock_id/);
 assert.match(migration, /operation_id_conflict/);
 assert.match(migration, /stock_insuficiente_espacio/);
 assert.match(migration, /movimiento_original_id/);
+assert.match(migration, /stock_espacio_pausado/);
+assert.match(migration, /stock_espacio_reconciliacion_requerida/);
+assert.match(migration, /abc_stock_revertir_linea/);
+assert.match(migration, /devolucion_venta_espacial_no_soportada/);
+assert.match(migration, /hashtextextended\(format\('%s:%s:%s'/);
 assert.match(migration, /revoke all on function public\.registrar_venta_stock/);
 assert.match(migration, /grant execute on function public\.registrar_venta_stock/);
 
