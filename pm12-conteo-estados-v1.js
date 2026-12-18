@@ -174,6 +174,14 @@
     var conteoEmpresaId = String(contexto.conteoEmpresaId || '').trim();
     var conteoLocalId = String(contexto.conteoLocalId || '').trim();
 
+    // En nube, el resolver PM13 es la fuente de autorización efectiva. La
+    // bandera solo llega después de la consulta RPC; mientras está pendiente
+    // se mantiene false en la UI para no enseñar una acción que el servidor
+    // rechazará. En modo local no se añade la bandera y se conserva el contrato
+    // offline existente.
+    if (contexto.permisoServidorAjuste === false) {
+      return { ok: false, error: 'ajuste_no_autorizado', rol: rol || null };
+    }
     if (ROLES_AJUSTE_INVENTARIO.indexOf(rol) < 0) {
       return { ok: false, error: 'ajuste_no_autorizado', rol: rol || null };
     }

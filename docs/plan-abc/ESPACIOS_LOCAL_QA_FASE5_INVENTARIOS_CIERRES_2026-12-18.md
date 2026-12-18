@@ -122,6 +122,16 @@ o deshabilitar cada acción. No se debe declarar cerrado el requisito de cargos
 personalizados hasta que ambos lados —servidor e interfaz— estén probados con
 Propietario, Encargado, Cajero/a y un cargo personalizado con una revocación.
 
+Avance posterior: la misma migración incremental ya redefine las RPC de
+administración de plantas/espacios, cierre y cancelación documental, escritores
+espaciales, traspaso interno, ajuste, cancelación y reversión. Cada una llama
+al resolver mediante `pm12_permiso_espacios` con una clave independiente; la
+venta conserva su autorización propia y no hereda permiso de inventario. La
+interfaz consulta el resolver para el ajuste de inventario y mantiene la acción
+oculta/deshabilitada mientras el permiso no esté confirmado. Sigue pendiente
+exponer en la interfaz todas las acciones independientes —especialmente
+crear/editar/desactivar espacios y traspasos— y probarlas con cargos reales.
+
 ### B. Diagnóstico de stock para cierres
 
 Crear una consulta autorizada y de solo lectura que devuelva:
@@ -216,7 +226,7 @@ Esta evidencia confirma la navegación y la presentación básica, pero no susti
 - Falta unificar el orden de bloqueos entre inventario, ventas, traspasos y reversión y demostrarlo con conexiones independientes.
 - La unificación de bloqueo por producto ya está incorporada en las rutas PM12 y reversión genérica; falta demostrarla con conexiones PostgreSQL independientes y completar las rutas heredadas restantes.
 - Faltan pruebas y reglas finales para cargos personalizados, cocina/producción, devoluciones parciales y otros espacios distintos de almacén/venta.
-- El catálogo PM13 de acciones PM12 ya está preparado, pero las RPC transaccionales aún deben usarlo de forma efectiva y la interfaz debe reflejar las acciones independientes.
+- El catálogo PM13 de acciones PM12 y el wiring servidor ya están preparados en la migración incremental; falta la cobertura visual completa de las acciones independientes y su prueba autenticada con cargos reales.
 - Falta una prueba PostgreSQL aislada de la barrera histórica `ACTIVO/PAUSADO`, del replay con motivo/responsable/actor distintos y de dos conexiones independientes.
 
 ## Límites de esta fase
