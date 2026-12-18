@@ -235,6 +235,34 @@ Esta evidencia sigue siendo local/estática. Las migraciones incrementales no se
 han aplicado al servidor QA compartido, QA-A2 continúa `PREPARADO`, QA-A1 no se
 ha tocado y producción permanece fuera del alcance.
 
+### G. Revisión Astra y corrección de bloqueos críticos
+
+La revisión profunda de Astra detectó regresiones que impedían considerar la
+migración de permisos preparada para QA. El commit `51701ea2` corrige y deja
+protegidos estos puntos, todavía sin aplicar la migración en ningún servidor:
+
+- el permiso efectivo de PM13 se conserva desde `obtenerContextoActor` hasta la
+  mutación final del conteo, de modo que un cargo personalizado autorizado no
+  vuelve a caer accidentalmente en la lista de roles técnicos;
+- la reversión genérica obtiene primero la empresa y el local canónicos de la
+  operación original antes de resolver el permiso, eliminando parámetros que
+  no pertenecían a la firma de la función;
+- una cancelación espacial que ya tiene ajustes aplicados exige además
+  `PM12_STOCK_REVERTIR`; la cancelación documental sin movimientos conserva
+  `PM12_STOCK_CANCELAR`;
+- la guarda común de PM12 exige usuario activo antes de aceptar el permiso;
+- la redefinición de traspasos conserva la resolución de cubetas
+  `ALMACEN`/`VENTA`, el bloqueo y proyección de `stock_ubicacion`, el movimiento
+  heredado enlazado y la referencia `movimiento_stock_id` en ambas líneas
+  espaciales.
+
+Los contratos locales de permisos, cierres, F7, sintaxis, paridad de fuentes y
+`git diff --check` pasan después de la corrección. Astra mantiene como pendiente
+la reconstrucción en PostgreSQL aislado de la cadena completa de migraciones,
+la prueba con dos conexiones y la cobertura autenticada en QA-A2. No se debe
+marcar la fase como cerrada ni aplicar `20261218260000` hasta completar esas
+pruebas y revisar las acciones de eliminación, edición y traspaso en la UI.
+
 ## Pruebas obligatorias
 
 - cerrar PM12 sin aplicar produce cero movimientos;
