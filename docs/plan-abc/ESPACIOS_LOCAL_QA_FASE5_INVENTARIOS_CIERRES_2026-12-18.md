@@ -525,3 +525,18 @@ resta esperar el CI completo del commit `1d1a911e`, incorporar su resultado en
 el acta final y mantener el PR #260 en borrador para revisión. La fusión y
 cualquier aplicación en producción requieren una autorización posterior e
 independiente.
+
+## Corrección del contrato CI detectada tras el cierre — 18/12/2026
+
+La primera ejecución completa del CI sobre `8d5dedfb` detectó un fallo real en
+`tests/f3/a02/a02-1-contract.mjs`: el contrato histórico seguía exigiendo
+`uuidPersistidoA02` para `terminalId` y `sessionId`, mientras que la corrección
+de `80ca8be7` permite correctamente los UUID canónicos server-side del fixture
+QA-A2 aunque no lleven bits RFC de versión. Las validaciones estrictas de
+cuenta, pedido y líneas no cambian.
+
+Se actualizó únicamente la expectativa del contrato para reflejar la regla
+vigente (`uuidCanonicoServidorA02` en terminal y sesión). La prueba se
+reprodujo localmente y ahora pasa junto con los contratos del PR, la paridad de
+fuentes y `git diff --check`. El CI debe regenerarse sobre el commit que
+contenga este ajuste antes de considerar la puerta general verde.
