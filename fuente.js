@@ -112109,7 +112109,7 @@ agregarPlan(p22, "total-limite-piso", {
     }
     return confirmarDocumento({ ...resultadoPreparado, replayed: !!resultadoLote.replayed });
   }
-  return { crearProductoEnConteo, iniciarConteo, actualizarConteoItem, actualizarResponsable, finalizarConteo, aplicarAjustes, eliminarConteo, revertirUltimaAplicacion };
+  return { crearProductoEnConteo, iniciarConteo, iniciarConteoEspacial, actualizarConteoItem, actualizarResponsable, finalizarConteo, aplicarAjustes, eliminarConteo, revertirUltimaAplicacion };
 }
 function crearLogicaProduccion({ fichasCosto, productos, setProductos, movimientos, setMovimientos, setOrdenesProduccion, registrarAuditoria, localActivoId, locales = [] }) {
   const productoEsDelLocalActivoProduccion = (p22) => !!p22 && (!localActivoId || p22.localId === localActivoId);

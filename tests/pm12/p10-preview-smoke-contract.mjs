@@ -5,6 +5,16 @@ import vm from 'node:vm';
 const resetSource = fs.readFileSync(new URL('../../reset-pruebas-preview.js', import.meta.url), 'utf8');
 const indexSource = fs.readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
 const stockAtomicoSource = fs.readFileSync(new URL('../../pm12-stock-atomico-v1.js', import.meta.url), 'utf8');
+const fuenteSource = fs.readFileSync(new URL('../../fuente.js', import.meta.url), 'utf8');
+const fuenteRecoverySource = fs.readFileSync(new URL('../../source-recovery/fuente-recuperado.js', import.meta.url), 'utf8');
+
+for (const [nombre, codigo] of [['fuente.js', fuenteSource], ['source-recovery/fuente-recuperado.js', fuenteRecoverySource]]) {
+  assert.match(codigo, /return \{ crearProductoEnConteo, iniciarConteo, iniciarConteoEspacial,/,
+    `${nombre}: crearLogicaConteos debe exponer iniciarConteoEspacial`);
+  assert.match(codigo, /function InventarioCiego\(\{[^}]*iniciarConteoEspacial/,
+    `${nombre}: InventarioCiego debe aceptar iniciarConteoEspacial`);
+}
+console.log('P10_INVENTARIO_ESPACIAL_UI_WIRING=PASS');
 
 function createStorage(seed = {}) {
   const data = new Map(Object.entries(seed));

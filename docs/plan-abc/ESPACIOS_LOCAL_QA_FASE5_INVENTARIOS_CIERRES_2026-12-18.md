@@ -1,6 +1,6 @@
 # Espacios por local — Fase 5: inventarios, cierres y trazabilidad
 
-Estado: diagnóstico de solo lectura implementado en QA y conectado a la consulta de estado del cierre; todavía pendiente completar la unificación documental PM12 y las pruebas aisladas/autenticadas en la pantalla.
+Estado: en curso. El diagnóstico de solo lectura está implementado en QA y conectado a la consulta de estado del cierre; se ha corregido el cableado de inicio del inventario espacial en la interfaz, pero siguen pendientes la unificación documental PM12, el orden global de bloqueos y las pruebas aisladas/autenticadas en la pantalla.
 
 ## Decisión funcional
 
@@ -83,6 +83,12 @@ como prueba del servidor compartido: todavía falta aplicar las migraciones
 `20261218230000` y `20261218240000` en QA autorizado y repetir los casos con
 identidades autenticadas y dos conexiones independientes.
 
+La revisión Astra detectó que `crearLogicaConteos` definía `iniciarConteoEspacial`
+pero no la devolvía a la pantalla. El commit `f6dce6cd` ya lo corrige en ambas
+fuentes y el contrato `P10_INVENTARIO_ESPACIAL_UI_WIRING=PASS` protege esa
+conexión. Esta corrección no equivale todavía a una prueba real con un local
+`ACTIVO`: QA-A2 continúa `PREPARADO`.
+
 ### E. Evidencia visual del preview — lectura sin mutaciones
 
 En el preview del PR #260 se comprobó la pantalla de acceso a 1440×900, 1024×768 y 390×844. Las tres medidas cargan sin desbordamiento de la pantalla de acceso. Con la cuenta autorizada de QA, sin abrir caja ni registrar operaciones, se revisó Organización → Locales de la empresa:
@@ -107,6 +113,14 @@ Esta evidencia confirma la navegación y la presentación básica, pero no susti
 - avisos `KITCHEN_*` siguen sin bloquear por sí solos;
 - permisos de inventario, caja, cierre, reapertura y cargos personalizados se comprueban en servidor y en UI;
 - fallos de red y reintentos no crean documentos o snapshots duplicados.
+
+## Riesgos y pendientes abiertos tras la revisión profunda
+
+- El diagnóstico actual debe distinguir con más precisión alcance local frente a sesión, pendientes frente a aplicados/cancelados y ausencias de productos/cubetas; no debe presentar un `INNER JOIN` como conciliación completa.
+- Falta persistir un snapshot versionado del diagnóstico ligado al cierre y devolver el mismo snapshot en replay/reapertura.
+- Falta conectar la pantalla con `pm12_cerrar_conteo`, `pm12_listar_cierres` y `pm12_cancelar_conteo`; cancelar documentalmente antes de aplicar debe ser diferente de revertir un ajuste ya aplicado.
+- Falta unificar el orden de bloqueos entre inventario, ventas, traspasos y reversión y demostrarlo con conexiones independientes.
+- Faltan pruebas y reglas finales para cargos personalizados, cocina/producción, devoluciones parciales y otros espacios distintos de almacén/venta.
 
 ## Límites de esta fase
 
