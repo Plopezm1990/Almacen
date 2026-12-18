@@ -1,6 +1,6 @@
 # Espacios por local — Fase 5: inventarios, cierres y trazabilidad
 
-Estado: diagnóstico de solo lectura implementado en QA; todavía pendiente conectarlo a la pantalla de cierre y completar las pruebas aisladas/autenticadas.
+Estado: diagnóstico de solo lectura implementado en QA y conectado a la consulta de estado del cierre; todavía pendiente completar la unificación documental PM12 y las pruebas aisladas/autenticadas en la pantalla.
 
 ## Decisión funcional
 
@@ -55,6 +55,20 @@ El diagnóstico debe ser una advertencia operativa independiente. No debe insert
 ### C. Integración de la evidencia
 
 La evidencia del diagnóstico debe quedar ligada al cierre de caja mediante un snapshot versionado, sin crear movimientos de stock. Un replay del cierre debe devolver el mismo snapshot; una reapertura no debe borrar la evidencia anterior.
+
+### D. Conexión segura con la pantalla de cierre — avance
+
+`consultarCierreCajaA10()` consulta ahora `abc_consultar_estado_stock_cierre` y devuelve el resultado como `stockDiagnostico` junto con `stockDiagnosticoError`. La consulta se hace después de validar el contexto del local y la sesión, y solo cuando no se solicita el estado mínimo para la navegación.
+
+Reglas de la integración:
+
+- el diagnóstico es informativo y no decide ni ejecuta el cierre;
+- si la lectura falla, se conserva `stockDiagnosticoError` y la pantalla puede continuar con el arqueo de caja;
+- el diagnóstico no modifica caja, denominaciones, inventario ni movimientos;
+- la fuente principal y `source-recovery/fuente-recuperado.js` mantienen paridad exacta;
+- el contrato de UI y el contrato de la consulta pasan en local.
+
+Commits de referencia: `20261218220000_espacios_locales_cierres_diagnostico.sql` y la conexión de UI incluida en el commit de la fase 5. La migración ya está aplicada en QA; no se ha aplicado en producción.
 
 ## Pruebas obligatorias
 

@@ -14381,6 +14381,15 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
         terminalesSesion: nombresPM5.terminalesSesion,
         terminalId: base.terminalId || nombresPM5.terminalIdSesion
       });
+      let stockDiagnostico = null;
+      let stockDiagnosticoError = "";
+      const diagnosticoStockR = await contexto.supabase.rpc("abc_consultar_estado_stock_cierre", {
+        p_empresa_id: contexto.empresaId,
+        p_local_id: contexto.localId,
+        p_session_id: contexto.sessionId
+      });
+      if (diagnosticoStockR?.error) stockDiagnosticoError = errorRpcA02(diagnosticoStockR.error);
+      else stockDiagnostico = diagnosticoStockR?.data || null;
       if (contexto.sessionEstado === "EN_CIERRE") {
         const { data, error } = await contexto.supabase.rpc("abc_previsualizar_arqueo_caja", {
           p_empresa_id: contexto.empresaId,
@@ -14390,15 +14399,15 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
           p_currency_code: "EUR"
         });
         if (error) return { ...base, arqueoError: errorRpcA02(error) };
-        return { ...base, arqueoPrevio: data || null };
+        return { ...base, arqueoPrevio: data || null, stockDiagnostico, stockDiagnosticoError };
       }
-      if (!["CIERRE_PROVISIONAL", "CERRADA_FINAL"].includes(contexto.sessionEstado)) return base;
+      if (!["CIERRE_PROVISIONAL", "CERRADA_FINAL"].includes(contexto.sessionEstado)) return { ...base, stockDiagnostico, stockDiagnosticoError };
       const { data, error } = await contexto.supabase.rpc("abc_obtener_diferencia_caja", {
         p_empresa_id: contexto.empresaId,
         p_local_id: contexto.localId,
         p_session_id: contexto.sessionId
       });
-      if (error) return { ...base, diferenciaError: errorRpcA02(error) };
+      if (error) return { ...base, diferenciaError: errorRpcA02(error), stockDiagnostico, stockDiagnosticoError };
       const cierre = data || {};
       let conteo = null;
       let conteoError = "";
@@ -14411,7 +14420,7 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
         if (recuperado?.error) conteoError = errorRpcA02(recuperado.error);
         else conteo = recuperado?.data?.conteo || null;
       }
-      return { ...base, ...cierre, ok: true, sessionEstado: contexto.sessionEstado, conteo, conteoError };
+      return { ...base, ...cierre, ok: true, sessionEstado: contexto.sessionEstado, conteo, conteoError, stockDiagnostico, stockDiagnosticoError };
     } catch (error) {
       return respuestaErrorA06(error);
     }
