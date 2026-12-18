@@ -182,7 +182,8 @@ begin
     if previous.payload->'cancelacion' is null
        or previous.payload->'cancelacion'->>'motivo' is distinct from p_cancelacion->>'motivo'
        or previous.payload->'cancelacion'->>'responsable' is distinct from p_cancelacion->>'responsable'
-       or previous.payload->'cancelacion'->>'actorId' is distinct from auth.uid()::text
+       or (previous.payload->'cancelacion' ? 'actorId'
+           and previous.payload->'cancelacion'->>'actorId' is distinct from auth.uid()::text)
        or previous.actor_user_id is distinct from auth.uid() then
       raise exception 'operation_id_conflict';
     end if;
@@ -206,7 +207,11 @@ begin
     raise exception 'conteo_documento_conflicto';
   end if;
   if original.payload->'resultado' is null then raise exception 'conteo_espacial_incompleto'; end if;
-  if coalesce((original.payload->'resultado'->'conteo'->>'ajustesAplicados')::boolean,false)
+  if (
+       coalesce((original.payload->'resultado'->'conteo'->>'ajustesAplicados')::boolean,false)
+       or exists (select 1 from public.movimientos_stock m where m.operation_id=v_original_id)
+       or exists (select 1 from public.stock_espacio_movimientos m where m.operation_id=v_original_id)
+     )
      and not private.pm12_permiso_espacios(p_empresa_id,p_local_id,'PM12_STOCK_REVERTIR','ANULAR_ELIMINAR','LOCAL') then
     raise exception 'reversion_no_autorizada';
   end if;
@@ -275,7 +280,8 @@ begin
     operation_id,tipo,empresa_id,local_id,producto_id,payload,actor_user_id,ref_operation_id
   ) values (
     v_cancel_id,'REVERSO',p_empresa_id,p_local_id,'__CONTEO__',
-    jsonb_build_object('conteoId',v_conteo_id,'originalOperationId',v_original_id,'cancelacion',p_cancelacion),
+     jsonb_build_object('conteoId',v_conteo_id,'originalOperationId',v_original_id,
+       'cancelacion',p_cancelacion||jsonb_build_object('actorId',auth.uid())),
     auth.uid(),v_original_id
   );
   insert into public.stock_espacio_operacion_detalle(
@@ -1413,6 +1419,7 @@ as $$
 declare
   v_origen public.stock_espacio_movimientos;
   v_destino public.stock_espacio_movimientos;
+  existing_op public.stock_operaciones%rowtype;
   s_origen public.stock_espacio_saldo;
   s_destino public.stock_espacio_saldo;
   ubicacion public.stock_ubicacion%rowtype;
@@ -1424,6 +1431,7 @@ declare
   v_delta_almacen numeric := 0;
   v_delta_piso numeric := 0;
   v_datos jsonb := coalesce(p_datos,'{}'::jsonb);
+  v_asignacion jsonb;
 begin
   if auth.uid() is null or not private.pm12_permiso_espacios(p_empresa_id,p_local_id,'PM12_STOCK_TRASPASAR','CREAR','LOCAL') then
     raise exception 'traslado_no_autorizado';
@@ -1433,6 +1441,86 @@ begin
   end if;
   if p_espacio_origen_id = p_espacio_destino_id or p_cantidad <= 0 then
     raise exception 'traslado_invalido';
+  end if;
+  v_payload := jsonb_build_object(
+    'empresa_id',p_empresa_id,'local_id',p_local_id,'producto_id',p_producto_id,
+    'espacio_origen_id',p_espacio_origen_id,'espacio_destino_id',p_espacio_destino_id,
+    'cantidad',p_cantidad,'linea_id',v_linea,'datos',v_datos
+  );
+  perform pg_advisory_xact_lock(
+    hashtextextended(format('%s:%s:%s',p_empresa_id,p_local_id,p_producto_id),0)
+  );
+  select * into existing_op
+    from public.stock_operaciones
+   where operation_id=p_operation_id
+   for update;
+  if found then
+    if existing_op.tipo <> 'TRASLADO_INTERNO'
+       or existing_op.empresa_id <> p_empresa_id
+       or existing_op.local_id <> p_local_id
+       or existing_op.producto_id <> p_producto_id
+       or existing_op.payload is distinct from v_payload then
+      raise exception 'operation_id_conflict';
+    end if;
+    select * into v_origen from public.stock_espacio_movimientos
+     where operation_id=p_operation_id and linea_id='origen:'||v_linea and espacio_id=p_espacio_origen_id
+     for update;
+    select * into v_destino from public.stock_espacio_movimientos
+     where operation_id=p_operation_id and linea_id='destino:'||v_linea and espacio_id=p_espacio_destino_id
+     for update;
+    if v_origen.id is null or v_destino.id is null
+       or v_origen.delta_cantidad is distinct from -p_cantidad
+       or v_destino.delta_cantidad is distinct from p_cantidad then
+      raise exception 'operation_id_conflict';
+    end if;
+    select d.asignacion_confirmada into v_asignacion
+      from public.stock_espacio_operacion_detalle d
+     where d.operation_id=p_operation_id;
+    if jsonb_typeof(v_asignacion) is distinct from 'object'
+       or v_asignacion->>'origen' is null
+       or v_asignacion->>'destino' is null
+       or not (v_asignacion ? 'delta_almacen')
+       or not (v_asignacion ? 'delta_piso') then
+      raise exception 'operation_id_conflict';
+    end if;
+    v_delta_almacen := coalesce((v_asignacion->>'delta_almacen')::numeric,0);
+    v_delta_piso := coalesce((v_asignacion->>'delta_piso')::numeric,0);
+    select * into movimiento_legacy
+      from public.movimientos_stock
+     where operation_id=p_operation_id and tipo='TRASLADO_INTERNO'
+     order by id desc
+     limit 1;
+    if (v_delta_almacen <> 0 or v_delta_piso <> 0) and movimiento_legacy.id is null then
+      raise exception 'operation_id_conflict';
+    end if;
+    if v_delta_almacen = 0 and v_delta_piso = 0
+       and (v_origen.movimiento_stock_id is not null or v_destino.movimiento_stock_id is not null) then
+      raise exception 'operation_id_conflict';
+    end if;
+    if movimiento_legacy.id is not null then
+      if movimiento_legacy.empresa_id <> p_empresa_id
+         or movimiento_legacy.local_id <> p_local_id
+         or movimiento_legacy.producto_id <> p_producto_id
+         or movimiento_legacy.delta_almacen is distinct from v_delta_almacen
+         or movimiento_legacy.delta_piso is distinct from v_delta_piso
+         or v_origen.movimiento_stock_id is distinct from movimiento_legacy.id
+         or v_destino.movimiento_stock_id is distinct from movimiento_legacy.id then
+        raise exception 'operation_id_conflict';
+      end if;
+    end if;
+    select * into s_origen from public.stock_espacio_saldo
+     where empresa_id=p_empresa_id and local_id=p_local_id and espacio_id=p_espacio_origen_id and producto_id=p_producto_id;
+    select * into s_destino from public.stock_espacio_saldo
+     where empresa_id=p_empresa_id and local_id=p_local_id and espacio_id=p_espacio_destino_id and producto_id=p_producto_id;
+    return jsonb_build_object(
+      'ok',true,'replayed',true,
+      'origen',to_jsonb(v_origen),'destino',to_jsonb(v_destino),
+      'saldo_origen',to_jsonb(s_origen),'saldo_destino',to_jsonb(s_destino),
+      'proyeccion',jsonb_build_object(
+        'delta_almacen',v_delta_almacen,'delta_piso',v_delta_piso,
+        'movimiento_stock_id',nullif(movimiento_legacy.id,0)
+      )
+    );
   end if;
   if not exists (
     select 1 from public.local_espacios e
@@ -1483,11 +1571,6 @@ begin
     v_delta_almacen := p_cantidad;
     v_delta_piso := -p_cantidad;
   end if;
-  v_payload := jsonb_build_object(
-    'empresa_id',p_empresa_id,'local_id',p_local_id,'producto_id',p_producto_id,
-    'espacio_origen_id',p_espacio_origen_id,'espacio_destino_id',p_espacio_destino_id,
-    'cantidad',p_cantidad,'linea_id',v_linea,'datos',v_datos
-  );
   insert into public.stock_operaciones(
     operation_id,tipo,empresa_id,local_id,producto_id,payload,actor_user_id
   )
