@@ -44,10 +44,11 @@ begin
   if exists (select 1 from pg_catalog.pg_available_extensions where name = 'pg_cron') then
     create extension if not exists pg_cron;
   end if;
-  if to_regprocedure('net.http_post(text,jsonb,jsonb,jsonb,integer)') is null
-     or to_regclass('vault.decrypted_secrets') is null
-     or to_regprocedure('vault.create_secret(text,text,text)') is null
-     or to_regprocedure('cron.schedule(text,text,text)') is null then
+  -- Por nombre: la firma exacta cambia entre versiones (vault.create_secret tiene un cuarto parámetro opcional).
+  if (select count(distinct n.nspname || '.' || p.proname) from pg_catalog.pg_proc p
+        join pg_catalog.pg_namespace n on n.oid = p.pronamespace
+       where (n.nspname, p.proname) in (('net', 'http_post'), ('vault', 'create_secret'), ('cron', 'schedule'))) <> 3
+     or to_regclass('vault.decrypted_secrets') is null then
     raise exception 'ABC_VERIFACTU_F4_PREFLIGHT_FALLO:faltan_pg_net_pg_cron_o_vault';
   end if;
 end $$;
