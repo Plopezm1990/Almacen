@@ -1,0 +1,75 @@
+# Espacios por local — Fase 5: inventarios, cierres y trazabilidad
+
+Estado: diagnóstico de solo lectura implementado en QA; todavía pendiente conectarlo a la pantalla de cierre y completar las pruebas aisladas/autenticadas.
+
+## Decisión funcional
+
+El cierre documental de un conteo, el ajuste de existencias, el cierre de caja y el cierre operativo son acciones distintas:
+
+- cerrar un conteo guarda el documento y no mueve existencias;
+- aplicar diferencias crea una operación de stock, una sola vez;
+- cancelar un ajuste revierte la operación original, una sola vez;
+- cerrar un pedido o una cuenta no vuelve a consumir stock;
+- cerrar o reabrir caja no modifica existencias;
+- una diferencia física no se convierte automáticamente en una diferencia monetaria.
+
+## Estado actual comprobado en el repositorio
+
+- PM12 documental usa `pm12_cerrar_conteo` y `pm12_listar_cierres`.
+- El ajuste espacial usa `pm12_confirmar_ajuste_stock_espacios`.
+- La cancelación espacial usa `pm12_cancelar_conteo_stock_espacios`.
+- El cierre de caja calcula el efectivo esperado desde `caja_operaciones` y guarda denominaciones en `caja_conteos`.
+- El cierre operativo de pedido y el cierre de cuenta no deben volver a llamar a un consumo de stock.
+- Los movimientos espaciales no tienen actualmente un `session_id` estructurado fiable para atribuirlos siempre a una caja concreta. Un movimiento no atribuible debe mostrarse como incidencia del local, no asignarse por proximidad de fecha.
+
+## Trabajo necesario
+
+### Avance realizado
+
+La migración `20261218220000_espacios_locales_cierres_diagnostico.sql` añade `abc_consultar_estado_stock_cierre(empresa, local, session)`. Solo lee el estado de activación, conteos cerrados, ajustes, operaciones espaciales incompletas, discrepancias entre modelos y movimientos sin proyección. No escribe caja, no ajusta existencias y no convierte advertencias físicas en bloqueos financieros. En QA se aplicó correctamente, el rol `anon` no tiene ejecución, `authenticated` sí puede invocarla tras sus comprobaciones de contexto/capacidad, y QA-A2 sigue sin activar.
+
+### A. Documento PM12 único
+
+1. Definir el documento contado, el resultado de aplicación y el resultado de cancelación sin mezclar estados.
+2. Endurecer el replay de `pm12_cerrar_conteo`: mismo ID y contenido distinto debe producir conflicto.
+3. Permitir cancelar documentalmente un conteo todavía no aplicado sin crear movimientos.
+4. Relacionar el documento con la operación de ajuste existente sin duplicar tablas ni saldos.
+5. Revisar la frontera de la ruta heredada para `PREPARADO`, `ACTIVO` y `PAUSADO`, incluyendo permisos de la función privada.
+6. Unificar el orden de bloqueos con inventario espacial, ventas y traspasos.
+
+### B. Diagnóstico de stock para cierres
+
+Crear una consulta autorizada y de solo lectura que devuelva:
+
+- estado de activación espacial;
+- alcance de la consulta: sesión o local;
+- inventarios cerrados pendientes de aplicar;
+- diferencias físicas pendientes de revisión;
+- discrepancias entre `stock_espacio_saldo` y `stock_ubicacion`;
+- operaciones espaciales incompletas o sin referencia heredada;
+- espacios/productos afectados;
+- instante, actor y versión del diagnóstico.
+
+El diagnóstico debe ser una advertencia operativa independiente. No debe insertarse dentro de `expected_snapshot` ni reactivar bloqueos financieros por accidente. Si el negocio decide que cierta incidencia bloquea el cierre, se añadirá una regla explícita y una acción para resolverla.
+
+### C. Integración de la evidencia
+
+La evidencia del diagnóstico debe quedar ligada al cierre de caja mediante un snapshot versionado, sin crear movimientos de stock. Un replay del cierre debe devolver el mismo snapshot; una reapertura no debe borrar la evidencia anterior.
+
+## Pruebas obligatorias
+
+- cerrar PM12 sin aplicar produce cero movimientos;
+- aplicar y repetir conserva una sola operación;
+- cancelar antes de aplicar solo cambia el estado documental;
+- cancelar después genera un único reverso espacial y heredado;
+- cerrar pedido/cuenta después del consumo no cambia el número de movimientos;
+- cerrar/reabrir caja no cambia existencias;
+- las diferencias de inventario no cambian efectivo esperado ni denominaciones;
+- dos cajas simultáneas no se atribuyen movimientos por proximidad de fecha;
+- avisos `KITCHEN_*` siguen sin bloquear por sí solos;
+- permisos de inventario, caja, cierre, reapertura y cargos personalizados se comprueban en servidor y en UI;
+- fallos de red y reintentos no crean documentos o snapshots duplicados.
+
+## Límites de esta fase
+
+No se activa QA-A2 ni se cambia producción con esta documentación. La fase no se considera cerrada hasta que exista la migración, la consulta esté conectada a la pantalla de cierre, las pruebas aisladas pasen y haya evidencia autenticada en el QA autorizado.

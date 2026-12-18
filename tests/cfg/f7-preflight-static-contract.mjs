@@ -335,6 +335,9 @@ const EXCLUIDAS = new Set([
   // Integración de ventas y reversos con el ledger espacial; ventana QA
   // posterior a F7, cubierta por el contrato estático específico.
   '20261218210000_espacios_locales_ventas_reversos.sql',
+  // Diagnóstico informativo de stock para cierres; ventana QA posterior a
+  // F7, cubierta por el contrato estático específico.
+  '20261218220000_espacios_locales_cierres_diagnostico.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -532,6 +535,9 @@ const JUSTIFICACION = {
   ],
   '20261218210000_espacios_locales_ventas_reversos.sql': [
     'tests/espacios/ventas-reversos-contract.mjs',
+  ],
+  '20261218220000_espacios_locales_cierres_diagnostico.sql': [
+    'tests/espacios/cierres-diagnostico-contract.mjs',
   ],
 };
 
