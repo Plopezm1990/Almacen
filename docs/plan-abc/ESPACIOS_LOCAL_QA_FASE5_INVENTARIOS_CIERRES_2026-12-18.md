@@ -540,3 +540,8 @@ vigente (`uuidCanonicoServidorA02` en terminal y sesión). La prueba se
 reprodujo localmente y ahora pasa junto con los contratos del PR, la paridad de
 fuentes y `git diff --check`. El CI debe regenerarse sobre el commit que
 contenga este ajuste antes de considerar la puerta general verde.
+
+La regeneración del CI sobre `722b72b3` terminó correctamente: `node-y-postgres`,
+los bloques PostgreSQL/PGlite, `gate-final` y el resto de comprobaciones
+obligatorias quedaron en verde. Netlify dejó el preview listo y no hay fallos
+pendientes en la revisión automática.
