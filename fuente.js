@@ -101881,6 +101881,19 @@ function nombreColeccionAvisoF101(key) {
   return NOMBRES_COLECCION_AVISO_F101[key] || "datos de la aplicación";
 }
 async function saveKey(key, value) {
+  // PM12 espacios: plantas y espacios tienen una fuente de verdad propia en
+  // Supabase y se modifican mediante RPC. No vuelvas a enviarlos a
+  // `almacen_kv` cuando hay nube activa: además de duplicar el estado, esa
+  // colección está protegida para impedir que el navegador la use como
+  // respaldo de estructura. El modo local/offline conserva el comportamiento
+  // anterior.
+  if (["plantasLocales", "espaciosLocales"].includes(key)
+      && typeof window !== "undefined" && window.__nubeActiva && window.__nubeCliente) {
+    if (typeof window.dispatchEvent === "function") {
+      window.dispatchEvent(new CustomEvent("guardado-confirmado", { detail: { key, cacheLocalOmitida: true, estructuraServidor: true } }));
+    }
+    return;
+  }
   // PM08 ledger: cuando la cuenta está sincronizada, devoluciones ya se ha
   // confirmado por RPC y se vuelve a hidratar desde Supabase. No duplicamos
   // toda la colección en localStorage (límite aproximado de 5 MB), pero sí
