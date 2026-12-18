@@ -8,7 +8,7 @@
 //   (abc_verifactu_qa_validar_auto), y solo vale si el envío automático está activado para el obligado.
 // - La cola la maneja la base de datos (abc_verifactu_qa_reclamar_lote / registrar_resultado),
 //   con service_role, que solo existe dentro de esta función.
-// - El certificado de pruebas lo guarda Pedro como secretos del servidor:
+// - El certificado de pruebas lo guarda el propietario como secretos del servidor:
 //   VERIFACTU_QA_CERT_PEM y VERIFACTU_QA_KEY_PEM. Nunca se devuelve ni se registra en logs.
 //   Sin certificado no se reclama nada de la cola.
 // - Fase 5b: modo EXPORTAR. Devuelve el XML oficial de los registros de un periodo (con las mismas

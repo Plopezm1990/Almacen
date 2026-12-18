@@ -1,6 +1,6 @@
 # D6 · VERI*FACTU propio — Fase 2: cadena oficial en la base de datos — 17/12/2026
 
-**Estado:** migración y pruebas terminadas en la rama `claude/determined-noether-ezmebw`. **Todavía no está aplicada en QA**: hace falta la autorización expresa de Pedro. No se ha tocado producción.
+**Estado:** migración y pruebas terminadas en la rama `claude/determined-noether-ezmebw`. **Todavía no está aplicada en QA**: hace falta la autorización expresa del propietario. No se ha tocado producción.
 **Plan:** [docs/superpowers/plans/2026-12-17-verifactu-fase2-cadena-qa.md](../superpowers/plans/2026-12-17-verifactu-fase2-cadena-qa.md)
 **Fase anterior:** [fase 1](D6_VERIFACTU_PROPIO_FASE1_2026-12-17.md)
 

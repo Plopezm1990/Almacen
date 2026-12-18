@@ -6,7 +6,7 @@
 
 ## 1. La decisión
 
-El 17/12/2026 Pedro elige la **opción B**: un adaptador VERI*FACTU propio de L&A Suite, que envía los registros directamente a la AEAT. **No se facturará a ningún negocio real hasta que el programa esté completo.**
+El 17/12/2026 el propietario elige la **opción B**: un adaptador VERI*FACTU propio de L&A Suite, que envía los registros directamente a la AEAT. **No se facturará a ningún negocio real hasta que el programa esté completo.**
 
 Así, el calendario legal no condiciona el trabajo. El RDL 43/2026 (BOE del 25/11/2026) fija el 6/10/2028, pendiente de convalidación. Si decae, vuelven el 1/1/2027 y el 1/7/2027.
 
@@ -65,7 +65,7 @@ Son módulos puros en `fiscal/verifactu/`, sin dependencias. Funcionan igual en 
 
 ## 5. Siguientes fases
 
-| Fase | Qué | Qué hace falta de Pedro |
+| Fase | Qué | Qué hace falta del propietario |
 |---|---|---|
 | 2 | Cadena oficial en QA: los registros guardan los campos AEAT y la huella oficial | Autorizar la migración en QA |
 | 3 | Envío al entorno de pruebas de la AEAT con certificado (mTLS), cola idempotente y tiempos de espera | Un certificado de pruebas, guardado por él como secreto del servidor |

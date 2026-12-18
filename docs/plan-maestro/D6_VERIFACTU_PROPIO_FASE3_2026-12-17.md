@@ -53,7 +53,7 @@ La fase 2 deja en la base de datos cada registro VERI*FACTU con su huella oficia
 - **Que el entorno de funciones de Supabase acepte el certificado de cliente.** Deno lo admite (`Deno.createHttpClient({ cert, key })`), pero no hay documentación de Supabase que lo confirme. Se comprobará con el primer envío. Si no funcionara, la alternativa es mover solo el transporte a una función de Netlify (Node), sin cambiar la cola ni el núcleo.
 - **Qué NIF acepta la AEAT en pruebas.** Según la información pública de la AEAT para el SII y lo que cuentan otros desarrolladores, el NIF del obligado debe ser el del titular del certificado (o tener apoderamiento o colaboración social). En QA la entidad fiscal tiene `QA-A2-TEST`, que además la comparten QA-A1 y QA-A2.
 
-## 5. Lo que tiene que hacer Pedro para el primer envío real (nada de esto pasa por el chat)
+## 5. Lo que tiene que hacer el propietario para el primer envío real (nada de esto pasa por el chat)
 
 1. **Elegir el certificado:** el suyo de persona física o el de representante de una entidad (de la FNMT u otro prestador reconocido). Si es un sello de entidad, se usa el endpoint `prewww10` (se configura con `VERIFACTU_QA_TIPO_CERTIFICADO=sello`).
 2. **Convertirlo a PEM en su ordenador** (el `.p12`/`.pfx` lleva certificado y clave):
@@ -89,7 +89,7 @@ No se ha enviado nada a la AEAT: no hay certificado guardado y la cola está vac
 
 ## 7. Primer envío real al entorno de pruebas de la AEAT (18/12/2026, con autorización)
 
-**Preparación en QA.** El certificado de pruebas lo guardó Pedro como secretos del proyecto QA (nunca pasó por el chat). Se creó una entidad fiscal de pruebas `f6000000-…-0000000000a2` con el NIF del titular del certificado (no se escribe aquí), su moneda EUR, su serie `VF-PRUEBAS` y su configuración C07-D, todo en QA-A2. QA-A1 no se tocó.
+**Preparación en QA.** El certificado de pruebas lo guardó el propietario como secretos del proyecto QA (nunca pasó por el chat). Se creó una entidad fiscal de pruebas `f6000000-…-0000000000a2` con el NIF del titular del certificado (no se escribe aquí), su moneda EUR, su serie `VF-PRUEBAS` y su configuración C07-D, todo en QA-A2. QA-A1 no se tocó.
 
 **Venta.** Un agua de 0,99 € en QA-A2 (sesión de caja propia, cerrada después con cierre provisional y definitivo). Para que la venta saliera con la entidad nueva, el producto se cambió de entidad **solo dentro de la transacción** de la venta y se devolvió en la misma transacción. Registro `VF-PRUEBAS-000001`: ENCADENADO, secuencia 1, base 0,90, IVA 10 %, cuota 0,09.
 
@@ -107,7 +107,7 @@ No se ha enviado nada a la AEAT: no hay certificado guardado y la cola está vac
 
 **Conclusiones.** Las dos dudas de la sección 4 quedan resueltas a favor: Supabase admite el certificado de cliente, y la AEAT no se quejó del NIF del obligado. Lo único que rechazó es el NIF provisional del fabricante del programa (`00000000T`), que es un marcador. Falta:
 
-1. Poner como fabricante, en pruebas, un NIF real (decisión de Pedro) sin tocarlo en el código ni en el repositorio.
+1. Poner como fabricante, en pruebas, un NIF real (decisión del propietario) sin tocarlo en el código ni en el repositorio.
 2. Permitir reenviar un registro RECHAZADO cuando el fallo se ha corregido (hoy RECHAZADO es definitivo en la cola).
 
 ## 8. Fase 3b: fabricante de pruebas y reenvío de rechazados
@@ -169,7 +169,7 @@ Se reenvió `VF-PRUEBAS-000001` (el registro rechazado en la sección 7), apunta
 2. El panel la mostró «Pendiente de enviar» (1 pendiente, 1 aceptado).
 3. Tras pulsar «Enviar a la AEAT (pruebas)», la AEAT de pruebas respondió **Correcto**, sin avisos, con CSV `A-FN5KGSFRVEAU6H` y respuesta en 1,4 s. El panel pasó a «Aceptado por la AEAT» y mostró la espera de 60 s que pide la AEAT.
 
-El vídeo y las capturas se entregaron a Pedro por el chat. No se guardan en el repositorio porque muestran datos reales del obligado.
+El vídeo y las capturas se entregaron al propietario por el chat. No se guardan en el repositorio porque muestran datos reales del obligado.
 
 **Incidencias encontradas durante la prueba:**
 
@@ -187,7 +187,7 @@ El vídeo y las capturas se entregaron a Pedro por el chat. No se guardan en el 
 
 ## 11. Pasos siguientes
 
-1. Pedro borra los secretos `VERIFACTU_QA_CERT_PEM` y `VERIFACTU_QA_KEY_PEM` cuando ya no se necesiten más pruebas.
+1. El propietario borra los secretos `VERIFACTU_QA_CERT_PEM` y `VERIFACTU_QA_KEY_PEM` cuando ya no se necesiten más pruebas.
 2. Fase 4: envío automático justo después de cada venta y avisos en pantalla del estado de la cola. **Hecha y probada en QA el 18/12** ([fase 4](D6_VERIFACTU_PROPIO_FASE4_2026-12-18.md)).
 3. Fases 5 y 6: subsanación y anulaciones; declaración responsable y paso a producción.
 
