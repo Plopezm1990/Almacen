@@ -12,9 +12,9 @@ const PAIRS = {
   pglite: ['active_contract', 'utility'],
   supabase_full_stack: ['active_contract'],
 };
-const COUNTS = { active_contract: 442, historical_expected_fail: 1, utility: 11, diagnostic: 5 };
+const COUNTS = { active_contract: 443, historical_expected_fail: 1, utility: 11, diagnostic: 5 };
 const ENVIRONMENT_COUNTS = {
-  node: { active_contract: 380, historical_expected_fail: 0, utility: 10, diagnostic: 5 },
+  node: { active_contract: 381, historical_expected_fail: 0, utility: 10, diagnostic: 5 },
   postgres: { active_contract: 31, historical_expected_fail: 1, utility: 0, diagnostic: 0 },
   pglite: { active_contract: 28, historical_expected_fail: 0, utility: 1, diagnostic: 0 },
   supabase_full_stack: { active_contract: 3, historical_expected_fail: 0, utility: 0, diagnostic: 0 },
