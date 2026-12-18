@@ -4300,6 +4300,47 @@ function GestionAlmacen() {
     }
     return empresas.length === 1 ? principal || configEmpresa || null : null;
   }, [empresas, locales, localActivoId, configEmpresa]);
+  const [permisosPM12, setPermisosPM12] = (0, import_react4.useState)(null);
+  (0, import_react4.useEffect)(() => {
+    let activo = true;
+    const empresaId = empresaDelLocalActivo?.id || "";
+    const localId = localActivoId || "";
+    const vacio = { consultar: false, ajustar: false, cerrar: false, cancelar: false, traspasar: false };
+    if (!ready || typeof window === "undefined" || !window.__nubeActiva || !empresaId || !localId || typeof window.getSupabaseClient !== "function") {
+      setPermisosPM12(null);
+      return () => { activo = false; };
+    }
+    if (miPerfil?.rol === "Propietario") {
+      setPermisosPM12({ consultar: true, ajustar: true, cerrar: true, cancelar: true, traspasar: true });
+      return () => { activo = false; };
+    }
+    (async () => {
+      try {
+        const supabase = await window.getSupabaseClient();
+        const claves = [
+          ["consultar", "PM12_STOCK_CONSULTAR", "CONSULTAR"],
+          ["ajustar", "PM12_STOCK_AJUSTAR", "EDITAR"],
+          ["cerrar", "PM12_STOCK_CONTEO_CERRAR", "EDITAR"],
+          ["cancelar", "PM12_STOCK_CANCELAR", "ANULAR_ELIMINAR"],
+          ["traspasar", "PM12_STOCK_TRASPASAR", "CREAR"]
+        ];
+        const respuestas = await Promise.all(claves.map(([, clave, accion]) => supabase.rpc("pm13_resolver_cargo_permiso", {
+          p_empresa_id: empresaId,
+          p_local_id: localId,
+          p_clave: clave,
+          p_accion: accion,
+          p_alcance: "LOCAL",
+          p_empleado_id: null
+        })));
+        if (!activo) return;
+        const permitido = (respuesta) => !!(respuesta && !respuesta.error && respuesta.data?.ok === true && respuesta.data?.permitido === true);
+        setPermisosPM12(Object.fromEntries(claves.map(([nombre], indice) => [nombre, permitido(respuestas[indice])])))
+      } catch {
+        if (activo) setPermisosPM12(vacio);
+      }
+    })();
+    return () => { activo = false; };
+  }, [ready, empresaDelLocalActivo?.id, localActivoId, miPerfil?.rol]);
   (0, import_react4.useEffect)(() => {
     // Punto 3: el listado de clientes debe hidratarse desde la tabla
     // empresarial también cuando la caché local del navegador está vacía o
@@ -5277,7 +5318,8 @@ function GestionAlmacen() {
       actorNombre,
       empresaId: empresaDelLocalActivo && empresaDelLocalActivo.id || null,
       localId: localActivoId || null,
-      todosLosLocales: String(localActivoId || "").toLowerCase() === "todos"
+      todosLosLocales: String(localActivoId || "").toLowerCase() === "todos",
+      permisoServidorAjuste: typeof window !== "undefined" && window.__nubeActiva === true ? permisosPM12?.ajustar === true : void 0
     };
   }
   const puedeAplicarAjustesInventario = (() => {
