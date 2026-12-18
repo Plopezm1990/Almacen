@@ -275,6 +275,15 @@ la prueba con dos conexiones y la cobertura autenticada en QA-A2. No se debe
 marcar la fase como cerrada ni aplicar `20261218260000` hasta completar esas
 pruebas y revisar las acciones de eliminación, edición y traspaso en la UI.
 
+El primer intento de CI dejó aislado un fallo ajeno a este PR en el contrato
+histórico A09 de descuentos para PostgreSQL 17. La prueba filtraba todos los
+intentos con `status='APROBADA'`, aunque el intento perdedor de una carrera
+conserva ese estado junto con `error='descuento_ya_aprobado'`. El arreglo de
+prueba selecciona ahora únicamente el resultado efectivo (`ok=true`); no cambia
+la lógica de descuentos ni el comportamiento de producción. La corrección está
+en `tests/f3/a09/local-postgres-contract.mjs` y se ha documentado para que el
+fallo no se confunda con una regresión de espacios.
+
 En la iteración posterior de seguridad se añadió además:
 
 - bloqueo de operaciones PM12 cuando la contraseña inicial sigue pendiente;
