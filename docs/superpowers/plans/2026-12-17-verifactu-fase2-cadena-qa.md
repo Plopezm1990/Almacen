@@ -40,7 +40,7 @@
 
 ### Tarea 1: Migración y contrato PGlite
 
-**Archivos:** crear `supabase/migrations/20261218200000_abc_verifactu_f2_cadena_oficial_qa.sql` y `tests/rediseno/verifactu-f2-cadena-pglite-contract.mjs`; modificar el manifiesto de la CI (entorno `pglite`).
+**Archivos:** crear `supabase/migrations/20261219110000_abc_verifactu_f2_cadena_oficial_qa.sql` y `tests/rediseno/verifactu-f2-cadena-pglite-contract.mjs`; modificar el manifiesto de la CI (entorno `pglite`).
 
 **Interfaces que produce (SQL):**
 - `private.abc_verifactu_importe(numeric) → text`: dos decimales con punto; `-0.00` se convierte en `0.00`.

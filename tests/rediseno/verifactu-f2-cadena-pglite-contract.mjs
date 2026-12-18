@@ -1,6 +1,6 @@
 /**
  * Contrato PGlite de la migración
- *   supabase/migrations/20261218200000_abc_verifactu_f2_cadena_oficial_qa.sql
+ *   supabase/migrations/20261219110000_abc_verifactu_f2_cadena_oficial_qa.sql
  *
  *   node tests/rediseno/verifactu-f2-cadena-pglite-contract.mjs
  *
@@ -24,7 +24,7 @@ const { PGlite } = await import(
 const { calcularHuella, cadenaHuellaAlta } = await import(new URL('fiscal/verifactu/huella.mjs', 'file://' + raiz + '/'));
 const { construirRegistroAlta, construirEnvio } = await import(new URL('fiscal/verifactu/registro-xml.mjs', 'file://' + raiz + '/'));
 const { validarConXsd } = await import(new URL('fiscal/verifactu/esquemas.mjs', 'file://' + raiz + '/'));
-const MIG = await readFile(path.join(raiz, 'supabase/migrations/20261218200000_abc_verifactu_f2_cadena_oficial_qa.sql'), 'utf8');
+const MIG = await readFile(path.join(raiz, 'supabase/migrations/20261219110000_abc_verifactu_f2_cadena_oficial_qa.sql'), 'utf8');
 
 let fallos = 0;
 function check(nombre, ok, detalle = '') {

@@ -102,6 +102,20 @@ function el(nombre, contenido) {
   return `<sum1:${nombre}>${contenido}</sum1:${nombre}>`;
 }
 
+/**
+ * Identidad del fabricante para un envío concreto. Solo se pueden cambiar el
+ * NIF y el nombre del fabricante (en pruebas los pone la configuración del
+ * servidor); el resto de la identidad del sistema es fija.
+ */
+function sistemaInformatico(fabricante) {
+  if (fabricante == null) return SISTEMA_INFORMATICO_LA_SUITE;
+  return {
+    ...SISTEMA_INFORMATICO_LA_SUITE,
+    nif: nif(fabricante.nif, "sistemaInformatico.nif"),
+    nombreRazon: texto(fabricante.nombreRazon, "sistemaInformatico.nombreRazon", 120),
+  };
+}
+
 function xmlSistemaInformatico(si = SISTEMA_INFORMATICO_LA_SUITE) {
   return el(
     "SistemaInformatico",
@@ -178,6 +192,7 @@ export async function construirRegistroAlta(datos) {
   const importeTotal = importe(datos?.importeTotal, "importeTotal");
   const anterior = normalizarAnterior(datos?.anterior);
   const fechaHora = fechaHoraHuso(datos?.fechaHoraHusoGenRegistro, "fechaHoraHusoGenRegistro");
+  const si = sistemaInformatico(datos?.sistemaInformatico);
 
   const cadena = cadenaHuellaAlta({
     idEmisorFactura: emisorNif,
@@ -208,7 +223,7 @@ export async function construirRegistroAlta(datos) {
       el("CuotaTotal", cuotaTotal) +
       el("ImporteTotal", importeTotal) +
       xmlEncadenamiento(anterior) +
-      xmlSistemaInformatico() +
+      xmlSistemaInformatico(si) +
       el("FechaHoraHusoGenRegistro", escapar(fechaHora)) +
       el("TipoHuella", "01") +
       el("Huella", huella),
@@ -222,6 +237,7 @@ export async function construirRegistroAnulacion(datos) {
   const fechaExp = fecha(datos?.factura?.fechaExpedicionFactura, "factura.fechaExpedicionFactura");
   const anterior = normalizarAnterior(datos?.anterior);
   const fechaHora = fechaHoraHuso(datos?.fechaHoraHusoGenRegistro, "fechaHoraHusoGenRegistro");
+  const si = sistemaInformatico(datos?.sistemaInformatico);
 
   const cadena = cadenaHuellaAnulacion({
     idEmisorFacturaAnulada: emisorNif,
@@ -242,7 +258,7 @@ export async function construirRegistroAnulacion(datos) {
           el("FechaExpedicionFacturaAnulada", fechaExp),
       ) +
       xmlEncadenamiento(anterior) +
-      xmlSistemaInformatico() +
+      xmlSistemaInformatico(si) +
       el("FechaHoraHusoGenRegistro", escapar(fechaHora)) +
       el("TipoHuella", "01") +
       el("Huella", huella),

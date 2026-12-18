@@ -24,11 +24,12 @@ const raiz = path.resolve(fileURLToPath(new URL('../../', import.meta.url)));
 const { PGlite } = await import(
   new URL('file://' + path.join(raiz, 'tests/f3/a09/node_modules/@electric-sql/pglite/dist/index.js').replace(/\\/g, '/'))
 );
-const MIG2 = await readFile(path.join(raiz, 'supabase/migrations/20261218200000_abc_verifactu_f2_cadena_oficial_qa.sql'), 'utf8');
+const MIG2 = await readFile(path.join(raiz, 'supabase/migrations/20261219110000_abc_verifactu_f2_cadena_oficial_qa.sql'), 'utf8');
 const { procesarCiclo } = await import(new URL('fiscal/verifactu/trabajador.mjs', 'file://' + raiz + '/'));
 const { validarConXsd } = await import(new URL('fiscal/verifactu/esquemas.mjs', 'file://' + raiz + '/'));
 const CORRECTO = await readFile(path.join(raiz, 'tests/fiscal/fixtures/verifactu/correcto.xml'), 'utf8');
 const MIG3 = await readFile(path.join(raiz, 'supabase/migrations/20261219120000_abc_verifactu_f3_cola_envio_qa.sql'), 'utf8');
+const MIG3B = await readFile(path.join(raiz, 'supabase/migrations/20261219130000_abc_verifactu_f3b_fabricante_reenvio_qa.sql'), 'utf8');
 
 let fallos = 0;
 function check(nombre, ok, detalle = '') {
@@ -349,6 +350,61 @@ check('el siguiente ciclo no envía nada si no hay pendientes', (await procesarC
 const antes = (await uno(db, `select count(*)::int n from public.abc_verifactu_envio_estado`)).n;
 const m2 = await exec(db, MIG3);
 check('la migración aplicada dos veces no falla ni duplica la cola', m2.ok && (await uno(db, `select count(*)::int n from public.abc_verifactu_envio_estado`)).n === antes, m2.error);
+
+// 9. Fase 3b: fabricante de pruebas fuera del repositorio y reenvío de rechazados
+const m3b = await exec(db, MIG3B);
+check('la migración de la fase 3b se aplica', m3b.ok, m3b.error);
+check('la fase 3b no lleva ningún NIF de fabricante escrito', !/insert into private\.abc_verifactu_fabricante_qa/i.test(MIG3B));
+await exec(db, `delete from public.abc_verifactu_flujo`);
+await emitir(db, venta(8));
+const sinFab = await reclamar();
+check('sin fabricante configurado, el lote trae sistema_informatico nulo', sinFab.ok && sinFab.sistema_informatico === null, JSON.stringify(sinFab.sistema_informatico));
+await registrar(sinFab.envio_id, { nivel: 'ENVIO', outcome: 'RETRYABLE' });
+await sinEspera();
+const malNif = await intenta(db, `insert into private.abc_verifactu_fabricante_qa(nif, nombre_razon) values ('123', 'X')`);
+check('el fabricante exige un NIF de 9 caracteres', !malNif.ok && /abc_verifactu_fabricante_qa_nif_ck/.test(malNif.error), malNif.error);
+await exec(db, `insert into private.abc_verifactu_fabricante_qa(nif, nombre_razon) values ('B12345674', 'Fabricante QA SL')`);
+const lineaMal = linea.replace('<tikR:EstadoRegistro>Correcto</tikR:EstadoRegistro>',
+  '<tikR:EstadoRegistro>Incorrecto</tikR:EstadoRegistro><tikR:CodigoErrorRegistro>4109</tikR:CodigoErrorRegistro><tikR:DescripcionErrorRegistro>Error en el bloque de SistemaInformatico</tikR:DescripcionErrorRegistro>');
+const enviados3b = [];
+const cicloMal = await procesarCiclo({
+  reclamar: async () => (await uno(db, `select public.abc_verifactu_qa_reclamar_lote($1, $2, 1000) r`, [E, ENT])).r,
+  enviar: async (sobre) => {
+    enviados3b.push(sobre);
+    const n = sobre.match(/<sum1:IDFactura><sum1:IDEmisorFactura>[^<]+<\/sum1:IDEmisorFactura><sum1:NumSerieFactura>([^<]+)</)[1];
+    return { texto: CORRECTO.replace('EstadoEnvio>Correcto<', 'EstadoEnvio>Incorrecto<').replace(/<tikR:RespuestaLinea>.*<\/tikR:RespuestaLinea>/s, lineaMal.replace(/T-2026\/000001/, n)), httpStatus: 200 };
+  },
+  registrar: async (envio, resultado) => (await uno(db, `select public.abc_verifactu_qa_registrar_resultado($1, $2::jsonb) r`, [envio, JSON.stringify(resultado)])).r,
+});
+check('el fabricante configurado va en el XML enviado', /<sum1:SistemaInformatico><sum1:NombreRazon>Fabricante QA SL<\/sum1:NombreRazon><sum1:NIF>B12345674<\/sum1:NIF>/.test(enviados3b[0] ?? ''));
+const xsd3b = validarConXsd((enviados3b[0] ?? '').replace(/^.*<soapenv:Body>(.*)<\/soapenv:Body>.*$/s, '<?xml version="1.0" encoding="UTF-8"?>$1'), 'SuministroLR.xsd');
+check('y el XML sigue pasando el XSD oficial', xsd3b.ok, xsd3b.errores.join(' | '));
+const rech = await uno(db, `select estado, codigo_error, intentos from public.abc_verifactu_envio_estado where ultimo_envio_id = $1`, [cicloMal.envioId]);
+check('el 4109 deja el registro RECHAZADO con su código', cicloMal.outcome === 'REJECTED' && rech.estado === 'RECHAZADO' && rech.codigo_error === '4109', JSON.stringify(rech));
+for (const rol of ['anon', 'authenticated']) {
+  for (const [nombre, sql] of [
+    ['reintentar rechazados', `select public.abc_verifactu_qa_reintentar_rechazados('${E}', '${ENT}')`],
+    ['leer el fabricante', `select count(*) from private.abc_verifactu_fabricante_qa`],
+  ]) {
+    await exec(db, `set role ${rol}`);
+    const r = await intenta(db, sql);
+    await exec(db, 'reset role');
+    check(`${rol} no puede ${nombre}`, !r.ok && /permission denied/.test(r.error), r.error);
+  }
+}
+const reint = (await uno(db, `select public.abc_verifactu_qa_reintentar_rechazados($1, $2) r`, [E, ENT])).r;
+const totalRech = (await uno(db, `select count(*)::int n from public.abc_verifactu_envio_estado where estado = 'RECHAZADO'`)).n;
+const vuelto = await uno(db, `select estado, codigo_error, descripcion_error from public.abc_verifactu_envio_estado where ultimo_envio_id = $1`, [cicloMal.envioId]);
+check('reintentar devuelve los rechazados a PENDIENTE y limpia el error', reint.ok && reint.reintentados >= 2 && totalRech === 0
+  && vuelto.estado === 'PENDIENTE' && vuelto.codigo_error === null && vuelto.descripcion_error === null, JSON.stringify([reint, vuelto]));
+check('reintentar otra vez no cambia nada', (await uno(db, `select public.abc_verifactu_qa_reintentar_rechazados($1, $2) r`, [E, ENT])).r.reintentados === 0);
+await sinEspera();
+const reenvio = await reclamar();
+check('el registro reintentado se vuelve a reclamar, con el fabricante', reenvio.ok && reenvio.registros.some((r) => r.num_serie_factura === (enviados3b[0] ?? '').match(/<sum1:NumSerieFactura>([^<]+)</)[1])
+  && reenvio.sistema_informatico?.nif === 'B12345674', JSON.stringify(reenvio).slice(0, 300));
+const m3b2 = await exec(db, MIG3B);
+check('la migración de la fase 3b aplicada dos veces no falla y conserva el fabricante', m3b2.ok
+  && (await uno(db, `select count(*)::int n from private.abc_verifactu_fabricante_qa`)).n === 1, m3b2.error);
 
 await db.close();
 console.log(fallos === 0 ? '\nVERIFACTU_F3_COLA=PASS' : `\nVERIFACTU_F3_COLA=FAIL (${fallos})`);

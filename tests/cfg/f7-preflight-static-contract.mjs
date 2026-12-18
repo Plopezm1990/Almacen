@@ -306,11 +306,15 @@ const EXCLUIDAS = new Set([
   // VERI*FACTU propio, fase 2 (17/12, D6): tabla abc_verifactu_registros y disparador con la huella oficial de la
   // AEAT encadenada por obligado. Se promueve con su propia puerta (fase 6), no con la foto F7. Lo prueba:
   //   tests/rediseno/verifactu-f2-cadena-pglite-contract.mjs
-  '20261218200000_abc_verifactu_f2_cadena_oficial_qa.sql',
+  '20261219110000_abc_verifactu_f2_cadena_oficial_qa.sql',
   // VERI*FACTU propio, fase 3 (17/12, D6): cola de envío al entorno de pruebas de la AEAT, control de flujo
   // por obligado y permiso de envío. Solo QA; se promueve con la puerta de la fase 6. Lo prueba:
   //   tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs
   '20261219120000_abc_verifactu_f3_cola_envio_qa.sql',
+  // VERI*FACTU propio, fase 3b (18/12, D6): fabricante de pruebas fuera del repositorio y reenvío de
+  // registros rechazados tras el primer envío real a la AEAT. Solo QA. Lo prueba:
+  //   tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs
+  '20261219130000_abc_verifactu_f3b_fabricante_reenvio_qa.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -476,10 +480,13 @@ const JUSTIFICACION = {
   '20261213130000_pm2_venta_rapida_efectivo_una_operacion.sql': [
     'tests/rediseno/pm2-venta-rapida-efectivo-pglite-contract.mjs',
   ],
-  '20261218200000_abc_verifactu_f2_cadena_oficial_qa.sql': [
+  '20261219110000_abc_verifactu_f2_cadena_oficial_qa.sql': [
     'tests/rediseno/verifactu-f2-cadena-pglite-contract.mjs',
   ],
   '20261219120000_abc_verifactu_f3_cola_envio_qa.sql': [
+    'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
+  ],
+  '20261219130000_abc_verifactu_f3b_fabricante_reenvio_qa.sql': [
     'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
   ],
 };

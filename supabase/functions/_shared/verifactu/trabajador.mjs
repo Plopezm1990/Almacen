@@ -26,7 +26,7 @@ function fail(code, message) {
 }
 
 /** Fila del lote (abc_verifactu_registros) → datos de construirRegistroAlta. */
-export function datosDesdeFila(fila) {
+export function datosDesdeFila(fila, sistemaInformatico = null) {
   if (!fila || typeof fila !== "object") fail("VF_FILA_INVALIDA", "Fila del lote vacía");
   return {
     obligado: { nombreRazon: fila.nombre_razon_emisor, nif: fila.id_emisor },
@@ -39,12 +39,20 @@ export function datosDesdeFila(fila) {
     importeTotal: fila.importe_total,
     anterior: fila.anterior ? { ...fila.anterior, huella: fila.huella_anterior } : null,
     fechaHoraHusoGenRegistro: fila.fecha_hora_huso_gen,
+    sistemaInformatico,
   };
 }
 
-/** Lote reclamado → sobre SOAP listo para enviar, comprobando la huella de cada registro. */
+/**
+ * Lote reclamado → sobre SOAP listo para enviar, comprobando la huella de cada registro.
+ * `lote.sistema_informatico` ({ nif, nombre_razon }) es el fabricante que fija la configuración
+ * del servidor; si no viene, se usa la identidad provisional de registro-xml.mjs.
+ */
 export async function prepararEnvio(lote) {
   const filas = Array.isArray(lote?.registros) ? lote.registros : [];
+  const fabricante = lote?.sistema_informatico
+    ? { nif: lote.sistema_informatico.nif, nombreRazon: lote.sistema_informatico.nombre_razon }
+    : null;
   if (lote?.entorno !== "PRUEBAS") fail("VF_ENTORNO_DESCONOCIDO", `Entorno no permitido: ${lote?.entorno}`);
   if (filas.length === 0) fail("VF_LOTE_VACIO", "El lote no tiene registros");
   const registros = [];
@@ -55,7 +63,7 @@ export async function prepararEnvio(lote) {
       fail("VF_LOTE_DESORDENADO", "Los registros del lote no van en orden de secuencia");
     }
     secuenciaPrevia = secuencia;
-    const registro = await construirRegistroAlta(datosDesdeFila(fila));
+    const registro = await construirRegistroAlta(datosDesdeFila(fila, fabricante));
     if (registro.huella !== fila.huella) {
       fail("VF_HUELLA_DISTINTA", `La huella recalculada de ${fila.num_serie_factura} no coincide con la guardada`);
     }

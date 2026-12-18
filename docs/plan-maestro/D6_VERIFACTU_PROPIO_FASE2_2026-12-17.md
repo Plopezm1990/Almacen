@@ -8,7 +8,7 @@
 
 La cadena C07-D de QA calcula su hash sobre un resumen interno del documento (`sha256(hash_anterior || snapshot)`). Ese resumen no contiene el NIF, la fecha, el IVA ni los totales. Por eso **no es la huella que exige la AEAT** y no se puede enviar.
 
-## 2. Qué hace la migración `20261218200000_abc_verifactu_f2_cadena_oficial_qa.sql`
+## 2. Qué hace la migración `20261219110000_abc_verifactu_f2_cadena_oficial_qa.sql`
 
 - **Crea una tabla nueva, `public.abc_verifactu_registros`,** con una fila por cada registro C07-D de emisión. Así no se toca la tabla C07-D, que es inmutable y tiene 82 filas en QA.
 - **Un disparador rellena esa fila en la misma transacción que la venta.** Lee el documento C05, la venta, sus líneas y la entidad fiscal, y guarda los datos AEAT con este formato:
@@ -82,7 +82,7 @@ No se puede probar en PGlite: dos emisiones exactamente simultáneas, porque PGl
 
 Se eligió el momento tras comprobar, solo con lecturas, que en QA no había ventas, pagos ni sesiones desde el 14/12 ni consultas en curso. La única actividad del día eran las migraciones de stock de Codex, que no tocan nada fiscal.
 
-1. Aplicada en QA (`qjqorixtkilwsndqayyx`) con el contenido exacto de `20261218200000_abc_verifactu_f2_cadena_oficial_qa.sql`. QA la registra como `20261217225527 abc_verifactu_f2_cadena_oficial_qa`.
+1. Aplicada en QA (`qjqorixtkilwsndqayyx`) con el contenido exacto de la migración de la fase 2 (entonces `20261218200000_…`, hoy `20261219110000_abc_verifactu_f2_cadena_oficial_qa.sql`; el contenido no cambió). QA la registra como `20261217225527 abc_verifactu_f2_cadena_oficial_qa`.
 2. Comprobaciones posteriores:
    - Tabla `abc_verifactu_registros` creada, con RLS activo, sin permisos para `anon`, `authenticated` ni `public`, y 0 filas (no hay relleno de histórico).
    - Disparadores presentes: `abc_verifactu_registrar_alta` sobre `abc_c07d_registros_fiscales` y `abc_verifactu_registros_inmutable`, junto a los dos de C07-D que ya existían.
@@ -117,7 +117,7 @@ Codex trabaja en paralelo en «espacios por local» (rama `codex/espacios-locale
 - **Base de datos: sin solape.** Sus migraciones crean `local_plantas`, `local_espacios`, `stock_espacio_*` y funciones de stock. No tocan `abc_c07d_*`, `ventas_fiscales`, `venta_fiscal_lineas` ni `pagos`. En QA, los únicos disparadores sobre las tablas fiscales son los de C07-D y A09; ninguno es suyo.
 - **QA-A1 intacto:** huella `269370974a89161a8d59534938d4bae0` / 98 antes de cualquier paso de esta fase.
 - **Efecto sobre sus pruebas visuales:** si Codex emite una venta fiscal en QA-A2 después de aplicar esta migración, el disparador añade una fila en `abc_verifactu_registros`. No cambia la pantalla ni puede impedir la venta (los fallos quedan como `BLOQUEADO`). Crear el disparador bloquea la tabla de registros fiscales solo un instante; el último registro fiscal en QA es del 14/12.
-- **Fecha de la migración:** se ha cambiado el nombre a `20261218200000_abc_verifactu_f2_cadena_oficial_qa.sql`, posterior a la última de Codex (`20261218130000_espacios_locales_cubeta_compatibilidad.sql`), para que el historial quede en orden. Si Codex añade migraciones con fecha posterior antes de fusionar, se vuelve a mover esta al final.
+- **Fecha de la migración:** se ha cambiado el nombre a `20261218200000_abc_verifactu_f2_cadena_oficial_qa.sql`, posterior a la última de Codex (`20261218130000_espacios_locales_cubeta_compatibilidad.sql`), para que el historial quede en orden. Si Codex añade migraciones con fecha posterior antes de fusionar, se vuelve a mover esta al final. **18/12:** Codex usó después `20261218200000` para `espacios_locales_pm12_legacy_guard`, así que se renombró otra vez a `20261219110000_abc_verifactu_f2_cadena_oficial_qa.sql` (mismo contenido; en QA la versión registrada la puso el servidor y no cambia).
 - **Ensayo de fusión (17/12, copia aparte, sin subir):** al fusionar la rama de Codex sobre esta solo hay conflictos en cuatro archivos, todos de listas y contadores:
   - `tests/cfg/f7-preflight-static-contract.mjs`: se conservan las exclusiones y justificaciones de los dos lados (primero las de Codex, después la de VERI*FACTU).
   - `tests/ci/manifiesto_clasificacion.json`: se conservan las dos entradas nuevas y los contadores pasan a 457 en total, 440 activas y 379 de Node (PGlite se queda en 27).

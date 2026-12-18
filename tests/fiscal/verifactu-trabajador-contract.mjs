@@ -167,3 +167,23 @@ test("procesarCiclo: si el transporte lanza una excepción, el resultado es DESC
   assert.equal(r.outcome, "UNKNOWN");
   assert.equal(f.llamadas.registrar[0].resultado.nivel, "ENVIO");
 });
+
+test("prepararEnvio: el fabricante que fija el servidor va en SistemaInformatico, no cambia la huella y cumple el XSD", async () => {
+  const base = await lote(2);
+  const sinFabricante = await prepararEnvio(base);
+  const conFabricante = await prepararEnvio({ ...base, sistema_informatico: { nif: "B12345674", nombre_razon: "Fabricante & Hijos SL" } });
+  assert.match(conFabricante.sobre, /<sum1:SistemaInformatico><sum1:NombreRazon>Fabricante &amp; Hijos SL<\/sum1:NombreRazon><sum1:NIF>B12345674<\/sum1:NIF>/);
+  assert.doesNotMatch(conFabricante.sobre, /PENDIENTE FABRICANTE|00000000T/);
+  assert.match(sinFabricante.sobre, /<sum1:NIF>00000000T<\/sum1:NIF>/);
+  // La huella no incluye el bloque SistemaInformatico: las dos versiones llevan las mismas huellas.
+  const huellas = (s) => [...s.matchAll(/<sum1:TipoHuella>01<\/sum1:TipoHuella><sum1:Huella>([0-9A-F]{64})</g)].map((m) => m[1]);
+  assert.deepEqual(huellas(conFabricante.sobre), huellas(sinFabricante.sobre));
+  const cuerpo = conFabricante.sobre.replace(/^.*<soapenv:Body>(.*)<\/soapenv:Body>.*$/s, '<?xml version="1.0" encoding="UTF-8"?>$1');
+  assert.equal((await validarConXsd(cuerpo, "SuministroLR.xsd")).ok, true);
+});
+
+test("prepararEnvio: un fabricante con NIF mal formado no se envía", async () => {
+  const base = await lote(1);
+  await assert.rejects(prepararEnvio({ ...base, sistema_informatico: { nif: "123", nombre_razon: "X" } }), { code: "VF_NIF_INVALIDO" });
+  await assert.rejects(prepararEnvio({ ...base, sistema_informatico: { nif: "B12345674", nombre_razon: "" } }), { code: "VF_CAMPO_REQUERIDO" });
+});
