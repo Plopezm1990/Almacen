@@ -87,7 +87,30 @@ La fase 2 deja en la base de datos cada registro VERI*FACTU con su huella oficia
 
 No se ha enviado nada a la AEAT: no hay certificado guardado y la cola está vacía.
 
-## 7. Pasos siguientes en QA (cada uno con autorización)
+## 7. Primer envío real al entorno de pruebas de la AEAT (18/12/2026, con autorización)
+
+**Preparación en QA.** El certificado de pruebas lo guardó Pedro como secretos del proyecto QA (nunca pasó por el chat). Se creó una entidad fiscal de pruebas `f6000000-…-0000000000a2` con el NIF del titular del certificado (no se escribe aquí), su moneda EUR, su serie `VF-PRUEBAS` y su configuración C07-D, todo en QA-A2. QA-A1 no se tocó.
+
+**Venta.** Un agua de 0,99 € en QA-A2 (sesión de caja propia, cerrada después con cierre provisional y definitivo). Para que la venta saliera con la entidad nueva, el producto se cambió de entidad **solo dentro de la transacción** de la venta y se devolvió en la misma transacción. Registro `VF-PRUEBAS-000001`: ENCADENADO, secuencia 1, base 0,90, IVA 10 %, cuota 0,09.
+
+**Entidad de QA-A2.** QA-A2 solo apunta a la entidad de pruebas durante el envío; el resto del tiempo vuelve a «QA Fiscal A2», porque con la entidad nueva las facturas normales del local fallarían (los productos siguen con la entidad antigua).
+
+**Resultado del envío.**
+
+| Comprobación | Resultado |
+|---|---|
+| Certificado de cliente (mTLS) desde Supabase Edge | **Funciona**: la AEAT aceptó la conexión y respondió en ~4 s |
+| Respuesta | HTTP 200, `EstadoEnvio` Incorrecto, `TiempoEsperaEnvio` 60 s; se leyó por líneas |
+| Registro | RECHAZADO, código **4109**: «Error en el bloque de SistemaInformatico. El formato del NIF es incorrecto» (NombreRazon «PENDIENTE FABRICANTE») |
+| Cola | Envío RESPONDIDO/REJECTED; control de flujo con espera de 60 s; obligado no detenido |
+| QA-A1 | `269370974a89161a8d59534938d4bae0` / 98, sin cambios |
+
+**Conclusiones.** Las dos dudas de la sección 4 quedan resueltas a favor: Supabase admite el certificado de cliente, y la AEAT no se quejó del NIF del obligado. Lo único que rechazó es el NIF provisional del fabricante del programa (`00000000T`), que es un marcador. Falta:
+
+1. Poner como fabricante, en pruebas, un NIF real (decisión de Pedro) sin tocarlo en el código ni en el repositorio.
+2. Permitir reenviar un registro RECHAZADO cuando el fallo se ha corregido (hoy RECHAZADO es definitivo en la cola).
+
+## 8. Pasos siguientes en QA (cada uno con autorización)
 
 1. Pedro guarda el certificado de pruebas (sección 5) y se decide la entidad fiscal de pruebas con el NIF del titular.
 2. Una venta en QA, envío al entorno de pruebas, y comprobar el CSV, el estado del registro y el tiempo de espera.
