@@ -458,8 +458,23 @@ begin
               = private.pm12_normalizar_intencion_conteo(jsonb_build_object('items',jsonb_build_array(b)))->'items'
      )
   ) then raise exception 'base_fuera_del_conteo'; end if;
-  if p_intencion->>'estado'='COMPLETADO'
-     and (select count(*) from jsonb_array_elements(coalesce(p_intencion->'items','[]'::jsonb)) i where jsonb_typeof(i->'conteo')='number') <> jsonb_array_length(p_bases) then
+  if exists (
+    select 1
+      from jsonb_array_elements(coalesce(p_intencion->'items','[]'::jsonb)) i
+     where nullif(btrim(i->>'conteo'),'') is not null
+       and replace(btrim(i->>'conteo'),',','.') !~ '^-?[0-9]+([.][0-9]+)?$'
+  ) then
+    raise exception 'cantidad_contada_invalida';
+  end if;
+  if private.pm12_normalizar_intencion_conteo(jsonb_build_object(
+       'items',coalesce((
+         select jsonb_agg(i order by i->>'productoId',i->>'espacioId')
+           from jsonb_array_elements(coalesce(p_intencion->'items','[]'::jsonb)) i
+          where nullif(btrim(i->>'conteo'),'') is not null
+       ),'[]'::jsonb)
+     ))->'items'
+     is distinct from
+     private.pm12_normalizar_intencion_conteo(jsonb_build_object('items',p_bases))->'items' then
     raise exception 'cobertura_invalida';
   end if;
 
@@ -627,6 +642,21 @@ begin
   select count(*) into v_existing from public.stock_espacio_movimientos
    where operation_id=p_operation_id and tipo='REVERSO';
   if v_existing > 0 then
+    if not exists (
+      select 1
+        from public.stock_operaciones o
+       where o.operation_id=p_operation_id
+         and o.tipo='REVERSO'
+         and o.empresa_id=first_original.empresa_id
+         and o.local_id=first_original.local_id
+         and o.producto_id=first_original.producto_id
+         and o.ref_operation_id=p_original_operation_id
+         and o.payload->>'original_operation_id'=p_original_operation_id
+         and o.payload->'datos' is not distinct from
+             jsonb_build_object('original_operation_id',p_original_operation_id,'datos',v_datos)->'datos'
+    ) then
+      raise exception 'operation_id_conflict';
+    end if;
     if v_existing=v_count then
       return jsonb_build_object('ok',true,'replayed',true,'movimientos',(
         select jsonb_agg(to_jsonb(m) order by m.id)

@@ -120,8 +120,23 @@ begin
         and i->'conteo'=b->'conteo'
     )
   ) then raise exception 'base_fuera_del_conteo'; end if;
-  if p_intencion->>'estado'='COMPLETADO'
-     and (select count(*) from jsonb_array_elements(coalesce(p_intencion->'items','[]'::jsonb)) i where jsonb_typeof(i->'conteo')='number') <> jsonb_array_length(p_bases) then
+  if exists (
+    select 1
+      from jsonb_array_elements(coalesce(p_intencion->'items','[]'::jsonb)) i
+     where nullif(btrim(i->>'conteo'),'') is not null
+       and replace(btrim(i->>'conteo'),',','.') !~ '^-?[0-9]+([.][0-9]+)?$'
+  ) then
+    raise exception 'cantidad_contada_invalida';
+  end if;
+  if private.pm12_normalizar_intencion_conteo(jsonb_build_object(
+       'items',coalesce((
+         select jsonb_agg(i order by i->>'productoId',i->>'espacioId')
+           from jsonb_array_elements(coalesce(p_intencion->'items','[]'::jsonb)) i
+          where nullif(btrim(i->>'conteo'),'') is not null
+       ),'[]'::jsonb)
+     ))->'items'
+     is distinct from
+     private.pm12_normalizar_intencion_conteo(jsonb_build_object('items',p_bases))->'items' then
     raise exception 'cobertura_invalida';
   end if;
 

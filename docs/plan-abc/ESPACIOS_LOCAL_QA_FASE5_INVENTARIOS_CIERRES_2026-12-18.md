@@ -74,6 +74,21 @@ usa [.] y btrim para que su interpretación sea estable en PostgreSQL.
 Está preparada para revisión, pero todavía no se ha ejecutado en QA ni en
 producción.
 
+La revisión Astra posterior obligó a completar dos defensas más antes del
+“go” de QA:
+
+- un replay de reversión existente ahora valida empresa, local, producto,
+  `ref_operation_id`, `original_operation_id` y los datos de la solicitud
+  antes de devolver el resultado anterior;
+- la aplicación espacial compara el conjunto exacto de líneas contadas con
+  las bases recibidas tanto para `COMPLETADO` como para `PARCIAL`, incluyendo
+  ceros y excluyendo únicamente líneas pendientes. Las cantidades no
+  numéricas se rechazan.
+
+Estas defensas están reflejadas tanto en las migraciones originales de la
+ruta como en la migración incremental. Sigue prohibida su aplicación en QA
+hasta cerrar la prueba PostgreSQL aislada y autorizar expresamente la ventana.
+
 ### B. Diagnóstico de stock para cierres
 
 Crear una consulta autorizada y de solo lectura que devuelva:

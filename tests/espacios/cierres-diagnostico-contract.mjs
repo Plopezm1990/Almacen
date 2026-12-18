@@ -57,5 +57,9 @@ assert.match(incremental, /create or replace function public\.pm12_confirmar_aju
 assert.match(incremental, /create or replace function public\.revertir_operacion_stock_espacio/);
 assert.match(incremental, /create or replace function private\.pm12_cancelar_conteo_stock/);
 assert.match(incremental, /cancelacion_requiere_ruta_coordinada/);
+assert.match(incremental, /o\.payload->>'original_operation_id'=p_original_operation_id/);
+assert.match(incremental, /jsonb_agg\(i order by i->>'productoId',i->>'espacioId'\)/);
+assert.match(incremental, /cantidad_contada_invalida/);
+assert.match(incremental, /cobertura_invalida/);
 assert.match(incremental, /\[\.\]\[0-9\]\+/);
 console.log('ESPACIOS_CIERRES_DIAGNOSTICO_CONTRACT=PASS');

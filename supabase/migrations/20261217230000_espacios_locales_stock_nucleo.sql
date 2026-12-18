@@ -621,6 +621,21 @@ begin
     from public.stock_espacio_movimientos
    where operation_id=p_operation_id and tipo='REVERSO';
   if v_existing > 0 then
+    if not exists (
+      select 1
+        from public.stock_operaciones o
+       where o.operation_id=p_operation_id
+         and o.tipo='REVERSO'
+         and o.empresa_id=first_original.empresa_id
+         and o.local_id=first_original.local_id
+         and o.producto_id=first_original.producto_id
+         and o.ref_operation_id=p_original_operation_id
+         and o.payload->>'original_operation_id'=p_original_operation_id
+         and o.payload->'datos' is not distinct from
+             jsonb_build_object('original_operation_id',p_original_operation_id,'datos',v_datos)->'datos'
+    ) then
+      raise exception 'operation_id_conflict';
+    end if;
     if v_existing=v_count then
       return jsonb_build_object('ok',true,'replayed',true,'movimientos',(
         select jsonb_agg(to_jsonb(m) order by m.id)
