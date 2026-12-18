@@ -72,6 +72,17 @@ Reglas de la integración:
 
 Commits de referencia: `20261218220000_espacios_locales_cierres_diagnostico.sql` y la conexión de UI incluida en el commit de la fase 5. La migración ya está aplicada en QA; no se ha aplicado en producción.
 
+### F. Evidencia local antes de aplicar la coordinación en QA
+
+En el commit `5c0dba1c` pasan los contratos estáticos de estructura de espacios,
+ventas y reversos, y la batería PM12 de estados, documento de corte, ajustes,
+cancelación conservadora, permisos/aislamiento, replay/concurrencia, historial
+multidispositivo y smoke del preview. También pasan el contrato específico de
+la coordinación documental y el preflight F7. Esta evidencia no se presenta
+como prueba del servidor compartido: todavía falta aplicar las migraciones
+`20261218230000` y `20261218240000` en QA autorizado y repetir los casos con
+identidades autenticadas y dos conexiones independientes.
+
 ### E. Evidencia visual del preview — lectura sin mutaciones
 
 En el preview del PR #260 se comprobó la pantalla de acceso a 1440×900, 1024×768 y 390×844. Las tres medidas cargan sin desbordamiento de la pantalla de acceso. Con la cuenta autorizada de QA, sin abrir caja ni registrar operaciones, se revisó Organización → Locales de la empresa:
