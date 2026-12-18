@@ -51,3 +51,11 @@ test("texto legible e individualizado: título, aviso de pruebas y apartados", (
 test("sin datos del productor escritos en el código", () => {
   assert.equal(/"[A-Z0-9]{8}[A-Z]"/.test(comp), false);
 });
+
+test("paso 6c: el productor puede ser persona física (por defecto) o entidad, y se envía el tipo", () => {
+  assert.ok(comp.includes('tipo: previa?.productor?.tipo || "PERSONA_FISICA"'));
+  assert.ok(comp.includes('["PERSONA_FISICA", "Una persona física"]') && comp.includes('["ENTIDAD", "Una sociedad o entidad"]'));
+  assert.ok(comp.includes("{ tipo: form.tipo, nombre: form.nombre, nif: form.nif, direccion: form.direccion }"));
+  assert.ok(comp.includes('"h) Nombre y apellidos"'));
+  assert.ok(fuente.includes('h_tipo: "h) Indica si el productor es una persona física o una entidad."'));
+});

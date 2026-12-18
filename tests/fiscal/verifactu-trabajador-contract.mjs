@@ -12,7 +12,9 @@ import {
   prepararExportacion,
   procesarCiclo,
   resultadoParaServidor,
+  sistemaDesdeLote,
 } from "../../fiscal/verifactu/trabajador.mjs";
+import { esIdentidadProvisional, SISTEMA_INFORMATICO_LA_SUITE } from "../../fiscal/verifactu/registro-xml.mjs";
 
 const fixture = (nombre) => readFileSync(new URL(`./fixtures/verifactu/${nombre}`, import.meta.url), "utf8");
 
@@ -188,6 +190,40 @@ test("prepararEnvio: un fabricante con NIF mal formado no se envía", async () =
   const base = await lote(1);
   await assert.rejects(prepararEnvio({ ...base, sistema_informatico: { nif: "123", nombre_razon: "X" } }), { code: "VF_NIF_INVALIDO" });
   await assert.rejects(prepararEnvio({ ...base, sistema_informatico: { nif: "B12345674", nombre_razon: "" } }), { code: "VF_CAMPO_REQUERIDO" });
+});
+
+// Fase 6c: la identidad completa del sistema la da la configuración del servidor.
+const SI_6C = {
+  nif: "B12345674", nombre_razon: "Productora de Pruebas", nombre_sistema: "L&A Suite", id_sistema: "LA",
+  version: "1.0.0", numero_instalacion: "QA-7", solo_verifactu: "S", multi_ot: "S", indicador_multiples_ot: "S",
+};
+
+test("fase 6c: el bloque SistemaInformatico completo sale de la configuración y cumple el XSD", async () => {
+  const base = await lote(2);
+  const env = await prepararEnvio({ ...base, sistema_informatico: SI_6C });
+  assert.match(env.sobre, /<sum1:SistemaInformatico><sum1:NombreRazon>Productora de Pruebas<\/sum1:NombreRazon><sum1:NIF>B12345674<\/sum1:NIF><sum1:NombreSistemaInformatico>L&amp;A Suite<\/sum1:NombreSistemaInformatico><sum1:IdSistemaInformatico>LA<\/sum1:IdSistemaInformatico><sum1:Version>1\.0\.0<\/sum1:Version><sum1:NumeroInstalacion>QA-7<\/sum1:NumeroInstalacion><sum1:TipoUsoPosibleSoloVerifactu>S<\/sum1:TipoUsoPosibleSoloVerifactu><sum1:TipoUsoPosibleMultiOT>S<\/sum1:TipoUsoPosibleMultiOT><sum1:IndicadorMultiplesOT>S<\/sum1:IndicadorMultiplesOT><\/sum1:SistemaInformatico>/);
+  const cuerpo = env.sobre.replace(/^.*<soapenv:Body>(.*)<\/soapenv:Body>.*$/s, '<?xml version="1.0" encoding="UTF-8"?>$1');
+  assert.equal((await validarConXsd(cuerpo, "SuministroLR.xsd")).ok, true);
+  // Sin los campos nuevos (servidor anterior a la 6c) se completa con la identidad del código.
+  const antiguo = await prepararEnvio({ ...base, sistema_informatico: { nif: "B12345674", nombre_razon: "X Y" } });
+  assert.match(antiguo.sobre, new RegExp(`<sum1:NumeroInstalacion>${SISTEMA_INFORMATICO_LA_SUITE.numeroInstalacion}</sum1:NumeroInstalacion>`));
+});
+
+test("fase 6c: límites del XSD y marcas S/N de la identidad configurada", async () => {
+  const base = await lote(1);
+  const con = (cambio) => prepararEnvio({ ...base, sistema_informatico: { ...SI_6C, ...cambio } });
+  await assert.rejects(con({ nombre_sistema: "x".repeat(31) }), { code: "VF_CAMPO_DEMASIADO_LARGO" });
+  await assert.rejects(con({ id_sistema: "LAS" }), { code: "VF_CAMPO_DEMASIADO_LARGO" });
+  await assert.rejects(con({ numero_instalacion: "9".repeat(101) }), { code: "VF_CAMPO_DEMASIADO_LARGO" });
+  await assert.rejects(con({ solo_verifactu: "SI" }), { code: "VF_MARCA_INVALIDA" });
+  assert.equal(sistemaDesdeLote(null), null);
+  assert.equal(sistemaDesdeLote(SI_6C).numeroInstalacion, "QA-7");
+});
+
+test("fase 6c: la identidad provisional del código se reconoce (no vale para producción)", () => {
+  assert.equal(esIdentidadProvisional(SISTEMA_INFORMATICO_LA_SUITE), true);
+  assert.equal(esIdentidadProvisional(null), true);
+  assert.equal(esIdentidadProvisional({ ...SISTEMA_INFORMATICO_LA_SUITE, nif: "B12345674", nombreRazon: "Productora" }), false);
 });
 
 // Fase 5: subsanaciones y anulaciones en el lote.

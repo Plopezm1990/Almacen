@@ -135,17 +135,36 @@ function el(nombre, contenido) {
 }
 
 /**
- * Identidad del fabricante para un envío concreto. Solo se pueden cambiar el
- * NIF y el nombre del fabricante (en pruebas los pone la configuración del
- * servidor); el resto de la identidad del sistema es fija.
+ * Identidad del sistema para un envío concreto (fase 6c). La configuración del servidor
+ * (`private.abc_verifactu_sistema_informatico`) da el productor (NIF y nombre) y, desde la fase 6c,
+ * también el nombre, código, versión, número de instalación y tipo de uso. Lo que no venga se toma
+ * de SISTEMA_INFORMATICO_LA_SUITE. Límites del XSD: nombre 30, código 2, versión 50, instalación 100.
  */
 function sistemaInformatico(fabricante) {
   if (fabricante == null) return SISTEMA_INFORMATICO_LA_SUITE;
+  const base = SISTEMA_INFORMATICO_LA_SUITE;
+  const opcional = (valor, campo, max, defecto) => (valor == null ? defecto : texto(valor, campo, max));
+  const marcaSN = (valor, campo, defecto) => {
+    if (valor == null) return defecto;
+    if (valor !== "S" && valor !== "N") fail("VF_MARCA_INVALIDA", `${campo} debe ser S o N`);
+    return valor;
+  };
   return {
-    ...SISTEMA_INFORMATICO_LA_SUITE,
     nif: nif(fabricante.nif, "sistemaInformatico.nif"),
     nombreRazon: texto(fabricante.nombreRazon, "sistemaInformatico.nombreRazon", 120),
+    nombreSistemaInformatico: opcional(fabricante.nombreSistemaInformatico, "sistemaInformatico.nombreSistemaInformatico", 30, base.nombreSistemaInformatico),
+    idSistemaInformatico: opcional(fabricante.idSistemaInformatico, "sistemaInformatico.idSistemaInformatico", 2, base.idSistemaInformatico),
+    version: opcional(fabricante.version, "sistemaInformatico.version", 50, base.version),
+    numeroInstalacion: opcional(fabricante.numeroInstalacion, "sistemaInformatico.numeroInstalacion", 100, base.numeroInstalacion),
+    tipoUsoPosibleSoloVerifactu: marcaSN(fabricante.tipoUsoPosibleSoloVerifactu, "sistemaInformatico.tipoUsoPosibleSoloVerifactu", base.tipoUsoPosibleSoloVerifactu),
+    tipoUsoPosibleMultiOT: marcaSN(fabricante.tipoUsoPosibleMultiOT, "sistemaInformatico.tipoUsoPosibleMultiOT", base.tipoUsoPosibleMultiOT),
+    indicadorMultiplesOT: marcaSN(fabricante.indicadorMultiplesOT, "sistemaInformatico.indicadorMultiplesOT", base.indicadorMultiplesOT),
   };
+}
+
+/** true si la identidad es la provisional del código (marcadores): nunca vale para producción. */
+export function esIdentidadProvisional(si) {
+  return !si || si.nif === SISTEMA_INFORMATICO_LA_SUITE.nif || si.nombreRazon === SISTEMA_INFORMATICO_LA_SUITE.nombreRazon;
 }
 
 function xmlSistemaInformatico(si = SISTEMA_INFORMATICO_LA_SUITE) {

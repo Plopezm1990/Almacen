@@ -104158,6 +104158,7 @@ var VERIFACTU_DR_CAMPO = {
   entrada: "Faltan datos de la declaración.",
   d: "d) Describe los componentes y funciones (al menos 20 caracteres).",
   h: "h) Escribe el nombre y apellidos o la razón social del productor.",
+  h_tipo: "h) Indica si el productor es una persona física o una entidad.",
   i: "i) El NIF debe tener 9 letras o cifras; si no tiene NIF español, indica otro documento, su tipo y el país.",
   j: "j) Escribe la dirección postal completa del productor.",
   l_fecha: "l) La fecha de la firma no es válida: no puede ser futura.",
@@ -104219,6 +104220,7 @@ function DeclaracionResponsableVerifactu({ empresaId, localId }) {
     const previa = vigente?.datos;
     setError(""); setAviso("");
     setForm({
+      tipo: previa?.productor?.tipo || "PERSONA_FISICA",
       nombre: previa?.productor?.nombre || "",
       sinNif: !!(previa && !previa.productor?.nif),
       nif: previa?.productor?.nif || "",
@@ -104239,8 +104241,8 @@ function DeclaracionResponsableVerifactu({ empresaId, localId }) {
     entorno: "PRUEBAS",
     sistema: { nombre: sistema.nombre, id: sistema.id, version: sistema.version, soloVerifactu: sistema.soloVerifactu === true, multiOt: sistema.multiOt === true, componentes: form.componentes, tiposFirma: "" },
     productor: form.sinNif
-      ? { nombre: form.nombre, nif: "", otroId: { tipo: form.otroTipo, numero: form.otroNumero, pais: form.otroPais }, direccion: form.direccion }
-      : { nombre: form.nombre, nif: form.nif, direccion: form.direccion },
+      ? { tipo: form.tipo, nombre: form.nombre, nif: "", otroId: { tipo: form.otroTipo, numero: form.otroNumero, pais: form.otroPais }, direccion: form.direccion }
+      : { tipo: form.tipo, nombre: form.nombre, nif: form.nif, direccion: form.direccion },
     firma: { fecha: form.fecha, localidad: form.localidad, pais: form.pais },
     anexo: { contactos: form.contactos, web: form.web }
   } : null;
@@ -104317,7 +104319,12 @@ function DeclaracionResponsableVerifactu({ empresaId, localId }) {
       h("div", { className: "text-[11.5px] mb-2 p-2 rounded", style: { background: C2.amberSoft, color: C2.ink } }, "Entorno de pruebas: la declaración queda como ensayo, sin validez. Puedes usar datos ficticios."),
       h("div", { className: "text-[11.5px] mb-2", style: { color: C2.inkSoft } }, `a) ${sistema.nombre} · b) ${sistema.id} · c) ${sistema.version} · e) solo VERI*FACTU: ${sistema.soloVerifactu ? "sí" : "no"} · f) varios obligados: ${sistema.multiOt ? "sí" : "no"}. Estos datos los pone el programa.`),
       campo("d) Componentes y funciones del sistema", "componentes", { multilinea: true, max: 4000 }),
-      campo("h) Nombre y apellidos o razón social del productor", "nombre", { max: 120 }),
+      h(Field, { label: "h) El productor es" }, h("select", {
+        value: form.tipo, disabled: firmando, "data-dr-campo": "tipo",
+        onChange: (e2) => { const v = e2.target.value; setForm((f) => ({ ...f, tipo: v, revisado: false })); },
+        className: "w-full rounded-lg px-2 py-2 text-[12px]", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink }
+      }, [["PERSONA_FISICA", "Una persona física"], ["ENTIDAD", "Una sociedad o entidad"]].map(([v, t]) => h("option", { key: v, value: v }, t)))),
+      campo(form.tipo === "ENTIDAD" ? "h) Razón o denominación social completa" : "h) Nombre y apellidos", "nombre", { max: 120 }),
       h("label", { className: "flex items-center gap-2 text-[12px] mb-2" },
         h("input", { type: "checkbox", checked: form.sinNif, disabled: firmando, onChange: (e2) => { const v = e2.target.checked; setForm((f) => ({ ...f, sinNif: v, revisado: false })); } }),
         "El productor no tiene NIF español"),

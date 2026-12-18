@@ -95,6 +95,21 @@ test("productor sin NIF español: otro número con su tipo y país", () => {
   assert.throws(() => validarDeclaracion(d), (e) => e.code === "DR_PAIS_INVALIDO");
 });
 
+test("persona física o entidad: el texto se adapta (modelo de la AEAT)", () => {
+  const d = base();
+  d.productor.tipo = "PERSONA_FISICA"; d.productor.nombre = "Nombre Apellido Apellido";
+  const pf = contenidoDeclaracion(d).apartados;
+  assert.equal(pf.find((a) => a.letra === "h").descripcion, "Nombre y apellidos de la persona productora");
+  assert.ok(pf.find((a) => a.letra === "i").descripcion.endsWith("de la persona productora"));
+  assert.ok(pf.find((a) => a.letra === "k").valor.startsWith("La persona productora declara"));
+  d.productor.tipo = "ENTIDAD";
+  const en = contenidoDeclaracion(d).apartados;
+  assert.equal(en.find((a) => a.letra === "h").descripcion, "Razón o denominación social completa de la entidad productora");
+  assert.ok(en.find((a) => a.letra === "k").valor.startsWith("La entidad productora declara"));
+  d.productor.tipo = "OTRO";
+  assert.throws(() => validarDeclaracion(d), (e) => e.code === "DR_TIPO_PRODUCTOR_INVALIDO");
+});
+
 test("sistema que no es solo VERI*FACTU: exige tipos de firma", () => {
   const d = base();
   d.sistema.soloVerifactu = false; d.sistema.tiposFirma = "XAdES Enveloped";

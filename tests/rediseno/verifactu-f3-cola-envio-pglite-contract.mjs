@@ -39,6 +39,8 @@ const MIG4 = await readFile(path.join(raiz, 'supabase/migrations/20261219150000_
 const MIG5 = await readFile(path.join(raiz, 'supabase/migrations/20261219160000_abc_verifactu_f5_subsanacion_anulacion_qa.sql'), 'utf8');
 const MIG5B = await readFile(path.join(raiz, 'supabase/migrations/20261219170000_abc_verifactu_f5b_incidencias_exportacion_qa.sql'), 'utf8');
 const MIG6A = await readFile(path.join(raiz, 'supabase/migrations/20261219180000_abc_verifactu_f6a_qr_ticket_qa.sql'), 'utf8');
+const MIG6B = await readFile(path.join(raiz, 'supabase/migrations/20261219190000_abc_verifactu_f6b_declaracion_responsable_qa.sql'), 'utf8');
+const MIG6C = await readFile(path.join(raiz, 'supabase/migrations/20261219200000_abc_verifactu_f6c_identidad_sistema_qa.sql'), 'utf8');
 
 let fallos = 0;
 function check(nombre, ok, detalle = '') {
@@ -944,6 +946,93 @@ const perm6a = await uno(db, `select has_function_privilege('authenticated', 'pu
 check('6a: solo authenticated', perm6a.a && !perm6a.n, JSON.stringify(perm6a));
 check('la migración de la fase 6a aplicada dos veces no falla', (await exec(db, MIG6A)).ok);
 check('la cadena completa sigue siendo válida tras la fase 6a', (await cadenaOk()).ok === true);
+
+// 15. Fase 6c: identidad completa del sistema informático desde la configuración (no escrita en el código)
+const m6b = await exec(db, MIG6B);
+check('la migración de la fase 6b se aplica (requisito de la 6c)', m6b.ok, m6b.error);
+const m6c = await exec(db, MIG6C);
+check('la migración de la fase 6c se aplica', m6c.ok, m6c.error);
+check('6c: la migración no lleva ningún NIF ni nombre de productor escrito', !/'(?=[A-Z0-9]*\d)[A-Z0-9]{9}'/.test(MIG6C)
+  && !/insert into private\.abc_verifactu_(fabricante_qa|declaraciones)/i.test(MIG6C));
+const sistemaDe = async (entorno) => (await uno(db, `select private.abc_verifactu_sistema_informatico($1) s`, [entorno])).s;
+const sis6 = (await uno(db, `select private.abc_verifactu_sistema_actual() s`)).s;
+const si6 = await sistemaDe('PRUEBAS');
+check('6c: en pruebas, productor del fabricante configurado y sistema del servidor', si6?.nif === 'B12345674' && si6.nombre_razon === 'Fabricante QA SL'
+  && si6.nombre_sistema === sis6.nombre && si6.id_sistema === sis6.id && si6.version === sis6.version
+  && si6.numero_instalacion === '1' && si6.solo_verifactu === 'S' && si6.multi_ot === 'S' && si6.indicador_multiples_ot === 'S', JSON.stringify(si6));
+check('6c: entorno inventado: nulo', (await sistemaDe('OTRO')) === null);
+check('6c: producción sin declaración vigente: nulo (no se envía con identidad inventada)', (await sistemaDe('PRODUCCION')) === null);
+await exec(db, `update private.abc_verifactu_instalaciones set numero_instalacion = 'QA-7' where entorno = 'PRUEBAS'`);
+await emitir(db, venta(9));
+await sinEspera();
+const enviados6 = [];
+const ciclo6c = await procesarCiclo({ reclamar: () => reclamar(), enviar: async (sobre) => { enviados6.push(sobre); return respuestaAeat()(sobre); },
+  registrar: (envio, r) => registrar(envio, r) });
+const sobre6 = enviados6.at(-1) ?? '';
+check('6c: el lote enviado lleva el bloque completo del sistema (versión, instalación y marcas)', ciclo6c.ok !== false
+  && sobre6.includes('<sum1:NIF>B12345674</sum1:NIF>') && sobre6.includes(`<sum1:NombreSistemaInformatico>${sis6.nombre.replace('&', '&amp;')}</sum1:NombreSistemaInformatico>`)
+  && sobre6.includes(`<sum1:Version>${sis6.version}</sum1:Version>`) && sobre6.includes('<sum1:NumeroInstalacion>QA-7</sum1:NumeroInstalacion>')
+  && sobre6.includes('<sum1:TipoUsoPosibleSoloVerifactu>S</sum1:TipoUsoPosibleSoloVerifactu>'), sobre6.slice(0, 200) || JSON.stringify(ciclo6c));
+const xsd6 = xsdOk(sobre6);
+check('6c: y pasa el XSD oficial', xsd6.ok, xsd6.errores?.join(' | '));
+const qex6 = await exportar('2026-01-01', '2026-12-31');
+check('6c: la exportación trae la misma identidad completa', qex6.ok && qex6.sistema_informatico?.numero_instalacion === 'QA-7'
+  && qex6.sistema_informatico.version === sis6.version && qex6.sistema_informatico.nif === 'B12345674', JSON.stringify(qex6.sistema_informatico));
+const qxe6 = qex6.ok ? await prepararExportacion(qex6).catch((e) => ({ error: e.code || e.message })) : { error: 'sin datos' };
+check('6c: el XML exportado lleva la instalación y pasa el XSD', qxe6.xml?.includes('<sum1:NumeroInstalacion>QA-7</sum1:NumeroInstalacion>')
+  && validarConXsd(qxe6.xml, 'SuministroLR.xsd').ok, qxe6.error);
+await exec(db, `update private.abc_verifactu_instalaciones set numero_instalacion = '1' where entorno = 'PRUEBAS'`);
+const malInst = await intenta(db, `update private.abc_verifactu_instalaciones set numero_instalacion = '' where entorno = 'PRUEBAS'`);
+const largaInst = await intenta(db, `update private.abc_verifactu_instalaciones set numero_instalacion = repeat('x', 101) where entorno = 'PRUEBAS'`);
+check('6c: el número de instalación no puede quedar vacío ni pasar de 100', !malInst.ok && !largaInst.ok);
+
+// Producción: la identidad sale de la declaración responsable vigente de producción (firma el administrador).
+const hoy6 = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
+const datosProd = (productor) => ({ entorno: 'PRODUCCION', sistema: { componentes: 'Componentes de prueba suficientemente largos' },
+  productor, firma: { fecha: hoy6, localidad: 'Madrid', pais: 'España' }, anexo: {} });
+const insertarProd = (productor, rev, estado = 'VIGENTE') =>
+  intenta(db, `insert into private.abc_verifactu_declaraciones(entorno, version_sistema, revision, estado, datos, operation_id, firmada_por)
+    select 'PRODUCCION', $1, $2, $3, (private.abc_verifactu_declaracion_normalizar('PRODUCCION', $4::jsonb)) -> 'datos', $5, $6::uuid`,
+    [sis6.version, rev, estado, JSON.stringify(datosProd(productor)), `op-prod-6c-${rev}`, U1]);
+const pOtro = await insertarProd({ tipo: 'PERSONA_FISICA', nombre: 'Persona Productora Extranjera', otroId: { tipo: '03', numero: 'X1234', pais: 'PT' }, direccion: 'Rua Ficticia 1, Lisboa' }, 1);
+check('6c: declaración de producción con identificador extranjero: se guarda', pOtro.ok, pOtro.error);
+check('6c: sin NIF español el sistema de producción queda nulo (la AEAT pide NIF del productor)', (await sistemaDe('PRODUCCION')) === null);
+await exec(db, `update private.abc_verifactu_declaraciones set estado = 'SUSTITUIDA', sustituida_at = now() where entorno = 'PRODUCCION' and revision = 1`);
+const pNif = await insertarProd({ tipo: 'PERSONA_FISICA', nombre: 'Persona Productora De Pruebas', nif: 'b12345674', direccion: 'Calle Ficticia 1, 28001 Madrid' }, 2);
+const siP = await sistemaDe('PRODUCCION');
+check('6c: con declaración vigente de producción, el productor es el declarado y la versión la del sistema', pNif.ok && siP?.nif === 'B12345674'
+  && siP.nombre_razon === 'Persona Productora De Pruebas' && siP.version === sis6.version && siP.numero_instalacion === '1', JSON.stringify(siP) + (pNif.error ?? ''));
+check('6c: con declaración de producción, pruebas sigue usando su propia identidad', (await sistemaDe('PRUEBAS'))?.nombre_razon === 'Fabricante QA SL');
+
+// Tipo de productor en la declaración responsable (persona física o entidad).
+const firmar6 = (d, op) => comoPersona(U1, 'authenticated', `select public.abc_verifactu_declaracion_firmar($1, $2, 'PRUEBAS', $3::jsonb, $4) r`,
+  [E, L, JSON.stringify(d), op]).then((r) => (r.ok ? r.filas[0].r : { error: r.error }));
+const datosPru = (tipo) => ({ ...datosProd({ tipo, nombre: 'Persona Productora De Pruebas', nif: 'B12345674', direccion: 'Calle Ficticia 1, 28001 Madrid' }), entorno: 'PRUEBAS' });
+const tMal = await firmar6(datosPru('SOCIEDAD'), 'op-tipo-malo-6c');
+check('6c: tipo de productor inventado: DATOS_INVALIDOS en h_tipo', tMal.ok === false && tMal.motivo === 'DATOS_INVALIDOS' && tMal.campo === 'h_tipo', JSON.stringify(tMal));
+const tPf = await firmar6(datosPru('PERSONA_FISICA'), 'op-tipo-pf-6c');
+const leida6 = await comoPersona(U1, 'authenticated', `select public.abc_verifactu_declaracion_leer($1, $2) r`, [E, L]);
+const dv6 = leida6.ok ? leida6.filas[0].r.vigentes.PRUEBAS?.datos : null;
+check('6c: persona física: se firma y se guarda el tipo', tPf.ok === true && dv6?.productor.tipo === 'PERSONA_FISICA'
+  && Object.keys(dv6.productor).sort().join(',') === 'direccion,nif,nombre,otroId,tipo', JSON.stringify(dv6?.productor ?? tPf));
+const tSin = await firmar6(datosPru(undefined), 'op-tipo-sin-6c');
+check('6c: sin tipo (declaraciones anteriores) sigue valiendo, con tipo vacío', tSin.ok === true && tSin.revision === tPf.revision + 1, JSON.stringify(tSin));
+
+const perm6c = await uno(db, `select has_function_privilege('authenticated', 'private.abc_verifactu_sistema_informatico(text)', 'execute') a,
+  has_function_privilege('anon', 'private.abc_verifactu_sistema_informatico(text)', 'execute') n,
+  has_function_privilege('service_role', 'private.abc_verifactu_sistema_informatico(text)', 'execute') s,
+  has_function_privilege('authenticated', 'public.abc_verifactu_qa_reclamar_lote(text,uuid,integer)', 'execute') ra,
+  has_function_privilege('service_role', 'public.abc_verifactu_qa_reclamar_lote(text,uuid,integer)', 'execute') rs,
+  has_function_privilege('authenticated', 'public.abc_verifactu_qa_exportar(text,text,date,date,integer)', 'execute') ea,
+  has_function_privilege('anon', 'public.abc_verifactu_qa_exportar(text,text,date,date,integer)', 'execute') en,
+  has_table_privilege('authenticated', 'private.abc_verifactu_instalaciones', 'select') ti`);
+check('6c: permisos: la identidad solo para el servidor; reclamar solo service_role; exportar solo authenticated', !perm6c.a && !perm6c.n && perm6c.s
+  && !perm6c.ra && perm6c.rs && perm6c.ea && !perm6c.en && !perm6c.ti, JSON.stringify(perm6c));
+const inst2 = (await uno(db, `select string_agg(entorno || '=' || numero_instalacion, ',' order by entorno) v from private.abc_verifactu_instalaciones`)).v;
+check('la migración de la fase 6c aplicada dos veces no falla y no pisa la instalación', (await exec(db, MIG6C)).ok
+  && (await uno(db, `select string_agg(entorno || '=' || numero_instalacion, ',' order by entorno) v from private.abc_verifactu_instalaciones`)).v === inst2
+  && inst2 === 'PRODUCCION=1,PRUEBAS=1', inst2);
+check('la cadena completa sigue siendo válida tras la fase 6c (la identidad no entra en la huella)', (await cadenaOk()).ok === true);
 
 await db.close();
 console.log(fallos === 0 ? '\nVERIFACTU_F3_COLA=PASS' : `\nVERIFACTU_F3_COLA=FAIL (${fallos})`);

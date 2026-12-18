@@ -336,6 +336,10 @@ const EXCLUIDAS = new Set([
   // inmutable (Orden HAC/1177/2024, art. 15). Solo QA. Lo prueba:
   //   tests/rediseno/verifactu-f6b-declaracion-pglite-contract.mjs
   '20261219190000_abc_verifactu_f6b_declaracion_responsable_qa.sql',
+  // VERI*FACTU propio, paso 6c (18/12, D6): identidad completa del sistema informático desde la
+  // configuración (productor, versión, número de instalación) y tipo de productor. Solo QA. Lo prueba:
+  //   tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs
+  '20261219200000_abc_verifactu_f6c_identidad_sistema_qa.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -527,6 +531,9 @@ const JUSTIFICACION = {
   ],
   '20261219190000_abc_verifactu_f6b_declaracion_responsable_qa.sql': [
     'tests/rediseno/verifactu-f6b-declaracion-pglite-contract.mjs',
+  ],
+  '20261219200000_abc_verifactu_f6c_identidad_sistema_qa.sql': [
+    'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
   ],
 };
 

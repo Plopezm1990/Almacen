@@ -80,8 +80,8 @@ async function construirDesdeFila(fila, fabricante) {
 
 /**
  * Lote reclamado → sobre SOAP listo para enviar, comprobando la huella de cada registro.
- * `lote.sistema_informatico` ({ nif, nombre_razon }) es el fabricante que fija la configuración
- * del servidor; si no viene, se usa la identidad provisional de registro-xml.mjs.
+ * `lote.sistema_informatico` es la identidad del sistema que fija la configuración del servidor
+ * (productor, versión, instalación…); si no viene, se usa la identidad provisional de registro-xml.mjs.
  * `lote.incidencia` (fase 5b) = true marca el envío con Incidencia S.
  */
 export async function prepararEnvio(lote) {
@@ -100,11 +100,29 @@ export async function prepararExportacion(parte) {
   return { xml, registros: numSeries.length };
 }
 
+/**
+ * `sistema_informatico` del lote (configuración del servidor) → identidad de registro-xml.
+ * Hasta la fase 6b solo traía { nif, nombre_razon }; desde la 6c trae el bloque completo.
+ */
+export function sistemaDesdeLote(si) {
+  if (!si || typeof si !== "object") return null;
+  const v = (clave) => (si[clave] == null ? undefined : String(si[clave]));
+  return {
+    nif: si.nif,
+    nombreRazon: si.nombre_razon,
+    nombreSistemaInformatico: v("nombre_sistema"),
+    idSistemaInformatico: v("id_sistema"),
+    version: v("version"),
+    numeroInstalacion: v("numero_instalacion"),
+    tipoUsoPosibleSoloVerifactu: v("solo_verifactu"),
+    tipoUsoPosibleMultiOT: v("multi_ot"),
+    indicadorMultiplesOT: v("indicador_multiples_ot"),
+  };
+}
+
 async function construirXmlLote(lote, { permitirRepetidas = false } = {}) {
   const filas = Array.isArray(lote?.registros) ? lote.registros : [];
-  const fabricante = lote?.sistema_informatico
-    ? { nif: lote.sistema_informatico.nif, nombreRazon: lote.sistema_informatico.nombre_razon }
-    : null;
+  const fabricante = sistemaDesdeLote(lote?.sistema_informatico);
   if (lote?.entorno !== "PRUEBAS") fail("VF_ENTORNO_DESCONOCIDO", `Entorno no permitido: ${lote?.entorno}`);
   if (filas.length === 0) fail("VF_LOTE_VACIO", "El lote no tiene registros");
   const registros = [];

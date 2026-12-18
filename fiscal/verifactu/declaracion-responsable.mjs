@@ -32,6 +32,8 @@ export const COMPONENTES_LA_SUITE = [
 ].join(" ");
 
 const ENTORNOS = new Set(["PRUEBAS", "PRODUCCION"]);
+/** Persona física o entidad (AEAT, «Ejemplos de declaraciones responsables»: para una persona se dice «nombre y apellidos»). */
+export const TIPOS_PRODUCTOR = new Set(["PERSONA_FISICA", "ENTIDAD"]);
 const NIF = /^[A-Z0-9]{9}$/u;
 const FECHA_ISO = /^(\d{4})-(\d{2})-(\d{2})$/u;
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
@@ -86,7 +88,9 @@ export function validarDeclaracion(datos) {
   if (s.multiOt !== true && s.multiOt !== false) fail("DR_CAMPO_REQUERIDO", "Falta: f) varios obligados");
   if (!sistema.soloVerifactu && !sistema.tiposFirma) fail("DR_CAMPO_REQUERIDO", "Falta: g) tipos de firma (el sistema no es solo VERI*FACTU)");
   const p = datos.productor || {};
+  if (p.tipo != null && p.tipo !== "" && !TIPOS_PRODUCTOR.has(p.tipo)) fail("DR_TIPO_PRODUCTOR_INVALIDO", "h) tipo de productor no válido");
   const productor = {
+    tipo: TIPOS_PRODUCTOR.has(p.tipo) ? p.tipo : "",
     nombre: texto(p.nombre, "h) nombre o razón social del productor", 120, { min: 3 }),
     nif: typeof p.nif === "string" ? p.nif.trim().toUpperCase() : "",
     otroId: null,
@@ -136,6 +140,11 @@ export function contenidoDeclaracion(datos) {
   const identificacion = p.nif
     ? p.nif
     : `${p.otroId.numero} (tipo: ${TIPOS_OTRO_ID_TEXTO[p.otroId.tipo]}; país que lo expide: ${p.otroId.pais})`;
+  const quien = p.tipo === "PERSONA_FISICA"
+    ? { h: "Nombre y apellidos de la persona productora", de: "la persona productora", sujeto: "La persona productora" }
+    : p.tipo === "ENTIDAD"
+      ? { h: "Razón o denominación social completa de la entidad productora", de: "la entidad productora", sujeto: "La entidad productora" }
+      : { h: "Nombre y apellidos o razón o denominación social completa de la persona o entidad productora", de: "la persona o entidad productora", sujeto: "La persona o entidad productora" };
   const apartados = [
     { letra: "a", descripcion: "Nombre del sistema informático de facturación", valor: s.nombre },
     { letra: "b", descripcion: "Código identificador del sistema informático de facturación", valor: s.id },
@@ -144,13 +153,13 @@ export function contenidoDeclaracion(datos) {
     { letra: "e", descripcion: "Indicación de si el sistema se ha producido de modo que, a efectos de cumplir con el Reglamento, solo pueda funcionar exclusivamente como «VERI*FACTU»", valor: s.soloVerifactu ? "Sí. Solo puede funcionar como «VERI*FACTU»." : "No." },
     { letra: "f", descripcion: "Indicación de si el sistema permite ser usado por varios obligados tributarios o por un mismo usuario para dar soporte a la facturación de varios obligados tributarios", valor: s.multiOt ? "Sí." : "No." },
     { letra: "g", descripcion: "Tipos de firma utilizados para firmar los registros de facturación y de evento en caso de que el sistema no sea utilizado como «VERI*FACTU»", valor: s.soloVerifactu ? "No aplica: el sistema solo funciona como «VERI*FACTU»." : s.tiposFirma },
-    { letra: "h", descripcion: "Nombre y apellidos o razón o denominación social completa de la persona o entidad productora", valor: p.nombre },
-    { letra: "i", descripcion: "Número de identificación fiscal (NIF) español de la persona o entidad productora", valor: identificacion },
-    { letra: "j", descripcion: "Dirección postal completa de contacto de la persona o entidad productora", valor: p.direccion },
+    { letra: "h", descripcion: quien.h, valor: p.nombre },
+    { letra: "i", descripcion: `Número de identificación fiscal (NIF) español de ${quien.de}`, valor: identificacion },
+    { letra: "j", descripcion: `Dirección postal completa de contacto de ${quien.de}`, valor: p.direccion },
     {
       letra: "k",
       descripcion: "Declaración de cumplimiento",
-      valor: `La persona o entidad productora declara que el sistema informático de facturación «${s.nombre}», en la versión ${s.version}, cumple con lo dispuesto en el artículo 29.2.j) de la Ley 58/2003, de 17 de diciembre, General Tributaria; en el Reglamento que establece los requisitos que deben adoptar los sistemas y programas informáticos o electrónicos que soporten los procesos de facturación de empresarios y profesionales, y la estandarización de formatos de los registros de facturación, aprobado por el Real Decreto 1007/2023, de 5 de diciembre; en la Orden HAC/1177/2024, de 17 de octubre; y en la sede electrónica de la Agencia Estatal de Administración Tributaria para todo aquello que complete las especificaciones de dicha orden.`,
+      valor: `${quien.sujeto} declara que el sistema informático de facturación «${s.nombre}», en la versión ${s.version}, cumple con lo dispuesto en el artículo 29.2.j) de la Ley 58/2003, de 17 de diciembre, General Tributaria; en el Reglamento que establece los requisitos que deben adoptar los sistemas y programas informáticos o electrónicos que soporten los procesos de facturación de empresarios y profesionales, y la estandarización de formatos de los registros de facturación, aprobado por el Real Decreto 1007/2023, de 5 de diciembre; en la Orden HAC/1177/2024, de 17 de octubre; y en la sede electrónica de la Agencia Estatal de Administración Tributaria para todo aquello que complete las especificaciones de dicha orden.`,
     },
     { letra: "l", descripcion: "Fecha y lugar de la firma", valor: `${fechaLarga(f.fecha)}, en ${f.localidad} (${f.pais})` },
   ];
