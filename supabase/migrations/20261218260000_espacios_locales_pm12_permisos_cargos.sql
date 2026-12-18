@@ -89,14 +89,17 @@ stable
 security definer
 set search_path = 'pg_catalog','public','private','auth','pg_temp'
 as $$
-  select coalesce((private.pm12_resolver_permiso_espacios(
-    p_empresa_id,
-    p_local_id,
-    p_clave,
-    p_accion,
-    p_alcance,
-    null
-  )->>'permitido')::boolean, false);
+  select case
+    when not coalesce(private.la_usuario_activo(),false) then false
+    else coalesce((private.pm12_resolver_permiso_espacios(
+      p_empresa_id,
+      p_local_id,
+      p_clave,
+      p_accion,
+      p_alcance,
+      null
+    )->>'permitido')::boolean, false)
+  end;
 $$;
 
 revoke all on function private.pm12_permiso_espacios(text,text,text,text,text) from public, anon, authenticated, service_role;
@@ -191,6 +194,10 @@ begin
     raise exception 'conteo_documento_conflicto';
   end if;
   if original.payload->'resultado' is null then raise exception 'conteo_espacial_incompleto'; end if;
+  if coalesce((original.payload->'resultado'->'conteo'->>'ajustesAplicados')::boolean,false)
+     and not private.pm12_permiso_espacios(p_empresa_id,p_local_id,'PM12_STOCK_REVERTIR','ANULAR_ELIMINAR','LOCAL') then
+    raise exception 'reversion_no_autorizada';
+  end if;
   if original.payload->'resultado'->'conteo'->>'estado'='CANCELADO' then
     raise exception 'conteo_cancelado';
   end if;
@@ -614,7 +621,7 @@ declare
   v_saldo public.stock_espacio_saldo;
   v_datos jsonb := coalesce(p_datos,'{}'::jsonb);
 begin
-  if auth.uid() is null or not private.pm12_permiso_espacios(p_empresa_id,p_local_id,'PM12_STOCK_REVERTIR','ANULAR_ELIMINAR','LOCAL') then
+  if auth.uid() is null then
     raise exception 'reverso_no_autorizado';
   end if;
   if p_operation_id is null or p_original_operation_id is null
@@ -629,6 +636,9 @@ begin
   if not coalesce(private.la_tiene_empresa(first_original.empresa_id),false)
      or not coalesce(private.la_tiene_local(first_original.empresa_id,first_original.local_id),false) then
     raise exception 'contexto_no_autorizado';
+  end if;
+  if not private.pm12_permiso_espacios(first_original.empresa_id,first_original.local_id,'PM12_STOCK_REVERTIR','ANULAR_ELIMINAR','LOCAL') then
+    raise exception 'reverso_no_autorizado';
   end if;
   if exists (
     select 1
@@ -1372,8 +1382,15 @@ declare
   v_destino public.stock_espacio_movimientos;
   s_origen public.stock_espacio_saldo;
   s_destino public.stock_espacio_saldo;
+  ubicacion public.stock_ubicacion%rowtype;
+  movimiento_legacy public.movimientos_stock%rowtype;
   v_linea text := coalesce(nullif(btrim(p_linea_id),''),'0');
   v_payload jsonb;
+  v_bucket_origen text;
+  v_bucket_destino text;
+  v_delta_almacen numeric := 0;
+  v_delta_piso numeric := 0;
+  v_datos jsonb := coalesce(p_datos,'{}'::jsonb);
 begin
   if auth.uid() is null or not private.pm12_permiso_espacios(p_empresa_id,p_local_id,'PM12_STOCK_TRASPASAR','CREAR','LOCAL') then
     raise exception 'traslado_no_autorizado';
@@ -1409,10 +1426,34 @@ begin
   ) <> 2 then
     raise exception 'producto_espacio_no_configurado';
   end if;
+  select c.cubeta into v_bucket_origen
+    from public.stock_espacio_cubeta_compatibilidad c
+   where c.empresa_id=p_empresa_id and c.local_id=p_local_id
+     and c.espacio_id=p_espacio_origen_id and c.activo
+     and c.cubeta in ('ALMACEN','VENTA')
+   order by c.cubeta
+   limit 1;
+  select c.cubeta into v_bucket_destino
+    from public.stock_espacio_cubeta_compatibilidad c
+   where c.empresa_id=p_empresa_id and c.local_id=p_local_id
+     and c.espacio_id=p_espacio_destino_id and c.activo
+     and c.cubeta in ('ALMACEN','VENTA')
+   order by c.cubeta
+   limit 1;
+  if v_bucket_origen is null or v_bucket_destino is null then
+    raise exception 'traslado_proyeccion_ambigua';
+  end if;
+  if v_bucket_origen='ALMACEN' and v_bucket_destino='VENTA' then
+    v_delta_almacen := -p_cantidad;
+    v_delta_piso := p_cantidad;
+  elsif v_bucket_origen='VENTA' and v_bucket_destino='ALMACEN' then
+    v_delta_almacen := p_cantidad;
+    v_delta_piso := -p_cantidad;
+  end if;
   v_payload := jsonb_build_object(
     'empresa_id',p_empresa_id,'local_id',p_local_id,'producto_id',p_producto_id,
     'espacio_origen_id',p_espacio_origen_id,'espacio_destino_id',p_espacio_destino_id,
-    'cantidad',p_cantidad,'linea_id',v_linea,'datos',coalesce(p_datos,'{}'::jsonb)
+    'cantidad',p_cantidad,'linea_id',v_linea,'datos',v_datos
   );
   insert into public.stock_operaciones(
     operation_id,tipo,empresa_id,local_id,producto_id,payload,actor_user_id
@@ -1437,12 +1478,24 @@ begin
   values(
     p_operation_id,
     v_payload,
-    jsonb_build_object('origen',p_espacio_origen_id,'destino',p_espacio_destino_id)
+    jsonb_build_object('origen',p_espacio_origen_id,'destino',p_espacio_destino_id,
+      'cubeta_origen',v_bucket_origen,'cubeta_destino',v_bucket_destino,
+      'delta_almacen',v_delta_almacen,'delta_piso',v_delta_piso)
   )
   on conflict (operation_id) do nothing;
   perform pg_advisory_xact_lock(
     hashtextextended(format('%s:%s:%s',p_empresa_id,p_local_id,p_producto_id),0)
   );
+  select * into ubicacion
+    from public.stock_ubicacion
+   where empresa_id=p_empresa_id and local_id=p_local_id and producto_id=p_producto_id
+   for update;
+  if not found or not ubicacion.local_operable then
+    raise exception 'stock_no_operable';
+  end if;
+  if ubicacion.almacen + v_delta_almacen < 0 or ubicacion.piso + v_delta_piso < 0 then
+    raise exception 'stock_insuficiente_proyeccion';
+  end if;
   select * into v_origen from public.stock_espacio_movimientos
    where operation_id=p_operation_id and linea_id='origen:'||v_linea and espacio_id=p_espacio_origen_id
    for update;
@@ -1467,6 +1520,19 @@ begin
   if not found or s_origen.cantidad < p_cantidad then
     raise exception 'stock_insuficiente_espacio';
   end if;
+  if v_delta_almacen <> 0 or v_delta_piso <> 0 then
+    update public.stock_ubicacion
+       set almacen=almacen+v_delta_almacen,piso=piso+v_delta_piso,updated_at=now()
+     where empresa_id=p_empresa_id and local_id=p_local_id and producto_id=p_producto_id;
+    insert into public.movimientos_stock(
+      operation_id,tipo,empresa_id,local_id,producto_id,delta_almacen,delta_piso,
+      delta_total,cantidad,datos,actor_user_id
+    ) values (
+      p_operation_id,'TRASLADO_INTERNO',p_empresa_id,p_local_id,p_producto_id,
+      v_delta_almacen,v_delta_piso,v_delta_almacen+v_delta_piso,p_cantidad,
+      v_payload||jsonb_build_object('cubeta_origen',v_bucket_origen,'cubeta_destino',v_bucket_destino),auth.uid()
+    ) returning * into movimiento_legacy;
+  end if;
   insert into public.stock_espacio_saldo(
     empresa_id,local_id,espacio_id,producto_id,cantidad,minimo,fraccionable,precision_cantidad,es_principal
   )
@@ -1478,20 +1544,20 @@ begin
   s_origen := private.stock_espacio_aplicar_delta(p_empresa_id,p_local_id,p_espacio_origen_id,p_producto_id,-p_cantidad);
   s_destino := private.stock_espacio_aplicar_delta(p_empresa_id,p_local_id,p_espacio_destino_id,p_producto_id,p_cantidad,s_origen.minimo,s_origen.fraccionable,s_origen.precision_cantidad);
   insert into public.stock_espacio_movimientos(
-    operation_id,linea_id,tipo,empresa_id,local_id,producto_id,espacio_id,delta_cantidad,cantidad,datos,actor_user_id
+    operation_id,linea_id,tipo,empresa_id,local_id,producto_id,espacio_id,delta_cantidad,cantidad,movimiento_stock_id,datos,actor_user_id
   )
   values(
-    p_operation_id,'origen:'||v_linea,'TRASLADO_INTERNO',p_empresa_id,p_local_id,p_producto_id,p_espacio_origen_id,-p_cantidad,p_cantidad,coalesce(p_datos,'{}'::jsonb),auth.uid()
+    p_operation_id,'origen:'||v_linea,'TRASLADO_INTERNO',p_empresa_id,p_local_id,p_producto_id,p_espacio_origen_id,-p_cantidad,p_cantidad,nullif(movimiento_legacy.id,0),v_datos,auth.uid()
   )
   returning * into v_origen;
   insert into public.stock_espacio_movimientos(
-    operation_id,linea_id,tipo,empresa_id,local_id,producto_id,espacio_id,delta_cantidad,cantidad,datos,actor_user_id
+    operation_id,linea_id,tipo,empresa_id,local_id,producto_id,espacio_id,delta_cantidad,cantidad,movimiento_stock_id,datos,actor_user_id
   )
   values(
-    p_operation_id,'destino:'||v_linea,'TRASLADO_INTERNO',p_empresa_id,p_local_id,p_producto_id,p_espacio_destino_id,p_cantidad,p_cantidad,coalesce(p_datos,'{}'::jsonb),auth.uid()
+    p_operation_id,'destino:'||v_linea,'TRASLADO_INTERNO',p_empresa_id,p_local_id,p_producto_id,p_espacio_destino_id,p_cantidad,p_cantidad,nullif(movimiento_legacy.id,0),v_datos,auth.uid()
   )
   returning * into v_destino;
-  return jsonb_build_object('ok',true,'replayed',false,'origen',to_jsonb(v_origen),'destino',to_jsonb(v_destino),'saldo_origen',to_jsonb(s_origen),'saldo_destino',to_jsonb(s_destino));
+  return jsonb_build_object('ok',true,'replayed',false,'origen',to_jsonb(v_origen),'destino',to_jsonb(v_destino),'saldo_origen',to_jsonb(s_origen),'saldo_destino',to_jsonb(s_destino), 'proyeccion',jsonb_build_object('delta_almacen',v_delta_almacen,'delta_piso',v_delta_piso,'movimiento_stock_id',nullif(movimiento_legacy.id,0)));
 end;
 $$;
 

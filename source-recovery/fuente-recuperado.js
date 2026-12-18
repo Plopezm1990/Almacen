@@ -10520,6 +10520,7 @@ function crearLogicaConteos({ productos, setProductos, conteos, setConteos, movi
       empresaId: empresaContexto,
       localId: localContexto,
       todosLosLocales: base.todosLosLocales === true || String(localContexto || "").toLowerCase() === "todos",
+      permisoServidorAjuste: base.permisoServidorAjuste,
       conteoEmpresaId: (conteo && conteo.empresaId) || empresaContexto,
       conteoLocalId: localConteo || (conteo && conteo.localId) || null
     };

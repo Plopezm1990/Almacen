@@ -73,6 +73,7 @@ for (const [nombre, codigo] of fuentes) {
   assert.match(codigo, /ajustesActor: \{ id: permisoAjuste\.actorId \|\| null, nombre: permisoAjuste\.actorNombre \|\| "", rol: permisoAjuste\.rol \}/, `${nombre}: actor trazado`);
   assert.match(codigo, /ajustesEmpresaId: permisoAjuste\.empresaId, ajustesLocalId: permisoAjuste\.localId/, `${nombre}: empresa/local trazados`);
   assert.match(codigo, /function obtenerContextoAjusteConteo\(\)/, `${nombre}: contexto UI resuelto`);
+  assert.match(codigo, /permisoServidorAjuste: base\.permisoServidorAjuste/, `${nombre}: permiso servidor conservado en el recorrido`);
   assert.match(codigo, /puedeAplicarAjustesInventario/, `${nombre}: permiso calculado para UX`);
   assert.match(codigo, /solo Propietario o Encargado puede aplicar ajustes al stock/i, `${nombre}: UX explica restricción`);
   assert.match(codigo, /puedeAplicar: puedeAplicarAjustes/, `${nombre}: permiso llega al bloque de acción`);
