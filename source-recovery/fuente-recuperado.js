@@ -749,14 +749,28 @@ async function sincronizarConteosPm12({ setConteos, empresaId = null, localActiv
     const cierres = await cliente.rpc("pm12_listar_cierres", { p_empresa_id: empresaId, p_local_id: localActivoId });
     if (!cierres.error && Array.isArray(cierres.data)) documentos = cierres.data;
   }
-  if (!documentos) {
-    let consulta = cliente.from("stock_operaciones").select("empresa_id,local_id,payload").eq("tipo", "INVENTARIO_PM12");
-    if (empresaId) consulta = consulta.eq("empresa_id", empresaId);
-    if (localActivoId) consulta = consulta.eq("local_id", localActivoId);
-    const r = await consulta;
-    if (r.error) throw r.error;
-    documentos = (r.data || []).map((op) => op.payload && op.payload.resultado && op.payload.resultado.conteo).filter(Boolean);
+  let consulta = cliente.from("stock_operaciones").select("operation_id,empresa_id,local_id,payload").eq("tipo", "INVENTARIO_PM12");
+  if (empresaId) consulta = consulta.eq("empresa_id", empresaId);
+  if (localActivoId) consulta = consulta.eq("local_id", localActivoId);
+  const operaciones = await consulta;
+  if (operaciones.error) {
+    if (!documentos) throw operaciones.error;
+  } else {
+    const operacionesServidor = (operaciones.data || []).map((op) => ({
+      id: op.payload?.resultado?.conteo?.id || op.payload?.intencion?.id,
+      resultado: op.payload?.resultado?.conteo || null,
+      operationId: op.operation_id || null
+    })).filter((op) => op.id);
+    if (!documentos) documentos = operacionesServidor.map((op) => op.resultado).filter(Boolean);
+    else {
+      const porConteo = new Map(operacionesServidor.map((op) => [String(op.id), op]));
+      documentos = documentos.map((documento) => {
+        const operacion = porConteo.get(String(documento.id));
+        return operacion?.resultado ? { ...documento, ...operacion.resultado, _pm12OperacionId: operacion.operationId } : documento;
+      });
+    }
   }
+  if (!documentos) documentos = [];
   if (!esContextoVigente()) return { ok: false, obsoleto: true };
   if (!esContextoVigente()) return { ok: false, obsoleto: true };
   setConteos((cs) => {

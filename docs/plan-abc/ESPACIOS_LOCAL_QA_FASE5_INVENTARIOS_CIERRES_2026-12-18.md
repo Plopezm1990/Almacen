@@ -91,6 +91,10 @@ responsable como si fuera un identificador interno: la interfaz envía el
 nombre y la migración lo resuelve solo si existe exactamente un empleado
 activo con ese nombre en la empresa y el local. Esta corrección no equivale
 todavía a una prueba real con un local `ACTIVO`: QA-A2 continúa `PREPARADO`.
+La sincronización también recupera el documento PM12 y la operación de stock
+y los une por el ID del conteo, conservando el `operation_id` para que una
+recarga no confunda la cancelación documental con la reversión de un ajuste
+aplicado. Esta integración aún necesita una prueba autenticada en QA.
 
 ### E. Evidencia visual del preview — lectura sin mutaciones
 
