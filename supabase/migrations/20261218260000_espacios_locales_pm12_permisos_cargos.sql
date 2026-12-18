@@ -187,7 +187,12 @@ begin
        or previous.actor_user_id is distinct from auth.uid() then
       raise exception 'operation_id_conflict';
     end if;
-    if coalesce((previous.payload->'resultado'->'conteo'->>'ajustesAplicados')::boolean,false)
+    if (
+         coalesce((previous.payload->'resultado'->'conteo'->>'ajustesAplicados')::boolean,false)
+         or coalesce((previous.payload->'resultado'->>'revertidos')::integer,0) > 0
+         or exists (select 1 from public.movimientos_stock m where m.operation_id=v_original_id)
+         or exists (select 1 from public.stock_espacio_movimientos m where m.operation_id=v_original_id)
+       )
        and not private.pm12_permiso_espacios(p_empresa_id,p_local_id,'PM12_STOCK_REVERTIR','ANULAR_ELIMINAR','LOCAL') then
       raise exception 'reversion_no_autorizada';
     end if;
