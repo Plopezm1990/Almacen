@@ -113385,6 +113385,9 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
   function uuidTextoCatalogoA02(valor) {
     return typeof valor === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(valor);
   }
+  function uuidCanonicoServidorA02(valor) {
+    return typeof valor === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(valor);
+  }
   function validarContextoCuentaA02(contexto, empresaId, localId) {
     if (!contexto || contexto.schemaVersion !== 1) throw new Error("contexto_cuenta_persistido_invalido");
     if (contexto.empresaId !== empresaId || contexto.localId !== localId) throw new Error("contexto_cuenta_persistido_invalido");
@@ -113396,7 +113399,10 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
       throw new Error("contexto_cuenta_persistido_invalido");
     }
     contexto.pedidoEstado = pedidoEstadoA05;
-    if (!uuidPersistidoA02(contexto.terminalId) || !uuidPersistidoA02(contexto.sessionId)) throw new Error("contexto_cuenta_persistido_invalido");
+    // Terminales de fixtures/instalaciones antiguas pueden usar UUID canónico
+    // sin bits RFC de versión. Siguen siendo identificadores server-side
+    // válidos; la cuenta, pedido y líneas mantienen la validación estricta.
+    if (!uuidCanonicoServidorA02(contexto.terminalId) || !uuidCanonicoServidorA02(contexto.sessionId)) throw new Error("contexto_cuenta_persistido_invalido");
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(contexto.operatingDay || ""))) throw new Error("contexto_cuenta_persistido_invalido");
     if (!/^[A-Z]{3}$/.test(String(contexto.currencyCode || ""))) throw new Error("contexto_cuenta_persistido_invalido");
     if (!Array.isArray(contexto.lineas) || contexto.lineas.length === 0) throw new Error("contexto_cuenta_persistido_invalido");

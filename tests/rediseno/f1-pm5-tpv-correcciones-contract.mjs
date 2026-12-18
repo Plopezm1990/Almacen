@@ -456,6 +456,10 @@ for (const marca of [
     assert.match(lector, /validarContextoCuentaA02\(contexto, empresaId, localId\)[\s\S]*?catch \(e2\) \{[\s\S]*?removeItem\(clave\)[\s\S]*?return null;/, `${nombre}: contexto obsoleto no debe bloquear la recuperación`);
     assert.doesNotMatch(lector, /throw new Error\("contexto_cuenta_persistido_invalido"\)/, `${nombre}: no debe relanzar el error del puntero local`);
   }
+  for (const [nombre, texto] of [['fuente.js', fuente], ['fuente-recuperado.js', recuperado]]) {
+    assert.match(texto, /function uuidCanonicoServidorA02\(valor\)/, `${nombre}: debe aceptar UUID canónico server-side`);
+    assert.match(texto, /uuidCanonicoServidorA02\(contexto\.terminalId\) \|\| !uuidCanonicoServidorA02\(contexto\.sessionId\)/, `${nombre}: terminal y sesión usan la validación server-side`);
+  }
   const lector = trozo(fuente, 'function leerContextoCuentaA02(', 'function guardarContextoCuentaA02(');
   const estado = new Map([['la_suite_a02_1_ultima_cuenta_v1:E:L', '{roto']]);
   const localStorage = {
