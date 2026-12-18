@@ -477,3 +477,51 @@ como completamente cerrada hasta:
 5. devolver la activación de QA-A2 a `PREPARADO`;
 6. comprobar que no quedan operaciones espaciales ni sesiones de ensayo abiertas;
 7. registrar el resultado final y dejar el PR #260 en borrador, sin fusionar.
+
+## Cierre de la prueba autenticada y limpieza — 18/12/2026
+
+La comprobación se repitió sobre el preview inmutable del commit `1d1a911e`
+(`https://6b256eccd7a40f085689aee8--chic-entremet-9107cf.netlify.app/?qa=36fa2e2b`)
+con la cuenta de QA autorizada y el terminal `QA terminal A2`.
+
+Resultado del recorrido real en pantalla:
+
+1. El TPV seleccionó `QA terminal A2` y abrió la lista de cuentas del local.
+2. Se retomó la cuenta de prueba de `0,99 €` sin volver a mostrar el error de
+   contexto inválido. El mensaje visible fue `Cuenta retomada` y el pedido se
+   cargó en Sala.
+3. Se canceló únicamente el pedido de prueba con el motivo
+   `Limpieza de prueba PR260`. El pedido pasó a `Cancelado`, la línea a
+   `Cancelada` y la cuenta a `Cerrada`; no se cobró ni se emitió documento fiscal.
+4. Se inició el cierre de caja de QA-A2, se confirmó el cierre provisional con
+   contado `0,00 €`, diferencia `0,00 €`, y el servidor permitió finalizarlo.
+   La sesión quedó `CERRADA_FINAL`.
+
+La causa del fallo anterior queda, por tanto, corregida y demostrada en UI:
+la limpieza autocorrectiva del puntero y la aceptación del UUID canónico de
+terminal/sesión del fixture permiten recuperar la cuenta sin relajar la
+validación de cuenta, pedido o líneas.
+
+### Limpieza posterior y límites respetados
+
+Tras terminar la prueba se verificó en PostgreSQL QA:
+
+- cuenta de prueba `8f808bc4-85a8-472b-8aa6-a1c396e0d4ac`: `CERRADA`, versión 3;
+- sesión de prueba `8bd9c35c-4083-4a66-84f4-7c2d2b6ad2b6`: `CERRADA_FINAL`,
+  versión 4;
+- planta temporal `mxszuycfcy59pi` (`QA PR260 Planta Editada`): `activo=false`;
+- espacio temporal `mxt04hm7oftt2l` (`QA PR260 Almacen Test`): `activo=false`;
+- el espacio temporal no tenía saldos, movimientos ni productos asociados;
+- activación `QA-EMP-A / QA-A2`: `PREPARADO`, versión 3, sin operación de
+  apertura ni fecha de activación;
+- QA-A1 y producción no se tocaron.
+
+Las dos cuentas históricas que permanecen abiertas en QA-A2 ya existían antes
+de esta prueba y corresponden a días operativos cerrados; no fueron modificadas.
+No se borraron físicamente datos históricos ni filas ajenas al ensayo.
+
+Con esto queda cerrada la ejecución autenticada y la limpieza operativa. Solo
+resta esperar el CI completo del commit `1d1a911e`, incorporar su resultado en
+el acta final y mantener el PR #260 en borrador para revisión. La fusión y
+cualquier aplicación en producción requieren una autorización posterior e
+independiente.
