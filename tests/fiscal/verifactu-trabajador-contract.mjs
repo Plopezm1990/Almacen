@@ -3,9 +3,10 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import { validarConXsd } from "../../fiscal/verifactu/esquemas.mjs";
-import { construirRegistroAlta } from "../../fiscal/verifactu/registro-xml.mjs";
+import { construirRegistroAlta, construirRegistroAnulacion } from "../../fiscal/verifactu/registro-xml.mjs";
 import {
   DESCRIPCION_OPERACION_TPV,
+  datosAnulacionDesdeFila,
   datosDesdeFila,
   prepararEnvio,
   procesarCiclo,
@@ -186,4 +187,60 @@ test("prepararEnvio: un fabricante con NIF mal formado no se envía", async () =
   const base = await lote(1);
   await assert.rejects(prepararEnvio({ ...base, sistema_informatico: { nif: "123", nombre_razon: "X" } }), { code: "VF_NIF_INVALIDO" });
   await assert.rejects(prepararEnvio({ ...base, sistema_informatico: { nif: "B12345674", nombre_razon: "" } }), { code: "VF_CAMPO_REQUERIDO" });
+});
+
+// Fase 5: subsanaciones y anulaciones en el lote.
+
+/** Añade al final de la cadena un registro de seguimiento de la factura `base`. */
+async function seguimiento(previa, base, extra) {
+  const fila = {
+    ...base,
+    registro_verifactu_id: "00000000-0000-4000-8000-0000000000f5",
+    secuencia: previa.secuencia + 1,
+    huella_anterior: previa.huella,
+    anterior: { idEmisorFactura: "89890001K", numSerieFactura: previa.num_serie_factura, fechaExpedicionFactura: "18-12-2026" },
+    fecha_hora_huso_gen: "2026-12-18T10:05:00+01:00",
+    ...extra,
+  };
+  if (fila.tipo_registro === "ANULACION") {
+    for (const campo of ["tipo_factura", "cuota_total", "importe_total", "desglose"]) fila[campo] = null;
+    fila.huella = (await construirRegistroAnulacion(datosAnulacionDesdeFila(fila))).huella;
+  } else {
+    fila.huella = (await construirRegistroAlta(datosDesdeFila(fila))).huella;
+  }
+  return fila;
+}
+
+test("fase 5: una subsanación por rechazo sale con Subsanacion S y RechazoPrevio X y pasa el XSD", async () => {
+  const [f1, f2] = await filas(2);
+  const sub = await seguimiento(f2, f1, { tipo_registro: "ALTA", subsanacion: "S", rechazo_previo: "X" });
+  const p = await prepararEnvio({ ok: true, envio_id: "e5", entorno: "PRUEBAS", registros: [sub] });
+  assert.match(p.sobre, /<sum1:Subsanacion>S<\/sum1:Subsanacion><sum1:RechazoPrevio>X<\/sum1:RechazoPrevio>/);
+  const cuerpo = p.sobre.replace(/^.*<soapenv:Body>(.*)<\/soapenv:Body>.*$/s, '<?xml version="1.0" encoding="UTF-8"?>$1');
+  const xsd = validarConXsd(cuerpo, "SuministroLR.xsd");
+  assert.equal(xsd.ok, true, xsd.errores.join("\n"));
+});
+
+test("fase 5: una anulación sale como RegistroAnulacion, con su huella comprobada", async () => {
+  const [f1, f2] = await filas(2);
+  const anu = await seguimiento(f2, f1, { tipo_registro: "ANULACION", sin_registro_previo: "S" });
+  const p = await prepararEnvio({ ok: true, envio_id: "e5", entorno: "PRUEBAS", registros: [anu] });
+  assert.match(p.sobre, /<sum1:RegistroAnulacion>.*<sum1:NumSerieFacturaAnulada>TPV-A-000001<.*<sum1:SinRegistroPrevio>S</s);
+  assert.ok(p.sobre.includes(`<sum1:Huella>${anu.huella}</sum1:Huella>`));
+  const cuerpo = p.sobre.replace(/^.*<soapenv:Body>(.*)<\/soapenv:Body>.*$/s, '<?xml version="1.0" encoding="UTF-8"?>$1');
+  const xsd = validarConXsd(cuerpo, "SuministroLR.xsd");
+  assert.equal(xsd.ok, true, xsd.errores.join("\n"));
+  const cambiada = { ...anu, fecha_hora_huso_gen: "2026-12-18T10:06:00+01:00" };
+  await assert.rejects(prepararEnvio({ ok: true, envio_id: "e5", entorno: "PRUEBAS", registros: [cambiada] }), { code: "VF_HUELLA_DISTINTA" });
+});
+
+test("fase 5: dos registros de la misma factura en un lote no se envían", async () => {
+  const [f1, f2] = await filas(2);
+  const sub = await seguimiento(f2, f1, { tipo_registro: "ALTA", subsanacion: "S" });
+  await assert.rejects(prepararEnvio({ ok: true, envio_id: "e5", entorno: "PRUEBAS", registros: [f1, f2, sub] }), { code: "VF_FACTURA_REPETIDA_EN_LOTE" });
+});
+
+test("fase 5: un tipo de registro desconocido no se envía", async () => {
+  const [f1] = await filas(1);
+  await assert.rejects(prepararEnvio({ ok: true, envio_id: "e5", entorno: "PRUEBAS", registros: [{ ...f1, tipo_registro: "OTRO" }] }), { code: "VF_TIPO_REGISTRO_DESCONOCIDO" });
 });

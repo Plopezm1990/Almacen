@@ -137,3 +137,10 @@ test("sanearMensaje quita certificados, base64 largo y NIF/NIE, y recorta a 500"
   assert.equal(sanearMensaje("palabra ".repeat(150)).length, 500);
   assert.equal(sanearMensaje(null), "");
 });
+
+test("fase 5: una anulación repetida de una factura ya anulada → ACCEPTED", () => {
+  const texto = fixture("duplicado-anulada.xml").replace(/TipoOperacion>Alta</g, "TipoOperacion>Anulacion<");
+  const r = interpretarRespuesta(texto);
+  assert.equal(r.lineas[0].tipoOperacion, "Anulacion");
+  assert.equal(r.outcome, "ACCEPTED");
+});

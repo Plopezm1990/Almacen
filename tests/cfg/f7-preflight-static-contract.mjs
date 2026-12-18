@@ -320,6 +320,10 @@ const EXCLUIDAS = new Set([
   // venta, barrido de pg_cron cada minuto, token en Vault). Solo QA. Lo prueba:
   //   tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs
   '20261219150000_abc_verifactu_f4_envio_automatico_qa.sql',
+  // VERI*FACTU propio, fase 5 (18/12, D6): subsanación y anulación de registros con las marcas del
+  // anexo 6 de «Validaciones y errores» de la AEAT. Solo QA. Lo prueba:
+  //   tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs
+  '20261219160000_abc_verifactu_f5_subsanacion_anulacion_qa.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -498,6 +502,9 @@ const JUSTIFICACION = {
     'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
   ],
   '20261219150000_abc_verifactu_f4_envio_automatico_qa.sql': [
+    'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
+  ],
+  '20261219160000_abc_verifactu_f5_subsanacion_anulacion_qa.sql': [
     'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
   ],
 };

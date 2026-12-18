@@ -2912,6 +2912,20 @@ function ConfigCargos({ empresa = null, empleados = [], localId = "", localNombr
 // con la función de servidor verifactu-worker-qa (el certificado vive solo en el servidor).
 // Fase 4: interruptor del envío automático (la base de datos avisa al trabajador tras cada venta y
 // cada minuto) y refresco solo mientras haya algo pendiente.
+// Fase 5: subsanar o anular el último registro de una factura, con motivo obligatorio. Las marcas que
+// pide la AEAT (RechazoPrevio, SinRegistroPrevio) las decide el servidor.
+var VERIFACTU_QA_TIPO = { ALTA: "Alta", SUBSANACION: "Subsanación", ANULACION: "Anulación" };
+var VERIFACTU_QA_OPERATIVA_MOTIVO = {
+  SIN_PERMISO: "Necesitas el permiso para cambiar el emisor fiscal de este local.",
+  SIN_ENTIDAD_FISCAL: "Este local no tiene una entidad fiscal activa.",
+  MOTIVO_NO_VALIDO: "Escribe el motivo (entre 3 y 200 caracteres).",
+  NO_ENCONTRADO: "Ese registro ya no está disponible. Actualiza la lista.",
+  HAY_UN_REGISTRO_POSTERIOR: "Esta factura ya tiene un registro posterior: actúa sobre el último.",
+  ESPERANDO_RESPUESTA: "La AEAT todavía no ha respondido a esta factura. Espera a que conteste.",
+  NIF_CAMBIADO: "El NIF del obligado ha cambiado desde que se registró la factura: no se puede subsanar ni anular desde aquí.",
+  ANULADA: "Esta factura ya está anulada en la AEAT.",
+  NOMBRE_NO_VALIDO: "El nombre del obligado no es válido (entre 1 y 120 caracteres)."
+};
 var VERIFACTU_QA_AUTO_ORIGEN = { VENTA: "tras una venta", BARRIDO: "revisión de cada minuto", ACTIVACION: "al activarlo" };
 var VERIFACTU_QA_AUTO_MOTIVO = {
   SIN_PERMISO: "Necesitas el permiso para cambiar el emisor fiscal de este local.",
@@ -2953,6 +2967,8 @@ function VerifactuPanelQa({ empresaId, localId }) {
   const [ahora, setAhora] = (0, import_react4.useState)(() => Date.now());
   const [auto, setAuto] = (0, import_react4.useState)(null);
   const [cambiandoAuto, setCambiandoAuto] = (0, import_react4.useState)(false);
+  const [accion, setAccion] = (0, import_react4.useState)(null);
+  const [guardandoAccion, setGuardandoAccion] = (0, import_react4.useState)(false);
   const solicitud = (0, import_react4.useRef)(0);
   const cargar = async (silencioso = false) => {
     if (!empresaId || !localId) return;
@@ -2973,7 +2989,7 @@ function VerifactuPanelQa({ empresaId, localId }) {
       if (n === solicitud.current && !silencioso) setCargando(false);
     }
   };
-  (0, import_react4.useEffect)(() => { setDatos(null); setAuto(null); setError(""); setAviso(""); cargar(); }, [empresaId, localId]);
+  (0, import_react4.useEffect)(() => { setDatos(null); setAuto(null); setAccion(null); setError(""); setAviso(""); cargar(); }, [empresaId, localId]);
   const noAntesDe = datos?.flujo?.no_antes_de ? Date.parse(datos.flujo.no_antes_de) : NaN;
   const segundosEspera = Number.isFinite(noAntesDe) ? Math.ceil((noAntesDe - ahora) / 1000) : 0;
   (0, import_react4.useEffect)(() => {
@@ -2991,6 +3007,25 @@ function VerifactuPanelQa({ empresaId, localId }) {
       setError(e2?.message || configMensajeError(e2));
     } finally {
       setCambiandoAuto(false);
+      await cargar();
+    }
+  };
+  const motivoAccion = (accion?.motivo || "").trim();
+  const motivoAccionValido = motivoAccion.length >= 3 && motivoAccion.length <= 200;
+  const confirmarAccion = async () => {
+    if (!accion || !motivoAccionValido) return;
+    setError(""); setAviso(""); setGuardandoAccion(true);
+    try {
+      const rpc = accion.tipo === "ANULAR" ? "abc_verifactu_qa_anular" : "abc_verifactu_qa_subsanar";
+      const r2 = await configRpc(rpc, { p_empresa_id: empresaId, p_local_id: localId, p_registro_id: accion.id, p_motivo: motivoAccion });
+      if (!r2?.ok) throw new Error(VERIFACTU_QA_OPERATIVA_MOTIVO[r2?.motivo] || "No se pudo crear el registro.");
+      const que = accion.tipo === "ANULAR" ? "Anulación" : "Subsanación";
+      setAviso(`${que} de ${r2.num_serie_factura} creada (registro n.º ${r2.secuencia}). ${autoActivo ? "Se enviará sola en unos segundos." : "Pulsa «Enviar a la AEAT (pruebas)» para enviarla."}`);
+      setAccion(null);
+    } catch (e2) {
+      setError(e2?.message || configMensajeError(e2));
+    } finally {
+      setGuardandoAccion(false);
       await cargar();
     }
   };
@@ -3070,13 +3105,35 @@ function VerifactuPanelQa({ empresaId, localId }) {
       h("div", { className: "space-y-2", "data-verifactu-registros": registros.length },
         registros.map((r2) => {
           const [texto, tono] = r2.registro_estado === "BLOQUEADO" ? ["No encadenado", "red"] : VERIFACTU_QA_ESTADOS[r2.estado] || [r2.estado || "—", "amber"];
+          const tipo = r2.tipo_registro === "ANULACION" ? "ANULACION" : r2.subsanacion === "S" ? "SUBSANACION" : "ALTA";
+          const marcas = [r2.subsanacion === "S" ? "Subsanacion S" : "", r2.rechazo_previo ? `RechazoPrevio ${r2.rechazo_previo}` : "", r2.sin_registro_previo === "S" ? "SinRegistroPrevio S" : ""].filter(Boolean).join(" · ");
+          const op = r2.operativa || {};
+          const abierta = accion?.id === r2.id ? accion : null;
           return h("div", { key: r2.id, className: "rounded-lg p-2 text-[12px]", style: { background: C2.surface, border: `1px solid ${C2.line}` }, "data-verifactu-registro": r2.num_serie_factura || r2.id },
             h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
-              h("div", { className: "font-medium" }, r2.num_serie_factura || "Sin número", h("span", { className: "font-normal", style: { color: C2.inkSoft } }, ` · ${r2.fecha_expedicion || "—"} · ${verifactuQaImporte(r2.importe_total)}`)),
+              h("div", { className: "font-medium" }, r2.num_serie_factura || "Sin número",
+                h("span", { className: "ml-1 text-[11px] px-1.5 py-0.5 rounded", style: tipo === "ANULACION" ? color("red") : { border: `1px solid ${C2.line}` }, "data-verifactu-tipo": tipo }, VERIFACTU_QA_TIPO[tipo]),
+                h("span", { className: "font-normal", style: { color: C2.inkSoft } }, ` · ${r2.fecha_expedicion || "—"}${tipo === "ANULACION" ? "" : ` · ${verifactuQaImporte(r2.importe_total)}`}`)),
               h("span", { className: "text-[11px] px-2 py-0.5 rounded-full", style: color(tono), "data-verifactu-estado": r2.estado || r2.registro_estado }, texto)),
             r2.csv ? h("div", { className: "mt-1" }, "CSV de la AEAT: ", h("span", { className: "font-mono" }, r2.csv)) : null,
             r2.codigo_error ? h("div", { className: "mt-1", style: { color: tono === "red" ? C2.red : C2.ink } }, `Aviso ${r2.codigo_error}: ${r2.descripcion_error || ""}`) : null,
             r2.motivo_bloqueo ? h("div", { className: "mt-1", style: { color: C2.red } }, `Motivo: ${r2.motivo_bloqueo}`) : null,
+            r2.corrige ? h("div", { className: "mt-1" }, `Motivo indicado: ${r2.motivo_usuario || "—"}${marcas ? ` · ${marcas}` : ""}`) : null,
+            !abierta && (op.puede_subsanar || op.puede_anular) ? h("div", { className: "flex flex-wrap gap-2 mt-2", "data-verifactu-acciones": r2.num_serie_factura || r2.id },
+              op.puede_subsanar ? h(Btn, { small: true, variant: "ghost", onClick: () => { setError(""); setAviso(""); setAccion({ id: r2.id, tipo: "SUBSANAR", motivo: "", num: r2.num_serie_factura, rechazo: op.existe_en_aeat === false }); }, disabled: guardandoAccion || enviando }, "Subsanar") : null,
+              op.puede_anular ? h(Btn, { small: true, variant: "ghost", onClick: () => { setError(""); setAviso(""); setAccion({ id: r2.id, tipo: "ANULAR", motivo: "", num: r2.num_serie_factura, rechazo: op.existe_en_aeat === false }); }, disabled: guardandoAccion || enviando }, "Anular") : null) : null,
+            abierta ? h("div", { className: "mt-2 p-2 rounded-lg", style: { border: `1px solid ${abierta.tipo === "ANULAR" ? C2.red : C2.line}` }, "data-verifactu-confirmar": abierta.tipo },
+              h("div", { className: "font-medium mb-1" }, abierta.tipo === "ANULAR" ? `¿Anular la factura ${abierta.num} ante la AEAT?` : `¿Subsanar el registro de ${abierta.num}?`),
+              h("div", { className: "mb-2", style: { color: C2.inkSoft } }, abierta.tipo === "ANULAR"
+                ? `Se añadirá a la cadena un registro de anulación${abierta.rechazo ? " (la AEAT no tiene esta factura, irá como «sin registro previo»)" : ""}. La AEAT dará la factura por anulada y ya no se podrá subsanar. No devuelve el dinero ni cambia el cobro: para una devolución se usa una factura rectificativa.`
+                : `Se añadirá a la cadena un registro nuevo de esta factura con los mismos importes${abierta.rechazo ? " (la AEAT la rechazó, irá como «alta por rechazo»)" : ""}. Sirve para corregir datos sin cambiar importes; para cambiar importes hace falta una factura rectificativa.`),
+              h("label", { className: "block text-[11px] mb-1", htmlFor: `vf-motivo-${r2.id}` }, "Motivo (obligatorio, queda guardado con el registro)"),
+              h("input", { id: `vf-motivo-${r2.id}`, className: "w-full rounded-lg px-2 py-1 mb-2 text-[12px]", style: { border: `1px solid ${C2.line}`, background: C2.surface }, maxLength: 200, value: abierta.motivo, autoFocus: true,
+                onChange: (ev) => setAccion({ ...abierta, motivo: ev.target.value }), "aria-invalid": abierta.motivo.trim().length > 0 && !motivoAccionValido }),
+              h("div", { className: "flex flex-wrap gap-2" },
+                h(Btn, { small: true, variant: abierta.tipo === "ANULAR" ? "danger" : "primary", onClick: confirmarAccion, disabled: !motivoAccionValido || guardandoAccion },
+                  guardandoAccion ? "Guardando…" : abierta.tipo === "ANULAR" ? "Sí, anular factura" : "Sí, subsanar"),
+                h(Btn, { small: true, variant: "ghost", onClick: () => setAccion(null), disabled: guardandoAccion }, "Cancelar"))) : null,
             h("div", { className: "mt-1 text-[11px]", style: { color: C2.inkSoft } }, `Registro n.º ${r2.secuencia ?? "—"} · huella ${r2.huella_inicio ? r2.huella_inicio + "…" : "—"} · creado ${verifactuQaFecha(r2.creado_at)}${r2.intentos ? ` · ${r2.intentos} envío${r2.intentos === 1 ? "" : "s"}` : ""}`));
         })),
       envios.length ? h("div", { className: "mt-3" },

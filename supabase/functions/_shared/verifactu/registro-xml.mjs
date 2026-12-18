@@ -98,6 +98,38 @@ function importe(valor, campo) {
   return t;
 }
 
+/**
+ * Marcas de la operativa de alta (Validaciones y errores v1.2.2, §3.1.3.2 y anexo 6.1):
+ *   alta normal                      → sin marcas (Subsanacion y RechazoPrevio = N)
+ *   alta por rechazo                 → Subsanacion S + RechazoPrevio X
+ *   alta de subsanación              → Subsanacion S
+ *   alta por rechazo de subsanación  → Subsanacion S + RechazoPrevio S
+ * La AEAT no admite RechazoPrevio S o X sin Subsanacion S.
+ */
+function marcasAlta(subsanacion, rechazoPrevio) {
+  const s = subsanacion ?? "N";
+  const r = rechazoPrevio ?? "N";
+  if (!["S", "N"].includes(s)) fail("VF_MARCA_INVALIDA", "subsanacion debe ser S o N");
+  if (!["S", "N", "X"].includes(r)) fail("VF_MARCA_INVALIDA", "rechazoPrevio debe ser S, N o X");
+  if (r !== "N" && s !== "S") fail("VF_MARCA_INVALIDA", "rechazoPrevio S o X exige subsanacion S");
+  return (s === "S" ? el("Subsanacion", "S") : "") + (r !== "N" ? el("RechazoPrevio", r) : "");
+}
+
+/**
+ * Marcas de la operativa de anulación (anexo 6.2):
+ *   anulación                              → sin marcas
+ *   anulación por rechazo                  → RechazoPrevio S
+ *   anulación sin registro previo          → SinRegistroPrevio S
+ *   anulación por rechazo sin registro previo → SinRegistroPrevio S + RechazoPrevio S
+ */
+function marcasAnulacion(sinRegistroPrevio, rechazoPrevio) {
+  const s = sinRegistroPrevio ?? "N";
+  const r = rechazoPrevio ?? "N";
+  if (!["S", "N"].includes(s)) fail("VF_MARCA_INVALIDA", "sinRegistroPrevio debe ser S o N");
+  if (!["S", "N"].includes(r)) fail("VF_MARCA_INVALIDA", "rechazoPrevio de una anulación debe ser S o N");
+  return (s === "S" ? el("SinRegistroPrevio", "S") : "") + (r === "S" ? el("RechazoPrevio", "S") : "");
+}
+
 function el(nombre, contenido) {
   return `<sum1:${nombre}>${contenido}</sum1:${nombre}>`;
 }
@@ -193,6 +225,7 @@ export async function construirRegistroAlta(datos) {
   const anterior = normalizarAnterior(datos?.anterior);
   const fechaHora = fechaHoraHuso(datos?.fechaHoraHusoGenRegistro, "fechaHoraHusoGenRegistro");
   const si = sistemaInformatico(datos?.sistemaInformatico);
+  const marcas = marcasAlta(datos?.subsanacion, datos?.rechazoPrevio);
 
   const cadena = cadenaHuellaAlta({
     idEmisorFactura: emisorNif,
@@ -216,6 +249,7 @@ export async function construirRegistroAlta(datos) {
           el("FechaExpedicionFactura", fechaExp),
       ) +
       el("NombreRazonEmisor", escapar(emisorNombre)) +
+      marcas +
       el("TipoFactura", tipoFactura) +
       (tipoFactura === "R5" ? el("TipoRectificativa", "I") : "") +
       el("DescripcionOperacion", escapar(descripcion)) +
@@ -238,6 +272,7 @@ export async function construirRegistroAnulacion(datos) {
   const anterior = normalizarAnterior(datos?.anterior);
   const fechaHora = fechaHoraHuso(datos?.fechaHoraHusoGenRegistro, "fechaHoraHusoGenRegistro");
   const si = sistemaInformatico(datos?.sistemaInformatico);
+  const marcas = marcasAnulacion(datos?.sinRegistroPrevio, datos?.rechazoPrevio);
 
   const cadena = cadenaHuellaAnulacion({
     idEmisorFacturaAnulada: emisorNif,
@@ -257,6 +292,7 @@ export async function construirRegistroAnulacion(datos) {
           el("NumSerieFacturaAnulada", escapar(numSerie)) +
           el("FechaExpedicionFacturaAnulada", fechaExp),
       ) +
+      marcas +
       xmlEncadenamiento(anterior) +
       xmlSistemaInformatico(si) +
       el("FechaHoraHusoGenRegistro", escapar(fechaHora)) +

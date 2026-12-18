@@ -120,5 +120,5 @@ El vídeo y las capturas se entregaron por el chat. No se guardan en el reposito
 
 - El terminal de prueba «QA terminal A2» tiene un id que no es un UUID válido (ver la fase 3c, §10). Falta decidir si se corrige el dato o si el TPV debe avisar antes de cobrar.
 - Borrar los secretos `VERIFACTU_QA_CERT_PEM` y `VERIFACTU_QA_KEY_PEM` cuando terminen las pruebas. Lo hace el propietario.
-- Fase 5: subsanación y anulaciones.
+- Fase 5: subsanación y anulaciones. Hecha: ver [fase 5](D6_VERIFACTU_PROPIO_FASE5_2026-12-18.md).
 - Fase 6: declaración responsable y paso a producción. Necesita autorización expresa.

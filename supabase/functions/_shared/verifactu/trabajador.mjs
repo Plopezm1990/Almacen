@@ -12,7 +12,7 @@
  *
  * Funciona igual en Node (pruebas) y en Deno (función de servidor).
  */
-import { construirEnvio, construirRegistroAlta } from "./registro-xml.mjs";
+import { construirEnvio, construirRegistroAlta, construirRegistroAnulacion } from "./registro-xml.mjs";
 import { clasificarFalloTransporte, interpretarRespuesta, sanearMensaje } from "./respuesta.mjs";
 import { envolverSoap } from "./transporte.mjs";
 
@@ -25,10 +25,20 @@ function fail(code, message) {
   throw error;
 }
 
-/** Fila del lote (abc_verifactu_registros) → datos de construirRegistroAlta. */
+/** Marca guardada en la base de datos ('S', 'X' o nula) → valor para registro-xml.mjs. */
+function marca(valor) {
+  return valor == null ? undefined : String(valor);
+}
+
+/**
+ * Fila del lote (abc_verifactu_registros) → datos de construirRegistroAlta.
+ * Las subsanaciones (fase 5) son altas con sus marcas Subsanacion y RechazoPrevio.
+ */
 export function datosDesdeFila(fila, sistemaInformatico = null) {
   if (!fila || typeof fila !== "object") fail("VF_FILA_INVALIDA", "Fila del lote vacía");
   return {
+    subsanacion: marca(fila.subsanacion),
+    rechazoPrevio: marca(fila.rechazo_previo),
     obligado: { nombreRazon: fila.nombre_razon_emisor, nif: fila.id_emisor },
     numSerieFactura: fila.num_serie_factura,
     fechaExpedicionFactura: fila.fecha_expedicion,
@@ -41,6 +51,31 @@ export function datosDesdeFila(fila, sistemaInformatico = null) {
     fechaHoraHusoGenRegistro: fila.fecha_hora_huso_gen,
     sistemaInformatico,
   };
+}
+
+/** Fila de anulación del lote (fase 5) → datos de construirRegistroAnulacion. */
+export function datosAnulacionDesdeFila(fila, sistemaInformatico = null) {
+  if (!fila || typeof fila !== "object") fail("VF_FILA_INVALIDA", "Fila del lote vacía");
+  return {
+    factura: {
+      idEmisorFactura: fila.id_emisor,
+      numSerieFactura: fila.num_serie_factura,
+      fechaExpedicionFactura: fila.fecha_expedicion,
+    },
+    sinRegistroPrevio: marca(fila.sin_registro_previo),
+    rechazoPrevio: marca(fila.rechazo_previo),
+    anterior: fila.anterior ? { ...fila.anterior, huella: fila.huella_anterior } : null,
+    fechaHoraHusoGenRegistro: fila.fecha_hora_huso_gen,
+    sistemaInformatico,
+  };
+}
+
+/** Construye el registro de la fila según su tipo (ALTA por defecto, como en las fases 2 a 4). */
+async function construirDesdeFila(fila, fabricante) {
+  const tipo = fila?.tipo_registro ?? "ALTA";
+  if (tipo === "ALTA") return construirRegistroAlta(datosDesdeFila(fila, fabricante));
+  if (tipo === "ANULACION") return construirRegistroAnulacion(datosAnulacionDesdeFila(fila, fabricante));
+  return fail("VF_TIPO_REGISTRO_DESCONOCIDO", `Tipo de registro desconocido: ${tipo}`);
 }
 
 /**
@@ -57,13 +92,19 @@ export async function prepararEnvio(lote) {
   if (filas.length === 0) fail("VF_LOTE_VACIO", "El lote no tiene registros");
   const registros = [];
   let secuenciaPrevia = null;
+  const facturas = new Set();
   for (const fila of filas) {
+    // La AEAT responde por factura: dos registros de la misma factura en un envío no se podrían distinguir.
+    if (facturas.has(fila?.num_serie_factura)) {
+      fail("VF_FACTURA_REPETIDA_EN_LOTE", `El lote lleva dos registros de ${fila?.num_serie_factura}`);
+    }
+    facturas.add(fila?.num_serie_factura);
     const secuencia = Number(fila?.secuencia);
     if (secuenciaPrevia !== null && !(secuencia > secuenciaPrevia)) {
       fail("VF_LOTE_DESORDENADO", "Los registros del lote no van en orden de secuencia");
     }
     secuenciaPrevia = secuencia;
-    const registro = await construirRegistroAlta(datosDesdeFila(fila, fabricante));
+    const registro = await construirDesdeFila(fila, fabricante);
     if (registro.huella !== fila.huella) {
       fail("VF_HUELLA_DISTINTA", `La huella recalculada de ${fila.num_serie_factura} no coincide con la guardada`);
     }

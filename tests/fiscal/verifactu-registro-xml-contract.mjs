@@ -183,3 +183,61 @@ test("revisión final: la fecha de expedición debe existir en el calendario", a
   }
   await construirRegistroAlta(datosAlta({ fechaExpedicionFactura: "29-02-2028" }));
 });
+
+// Fase 5: operativas de alta y anulación (Validaciones y errores v1.2.2, §3.1.3.2 y anexo 6).
+
+const anulada = { idEmisorFactura: "89890001K", numSerieFactura: "T-2026/000001", fechaExpedicionFactura: "17-12-2026" };
+
+test("fase 5: cada operativa de alta pone sus marcas en su sitio y pasa el XSD", async () => {
+  const casos = [
+    [{}, ""],
+    [{ subsanacion: "N", rechazoPrevio: "N" }, ""],
+    [{ subsanacion: "S" }, "<sum1:Subsanacion>S</sum1:Subsanacion>"],
+    [{ subsanacion: "S", rechazoPrevio: "X" }, "<sum1:Subsanacion>S</sum1:Subsanacion><sum1:RechazoPrevio>X</sum1:RechazoPrevio>"],
+    [{ subsanacion: "S", rechazoPrevio: "S" }, "<sum1:Subsanacion>S</sum1:Subsanacion><sum1:RechazoPrevio>S</sum1:RechazoPrevio>"],
+  ];
+  for (const [marcas, esperado] of casos) {
+    const r = await construirRegistroAlta(datosAlta(marcas));
+    assert.ok(r.xml.includes(`</sum1:NombreRazonEmisor>${esperado}<sum1:TipoFactura>`), JSON.stringify(marcas));
+    validar(envio([r]));
+  }
+});
+
+test("fase 5: las marcas no cambian la huella del alta", async () => {
+  const normal = await construirRegistroAlta(datosAlta());
+  const subsanada = await construirRegistroAlta(datosAlta({ subsanacion: "S", rechazoPrevio: "X" }));
+  assert.equal(subsanada.huella, normal.huella);
+});
+
+test("fase 5: combinaciones de alta que la AEAT no admite se rechazan antes de enviar", async () => {
+  for (const marcas of [
+    { rechazoPrevio: "X" },
+    { rechazoPrevio: "S" },
+    { subsanacion: "N", rechazoPrevio: "S" },
+    { subsanacion: "s" },
+    { subsanacion: "S", rechazoPrevio: "Z" },
+  ]) {
+    await assert.rejects(construirRegistroAlta(datosAlta(marcas)), { code: "VF_MARCA_INVALIDA" }, JSON.stringify(marcas));
+  }
+});
+
+test("fase 5: cada operativa de anulación pone sus marcas y pasa el XSD", async () => {
+  const casos = [
+    [{}, ""],
+    [{ rechazoPrevio: "S" }, "<sum1:RechazoPrevio>S</sum1:RechazoPrevio>"],
+    [{ sinRegistroPrevio: "S" }, "<sum1:SinRegistroPrevio>S</sum1:SinRegistroPrevio>"],
+    [{ sinRegistroPrevio: "S", rechazoPrevio: "S" }, "<sum1:SinRegistroPrevio>S</sum1:SinRegistroPrevio><sum1:RechazoPrevio>S</sum1:RechazoPrevio>"],
+  ];
+  for (const [marcas, esperado] of casos) {
+    const r = await construirRegistroAnulacion({ factura: anulada, anterior: null, fechaHoraHusoGenRegistro: "2026-12-18T10:00:00+01:00", ...marcas });
+    assert.ok(r.xml.includes(`</sum1:IDFactura>${esperado}<sum1:Encadenamiento>`), JSON.stringify(marcas));
+    validar(envio([r]));
+  }
+});
+
+test("fase 5: una anulación no admite RechazoPrevio X", async () => {
+  await assert.rejects(
+    construirRegistroAnulacion({ factura: anulada, anterior: null, fechaHoraHusoGenRegistro: "2026-12-18T10:00:00+01:00", rechazoPrevio: "X" }),
+    { code: "VF_MARCA_INVALIDA" },
+  );
+});

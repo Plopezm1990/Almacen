@@ -49,3 +49,21 @@ test("fase 4: el interruptor del envío automático usa solo sus dos funciones y
   assert.match(panel, /const refrescar = !!datos\?\.ok && autoActivo && \(pendientes > 0 \|\| datos\?\.flujo\?\.envio_en_curso === true\);/);
   assert.match(panel, /return \(\) => clearInterval\(t2\);\n  \}, \[refrescar, empresaId, localId\]\);/);
 });
+
+test("fase 5: subsanar y anular usan solo sus dos funciones, con motivo y confirmación", () => {
+  const rpcs = [...panel.matchAll(/configRpc\((?:"([^"]+)"|(rpc))/g)].map((m) => m[1] || m[2]);
+  assert.deepEqual([...new Set(rpcs)].sort(), ["abc_verifactu_qa_auto_estado", "abc_verifactu_qa_configurar_auto", "abc_verifactu_qa_estado_local", "rpc"].sort());
+  assert.match(panel, /const rpc = accion\.tipo === "ANULAR" \? "abc_verifactu_qa_anular" : "abc_verifactu_qa_subsanar";/);
+  assert.match(panel, /p_registro_id: accion\.id, p_motivo: motivoAccion/);
+  // Las marcas de la AEAT las decide el servidor: la pantalla no las envía.
+  assert.doesNotMatch(panel, /p_(rechazo_previo|sin_registro_previo|subsanacion)/);
+  // Motivo de 3 a 200 caracteres antes de poder confirmar.
+  assert.match(panel, /motivoAccion\.length >= 3 && motivoAccion\.length <= 200/);
+  assert.match(panel, /disabled: !motivoAccionValido \|\| guardandoAccion/);
+  // Los botones solo aparecen si el servidor dice que se puede.
+  assert.match(panel, /op\.puede_subsanar \? h\(Btn/);
+  assert.match(panel, /op\.puede_anular \? h\(Btn/);
+  // La anulación avisa de que no devuelve dinero y usa el botón de peligro.
+  assert.match(panel, /No devuelve el dinero ni cambia el cobro/);
+  assert.match(panel, /variant: abierta\.tipo === "ANULAR" \? "danger" : "primary"/);
+});

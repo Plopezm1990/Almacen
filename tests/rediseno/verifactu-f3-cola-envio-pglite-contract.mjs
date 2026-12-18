@@ -14,6 +14,7 @@
  *   6. Envío abandonado (5 minutos sin respuesta): sus registros quedan DESCONOCIDO y se reintentan.
  *   7. Seguridad (solo service_role) e idempotencia.
  *   (11. Fase 4: envío automático con pg_net, pg_cron y Vault simulados.)
+ *   (12. Fase 5: subsanación y anulación con las marcas del anexo 6 de «Validaciones y errores».)
  *   8. Integración con el trabajador real (fiscal/verifactu/trabajador.mjs) y una AEAT simulada:
  *      las huellas de la base de datos coinciden con las del XML y el resultado queda anotado.
  */
@@ -33,6 +34,7 @@ const MIG3 = await readFile(path.join(raiz, 'supabase/migrations/20261219120000_
 const MIG3B = await readFile(path.join(raiz, 'supabase/migrations/20261219130000_abc_verifactu_f3b_fabricante_reenvio_qa.sql'), 'utf8');
 const MIG3C = await readFile(path.join(raiz, 'supabase/migrations/20261219140000_abc_verifactu_f3c_panel_qa.sql'), 'utf8');
 const MIG4 = await readFile(path.join(raiz, 'supabase/migrations/20261219150000_abc_verifactu_f4_envio_automatico_qa.sql'), 'utf8');
+const MIG5 = await readFile(path.join(raiz, 'supabase/migrations/20261219160000_abc_verifactu_f5_subsanacion_anulacion_qa.sql'), 'utf8');
 
 let fallos = 0;
 function check(nombre, ok, detalle = '') {
@@ -576,6 +578,168 @@ const m4b = await exec(db, MIG4);
 check('la migración de la fase 4 aplicada dos veces no falla, conserva el token y no duplica el barrido', m4b.ok
   && (await uno(db, `select decrypted_secret t from vault.decrypted_secrets where name = 'verifactu_qa_auto_token'`)).t === token
   && (await uno(db, `select count(*)::int n from cron.job`)).n === 1, m4b.error);
+
+// 12. Fase 5: subsanación y anulación (Validaciones y errores v1.2.2, anexo 6)
+const m5 = await exec(db, MIG5);
+check('la migración de la fase 5 se aplica', m5.ok, m5.error);
+check('la cadena existente sigue siendo válida tras la fase 5', (await uno(db, `select private.abc_verifactu_verificar_cadena($1, $2) r`, [E, ENT])).r.ok === true);
+// Punto de partida limpio: todo lo anterior aceptado, sin espera ni detención.
+await exec(db, `update public.abc_verifactu_envio_estado set estado = 'ACEPTADO' where estado <> 'ACEPTADO';
+  update public.abc_verifactu_flujo set detenido_motivo = null, detenido_at = null, envio_en_curso = null, no_antes_de = null`);
+const reg = (id) => uno(db, `select * from public.abc_verifactu_registros where id = $1`, [id]);
+const colaDe = (id) => uno(db, `select * from public.abc_verifactu_envio_estado where registro_verifactu_id = $1`, [id]);
+const marcarCola = (id, estado) => exec(db, `update public.abc_verifactu_envio_estado set estado = '${estado}' where registro_verifactu_id = '${id}'`);
+const operativa = async (id) => (await uno(db, `select private.abc_verifactu_qa_operativa($1, $2, $3) r`, [E, ENT, id])).r;
+const pedir = async (fn, id, motivo = 'Prueba de la fase 5', usuario = U1, rol = 'authenticated') => {
+  const r = await comoPersona(usuario, rol, `select public.${fn}($1, $2, $3, $4) r`, [E, L, id, motivo]);
+  return r.ok ? r.filas[0].r : { error: r.error };
+};
+const ultimoReg = () => uno(db, `select * from public.abc_verifactu_registros where empresa_id = $1 and entidad_fiscal_id = $2
+  and estado = 'ENCADENADO' order by secuencia desc limit 1`, [E, ENT]);
+const cadenaOk = async () => (await uno(db, `select private.abc_verifactu_verificar_cadena($1, $2) r`, [E, ENT])).r;
+
+await emitir(db, venta(3));
+const ra = await ultimoReg();
+check('subsanar mientras la AEAT no ha respondido: ESPERANDO_RESPUESTA', (await pedir('abc_verifactu_qa_subsanar', ra.id)).motivo === 'ESPERANDO_RESPUESTA');
+await marcarCola(ra.id, 'RECHAZADO');
+const op1 = await operativa(ra.id);
+check('alta rechazada: no existe en la AEAT; subsanar con RechazoPrevio X y anular con SinRegistroPrevio S', op1.puede_subsanar && op1.puede_anular
+  && op1.existe_en_aeat === false && op1.subsanar.rechazo_previo === 'X' && op1.anular.sin_registro_previo === 'S'
+  && op1.anular.rechazo_previo === null, JSON.stringify(op1));
+check('subsanar sin la capacidad: SIN_PERMISO', (await pedir('abc_verifactu_qa_subsanar', ra.id, 'motivo', '22222222-2222-4222-8222-222222222222')).motivo === 'SIN_PERMISO');
+check('subsanar sin sesión: SIN_PERMISO', (await pedir('abc_verifactu_qa_subsanar', ra.id, 'motivo', null)).motivo === 'SIN_PERMISO');
+check('anon no puede subsanar ni anular', /permission denied/.test((await pedir('abc_verifactu_qa_subsanar', ra.id, 'motivo', null, 'anon')).error ?? '')
+  && /permission denied/.test((await pedir('abc_verifactu_qa_anular', ra.id, 'motivo', null, 'anon')).error ?? ''));
+check('el motivo es obligatorio (3 a 200 caracteres)', (await pedir('abc_verifactu_qa_subsanar', ra.id, '  ')).motivo === 'MOTIVO_NO_VALIDO'
+  && (await pedir('abc_verifactu_qa_anular', ra.id, 'x'.repeat(201))).motivo === 'MOTIVO_NO_VALIDO');
+check('un registro que no es del obligado del local: NO_ENCONTRADO', (await pedir('abc_verifactu_qa_subsanar', '00000000-0000-4000-8000-000000000999')).motivo === 'NO_ENCONTRADO');
+
+const previo = await ultimoReg();
+const s1 = await pedir('abc_verifactu_qa_subsanar', ra.id, 'Rechazada por el bloque SistemaInformatico');
+const sub1 = s1.ok ? await reg(s1.registro_id) : null;
+check('subsanar una alta rechazada: nuevo registro al final de la cadena con Subsanacion S y RechazoPrevio X', s1.ok === true
+  && sub1.tipo_registro === 'ALTA' && sub1.subsanacion === 'S' && sub1.rechazo_previo === 'X' && sub1.sin_registro_previo === null
+  && Number(sub1.secuencia) === Number(previo.secuencia) + 1 && sub1.huella_anterior === previo.huella
+  && sub1.registro_id === null && sub1.registro_corregido_id === ra.id && sub1.solicitado_por === U1, JSON.stringify([s1, sub1]).slice(0, 400));
+check('la subsanación conserva factura e importes y tiene huella nueva', sub1 && sub1.num_serie_factura === ra.num_serie_factura
+  && sub1.fecha_expedicion === ra.fecha_expedicion && sub1.importe_total === ra.importe_total && sub1.cuota_total === ra.cuota_total
+  && JSON.stringify(sub1.desglose) === JSON.stringify(ra.desglose) && sub1.huella !== ra.huella && sub1.fecha_hora_huso_gen !== ra.fecha_hora_huso_gen);
+check('la subsanación entra en la cola como PENDIENTE', (await colaDe(sub1.id))?.estado === 'PENDIENTE');
+check('la cadena sigue siendo válida con la subsanación', (await cadenaOk()).ok === true);
+check('el registro corregido ya no se puede corregir: HAY_UN_REGISTRO_POSTERIOR', (await pedir('abc_verifactu_qa_anular', ra.id)).motivo === 'HAY_UN_REGISTRO_POSTERIOR');
+check('reenviar rechazados tal cual no toca un rechazado que ya tiene subsanación', (await uno(db, `select public.abc_verifactu_qa_reintentar_rechazados($1, $2) r`, [E, ENT])).r.reintentados === 0
+  && (await colaDe(ra.id)).estado === 'RECHAZADO');
+
+// Un envío no lleva dos registros de la misma factura.
+await emitir(db, venta(4));
+const rb = await ultimoReg();
+await marcarCola(ra.id, 'PENDIENTE');
+const loteCorte = await reclamar();
+const numsCorte = (loteCorte.registros ?? []).map((x) => x.registro_verifactu_id);
+check('el lote se corta antes del segundo registro de la misma factura', loteCorte.ok && numsCorte.includes(ra.id)
+  && !numsCorte.includes(sub1.id) && !numsCorte.includes(rb.id), JSON.stringify(numsCorte));
+await registrar(loteCorte.envio_id, { nivel: 'ENVIO', outcome: 'RETRYABLE' });
+await marcarCola(ra.id, 'RECHAZADO');
+await sinEspera();
+
+/** AEAT simulada: responde Correcto (o lo indicado) a cada registro, alta o anulación. */
+const respuestaAeat = (estados = {}) => async (sobre) => {
+  enviados5.push(sobre);
+  const regs = [...sobre.matchAll(/<sum1:(RegistroAlta|RegistroAnulacion)>.*?<sum1:NumSerieFactura(?:Anulada)?>([^<]+)</g)];
+  const lineas = regs.map(([, tipo, n]) => {
+    let l = linea.replace(/T-2026\/000001/, n);
+    if (tipo === 'RegistroAnulacion') l = l.replace(/TipoOperacion>Alta</, 'TipoOperacion>Anulacion<');
+    if (estados[n] === 'Incorrecto') l = l.replace('<tikR:EstadoRegistro>Correcto</tikR:EstadoRegistro>',
+      '<tikR:EstadoRegistro>Incorrecto</tikR:EstadoRegistro><tikR:CodigoErrorRegistro>1100</tikR:CodigoErrorRegistro><tikR:DescripcionErrorRegistro>Valor no válido</tikR:DescripcionErrorRegistro>');
+    return l;
+  }).join('');
+  return { texto: CORRECTO.replace(/<tikR:RespuestaLinea>.*<\/tikR:RespuestaLinea>/s, lineas), httpStatus: 200 };
+};
+const enviados5 = [];
+const cicloF5 = async (estados) => {
+  await sinEspera();
+  return procesarCiclo({ reclamar: () => reclamar(), enviar: respuestaAeat(estados), registrar: (envio, r) => registrar(envio, r) });
+};
+const xsdOk = (sobre) => validarConXsd((sobre ?? '').replace(/^.*<soapenv:Body>(.*)<\/soapenv:Body>.*$/s, '<?xml version="1.0" encoding="UTF-8"?>$1'), 'SuministroLR.xsd');
+
+const c51 = await cicloF5();
+const env51 = enviados5.at(-1) ?? '';
+check('el trabajador envía la subsanación con Subsanacion S y RechazoPrevio X y la AEAT la acepta', c51.enviado && c51.outcome === 'ACCEPTED'
+  && /<sum1:NombreRazonEmisor>[^<]+<\/sum1:NombreRazonEmisor><sum1:Subsanacion>S<\/sum1:Subsanacion><sum1:RechazoPrevio>X<\/sum1:RechazoPrevio>/.test(env51)
+  && env51.includes(`<sum1:Huella>${sub1.huella}</sum1:Huella>`) && (await colaDe(sub1.id)).estado === 'ACEPTADO', JSON.stringify(c51).slice(0, 300));
+check('y el XML de la subsanación pasa el XSD oficial', xsdOk(env51).ok, xsdOk(env51).errores.join(' | '));
+
+const op2 = await operativa(sub1.id);
+check('subsanación aceptada: existe en la AEAT; subsanar sin RechazoPrevio y anular sin marcas', op2.existe_en_aeat === true
+  && op2.subsanar.rechazo_previo === null && op2.anular.sin_registro_previo === null && op2.anular.rechazo_previo === null, JSON.stringify(op2));
+const s2 = await pedir('abc_verifactu_qa_subsanar', sub1.id, 'Nombre del emisor corregido');
+check('segunda subsanación sin RechazoPrevio', s2.ok && s2.subsanacion === 'S' && s2.rechazo_previo === null, JSON.stringify(s2));
+await cicloF5({ [ra.num_serie_factura]: 'Incorrecto' });
+check('la AEAT rechaza la segunda subsanación', (await colaDe(s2.registro_id)).estado === 'RECHAZADO');
+check('tras una subsanación rechazada, la siguiente lleva RechazoPrevio S', (await operativa(s2.registro_id)).subsanar.rechazo_previo === 'S');
+
+await exec(db, `update public.entidades_fiscales set identificador_fiscal = 'B12345674' where id = '${ENT}'`);
+check('si el NIF del obligado ha cambiado no se corrige ni se anula: NIF_CAMBIADO', (await operativa(s2.registro_id)).motivo === 'NIF_CAMBIADO');
+await exec(db, `update public.entidades_fiscales set identificador_fiscal = '89890001K' where id = '${ENT}'`);
+
+const a1 = await pedir('abc_verifactu_qa_anular', s2.registro_id, 'Venta registrada por error');
+const anu1 = a1.ok ? await reg(a1.registro_id) : null;
+check('anular una factura que existe en la AEAT: RegistroAnulacion sin marcas y sin importes', a1.ok && anu1.tipo_registro === 'ANULACION'
+  && anu1.sin_registro_previo === null && anu1.rechazo_previo === null && anu1.subsanacion === null
+  && anu1.importe_total === null && anu1.desglose === null && anu1.num_serie_factura === ra.num_serie_factura, JSON.stringify(a1));
+check('la anulación usa la cadena de anulación', anu1 && anu1.cadena.startsWith(`IDEmisorFacturaAnulada=89890001K&NumSerieFacturaAnulada=${ra.num_serie_factura}&`));
+check('la cadena sigue siendo válida con la anulación', (await cadenaOk()).ok === true);
+await cicloF5({ [ra.num_serie_factura]: 'Incorrecto' });
+check('la AEAT rechaza la anulación', (await colaDe(anu1.id)).estado === 'RECHAZADO');
+const a2 = await pedir('abc_verifactu_qa_anular', anu1.id, 'Reintento de la anulación');
+check('tras una anulación rechazada, la siguiente lleva RechazoPrevio S', a2.ok && a2.rechazo_previo === 'S' && a2.sin_registro_previo === null, JSON.stringify(a2));
+const c54 = await cicloF5();
+const env54 = enviados5.at(-1) ?? '';
+check('el trabajador envía la anulación y la AEAT la acepta', c54.outcome === 'ACCEPTED' && (await colaDe(a2.registro_id)).estado === 'ACEPTADO'
+  && /<sum1:RegistroAnulacion>.*<sum1:RechazoPrevio>S<\/sum1:RechazoPrevio><sum1:Encadenamiento>/s.test(env54), JSON.stringify(c54).slice(0, 200));
+check('y el XML de la anulación pasa el XSD oficial', xsdOk(env54).ok, xsdOk(env54).errores.join(' | '));
+const op3 = await operativa(a2.registro_id);
+check('factura anulada: ya no se puede subsanar ni anular (ANULADA)', op3.anulada === true && op3.motivo === 'ANULADA' && !op3.puede_subsanar && !op3.puede_anular);
+
+// Anulación de una factura que la AEAT nunca registró.
+await emitir(db, venta(5));
+const rc = await ultimoReg();
+await cicloF5({ [rc.num_serie_factura]: 'Incorrecto' });
+const a3 = await pedir('abc_verifactu_qa_anular', rc.id, 'Venta duplicada por error');
+check('anular una factura que la AEAT rechazó: SinRegistroPrevio S', a3.ok && a3.sin_registro_previo === 'S' && a3.rechazo_previo === null, JSON.stringify(a3));
+const c55 = await cicloF5();
+const env55 = enviados5.at(-1) ?? '';
+check('se envía con SinRegistroPrevio S y pasa el XSD', c55.outcome === 'ACCEPTED' && /<sum1:SinRegistroPrevio>S<\/sum1:SinRegistroPrevio>/.test(env55) && xsdOk(env55).ok);
+check('la cadena completa sigue siendo válida', (await cadenaOk()).ok === true);
+
+// Restricciones e inmutabilidad.
+const mal1 = await intenta(db, `insert into public.abc_verifactu_registros(empresa_id, entidad_fiscal_id, local_id, documento_id, tipo_registro, estado, motivo_bloqueo, registro_corregido_id, subsanacion)
+  values ($1, $2, $3, $4, 'ANULACION', 'BLOQUEADO', 'x', $5, 'S')`, [E, ENT, L, ra.documento_id, ra.id]);
+check('una anulación no puede llevar Subsanacion ni ser un registro bloqueado', !mal1.ok && /abc_verifactu_f5_/.test(mal1.error), mal1.error);
+const mal2 = await intenta(db, `insert into public.abc_verifactu_registros(empresa_id, entidad_fiscal_id, local_id, documento_id, estado, motivo_bloqueo)
+  values ($1, $2, $3, $4, 'BLOQUEADO', 'x')`, [E, ENT, L, ra.documento_id]);
+check('un registro sin venta ni registro corregido no se admite', !mal2.ok && /abc_verifactu_f5_origen_ck/.test(mal2.error), mal2.error);
+const mal3 = await intenta(db, `update public.abc_verifactu_registros set motivo_usuario = 'cambio' where id = $1`, [a2.registro_id]);
+check('los registros de la fase 5 tampoco se pueden modificar', !mal3.ok && /verifactu_registro_inmutable/.test(mal3.error), mal3.error);
+const perm5 = await uno(db, `select
+  has_function_privilege('authenticated', 'public.abc_verifactu_qa_subsanar(text,text,uuid,text)', 'execute') su,
+  has_function_privilege('authenticated', 'public.abc_verifactu_qa_anular(text,text,uuid,text)', 'execute') an,
+  has_function_privilege('anon', 'public.abc_verifactu_qa_subsanar(text,text,uuid,text)', 'execute') su_anon,
+  has_function_privilege('authenticated', 'private.abc_verifactu_qa_operativa(text,uuid,uuid)', 'execute') op,
+  has_function_privilege('authenticated', 'private.abc_verifactu_qa_crear_seguimiento(text,text,uuid,text,text)', 'execute') cs,
+  has_function_privilege('authenticated', 'public.abc_verifactu_qa_reclamar_lote(text,uuid,integer)', 'execute') rl`);
+check('subsanar y anular: solo authenticated; las funciones internas y el lote, nadie con sesión', perm5.su && perm5.an && !perm5.su_anon && !perm5.op && !perm5.cs && !perm5.rl, JSON.stringify(perm5));
+
+// Panel.
+const pf5 = await comoPersona(U1, 'authenticated', `select public.abc_verifactu_qa_estado_local($1, $2, 100) r`, [E, L]);
+const df5 = pf5.ok ? pf5.filas[0].r : null;
+const filaAnu = df5?.registros.find((x) => x.id === a2.registro_id);
+const filaRc = df5?.registros.find((x) => x.id === rc.id);
+check('panel: cada registro trae su tipo, sus marcas, su motivo y qué se puede hacer', df5?.ok && filaAnu?.tipo_registro === 'ANULACION'
+  && filaAnu.rechazo_previo === 'S' && filaAnu.corrige === true && filaAnu.motivo_usuario === 'Reintento de la anulación'
+  && filaAnu.operativa?.motivo === 'ANULADA' && filaRc?.operativa?.motivo === 'HAY_UN_REGISTRO_POSTERIOR', pf5.error || JSON.stringify(filaAnu));
+check('panel: sigue sin devolver la cadena, el desglose ni la huella completa', df5 && !/"cadena"|"desglose"|"huella"/.test(JSON.stringify(df5)));
+check('la migración de la fase 5 aplicada dos veces no falla', (await exec(db, MIG5)).ok && (await cadenaOk()).ok === true);
 
 await db.close();
 console.log(fallos === 0 ? '\nVERIFACTU_F3_COLA=PASS' : `\nVERIFACTU_F3_COLA=FAIL (${fallos})`);

@@ -60,7 +60,8 @@ export function outcomeLinea(linea) {
     if (!linea?.duplicado) return "REJECTED";
     if (duplicado === "Correcta") return "ACCEPTED";
     if (duplicado === "AceptadaConErrores") return "ACCEPTED_WITH_ERRORS";
-    if (duplicado === "Anulada") return "REJECTED";
+    // Una anulación repetida de una factura ya anulada: la AEAT ya tiene lo que se pedía (fase 5).
+    if (duplicado === "Anulada") return linea?.tipoOperacion === "Anulacion" ? "ACCEPTED" : "REJECTED";
   }
   return "UNKNOWN";
 }
