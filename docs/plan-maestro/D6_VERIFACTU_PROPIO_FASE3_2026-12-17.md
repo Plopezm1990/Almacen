@@ -1,6 +1,6 @@
 # D6 · VERI*FACTU propio — Fase 3: envío al entorno de pruebas de la AEAT — 17/12/2026
 
-**Estado:** código y pruebas terminados en la rama `claude/determined-noether-ezmebw`. Migración y función aplicadas en QA el 18/12 (sección 6). **El mismo día la AEAT de pruebas registró la primera factura enviada por L&A Suite (CSV recibido, sección 9)**, después de corregir el NIF del fabricante (fase 3b). No se ha tocado producción.
+**Estado:** código y pruebas terminados en la rama `claude/determined-noether-ezmebw`. Migración y función aplicadas en QA el 18/12 (sección 6). **El mismo día la AEAT de pruebas registró la primera factura enviada por L&A Suite (CSV recibido, sección 9) y se probó el panel en el navegador: venta → panel → envío aceptado sin avisos (sección 10)**, después de corregir el NIF del fabricante (fase 3b). No se ha tocado producción.
 **Fase anterior:** [fase 2](D6_VERIFACTU_PROPIO_FASE2_2026-12-17.md) · **Hoja de ruta:** [plan de la fase 1](../superpowers/plans/2026-12-17-verifactu-fase1-nucleo.md)
 
 ## 1. Qué resuelve
@@ -143,10 +143,52 @@ Se reenvió `VF-PRUEBAS-000001` (el registro rechazado en la sección 7), apunta
 
 **Con esto la fase 3 queda probada de punta a punta en el entorno de pruebas:** venta en QA → registro con huella oficial → cola → envío con certificado → registro en la AEAT con CSV.
 
-## 10. Pasos siguientes
+## 10. Fase 3c: panel «VERI*FACTU (pruebas)» y prueba en el navegador (18/12/2026)
+
+**Para qué:** ver en pantalla, sin consola, qué registros VERI*FACTU tiene el local y enviarlos al entorno de pruebas de la AEAT con un botón.
+
+**Piezas:**
+
+- Migración `20261219140000_abc_verifactu_f3c_panel_qa.sql`, aplicada en QA como versión `20261218075527`. Crea la función de solo lectura `public.abc_verifactu_qa_estado_local(empresa, local, límite)`.
+  - Exige sesión y la capacidad `ABC_EMISOR_CAMBIAR`. Si falta, responde `SIN_PERMISO`.
+  - Devuelve el obligado con el NIF recortado a los 3 últimos caracteres, el control de flujo, los últimos registros con su estado, CSV y aviso, y los 5 últimos envíos.
+  - Nunca devuelve la cadena completa, el desglose, la huella completa ni los datos del fabricante.
+  - No la puede ejecutar el rol anónimo.
+- Panel en Configuración del local → Fiscalidad y AEAT (`VerifactuPanelQa` en `fuente.js` y en la fuente recuperada):
+  - Solo aparece en vista previa QA (`modoFiscalQa`).
+  - El botón «Enviar a la AEAT (pruebas)» llama únicamente a `verifactu-worker-qa` en modo `AEAT_PRUEBAS`.
+  - El botón está desactivado si no hay pendientes, si la AEAT pide esperar (muestra la cuenta atrás) o si el flujo está detenido.
+  - Muestra la etiqueta «Sin validez fiscal».
+- Pruebas:
+  - `tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs`, sección 10: permisos, NIF recortado, campos que no deben salir, orden y resumen.
+  - `tests/fiscal/verifactu-panel-qa-static-contract.mjs`.
+
+**Prueba grabada en el navegador** (vista previa servida en local, sin publicar nada; cuenta QA pm07; local QA-A2 apuntando un rato a la entidad de pruebas):
+
+1. Venta rápida de «Agua 50 cl (QA)» por 0,99 € en efectivo. El servidor emitió VF-PRUEBAS-000002 con su huella encadenada.
+2. El panel la mostró «Pendiente de enviar» (1 pendiente, 1 aceptado).
+3. Tras pulsar «Enviar a la AEAT (pruebas)», la AEAT de pruebas respondió **Correcto**, sin avisos, con CSV `A-FN5KGSFRVEAU6H` y respuesta en 1,4 s. El panel pasó a «Aceptado por la AEAT» y mostró la espera de 60 s que pide la AEAT.
+
+El vídeo y las capturas se entregaron a Pedro por el chat. No se guardan en el repositorio porque muestran datos reales del obligado.
+
+**Incidencias encontradas durante la prueba:**
+
+- El terminal de prueba «QA terminal A2» tiene un id que no es un UUID con versión (`c0000000-0000-0000-0000-…`). El TPV se niega a guardar el contexto de la cuenta con ese id y muestra «El contexto guardado de la cuenta o el pedido no es válido». El cobro se registra, pero la factura no llega a emitirse.
+  - Para la grabación se usó el terminal «QA PR244 terminal válido».
+  - Queda pendiente decidir si se corrige el dato de prueba o si el TPV debe avisar antes de cobrar.
+- Un intento anterior de la grabación dejó por ese motivo un cobro de 0,99 € sin factura. Se emitió después, como VF-PRUEBAS-000003, para poder cerrar la caja. Ese registro **sigue pendiente de enviar**. En el próximo envío lo más probable es que la AEAT lo acepte con el aviso 2004, porque ya han pasado más de 240 s desde que se generó.
+
+**Estado de QA al terminar:**
+
+- QA-A2 vuelve a su entidad normal y el producto Agua también.
+- La sesión de caja de la prueba está cerrada sin diferencia: 1,98 € contados y esperados.
+- No quedan pagos pendientes.
+- La huella de QA-A1 no ha cambiado (`…bae0/98`).
+
+## 11. Pasos siguientes
 
 1. Pedro borra los secretos `VERIFACTU_QA_CERT_PEM` y `VERIFACTU_QA_KEY_PEM` cuando ya no se necesiten más pruebas.
-2. Fase 4: envío automático justo después de cada venta y avisos en pantalla del estado de la cola.
+2. Fase 4: envío automático justo después de cada venta y avisos en pantalla del estado de la cola. Así se evita el aviso 2004.
 3. Fases 5 y 6: subsanación y anulaciones; declaración responsable y paso a producción.
 
 Producción no se toca en esta fase.
