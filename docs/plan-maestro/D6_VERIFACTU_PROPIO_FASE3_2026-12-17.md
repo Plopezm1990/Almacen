@@ -1,6 +1,6 @@
 # D6 · VERI*FACTU propio — Fase 3: envío al entorno de pruebas de la AEAT — 17/12/2026
 
-**Estado:** código y pruebas terminados en la rama `claude/determined-noether-ezmebw`. **El 18/12 se aplicó la migración y se desplegó la función en QA (sección 6); la cola está vacía y no se ha enviado nada a la AEAT.** El primer envío real al entorno de pruebas necesita un certificado electrónico que Pedro guarde él mismo en el servidor (sección 5). No se ha tocado producción.
+**Estado:** código y pruebas terminados en la rama `claude/determined-noether-ezmebw`. Migración y función aplicadas en QA el 18/12 (sección 6). **El mismo día la AEAT de pruebas registró la primera factura enviada por L&A Suite (CSV recibido, sección 9)**, después de corregir el NIF del fabricante (fase 3b). No se ha tocado producción.
 **Fase anterior:** [fase 2](D6_VERIFACTU_PROPIO_FASE2_2026-12-17.md) · **Hoja de ruta:** [plan de la fase 1](../superpowers/plans/2026-12-17-verifactu-fase1-nucleo.md)
 
 ## 1. Qué resuelve
@@ -110,9 +110,43 @@ No se ha enviado nada a la AEAT: no hay certificado guardado y la cola está vac
 1. Poner como fabricante, en pruebas, un NIF real (decisión de Pedro) sin tocarlo en el código ni en el repositorio.
 2. Permitir reenviar un registro RECHAZADO cuando el fallo se ha corregido (hoy RECHAZADO es definitivo en la cola).
 
-## 8. Pasos siguientes en QA (cada uno con autorización)
+## 8. Fase 3b: fabricante de pruebas y reenvío de rechazados
 
-1. Pedro guarda el certificado de pruebas (sección 5) y se decide la entidad fiscal de pruebas con el NIF del titular.
-2. Una venta en QA, envío al entorno de pruebas, y comprobar el CSV, el estado del registro y el tiempo de espera.
+Migración `20261219130000_abc_verifactu_f3b_fabricante_reenvio_qa.sql` y cambio en `registro-xml.mjs` / `trabajador.mjs` (y sus copias en `_shared`):
+
+| Pieza | Qué hace |
+|---|---|
+| Tabla `private.abc_verifactu_fabricante_qa` | Una sola fila (entorno PRUEBAS) con el NIF y el nombre del fabricante que se usan en pruebas. Se escribe en QA, **nunca en el repositorio**. RLS activa y sin permisos para `anon`, `authenticated` ni `PUBLIC`. |
+| `abc_verifactu_qa_reclamar_lote` | Igual que en la fase 3 y además devuelve `sistema_informatico` con ese fabricante. |
+| Trabajador | Pone ese NIF y ese nombre en el bloque `SistemaInformatico`. El resto de la identidad del sistema es fija. El bloque no forma parte de la huella, así que las huellas guardadas no cambian. Sin fila, sigue usando el marcador provisional. |
+| `abc_verifactu_qa_reintentar_rechazados` | Devuelve a PENDIENTE los registros RECHAZADOS de un obligado, una vez corregido el motivo. Es una decisión humana: solo `service_role`. |
+
+Pruebas: 2 nuevas en `tests/fiscal/verifactu-trabajador-contract.mjs` (el fabricante aparece en el XML, las huellas no cambian, pasa el XSD; NIF o nombre no válidos se rechazan) y una sección nueva en la prueba PGlite de la fase 3 (fabricante vacío, formato del NIF, flujo completo de un rechazo 4109, permisos, reenvío e idempotencia). Batería completa: 408 pruebas, solo falla la que ya fallaba antes (`tests/netlify-publish-boundary.mjs`).
+
+Aplicación en QA (18/12): migración registrada como `20261218074432`; tabla con RLS y 0 permisos de cliente; las dos funciones solo para `service_role`; función `verifactu-worker-qa` publicada otra vez (versión 4) y leída de vuelta con los módulos nuevos; QA-A1 sin cambios. El fabricante se copió dentro de la base de datos desde la entidad fiscal de pruebas, sin escribirlo a mano.
+
+## 9. Segundo envío: primera factura registrada por la AEAT (18/12/2026, con autorización)
+
+Se reenvió `VF-PRUEBAS-000001` (el registro rechazado en la sección 7), apuntando QA-A2 a la entidad de pruebas solo durante el envío y devolviéndolo después a su entidad normal.
+
+| Comprobación | Resultado |
+|---|---|
+| Respuesta | HTTP 200 en ~3,4 s; `EstadoEnvio` **ParcialmenteCorrecto**; `TiempoEsperaEnvio` 60 s |
+| CSV | **Recibido** (`A-K9NUCDD2LDPX59`): la AEAT ha registrado el envío |
+| Registro | **ACEPTADO_CON_ERRORES**, aviso **2004**: «El valor del campo FechaHoraHusoGenRegistro debe ser la fecha actual del sistema de la AEAT, admitiéndose un margen de error de: 240 segundos.» |
+| Bloque `SistemaInformatico` | Aceptado: el 4109 ha desaparecido |
+| Cola | Envío RESPONDIDO; segundo ciclo «SIN_PENDIENTES»; obligado no detenido; espera de 60 s respetada |
+| QA-A2 | Devuelto a su entidad normal justo después del envío |
+| QA-A1 | `269370974a89161a8d59534938d4bae0` / 98, sin cambios |
+
+**Por qué el aviso 2004.** El registro se generó al cerrar la venta, unos 30 minutos antes de este envío (el primer intento se rechazó por el fabricante). La AEAT exige que la fecha de generación esté a menos de 240 s de su reloj. Es un aviso, no un rechazo: el registro queda registrado y no hay que hacer nada con él. Lección para la fase 4: el envío tiene que salir enseguida después de generar el registro. Si el envío se retrasa (sin conexión, AEAT caída), los registros se aceptarán con este mismo aviso, que es el comportamiento esperado.
+
+**Con esto la fase 3 queda probada de punta a punta en el entorno de pruebas:** venta en QA → registro con huella oficial → cola → envío con certificado → registro en la AEAT con CSV.
+
+## 10. Pasos siguientes
+
+1. Pedro borra los secretos `VERIFACTU_QA_CERT_PEM` y `VERIFACTU_QA_KEY_PEM` cuando ya no se necesiten más pruebas.
+2. Fase 4: envío automático justo después de cada venta y avisos en pantalla del estado de la cola.
+3. Fases 5 y 6: subsanación y anulaciones; declaración responsable y paso a producción.
 
 Producción no se toca en esta fase.
