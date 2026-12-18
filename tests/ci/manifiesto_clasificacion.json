@@ -1,15 +1,15 @@
 {
   "schema": "la-suite-puerta-ci-inventario-v1",
-  "total_inventory": 461,
+  "total_inventory": 464,
   "expected_counts": {
-    "active_contract": 444,
+    "active_contract": 447,
     "historical_expected_fail": 1,
     "utility": 11,
     "diagnostic": 5
   },
   "expected_environment_counts": {
     "node": {
-      "active_contract": 382,
+      "active_contract": 384,
       "historical_expected_fail": 0,
       "utility": 10,
       "diagnostic": 5
@@ -21,7 +21,7 @@
       "diagnostic": 0
     },
     "pglite": {
-      "active_contract": 28,
+      "active_contract": 29,
       "historical_expected_fail": 0,
       "utility": 1,
       "diagnostic": 0
@@ -771,6 +771,16 @@
     },
     {
       "path": "tests/fiscal/qr-ticket-ui-static-contract.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/fiscal/verifactu-declaracion-responsable-contract.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/fiscal/verifactu-declaracion-ui-static-contract.mjs",
       "classification": "active_contract",
       "environment": "node"
     },
@@ -2332,6 +2342,11 @@
     },
     {
       "path": "tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs",
+      "classification": "active_contract",
+      "environment": "pglite"
+    },
+    {
+      "path": "tests/rediseno/verifactu-f6b-declaracion-pglite-contract.mjs",
       "classification": "active_contract",
       "environment": "pglite"
     },

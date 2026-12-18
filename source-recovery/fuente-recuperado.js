@@ -2984,6 +2984,202 @@ function verifactuQaImporte(valor) {
   const n = Number(valor);
   return Number.isFinite(n) ? n.toFixed(2).replace(".", ",") + " €" : "—";
 }
+// D6 paso 6b: declaración responsable del sistema (Orden HAC/1177/2024, art. 15). Legible e
+// individualizada dentro del propio programa, con descarga en PDF. Los datos del productor los escribe
+// quien firma; nunca van en el código.
+var VERIFACTU_DR_CAMPO = {
+  entrada: "Faltan datos de la declaración.",
+  d: "d) Describe los componentes y funciones (al menos 20 caracteres).",
+  h: "h) Escribe el nombre y apellidos o la razón social del productor.",
+  i: "i) El NIF debe tener 9 letras o cifras; si no tiene NIF español, indica otro documento, su tipo y el país.",
+  j: "j) Escribe la dirección postal completa del productor.",
+  l_fecha: "l) La fecha de la firma no es válida: no puede ser futura.",
+  l_lugar: "l) Escribe la localidad y el país de la firma.",
+  anexo: "El anexo es demasiado largo."
+};
+var VERIFACTU_DR_MOTIVO = {
+  SIN_PERMISO: "No tienes permiso para firmar esta declaración.",
+  PARAMETROS_INVALIDOS: "No se pudo identificar la operación. Vuelve a intentarlo.",
+  OPERACION_DUPLICADA: "Esta operación ya se usó. Vuelve a intentarlo."
+};
+function DeclaracionResponsableVerifactu({ empresaId, localId }) {
+  const h = import_react4.default.createElement;
+  const [estado, setEstado] = (0, import_react4.useState)(null);
+  const [modulo, setModulo] = (0, import_react4.useState)(null);
+  const [cargando, setCargando] = (0, import_react4.useState)(false);
+  const [error, setError] = (0, import_react4.useState)("");
+  const [aviso, setAviso] = (0, import_react4.useState)("");
+  const [verTexto, setVerTexto] = (0, import_react4.useState)(false);
+  const [verHistorial, setVerHistorial] = (0, import_react4.useState)(false);
+  const [form, setForm] = (0, import_react4.useState)(null);
+  const [firmando, setFirmando] = (0, import_react4.useState)(false);
+  const solicitud = (0, import_react4.useRef)(0);
+  const cargar = async () => {
+    if (!empresaId || !localId) return;
+    const n = ++solicitud.current;
+    setCargando(true);
+    try {
+      const [r2, m2] = await Promise.all([
+        configRpc("abc_verifactu_declaracion_leer", { p_empresa_id: empresaId, p_local_id: localId }),
+        import("./fiscal/verifactu/declaracion-responsable.mjs")
+      ]);
+      if (n !== solicitud.current) return;
+      setEstado(r2 || null);
+      setModulo(m2);
+    } catch (e2) {
+      if (n === solicitud.current) setError(configMensajeError(e2));
+    } finally {
+      if (n === solicitud.current) setCargando(false);
+    }
+  };
+  (0, import_react4.useEffect)(() => { setEstado(null); setForm(null); setError(""); setAviso(""); setVerTexto(false); cargar(); }, [empresaId, localId]);
+  const sistema = estado?.sistema || {};
+  const vigente = estado?.vigentes?.PRUEBAS || null;
+  const vigenteProd = estado?.vigentes?.PRODUCCION || null;
+  const historial = Array.isArray(estado?.historial) ? estado.historial : [];
+  const puedeFirmar = estado?.puede_firmar?.PRUEBAS === true;
+  const fechaCorta = (iso) => iso ? new Date(iso).toLocaleString("es-ES", { timeZone: "Europe/Madrid", dateStyle: "short", timeStyle: "short" }) : "—";
+  const descargarPdf = (datos, revision) => {
+    try {
+      const pdf = modulo.pdfDeclaracion(datos, { pie: `${sistema.nombre || "L&A Suite"} · versión ${datos?.sistema?.version || ""} · revisión ${revision}` });
+      const entorno = datos?.entorno === "PRODUCCION" ? "produccion" : "pruebas";
+      verifactuQaDescargar(`declaracion-responsable-${datos?.sistema?.id || "LA"}-${datos?.sistema?.version || ""}-${entorno}-r${revision}.pdf`, pdf, "application/pdf");
+    } catch (e2) {
+      setError(e2?.message || "No se pudo generar el PDF.");
+    }
+  };
+  const abrirFormulario = () => {
+    const previa = vigente?.datos;
+    setError(""); setAviso("");
+    setForm({
+      nombre: previa?.productor?.nombre || "",
+      sinNif: !!(previa && !previa.productor?.nif),
+      nif: previa?.productor?.nif || "",
+      otroTipo: previa?.productor?.otroId?.tipo || "03",
+      otroNumero: previa?.productor?.otroId?.numero || "",
+      otroPais: previa?.productor?.otroId?.pais || "",
+      direccion: previa?.productor?.direccion || "",
+      localidad: previa?.firma?.localidad || "",
+      pais: previa?.firma?.pais || "España",
+      fecha: verifactuQaHoy(),
+      componentes: previa?.sistema?.componentes || modulo?.COMPONENTES_LA_SUITE || "",
+      contactos: previa?.anexo?.contactos || "",
+      web: previa?.anexo?.web || "",
+      revisado: false
+    });
+  };
+  const datosForm = form ? {
+    entorno: "PRUEBAS",
+    sistema: { nombre: sistema.nombre, id: sistema.id, version: sistema.version, soloVerifactu: sistema.soloVerifactu === true, multiOt: sistema.multiOt === true, componentes: form.componentes, tiposFirma: "" },
+    productor: form.sinNif
+      ? { nombre: form.nombre, nif: "", otroId: { tipo: form.otroTipo, numero: form.otroNumero, pais: form.otroPais }, direccion: form.direccion }
+      : { nombre: form.nombre, nif: form.nif, direccion: form.direccion },
+    firma: { fecha: form.fecha, localidad: form.localidad, pais: form.pais },
+    anexo: { contactos: form.contactos, web: form.web }
+  } : null;
+  let errorForm = "";
+  if (form && modulo) {
+    try { modulo.validarDeclaracion(datosForm); } catch (e2) { errorForm = e2?.message || "Revisa los datos."; }
+  }
+  const firmar = async () => {
+    if (!form || errorForm || !form.revisado) return;
+    setError(""); setAviso(""); setFirmando(true);
+    try {
+      const op = `dr-${globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2)}`;
+      const r2 = await configRpc("abc_verifactu_declaracion_firmar", { p_empresa_id: empresaId, p_local_id: localId, p_entorno: "PRUEBAS", p_datos: datosForm, p_operation_id: op });
+      if (!r2?.ok) throw new Error(r2?.motivo === "DATOS_INVALIDOS" ? (VERIFACTU_DR_CAMPO[r2?.campo] || "Revisa los datos.") : (VERIFACTU_DR_MOTIVO[r2?.motivo] || "No se pudo firmar la declaración."));
+      setAviso(`Declaración firmada: versión ${r2.version}, revisión ${r2.revision}.${r2.revision > 1 ? " La revisión anterior queda sustituida y se conserva en el historial." : ""}`);
+      setForm(null);
+      setVerTexto(true);
+    } catch (e2) {
+      setError(e2?.message || configMensajeError(e2));
+    } finally {
+      setFirmando(false);
+      await cargar();
+    }
+  };
+  const campo = (etiqueta, clave, props = {}) => h(Field, { label: etiqueta },
+    h(props.multilinea ? "textarea" : "input", {
+      value: form[clave], disabled: firmando, rows: props.multilinea ? 4 : void 0, type: props.tipo || void 0, maxLength: props.max || void 0,
+      "data-dr-campo": clave,
+      onChange: (e2) => { const v = e2.target.value; setForm((f) => ({ ...f, [clave]: v, revisado: false })); },
+      className: "w-full rounded-lg px-3 py-2 text-[12.5px]", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink }
+    }));
+  const textoVigente = (() => {
+    if (!vigente || !modulo) return null;
+    try { return modulo.contenidoDeclaracion(vigente.datos); } catch (_) { return null; }
+  })();
+  if (estado && estado.ok === false) return null;
+  return h(Card, { className: "mb-3", "data-verifactu-declaracion": vigente ? "firmada" : "pendiente" },
+    h("div", { className: "flex flex-wrap items-center justify-between gap-2 mb-1" },
+      h("div", { className: "font-semibold" }, "Declaración responsable del sistema"),
+      h("span", { className: "text-[11px] px-2 py-0.5 rounded-full", style: vigente ? { background: C2.accentSoft, color: C2.ink } : { background: C2.amberSoft, color: C2.ink } },
+        vigente ? `Pruebas: firmada (revisión ${vigente.revision})` : "Pruebas: sin firmar")
+    ),
+    h("div", { className: "text-[11.5px] mb-2", style: { color: C2.inkSoft } },
+      `${sistema.nombre || "L&A Suite"} · código ${sistema.id || "—"} · versión ${sistema.version || "—"}. La exige la Orden HAC/1177/2024 (art. 15): una por versión del programa, consultable aquí y descargable en PDF.`),
+    h(ConfigAviso, { error, confirmacion: aviso }),
+    cargando && !estado ? h("div", { className: "text-[12px]", style: { color: C2.inkSoft } }, "Cargando la declaración…") : null,
+    h("div", { className: "flex flex-wrap gap-2 mb-2" },
+      vigente ? h(Btn, { small: true, variant: "ghost", onClick: () => setVerTexto((v) => !v), ariaExpanded: verTexto }, verTexto ? "Ocultar la declaración" : "Ver la declaración") : null,
+      vigente && modulo ? h(Btn, { small: true, variant: "ghost", onClick: () => descargarPdf(vigente.datos, vigente.revision) }, "Descargar PDF") : null,
+      puedeFirmar && modulo && !form ? h(Btn, { small: true, onClick: abrirFormulario }, vigente ? "Firmar una nueva revisión (pruebas)" : "Firmar la declaración (pruebas)") : null,
+      historial.length ? h(Btn, { small: true, variant: "ghost", onClick: () => setVerHistorial((v) => !v), ariaExpanded: verHistorial }, verHistorial ? "Ocultar historial" : `Historial (${historial.length})`) : null
+    ),
+    !vigente && estado?.ok ? h("div", { className: "text-[12px] mb-2", style: { color: C2.inkSoft } },
+      puedeFirmar ? "Todavía no hay declaración para esta versión. Fírmala con los datos del productor del programa." : "Todavía no hay declaración para esta versión. La firma quien gestiona el emisor fiscal.") : null,
+    h("div", { className: "text-[11px] mb-2", style: { color: C2.inkSoft }, "data-verifactu-declaracion-produccion": vigenteProd ? "firmada" : "pendiente" },
+      vigenteProd ? `Producción: firmada (revisión ${vigenteProd.revision}, ${fechaCorta(vigenteProd.firmada_at)}).` : "Producción: sin firmar. La firma el productor con sus datos reales antes de activar el envío real a la AEAT."),
+    verTexto && textoVigente ? h("div", { className: "rounded-lg p-3 mb-2 text-[12px]", "data-verifactu-declaracion-texto": vigente.revision, style: { border: `1px solid ${C2.line}`, background: C2.surface } },
+      textoVigente.aviso ? h("div", { className: "text-[11px] mb-2 p-2 rounded", style: { background: C2.amberSoft, color: C2.ink } }, textoVigente.aviso) : null,
+      h("div", { className: "font-bold text-[13px] mb-2" }, textoVigente.titulo),
+      textoVigente.apartados.map((a) => h("div", { key: a.letra, className: "mb-2", "data-dr-apartado": a.letra },
+        h("div", { className: "font-semibold" }, `${a.letra}) ${a.descripcion}:`),
+        h("div", { style: { whiteSpace: "pre-wrap" } }, a.valor))),
+      textoVigente.anexo.length ? h("div", { className: "mt-3" },
+        h("div", { className: "font-bold mb-1" }, "ANEXO"),
+        textoVigente.anexo.map((a, i) => h("div", { key: i, className: "mb-2" }, h("div", { className: "font-semibold" }, `${a.descripcion}:`), h("div", { style: { whiteSpace: "pre-wrap" } }, a.valor)))) : null,
+      h("div", { className: "text-[10.5px] mt-2", style: { color: C2.inkSoft } }, `Revisión ${vigente.revision} · firmada el ${fechaCorta(vigente.firmada_at)}`)
+    ) : null,
+    verHistorial ? h("div", { className: "mb-2", "data-verifactu-declaracion-historial": historial.length },
+      historial.map((d) => h("div", { key: d.id, className: "flex flex-wrap items-center justify-between gap-2 py-1 text-[11.5px]", style: { borderTop: `1px dotted ${C2.line}` } },
+        h("span", null, `${d.entorno === "PRODUCCION" ? "Producción" : "Pruebas"} · versión ${d.version} · revisión ${d.revision} · ${d.estado === "VIGENTE" ? "vigente" : "sustituida"} · ${fechaCorta(d.firmada_at)}`),
+        modulo ? h(Btn, { small: true, variant: "ghost", onClick: () => descargarPdf(d.datos, d.revision) }, "PDF") : null))
+    ) : null,
+    form ? h("div", { className: "rounded-lg p-3 mt-2", "data-verifactu-declaracion-form": "pruebas", style: { border: `1px solid ${C2.line}` } },
+      h("div", { className: "text-[11.5px] mb-2 p-2 rounded", style: { background: C2.amberSoft, color: C2.ink } }, "Entorno de pruebas: la declaración queda como ensayo, sin validez. Puedes usar datos ficticios."),
+      h("div", { className: "text-[11.5px] mb-2", style: { color: C2.inkSoft } }, `a) ${sistema.nombre} · b) ${sistema.id} · c) ${sistema.version} · e) solo VERI*FACTU: ${sistema.soloVerifactu ? "sí" : "no"} · f) varios obligados: ${sistema.multiOt ? "sí" : "no"}. Estos datos los pone el programa.`),
+      campo("d) Componentes y funciones del sistema", "componentes", { multilinea: true, max: 4000 }),
+      campo("h) Nombre y apellidos o razón social del productor", "nombre", { max: 120 }),
+      h("label", { className: "flex items-center gap-2 text-[12px] mb-2" },
+        h("input", { type: "checkbox", checked: form.sinNif, disabled: firmando, onChange: (e2) => { const v = e2.target.checked; setForm((f) => ({ ...f, sinNif: v, revisado: false })); } }),
+        "El productor no tiene NIF español"),
+      form.sinNif ? h("div", { className: "grid grid-cols-1 sm:grid-cols-3 gap-2" },
+        h(Field, { label: "i) Tipo de documento" }, h("select", {
+          value: form.otroTipo, disabled: firmando, onChange: (e2) => { const v = e2.target.value; setForm((f) => ({ ...f, otroTipo: v, revisado: false })); },
+          className: "w-full rounded-lg px-2 py-2 text-[12px]", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink }
+        }, [["02", "NIF-IVA"], ["03", "Pasaporte"], ["04", "Documento oficial del país"], ["05", "Certificado de residencia"], ["06", "Otro documento"], ["07", "No censado"]].map(([v, t]) => h("option", { key: v, value: v }, t)))),
+        campo("i) Número", "otroNumero", { max: 20 }),
+        campo("i) País que lo expide (2 letras)", "otroPais", { max: 2 })
+      ) : campo("i) NIF del productor", "nif", { max: 9 }),
+      campo("j) Dirección postal completa del productor", "direccion", { max: 300 }),
+      h("div", { className: "grid grid-cols-1 sm:grid-cols-3 gap-2" },
+        campo("l) Fecha de la firma", "fecha", { tipo: "date" }),
+        campo("l) Localidad", "localidad", { max: 100 }),
+        campo("l) País", "pais", { max: 60 })
+      ),
+      campo("Anexo: otras formas de contacto (opcional)", "contactos", { max: 500 }),
+      campo("Anexo: direcciones de internet (opcional)", "web", { max: 500 }),
+      errorForm ? h("div", { role: "alert", className: "text-[11.5px] mb-2", style: { color: C2.red }, "data-dr-error": "1" }, errorForm) : null,
+      h("label", { className: "flex items-start gap-2 text-[12px] mb-2" },
+        h("input", { type: "checkbox", checked: form.revisado, disabled: firmando || !!errorForm, "data-dr-revisado": "1", onChange: (e2) => { const v = e2.target.checked; setForm((f) => ({ ...f, revisado: v })); } }),
+        "He revisado los datos y firmo la declaración como productor del programa (pruebas)."),
+      h("div", { className: "flex flex-wrap gap-2" },
+        h(Btn, { small: true, onClick: firmar, disabled: firmando || !!errorForm || !form.revisado }, firmando ? "Firmando…" : "Firmar declaración"),
+        h(Btn, { small: true, variant: "ghost", onClick: () => setForm(null), disabled: firmando }, "Cancelar"))
+    ) : null
+  );
+}
 function VerifactuPanelQa({ empresaId, localId }) {
   const h = import_react4.default.createElement;
   const [datos, setDatos] = (0, import_react4.useState)(null);
@@ -3400,6 +3596,7 @@ function ConfigFiscalidad({ empresaId, localId, localNombre = "", procesarColaFi
       )
     ) : null,
     modoFiscalQa && !modoFiscalLocal && empresaId && localId ? h(VerifactuPanelQa, { empresaId, localId }) : null,
+    modoFiscalQa && !modoFiscalLocal && empresaId && localId ? h(DeclaracionResponsableVerifactu, { empresaId, localId }) : null,
     h(Card, { className: "mb-3", style: { background: C2.amberSoft } },
       h("div", { className: "font-semibold text-[13px]" }, "Configuración fiscal en borrador"),
       h("div", { className: "text-[12px] mt-1", style: { color: C2.inkSoft } }, "Prepara la situación de cada empresa y emisor. No convierte el TPV en sistema fiscal, no envía a la AEAT y no admite certificados, claves privadas ni contraseñas.")),
