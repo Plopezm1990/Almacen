@@ -113414,9 +113414,10 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
     return contexto;
   }
   function leerContextoCuentaA02(empresaId, localId) {
+    const clave = claveUltimaCuentaA02(empresaId, localId);
     let raw = null;
     try {
-      raw = localStorage.getItem(claveUltimaCuentaA02(empresaId, localId));
+      raw = localStorage.getItem(clave);
     } catch (e2) {
       throw new Error("persistencia_contexto_cuenta_no_disponible");
     }
@@ -113425,9 +113426,20 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
     try {
       contexto = JSON.parse(raw);
     } catch (e2) {
-      throw new Error("contexto_cuenta_persistido_invalido");
+      // Es solo un puntero de recuperación local. Si se corrompe, se elimina
+      // para poder recuperar la cuenta desde el servidor; la clave de
+      // idempotencia pendiente se conserva y no se toca.
+      try { localStorage.removeItem(clave); } catch (e3) { /* best effort */ }
+      return null;
     }
-    return validarContextoCuentaA02(contexto, empresaId, localId);
+    try {
+      return validarContextoCuentaA02(contexto, empresaId, localId);
+    } catch (e2) {
+      // Un esquema/versionado obsoleto o un UUID incompleto no debe bloquear
+      // la recuperación explícita de una cuenta abierta que sigue en servidor.
+      try { localStorage.removeItem(clave); } catch (e3) { /* best effort */ }
+      return null;
+    }
   }
   function guardarContextoCuentaA02(empresaId, localId, contexto) {
     const validado = validarContextoCuentaA02(contexto, empresaId, localId);
