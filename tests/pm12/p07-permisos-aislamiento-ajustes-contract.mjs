@@ -32,6 +32,21 @@ for (const rol of ["Cajero/a", "Churrero/a", "Camarero/a", "Estándar", "Básico
   assert.equal(r.error, "ajuste_no_autorizado");
 }
 
+const cargoPersonalizadoPermitido = api.autorizarAjusteInventario({
+  ...base,
+  rol: "Supervisor de inventario",
+  permisoServidorAjuste: true
+});
+assert.equal(cargoPersonalizadoPermitido.ok, true, "cargo personalizado autorizado por PM13 puede ajustar en nube");
+assert.equal(cargoPersonalizadoPermitido.rol, "Supervisor de inventario");
+
+const cargoPersonalizadoSinResolver = api.autorizarAjusteInventario({
+  ...base,
+  rol: "Supervisor de inventario"
+});
+assert.equal(cargoPersonalizadoSinResolver.ok, false, "cargo personalizado sin resolver no puede ajustar");
+assert.equal(cargoPersonalizadoSinResolver.error, "ajuste_no_autorizado");
+
 assert.equal(api.autorizarAjusteInventario({ ...base, rol: "Propietario", actorNombre: "", actorId: "" }).error, "actor_ajuste_obligatorio");
 assert.equal(api.autorizarAjusteInventario({ ...base, rol: "Propietario", empresaId: "" }).error, "contexto_ajuste_incompleto");
 assert.equal(api.autorizarAjusteInventario({ ...base, rol: "Propietario", localId: "" }).error, "contexto_ajuste_incompleto");

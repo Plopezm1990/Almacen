@@ -227,6 +227,11 @@ Esta evidencia confirma la navegación y la presentación básica, pero no susti
 - La unificación de bloqueo por producto ya está incorporada en las rutas PM12 y reversión genérica; falta demostrarla con conexiones PostgreSQL independientes y completar las rutas heredadas restantes.
 - Faltan pruebas y reglas finales para cargos personalizados, cocina/producción, devoluciones parciales y otros espacios distintos de almacén/venta.
 - El catálogo PM13 de acciones PM12 y el wiring servidor ya están preparados en la migración incremental; falta la cobertura visual completa de las acciones independientes y su prueba autenticada con cargos reales.
+- El motor local de autorización de ajustes ya acepta un cargo personalizado cuando
+  el resolver PM13 de nube lo concede explícitamente; si la resolución está
+  pendiente o denegada, la UI permanece cerrada. El modo local conserva la lista
+  histórica `Propietario`/`Encargado`. El contrato P07 cubre ambos casos; aún falta
+  verificarlo con un cargo personalizado real en QA.
 - Falta una prueba PostgreSQL aislada de la barrera histórica `ACTIVO/PAUSADO`, del replay con motivo/responsable/actor distintos y de dos conexiones independientes.
 
 ## Límites de esta fase

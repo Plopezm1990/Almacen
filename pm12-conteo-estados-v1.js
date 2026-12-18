@@ -182,7 +182,12 @@
     if (contexto.permisoServidorAjuste === false) {
       return { ok: false, error: 'ajuste_no_autorizado', rol: rol || null };
     }
-    if (ROLES_AJUSTE_INVENTARIO.indexOf(rol) < 0) {
+    // En nube, un cargo personalizado puede recibir el permiso PM12 desde
+    // PM13 aunque su rol técnico no sea Propietario/Encargado. En local
+    // seguimos aplicando la lista histórica para conservar el contrato
+    // offline y no abrir una vía de ajuste sin resolver servidor.
+    var permisoServidorConcedido = contexto.permisoServidorAjuste === true;
+    if (!permisoServidorConcedido && ROLES_AJUSTE_INVENTARIO.indexOf(rol) < 0) {
       return { ok: false, error: 'ajuste_no_autorizado', rol: rol || null };
     }
     if (!actorId && !actorNombre) return { ok: false, error: 'actor_ajuste_obligatorio' };
