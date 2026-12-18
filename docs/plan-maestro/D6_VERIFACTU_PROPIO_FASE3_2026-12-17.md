@@ -188,7 +188,7 @@ El vídeo y las capturas se entregaron a Pedro por el chat. No se guardan en el 
 ## 11. Pasos siguientes
 
 1. Pedro borra los secretos `VERIFACTU_QA_CERT_PEM` y `VERIFACTU_QA_KEY_PEM` cuando ya no se necesiten más pruebas.
-2. Fase 4: envío automático justo después de cada venta y avisos en pantalla del estado de la cola. Así se evita el aviso 2004.
+2. Fase 4: envío automático justo después de cada venta y avisos en pantalla del estado de la cola. **Hecha y probada en QA el 18/12** ([fase 4](D6_VERIFACTU_PROPIO_FASE4_2026-12-18.md)).
 3. Fases 5 y 6: subsanación y anulaciones; declaración responsable y paso a producción.
 
 Producción no se toca en esta fase.
