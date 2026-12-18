@@ -72,6 +72,17 @@ Reglas de la integración:
 
 Commits de referencia: `20261218220000_espacios_locales_cierres_diagnostico.sql` y la conexión de UI incluida en el commit de la fase 5. La migración ya está aplicada en QA; no se ha aplicado en producción.
 
+### E. Evidencia visual del preview — lectura sin mutaciones
+
+En el preview del PR #260 se comprobó la pantalla de acceso a 1440×900, 1024×768 y 390×844. Las tres medidas cargan sin desbordamiento de la pantalla de acceso. Con la cuenta autorizada de QA, sin abrir caja ni registrar operaciones, se revisó Organización → Locales de la empresa:
+
+- QA-A1 muestra los espacios iniciales `Almacén general` y `Piso de venta`.
+- El local recuperado de QA muestra los mismos espacios iniciales sin mezclarlos con el otro local.
+- `+ Crear planta` abre un formulario con nombre libre y `Guardar planta`; se canceló antes de guardar.
+- La pantalla ofrece `+ Crear espacio`, `+ Crear planta`, editar y desactivar por local.
+
+Esta evidencia confirma la navegación y la presentación básica, pero no sustituye la prueba autenticada de alta, edición, desactivación, reactivación y aislamiento que debe ejecutarse en el local QA autorizado sin tocar QA-A1.
+
 ## Pruebas obligatorias
 
 - cerrar PM12 sin aplicar produce cero movimientos;
