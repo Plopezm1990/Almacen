@@ -805,6 +805,11 @@
       "environment": "node"
     },
     {
+      "path": "tests/fiscal/verifactu-panel-qa-static-contract.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
       "path": "tests/fiscal/verifactu-worker-qa-static-contract.mjs",
       "classification": "active_contract",
       "environment": "node"

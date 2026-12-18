@@ -315,6 +315,7 @@ const EXCLUIDAS = new Set([
   // registros rechazados tras el primer envío real a la AEAT. Solo QA. Lo prueba:
   //   tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs
   '20261219130000_abc_verifactu_f3b_fabricante_reenvio_qa.sql',
+  '20261219140000_abc_verifactu_f3c_panel_qa.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -487,6 +488,9 @@ const JUSTIFICACION = {
     'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
   ],
   '20261219130000_abc_verifactu_f3b_fabricante_reenvio_qa.sql': [
+    'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
+  ],
+  '20261219140000_abc_verifactu_f3c_panel_qa.sql': [
     'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
   ],
 };

@@ -30,6 +30,7 @@ const { validarConXsd } = await import(new URL('fiscal/verifactu/esquemas.mjs', 
 const CORRECTO = await readFile(path.join(raiz, 'tests/fiscal/fixtures/verifactu/correcto.xml'), 'utf8');
 const MIG3 = await readFile(path.join(raiz, 'supabase/migrations/20261219120000_abc_verifactu_f3_cola_envio_qa.sql'), 'utf8');
 const MIG3B = await readFile(path.join(raiz, 'supabase/migrations/20261219130000_abc_verifactu_f3b_fabricante_reenvio_qa.sql'), 'utf8');
+const MIG3C = await readFile(path.join(raiz, 'supabase/migrations/20261219140000_abc_verifactu_f3c_panel_qa.sql'), 'utf8');
 
 let fallos = 0;
 function check(nombre, ok, detalle = '') {
@@ -405,6 +406,41 @@ check('el registro reintentado se vuelve a reclamar, con el fabricante', reenvio
 const m3b2 = await exec(db, MIG3B);
 check('la migración de la fase 3b aplicada dos veces no falla y conserva el fabricante', m3b2.ok
   && (await uno(db, `select count(*)::int n from private.abc_verifactu_fabricante_qa`)).n === 1, m3b2.error);
+
+// 10. Fase 3c: lectura para el panel VERI*FACTU (pruebas)
+const m3c = await exec(db, MIG3C);
+check('la migración de la fase 3c se aplica', m3c.ok, m3c.error);
+const panel = async (usuario, rol = 'authenticated', local = L) => {
+  if (usuario) await exec(db, `set request.jwt.claim.sub = '${usuario}'`);
+  await exec(db, `set role ${rol}`);
+  const r = await intenta(db, `select public.abc_verifactu_qa_estado_local($1, $2, 50) r`, [E, local]);
+  await exec(db, 'reset role');
+  await exec(db, `set request.jwt.claim.sub = ''`);
+  return r;
+};
+const p1 = await panel('11111111-1111-4111-8111-111111111111');
+const d1 = p1.ok ? p1.filas[0].r : null;
+check('panel con ABC_EMISOR_CAMBIAR: devuelve emisor, flujo, resumen, registros y envíos', p1.ok && d1.ok === true && d1.entorno === 'PRUEBAS'
+  && d1.emisor?.entidad_fiscal_id === ENT && Array.isArray(d1.registros) && d1.registros.length > 0 && Array.isArray(d1.envios)
+  && d1.envios.length <= 5 && typeof d1.resumen?.pendientes === 'number', p1.error || JSON.stringify(d1).slice(0, 300));
+check('panel: el NIF del obligado sale enmascarado', d1 && d1.emisor.nif_final === '01K' && !JSON.stringify(d1).includes('89890001K'));
+check('panel: no devuelve la cadena, el desglose, la huella completa ni el fabricante', d1
+  && !/"cadena"|"desglose"|"huella"|B12345674|sistema_informatico/.test(JSON.stringify(d1))
+  && d1.registros.every((r) => r.huella_inicio === null || r.huella_inicio.length === 16));
+const totalCola = (await uno(db, `select count(*)::int n from public.abc_verifactu_envio_estado where empresa_id = $1 and entidad_fiscal_id = $2`, [E, ENT])).n;
+check('panel: el resumen cuadra con la cola', d1 && d1.resumen.pendientes + d1.resumen.aceptados + d1.resumen.rechazados === totalCola, JSON.stringify([d1?.resumen, totalCola]));
+check('panel: registros del más nuevo al más antiguo', d1 && d1.registros.every((r, i, a) => i === 0 || a[i - 1].creado_at >= r.creado_at));
+const p2 = await panel('22222222-2222-4222-8222-222222222222');
+check('panel sin la capacidad: SIN_PERMISO y ningún dato', p2.ok && p2.filas[0].r.ok === false && p2.filas[0].r.motivo === 'SIN_PERMISO'
+  && Object.keys(p2.filas[0].r).length === 2, p2.error);
+const p3 = await panel(null);
+check('panel sin sesión: SIN_PERMISO', p3.ok && p3.filas[0].r.motivo === 'SIN_PERMISO', p3.error);
+const p4 = await panel(null, 'anon');
+check('anon no puede leer el panel', !p4.ok && /permission denied/.test(p4.error), p4.error);
+const p5 = await intenta(db, `select has_function_privilege('service_role', 'public.abc_verifactu_qa_estado_local(text,text,integer)', 'execute') a,
+  has_function_privilege('authenticated', 'public.abc_verifactu_qa_estado_local(text,text,integer)', 'execute') b`);
+check('panel: solo authenticated puede ejecutarla', p5.ok && p5.filas[0].a === false && p5.filas[0].b === true, JSON.stringify(p5));
+check('la migración de la fase 3c aplicada dos veces no falla', (await exec(db, MIG3C)).ok);
 
 await db.close();
 console.log(fallos === 0 ? '\nVERIFACTU_F3_COLA=PASS' : `\nVERIFACTU_F3_COLA=FAIL (${fallos})`);
