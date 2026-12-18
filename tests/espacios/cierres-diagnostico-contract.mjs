@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 const sql = readFileSync(join(process.cwd(), 'supabase/migrations/20261218220000_espacios_locales_cierres_diagnostico.sql'), 'utf8');
 const pm12 = readFileSync(join(process.cwd(), 'supabase/migrations/20261218230000_espacios_locales_pm12_documento_hardening.sql'), 'utf8');
+const coord = readFileSync(join(process.cwd(), 'supabase/migrations/20261218240000_espacios_locales_pm12_documento_coordination.sql'), 'utf8');
 assert.match(sql, /create or replace function public\.abc_consultar_estado_stock_cierre/);
 assert.match(sql, /STOCK_CIERRE_DIAGNOSTICO_V1/);
 assert.match(sql, /alcance/);
@@ -21,4 +22,10 @@ assert.match(pm12, /create or replace function public\.pm12_cancelar_conteo/);
 assert.match(pm12, /conteo_ya_aplicado/);
 assert.doesNotMatch(pm12, /stock_espacio_(saldo|movimientos)|movimientos_stock/);
 assert.match(pm12, /grant execute on function public\.pm12_cancelar_conteo/);
+assert.match(coord, /pm12_bloquear_conteo_documental/);
+assert.match(coord, /before insert on public\.stock_operaciones/);
+assert.match(coord, /conteo_cancelado/);
+assert.match(coord, /stock_operaciones o/);
+assert.match(coord, /v_documento->'cancelacion'->>'motivo'/);
+assert.match(coord, /updated_at=v_cancelado_en/);
 console.log('ESPACIOS_CIERRES_DIAGNOSTICO_CONTRACT=PASS');

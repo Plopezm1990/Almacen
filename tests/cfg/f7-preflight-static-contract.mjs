@@ -342,6 +342,9 @@ const EXCLUIDAS = new Set([
   // conflicto y la cancelación previa no crea stock; ventana QA posterior a
   // F7, cubierta por el contrato estático de cierres.
   '20261218230000_espacios_locales_pm12_documento_hardening.sql',
+  // Coordinación transaccional entre aplicación espacial y cancelación
+  // documental; ventana QA posterior a F7, cubierta por el contrato de cierres.
+  '20261218240000_espacios_locales_pm12_documento_coordination.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -544,6 +547,9 @@ const JUSTIFICACION = {
     'tests/espacios/cierres-diagnostico-contract.mjs',
   ],
   '20261218230000_espacios_locales_pm12_documento_hardening.sql': [
+    'tests/espacios/cierres-diagnostico-contract.mjs',
+  ],
+  '20261218240000_espacios_locales_pm12_documento_coordination.sql': [
     'tests/espacios/cierres-diagnostico-contract.mjs',
   ],
 };
