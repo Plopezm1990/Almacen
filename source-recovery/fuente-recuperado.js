@@ -2953,6 +2953,33 @@ function verifactuQaFecha(valor) {
   const d = new Date(valor);
   return Number.isNaN(d.getTime()) ? "—" : d.toLocaleString("es-ES", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
 }
+// Fase 5b: descarga de un fichero generado en el navegador (XML o CSV de la exportación).
+function verifactuQaDescargar(nombre, texto, tipo) {
+  const url = URL.createObjectURL(new Blob([texto], { type: tipo }));
+  const a = document.createElement("a");
+  a.href = url; a.download = nombre; a.rel = "noopener";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1e4);
+}
+function verifactuQaHoy() {
+  return new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" });
+}
+var VERIFACTU_QA_EXPORTAR_MOTIVO = {
+  SIN_PERMISO: "Necesitas el permiso para cambiar el emisor fiscal de este local.",
+  PERIODO_INVALIDO: "Revisa las fechas: «desde» no puede ser posterior a «hasta» y el periodo no puede pasar de un año.",
+  SIN_REGISTROS: "No hay registros VERI*FACTU en ese periodo.",
+  SIN_ENTIDAD_FISCAL: "Este local no tiene una entidad fiscal activa.",
+  EXPORTACION_INVALIDA: "Un registro no coincide con su huella: no se ha exportado nada. Avisa al soporte."
+};
+function verifactuQaCsv(filas) {
+  const celda = (v) => {
+    const t = v === null || v === void 0 ? "" : String(v);
+    return /[";\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+  };
+  const cab = ["secuencia", "tipo", "factura", "fecha_expedicion", "importe_total", "fecha_hora_generacion", "huella", "estado_aeat", "csv_aeat", "codigo_error", "incidencia"];
+  const lineas = filas.map((r) => [r.secuencia, r.tipo_registro === "ANULACION" ? "Anulación" : r.subsanacion === "S" ? "Subsanación" : "Alta", r.num_serie_factura, r.fecha_expedicion, r.importe_total, r.fecha_hora_huso_gen, r.huella, r.estado, r.csv, r.codigo_error, r.incidencia ? "S" : "N"].map(celda).join(";"));
+  return "\uFEFF" + [cab.join(";"), ...lineas].join("\r\n") + "\r\n";
+}
 function verifactuQaImporte(valor) {
   const n = Number(valor);
   return Number.isFinite(n) ? n.toFixed(2).replace(".", ",") + " €" : "—";
@@ -2969,6 +2996,9 @@ function VerifactuPanelQa({ empresaId, localId }) {
   const [cambiandoAuto, setCambiandoAuto] = (0, import_react4.useState)(false);
   const [accion, setAccion] = (0, import_react4.useState)(null);
   const [guardandoAccion, setGuardandoAccion] = (0, import_react4.useState)(false);
+  const [exportDesde, setExportDesde] = (0, import_react4.useState)(() => verifactuQaHoy().slice(0, 8) + "01");
+  const [exportHasta, setExportHasta] = (0, import_react4.useState)(() => verifactuQaHoy());
+  const [exportando, setExportando] = (0, import_react4.useState)(false);
   const solicitud = (0, import_react4.useRef)(0);
   const cargar = async (silencioso = false) => {
     if (!empresaId || !localId) return;
@@ -3057,6 +3087,35 @@ function VerifactuPanelQa({ empresaId, localId }) {
       await cargar();
     }
   };
+  // Fase 5b: exportación del XML oficial (uno por cada 1.000 registros) y de un resumen en CSV.
+  const exportar = async () => {
+    setError(""); setAviso(""); setExportando(true);
+    try {
+      const supabase = await configCliente();
+      const resumenCsv = [];
+      let partes = 1, total = 0, ficheros = 0;
+      for (let parte = 1; parte <= partes; parte++) {
+        const { data, error: e2 } = await supabase.functions.invoke("verifactu-worker-qa", { body: { empresaId, localId, modo: "EXPORTAR", desde: exportDesde, hasta: exportHasta, parte } });
+        if (e2) {
+          let detalle = null;
+          try { detalle = await e2.context?.json?.(); } catch (_) { detalle = null; }
+          throw new Error(VERIFACTU_QA_EXPORTAR_MOTIVO[detalle?.motivo] || detalle?.error || "No se pudo exportar.");
+        }
+        if (!data?.ok) throw new Error(VERIFACTU_QA_EXPORTAR_MOTIVO[data?.motivo] || data?.error || "No se pudo exportar.");
+        partes = Number(data.partes) || 1; total = Number(data.total) || 0;
+        const sufijo = partes > 1 ? `-parte${parte}de${partes}` : "";
+        verifactuQaDescargar(`verifactu-pruebas-${exportDesde}-a-${exportHasta}${sufijo}.xml`, data.xml, "application/xml");
+        ficheros++;
+        resumenCsv.push(...(Array.isArray(data.resumen) ? data.resumen : []));
+      }
+      verifactuQaDescargar(`verifactu-pruebas-${exportDesde}-a-${exportHasta}-resumen.csv`, verifactuQaCsv(resumenCsv), "text/csv");
+      setAviso(`Exportados ${total} registro${total === 1 ? "" : "s"} (${ficheros} fichero${ficheros === 1 ? "" : "s"} XML y un resumen CSV). Guárdalos: son la copia de tus registros de facturación.`);
+    } catch (e2) {
+      setError(e2?.message || "No se pudo exportar.");
+    } finally {
+      setExportando(false);
+    }
+  };
   const color = (tono) => tono === "green" ? { background: C2.accentSoft, color: C2.ink } : tono === "red" ? { background: C2.redSoft, color: C2.red } : { background: C2.amberSoft, color: C2.ink };
   const sinPermiso = datos && datos.ok === false;
   const resumen = datos?.resumen || {};
@@ -3090,6 +3149,9 @@ function VerifactuPanelQa({ empresaId, localId }) {
         h("span", { className: "text-[12px] px-2 py-1 rounded-lg", style: color("red") }, `${Number(resumen.rechazados || 0)} rechazado${Number(resumen.rechazados || 0) === 1 ? "" : "s"}`),
         segundosEspera > 0 ? h("span", { className: "text-[12px] px-2 py-1 rounded-lg", style: { border: `1px solid ${C2.line}` } }, `La AEAT pide esperar: próximo envío en ${segundosEspera} s`) : null),
       detenido ? h("div", { role: "alert", className: "mb-3 p-2 rounded-lg text-[12px]", style: color("red") }, `Envíos detenidos: ${detenido}`) : null,
+      Number(resumen.con_incidencia || 0) > 0 ? h("div", { role: "alert", className: "mb-3 p-2 rounded-lg text-[12px]", style: color("amber"), "data-verifactu-incidencia": String(pendientes) },
+        h("div", { className: "font-medium" }, `Incidencia: faltan ${pendientes} registro${pendientes === 1 ? "" : "s"} por enviar a la AEAT`),
+        h("div", null, `Hay registros que no se pudieron enviar${resumen.incidencia_desde ? ` desde ${verifactuQaFecha(resumen.incidencia_desde)}` : ""}. Se reintenta solo, como mínimo una vez por hora, y saldrán con la marca de incidencia. Puedes seguir vendiendo.`)) : null,
       auto ? h("div", { className: "flex flex-wrap items-center gap-2 mb-3 p-2 rounded-lg text-[12px]", style: { border: `1px solid ${C2.line}` }, "data-verifactu-auto": autoActivo ? "activo" : "inactivo" },
         h("span", { className: "font-medium" }, "Envío automático: "),
         h("span", { className: "text-[11px] px-2 py-0.5 rounded-full", style: autoActivo ? color("green") : { border: `1px solid ${C2.line}` } }, autoActivo ? "Activado" : "Desactivado"),
@@ -3114,7 +3176,9 @@ function VerifactuPanelQa({ empresaId, localId }) {
               h("div", { className: "font-medium" }, r2.num_serie_factura || "Sin número",
                 h("span", { className: "ml-1 text-[11px] px-1.5 py-0.5 rounded", style: tipo === "ANULACION" ? color("red") : { border: `1px solid ${C2.line}` }, "data-verifactu-tipo": tipo }, VERIFACTU_QA_TIPO[tipo]),
                 h("span", { className: "font-normal", style: { color: C2.inkSoft } }, ` · ${r2.fecha_expedicion || "—"}${tipo === "ANULACION" ? "" : ` · ${verifactuQaImporte(r2.importe_total)}`}`)),
-              h("span", { className: "text-[11px] px-2 py-0.5 rounded-full", style: color(tono), "data-verifactu-estado": r2.estado || r2.registro_estado }, texto)),
+              h("span", { className: "flex flex-wrap items-center gap-1" },
+                r2.incidencia ? h("span", { className: "text-[11px] px-2 py-0.5 rounded-full", style: { border: `1px solid ${C2.line}` }, "data-verifactu-incidencia-registro": "S" }, "Con incidencia") : null,
+                h("span", { className: "text-[11px] px-2 py-0.5 rounded-full", style: color(tono), "data-verifactu-estado": r2.estado || r2.registro_estado }, texto))),
             r2.csv ? h("div", { className: "mt-1" }, "CSV de la AEAT: ", h("span", { className: "font-mono" }, r2.csv)) : null,
             r2.codigo_error ? h("div", { className: "mt-1", style: { color: tono === "red" ? C2.red : C2.ink } }, `Aviso ${r2.codigo_error}: ${r2.descripcion_error || ""}`) : null,
             r2.motivo_bloqueo ? h("div", { className: "mt-1", style: { color: C2.red } }, `Motivo: ${r2.motivo_bloqueo}`) : null,
@@ -3139,7 +3203,14 @@ function VerifactuPanelQa({ empresaId, localId }) {
       envios.length ? h("div", { className: "mt-3" },
         h("div", { className: "font-medium text-[12px] mb-1" }, "Últimos envíos a la AEAT"),
         h("div", { className: "space-y-1" }, envios.map((e2) => h("div", { key: e2.id, className: "text-[11.5px]", style: { color: C2.inkSoft } },
-          `${verifactuQaFecha(e2.creado_at)} · ${e2.registros} registro${e2.registros === 1 ? "" : "s"} · ${VERIFACTU_QA_OUTCOME[e2.outcome] || (e2.estado === "EN_CURSO" ? "En curso" : e2.outcome || "—")}${e2.estado_envio_aeat ? ` (${e2.estado_envio_aeat})` : ""}${e2.csv ? ` · CSV ${e2.csv}` : ""}${e2.respondido_at ? ` · respuesta en ${((Date.parse(e2.respondido_at) - Date.parse(e2.creado_at)) / 1000).toFixed(1).replace(".", ",")} s` : ""}`)))) : null
+          `${verifactuQaFecha(e2.creado_at)} · ${e2.registros} registro${e2.registros === 1 ? "" : "s"} · ${VERIFACTU_QA_OUTCOME[e2.outcome] || (e2.estado === "EN_CURSO" ? "En curso" : e2.outcome || "—")}${e2.estado_envio_aeat ? ` (${e2.estado_envio_aeat})` : ""}${e2.csv ? ` · CSV ${e2.csv}` : ""}${e2.respondido_at ? ` · respuesta en ${((Date.parse(e2.respondido_at) - Date.parse(e2.creado_at)) / 1000).toFixed(1).replace(".", ",")} s` : ""}`)))) : null,
+      h("div", { className: "mt-3 pt-3", style: { borderTop: `1px solid ${C2.line}` }, "data-verifactu-exportar": "periodo" },
+        h("div", { className: "font-medium text-[12px] mb-1" }, "Exportar registros"),
+        h("div", { className: "text-[11px] mb-2", style: { color: C2.inkSoft } }, "Descarga los registros del periodo en el formato XML oficial de la AEAT, con sus huellas, y un resumen en CSV con lo que respondió la AEAT. Sirve para conservar tus registros de facturación."),
+        h("div", { className: "flex flex-wrap items-end gap-2" },
+          h("label", { className: "text-[11px]" }, "Desde", h("input", { type: "date", className: "block rounded-lg px-2 py-1 text-[12px] min-h-[36px]", style: { border: `1px solid ${C2.line}`, background: C2.surface }, value: exportDesde, max: exportHasta, onChange: (ev) => setExportDesde(ev.target.value), "data-verifactu-exportar-desde": "1" })),
+          h("label", { className: "text-[11px]" }, "Hasta", h("input", { type: "date", className: "block rounded-lg px-2 py-1 text-[12px] min-h-[36px]", style: { border: `1px solid ${C2.line}`, background: C2.surface }, value: exportHasta, min: exportDesde, onChange: (ev) => setExportHasta(ev.target.value), "data-verifactu-exportar-hasta": "1" })),
+          h(Btn, { small: true, variant: "ghost", onClick: exportar, disabled: exportando || !exportDesde || !exportHasta || exportDesde > exportHasta }, exportando ? "Preparando…" : "Descargar XML y resumen")))
     ) : !sinPermiso && !error ? h("div", { className: "text-[12px]", style: { color: C2.inkSoft } }, "Cargando…") : null
   );
 }
@@ -28469,6 +28540,39 @@ function guardarTerminalNavegadorQA(clave, terminalId) {
     throw new Error("persistencia_terminal_no_disponible");
   }
 }
+// D6 · fase 5b (Orden HAC/1177/2024, art. 16.4): aviso en el TPV mientras queden registros VERI*FACTU
+// sin poder remitirse por una incidencia, con cuántos faltan. Solo cuenta registros; si el servidor no
+// tiene la función (producción hasta la fase 6) no muestra nada.
+function AvisoVerifactuTpv({ empresaId, localId }) {
+  const h = import_react4.default.createElement;
+  const [aviso, setAviso] = (0, import_react4.useState)(null);
+  (0, import_react4.useEffect)(() => {
+    let vigente = true;
+    let disponible = true;
+    async function consultar() {
+      if (!disponible) return;
+      try {
+        const supabase = await window.getSupabaseClient();
+        const { data, error } = await supabase.rpc("abc_verifactu_qa_aviso_incidencia", { p_empresa_id: empresaId, p_local_id: localId });
+        if (error) {
+          if (/PGRST202|Could not find the function|does not exist/i.test(String(error.code || "") + " " + String(error.message || ""))) disponible = false;
+          return;
+        }
+        if (vigente) setAviso(data?.ok ? data : null);
+      } catch (_) {
+      }
+    }
+    consultar();
+    const t2 = setInterval(consultar, 6e4);
+    return () => { vigente = false; clearInterval(t2); };
+  }, [empresaId, localId]);
+  if (!aviso?.incidencia) return null;
+  const n = Number(aviso.pendientes || 0);
+  return h("div", { role: "alert", className: "mb-3 p-2 rounded-lg text-[12px]", style: { background: C2.amberSoft, color: C2.ink }, "data-verifactu-aviso-tpv": String(n) },
+    h("strong", null, "VERI*FACTU: incidencia en el envío a la AEAT. "),
+    `Faltan ${n} registro${n === 1 ? "" : "s"} por enviar. Se reintenta automáticamente; puedes seguir cobrando.`,
+    aviso.detenido ? " Los envíos están detenidos: avisa a quien gestiona la fiscalidad del local." : "");
+}
 function TerminalNavegadorTpv({ empresaId, localId }) {
   const h = import_react4.default.createElement;
   const clave = `la_suite_abc_terminal_id_v1:${empresaId}:${localId}`;
@@ -32641,6 +32745,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
   const botonCaja = (id, texto, extra = {}) => import_react4.default.createElement("button", { type: "button", className: "tpv-caja-boton", "aria-pressed": capaCajaOrbita === id, onClick: () => setCapaCajaOrbita(capaCajaOrbita === id ? null : id), ...extra }, texto);
   return /* @__PURE__ */ import_react4.default.createElement("div", { className: "tpv-raiz" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between mb-3 tpv-cabecera" }, /* @__PURE__ */ import_react4.default.createElement("h2", { className: "text-[16px] font-semibold" }, "TPV"), carrito.length > 0 && /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: vaciarCarrito }, "Vaciar carrito"), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", claseExtra: modoCajaTpv ? "tpv-caja-salir" : void 0, onClick: () => setModoCajaTpv(!modoCajaTpv) }, modoCajaTpv ? "Salir del modo caja" : "Modo caja"), typeof setTemaOscuro === "function" && !cajaOrbita ? /* @__PURE__ */ import_react4.default.createElement(BotonTema, { temaOscuro, setTemaOscuro }) : null, cajaOrbita ? renderSelectorModoTPV() : null, cajaOrbita ? import_react4.default.createElement("div", { className: "tpv-caja-herramientas" }, bloqueSalaCaja ? botonCaja("mesas", "Mesas") : null, botonCaja("ventas", "Ventas del d\xEDa"), local?.id && configEmpresa?.id && typeof window.getSupabaseClient === "function" ? botonCaja("terminal", "Terminal") : null) : null), cajaOrbita ? null : renderSelectorModoTPV(),
   capaCaja("terminal", "Terminal de este navegador", local?.id && configEmpresa?.id && typeof window.getSupabaseClient === "function" ? import_react4.default.createElement(TerminalNavegadorTpv, { key: `${configEmpresa.id}:${local.id}`, empresaId: configEmpresa.id, localId: local.id }) : null),
+  local?.id && configEmpresa?.id && typeof window.getSupabaseClient === "function" ? import_react4.default.createElement(AvisoVerifactuTpv, { key: `vf:${configEmpresa.id}:${local.id}`, empresaId: configEmpresa.id, localId: local.id }) : null,
   estadoMesaDestino && (mesaDestinoId || cuentaDestinoId) ? /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4" },
     /* @__PURE__ */ import_react4.default.createElement("div", { role: "status" },
       estadoMesaDestino.mesa && /* @__PURE__ */ import_react4.default.createElement("strong", { className: "block" },

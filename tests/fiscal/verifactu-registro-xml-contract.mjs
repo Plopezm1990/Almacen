@@ -241,3 +241,11 @@ test("fase 5: una anulación no admite RechazoPrevio X", async () => {
     { code: "VF_MARCA_INVALIDA" },
   );
 });
+
+test("fase 5b: Incidencia S va en Cabecera/RemisionVoluntaria; un valor que no sea booleano se rechaza", async () => {
+  const r = await construirRegistroAlta(datosAlta());
+  const xml = construirEnvio({ obligado, registros: [r], entorno: "PRUEBAS", incidencia: true });
+  assert.ok(xml.includes("<sum1:RemisionVoluntaria><sum1:Incidencia>S</sum1:Incidencia></sum1:RemisionVoluntaria></sum:Cabecera>"));
+  validar(xml);
+  assert.throws(() => construirEnvio({ obligado, registros: [r], entorno: "PRUEBAS", incidencia: "S" }), { code: "VF_MARCA_INVALIDA" });
+});

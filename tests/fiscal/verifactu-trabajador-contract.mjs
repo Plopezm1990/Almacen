@@ -9,6 +9,7 @@ import {
   datosAnulacionDesdeFila,
   datosDesdeFila,
   prepararEnvio,
+  prepararExportacion,
   procesarCiclo,
   resultadoParaServidor,
 } from "../../fiscal/verifactu/trabajador.mjs";
@@ -243,4 +244,32 @@ test("fase 5: dos registros de la misma factura en un lote no se envían", async
 test("fase 5: un tipo de registro desconocido no se envía", async () => {
   const [f1] = await filas(1);
   await assert.rejects(prepararEnvio({ ok: true, envio_id: "e5", entorno: "PRUEBAS", registros: [{ ...f1, tipo_registro: "OTRO" }] }), { code: "VF_TIPO_REGISTRO_DESCONOCIDO" });
+});
+
+test("fase 5b: un lote con incidencia lleva RemisionVoluntaria/Incidencia S en la cabecera y pasa el XSD", async () => {
+  const p = await prepararEnvio({ ...(await lote(2)), incidencia: true });
+  assert.match(p.sobre, /<sum:Cabecera><sum1:ObligadoEmision>.*<\/sum1:ObligadoEmision><sum1:RemisionVoluntaria><sum1:Incidencia>S<\/sum1:Incidencia><\/sum1:RemisionVoluntaria><\/sum:Cabecera>/s);
+  const cuerpo = p.sobre.replace(/^.*<soapenv:Body>(.*)<\/soapenv:Body>.*$/s, '<?xml version="1.0" encoding="UTF-8"?>$1');
+  const xsd = validarConXsd(cuerpo, "SuministroLR.xsd");
+  assert.equal(xsd.ok, true, xsd.errores.join("\n"));
+  const sin = await prepararEnvio(await lote(2));
+  assert.doesNotMatch(sin.sobre, /RemisionVoluntaria|Incidencia/);
+  // Solo el booleano true marca la incidencia: un texto "S" del servidor no cuenta.
+  const texto = await prepararEnvio({ ...(await lote(1)), incidencia: "S" });
+  assert.doesNotMatch(texto.sobre, /Incidencia/);
+});
+
+test("fase 5b: la exportación es el XML oficial sin SOAP, admite varios registros de una factura y pasa el XSD", async () => {
+  const [f1, f2] = await filas(2);
+  const sub = await seguimiento(f2, f1, { tipo_registro: "ALTA", subsanacion: "S" });
+  const anu = await seguimiento({ ...sub }, f1, { tipo_registro: "ANULACION", secuencia: sub.secuencia + 1, registro_verifactu_id: "00000000-0000-4000-8000-0000000000f6" });
+  const e = await prepararExportacion({ entorno: "PRUEBAS", registros: [f1, f2, sub, anu] });
+  assert.equal(e.registros, 4);
+  assert.match(e.xml, /^<\?xml version="1\.0" encoding="UTF-8"\?><sum:RegFactuSistemaFacturacion /);
+  assert.doesNotMatch(e.xml, /soapenv|Incidencia/);
+  assert.equal((e.xml.match(/<sum:RegistroFactura>/g) || []).length, 4);
+  const xsd = validarConXsd(e.xml, "SuministroLR.xsd");
+  assert.equal(xsd.ok, true, xsd.errores.join("\n"));
+  // La exportación también comprueba las huellas: un registro alterado no se exporta.
+  await assert.rejects(prepararExportacion({ entorno: "PRUEBAS", registros: [{ ...f1, importe_total: "9.99" }] }), { code: "VF_HUELLA_DISTINTA" });
 });

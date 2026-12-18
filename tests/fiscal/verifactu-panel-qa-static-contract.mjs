@@ -23,7 +23,8 @@ test("solo se muestra en la vista previa de QA, con nube y con empresa y local",
 test("lee con la función de solo lectura y envía solo al trabajador de pruebas", () => {
   assert.match(panel, /configRpc\("abc_verifactu_qa_estado_local", \{ p_empresa_id: empresaId, p_local_id: localId, p_limite: 20 \}\)/);
   const invocaciones = [...panel.matchAll(/functions\.invoke\("([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(invocaciones, ["verifactu-worker-qa"]);
+  // Fase 5b: dos llamadas, enviar (AEAT_PRUEBAS) y exportar (EXPORTAR), siempre al trabajador de pruebas.
+  assert.deepEqual(invocaciones, ["verifactu-worker-qa", "verifactu-worker-qa"]);
   assert.match(panel, /modo: "AEAT_PRUEBAS"/);
   assert.doesNotMatch(panel, /\.rpc\("abc_verifactu_qa_(reclamar_lote|registrar_resultado|reanudar|reintentar_rechazados)"/);
 });
@@ -66,4 +67,25 @@ test("fase 5: subsanar y anular usan solo sus dos funciones, con motivo y confir
   // La anulación avisa de que no devuelve dinero y usa el botón de peligro.
   assert.match(panel, /No devuelve el dinero ni cambia el cobro/);
   assert.match(panel, /variant: abierta\.tipo === "ANULAR" \? "danger" : "primary"/);
+});
+
+test("fase 5b: aviso de incidencia con cuántos faltan, exportación por el trabajador y aviso en el TPV", () => {
+  // Panel: el aviso sale de lo que cuenta el servidor y dice cuántos faltan por remitir (art. 16.4).
+  assert.match(panel, /Number\(resumen\.con_incidencia \|\| 0\) > 0 \? h\("div", \{ role: "alert"/);
+  assert.match(panel, /Incidencia: faltan \$\{pendientes\} registro/);
+  assert.match(panel, /"data-verifactu-incidencia-registro": "S"/);
+  // Exportación: solo por el trabajador de pruebas en modo EXPORTAR, parte a parte.
+  assert.match(panel, /invoke\("verifactu-worker-qa", \{ body: \{ empresaId, localId, modo: "EXPORTAR", desde: exportDesde, hasta: exportHasta, parte \} \}\)/);
+  assert.match(panel, /for \(let parte = 1; parte <= partes; parte\+\+\)/);
+  // Los ficheros no llevan el NIF ni el nombre del obligado.
+  for (const m of panel.matchAll(/verifactuQaDescargar\(`([^`]+)`/g)) assert.doesNotMatch(m[1], /nif|nombre|emisor/i);
+  // TPV: un aviso propio, solo con la función del aviso, que no muestra nada si el servidor no la tiene.
+  const i = fuente.indexOf("function AvisoVerifactuTpv(");
+  const tpv = fuente.slice(i, fuente.indexOf("function TerminalNavegadorTpv(", i));
+  assert.ok(i > 0 && tpv.length > 0);
+  assert.deepEqual([...tpv.matchAll(/rpc\("([^"]+)"/g)].map((m) => m[1]), ["abc_verifactu_qa_aviso_incidencia"]);
+  assert.match(tpv, /if \(!aviso\?\.incidencia\) return null;/);
+  assert.match(tpv, /Faltan \$\{n\} registro/);
+  assert.match(tpv, /PGRST202\|Could not find the function/);
+  assert.match(fuente, /createElement\(AvisoVerifactuTpv, \{ key: `vf:\$\{configEmpresa\.id\}:\$\{local\.id\}`, empresaId: configEmpresa\.id, localId: local\.id \}\)/);
 });

@@ -324,6 +324,10 @@ const EXCLUIDAS = new Set([
   // anexo 6 de «Validaciones y errores» de la AEAT. Solo QA. Lo prueba:
   //   tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs
   '20261219160000_abc_verifactu_f5_subsanacion_anulacion_qa.sql',
+  // VERI*FACTU propio, fase 5b (18/12, D6): incidencias (Orden HAC/1177/2024, art. 16.4) y exportación
+  // del XML oficial. Solo QA. Lo prueba:
+  //   tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs
+  '20261219170000_abc_verifactu_f5b_incidencias_exportacion_qa.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -505,6 +509,8 @@ const JUSTIFICACION = {
     'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
   ],
   '20261219160000_abc_verifactu_f5_subsanacion_anulacion_qa.sql': [
+    'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
+  ],  '20261219170000_abc_verifactu_f5b_incidencias_exportacion_qa.sql': [
     'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
   ],
 };

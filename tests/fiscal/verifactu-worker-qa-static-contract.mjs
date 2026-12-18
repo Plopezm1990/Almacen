@@ -88,3 +88,17 @@ test("manifiesto de seguridad de funciones", () => {
   assert.equal(entrada.service_role, true);
   assert.equal(entrada.exposure, "qa-authenticated-only");
 });
+
+test("fase 5b: exportar usa la sesión y el permiso de quien lo pide, no envía nada ni usa el certificado", () => {
+  const inicio = posicion(/if \(modo === "EXPORTAR"\) \{/);
+  const fin = fuente.indexOf('} else if (modo === "AEAT_PRUEBAS")', inicio);
+  assert.ok(fin > inicio, "la rama EXPORTAR va antes que la del envío");
+  const rama = fuente.slice(inicio, fin);
+  assert.match(rama, /startsWith\("Bearer "\)/);
+  assert.match(rama, /caller\.auth\.getUser\(\)/);
+  assert.match(rama, /caller\.rpc\("abc_verifactu_qa_exportar"/);
+  assert.match(rama, /prepararExportacion\(datos\)/);
+  assert.doesNotMatch(rama, /serviceKey|admin\.|reclamar|registrar_resultado|VERIFACTU_QA_CERT_PEM|crearEnvio|procesarCiclo/);
+  // La rama termina antes de leer el certificado.
+  assert.ok(fin < posicion(/Deno\.env\.get\("VERIFACTU_QA_CERT_PEM"\)/));
+});

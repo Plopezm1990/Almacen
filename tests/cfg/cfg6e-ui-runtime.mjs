@@ -413,6 +413,8 @@ try {
     if (!document.querySelector('[data-selector-modalidad]')) await anadirAgua(1);
     ok('B13.4 si no se puede leer la lista del local nuevo, desaparece la del anterior (no se ofrecen modalidades de otro local)', !selector(), texto().slice(0, 500));
   }
+  // Se desmonta el TPV al terminar: sus avisos periódicos (VERI*FACTU) limpian su temporizador y el proceso puede acabar.
+  if (raiz) { await act(async () => { raiz.unmount(); }); raiz = null; }
 } catch (e) {
   resultados.push({ nombre: 'ERROR FATAL', ok: false, det: String(e.stack || e).slice(0, 1200) });
 }

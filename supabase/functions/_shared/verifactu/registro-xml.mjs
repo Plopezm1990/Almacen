@@ -302,7 +302,12 @@ export async function construirRegistroAnulacion(datos) {
   return { xml, huella, cadena, nifEmisor: emisorNif };
 }
 
-export function construirEnvio({ obligado, registros, entorno } = {}) {
+/**
+ * `incidencia` (fase 5b, Orden HAC/1177/2024, art. 16.4): true cuando los registros del envío no se
+ * pudieron remitir al generarse por una incidencia técnica. Se escribe en
+ * `Cabecera/RemisionVoluntaria/Incidencia` = S. Sin incidencia no se escribe nada (equivale a N).
+ */
+export function construirEnvio({ obligado, registros, entorno, incidencia = false } = {}) {
   if (entorno === "PRODUCCION") {
     fail("VF_PRODUCCION_BLOQUEADA", "El envío a producción no está habilitado");
   }
@@ -313,6 +318,7 @@ export function construirEnvio({ obligado, registros, entorno } = {}) {
   if (registros.length > MAX_REGISTROS) {
     fail("VF_LOTE_DEMASIADO_GRANDE", `Un envío admite como máximo ${MAX_REGISTROS} registros`);
   }
+  if (typeof incidencia !== "boolean") fail("VF_MARCA_INVALIDA", "incidencia debe ser true o false");
   for (const registro of registros) {
     if (registro?.nifEmisor !== obligadoNif) {
       fail("VF_LOTE_MEZCLADO", "Todos los registros del envío deben ser del mismo obligado");
@@ -323,6 +329,7 @@ export function construirEnvio({ obligado, registros, entorno } = {}) {
     `<sum:RegFactuSistemaFacturacion xmlns:sum="${NS_SUMINISTRO_LR}" xmlns:sum1="${NS_SUMINISTRO_INFORMACION}">` +
     "<sum:Cabecera>" +
     el("ObligadoEmision", el("NombreRazon", escapar(obligadoNombre)) + el("NIF", obligadoNif)) +
+    (incidencia ? el("RemisionVoluntaria", el("Incidencia", "S")) : "") +
     "</sum:Cabecera>" +
     registros.map((r) => `<sum:RegistroFactura>${r.xml}</sum:RegistroFactura>`).join("") +
     "</sum:RegFactuSistemaFacturacion>"

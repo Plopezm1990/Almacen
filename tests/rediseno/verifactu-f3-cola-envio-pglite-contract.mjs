@@ -15,6 +15,7 @@
  *   7. Seguridad (solo service_role) e idempotencia.
  *   (11. Fase 4: envío automático con pg_net, pg_cron y Vault simulados.)
  *   (12. Fase 5: subsanación y anulación con las marcas del anexo 6 de «Validaciones y errores».)
+ *   (13. Fase 5b: incidencias (Orden HAC/1177/2024, art. 16.4) y exportación del XML oficial.)
  *   8. Integración con el trabajador real (fiscal/verifactu/trabajador.mjs) y una AEAT simulada:
  *      las huellas de la base de datos coinciden con las del XML y el resultado queda anotado.
  */
@@ -27,7 +28,7 @@ const { PGlite } = await import(
   new URL('file://' + path.join(raiz, 'tests/f3/a09/node_modules/@electric-sql/pglite/dist/index.js').replace(/\\/g, '/'))
 );
 const MIG2 = await readFile(path.join(raiz, 'supabase/migrations/20261219110000_abc_verifactu_f2_cadena_oficial_qa.sql'), 'utf8');
-const { procesarCiclo } = await import(new URL('fiscal/verifactu/trabajador.mjs', 'file://' + raiz + '/'));
+const { procesarCiclo, prepararExportacion } = await import(new URL('fiscal/verifactu/trabajador.mjs', 'file://' + raiz + '/'));
 const { validarConXsd } = await import(new URL('fiscal/verifactu/esquemas.mjs', 'file://' + raiz + '/'));
 const CORRECTO = await readFile(path.join(raiz, 'tests/fiscal/fixtures/verifactu/correcto.xml'), 'utf8');
 const MIG3 = await readFile(path.join(raiz, 'supabase/migrations/20261219120000_abc_verifactu_f3_cola_envio_qa.sql'), 'utf8');
@@ -35,6 +36,7 @@ const MIG3B = await readFile(path.join(raiz, 'supabase/migrations/20261219130000
 const MIG3C = await readFile(path.join(raiz, 'supabase/migrations/20261219140000_abc_verifactu_f3c_panel_qa.sql'), 'utf8');
 const MIG4 = await readFile(path.join(raiz, 'supabase/migrations/20261219150000_abc_verifactu_f4_envio_automatico_qa.sql'), 'utf8');
 const MIG5 = await readFile(path.join(raiz, 'supabase/migrations/20261219160000_abc_verifactu_f5_subsanacion_anulacion_qa.sql'), 'utf8');
+const MIG5B = await readFile(path.join(raiz, 'supabase/migrations/20261219170000_abc_verifactu_f5b_incidencias_exportacion_qa.sql'), 'utf8');
 
 let fallos = 0;
 function check(nombre, ok, detalle = '') {
@@ -740,6 +742,163 @@ check('panel: cada registro trae su tipo, sus marcas, su motivo y qué se puede 
   && filaAnu.operativa?.motivo === 'ANULADA' && filaRc?.operativa?.motivo === 'HAY_UN_REGISTRO_POSTERIOR', pf5.error || JSON.stringify(filaAnu));
 check('panel: sigue sin devolver la cadena, el desglose ni la huella completa', df5 && !/"cadena"|"desglose"|"huella"/.test(JSON.stringify(df5)));
 check('la migración de la fase 5 aplicada dos veces no falla', (await exec(db, MIG5)).ok && (await cadenaOk()).ok === true);
+
+// 13. Fase 5b: incidencias (Orden HAC/1177/2024, art. 16.4) y exportación
+const m5b = await exec(db, MIG5B);
+check('la migración de la fase 5b se aplica', m5b.ok, m5b.error);
+const U2 = '33333333-3333-4333-8333-333333333333';
+// Andamio: U2 solo puede cobrar en el local (cajero/a).
+await exec(db, `create or replace function private.abc_tiene_capacidad(p_empresa_id text, p_local_id text, p_capacidad text) returns boolean
+  language sql stable as $$ select p_empresa_id = '${E}' and p_local_id = '${L}' and (
+    (auth.uid() = '${U1}'::uuid and p_capacidad = 'ABC_EMISOR_CAMBIAR')
+    or (auth.uid() = '${U2}'::uuid and p_capacidad = 'ABC_COBRO_INICIAR')) $$`);
+await exec(db, `update public.abc_verifactu_envio_estado set estado = 'ACEPTADO' where estado <> 'ACEPTADO';
+  update public.abc_verifactu_flujo set detenido_motivo = null, detenido_at = null, envio_en_curso = null, no_antes_de = null, fallos_seguidos = 0;
+  update private.abc_verifactu_auto_qa set activo = false`);
+const aviso = async (usuario = U2, rol = 'authenticated') => {
+  const r = await comoPersona(usuario, rol, `select public.abc_verifactu_qa_aviso_incidencia($1, $2) r`, [E, L]);
+  return r.ok ? r.filas[0].r : { error: r.error };
+};
+const segundosEspera = async () => (await uno(db, `select extract(epoch from no_antes_de - now())::int s from public.abc_verifactu_flujo
+  where empresa_id = $1 and entidad_fiscal_id = $2`, [E, ENT])).s;
+check('sin nada pendiente no hay aviso', (await aviso()).incidencia === false && (await aviso()).pendientes === 0, JSON.stringify(await aviso()));
+
+await emitir(db, venta(1)); await emitir(db, venta(2));
+const conInc = async () => (await db.query(`select s.secuencia::int, s.estado, s.incidencia, s.incidencia_desde is not null d
+  from public.abc_verifactu_envio_estado s where s.empresa_id = $1 and s.entidad_fiscal_id = $2 and s.estado not in ('ACEPTADO', 'RECHAZADO')
+  order by s.secuencia`, [E, ENT])).rows;
+check('dos ventas pendientes, sin incidencia: no hay aviso', (await conInc()).length === 2 && (await conInc()).every((x) => !x.incidencia)
+  && (await aviso()).incidencia === false && (await aviso()).pendientes === 2);
+await sinEspera();
+const q1 = await reclamar();
+check('el lote sin incidencia lo dice (incidencia false)', q1.ok && q1.incidencia === false && q1.registros.length === 2, JSON.stringify(q1).slice(0, 200));
+await registrar(q1.envio_id, { nivel: 'ENVIO', outcome: 'RETRYABLE', httpStatus: 503, error: 'AEAT no disponible' });
+const q1i = await conInc();
+check('un fallo técnico (RETRYABLE) marca la incidencia en sus registros', q1i.length === 2 && q1i.every((x) => x.estado === 'PENDIENTE' && x.incidencia && x.d), JSON.stringify(q1i));
+const q1f = await flujo();
+check('primer fallo: espera de 60 s y 1 fallo seguido', q1f.fallos_seguidos === 1 && Math.abs((await segundosEspera()) - 60) <= 2, JSON.stringify([q1f.fallos_seguidos, await segundosEspera()]));
+const q1av = await aviso();
+check('aviso para quien cobra: incidencia y cuántos faltan por remitir, sin datos fiscales', q1av.ok && q1av.incidencia === true && q1av.pendientes === 2
+  && q1av.desde && q1av.detenido === false && !/huella|desglose|importe|nif|num_serie/i.test(JSON.stringify(q1av)), JSON.stringify(q1av));
+check('aviso sin capacidad en el local: SIN_PERMISO', (await aviso('22222222-2222-4222-8222-222222222222')).motivo === 'SIN_PERMISO');
+check('anon no puede leer el aviso', /permission denied/.test((await aviso(null, 'anon')).error || ''));
+
+await sinEspera();
+const q2 = await reclamar();
+check('el reintento sale con incidencia', q2.ok && q2.incidencia === true && q2.registros.length === 2);
+await registrar(q2.envio_id, { nivel: 'ENVIO', outcome: 'UNKNOWN', error: 'Fallo de transporte: RED' });
+check('segundo fallo (UNKNOWN): DESCONOCIDO, sigue con incidencia y la espera sube a 120 s', (await conInc()).every((x) => x.estado === 'DESCONOCIDO' && x.incidencia)
+  && (await flujo()).fallos_seguidos === 2 && Math.abs((await segundosEspera()) - 120) <= 2, String(await segundosEspera()));
+await exec(db, `update public.abc_verifactu_flujo set fallos_seguidos = 7`);
+await sinEspera();
+const q3 = await reclamar();
+await registrar(q3.envio_id, { nivel: 'ENVIO', outcome: 'RETRYABLE', httpStatus: 502 });
+check('la espera nunca pasa de 15 minutos (se reintenta más de una vez por hora)', Math.abs((await segundosEspera()) - 900) <= 2, String(await segundosEspera()));
+await sinEspera();
+const q4 = await reclamar();
+await registrar(q4.envio_id, { nivel: 'ENVIO', outcome: 'REJECTED', error: 'SOAP Fault' });
+check('un rechazo del envío completo no es incidencia técnica: no suma fallos ni marca nada nuevo; detiene', (await flujo()).fallos_seguidos === 8
+  && (await flujo()).detenido_motivo !== null);
+check('con el obligado detenido y registros pendientes también se avisa', (await aviso()).incidencia === true && (await aviso()).detenido === true);
+await exec(db, `update public.abc_verifactu_flujo set detenido_motivo = null, detenido_at = null`);
+
+// Una venta nueva, sin incidencia: el lote no la mezcla con las que sí la tienen.
+await emitir(db, venta(3));
+const nueva = await ultimoReg();
+check('la venta nueva entra sin incidencia', (await colaDe(nueva.id)).incidencia === false);
+const c61 = await cicloF5();
+const env61 = enviados5.at(-1) ?? '';
+check('el envío de los registros con incidencia lleva Incidencia S en la cabecera y la AEAT lo acepta', c61.outcome === 'ACCEPTED' && c61.registros === 2
+  && /<sum:Cabecera><sum1:ObligadoEmision>.*<\/sum1:ObligadoEmision><sum1:RemisionVoluntaria><sum1:Incidencia>S<\/sum1:Incidencia><\/sum1:RemisionVoluntaria><\/sum:Cabecera>/s.test(env61)
+  && !env61.includes(nueva.huella), JSON.stringify(c61).slice(0, 200));
+check('y pasa el XSD oficial', xsdOk(env61).ok, xsdOk(env61).errores.join(' | '));
+check('una respuesta de la AEAT pone a cero los fallos seguidos', (await flujo()).fallos_seguidos === 0);
+check('aviso: queda 1 pendiente sin incidencia, así que ya no se avisa', (await aviso()).incidencia === false && (await aviso()).pendientes === 1);
+const c62 = await cicloF5();
+const env62 = enviados5.at(-1) ?? '';
+check('la venta nueva sale en el envío siguiente, sin marca de incidencia', c62.outcome === 'ACCEPTED' && c62.registros === 1
+  && env62.includes(nueva.huella) && !/Incidencia/.test(env62));
+check('aceptados: la marca de incidencia se conserva como historial', (await colaDe(nueva.id)).incidencia === false
+  && (await db.query(`select count(*)::int n from public.abc_verifactu_envio_estado where incidencia and estado = 'ACEPTADO'`)).rows[0].n >= 2);
+
+// Envío abandonado.
+await emitir(db, venta(4));
+const ab = await ultimoReg();
+await sinEspera();
+const q5 = await reclamar();
+await exec(db, `update public.abc_verifactu_envios set created_at = now() - interval '6 minutes' where id = '${q5.envio_id}'`);
+await sinEspera();
+const q6 = await reclamar();
+check('un envío abandonado deja sus registros con incidencia y el reintento la lleva', (await colaDe(ab.id)).incidencia === true && q6.ok && q6.incidencia === true, JSON.stringify(q6).slice(0, 150));
+await registrar(q6.envio_id, { nivel: 'ENVIO', outcome: 'RETRYABLE', httpStatus: 503 });
+
+// Barrido: con el envío automático activado, más de 5 minutos sin remitir es incidencia.
+await cicloF5();
+await emitir(db, venta(5));
+const vieja = await ultimoReg();
+await exec(db, `set session_replication_role = replica;
+  update public.abc_verifactu_registros set created_at = now() - interval '6 minutes' where id = '${vieja.id}';
+  set session_replication_role = origin;`);
+await exec(db, `update public.abc_verifactu_flujo set no_antes_de = null, fallos_seguidos = 0`);
+await uno(db, `select private.abc_verifactu_qa_barrido() n`);
+check('con el envío automático desactivado el barrido no marca nada', (await colaDe(vieja.id)).incidencia === false);
+await exec(db, `insert into private.abc_verifactu_auto_qa(empresa_id, entidad_fiscal_id, activo) values ('${E}', '${ENT}', true)
+  on conflict (empresa_id, entidad_fiscal_id) do update set activo = true`);
+await exec(db, `update public.abc_verifactu_flujo set no_antes_de = now() + interval '50 seconds'`);
+await uno(db, `select private.abc_verifactu_qa_barrido() n`);
+check('si la AEAT ha pedido esperar, esperar no es una incidencia', (await colaDe(vieja.id)).incidencia === false);
+await exec(db, `update public.abc_verifactu_flujo set no_antes_de = null`);
+await uno(db, `select private.abc_verifactu_qa_barrido() n`);
+check('activado y más de 5 minutos sin remitir: el barrido marca la incidencia', (await colaDe(vieja.id)).incidencia === true);
+await exec(db, `update private.abc_verifactu_auto_qa set activo = false`);
+
+// Panel.
+const pf6 = await comoPersona(U1, 'authenticated', `select public.abc_verifactu_qa_estado_local($1, $2, 100) r`, [E, L]);
+const df6 = pf6.ok ? pf6.filas[0].r : null;
+check('panel: cuántos pendientes tienen incidencia, desde cuándo y la marca de cada registro', df6?.ok && df6.resumen.con_incidencia === 1
+  && df6.resumen.incidencia_desde && df6.registros.find((x) => x.id === vieja.id)?.incidencia === true
+  && typeof df6.flujo.fallos_seguidos === 'number', pf6.error || JSON.stringify(df6?.resumen));
+check('panel: sigue sin devolver la cadena, el desglose ni la huella completa', df6 && !/"cadena"|"desglose"|"huella"/.test(JSON.stringify(df6)));
+await cicloF5();
+
+// Exportación.
+const hoy = (await uno(db, `select (now() at time zone 'Europe/Madrid')::date::text d`)).d;
+const exportar = async (desde, hasta, parte = 1, usuario = U1, rol = 'authenticated') => {
+  const r = await comoPersona(usuario, rol, `select public.abc_verifactu_qa_exportar($1, $2, $3::date, $4::date, $5) r`, [E, L, desde, hasta, parte]);
+  return r.ok ? r.filas[0].r : { error: r.error };
+};
+const qex = await exportar('2026-01-01', '2026-12-31');
+const totalBd = (await uno(db, `select count(*)::int n from public.abc_verifactu_registros where empresa_id = $1 and entidad_fiscal_id = $2
+  and estado = 'ENCADENADO' and (created_at at time zone 'Europe/Madrid')::date between '2026-01-01' and '2026-12-31'`, [E, ENT])).n;
+check('exportar: todos los registros encadenados del periodo, en orden, en una parte', qex.ok && qex.total === totalBd && qex.total > 0
+  && qex.partes === 1 && qex.registros.length === qex.total && qex.registros.every((x, i, a) => i === 0 || Number(x.secuencia) > Number(a[i - 1].secuencia)),
+  JSON.stringify({ ok: qex.ok, motivo: qex.motivo, total: qex.total, bd: totalBd, hoy }));
+const qxe = qex.ok ? await prepararExportacion(qex).catch((e) => ({ error: e.code || e.message })) : { error: 'sin datos' };
+const xsdEx = qxe.xml ? validarConXsd(qxe.xml, 'SuministroLR.xsd') : { ok: false, errores: [qxe.error] };
+check('el XML exportado lleva todos los registros (altas, subsanaciones y anulaciones), con sus huellas comprobadas, y pasa el XSD',
+  qxe.registros === qex.total && /<sum1:RegistroAnulacion>/.test(qxe.xml) && /<sum1:Subsanacion>S</.test(qxe.xml) && xsdEx.ok, xsdEx.errores?.join(' | '));
+check('el XML exportado no lleva sobre SOAP ni marca de incidencia', qxe.xml && !/soapenv|Incidencia/.test(qxe.xml));
+check('exportar: cada registro trae su estado y su CSV para el resumen', qex.ok && qex.registros.some((x) => x.estado === 'ACEPTADO' && x.csv));
+check('exportar: una parte que no existe', (await exportar('2026-01-01', '2026-12-31', 2)).motivo === 'PARTE_INEXISTENTE');
+check('exportar: periodo al revés o de más de un año', (await exportar('2026-12-31', '2026-01-01')).motivo === 'PERIODO_INVALIDO'
+  && (await exportar('2025-01-01', '2026-12-31')).motivo === 'PERIODO_INVALIDO');
+check('exportar: un periodo sin registros', (await exportar('2020-01-01', '2020-01-31')).motivo === 'SIN_REGISTROS');
+check('exportar: quien solo cobra no puede (SIN_PERMISO); anon tampoco', (await exportar('2026-01-01', '2026-12-31', 1, U2)).motivo === 'SIN_PERMISO'
+  && /permission denied/.test((await exportar('2026-01-01', '2026-12-31', 1, null, 'anon')).error || ''));
+const perm6 = await uno(db, `select
+  has_function_privilege('authenticated', 'public.abc_verifactu_qa_aviso_incidencia(text,text)', 'execute') av,
+  has_function_privilege('anon', 'public.abc_verifactu_qa_aviso_incidencia(text,text)', 'execute') av_anon,
+  has_function_privilege('authenticated', 'public.abc_verifactu_qa_exportar(text,text,date,date,integer)', 'execute') qex,
+  has_function_privilege('anon', 'public.abc_verifactu_qa_exportar(text,text,date,date,integer)', 'execute') ex_anon,
+  has_function_privilege('authenticated', 'public.abc_verifactu_qa_registrar_resultado(uuid,jsonb)', 'execute') rr,
+  has_function_privilege('authenticated', 'public.abc_verifactu_qa_reclamar_lote(text,uuid,integer)', 'execute') rl,
+  has_function_privilege('authenticated', 'private.abc_verifactu_qa_barrido()', 'execute') ba`);
+check('aviso y exportar: solo authenticated; lote, resultado y barrido: nadie con sesión', perm6.av && !perm6.av_anon && perm6.qex && !perm6.ex_anon
+  && !perm6.rr && !perm6.rl && !perm6.ba, JSON.stringify(perm6));
+const mal6 = await intenta(db, `update public.abc_verifactu_envio_estado set incidencia = true, incidencia_desde = null where registro_verifactu_id = $1`, [nueva.id]);
+check('la marca de incidencia siempre va con su fecha', !mal6.ok && /abc_verifactu_envio_estado_incidencia_ck/.test(mal6.error), mal6.error);
+check('la cadena completa sigue siendo válida', (await cadenaOk()).ok === true);
+check('la migración de la fase 5b aplicada dos veces no falla', (await exec(db, MIG5B)).ok && (await uno(db, `select count(*)::int n from cron.job`)).n === 1);
 
 await db.close();
 console.log(fallos === 0 ? '\nVERIFACTU_F3_COLA=PASS' : `\nVERIFACTU_F3_COLA=FAIL (${fallos})`);

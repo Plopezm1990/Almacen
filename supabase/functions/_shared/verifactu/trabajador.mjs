@@ -82,8 +82,25 @@ async function construirDesdeFila(fila, fabricante) {
  * Lote reclamado → sobre SOAP listo para enviar, comprobando la huella de cada registro.
  * `lote.sistema_informatico` ({ nif, nombre_razon }) es el fabricante que fija la configuración
  * del servidor; si no viene, se usa la identidad provisional de registro-xml.mjs.
+ * `lote.incidencia` (fase 5b) = true marca el envío con Incidencia S.
  */
 export async function prepararEnvio(lote) {
+  const { xml, numSeries } = await construirXmlLote(lote);
+  return { sobre: envolverSoap(xml), numSeries };
+}
+
+/**
+ * Exportación (fase 5b): el mismo XML oficial `RegFactuSistemaFacturacion` que se envía, sin sobre
+ * SOAP, para que el obligado conserve sus registros (Orden HAC/1177/2024, art. 8.3). Como mucho
+ * 1.000 registros por fichero, igual que un envío. Comprueba la huella de cada registro.
+ */
+export async function prepararExportacion(parte) {
+  // En un fichero de conservación sí caben varios registros de una misma factura (alta, subsanación, anulación).
+  const { xml, numSeries } = await construirXmlLote({ ...parte, incidencia: false }, { permitirRepetidas: true });
+  return { xml, registros: numSeries.length };
+}
+
+async function construirXmlLote(lote, { permitirRepetidas = false } = {}) {
   const filas = Array.isArray(lote?.registros) ? lote.registros : [];
   const fabricante = lote?.sistema_informatico
     ? { nif: lote.sistema_informatico.nif, nombreRazon: lote.sistema_informatico.nombre_razon }
@@ -95,7 +112,7 @@ export async function prepararEnvio(lote) {
   const facturas = new Set();
   for (const fila of filas) {
     // La AEAT responde por factura: dos registros de la misma factura en un envío no se podrían distinguir.
-    if (facturas.has(fila?.num_serie_factura)) {
+    if (!permitirRepetidas && facturas.has(fila?.num_serie_factura)) {
       fail("VF_FACTURA_REPETIDA_EN_LOTE", `El lote lleva dos registros de ${fila?.num_serie_factura}`);
     }
     facturas.add(fila?.num_serie_factura);
@@ -115,8 +132,9 @@ export async function prepararEnvio(lote) {
     obligado: { nombreRazon: primera.nombre_razon_emisor, nif: primera.id_emisor },
     registros,
     entorno: "PRUEBAS",
+    incidencia: lote?.incidencia === true,
   });
-  return { sobre: envolverSoap(xml), numSeries: filas.map((f) => f.num_serie_factura) };
+  return { xml, numSeries: filas.map((f) => f.num_serie_factura) };
 }
 
 /**

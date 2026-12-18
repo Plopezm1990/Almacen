@@ -11,9 +11,12 @@
 // - El certificado de pruebas lo guarda Pedro como secretos del servidor:
 //   VERIFACTU_QA_CERT_PEM y VERIFACTU_QA_KEY_PEM. Nunca se devuelve ni se registra en logs.
 //   Sin certificado no se reclama nada de la cola.
+// - Fase 5b: modo EXPORTAR. Devuelve el XML oficial de los registros de un periodo (con las mismas
+//   huellas, comprobadas) para que el obligado los conserve. No envía nada ni usa el certificado; los
+//   datos los lee la base de datos con la sesión y el permiso de quien lo pide (abc_verifactu_qa_exportar).
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { procesarCiclo } from "../_shared/verifactu/trabajador.mjs";
+import { prepararExportacion, procesarCiclo } from "../_shared/verifactu/trabajador.mjs";
 import { cabecerasPeticion, endpointVerifactu } from "../_shared/verifactu/transporte.mjs";
 
 const QA_PROJECT_REF = "qjqorixtkilwsndqayyx";
@@ -21,6 +24,7 @@ const SITE_HOST = "chic-entremet-9107cf.netlify.app";
 const TIEMPO_MAXIMO_MS = 30_000;
 const MAX_CICLOS = 3;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 
 function origenPermitido(origen: string) {
   if (!origen) return true;
@@ -118,7 +122,57 @@ Deno.serve(async (req: Request) => {
   const modo = texto(body?.modo, 40).toUpperCase();
   let entidadFiscalId = "";
 
-  if (modo === "AEAT_PRUEBAS") {
+  if (modo === "EXPORTAR") {
+    // Fase 5b: exportación del XML oficial con la sesión y el permiso de quien lo pide.
+    const authorization = req.headers.get("Authorization") || "";
+    if (!authorization.startsWith("Bearer ")) return json(req, { ok: false, qa: true, error: "Sesión no válida." }, 401);
+    const localId = texto(body?.localId, 160);
+    const desde = texto(body?.desde, 10);
+    const hasta = texto(body?.hasta, 10);
+    const parte = Number.isInteger(body?.parte) && body.parte >= 1 ? body.parte : 1;
+    if (!empresaId || !localId || !FECHA.test(desde) || !FECHA.test(hasta)) {
+      return json(req, { ok: false, qa: true, error: "Se necesitan empresaId, localId, desde y hasta (AAAA-MM-DD)." }, 400);
+    }
+    const caller = createClient(supabaseUrl, anonKey, {
+      global: { headers: { Authorization: authorization } },
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data: sesion, error: sesionError } = await caller.auth.getUser();
+    if (sesionError || !sesion?.user) return json(req, { ok: false, qa: true, error: "No se pudo verificar la sesión." }, 401);
+    const { data: datos, error: datosError } = await caller.rpc("abc_verifactu_qa_exportar", {
+      p_empresa_id: empresaId,
+      p_local_id: localId,
+      p_desde: desde,
+      p_hasta: hasta,
+      p_parte: parte,
+    });
+    if (datosError) return json(req, { ok: false, qa: true, error: "No se pudieron leer los registros." }, 500);
+    if (!datos?.ok) return json(req, { ok: false, qa: true, motivo: datos?.motivo || "SIN_DATOS", partes: datos?.partes ?? null });
+    try {
+      const { xml, registros } = await prepararExportacion(datos);
+      const resumen = (datos.registros as Array<Record<string, unknown>>).map((r) => ({
+        secuencia: r.secuencia,
+        tipo_registro: r.tipo_registro,
+        subsanacion: r.subsanacion,
+        num_serie_factura: r.num_serie_factura,
+        fecha_expedicion: r.fecha_expedicion,
+        importe_total: r.importe_total,
+        fecha_hora_huso_gen: r.fecha_hora_huso_gen,
+        huella: r.huella,
+        estado: r.estado,
+        csv: r.csv,
+        codigo_error: r.codigo_error,
+        incidencia: r.incidencia,
+      }));
+      return json(req, {
+        ok: true, qa: true, modo, entorno: "PRUEBAS", desde, hasta,
+        parte: datos.parte, partes: datos.partes, total: datos.total, registros, xml, resumen,
+      });
+    } catch (error) {
+      const codigo = error && typeof error === "object" && "code" in error ? String((error as { code?: unknown }).code) : "VF_ERROR";
+      return json(req, { ok: false, qa: true, motivo: "EXPORTACION_INVALIDA", codigo }, 500);
+    }
+  } else if (modo === "AEAT_PRUEBAS") {
     // Envío pedido por una persona desde el panel: su sesión y su permiso en el local.
     const authorization = req.headers.get("Authorization") || "";
     if (!authorization.startsWith("Bearer ")) return json(req, { ok: false, qa: true, error: "Sesión no válida." }, 401);
