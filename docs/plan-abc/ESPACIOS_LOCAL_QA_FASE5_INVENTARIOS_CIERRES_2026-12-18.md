@@ -89,6 +89,39 @@ Estas defensas están reflejadas tanto en las migraciones originales de la
 ruta como en la migración incremental. Sigue prohibida su aplicación en QA
 hasta cerrar la prueba PostgreSQL aislada y autorizar expresamente la ventana.
 
+La revisión siguiente cerró el riesgo de transición de inventarios históricos:
+la ruta heredada `pm12_cancelar_conteo_stock` ahora rechaza cualquier llamada
+del local cuando su activación espacial está `ACTIVO` o `PAUSADO`. No se
+permite modificar solo `stock_ubicacion` cuando la distribución por espacio ya
+puede ser la fuente operativa; la cancelación debe pasar por la ruta
+coordinada. Además, el replay de una cancelación compara el motivo, el
+responsable y el `actorId` original, y esos datos se guardan en la operación
+de reversión. Un mismo `operation_id` con una solicitud distinta produce
+`operation_id_conflict`. La defensa está en `20261218250000` y sigue pendiente
+de prueba PostgreSQL aislada.
+
+### A.1 Permisos PM12 por cargo personalizado — preparación
+
+La migración `20261218260000_espacios_locales_pm12_permisos_cargos.sql`
+amplía el catálogo PM13 común, sin crear un segundo sistema de autorización.
+Deja documentadas como acciones independientes: consultar, crear, editar,
+desactivar/reactivar/eliminar espacios; consultar existencias; iniciar y
+cerrar conteos; ajustar, cancelar y revertir inventario; crear, confirmar y
+cancelar traspasos; aprobar diferencias; y consultar incidencias de cierre.
+
+Cada acción está limitada a un local y exige la pantalla de consulta
+correspondiente. El propietario conserva el control total protegido por el
+resolver PM13; los cargos personalizados parten de denegación y solo reciben
+la acción que el propietario configure. La migración también prepara el
+resolver privado único `pm12_resolver_permiso_espacios` para el wiring de las
+RPC transaccionales.
+
+Esta iteración es deliberadamente preparatoria: todavía falta conectar cada
+RPC de escritura a su clave PM12 concreta y conectar la interfaz para ocultar
+o deshabilitar cada acción. No se debe declarar cerrado el requisito de cargos
+personalizados hasta que ambos lados —servidor e interfaz— estén probados con
+Propietario, Encargado, Cajero/a y un cargo personalizado con una revocación.
+
 ### B. Diagnóstico de stock para cierres
 
 Crear una consulta autorizada y de solo lectura que devuelva:
@@ -183,6 +216,8 @@ Esta evidencia confirma la navegación y la presentación básica, pero no susti
 - Falta unificar el orden de bloqueos entre inventario, ventas, traspasos y reversión y demostrarlo con conexiones independientes.
 - La unificación de bloqueo por producto ya está incorporada en las rutas PM12 y reversión genérica; falta demostrarla con conexiones PostgreSQL independientes y completar las rutas heredadas restantes.
 - Faltan pruebas y reglas finales para cargos personalizados, cocina/producción, devoluciones parciales y otros espacios distintos de almacén/venta.
+- El catálogo PM13 de acciones PM12 ya está preparado, pero las RPC transaccionales aún deben usarlo de forma efectiva y la interfaz debe reflejar las acciones independientes.
+- Falta una prueba PostgreSQL aislada de la barrera histórica `ACTIVO/PAUSADO`, del replay con motivo/responsable/actor distintos y de dos conexiones independientes.
 
 ## Límites de esta fase
 

@@ -348,6 +348,9 @@ const EXCLUIDAS = new Set([
   // Reinstalación incremental de los P0 documentales para servidores QA que
   // ya tienen un historial anterior; ventana QA posterior a F7.
   '20261218250000_espacios_locales_pm12_p0_incremental.sql',
+  // Catálogo PM13 de acciones PM12 y resolver privado preparatorio; ventana QA
+  // posterior a F7, con wiring transaccional y contrato de permisos propios.
+  '20261218260000_espacios_locales_pm12_permisos_cargos.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -556,6 +559,9 @@ const JUSTIFICACION = {
     'tests/espacios/cierres-diagnostico-contract.mjs',
   ],
   '20261218250000_espacios_locales_pm12_p0_incremental.sql': [
+    'tests/espacios/cierres-diagnostico-contract.mjs',
+  ],
+  '20261218260000_espacios_locales_pm12_permisos_cargos.sql': [
     'tests/espacios/cierres-diagnostico-contract.mjs',
   ],
 };

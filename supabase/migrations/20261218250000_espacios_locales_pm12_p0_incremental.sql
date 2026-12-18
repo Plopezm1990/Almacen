@@ -773,13 +773,30 @@ begin
   if p_cancelacion->>'operationId' is distinct from cancel_id then
     raise exception 'operation_id_conflict';
   end if;
+  -- Una vez que el local tiene el modelo espacial preparado, la ruta heredada
+  -- no puede inventar una reversión únicamente sobre stock_ubicacion. La
+  -- distribución histórica puede no ser recuperable y eso dejaría divergencia
+  -- entre el saldo general y el ledger por espacio. La cancelación debe pasar
+  -- por pm12_cancelar_conteo_stock_espacios, que conserva la distribución.
+  if exists (
+    select 1
+      from public.stock_espacio_activacion a
+     where a.empresa_id=p_empresa_id
+       and a.local_id=p_local_id
+       and a.estado in ('ACTIVO','PAUSADO')
+  ) then
+    raise exception 'cancelacion_requiere_ruta_coordinada';
+  end if;
   perform private.pm08_bloquear_operation_id('pm12-conteo:'||p_empresa_id||':'||p_local_id||':'||(p_conteo->>'id'));
   perform private.pm09_bloquear_operation_id_stock(cancel_id);
   select * into previous from public.stock_operaciones where operation_id=cancel_id;
   if found then
     if previous.tipo<>'REVERSO' or previous.empresa_id<>p_empresa_id
        or previous.local_id<>p_local_id
-       or previous.payload->>'conteoId' is distinct from p_conteo->>'id' then
+       or previous.payload->>'conteoId' is distinct from p_conteo->>'id'
+       or previous.payload->'cancelacion'->>'motivo' is distinct from p_cancelacion->>'motivo'
+       or previous.payload->'cancelacion'->>'responsable' is distinct from p_cancelacion->>'responsable'
+       or previous.payload->'cancelacion'->>'actorId' is distinct from auth.uid()::text then
       raise exception 'operation_id_conflict';
     end if;
     if coalesce((previous.payload->'resultado'->>'revertidos')::integer,0)>0
@@ -836,7 +853,14 @@ begin
   end loop;
   insert into public.stock_operaciones(operation_id,tipo,empresa_id,local_id,producto_id,payload,actor_user_id,ref_operation_id)
     values(cancel_id,'REVERSO',p_empresa_id,p_local_id,'__CONTEO__',
-      jsonb_build_object('conteoId',p_conteo->>'id'),auth.uid(),original.operation_id);
+      jsonb_build_object(
+        'conteoId',p_conteo->>'id',
+        'cancelacion',jsonb_build_object(
+          'motivo',p_cancelacion->>'motivo',
+          'responsable',p_cancelacion->>'responsable',
+          'actorId',auth.uid()::text
+        )
+      ),auth.uid(),original.operation_id);
   for rec in
     select producto_id,sum(delta_almacen) da,sum(delta_piso) dp
       from public.movimientos_stock where operation_id=original.operation_id

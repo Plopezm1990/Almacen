@@ -10,6 +10,7 @@ const apply = readFileSync(join(process.cwd(), 'supabase/migrations/202612181700
 const cancelSpatial = readFileSync(join(process.cwd(), 'supabase/migrations/20261218180000_espacios_locales_cancelacion_pm12.sql'), 'utf8');
 const genericReverse = readFileSync(join(process.cwd(), 'supabase/migrations/20261217230000_espacios_locales_stock_nucleo.sql'), 'utf8');
 const incremental = readFileSync(join(process.cwd(), 'supabase/migrations/20261218250000_espacios_locales_pm12_p0_incremental.sql'), 'utf8');
+const permissions = readFileSync(join(process.cwd(), 'supabase/migrations/20261218260000_espacios_locales_pm12_permisos_cargos.sql'), 'utf8');
 assert.match(sql, /create or replace function public\.abc_consultar_estado_stock_cierre/);
 assert.match(sql, /STOCK_CIERRE_DIAGNOSTICO_V1/);
 assert.match(sql, /alcance/);
@@ -62,4 +63,18 @@ assert.match(incremental, /jsonb_agg\(i order by i->>'productoId',i->>'espacioId
 assert.match(incremental, /cantidad_contada_invalida/);
 assert.match(incremental, /cobertura_invalida/);
 assert.match(incremental, /\[\.\]\[0-9\]\+/);
+assert.match(incremental, /a\.estado in \('ACTIVO','PAUSADO'\)/);
+assert.match(incremental, /previous\.payload->'cancelacion'->>'motivo'/);
+assert.match(incremental, /previous\.payload->'cancelacion'->>'responsable'/);
+assert.match(incremental, /previous\.payload->'cancelacion'->>'actorId'/);
+assert.match(permissions, /PM12_ESPACIOS_CONSULTAR/);
+assert.match(permissions, /PM12_ESPACIOS_CREAR/);
+assert.match(permissions, /PM12_ESPACIOS_DESACTIVAR/);
+assert.match(permissions, /PM12_STOCK_CONSULTAR/);
+assert.match(permissions, /PM12_STOCK_AJUSTAR/);
+assert.match(permissions, /PM12_STOCK_TRASPASAR/);
+assert.match(permissions, /PM12_STOCK_REVERTIR/);
+assert.match(permissions, /PM12_STOCK_DIFERENCIA_APROBAR/);
+assert.match(permissions, /create or replace function private\.pm12_resolver_permiso_espacios/);
+assert.match(permissions, /public\.pm13_resolver_cargo_permiso/);
 console.log('ESPACIOS_CIERRES_DIAGNOSTICO_CONTRACT=PASS');
