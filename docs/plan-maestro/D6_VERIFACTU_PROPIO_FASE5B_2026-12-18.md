@@ -116,4 +116,4 @@ El vídeo y las capturas se entregaron por el chat. No se guardan en el reposito
 - El terminal «QA terminal A2» tiene un id que no es un UUID válido (ver la fase 3c, §10).
 - El barrido `verifactu-qa-barrido` sigue programado en QA (ver la fase 4, §5). Ahora también marca incidencias.
 - Borrar los secretos `VERIFACTU_QA_CERT_PEM` y `VERIFACTU_QA_KEY_PEM` cuando terminen las pruebas. Lo hace el propietario.
-- Fase 6: declaración responsable y paso a producción. Necesita autorización expresa.
+- Fase 6: declaración responsable y paso a producción. Necesita autorización expresa. Diseño: [fase 6](D6_VERIFACTU_PROPIO_FASE6_DISENO_2026-12-18.md).
