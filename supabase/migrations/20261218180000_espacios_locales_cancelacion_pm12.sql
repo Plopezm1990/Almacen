@@ -25,6 +25,7 @@ declare
   v_corte text;
   v_original_id text;
   v_cancel_id text;
+  v_documento_conteo_id text;
   v_reverse_legacy_id bigint;
   v_total numeric;
   v_producto_id text;
@@ -80,6 +81,10 @@ begin
      and local_id=p_local_id
    for update;
   if not found then raise exception 'conteo_espacial_no_procesado'; end if;
+  v_documento_conteo_id:=nullif(original.payload->'intencion'->>'id','');
+  if v_documento_conteo_id is null or v_documento_conteo_id is distinct from v_conteo_id then
+    raise exception 'conteo_documento_conflicto';
+  end if;
   if original.payload->'resultado' is null then raise exception 'conteo_espacial_incompleto'; end if;
   if original.payload->'resultado'->'conteo'->>'estado'='CANCELADO' then
     raise exception 'conteo_cancelado';
@@ -87,6 +92,12 @@ begin
   if not exists (select 1 from public.stock_espacio_operacion_detalle d where d.operation_id=v_original_id) then
     raise exception 'detalle_espacial_no_encontrado';
   end if;
+  select c.conteo into document
+    from public.pm12_conteo_cierres c
+   where c.empresa_id=p_empresa_id and c.local_id=p_local_id and c.conteo_id=v_documento_conteo_id
+   for update;
+  if document is null then raise exception 'conteo_documento_no_encontrado'; end if;
+  if coalesce(document->>'estado','')='CANCELADO' then raise exception 'conteo_cancelado'; end if;
 
   -- Mantener el mismo orden de bloqueo que ventas y aplicación de inventario.
   for v_producto_id in
@@ -204,7 +215,7 @@ begin
     ));
   end loop;
 
-  document := coalesce(original.payload->'resultado'->'conteo',p_conteo)||jsonb_build_object(
+  document := document||jsonb_build_object(
     'estado','CANCELADO','cancelado',true,'canceladoEn',now(),
     'motivoCancelacion',p_cancelacion->>'motivo','responsableCancelacion',p_cancelacion->>'responsable',
     'cancelacionOperationId',v_cancel_id,'reversosCancelacion',reversos,
@@ -221,7 +232,8 @@ begin
    where operation_id=v_original_id;
   update public.pm12_conteo_cierres
      set conteo=document,updated_at=now()
-   where empresa_id=p_empresa_id and local_id=p_local_id and conteo_id=v_conteo_id;
+   where empresa_id=p_empresa_id and local_id=p_local_id and conteo_id=v_documento_conteo_id;
+  if not found then raise exception 'conteo_documento_no_encontrado'; end if;
   update public.stock_espacio_operacion_detalle
      set resultado_confirmado=result,updated_at=now()
    where operation_id=v_cancel_id;

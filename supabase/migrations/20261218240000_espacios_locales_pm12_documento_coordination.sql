@@ -7,6 +7,27 @@ language sql
 immutable
 set search_path='pg_catalog','public','pg_temp'
 as $$
+  with espacios as (
+    select coalesce(jsonb_agg(to_jsonb(x) order by x), '[]'::jsonb) as ids
+      from (select distinct value::text as x from jsonb_array_elements_text(coalesce(p_conteo->'espaciosIds','[]'::jsonb))) q
+  ), items as (
+    select coalesce(jsonb_agg(jsonb_build_object(
+      'productoId',i->>'productoId',
+      'espacioId',i->>'espacioId',
+      'conteo',case
+        when nullif(btrim(i->>'conteo'),'') is null then null
+        when replace(i->>'conteo',',','.') ~ '^-?[0-9]+(\.[0-9]+)?$' then to_jsonb((replace(i->>'conteo',',','.'))::numeric)
+        else to_jsonb(i->>'conteo')
+      end,
+      'cantidadBase',case
+        when nullif(btrim(i->>'cantidadBase'),'') is null then null
+        when replace(i->>'cantidadBase',',','.') ~ '^-?[0-9]+(\.[0-9]+)?$' then to_jsonb((replace(i->>'cantidadBase',',','.'))::numeric)
+        else to_jsonb(i->>'cantidadBase')
+      end,
+      'revisionBase',i->>'revisionBase'
+    ) order by i->>'productoId',i->>'espacioId'), '[]'::jsonb) as filas
+      from jsonb_array_elements(coalesce(p_conteo->'items','[]'::jsonb)) i
+  )
   select jsonb_build_object(
     'id',p_conteo->>'id',
     'empresaId',p_conteo->>'empresaId',
@@ -14,11 +35,11 @@ as $$
     'completado',coalesce((p_conteo->>'completado')::boolean,false),
     'estado',p_conteo->>'estado',
     'modeloStock',p_conteo->>'modeloStock',
-    'espaciosIds',coalesce(p_conteo->'espaciosIds','[]'::jsonb),
-    'items',coalesce(p_conteo->'items','[]'::jsonb),
+    'espaciosIds',espacios.ids,
+    'items',items.filas,
     'cerradoEn',p_conteo->>'cerradoEn',
     'motivoParcial',p_conteo->>'motivoParcial'
-  );
+  ) from espacios,items;
 $$;
 revoke all on function private.pm12_normalizar_intencion_conteo(jsonb) from public,anon,authenticated,service_role;
 

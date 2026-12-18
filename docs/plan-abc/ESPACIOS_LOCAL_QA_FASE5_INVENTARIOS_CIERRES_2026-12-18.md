@@ -48,6 +48,28 @@ rutas coordinadas bloquean primero por producto en orden estable, y la
 reversión espacial genérica rechaza operaciones que tienen movimientos
 heredados y deben pasar por su ruta coordinada.
 
+En la revisión profunda siguiente se cerraron dos P0 adicionales antes de
+solicitar cualquier aplicación en QA:
+
+- La comparación de la intención del conteo ya no depende de que el cliente
+  serialice los números igual que el documento. `pm12_normalizar_intencion_conteo`
+  ordena los espacios, ordena las líneas y normaliza `conteo` y
+  `cantidadBase` como números, aceptando también la coma decimal habitual;
+  los valores no numéricos permanecen distintos y provocan conflicto en vez
+  de convertirse silenciosamente.
+- La cancelación espacial ya no confía en el identificador de conteo enviado
+  por el cliente para actualizar el documento. Primero bloquea la operación
+  original, obtiene de ella el ID canónico de la intención, exige que coincida
+  con el ID recibido y bloquea/lee la fila canónica de `pm12_conteo_cierres`.
+  La actualización final usa ese ID canónico y falla si la fila desapareció.
+
+Como las migraciones anteriores pueden estar instaladas con otro historial en
+el servidor compartido, se añadió `20261218250000_espacios_locales_pm12_p0_incremental.sql`.
+Esta migración vuelve a definir las funciones endurecidas en una migración
+nueva, sin depender de editar retrospectivamente una migración ya aplicada.
+Está preparada para revisión, pero todavía no se ha ejecutado en QA ni en
+producción.
+
 ### B. Diagnóstico de stock para cierres
 
 Crear una consulta autorizada y de solo lectura que devuelva:
@@ -83,11 +105,12 @@ Commits de referencia: `20261218220000_espacios_locales_cierres_diagnostico.sql`
 
 ### F. Evidencia local antes de aplicar la coordinación en QA
 
-En el commit `5c0dba1c` pasan los contratos estáticos de estructura de espacios,
+En el commit `ac7651e0` pasan los contratos estáticos de estructura de espacios,
 ventas y reversos, y la batería PM12 de estados, documento de corte, ajustes,
 cancelación conservadora, permisos/aislamiento, replay/concurrencia, historial
 multidispositivo y smoke del preview. También pasan el contrato específico de
-la coordinación documental y el preflight F7. Esta evidencia no se presenta
+la coordinación documental, la normalización numérica y la validación del ID
+canónico de cancelación. Esta evidencia no se presenta
 como prueba del servidor compartido: todavía falta aplicar las migraciones
 `20261218230000` y `20261218240000` en QA autorizado y repetir los casos con
 identidades autenticadas y dos conexiones independientes.
