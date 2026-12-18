@@ -104074,30 +104074,6 @@ function ConfigCargos({ empresa = null, empleados = [], localId = "", localNombr
     )
   );
 }
-var FISCAL_CONFIG_INICIAL = {
-  jurisdiccion: "PENDIENTE", sujecion: "PENDIENTE", modalidad: "PENDIENTE",
-  canal: "PENDIENTE", representacion: "PENDIENTE", tipo_factura: "PENDIENTE",
-  asesoria_nombre: "", asesoria_email: "", presentador_nif: ""
-};
-var FISCAL_CONFIG_OPCIONES = {
-  jurisdiccion: [["PENDIENTE", "Pendiente de revisar"], ["ES_AEAT", "España · AEAT"], ["ES_FORAL", "España · Hacienda foral"], ["OTRA", "Otra jurisdicción"]],
-  sujecion: [["PENDIENTE", "Pendiente de revisar"], ["SUJETO_RRSIF", "Sujeta al RRSIF"], ["EXCLUIDO_SII", "Excluida por SII"], ["EXCLUIDO_OTRO", "Otra exclusión"]],
-  modalidad: [["PENDIENTE", "Pendiente de decidir"], ["VERIFACTU", "VeriFactu"], ["NO_VERIFACTU", "No VeriFactu"]],
-  canal: [["PENDIENTE", "Pendiente de decidir"], ["DIRECTO", "Conexión directa de la empresa"], ["ASESORIA", "A través de la asesoría"], ["PROVEEDOR", "A través de un proveedor fiscal"]],
-  representacion: [["PENDIENTE", "Pendiente de acreditar"], ["PROPIO", "Certificado propio"], ["APODERAMIENTO", "Apoderamiento"], ["COLABORACION_SOCIAL", "Colaboración social"]],
-  tipo_factura: [["PENDIENTE", "Pendiente de revisar"], ["SIMPLIFICADA", "Factura simplificada cuando proceda"], ["COMPLETA", "Factura completa"]]
-};
-var FISCAL_DELEGACION_PERMISOS = [["CONSULTAR", "Consultar"], ["PROPONER", "Proponer cambios"], ["VALIDAR_SITUACION", "Validar situación comunicada"]];
-var FISCAL_REPRESENTACION_TIPOS = [["PENDIENTE", "Pendiente de acreditar"], ["APODERAMIENTO", "Apoderamiento"], ["COLABORACION_SOCIAL", "Colaboración social"]];
-var FISCAL_REPRESENTACION_ESTADOS = [["PENDIENTE", "Pendiente"], ["ACREDITADA", "Acreditada externamente"], ["REVOCADA", "Revocada"], ["CADUCADA", "Caducada"]];
-function ConfigFiscalSelect({ clave, etiqueta, form, onCambio, disabled }) {
-  const h = import_react4.default.createElement;
-  return h(Field, { label: etiqueta }, h("select", {
-    value: form[clave] || "PENDIENTE", onChange: (e2) => onCambio(clave, e2.target.value), disabled,
-    className: "w-full rounded-lg px-3 py-2 text-[13px]",
-    style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink, minHeight: 44 }
-  }, FISCAL_CONFIG_OPCIONES[clave].map(([valor, texto]) => h("option", { key: valor, value: valor }, texto))));
-}
 // D6 · VERI*FACTU propio · panel de pruebas (fase 3c). Solo en la vista previa de QA:
 // muestra los registros VERI*FACTU del local y envía la cola al ENTORNO DE PRUEBAS de la AEAT
 // con la función de servidor verifactu-worker-qa (el certificado vive solo en el servidor).
@@ -104204,7 +104180,7 @@ function VerifactuPanelQa({ empresaId, localId }) {
       h("div", { className: "text-[12px] mb-2" },
         h("span", { className: "font-medium" }, "Obligado: "), datos.emisor?.nombre || "—",
         datos.emisor?.nif_final ? h("span", { style: { color: C2.inkSoft } }, ` · NIF ···${datos.emisor.nif_final}`) : null),
-      h("div", { className: "flex flex-wrap gap-2 mb-3", role: "status", "aria-live": "polite" },
+      h("div", { className: "flex flex-wrap gap-2 mb-3", "data-verifactu-resumen": "contadores" },
         h("span", { className: "text-[12px] px-2 py-1 rounded-lg", style: color("amber") }, `${pendientes} pendiente${pendientes === 1 ? "" : "s"}`),
         h("span", { className: "text-[12px] px-2 py-1 rounded-lg", style: color("green") }, `${Number(resumen.aceptados || 0)} aceptado${Number(resumen.aceptados || 0) === 1 ? "" : "s"}`),
         h("span", { className: "text-[12px] px-2 py-1 rounded-lg", style: color("red") }, `${Number(resumen.rechazados || 0)} rechazado${Number(resumen.rechazados || 0) === 1 ? "" : "s"}`),
@@ -104232,6 +104208,30 @@ function VerifactuPanelQa({ empresaId, localId }) {
           `${verifactuQaFecha(e2.creado_at)} · ${e2.registros} registro${e2.registros === 1 ? "" : "s"} · ${VERIFACTU_QA_OUTCOME[e2.outcome] || (e2.estado === "EN_CURSO" ? "En curso" : e2.outcome || "—")}${e2.estado_envio_aeat ? ` (${e2.estado_envio_aeat})` : ""}${e2.csv ? ` · CSV ${e2.csv}` : ""}${e2.respondido_at ? ` · respuesta en ${((Date.parse(e2.respondido_at) - Date.parse(e2.creado_at)) / 1000).toFixed(1).replace(".", ",")} s` : ""}`)))) : null
     ) : !sinPermiso && !error ? h("div", { className: "text-[12px]", style: { color: C2.inkSoft } }, "Cargando…") : null
   );
+}
+var FISCAL_CONFIG_INICIAL = {
+  jurisdiccion: "PENDIENTE", sujecion: "PENDIENTE", modalidad: "PENDIENTE",
+  canal: "PENDIENTE", representacion: "PENDIENTE", tipo_factura: "PENDIENTE",
+  asesoria_nombre: "", asesoria_email: "", presentador_nif: ""
+};
+var FISCAL_CONFIG_OPCIONES = {
+  jurisdiccion: [["PENDIENTE", "Pendiente de revisar"], ["ES_AEAT", "España · AEAT"], ["ES_FORAL", "España · Hacienda foral"], ["OTRA", "Otra jurisdicción"]],
+  sujecion: [["PENDIENTE", "Pendiente de revisar"], ["SUJETO_RRSIF", "Sujeta al RRSIF"], ["EXCLUIDO_SII", "Excluida por SII"], ["EXCLUIDO_OTRO", "Otra exclusión"]],
+  modalidad: [["PENDIENTE", "Pendiente de decidir"], ["VERIFACTU", "VeriFactu"], ["NO_VERIFACTU", "No VeriFactu"]],
+  canal: [["PENDIENTE", "Pendiente de decidir"], ["DIRECTO", "Conexión directa de la empresa"], ["ASESORIA", "A través de la asesoría"], ["PROVEEDOR", "A través de un proveedor fiscal"]],
+  representacion: [["PENDIENTE", "Pendiente de acreditar"], ["PROPIO", "Certificado propio"], ["APODERAMIENTO", "Apoderamiento"], ["COLABORACION_SOCIAL", "Colaboración social"]],
+  tipo_factura: [["PENDIENTE", "Pendiente de revisar"], ["SIMPLIFICADA", "Factura simplificada cuando proceda"], ["COMPLETA", "Factura completa"]]
+};
+var FISCAL_DELEGACION_PERMISOS = [["CONSULTAR", "Consultar"], ["PROPONER", "Proponer cambios"], ["VALIDAR_SITUACION", "Validar situación comunicada"]];
+var FISCAL_REPRESENTACION_TIPOS = [["PENDIENTE", "Pendiente de acreditar"], ["APODERAMIENTO", "Apoderamiento"], ["COLABORACION_SOCIAL", "Colaboración social"]];
+var FISCAL_REPRESENTACION_ESTADOS = [["PENDIENTE", "Pendiente"], ["ACREDITADA", "Acreditada externamente"], ["REVOCADA", "Revocada"], ["CADUCADA", "Caducada"]];
+function ConfigFiscalSelect({ clave, etiqueta, form, onCambio, disabled }) {
+  const h = import_react4.default.createElement;
+  return h(Field, { label: etiqueta }, h("select", {
+    value: form[clave] || "PENDIENTE", onChange: (e2) => onCambio(clave, e2.target.value), disabled,
+    className: "w-full rounded-lg px-3 py-2 text-[13px]",
+    style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink, minHeight: 44 }
+  }, FISCAL_CONFIG_OPCIONES[clave].map(([valor, texto]) => h("option", { key: valor, value: valor }, texto))));
 }
 function ConfigFiscalidad({ empresaId, localId, localNombre = "", procesarColaFiscalQaC07D = null }) {
   const h = import_react4.default.createElement;

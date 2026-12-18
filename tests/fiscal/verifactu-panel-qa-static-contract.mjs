@@ -6,11 +6,11 @@ import test from "node:test";
 
 const fuente = readFileSync(new URL("../../fuente.js", import.meta.url), "utf8");
 const inicio = fuente.indexOf("function VerifactuPanelQa(");
-const fin = fuente.indexOf("function ConfigFiscalidad(", inicio);
+const fin = fuente.indexOf("var FISCAL_CONFIG_INICIAL =", inicio);
 const panel = inicio >= 0 && fin > inicio ? fuente.slice(inicio, fin) : "";
 
-test("el panel existe y va antes de ConfigFiscalidad", () => {
-  assert.ok(panel.length > 0, "no aparece function VerifactuPanelQa antes de ConfigFiscalidad");
+test("el panel existe y va fuera del panel fiscal en borrador (antes de FISCAL_CONFIG_INICIAL)", () => {
+  assert.ok(panel.length > 0, "no aparece function VerifactuPanelQa antes de var FISCAL_CONFIG_INICIAL");
 });
 
 test("solo se muestra en la vista previa de QA, con nube y con empresa y local", () => {
