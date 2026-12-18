@@ -280,6 +280,15 @@ replay/concurrencia. El cierre preventivo puede devolver
 hay que confirmar que todos los escritores existentes usan las rutas
 coordinadas documentadas.
 
+Estado posterior de la revisión: la guarda de contraseña inicial, la
+separación histórica cancelar+revertir y la comprobación independiente de
+edición ya están incorporadas en el commit `adcdfa94`. El riesgo de la RPC
+genérica se convierte deliberadamente en un rechazo seguro hasta que se
+demuestre que ningún escritor válido depende de ella sin coordinación. Por
+eso el objetivo sigue abierto: faltan la ejecución SQL real, la comprobación
+de reintentos, la política completa de `PAUSADO`, la UI de permisos por acción
+y las pruebas autenticadas de QA-A2.
+
 ## Pruebas obligatorias
 
 - cerrar PM12 sin aplicar produce cero movimientos;
