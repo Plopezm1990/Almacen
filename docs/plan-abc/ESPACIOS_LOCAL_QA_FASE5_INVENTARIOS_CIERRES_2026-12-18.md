@@ -457,13 +457,20 @@ que la recuperación explícita consulte el servidor. La clave de idempotencia d
 operaciones pendientes no se toca. La copia `source-recovery/fuente-recuperado.js`
 se sincronizó con paridad exacta.
 
+La segunda comprobación autenticada aisló un caso adicional en el fixture QA-A2:
+el terminal `c0000000-0000-0000-0000-0000000000a2` es un UUID canónico de servidor,
+pero no contiene bits RFC de versión. El commit `80ca8be7` permite ese formato para
+`terminalId` y `sessionId` server-side, manteniendo la validación estricta de
+cuenta, pedido y líneas. No se relaja ninguna validación de operación ni se
+aceptan identificadores no canónicos.
+
 ### Estado de cierre de esta continuación
 
 La migración, la activación controlada, la persistencia de planta/espacio y el
 cierre de sesión tienen evidencia positiva. La continuación todavía no se marca
 como completamente cerrada hasta:
 
-1. desplegar `e2e0039a` en un preview nuevo;
+1. desplegar `80ca8be7` en un preview nuevo;
 2. recuperar y cancelar la cuenta de ensayo sin duplicar operaciones;
 3. cerrar definitivamente la sesión de QA-A2;
 4. retirar o desactivar las filas creadas para la prueba;
