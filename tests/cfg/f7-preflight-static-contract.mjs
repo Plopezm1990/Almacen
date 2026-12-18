@@ -338,6 +338,10 @@ const EXCLUIDAS = new Set([
   // Diagnóstico informativo de stock para cierres; ventana QA posterior a
   // F7, cubierta por el contrato estático específico.
   '20261218220000_espacios_locales_cierres_diagnostico.sql',
+  // Endurecimiento documental PM12: replay con contenido distinto entra en
+  // conflicto y la cancelación previa no crea stock; ventana QA posterior a
+  // F7, cubierta por el contrato estático de cierres.
+  '20261218230000_espacios_locales_pm12_documento_hardening.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -537,6 +541,9 @@ const JUSTIFICACION = {
     'tests/espacios/ventas-reversos-contract.mjs',
   ],
   '20261218220000_espacios_locales_cierres_diagnostico.sql': [
+    'tests/espacios/cierres-diagnostico-contract.mjs',
+  ],
+  '20261218230000_espacios_locales_pm12_documento_hardening.sql': [
     'tests/espacios/cierres-diagnostico-contract.mjs',
   ],
 };

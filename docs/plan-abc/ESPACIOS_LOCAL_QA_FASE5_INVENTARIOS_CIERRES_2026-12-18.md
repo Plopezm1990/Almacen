@@ -37,6 +37,8 @@ La migración `20261218220000_espacios_locales_cierres_diagnostico.sql` añade `
 5. Revisar la frontera de la ruta heredada para `PREPARADO`, `ACTIVO` y `PAUSADO`, incluyendo permisos de la función privada.
 6. Unificar el orden de bloqueos con inventario espacial, ventas y traspasos.
 
+Avance de esta iteración: la migración `20261218230000_espacios_locales_pm12_documento_hardening.sql` endurece el replay de `pm12_cerrar_conteo`: el mismo identificador con contenido distinto devuelve `operation_id_conflict`. También añade `pm12_cancelar_conteo`, que cambia únicamente el documento a `CANCELADO` cuando todavía no se ha aplicado; si existe `ajustesOperationId` o `ajustesAplicados`, rechaza la cancelación como `conteo_ya_aplicado`. Ninguna de las dos rutas escribe `stock_ubicacion`, `stock_espacio_saldo`, `movimientos_stock` ni `stock_espacio_movimientos`.
+
 ### B. Diagnóstico de stock para cierres
 
 Crear una consulta autorizada y de solo lectura que devuelva:
@@ -86,4 +88,4 @@ Commits de referencia: `20261218220000_espacios_locales_cierres_diagnostico.sql`
 
 ## Límites de esta fase
 
-No se activa QA-A2 ni se cambia producción con esta documentación. La fase no se considera cerrada hasta que exista la migración, la consulta esté conectada a la pantalla de cierre, las pruebas aisladas pasen y haya evidencia autenticada en el QA autorizado.
+No se activa QA-A2 ni se cambia producción con esta documentación. La migración documental está preparada en el PR, pero todavía no se ha aplicado al servidor QA compartido. La fase no se considera cerrada hasta que exista la migración, la consulta esté conectada a la pantalla de cierre, las pruebas aisladas pasen y haya evidencia autenticada en el QA autorizado.
