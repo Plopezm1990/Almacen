@@ -10,6 +10,16 @@
 export const AEAT_QR_ENDPOINT =
   "https://www2.agenciatributaria.gob.es/wlpl/TIKE-CONT/ValidarQR";
 
+/**
+ * D6 · fase 6a: URL de cotejo según el entorno al que se envió el registro
+ * (especificación AEAT del QR, v0.5.0, §5.1). Producción queda bloqueada
+ * hasta la fase 6d.
+ */
+export const AEAT_QR_ENDPOINTS = Object.freeze({
+  PRUEBAS: "https://prewww2.aeat.es/wlpl/TIKE-CONT/ValidarQR",
+  PRODUCCION: AEAT_QR_ENDPOINT,
+});
+
 export const QR_RENDER_CONTRACT = Object.freeze({
   iso: "ISO/IEC 18004:2015",
   errorCorrection: "M",
@@ -128,6 +138,34 @@ export function buildAeatQrPayload(input, options = {}) {
     url: buildAeatQrUrl(normalized, options),
     textLabel: QR_RENDER_CONTRACT.label,
     modalityLabel: QR_RENDER_CONTRACT.verifactuLabel,
+    render: QR_RENDER_CONTRACT,
+    source: normalized,
+    production: false,
+  });
+}
+
+/**
+ * D6 · fase 6a: QR del ticket a partir del registro VERI*FACTU ya encadenado.
+ * `datos` viene del servidor (abc_verifactu_qa_qr_ticket): NIF del emisor,
+ * NumSerieFactura, FechaExpedicionFactura e ImporteTotal tal y como se
+ * registraron y enviaron, y el entorno de envío. Así el cotejo de la AEAT
+ * encuentra exactamente la factura remitida.
+ */
+export function buildVerifactuTicketQr(datos) {
+  if (!datos || typeof datos !== "object" || Array.isArray(datos)) {
+    fail("QR_ENTRADA_INVALIDA", "Faltan los datos del registro VERI*FACTU");
+  }
+  const { entorno, nif, numserie, fecha, importe } = datos;
+  if (entorno === "PRODUCCION") {
+    fail("QR_PRODUCCION_BLOQUEADA", "El QR de producción se habilita en la fase 6d");
+  }
+  if (entorno !== "PRUEBAS") fail("QR_ENTORNO_INVALIDO", "Entorno VERI*FACTU desconocido");
+  const normalized = normalizeAeatQrInput({ nif, numserie, fecha, importe });
+  return Object.freeze({
+    url: buildAeatQrUrl(normalized, { endpoint: AEAT_QR_ENDPOINTS.PRUEBAS }),
+    textLabel: QR_RENDER_CONTRACT.label,
+    modalityLabel: QR_RENDER_CONTRACT.verifactuLabel,
+    entorno,
     render: QR_RENDER_CONTRACT,
     source: normalized,
     production: false,

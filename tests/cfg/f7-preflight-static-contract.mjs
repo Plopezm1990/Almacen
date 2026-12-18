@@ -328,6 +328,10 @@ const EXCLUIDAS = new Set([
   // del XML oficial. Solo QA. Lo prueba:
   //   tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs
   '20261219170000_abc_verifactu_f5b_incidencias_exportacion_qa.sql',
+  // VERI*FACTU propio, fase 6a (18/12, D6): datos del QR del ticket desde el alta VERI*FACTU
+  // (Orden HAC/1177/2024, arts. 20 y 21). Solo QA. Lo prueba:
+  //   tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs
+  '20261219180000_abc_verifactu_f6a_qr_ticket_qa.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -510,7 +514,11 @@ const JUSTIFICACION = {
   ],
   '20261219160000_abc_verifactu_f5_subsanacion_anulacion_qa.sql': [
     'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
-  ],  '20261219170000_abc_verifactu_f5b_incidencias_exportacion_qa.sql': [
+  ],
+  '20261219170000_abc_verifactu_f5b_incidencias_exportacion_qa.sql': [
+    'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
+  ],
+  '20261219180000_abc_verifactu_f6a_qr_ticket_qa.sql': [
     'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
   ],
 };

@@ -16,6 +16,7 @@
  *   (11. Fase 4: envío automático con pg_net, pg_cron y Vault simulados.)
  *   (12. Fase 5: subsanación y anulación con las marcas del anexo 6 de «Validaciones y errores».)
  *   (13. Fase 5b: incidencias (Orden HAC/1177/2024, art. 16.4) y exportación del XML oficial.)
+ *   (14. Fase 6a: datos del QR del ticket a partir del alta VERI*FACTU de la venta.)
  *   8. Integración con el trabajador real (fiscal/verifactu/trabajador.mjs) y una AEAT simulada:
  *      las huellas de la base de datos coinciden con las del XML y el resultado queda anotado.
  */
@@ -37,6 +38,7 @@ const MIG3C = await readFile(path.join(raiz, 'supabase/migrations/20261219140000
 const MIG4 = await readFile(path.join(raiz, 'supabase/migrations/20261219150000_abc_verifactu_f4_envio_automatico_qa.sql'), 'utf8');
 const MIG5 = await readFile(path.join(raiz, 'supabase/migrations/20261219160000_abc_verifactu_f5_subsanacion_anulacion_qa.sql'), 'utf8');
 const MIG5B = await readFile(path.join(raiz, 'supabase/migrations/20261219170000_abc_verifactu_f5b_incidencias_exportacion_qa.sql'), 'utf8');
+const MIG6A = await readFile(path.join(raiz, 'supabase/migrations/20261219180000_abc_verifactu_f6a_qr_ticket_qa.sql'), 'utf8');
 
 let fallos = 0;
 function check(nombre, ok, detalle = '') {
@@ -899,6 +901,49 @@ const mal6 = await intenta(db, `update public.abc_verifactu_envio_estado set inc
 check('la marca de incidencia siempre va con su fecha', !mal6.ok && /abc_verifactu_envio_estado_incidencia_ck/.test(mal6.error), mal6.error);
 check('la cadena completa sigue siendo válida', (await cadenaOk()).ok === true);
 check('la migración de la fase 5b aplicada dos veces no falla', (await exec(db, MIG5B)).ok && (await uno(db, `select count(*)::int n from cron.job`)).n === 1);
+
+// 14. Fase 6a: datos del QR del ticket (Orden HAC/1177/2024, arts. 20 y 21)
+const m6a = await exec(db, MIG6A);
+check('la migración de la fase 6a se aplica', m6a.ok, m6a.error);
+const qrTicket = async (ventaId, usuario = U2, rol = 'authenticated', local = L) => {
+  const r = await comoPersona(usuario, rol, `select public.abc_verifactu_qa_qr_ticket($1, $2, $3::uuid) r`, [E, local, ventaId]);
+  return r.ok ? r.filas[0].r : { error: r.error };
+};
+const ventaDe = async (registroC07) => (await uno(db, `select d.documento_origen_id v from public.abc_c07d_registros_fiscales c
+  join public.abc_c05_documentos_emitidos d on d.id = c.documento_id where c.id = $1`, [registroC07])).v;
+const c07qr = await emitir(db, venta(7));
+const vqr = await ventaDe(c07qr);
+const alta6 = await fila(db, c07qr);
+const d6 = await qrTicket(vqr);
+check('6a: el QR usa exactamente NIF, serie y número, fecha e importe del alta enviada', d6.ok && d6.entorno === 'PRUEBAS'
+  && d6.nif === alta6.id_emisor && d6.numserie === alta6.num_serie_factura && d6.fecha === alta6.fecha_expedicion
+  && d6.importe === alta6.importe_total && d6.estado_envio === 'PENDIENTE' && d6.anulada === false, JSON.stringify(d6));
+check('6a: solo esos datos: ni huella, ni cadena, ni desglose', d6.ok && !/huella|cadena|desglose|cuota/i.test(JSON.stringify(d6)));
+check('6a: formatos que admite el QR (DD-MM-AAAA e importe con punto y dos decimales)', /^\d{2}-\d{2}-\d{4}$/.test(d6.fecha ?? '') && /^\d+\.\d{2}$/.test(d6.importe ?? ''));
+const ventaAnulada = (await uno(db, `select d.documento_origen_id v from public.abc_verifactu_registros a
+  join public.abc_c05_documentos_emitidos d on d.id = a.documento_id
+  where a.empresa_id = $1 and a.tipo_registro = 'ANULACION' and a.estado = 'ENCADENADO' limit 1`, [E]))?.v;
+const dan = ventaAnulada ? await qrTicket(ventaAnulada) : { ok: false };
+check('6a: una factura anulada después conserva su QR y lo indica', dan.ok && dan.anulada === true, JSON.stringify(dan));
+const ventaSubsanada = (await uno(db, `select d.documento_origen_id v, o.num_serie_factura n, o.importe_total i from public.abc_verifactu_registros s
+  join public.abc_verifactu_registros o on o.documento_id = s.documento_id and o.registro_id is not null
+  join public.abc_c05_documentos_emitidos d on d.id = s.documento_id
+  where s.empresa_id = $1 and s.subsanacion = 'S' and s.estado = 'ENCADENADO' limit 1`, [E]));
+const dsu = ventaSubsanada ? await qrTicket(ventaSubsanada.v) : { ok: false };
+check('6a: con subsanación, el QR sigue siendo el del alta original (misma factura)', dsu.ok && dsu.numserie === ventaSubsanada.n && dsu.importe === ventaSubsanada.i, JSON.stringify(dsu));
+const c07sin = await emitir(db, { ...venta(8), entidad: ENT_SIN_NIF });
+check('6a: sin registro VERI*FACTU encadenado (entidad sin NIF) no hay QR VERI*FACTU', (await qrTicket(await ventaDe(c07sin))).motivo === 'NO_VERIFACTU');
+check('6a: una venta que no existe en el local: SIN_DOCUMENTO', (await qrTicket('b0000000-0000-4000-8000-999999999999')).motivo === 'SIN_DOCUMENTO');
+check('6a: otro local no ve la venta', (await qrTicket(vqr, U2, 'authenticated', 'OTRO')).motivo === 'SIN_PERMISO');
+check('6a: sin capacidad en el local: SIN_PERMISO; anon no puede', (await qrTicket(vqr, '22222222-2222-4222-8222-222222222222')).motivo === 'SIN_PERMISO'
+  && /permission denied/.test((await qrTicket(vqr, null, 'anon')).error || ''));
+check('6a: quien gestiona el emisor también lo ve', (await qrTicket(vqr, U1)).ok === true);
+check('6a: sin venta: PARAMETROS_INVALIDOS', (await qrTicket(null)).motivo === 'PARAMETROS_INVALIDOS');
+const perm6a = await uno(db, `select has_function_privilege('authenticated', 'public.abc_verifactu_qa_qr_ticket(text,text,uuid)', 'execute') a,
+  has_function_privilege('anon', 'public.abc_verifactu_qa_qr_ticket(text,text,uuid)', 'execute') n`);
+check('6a: solo authenticated', perm6a.a && !perm6a.n, JSON.stringify(perm6a));
+check('la migración de la fase 6a aplicada dos veces no falla', (await exec(db, MIG6A)).ok);
+check('la cadena completa sigue siendo válida tras la fase 6a', (await cadenaOk()).ok === true);
 
 await db.close();
 console.log(fallos === 0 ? '\nVERIFACTU_F3_COLA=PASS' : `\nVERIFACTU_F3_COLA=FAIL (${fallos})`);

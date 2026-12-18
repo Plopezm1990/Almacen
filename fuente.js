@@ -108124,6 +108124,8 @@ function GestionAlmacen() {
         .mono { font-family: 'IBM Plex Mono', ui-monospace, monospace; }
         input, select { font-family: inherit; }
         ::placeholder { color: #9AA5A0; }
+        [data-verifactu-qr-matriz] svg { width: 35mm !important; height: 35mm !important; max-width: none !important; }
+        .zona-impresion:has([data-verifactu-qr-ticket]) [data-qr-fiscal-preview] { display: none !important; }
         html.ticket-printing .modal-ticket-impresion [data-qr-fiscal-preview] svg {
           width: 220px !important;
           height: 220px !important;
@@ -129710,6 +129712,47 @@ function guardarTerminalNavegadorQA(clave, terminalId) {
 // D6 · fase 5b (Orden HAC/1177/2024, art. 16.4): aviso en el TPV mientras queden registros VERI*FACTU
 // sin poder remitirse por una incidencia, con cuántos faltan. Solo cuenta registros; si el servidor no
 // tiene la función (producción hasta la fase 6) no muestra nada.
+// D6 · fase 6a: QR tributario del ticket a partir del alta VERI*FACTU de la venta (Orden HAC/1177/2024,
+// arts. 20 y 21; especificación AEAT del QR v0.5.0). Va al principio del ticket, con «QR tributario:»
+// encima y «VERI*FACTU» debajo, y mide 35 mm al imprimir. Los datos (NIF, serie y número, fecha e
+// importe) son los del registro remitido; el navegador solo construye la URL y dibuja la matriz.
+function QrVerifactuTicket({ empresaId, localId, ventaFiscalId }) {
+  const h = import_react4.default.createElement;
+  const [qr, setQr] = (0, import_react4.useState)(null);
+  const [cargando, setCargando] = (0, import_react4.useState)(Boolean(empresaId && localId && ventaFiscalId));
+  (0, import_react4.useEffect)(() => {
+    let vigente = true;
+    setQr(null);
+    if (!empresaId || !localId || !ventaFiscalId) {
+      setCargando(false);
+      return () => { vigente = false; };
+    }
+    setCargando(true);
+    (async () => {
+      try {
+        const supabase = await window.getSupabaseClient();
+        const { data, error } = await supabase.rpc("abc_verifactu_qa_qr_ticket", { p_empresa_id: empresaId, p_local_id: localId, p_venta_fiscal_id: ventaFiscalId });
+        if (error || !data?.ok) return;
+        const [moduloQr, moduloMatriz] = await Promise.all([import("./fiscal/qr/aeat-qr.mjs"), import("./fiscal/qr/qr-matrix.mjs")]);
+        const datos = moduloQr.buildVerifactuTicketQr({ entorno: data.entorno, nif: data.nif, numserie: data.numserie, fecha: data.fecha, importe: data.importe });
+        const svg = moduloMatriz.renderQrSvg(datos.url, { quietZone: 4 });
+        if (vigente) setQr({ url: datos.url, textLabel: datos.textLabel, modalityLabel: datos.modalityLabel, entorno: datos.entorno, svg, anulada: data.anulada === true });
+      } catch (_) {
+      } finally {
+        if (vigente) setCargando(false);
+      }
+    })();
+    return () => { vigente = false; };
+  }, [empresaId, localId, ventaFiscalId]);
+  if (cargando) return h("div", { className: "text-center text-[10px] mb-2", "data-verifactu-qr-cargando": "1" }, "Preparando el QR tributario…");
+  if (!qr) return null;
+  return h("div", { className: "text-center mb-3 pb-3", style: { borderBottom: `1px dashed ${C2.line}` }, "data-verifactu-qr-ticket": qr.entorno, "data-verifactu-qr-url": qr.url },
+    h("div", { className: "text-[12px] font-bold" }, qr.textLabel),
+    h("div", { className: "flex justify-center mt-1", "data-verifactu-qr-matriz": "1", dangerouslySetInnerHTML: { __html: qr.svg } }),
+    h("div", { className: "text-[12px] font-bold mt-1", "data-verifactu-qr-leyenda": "1" }, qr.modalityLabel),
+    qr.entorno === "PRUEBAS" ? h("div", { className: "text-[9px] mt-1", style: { color: C2.inkSoft } }, "Entorno de pruebas de la AEAT · sin validez fiscal") : null,
+    qr.anulada ? h("div", { className: "text-[10px] font-semibold mt-1" }, "Factura anulada después de su emisión") : null);
+}
 function AvisoVerifactuTpv({ empresaId, localId }) {
   const h = import_react4.default.createElement;
   const [aviso, setAviso] = (0, import_react4.useState)(null);
@@ -130141,12 +130184,19 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
     };
     window.addEventListener("afterprint", limpiarAlturaImpresion, { once: true });
     root.classList.add("ticket-printing");
-    window.requestAnimationFrame(() => {
+    // D6 · fase 6a: el QR tributario se pide al servidor; no se imprime sin él (espera como mucho 4 s).
+    const limite = Date.now() + 4e3;
+    const imprimirCuandoEsteListo = () => {
       const zona = document.querySelector(".modal-ticket-impresion .zona-impresion");
+      if (zona?.querySelector("[data-verifactu-qr-cargando]") && Date.now() < limite) {
+        window.setTimeout(imprimirCuandoEsteListo, 100);
+        return;
+      }
       const altura = Math.ceil(zona?.scrollHeight || zona?.getBoundingClientRect().height || 0);
       if (altura > 0) root.style.setProperty("--ticket-print-height", `${altura}px`);
       window.print();
-    });
+    };
+    window.requestAnimationFrame(imprimirCuandoEsteListo);
   }
   function renderTicketVenta() {
     if (!ticketVenta) return null;
@@ -130181,6 +130231,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
       h3(
         "div",
         { className: "rounded-xl p-4 mono zona-impresion", style: { background: C2.surface, border: `1px solid ${C2.line}` } },
+        h3(QrVerifactuTicket, { key: `vfqr:${v22.ventaFiscalId || ""}`, empresaId: configEmpresa?.id || null, localId: local?.id || null, ventaFiscalId: v22.ventaFiscalId || null }),
         h3(
           "div",
           { className: "text-center mb-3" },
@@ -130342,6 +130393,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
             ticket = {
               ...ticket,
               ventaId: documento.venta_fiscal_id || ticket.ventaId,
+              ventaFiscalId: documento.venta_fiscal_id || ticket.ventaFiscalId || null,
               numeroFiscal: `${documento.codigo_serie || "TPV"}-${numero}`,
               qrFiscal: qr?.ok && typeof qr.qr_url === "string" && /^https:\/\//u.test(qr.qr_url) ? {
                 url: qr.qr_url,
@@ -133844,6 +133896,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
         mesa: "",
         zona: "",
         numeroFiscal: numeroFiscalRapida,
+        ventaFiscalId: documentoFiscalRapida?.venta_fiscal_id || null,
         qrFiscal: qrFiscalRapida,
         entregado: pagoRapida === "EFECTIVO" ? recibido : importe,
         cambio: pagoRapida === "EFECTIVO" ? Math.max(0, recibido - importe) : 0
