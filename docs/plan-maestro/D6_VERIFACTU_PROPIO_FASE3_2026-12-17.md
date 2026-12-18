@@ -16,7 +16,7 @@ La fase 2 deja en la base de datos cada registro VERI*FACTU con su huella oficia
 
 | Pieza | Qué hace |
 |---|---|
-| Migración `20261218210000_abc_verifactu_f3_cola_envio_qa.sql` | Cola por registro (`abc_verifactu_envio_estado`), envíos (`abc_verifactu_envios`) y control de flujo por obligado (`abc_verifactu_flujo`). Funciones para reclamar un lote, anotar el resultado y reanudar, **solo para `service_role`**. Función de permiso `abc_verifactu_qa_autorizar_envio` para personas con sesión y la capacidad `ABC_EMISOR_CAMBIAR`. |
+| Migración `20261219120000_abc_verifactu_f3_cola_envio_qa.sql` | Cola por registro (`abc_verifactu_envio_estado`), envíos (`abc_verifactu_envios`) y control de flujo por obligado (`abc_verifactu_flujo`). Funciones para reclamar un lote, anotar el resultado y reanudar, **solo para `service_role`**. Función de permiso `abc_verifactu_qa_autorizar_envio` para personas con sesión y la capacidad `ABC_EMISOR_CAMBIAR`. |
 | `fiscal/verifactu/trabajador.mjs` | Núcleo sin conexión: rehace el XML de cada registro con la fase 1, **comprueba que la huella es la misma que guardó la base de datos** (si no, no envía nada) y traduce la respuesta de la AEAT. |
 | Función de servidor `verifactu-worker-qa` | Hace el envío con el certificado de cliente (mTLS, `Deno.createHttpClient`). Copias de los módulos en `supabase/functions/_shared/verifactu/`, que una prueba obliga a mantener idénticas. |
 
@@ -65,7 +65,7 @@ La fase 2 deja en la base de datos cada registro VERI*FACTU con su huella oficia
 
 ## 6. Pasos siguientes en QA (cada uno con autorización)
 
-1. Aplicar la migración `20261218210000` en QA y comprobar objetos, permisos, QA-A1 y avisos de seguridad.
+1. Aplicar la migración `20261219120000` en QA y comprobar objetos, permisos, QA-A1 y avisos de seguridad.
 2. Desplegar la función `verifactu-worker-qa` en QA.
 3. Con el certificado guardado y la entidad de pruebas lista: una venta en QA, envío al entorno de pruebas, y comprobar el CSV, el estado del registro y el tiempo de espera.
 

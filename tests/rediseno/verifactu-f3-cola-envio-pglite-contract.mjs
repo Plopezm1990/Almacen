@@ -1,6 +1,6 @@
 /**
  * Contrato PGlite de la migración
- *   supabase/migrations/20261218210000_abc_verifactu_f3_cola_envio_qa.sql
+ *   supabase/migrations/20261219120000_abc_verifactu_f3_cola_envio_qa.sql
  *
  *   node tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs
  *
@@ -28,7 +28,7 @@ const MIG2 = await readFile(path.join(raiz, 'supabase/migrations/20261218200000_
 const { procesarCiclo } = await import(new URL('fiscal/verifactu/trabajador.mjs', 'file://' + raiz + '/'));
 const { validarConXsd } = await import(new URL('fiscal/verifactu/esquemas.mjs', 'file://' + raiz + '/'));
 const CORRECTO = await readFile(path.join(raiz, 'tests/fiscal/fixtures/verifactu/correcto.xml'), 'utf8');
-const MIG3 = await readFile(path.join(raiz, 'supabase/migrations/20261218210000_abc_verifactu_f3_cola_envio_qa.sql'), 'utf8');
+const MIG3 = await readFile(path.join(raiz, 'supabase/migrations/20261219120000_abc_verifactu_f3_cola_envio_qa.sql'), 'utf8');
 
 let fallos = 0;
 function check(nombre, ok, detalle = '') {
