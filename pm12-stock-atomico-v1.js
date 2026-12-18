@@ -65,6 +65,15 @@
           p_intencion: Object.assign(documento, { ajustesPendientesRevision: conteo.ajustesPendientesRevision === true }), p_plan: plan, p_bases: bases });
       },
       cancelar: function (conteo, cancelacion, permiso) {
+        var noAplicado = !conteo || (conteo.ajustesAplicados !== true && !conteo.ajustesOperationId);
+        if (noAplicado) {
+          return ejecutar('pm12_cancelar_conteo', {
+            p_empresa_id: permiso.empresaId,
+            p_local_id: permiso.localId,
+            p_conteo_id: conteo && conteo.id,
+            p_cancelacion: cancelacion
+          });
+        }
         if (conteo && conteo.modeloStock === 'ESPACIOS' && Array.isArray(conteo.espaciosIds) && conteo.espaciosIds.length > 0) {
           return ejecutar('pm12_cancelar_conteo_stock_espacios', {
             p_empresa_id: permiso.empresaId,

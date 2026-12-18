@@ -744,13 +744,20 @@ function claveContextoPm07({ empresaId = null, localId = null, periodo = null } 
 }
 async function sincronizarConteosPm12({ setConteos, empresaId = null, localActivoId = null, esContextoVigente = () => true }) {
   const cliente = await window.getSupabaseClient();
-  let consulta = cliente.from("stock_operaciones").select("empresa_id,local_id,payload").eq("tipo", "INVENTARIO_PM12");
-  if (empresaId) consulta = consulta.eq("empresa_id", empresaId);
-  if (localActivoId) consulta = consulta.eq("local_id", localActivoId);
-  const r = await consulta;
-  if (r.error) throw r.error;
+  let documentos = null;
+  if (empresaId && localActivoId) {
+    const cierres = await cliente.rpc("pm12_listar_cierres", { p_empresa_id: empresaId, p_local_id: localActivoId });
+    if (!cierres.error && Array.isArray(cierres.data)) documentos = cierres.data;
+  }
+  if (!documentos) {
+    let consulta = cliente.from("stock_operaciones").select("empresa_id,local_id,payload").eq("tipo", "INVENTARIO_PM12");
+    if (empresaId) consulta = consulta.eq("empresa_id", empresaId);
+    if (localActivoId) consulta = consulta.eq("local_id", localActivoId);
+    const r = await consulta;
+    if (r.error) throw r.error;
+    documentos = (r.data || []).map((op) => op.payload && op.payload.resultado && op.payload.resultado.conteo).filter(Boolean);
+  }
   if (!esContextoVigente()) return { ok: false, obsoleto: true };
-  const documentos = (r.data || []).map((op) => op.payload && op.payload.resultado && op.payload.resultado.conteo).filter(Boolean);
   if (!esContextoVigente()) return { ok: false, obsoleto: true };
   setConteos((cs) => {
     const idsServidor = new Set(documentos.map((documento) => documento.id));
@@ -10589,7 +10596,23 @@ function crearLogicaConteos({ productos, setProductos, conteos, setConteos, movi
       (s22) => s22.map((c22) => c22.id === conteoId ? { ...c22, responsables: { ...c22.responsables || {}, [campo]: valor } } : c22)
     );
   }
-  function finalizarConteo(conteoId, opciones = {}) {
+  async function guardarDocumentoCierre(conteo) {
+    if (!remotoAtomico() || typeof window.getSupabaseClient !== "function") return { ok: true, conteo };
+    try {
+      const cliente = await window.getSupabaseClient();
+      const respuesta = await cliente.rpc("pm12_cerrar_conteo", {
+        p_empresa_id: conteo.empresaId || empresaActivaId,
+        p_local_id: conteo.localId || localActivoId,
+        p_conteo: conteo
+      });
+      if (respuesta.error) return { ok: false, codigo: respuesta.error.code || "cierre_documental_rechazado", error: respuesta.error.message || "No se pudo guardar el cierre documental." };
+      if (!respuesta.data || respuesta.data.ok !== true || !respuesta.data.conteo) return { ok: false, codigo: "respuesta_cierre_documental_invalida", error: "El servidor no devolvió el documento de cierre." };
+      return { ok: true, ...respuesta.data, conteo: respuesta.data.conteo };
+    } catch (error) {
+      return { ok: false, codigo: error?.code || "cierre_documental_pendiente", error: error?.message || "No se pudo guardar el cierre documental. Conserva el conteo y reintenta." };
+    }
+  }
+  async function finalizarConteo(conteoId, opciones = {}) {
     const conteo = conteos.find((c22) => c22.id === conteoId);
     if (!conteoEsDelLocalActivo(conteo)) return { ok: false, codigo: "fuera_de_contexto", error: "Conteo no disponible en el local activo." };
     const estadosApi = typeof window !== "undefined" ? window.__pm12ConteoEstados : null;
@@ -10599,10 +10622,16 @@ function crearLogicaConteos({ productos, setProductos, conteos, setConteos, movi
     if (!cierre.ok) return { ok: false, codigo: cierre.error, error: mensajes[cierre.error] || "No se puede cerrar el conteo.", cobertura: cierre.cobertura };
     const cerradoEn = (/* @__PURE__ */ new Date()).toISOString();
     const motivoParcial = cierre.estado === estadosApi.ESTADOS.PARCIAL ? String(opciones.motivoParcial || "").trim() : null;
-    const registroCierre = { actorId: String(opciones.actorId || cierre.responsable).trim(), actorNombre: String(opciones.actorNombre || cierre.responsable).trim(), cerradoEn, motivoParcial, cobertura: cierre.cobertura };
-    setConteos((s22) => s22.map((c22) => c22.id === conteoId ? { ...c22, completado: true, estado: cierre.estado, cerradoEn, motivoParcial, coberturaCierre: cierre.cobertura, cierre: registroCierre } : c22));
+    const actorId = String(opciones.actorId || "").trim();
+    const actorNombre = String(opciones.actorNombre || cierre.responsable).trim();
+    const registroCierre = { actorId: actorId || null, actorNombre, responsableId: actorId || null, responsableNombre: actorNombre, cerradoEn, motivoParcial, cobertura: cierre.cobertura };
+    const documentoLocal = { ...conteo, completado: true, estado: cierre.estado, cerradoEn, motivoParcial, coberturaCierre: cierre.cobertura, cierre: registroCierre };
+    const documentoRemoto = await guardarDocumentoCierre(documentoLocal);
+    if (!documentoRemoto.ok) return { ...documentoRemoto, cobertura: cierre.cobertura };
+    const documentoConfirmado = documentoRemoto.conteo || documentoLocal;
+    setConteos((s22) => s22.map((c22) => c22.id === conteoId ? { ...documentoConfirmado, _pm12Servidor: remotoAtomico() || c22._pm12Servidor } : c22));
     registrarAuditoria("Finalizar conteo", `${cierre.estado} · ${cierre.cobertura.contados}/${cierre.cobertura.total} producto(s) · responsable: ${cierre.responsable}`);
-    return { ok: true, estado: cierre.estado, cobertura: cierre.cobertura };
+    return { ok: true, estado: documentoConfirmado.estado || cierre.estado, cobertura: cierre.cobertura, replayed: documentoRemoto.replayed === true };
   }
   function eliminarConteo(conteoId, opciones = {}) {
     const conteo = conteos.find((c) => c.id === conteoId);
@@ -20535,20 +20564,20 @@ function InventarioCiego({ productos, proveedores, conteos, iniciarConteo, inici
   const esPisoVenta = activo?.ambito === "piso_venta";
   const esAlmacen = activo?.ambito === "almacen";
   const coberturaActivo = activo && typeof window !== "undefined" && window.__pm12ConteoEstados ? window.__pm12ConteoEstados.resumenCobertura(activo.items) : { total: 0, contados: 0, pendientes: 0, invalidos: 0, porcentaje: 0 };
-  function solicitarFinalizacion() {
+  async function solicitarFinalizacion() {
     if (!activo) return;
     setErrorCierre("");
     const responsable = String((activo.responsables || {}).contadoPor || "").trim();
-    const resultado = finalizarConteo(activo.id, { actorId: responsable, actorNombre: responsable });
+    const resultado = await finalizarConteo(activo.id, { actorNombre: responsable });
     if (resultado.ok) return;
     if (resultado.codigo === "cobertura_incompleta") { setConfirmarCierreParcial(true); return; }
     setErrorCierre(resultado.error);
   }
-  function confirmarFinalizacionParcial() {
+  async function confirmarFinalizacionParcial() {
     if (!activo) return;
     setErrorCierre("");
     const responsable = String((activo.responsables || {}).contadoPor || "").trim();
-    const resultado = finalizarConteo(activo.id, { confirmarParcial: true, motivoParcial: motivoCierreParcial, actorId: responsable, actorNombre: responsable });
+    const resultado = await finalizarConteo(activo.id, { confirmarParcial: true, motivoParcial: motivoCierreParcial, actorNombre: responsable });
     if (!resultado.ok) { setErrorCierre(resultado.error); return; }
     setConfirmarCierreParcial(false);
     setMotivoCierreParcial("");

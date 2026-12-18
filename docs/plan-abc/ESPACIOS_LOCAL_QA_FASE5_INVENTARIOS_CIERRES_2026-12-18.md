@@ -1,6 +1,6 @@
 # Espacios por local — Fase 5: inventarios, cierres y trazabilidad
 
-Estado: en curso. El diagnóstico de solo lectura está implementado en QA y conectado a la consulta de estado del cierre; se ha corregido el cableado de inicio del inventario espacial en la interfaz, pero siguen pendientes la unificación documental PM12, el orden global de bloqueos y las pruebas aisladas/autenticadas en la pantalla.
+Estado: en curso. El diagnóstico de solo lectura está implementado en QA y conectado a la consulta de estado del cierre; el inicio y el cierre documental del inventario espacial ya están cableados en la interfaz con fallback seguro, pero siguen pendientes la unificación completa tras recarga, el orden global de bloqueos y las pruebas aisladas/autenticadas en la pantalla.
 
 ## Decisión funcional
 
@@ -84,10 +84,13 @@ como prueba del servidor compartido: todavía falta aplicar las migraciones
 identidades autenticadas y dos conexiones independientes.
 
 La revisión Astra detectó que `crearLogicaConteos` definía `iniciarConteoEspacial`
-pero no la devolvía a la pantalla. El commit `f6dce6cd` ya lo corrige en ambas
+pero no la devolvía a la pantalla. El commit `9d445d4e` lo corrigió en ambas
 fuentes y el contrato `P10_INVENTARIO_ESPACIAL_UI_WIRING=PASS` protege esa
-conexión. Esta corrección no equivale todavía a una prueba real con un local
-`ACTIVO`: QA-A2 continúa `PREPARADO`.
+conexión. La iteración actual también evita tratar el nombre visible del
+responsable como si fuera un identificador interno: la interfaz envía el
+nombre y la migración lo resuelve solo si existe exactamente un empleado
+activo con ese nombre en la empresa y el local. Esta corrección no equivale
+todavía a una prueba real con un local `ACTIVO`: QA-A2 continúa `PREPARADO`.
 
 ### E. Evidencia visual del preview — lectura sin mutaciones
 
@@ -118,7 +121,7 @@ Esta evidencia confirma la navegación y la presentación básica, pero no susti
 
 - El diagnóstico actual debe distinguir con más precisión alcance local frente a sesión, pendientes frente a aplicados/cancelados y ausencias de productos/cubetas; no debe presentar un `INNER JOIN` como conciliación completa.
 - Falta persistir un snapshot versionado del diagnóstico ligado al cierre y devolver el mismo snapshot en replay/reapertura.
-- Falta conectar la pantalla con `pm12_cerrar_conteo`, `pm12_listar_cierres` y `pm12_cancelar_conteo`; cancelar documentalmente antes de aplicar debe ser diferente de revertir un ajuste ya aplicado.
+- La pantalla ya intenta usar `pm12_cerrar_conteo`, `pm12_listar_cierres` y `pm12_cancelar_conteo`, con fallback para instalaciones antiguas; falta demostrar en QA la recarga completa y enlazar de forma autoritativa el documento con la operación de ajuste aplicada.
 - Falta unificar el orden de bloqueos entre inventario, ventas, traspasos y reversión y demostrarlo con conexiones independientes.
 - Faltan pruebas y reglas finales para cargos personalizados, cocina/producción, devoluciones parciales y otros espacios distintos de almacén/venta.
 

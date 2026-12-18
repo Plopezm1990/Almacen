@@ -55,6 +55,7 @@ declare
   v_id text;
   v_responsable_id text;
   v_responsable_nombre text;
+  v_responsable_coincidencias integer;
   v_cerrado_en timestamptz;
   v_empleado public.empleados%rowtype;
   v_existente public.pm12_conteo_cierres%rowtype;
@@ -69,10 +70,22 @@ begin
   v_id:=nullif(btrim(p_conteo->>'id'),'');
   if v_id is null or p_conteo->>'empresaId' is distinct from p_empresa_id or p_conteo->>'localId' is distinct from p_local_id or coalesce((p_conteo->>'completado')::boolean,false) is not true or coalesce(p_conteo->>'estado','') not in ('COMPLETADO','PARCIAL') then raise exception 'conteo_invalido'; end if;
   v_responsable_id:=coalesce(nullif(btrim(p_conteo->'cierre'->>'responsableId'),''),nullif(btrim(p_conteo->'responsables'->>'contadoPorId'),''));
-  if v_responsable_id is null then raise exception 'responsable_obligatorio'; end if;
+  v_responsable_nombre:=coalesce(nullif(btrim(p_conteo->'cierre'->>'responsableNombre'),''),nullif(btrim(p_conteo->'cierre'->>'actorNombre'),''),nullif(btrim(p_conteo->'responsables'->>'contadoPor'),''));
+  if v_responsable_id is null and v_responsable_nombre is null then raise exception 'responsable_obligatorio'; end if;
+  if v_responsable_id is null then
+    select count(*) into v_responsable_coincidencias
+      from public.empleados
+     where empresa_id=p_empresa_id and local_id=p_local_id and estado='activo'
+       and lower(btrim(nombre))=lower(btrim(v_responsable_nombre));
+    if v_responsable_coincidencias <> 1 then raise exception 'responsable_no_valido'; end if;
+    select id into v_responsable_id
+      from public.empleados
+     where empresa_id=p_empresa_id and local_id=p_local_id and estado='activo'
+       and lower(btrim(nombre))=lower(btrim(v_responsable_nombre));
+  end if;
   select * into v_empleado from public.empleados where id=v_responsable_id and empresa_id=p_empresa_id and local_id=p_local_id and estado='activo' for share;
   if not found then raise exception 'responsable_no_valido'; end if;
-  v_responsable_nombre:=coalesce(nullif(btrim(p_conteo->'cierre'->>'responsableNombre'),''),v_empleado.nombre);
+  v_responsable_nombre:=coalesce(v_responsable_nombre,v_empleado.nombre);
   if v_responsable_nombre is distinct from v_empleado.nombre then raise exception 'responsable_no_valido'; end if;
 
   perform private.pm12_bloquear_conteo_documental(p_empresa_id,p_local_id,v_id);

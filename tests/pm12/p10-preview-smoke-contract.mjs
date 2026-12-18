@@ -142,10 +142,20 @@ assert.equal(spatialApplied.ok, true);
 assert.equal(rpcCalls.at(-1).name, 'pm12_confirmar_ajuste_stock_espacios');
 assert.equal(rpcCalls.at(-1).args.p_bases[0].espacioId, 'almacen-1');
 const spatialCancelled = await atomicoWindow.__pm12StockAtomico.cancelar(
-  conteoEspacial,
+  Object.assign({}, conteoEspacial, {
+    ajustesAplicados: true,
+    ajustesOperationId: 'pm12-ajuste-conteo:p10-espacial:2026-12-18T12:00:00.000Z'
+  }),
   { operationId: 'pm12-cancelar-conteo:p10-espacial:2026-12-18T12:00:00.000Z', motivo: 'Ensayo', responsable: 'P10' },
   permiso
 );
 assert.equal(spatialCancelled.ok, true);
 assert.equal(rpcCalls.at(-1).name, 'pm12_cancelar_conteo_stock_espacios');
+const documentalCancelled = await atomicoWindow.__pm12StockAtomico.cancelar(
+  conteoEspacial,
+  { operationId: 'pm12-cancelar-conteo:p10-espacial:2026-12-18T12:00:00.000Z', motivo: 'Antes de aplicar', responsable: 'P10' },
+  permiso
+);
+assert.equal(documentalCancelled.ok, true);
+assert.equal(rpcCalls.at(-1).name, 'pm12_cancelar_conteo');
 console.log('P10_PM12_SPATIAL_ADAPTER=PASS');
