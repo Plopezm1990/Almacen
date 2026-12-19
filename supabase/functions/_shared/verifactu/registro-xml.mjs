@@ -281,7 +281,7 @@ export async function construirRegistroAlta(datos) {
       el("TipoHuella", "01") +
       el("Huella", huella),
   );
-  return { xml, huella, cadena, nifEmisor: emisorNif };
+  return { xml, huella, cadena, nifEmisor: emisorNif, sistemaProvisional: esIdentidadProvisional(si) };
 }
 
 export async function construirRegistroAnulacion(datos) {
@@ -318,7 +318,7 @@ export async function construirRegistroAnulacion(datos) {
       el("TipoHuella", "01") +
       el("Huella", huella),
   );
-  return { xml, huella, cadena, nifEmisor: emisorNif };
+  return { xml, huella, cadena, nifEmisor: emisorNif, sistemaProvisional: esIdentidadProvisional(si) };
 }
 
 /**
@@ -326,11 +326,16 @@ export async function construirRegistroAnulacion(datos) {
  * pudieron remitir al generarse por una incidencia técnica. Se escribe en
  * `Cabecera/RemisionVoluntaria/Incidencia` = S. Sin incidencia no se escribe nada (equivale a N).
  */
-export function construirEnvio({ obligado, registros, entorno, incidencia = false } = {}) {
-  if (entorno === "PRODUCCION") {
+export function construirEnvio({ obligado, registros, entorno, incidencia = false, permitirProduccion = false } = {}) {
+  // Fase 6d: producción solo con permiso explícito (lo da el trabajador de producción) y con la
+  // identidad real del productor en cada registro, nunca con los marcadores.
+  if (entorno === "PRODUCCION" && permitirProduccion !== true) {
     fail("VF_PRODUCCION_BLOQUEADA", "El envío a producción no está habilitado");
   }
-  if (entorno !== "PRUEBAS") fail("VF_ENTORNO_DESCONOCIDO", `Entorno desconocido: ${entorno}`);
+  if (entorno !== "PRUEBAS" && entorno !== "PRODUCCION") fail("VF_ENTORNO_DESCONOCIDO", `Entorno desconocido: ${entorno}`);
+  if (entorno === "PRODUCCION" && Array.isArray(registros) && registros.some((r) => r?.sistemaProvisional !== false)) {
+    fail("VF_IDENTIDAD_PROVISIONAL", "En producción cada registro debe llevar la identidad real del productor");
+  }
   const obligadoNif = nif(obligado?.nif, "obligado.nif");
   const obligadoNombre = texto(obligado?.nombreRazon, "obligado.nombreRazon", 120);
   if (!Array.isArray(registros) || registros.length === 0) fail("VF_LOTE_VACIO", "El envío no tiene registros");

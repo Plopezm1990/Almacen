@@ -36,6 +36,13 @@
       "exposure": "qa-authenticated-only",
       "service_role": true,
       "tenant_boundary": "authenticated ABC_EMISOR_CAMBIAR capability via abc_verifactu_qa_autorizar_envio; server-resolved entidad fiscal; QA project ref and AEAT PRUEBAS endpoints only"
+    },
+    {
+      "slug": "verifactu-worker",
+      "verify_jwt": true,
+      "exposure": "platform-admin-only",
+      "service_role": true,
+      "tenant_boundary": "platform admin session via abc_verifactu_prod_autorizar_envio (general switch on, obligado activated with typed NIF, production declaration); production project ref only; per-obligado certificate secret by reference"
     }
   ]
 }

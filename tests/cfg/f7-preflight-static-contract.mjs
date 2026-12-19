@@ -340,6 +340,10 @@ const EXCLUIDAS = new Set([
   // configuración (productor, versión, número de instalación) y tipo de productor. Solo QA. Lo prueba:
   //   tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs
   '20261219200000_abc_verifactu_f6c_identidad_sistema_qa.sql',
+  // VERI*FACTU propio, paso 6d (19/12, D6): barreras de producción (interruptor general apagado,
+  // negocios activados con NIF confirmado, lote de producción). No envía nada. Lo prueba:
+  //   tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs
+  '20261219210000_abc_verifactu_f6d_produccion_barreras.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -533,6 +537,9 @@ const JUSTIFICACION = {
     'tests/rediseno/verifactu-f6b-declaracion-pglite-contract.mjs',
   ],
   '20261219200000_abc_verifactu_f6c_identidad_sistema_qa.sql': [
+    'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
+  ],
+  '20261219210000_abc_verifactu_f6d_produccion_barreras.sql': [
     'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
   ],
 };

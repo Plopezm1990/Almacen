@@ -78,7 +78,8 @@ test("prepararEnvio: rechaza lotes desordenados, vacíos o de otro entorno", asy
   const l = await lote(2);
   await assert.rejects(prepararEnvio({ ...l, registros: [...l.registros].reverse() }), { code: "VF_LOTE_DESORDENADO" });
   await assert.rejects(prepararEnvio({ ...l, registros: [] }), { code: "VF_LOTE_VACIO" });
-  await assert.rejects(prepararEnvio({ ...l, entorno: "PRODUCCION" }), { code: "VF_ENTORNO_DESCONOCIDO" });
+  await assert.rejects(prepararEnvio({ ...l, entorno: "PRODUCCION" }), { code: "VF_PRODUCCION_BLOQUEADA" });
+  await assert.rejects(prepararEnvio({ ...l, entorno: "OTRO" }), { code: "VF_ENTORNO_DESCONOCIDO" });
 });
 
 test("resultadoParaServidor: respuestas con líneas", () => {
@@ -224,6 +225,49 @@ test("fase 6c: la identidad provisional del código se reconoce (no vale para pr
   assert.equal(esIdentidadProvisional(SISTEMA_INFORMATICO_LA_SUITE), true);
   assert.equal(esIdentidadProvisional(null), true);
   assert.equal(esIdentidadProvisional({ ...SISTEMA_INFORMATICO_LA_SUITE, nif: "B12345674", nombreRazon: "Productora" }), false);
+});
+
+test("fase 6d: producción solo con el permiso del trabajador de producción y la identidad real", async () => {
+  const base = { ...(await lote(2)), entorno: "PRODUCCION" };
+  // Sin permiso: bloqueado, aunque la identidad sea real.
+  await assert.rejects(prepararEnvio({ ...base, sistema_informatico: SI_6C }), { code: "VF_PRODUCCION_BLOQUEADA" });
+  await assert.rejects(prepararEnvio({ ...base, sistema_informatico: SI_6C }, { permitirProduccion: "true" }), { code: "VF_PRODUCCION_BLOQUEADA" });
+  // Con permiso pero sin identidad, o con los marcadores del código: bloqueado.
+  await assert.rejects(prepararEnvio({ ...base, sistema_informatico: null }, { permitirProduccion: true }), { code: "VF_IDENTIDAD_PROVISIONAL" });
+  const marcadores = { ...SI_6C, nif: SISTEMA_INFORMATICO_LA_SUITE.nif, nombre_razon: SISTEMA_INFORMATICO_LA_SUITE.nombreRazon };
+  await assert.rejects(prepararEnvio({ ...base, sistema_informatico: marcadores }, { permitirProduccion: true }), { code: "VF_IDENTIDAD_PROVISIONAL" });
+  // Con las dos cosas: el envío sale y pasa el XSD (el XML es el mismo en pruebas y en producción).
+  const env = await prepararEnvio({ ...base, sistema_informatico: SI_6C }, { permitirProduccion: true });
+  const cuerpo = env.sobre.replace(/^.*<soapenv:Body>(.*)<\/soapenv:Body>.*$/s, '<?xml version="1.0" encoding="UTF-8"?>$1');
+  assert.equal((await validarConXsd(cuerpo, "SuministroLR.xsd")).ok, true);
+  assert.deepEqual(env.numSeries, base.registros.map((f) => f.num_serie_factura));
+  // El permiso no cambia nada en pruebas.
+  const pru = await prepararEnvio({ ...base, entorno: "PRUEBAS", sistema_informatico: SI_6C }, { permitirProduccion: true });
+  assert.equal(pru.sobre, env.sobre);
+});
+
+test("fase 6d: procesarCiclo pasa el permiso y, sin él, un lote de producción no se envía", async () => {
+  const base = { ...(await lote(1)), entorno: "PRODUCCION", sistema_informatico: SI_6C };
+  const anotados = [];
+  let enviados = 0;
+  const sin = await procesarCiclo({ reclamar: async () => base, enviar: async () => { enviados++; return {}; },
+    registrar: async (e, r) => { anotados.push(r); return { ok: true }; } });
+  assert.equal(sin.enviado, false);
+  assert.equal(sin.codigo, "VF_PRODUCCION_BLOQUEADA");
+  assert.equal(enviados, 0);
+  assert.equal(anotados[0].outcome, "REJECTED");
+  const con = await procesarCiclo({ reclamar: async () => base, enviar: async () => { enviados++; return { texto: fixture("correcto.xml"), httpStatus: 200 }; },
+    registrar: async () => ({ ok: true }), permitirProduccion: true });
+  assert.equal(con.enviado, true);
+  assert.equal(enviados, 1);
+});
+
+test("fase 6d: la exportación de producción también exige el permiso y la identidad real", async () => {
+  const base = { ...(await lote(2)), entorno: "PRODUCCION", sistema_informatico: SI_6C };
+  await assert.rejects(prepararExportacion(base), { code: "VF_PRODUCCION_BLOQUEADA" });
+  const ex = await prepararExportacion(base, { permitirProduccion: true });
+  assert.equal(ex.registros, 2);
+  assert.equal((await validarConXsd(ex.xml, "SuministroLR.xsd")).ok, true);
 });
 
 // Fase 5: subsanaciones y anulaciones en el lote.

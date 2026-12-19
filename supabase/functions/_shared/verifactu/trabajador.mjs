@@ -12,7 +12,7 @@
  *
  * Funciona igual en Node (pruebas) y en Deno (función de servidor).
  */
-import { construirEnvio, construirRegistroAlta, construirRegistroAnulacion } from "./registro-xml.mjs";
+import { construirEnvio, construirRegistroAlta, construirRegistroAnulacion, esIdentidadProvisional } from "./registro-xml.mjs";
 import { clasificarFalloTransporte, interpretarRespuesta, sanearMensaje } from "./respuesta.mjs";
 import { envolverSoap } from "./transporte.mjs";
 
@@ -84,8 +84,8 @@ async function construirDesdeFila(fila, fabricante) {
  * (productor, versión, instalación…); si no viene, se usa la identidad provisional de registro-xml.mjs.
  * `lote.incidencia` (fase 5b) = true marca el envío con Incidencia S.
  */
-export async function prepararEnvio(lote) {
-  const { xml, numSeries } = await construirXmlLote(lote);
+export async function prepararEnvio(lote, { permitirProduccion = false } = {}) {
+  const { xml, numSeries } = await construirXmlLote(lote, { permitirProduccion });
   return { sobre: envolverSoap(xml), numSeries };
 }
 
@@ -94,9 +94,9 @@ export async function prepararEnvio(lote) {
  * SOAP, para que el obligado conserve sus registros (Orden HAC/1177/2024, art. 8.3). Como mucho
  * 1.000 registros por fichero, igual que un envío. Comprueba la huella de cada registro.
  */
-export async function prepararExportacion(parte) {
+export async function prepararExportacion(parte, { permitirProduccion = false } = {}) {
   // En un fichero de conservación sí caben varios registros de una misma factura (alta, subsanación, anulación).
-  const { xml, numSeries } = await construirXmlLote({ ...parte, incidencia: false }, { permitirRepetidas: true });
+  const { xml, numSeries } = await construirXmlLote({ ...parte, incidencia: false }, { permitirRepetidas: true, permitirProduccion });
   return { xml, registros: numSeries.length };
 }
 
@@ -120,10 +120,19 @@ export function sistemaDesdeLote(si) {
   };
 }
 
-async function construirXmlLote(lote, { permitirRepetidas = false } = {}) {
+async function construirXmlLote(lote, { permitirRepetidas = false, permitirProduccion = false } = {}) {
   const filas = Array.isArray(lote?.registros) ? lote.registros : [];
   const fabricante = sistemaDesdeLote(lote?.sistema_informatico);
-  if (lote?.entorno !== "PRUEBAS") fail("VF_ENTORNO_DESCONOCIDO", `Entorno no permitido: ${lote?.entorno}`);
+  const entorno = lote?.entorno;
+  if (entorno === "PRODUCCION") {
+    // Fase 6d: solo el trabajador de producción da este permiso, y nunca sin la identidad real.
+    if (permitirProduccion !== true) fail("VF_PRODUCCION_BLOQUEADA", "El envío a producción no está habilitado");
+    if (esIdentidadProvisional(fabricante)) {
+      fail("VF_IDENTIDAD_PROVISIONAL", "Producción necesita la identidad real del productor (declaración responsable vigente)");
+    }
+  } else if (entorno !== "PRUEBAS") {
+    fail("VF_ENTORNO_DESCONOCIDO", `Entorno no permitido: ${entorno}`);
+  }
   if (filas.length === 0) fail("VF_LOTE_VACIO", "El lote no tiene registros");
   const registros = [];
   let secuenciaPrevia = null;
@@ -149,8 +158,9 @@ async function construirXmlLote(lote, { permitirRepetidas = false } = {}) {
   const xml = construirEnvio({
     obligado: { nombreRazon: primera.nombre_razon_emisor, nif: primera.id_emisor },
     registros,
-    entorno: "PRUEBAS",
+    entorno,
     incidencia: lote?.incidencia === true,
+    permitirProduccion: entorno === "PRODUCCION" && permitirProduccion === true,
   });
   return { xml, numSeries: filas.map((f) => f.num_serie_factura) };
 }
@@ -208,13 +218,13 @@ export function resultadoParaServidor({ texto, httpStatus, errorRed, enviado } =
  * Un ciclo completo para un obligado. Devuelve un resumen sin datos sensibles.
  * `reclamar`, `enviar` y `registrar` son asíncronas y las aporta quien llama.
  */
-export async function procesarCiclo({ reclamar, enviar, registrar }) {
+export async function procesarCiclo({ reclamar, enviar, registrar, permitirProduccion = false }) {
   const lote = await reclamar();
   if (!lote?.ok) return { enviado: false, motivo: lote?.motivo ?? "SIN_LOTE" };
 
   let preparado;
   try {
-    preparado = await prepararEnvio(lote);
+    preparado = await prepararEnvio(lote, { permitirProduccion });
   } catch (error) {
     // No se ha enviado nada: los registros vuelven a PENDIENTE y el obligado queda detenido para revisarlo.
     const resultado = {

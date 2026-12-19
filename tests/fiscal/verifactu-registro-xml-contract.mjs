@@ -144,6 +144,20 @@ test("producción está bloqueada en la fase 1", async () => {
   assert.throws(() => envio([r], { entorno: "OTRO" }), { code: "VF_ENTORNO_DESCONOCIDO" });
 });
 
+test("fase 6d: producción solo con permiso explícito y sin la identidad provisional", async () => {
+  const provisional = await construirRegistroAlta(datosAlta());
+  assert.equal(provisional.sistemaProvisional, true);
+  assert.throws(() => envio([provisional], { entorno: "PRODUCCION", permitirProduccion: "true" }), { code: "VF_PRODUCCION_BLOQUEADA" });
+  assert.throws(() => envio([provisional], { entorno: "PRODUCCION", permitirProduccion: true }), { code: "VF_IDENTIDAD_PROVISIONAL" });
+  const real = await construirRegistroAlta(datosAlta({ sistemaInformatico: { nif: "B12345674", nombreRazon: "Persona Productora" } }));
+  assert.equal(real.sistemaProvisional, false);
+  assert.throws(() => envio([real, provisional], { entorno: "PRODUCCION", permitirProduccion: true }), { code: "VF_IDENTIDAD_PROVISIONAL" });
+  assert.throws(() => envio([{ ...real, sistemaProvisional: undefined }], { entorno: "PRODUCCION", permitirProduccion: true }), { code: "VF_IDENTIDAD_PROVISIONAL" });
+  validar(envio([real], { entorno: "PRODUCCION", permitirProduccion: true }));
+  // En pruebas no cambia nada: la identidad provisional sigue valiendo.
+  validar(envio([provisional]));
+});
+
 test("anulación encadenada pasa el XSD y usa la cadena de anulación", async () => {
   const alta = await construirRegistroAlta(datosAlta());
   const anulacion = await construirRegistroAnulacion({

@@ -41,6 +41,7 @@ const MIG5B = await readFile(path.join(raiz, 'supabase/migrations/20261219170000
 const MIG6A = await readFile(path.join(raiz, 'supabase/migrations/20261219180000_abc_verifactu_f6a_qr_ticket_qa.sql'), 'utf8');
 const MIG6B = await readFile(path.join(raiz, 'supabase/migrations/20261219190000_abc_verifactu_f6b_declaracion_responsable_qa.sql'), 'utf8');
 const MIG6C = await readFile(path.join(raiz, 'supabase/migrations/20261219200000_abc_verifactu_f6c_identidad_sistema_qa.sql'), 'utf8');
+const MIG6D = await readFile(path.join(raiz, 'supabase/migrations/20261219210000_abc_verifactu_f6d_produccion_barreras.sql'), 'utf8');
 
 let fallos = 0;
 function check(nombre, ok, detalle = '') {
@@ -1033,6 +1034,109 @@ check('la migración de la fase 6c aplicada dos veces no falla y no pisa la inst
   && (await uno(db, `select string_agg(entorno || '=' || numero_instalacion, ',' order by entorno) v from private.abc_verifactu_instalaciones`)).v === inst2
   && inst2 === 'PRODUCCION=1,PRUEBAS=1', inst2);
 check('la cadena completa sigue siendo válida tras la fase 6c (la identidad no entra en la huella)', (await cadenaOk()).ok === true);
+
+// 16. Fase 6d: barreras para enviar a la AEAT de producción (opción A: certificado de cada negocio)
+const sinAdmin = await exec(db, MIG6D);
+check('6d: sin el administrador de la plataforma la migración no se aplica', !sinAdmin.ok && /f6d:/.test(sinAdmin.error), sinAdmin.error);
+const ADMIN = '44444444-4444-4444-8444-444444444444';
+await exec(db, `create function private.es_admin_plataforma() returns boolean language sql stable as $$ select auth.uid() = '${ADMIN}'::uuid $$`);
+const m6d = await exec(db, MIG6D);
+check('la migración de la fase 6d se aplica', m6d.ok, m6d.error);
+check('6d: la migración no lleva ningún NIF ni certificado ni dirección de la AEAT', !/'(?=[A-Z0-9]*\d)[A-Z0-9]{9}'/.test(MIG6D)
+  && !/BEGIN CERTIFICATE|PRIVATE KEY|agenciatributaria|prewww|flqercbgpgmmfaakrwkc/.test(MIG6D));
+const como6 = async (usuario, sql, params, rol = 'authenticated') => {
+  const r = await comoPersona(usuario, rol, sql, params);
+  return r.ok ? r.filas[0].r : { error: r.error };
+};
+const estadoProd = (u = ADMIN, rol = 'authenticated') => como6(u, `select public.abc_verifactu_prod_estado() r`, [], rol);
+const interruptor = (activo, conf, motivo, op, u = ADMIN) =>
+  como6(u, `select public.abc_verifactu_prod_interruptor($1, $2, $3, $4) r`, [activo, conf, motivo, op]);
+const activar = (ent, nif, ref, op, u = ADMIN, motivo = 'Primer negocio de prueba') =>
+  como6(u, `select public.abc_verifactu_prod_activar_obligado($1, $2, $3, $4, $5, $6) r`, [E, ent, nif, ref, motivo, op]);
+const desactivar = (ent, op, u = ADMIN) => como6(u, `select public.abc_verifactu_prod_desactivar_obligado($1, $2, $3, $4) r`, [E, ent, 'Prueba de desactivar', op]);
+const autorizarProd = (u = ADMIN, ent = ENT) => como6(u, `select public.abc_verifactu_prod_autorizar_envio($1, $2) r`, [E, ent]);
+const reclamarProd = async () => (await uno(db, `select public.abc_verifactu_prod_reclamar_lote($1, $2, 1000) r`, [E, ENT])).r;
+const enEnvio = async () => (await uno(db, `select count(*)::int n from public.abc_verifactu_envio_estado where estado = 'EN_ENVIO'`)).n;
+const envios = async () => (await uno(db, `select count(*)::int n from public.abc_verifactu_envios`)).n;
+
+await emitir(db, venta(10));
+await sinEspera();
+const enviosAntes = await envios();
+const r6a = await reclamarProd();
+check('6d: el interruptor general nace APAGADO y no se reclama nada', r6a.ok === false && r6a.motivo === 'PRODUCCION_APAGADA'
+  && (await enEnvio()) === 0 && (await envios()) === enviosAntes, JSON.stringify(r6a));
+const est0 = await estadoProd();
+check('6d: el administrador ve el estado (apagado, sin negocios)', est0.ok && est0.activo === false && est0.obligados.length === 0, JSON.stringify(est0));
+check('6d: nadie más ve el estado; anon no puede', (await estadoProd(U1)).motivo === 'SIN_PERMISO' && (await estadoProd(null)).motivo === 'SIN_PERMISO'
+  && /permission denied/.test((await estadoProd(ADMIN, 'anon')).error || ''));
+
+// Sin declaración de producción vigente no se puede encender.
+await exec(db, `update private.abc_verifactu_declaraciones set estado = 'SUSTITUIDA', sustituida_at = now() where entorno = 'PRODUCCION' and estado = 'VIGENTE'`);
+check('6d: sin declaración de producción la identidad no está lista', (await estadoProd()).identidad_lista === false);
+check('6d: encender sin declaración de producción: SIN_DECLARACION_PRODUCCION',
+  (await interruptor(true, 'ACTIVAR PRODUCCION', 'Encendido de prueba', 'op-6d-enc-0')).motivo === 'SIN_DECLARACION_PRODUCCION');
+const pv3 = await insertarProd({ tipo: 'PERSONA_FISICA', nombre: 'Persona Productora De Pruebas', nif: 'B12345674', direccion: 'Calle Ficticia 1, 28001 Madrid' }, 3);
+check('6d: (andamio) declaración de producción vigente', pv3.ok && (await estadoProd()).identidad_lista === true, pv3.error);
+check('6d: encender exige escribir «ACTIVAR PRODUCCION»', (await interruptor(true, 'activar', 'Encendido de prueba', 'op-6d-enc-1')).motivo === 'CONFIRMACION_INCORRECTA');
+check('6d: encender exige un motivo', (await interruptor(true, 'ACTIVAR PRODUCCION', ' ', 'op-6d-enc-2')).motivo === 'MOTIVO_REQUERIDO');
+check('6d: encender exige una operación', (await interruptor(true, 'ACTIVAR PRODUCCION', 'Encendido de prueba', 'x')).motivo === 'PARAMETROS_INVALIDOS');
+check('6d: quien no es administrador no enciende', (await interruptor(true, 'ACTIVAR PRODUCCION', 'Encendido de prueba', 'op-6d-enc-3', U1)).motivo === 'SIN_PERMISO');
+check('6d: nada de lo anterior encendió el interruptor', (await estadoProd()).activo === false);
+const enc = await interruptor(true, 'ACTIVAR PRODUCCION', 'Encendido de prueba', 'op-6d-enc-ok');
+const encRep = await interruptor(true, 'ACTIVAR PRODUCCION', 'Encendido de prueba', 'op-6d-enc-ok');
+check('6d: el administrador lo enciende; repetir la operación no repite el cambio', enc.ok && enc.activo === true && encRep.replayed === true
+  && (await uno(db, `select count(*)::int n from private.abc_verifactu_produccion_eventos where tipo = 'ENCENDER'`)).n === 1, JSON.stringify([enc, encRep]));
+
+const r6b = await reclamarProd();
+check('6d: encendido pero sin activar el negocio: no se reclama nada', r6b.motivo === 'OBLIGADO_NO_ACTIVADO' && (await enEnvio()) === 0 && (await envios()) === enviosAntes);
+check('6d: activar con un NIF que no es el de la entidad: NIF_NO_COINCIDE', (await activar(ENT, 'B12345674', 'NEG1', 'op-6d-act-1')).motivo === 'NIF_NO_COINCIDE');
+check('6d: activar una entidad sin NIF: ENTIDAD_SIN_NIF', (await activar(ENT_SIN_NIF, '89890001K', 'NEG1', 'op-6d-act-2')).motivo === 'ENTIDAD_SIN_NIF');
+check('6d: activar una entidad que no existe: ENTIDAD_NO_ENCONTRADA',
+  (await activar('e0000000-0000-4000-8000-0000000000ff', '89890001K', 'NEG1', 'op-6d-act-3')).motivo === 'ENTIDAD_NO_ENCONTRADA');
+check('6d: referencia de certificado no válida', (await activar(ENT, '89890001K', 'neg-1', 'op-6d-act-4')).motivo === 'CERTIFICADO_REF_INVALIDA');
+check('6d: quien no es administrador no activa', (await activar(ENT, '89890001K', 'NEG1', 'op-6d-act-5', U1)).motivo === 'SIN_PERMISO');
+const act = await activar(ENT, ' 89890001k ', 'neg1', 'op-6d-act-ok');
+check('6d: el administrador activa el negocio escribiendo su NIF (sin importar espacios ni minúsculas)', act.ok && act.certificado_ref === 'NEG1', JSON.stringify(act));
+check('6d: (andamio) autorizar el envío manual: solo el administrador', (await autorizarProd()).certificado_ref === 'NEG1' && (await autorizarProd(U1)).motivo === 'SIN_PERMISO');
+
+await sinEspera();
+const enviosProd = [];
+const cicloProd = await procesarCiclo({ reclamar: () => reclamarProd(), enviar: async (sobre) => { enviosProd.push(sobre); return respuestaAeat()(sobre); },
+  registrar: (envio, r) => registrar(envio, r), permitirProduccion: true });
+const sobreProd = enviosProd.at(-1) ?? '';
+check('6d: con todo en orden sale un lote de producción con la identidad declarada y pasa el XSD', cicloProd.enviado === true && cicloProd.outcome === 'ACCEPTED'
+  && sobreProd.includes('<sum1:NombreRazon>Persona Productora De Pruebas</sum1:NombreRazon><sum1:NIF>B12345674</sum1:NIF>') && xsdOk(sobreProd).ok,
+  JSON.stringify(cicloProd) + ' ' + (xsdOk(sobreProd).errores ?? []).join(' | '));
+check('6d: el lote dice qué certificado usar (la referencia, nunca el certificado)', /NEG1/.test(JSON.stringify(await (async () => {
+  await emitir(db, venta(11)); await sinEspera();
+  const l = await reclamarProd();
+  await registrar(l.envio_id, { nivel: 'ENVIO', outcome: 'RETRYABLE' });
+  return { ref: l.certificado_ref, entorno: l.entorno };
+})())));
+
+await exec(db, `update public.entidades_fiscales set identificador_fiscal = 'B12345674' where id = '${ENT}'`);
+await sinEspera();
+check('6d: si cambia el NIF de la entidad después de activarla, deja de enviarse', (await reclamarProd()).motivo === 'NIF_CAMBIADO' && (await enEnvio()) === 0);
+await exec(db, `update public.entidades_fiscales set identificador_fiscal = '89890001K' where id = '${ENT}'`);
+const des = await desactivar(ENT, 'op-6d-des-ok');
+check('6d: desactivar el negocio corta el envío', des.ok && (await reclamarProd()).motivo === 'OBLIGADO_NO_ACTIVADO');
+const est1 = await estadoProd();
+check('6d: el estado muestra solo el final del NIF', est1.obligados[0]?.nif_final === '01K' && est1.obligados[0].estado === 'DESACTIVADO'
+  && !JSON.stringify(est1).includes('89890001K'), JSON.stringify(est1));
+check('6d: desactivar un negocio no activado: OBLIGADO_NO_ACTIVADO', (await desactivar(ENT_SIN_NIF, 'op-6d-des-2')).motivo === 'OBLIGADO_NO_ACTIVADO');
+check('6d: la migración aplicada dos veces no falla ni apaga ni borra nada', (await exec(db, MIG6D)).ok && (await estadoProd()).activo === true
+  && (await estadoProd()).obligados.length === 1);
+const apa = await interruptor(false, null, 'Apagado de prueba', 'op-6d-apa-ok');
+check('6d: apagar no pide confirmación escrita y corta todo', apa.ok && (await reclamarProd()).motivo === 'PRODUCCION_APAGADA'
+  && (await autorizarProd()).motivo === 'PRODUCCION_APAGADA');
+const perm6d = await uno(db, `select has_function_privilege('authenticated', 'public.abc_verifactu_prod_reclamar_lote(text,uuid,integer)', 'execute') ra,
+  has_function_privilege('service_role', 'public.abc_verifactu_prod_reclamar_lote(text,uuid,integer)', 'execute') rs,
+  has_function_privilege('anon', 'public.abc_verifactu_prod_interruptor(boolean,text,text,text)', 'execute') ia,
+  has_function_privilege('authenticated', 'private.abc_verifactu_prod_listo(text,uuid)', 'execute') la,
+  has_table_privilege('authenticated', 'private.abc_verifactu_obligados_produccion', 'select') ta,
+  has_table_privilege('authenticated', 'private.abc_verifactu_produccion', 'select') tb`);
+check('6d: permisos: el lote solo para el servidor; tablas cerradas; anon no toca nada', !perm6d.ra && perm6d.rs && !perm6d.ia && !perm6d.la && !perm6d.ta && !perm6d.tb, JSON.stringify(perm6d));
+check('la cadena completa sigue siendo válida tras la fase 6d', (await cadenaOk()).ok === true);
 
 await db.close();
 console.log(fallos === 0 ? '\nVERIFACTU_F3_COLA=PASS' : `\nVERIFACTU_F3_COLA=FAIL (${fallos})`);

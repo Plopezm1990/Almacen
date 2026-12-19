@@ -1,15 +1,15 @@
 {
   "schema": "la-suite-puerta-ci-inventario-v1",
-  "total_inventory": 464,
+  "total_inventory": 465,
   "expected_counts": {
-    "active_contract": 447,
+    "active_contract": 448,
     "historical_expected_fail": 1,
     "utility": 11,
     "diagnostic": 5
   },
   "expected_environment_counts": {
     "node": {
-      "active_contract": 384,
+      "active_contract": 385,
       "historical_expected_fail": 0,
       "utility": 10,
       "diagnostic": 5
@@ -826,6 +826,11 @@
     },
     {
       "path": "tests/fiscal/verifactu-worker-qa-static-contract.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/fiscal/verifactu-worker-produccion-static-contract.mjs",
       "classification": "active_contract",
       "environment": "node"
     },
