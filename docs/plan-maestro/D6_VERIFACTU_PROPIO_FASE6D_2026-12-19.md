@@ -1,6 +1,6 @@
 # D6 · VERI*FACTU propio: paso 6d, camino a producción (19/12/2026)
 
-**Estado:** parte 1 terminada en la rama `claude/determined-noether-ezmebw` y aplicada en QA el 19/12.
+**Estado:** partes 1 (barreras) y 2 (pantalla del administrador) terminadas en la rama `claude/determined-noether-ezmebw` y aplicadas en QA el 19/12.
 
 - Barreras de producción y trabajador de producción: código y pruebas terminados.
 - En QA está aplicada la migración y se han probado las barreras. Las 8 funciones instaladas son idénticas al archivo (md5).
@@ -87,11 +87,49 @@ Dentro de una transacción que se deshizo al final:
 
 Después, QA quedó intacto: interruptor apagado, ningún negocio activado, ningún evento, cadena válida (8), QA-A1 intacto. No se usó la cuenta de administrador real.
 
-## 4. Lo que falta del paso 6d
+## 4. Parte 2: pantalla del administrador (hecha)
+
+### 4.1 Base de datos (migración `20261219220000_abc_verifactu_f6d2_produccion_panel.sql`)
+
+- `abc_verifactu_prod_estado_local(empresa, local)` es solo para el administrador. Para la entidad fiscal activa del local devuelve:
+  - interruptor e identidad de producción;
+  - la entidad, con solo el final del NIF, y si es simulada;
+  - si el negocio está activado y con qué referencia de certificado;
+  - si podría enviar ya y, si no, por qué;
+  - cuántos registros esperan y los 5 últimos cambios.
+- **Barrera nueva:** una entidad **simulada** (de pruebas) no se puede activar ni enviar a producción (`ENTIDAD_SIMULADA`). Si una entidad activada vuelve a ser simulada, deja de enviarse. El resto de las funciones de la parte 1 no cambia.
+
+### 4.2 Pantalla (Configuración del local → Fiscalidad y AEAT)
+
+Sección «VERI*FACTU · producción (AEAT real)». No depende del modo de pruebas, pero **solo aparece si el servidor confirma que quien mira es el administrador de la plataforma**. Para cualquier otra persona, o si falla la carga, no se muestra nada.
+
+- Cinco pasos con su estado: declaración de producción, envío real, entidad fiscal, este negocio y «¿puede enviar ya?» con el motivo.
+- **Encender:** se escribe «ACTIVAR PRODUCCION» y un motivo; con la frase en minúsculas el botón sigue bloqueado. No se puede encender sin la declaración de producción. **Apagar** solo pide el motivo.
+- **Activar este negocio:** se escribe el NIF a mano, la referencia del certificado y un motivo. No se ofrece si la entidad es simulada o no tiene NIF. Si el NIF no coincide, lo dice y no activa nada. **Desactivar** pide un motivo.
+- **Enviar a la AEAT (producción):** solo aparece cuando el servidor dice que está todo listo. Exige marcar «Entiendo que se enviarán N registros… a la AEAT real». Llama al trabajador de producción `verifactu-worker`, nunca al de pruebas.
+- Cada operación lleva su identificador desde que se abre; repetirla no duplica el cambio.
+- **Declaración responsable de producción:** se firma dentro de esta sección, con aviso rojo de que tiene validez legal. No se rellena con los datos de la de pruebas. Al firmarla, la sección se actualiza sola.
+
+### 4.3 Pruebas
+
+| Prueba | Resultado |
+|---|---|
+| PGlite, sección 17 | PASS: estado del local, NIF oculto, permisos, sin entidad fiscal, entidad simulada, «listo» con certificado, repetición de la migración, cadena válida |
+| `verifactu-produccion-panel-static-contract` (nueva) | 8 correctas |
+| `verifactu-declaracion-ui-static-contract` (actualizada) | 8 correctas |
+| QA: migración aplicada | Las 3 funciones instaladas son idénticas al archivo (md5) |
+| QA: pm07 (no es administrador) | `SIN_PERMISO` al ver el estado y al activar; en el navegador **no aparece** la sección de producción |
+| Navegador, vista del administrador **simulada** | Respuestas del servidor simuladas en el navegador, sin escribir nada en QA ni llamar a la AEAT; datos ficticios. Firma de producción → encender (la frase en minúsculas se rechaza) → NIF equivocado rechazado → activar → enviar con la casilla → resultado. Encontró un fallo, ya corregido: al firmar, la sección no se actualizaba. |
+
+La vista del administrador no se ha probado con una cuenta real porque en QA no hay ninguna de administrador que se pueda usar. Si el propietario lo autoriza, se puede probar con la cuenta de administrador sin encender nada.
+
+Después de las pruebas, QA quedó intacto: interruptor apagado, ningún negocio activado, ningún evento, nada en envío y QA-A1 sin cambios.
+
+## 5. Lo que falta del paso 6d
 
 | Parte | Qué | Necesita |
 |---|---|---|
-| **2. Pantalla del administrador** | Ver el estado, encender y apagar con la frase escrita, activar un negocio escribiendo su NIF, desactivarlo, enviar a mano. Firmar la declaración de producción (el servidor ya solo se lo permite al administrador). | Nada nuevo; se prueba en QA sin encender nada |
+| ~~2. Pantalla del administrador~~ | Hecha (apartado 4). | — |
 | **3. QR de producción** | El ticket muestra la dirección de cotejo de producción si el negocio está activado y el interruptor encendido. | Nada nuevo |
 | **4. Envío automático de producción** | Igual que el de pruebas (fase 4), con su propio token y su propio barrido, apagado por defecto. | Nada nuevo |
 | **5. Llevar el motor a producción** | Versión de producción de las migraciones 2 a 6d (sin la dirección del trabajador de QA y sin el barrido de cada minuto hasta activarlo), ensayada antes en una copia local de producción. Activar pg_net y pg_cron. Desplegar `verifactu-worker`. Todo con el interruptor apagado. | **Autorización expresa del propietario** para cada cosa que se haga en producción |

@@ -3003,7 +3003,7 @@ var VERIFACTU_DR_MOTIVO = {
   PARAMETROS_INVALIDOS: "No se pudo identificar la operación. Vuelve a intentarlo.",
   OPERACION_DUPLICADA: "Esta operación ya se usó. Vuelve a intentarlo."
 };
-function DeclaracionResponsableVerifactu({ empresaId, localId, entorno = "PRUEBAS" }) {
+function DeclaracionResponsableVerifactu({ empresaId, localId, entorno = "PRUEBAS", alCambiar = null }) {
   const esProd = entorno === "PRODUCCION";
   const entornoTexto = esProd ? "producción" : "pruebas";
   const h = import_react4.default.createElement;
@@ -3097,6 +3097,8 @@ function DeclaracionResponsableVerifactu({ empresaId, localId, entorno = "PRUEBA
       setAviso(`Declaración de ${entornoTexto} firmada: versión ${r2.version}, revisión ${r2.revision}.${r2.revision > 1 ? " La revisión anterior queda sustituida y se conserva en el historial." : ""}`);
       setForm(null);
       setVerTexto(true);
+      // La sección de producción vuelve a leer su estado (la identidad de producción ya está lista).
+      if (typeof alCambiar === "function") alCambiar();
     } catch (e2) {
       setError(e2?.message || configMensajeError(e2));
     } finally {
@@ -3364,7 +3366,7 @@ function VerifactuProduccionAdmin({ empresaId, localId }) {
       h("div", { className: "text-[11.5px] font-medium mb-1" }, "Últimos cambios"),
       eventos.map((ev, i) => h("div", { key: i, className: "text-[11px] py-0.5", style: { color: C2.inkSoft } },
         `${fechaCorta(ev.creado_at)} · ${VERIFACTU_PROD_EVENTO[ev.tipo] || ev.tipo}${ev.motivo ? ` · ${ev.motivo}` : ""}`))) : null,
-    h(DeclaracionResponsableVerifactu, { empresaId, localId, entorno: "PRODUCCION" })
+    h(DeclaracionResponsableVerifactu, { empresaId, localId, entorno: "PRODUCCION", alCambiar: cargar })
   );
 }
 function VerifactuPanelQa({ empresaId, localId }) {

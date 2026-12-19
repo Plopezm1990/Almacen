@@ -55,7 +55,7 @@ test("cada operación lleva su identificador, fijado al abrir (repetir no duplic
 });
 
 test("la declaración de producción se firma dentro de esta sección", () => {
-  assert.ok(comp.includes('h(DeclaracionResponsableVerifactu, { empresaId, localId, entorno: "PRODUCCION" })'));
+  assert.ok(comp.includes('h(DeclaracionResponsableVerifactu, { empresaId, localId, entorno: "PRODUCCION", alCambiar: cargar })'));
 });
 
 test("todos los motivos del servidor tienen un texto para la persona", () => {

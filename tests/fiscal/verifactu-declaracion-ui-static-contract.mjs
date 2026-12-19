@@ -33,10 +33,10 @@ test("lee y firma con las funciones del servidor y el módulo de la declaración
 
 test("la pantalla firma en pruebas salvo que se pida producción (paso 6d: solo desde la sección del administrador)", () => {
   assert.equal(/p_entorno: "PRODUCCION"/.test(comp), false);
-  assert.ok(comp.includes('function DeclaracionResponsableVerifactu({ empresaId, localId, entorno = "PRUEBAS" })'));
+  assert.ok(comp.includes('function DeclaracionResponsableVerifactu({ empresaId, localId, entorno = "PRUEBAS", alCambiar = null })'));
   assert.ok(comp.includes("Producción: sin firmar."));
   const usos = fuente.match(/h\(DeclaracionResponsableVerifactu, \{[^}]*\}\)/g) || [];
-  assert.deepEqual([...usos].sort(), ["h(DeclaracionResponsableVerifactu, { empresaId, localId })", 'h(DeclaracionResponsableVerifactu, { empresaId, localId, entorno: "PRODUCCION" })'].sort());
+  assert.deepEqual([...usos].sort(), ["h(DeclaracionResponsableVerifactu, { empresaId, localId })", 'h(DeclaracionResponsableVerifactu, { empresaId, localId, entorno: "PRODUCCION", alCambiar: cargar })'].sort());
 });
 
 test("firmar exige datos válidos y la casilla de revisión", () => {
