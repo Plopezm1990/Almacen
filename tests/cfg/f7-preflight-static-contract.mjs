@@ -344,6 +344,10 @@ const EXCLUIDAS = new Set([
   // negocios activados con NIF confirmado, lote de producción). No envía nada. Lo prueba:
   //   tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs
   '20261219210000_abc_verifactu_f6d_produccion_barreras.sql',
+  // VERI*FACTU propio, paso 6d parte 2 (19/12, D6): estado de producción por local para la pantalla
+  // del administrador y rechazo de entidades simuladas. No envía nada. Lo prueba:
+  //   tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs
+  '20261219220000_abc_verifactu_f6d2_produccion_panel.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -540,6 +544,9 @@ const JUSTIFICACION = {
     'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
   ],
   '20261219210000_abc_verifactu_f6d_produccion_barreras.sql': [
+    'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
+  ],
+  '20261219220000_abc_verifactu_f6d2_produccion_panel.sql': [
     'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
   ],
 };

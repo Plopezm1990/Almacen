@@ -8,7 +8,7 @@ const fuente = readFileSync(new URL("../../fuente.js", import.meta.url), "utf8")
 const recuperado = readFileSync(new URL("../../source-recovery/fuente-recuperado.js", import.meta.url), "utf8");
 const desde = (s) => s.slice(s.indexOf("var C2 = {"));
 const inicio = fuente.indexOf("function DeclaracionResponsableVerifactu(");
-const fin = fuente.indexOf("function VerifactuPanelQa(", inicio);
+const fin = fuente.indexOf("// D6 paso 6d (parte 2)", inicio);
 const comp = fuente.slice(inicio, fin);
 
 test("fuente.js y la copia recuperada siguen iguales", () => {
@@ -25,15 +25,18 @@ test("el componente existe y se muestra justo después del panel VERI*FACTU", ()
 
 test("lee y firma con las funciones del servidor y el módulo de la declaración", () => {
   assert.ok(comp.includes('configRpc("abc_verifactu_declaracion_leer", { p_empresa_id: empresaId, p_local_id: localId })'));
-  assert.ok(comp.includes('configRpc("abc_verifactu_declaracion_firmar", { p_empresa_id: empresaId, p_local_id: localId, p_entorno: "PRUEBAS", p_datos: datosForm, p_operation_id: op })'));
+  assert.ok(comp.includes('configRpc("abc_verifactu_declaracion_firmar", { p_empresa_id: empresaId, p_local_id: localId, p_entorno: entorno, p_datos: datosForm, p_operation_id: op })'));
   assert.ok(comp.includes('import("./fiscal/verifactu/declaracion-responsable.mjs")'));
   assert.ok(existsSync(new URL("../../fiscal/verifactu/declaracion-responsable.mjs", import.meta.url)));
   for (const f of ["contenidoDeclaracion", "pdfDeclaracion", "validarDeclaracion", "COMPONENTES_LA_SUITE"]) assert.ok(comp.includes(`modulo.${f}`) || comp.includes(`modulo?.${f}`), f);
 });
 
-test("la pantalla solo firma en pruebas; producción queda para el productor real", () => {
+test("la pantalla firma en pruebas salvo que se pida producción (paso 6d: solo desde la sección del administrador)", () => {
   assert.equal(/p_entorno: "PRODUCCION"/.test(comp), false);
+  assert.ok(comp.includes('function DeclaracionResponsableVerifactu({ empresaId, localId, entorno = "PRUEBAS" })'));
   assert.ok(comp.includes("Producción: sin firmar."));
+  const usos = fuente.match(/h\(DeclaracionResponsableVerifactu, \{[^}]*\}\)/g) || [];
+  assert.deepEqual([...usos].sort(), ["h(DeclaracionResponsableVerifactu, { empresaId, localId })", 'h(DeclaracionResponsableVerifactu, { empresaId, localId, entorno: "PRODUCCION" })'].sort());
 });
 
 test("firmar exige datos válidos y la casilla de revisión", () => {

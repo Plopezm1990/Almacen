@@ -42,6 +42,7 @@ const MIG6A = await readFile(path.join(raiz, 'supabase/migrations/20261219180000
 const MIG6B = await readFile(path.join(raiz, 'supabase/migrations/20261219190000_abc_verifactu_f6b_declaracion_responsable_qa.sql'), 'utf8');
 const MIG6C = await readFile(path.join(raiz, 'supabase/migrations/20261219200000_abc_verifactu_f6c_identidad_sistema_qa.sql'), 'utf8');
 const MIG6D = await readFile(path.join(raiz, 'supabase/migrations/20261219210000_abc_verifactu_f6d_produccion_barreras.sql'), 'utf8');
+const MIG6D2 = await readFile(path.join(raiz, 'supabase/migrations/20261219220000_abc_verifactu_f6d2_produccion_panel.sql'), 'utf8');
 
 let fallos = 0;
 function check(nombre, ok, detalle = '') {
@@ -1137,6 +1138,40 @@ const perm6d = await uno(db, `select has_function_privilege('authenticated', 'pu
   has_table_privilege('authenticated', 'private.abc_verifactu_produccion', 'select') tb`);
 check('6d: permisos: el lote solo para el servidor; tablas cerradas; anon no toca nada', !perm6d.ra && perm6d.rs && !perm6d.ia && !perm6d.la && !perm6d.ta && !perm6d.tb, JSON.stringify(perm6d));
 check('la cadena completa sigue siendo válida tras la fase 6d', (await cadenaOk()).ok === true);
+
+// 17. Fase 6d (parte 2): estado de producción por local para la pantalla y entidades simuladas
+const m6d2 = await exec(db, MIG6D2);
+check('la migración de la fase 6d-2 se aplica', m6d2.ok, m6d2.error);
+check('6d-2: la migración no lleva ningún NIF ni certificado ni dirección de la AEAT', !/'(?=[A-Z0-9]*\d)[A-Z0-9]{9}'/.test(MIG6D2)
+  && !/BEGIN CERTIFICATE|PRIVATE KEY|agenciatributaria|prewww|flqercbgpgmmfaakrwkc/.test(MIG6D2));
+const estLocal = (u = ADMIN, local = L, rol = 'authenticated') => como6(u, `select public.abc_verifactu_prod_estado_local($1, $2) r`, [E, local], rol);
+const el0 = await estLocal();
+check('6d-2: el administrador ve el estado del local (apagado, negocio desactivado, por qué no se envía)', el0.ok && el0.activo === false
+  && el0.entidad?.entidad_fiscal_id === ENT && el0.entidad.nif_final === '01K' && el0.entidad.tiene_nif === true && el0.entidad.simulada === true
+  && el0.obligado?.estado === 'DESACTIVADO' && el0.listo?.motivo === 'PRODUCCION_APAGADA' && el0.identidad_lista === true
+  && typeof el0.resumen?.pendientes === 'number' && el0.eventos.length >= 1 && el0.eventos.length <= 5, JSON.stringify(el0));
+check('6d-2: el estado del local no muestra el NIF completo', !JSON.stringify(el0).includes('89890001K'));
+check('6d-2: nadie más ve el estado del local; anon no puede', (await estLocal(U1)).motivo === 'SIN_PERMISO' && (await estLocal(null)).motivo === 'SIN_PERMISO'
+  && /permission denied/.test((await estLocal(ADMIN, L, 'anon')).error || ''));
+check('6d-2: un local sin entidad fiscal: SIN_ENTIDAD_FISCAL', (await estLocal(ADMIN, 'OTRO-LOCAL')).motivo === 'SIN_ENTIDAD_FISCAL');
+check('6d-2: una entidad simulada no se puede activar para producción', (await activar(ENT, '89890001K', 'NEG1', 'op-6d2-act-sim')).motivo === 'ENTIDAD_SIMULADA');
+await interruptor(true, 'ACTIVAR PRODUCCION', 'Encendido 6d-2', 'op-6d2-enc');
+await exec(db, `update public.entidades_fiscales set simulada = false where id = '${ENT}'`);
+const act2 = await activar(ENT, '89890001K', 'NEG1', 'op-6d2-act-ok');
+const el1 = await estLocal();
+check('6d-2: con la entidad real, encendido y activado: listo para enviar con su certificado', act2.ok && el1.activo === true && el1.obligado.estado === 'ACTIVO'
+  && el1.obligado.nif_coincide === true && el1.listo?.ok === true && el1.listo.certificado_ref === 'NEG1' && el1.eventos[0]?.tipo === 'ACTIVAR_OBLIGADO', JSON.stringify(el1));
+await exec(db, `update public.entidades_fiscales set simulada = true where id = '${ENT}'`);
+await sinEspera();
+check('6d-2: si la entidad vuelve a ser simulada, no se reclama nada', (await reclamarProd()).motivo === 'ENTIDAD_SIMULADA' && (await enEnvio()) === 0
+  && (await estLocal()).listo?.motivo === 'ENTIDAD_SIMULADA');
+await interruptor(false, null, 'Apagado 6d-2', 'op-6d2-apa');
+await desactivar(ENT, 'op-6d2-des');
+check('6d-2: la migración aplicada dos veces no falla', (await exec(db, MIG6D2)).ok && (await estLocal()).activo === false);
+const perm6d2 = await uno(db, `select has_function_privilege('anon', 'public.abc_verifactu_prod_estado_local(text,text)', 'execute') ea,
+  has_function_privilege('authenticated', 'private.abc_verifactu_prod_listo(text,uuid)', 'execute') la`);
+check('6d-2: permisos: anon no ve el estado; la comprobación interna sigue cerrada', !perm6d2.ea && !perm6d2.la, JSON.stringify(perm6d2));
+check('la cadena completa sigue siendo válida tras la fase 6d-2', (await cadenaOk()).ok === true);
 
 await db.close();
 console.log(fallos === 0 ? '\nVERIFACTU_F3_COLA=PASS' : `\nVERIFACTU_F3_COLA=FAIL (${fallos})`);
