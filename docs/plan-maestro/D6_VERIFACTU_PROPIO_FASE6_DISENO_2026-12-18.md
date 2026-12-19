@@ -63,6 +63,8 @@ El paso 6b está hecho y probado en QA el 18/12 con datos ficticios ([paso 6b](D
 
 Decisión 1 tomada el 18/12: el productor es persona física. El paso 6c está hecho, aplicado en QA y probado con la AEAT de pruebas el 18/12 ([paso 6c](D6_VERIFACTU_PROPIO_FASE6C_2026-12-18.md)). En producción la identidad saldrá de la declaración de producción, que se firmará con el paso 6d.
 
+Decisión 2 tomada el 19/12: se empieza con la opción A (certificado de cada negocio) y queda preparado el paso a la B. Parte 1 del paso 6d hecha y probada en QA el 19/12: barreras de producción (interruptor apagado, negocios activados uno a uno con su NIF) y trabajador de producción sin desplegar ([paso 6d](D6_VERIFACTU_PROPIO_FASE6D_2026-12-19.md)). Se ha visto que producción no tiene todavía el motor VERI*FACTU. Llevarlo, con todo apagado, necesita autorización.
+
 | Paso | Qué | Dónde | Necesita |
 |---|---|---|---|
 | **6a** | QR y leyenda del ticket a partir del registro VERI*FACTU: misma serie, número, fecha e importe que lo enviado; URL de pruebas o de producción según el entorno; al principio del ticket; 30-40 mm al imprimir; «QR tributario:» encima y «VERI*FACTU» debajo. Prueba real: escanear el QR y que el cotejo de la AEAT de pruebas encuentre la factura | Código, QA y AEAT de pruebas | Nada nuevo |
