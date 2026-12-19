@@ -64,3 +64,15 @@ test("todos los motivos del servidor tienen un texto para la persona", () => {
     assert.ok(comp.includes(`  ${m}: "`), m);
   }
 });
+
+test("paso 6d-3: estado del envío automático y aviso del QR de producción", () => {
+  assert.ok(comp.includes('fila("auto", "6. Envío automático (tras cada venta y cada minuto)", !auto.configurado ? "Sin configurar en este servidor"'));
+  assert.ok(comp.includes('"data-verifactu-produccion-qr": "1"'));
+  assert.ok(fuente.includes('motivo === "ENTIDAD_EN_PRODUCCION" ? "Este negocio está activado para producción: sus registros van solo a la AEAT real, nunca a la de pruebas."'));
+});
+
+test("paso 6d-3: el ticket pide el QR al servidor, que decide el entorno; la leyenda de pruebas solo en pruebas", () => {
+  assert.ok(fuente.includes('supabase.rpc("abc_verifactu_qa_qr_ticket", { p_empresa_id: empresaId, p_local_id: localId, p_venta_fiscal_id: ventaFiscalId })'));
+  assert.ok(fuente.includes('moduloQr.buildVerifactuTicketQr({ entorno: data.entorno, nif: data.nif, numserie: data.numserie, fecha: data.fecha, importe: data.importe })'));
+  assert.ok(fuente.includes('qr.entorno === "PRUEBAS" ? h("div", { className: "text-[9px] mt-1", style: { color: C2.inkSoft } }, "Entorno de pruebas de la AEAT · sin validez fiscal") : null'));
+});

@@ -348,6 +348,10 @@ const EXCLUIDAS = new Set([
   // del administrador y rechazo de entidades simuladas. No envía nada. Lo prueba:
   //   tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs
   '20261219220000_abc_verifactu_f6d2_produccion_panel.sql',
+  // VERI*FACTU propio, paso 6d parte 3 (19/12, D6): separación pruebas/producción por negocio, QR de
+  // producción y envío automático de producción (sin configurar hasta llevar el motor). Lo prueba:
+  //   tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs
+  '20261219230000_abc_verifactu_f6d3_qr_auto_produccion.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -547,6 +551,9 @@ const JUSTIFICACION = {
     'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
   ],
   '20261219220000_abc_verifactu_f6d2_produccion_panel.sql': [
+    'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
+  ],
+  '20261219230000_abc_verifactu_f6d3_qr_auto_produccion.sql': [
     'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
   ],
 };

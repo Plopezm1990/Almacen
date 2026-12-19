@@ -31,7 +31,8 @@ test("lee con la función de solo lectura y envía solo al trabajador de pruebas
 
 test("la pantalla nunca toca el certificado ni producción", () => {
   assert.doesNotMatch(panel, /VERIFACTU_QA_(CERT|KEY)_PEM|PRIVATE KEY|BEGIN CERTIFICATE|\.pfx|\.p12/i);
-  assert.doesNotMatch(panel, /PRODUCCION|flqercbgpgmmfaakrwkc|agenciatributaria\.gob\.es|prewww/);
+  // Paso 6d-3: el panel solo puede nombrar el motivo ENTIDAD_EN_PRODUCCION para explicarlo; nunca pide producción.
+  assert.doesNotMatch(panel.replace(/"ENTIDAD_EN_PRODUCCION"|"SOLO_PRODUCCION"/g, ""), /PRODUCCION|flqercbgpgmmfaakrwkc|agenciatributaria\.gob\.es|prewww/);
   assert.match(panel, /Sin validez fiscal/);
 });
 

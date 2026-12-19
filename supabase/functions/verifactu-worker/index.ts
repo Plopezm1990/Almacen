@@ -5,7 +5,10 @@
 // - Lo llama el administrador de la plataforma con su sesión (modo MANUAL). La base de datos
 //   (abc_verifactu_prod_autorizar_envio) comprueba que el interruptor general está encendido, que el
 //   negocio está activado (con su NIF confirmado a mano) y que hay declaración responsable de
-//   producción vigente. El envío automático de producción se añadirá en un paso posterior.
+//   producción vigente.
+// - Paso 6d-3: también lo avisa la propia base de datos tras cada venta y en el barrido de cada minuto
+//   (modo AUTOMATICO, con pg_net). Lleva un token que solo conoce Vault; la base de datos
+//   (abc_verifactu_prod_validar_auto) lo comprueba y repite las mismas barreras.
 // - Opción A (decisión del propietario, 19/12): cada negocio envía con su propio certificado. Los
 //   guarda el propietario como secretos del servidor VERIFACTU_PROD_CERT_PEM_<REF> y
 //   VERIFACTU_PROD_KEY_PEM_<REF>; la base de datos solo conoce <REF>. Sin certificado no se toca la cola.
@@ -117,29 +120,45 @@ Deno.serve(async (req: Request) => {
 
   const body = await req.json().catch(() => ({}));
   const modo = texto(body?.modo, 40).toUpperCase();
-  if (modo !== "MANUAL") {
-    return json(req, { ok: false, error: "Se necesitan empresaId, entidadFiscalId y modo MANUAL." }, 400);
+  if (modo !== "MANUAL" && modo !== "AUTOMATICO") {
+    return json(req, { ok: false, error: "Se necesitan empresaId, entidadFiscalId y modo MANUAL o AUTOMATICO." }, 400);
   }
   const empresaId = texto(body?.empresaId, 160);
   const obligado = texto(body?.entidadFiscalId, 64);
   if (!empresaId || !UUID.test(obligado)) {
-    return json(req, { ok: false, error: "Se necesitan empresaId, entidadFiscalId y modo MANUAL." }, 400);
+    return json(req, { ok: false, error: "Se necesitan empresaId, entidadFiscalId y modo MANUAL o AUTOMATICO." }, 400);
   }
 
-  // Sesión del administrador de la plataforma y barreras de la base de datos.
-  const authorization = req.headers.get("Authorization") || "";
-  if (!authorization.startsWith("Bearer ")) return json(req, { ok: false, error: "Sesión no válida." }, 401);
-  const caller = createClient(supabaseUrl, anonKey, {
-    global: { headers: { Authorization: authorization } },
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-  const { data: sesion, error: sesionError } = await caller.auth.getUser();
-  if (sesionError || !sesion?.user) return json(req, { ok: false, error: "No se pudo verificar la sesión." }, 401);
-  const { data: permiso, error: permisoError } = await caller.rpc("abc_verifactu_prod_autorizar_envio", {
-    p_empresa_id: empresaId,
-    p_entidad_fiscal_id: obligado,
-  });
-  if (permisoError) return json(req, { ok: false, error: "No se pudo comprobar el permiso." }, 500);
+  let permiso: { ok?: boolean; motivo?: string; entidad_fiscal_id?: string; certificado_ref?: string } | null = null;
+  if (modo === "MANUAL") {
+    // Sesión del administrador de la plataforma y barreras de la base de datos.
+    const authorization = req.headers.get("Authorization") || "";
+    if (!authorization.startsWith("Bearer ")) return json(req, { ok: false, error: "Sesión no válida." }, 401);
+    const caller = createClient(supabaseUrl, anonKey, {
+      global: { headers: { Authorization: authorization } },
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data: sesion, error: sesionError } = await caller.auth.getUser();
+    if (sesionError || !sesion?.user) return json(req, { ok: false, error: "No se pudo verificar la sesión." }, 401);
+    const { data, error: permisoError } = await caller.rpc("abc_verifactu_prod_autorizar_envio", {
+      p_empresa_id: empresaId,
+      p_entidad_fiscal_id: obligado,
+    });
+    if (permisoError) return json(req, { ok: false, error: "No se pudo comprobar el permiso." }, 500);
+    permiso = data;
+  } else {
+    // Aviso de la propia base de datos: token de Vault y las mismas barreras (abc_verifactu_prod_validar_auto).
+    const token = texto(req.headers.get("x-verifactu-auto"), 200);
+    if (!token) return json(req, { ok: false, error: "Aviso automático incompleto." }, 400);
+    const verificador = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data, error: avisoError } = await verificador.rpc("abc_verifactu_prod_validar_auto", {
+      p_token: token,
+      p_empresa_id: empresaId,
+      p_entidad_fiscal_id: obligado,
+    });
+    if (avisoError) return json(req, { ok: false, error: "No se pudo comprobar el aviso." }, 500);
+    permiso = data;
+  }
   if (!permiso?.ok || !permiso?.entidad_fiscal_id) {
     return json(req, { ok: false, motivo: permiso?.motivo || "SIN_PERMISO" }, 403);
   }

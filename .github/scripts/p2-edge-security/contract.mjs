@@ -50,6 +50,10 @@ assert.match(verifactuProd, /caller\.rpc\("abc_verifactu_prod_autorizar_envio"/)
 assert.ok(verifactuProd.indexOf('caller.rpc("abc_verifactu_prod_autorizar_envio"') < verifactuProd.indexOf('createClient(supabaseUrl, serviceKey'),
   'verifactu-worker must check the platform admin and the production gates before using service_role');
 assert.doesNotMatch(verifactuProd, /qjqorixtkilwsndqayyx|abc_verifactu_qa_reclamar_lote|VERIFACTU_QA_CERT_PEM/);
+// D6 paso 6d-3: el aviso automático de producción solo usa service_role para comprobar su token; la cola, después.
+assert.ok(verifactuProd.indexOf('verificador.rpc("abc_verifactu_prod_validar_auto"') > verifactuProd.indexOf('caller.rpc("abc_verifactu_prod_autorizar_envio"'));
+assert.ok(verifactuProd.indexOf('verificador.rpc("abc_verifactu_prod_validar_auto"') < verifactuProd.indexOf('const admin = createClient(supabaseUrl, serviceKey'),
+  'la cola de producción solo se toca después de comprobar el aviso');
 assert.ok(verifactuQa.indexOf('caller.rpc("abc_verifactu_qa_autorizar_envio"') < verifactuQa.indexOf('createClient(supabaseUrl, serviceKey'),
   'service_role solo después de autorizar');
 // D6 fase 4: el aviso automático de la base de datos solo usa service_role para comprobar su token, y la cola

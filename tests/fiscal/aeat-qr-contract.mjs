@@ -98,8 +98,16 @@ test("6a: el QR de un registro de pruebas apunta al cotejo de pruebas con los da
   assert.equal(/formato|idioma/.test(qr.url), false);
 });
 
-test("6a: producción sigue bloqueada y no se aceptan entornos ni datos fuera del contrato", () => {
-  assert.throws(() => buildVerifactuTicketQr({ ...registro, entorno: "PRODUCCION" }), { code: "QR_PRODUCCION_BLOQUEADA" });
+test("6d: el QR de producción apunta al cotejo de la AEAT real (el servidor decide el entorno)", () => {
+  const qr = buildVerifactuTicketQr({ ...registro, entorno: "PRODUCCION" });
+  assert.equal(qr.url, "https://www2.agenciatributaria.gob.es/wlpl/TIKE-CONT/ValidarQR?nif=A12345674&numserie=VF-PRUEBAS-000007&fecha=18-12-2026&importe=0.99");
+  assert.equal(qr.entorno, "PRODUCCION");
+  assert.equal(qr.production, true);
+  assert.equal(qr.url.includes("prewww"), false);
+  assert.equal(buildVerifactuTicketQr(registro).url.startsWith("https://prewww2.aeat.es/"), true);
+});
+
+test("6a: no se aceptan entornos ni datos fuera del contrato", () => {
   assert.throws(() => buildVerifactuTicketQr({ ...registro, entorno: "prod" }), { code: "QR_ENTORNO_INVALIDO" });
   assert.throws(() => buildVerifactuTicketQr({ ...registro, entorno: undefined }), { code: "QR_ENTORNO_INVALIDO" });
   assert.throws(() => buildVerifactuTicketQr(null), { code: "QR_ENTRADA_INVALIDA" });

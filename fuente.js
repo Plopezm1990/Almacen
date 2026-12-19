@@ -104422,6 +104422,7 @@ function VerifactuProduccionAdmin({ empresaId, localId }) {
   const listo = datos.listo || {};
   const resumen = datos.resumen || {};
   const eventos = Array.isArray(datos.eventos) ? datos.eventos : [];
+  const auto = datos.auto || {};
   const activo = datos.activo === true;
   const negocioActivo = obligado?.estado === "ACTIVO";
   const pendientes = Number(resumen.pendientes || 0);
@@ -104503,7 +104504,10 @@ function VerifactuProduccionAdmin({ empresaId, localId }) {
       fila("entidad", `3. Entidad fiscal: ${entidad.nombre || "—"}${entidad.nif_final ? ` · NIF ···${entidad.nif_final}` : ""}`,
         entidad.simulada ? "Simulada (de pruebas)" : !entidad.tiene_nif ? "Sin NIF válido" : "Real", !entidad.simulada && entidad.tiene_nif === true),
       fila("negocio", "4. Este negocio", negocioActivo ? `Activado · certificado ${obligado.certificado_ref}${obligado.nif_coincide ? "" : " · el NIF ha cambiado"}` : obligado ? "Desactivado" : "Sin activar", negocioActivo && obligado.nif_coincide === true),
-      fila("listo", "5. ¿Puede enviar ya?", listo.ok ? "Sí" : (VERIFACTU_PROD_MOTIVO[listo.motivo] || "No"), listo.ok === true)),
+      fila("listo", "5. ¿Puede enviar ya?", listo.ok ? "Sí" : (VERIFACTU_PROD_MOTIVO[listo.motivo] || "No"), listo.ok === true),
+      fila("auto", "6. Envío automático (tras cada venta y cada minuto)", !auto.configurado ? "Sin configurar en este servidor" : auto.ultimo_aviso_at ? `Configurado · último aviso ${fechaCorta(auto.ultimo_aviso_at)}${auto.ultimo_aviso_origen === "BARRIDO" ? " (barrido)" : ""}` : "Configurado", auto.configurado === true)),
+    negocioActivo ? h("div", { className: "text-[11.5px] mb-2", style: { color: C2.inkSoft }, "data-verifactu-produccion-qr": "1" },
+      "Los tickets de este negocio llevan el QR de cotejo de la AEAT real, y sus registros ya no se envían a la AEAT de pruebas.") : null,
     h("div", { className: "text-[11.5px] mb-3", style: { color: C2.inkSoft }, "data-verifactu-produccion-resumen": "1" },
       `Registros de esta entidad: ${pendientes} pendiente${pendientes === 1 ? "" : "s"} · ${Number(resumen.aceptados || 0)} aceptado${Number(resumen.aceptados || 0) === 1 ? "" : "s"} · ${Number(resumen.rechazados || 0)} rechazado${Number(resumen.rechazados || 0) === 1 ? "" : "s"}.`),
     !accion ? h("div", { className: "flex flex-wrap gap-2 mb-2" },
@@ -104630,7 +104634,7 @@ function VerifactuPanelQa({ empresaId, localId }) {
         setAviso(`Enviado a la AEAT (pruebas): ${total} registro${total === 1 ? "" : "s"}. Resultado: ${VERIFACTU_QA_OUTCOME[ultimo.outcome] || ultimo.outcome || "—"}.`);
       } else {
         const motivo = ciclos[0]?.motivo;
-        setAviso(motivo === "SIN_PENDIENTES" ? "No hay registros pendientes de enviar." : motivo === "ESPERA" ? "La AEAT pide esperar antes del siguiente envío." : motivo === "DETENIDO" ? "Los envíos de este emisor están detenidos. Revisa el motivo." : "No se envió nada.");
+        setAviso(motivo === "SIN_PENDIENTES" ? "No hay registros pendientes de enviar." : motivo === "ESPERA" ? "La AEAT pide esperar antes del siguiente envío." : motivo === "DETENIDO" ? "Los envíos de este emisor están detenidos. Revisa el motivo." : motivo === "ENTIDAD_EN_PRODUCCION" ? "Este negocio está activado para producción: sus registros van solo a la AEAT real, nunca a la de pruebas." : motivo === "SOLO_PRODUCCION" ? "Esta instalación solo envía a la AEAT real." : "No se envió nada.");
       }
     } catch (e2) {
       setError(e2?.message || "No se pudo enviar a la AEAT.");

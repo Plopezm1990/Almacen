@@ -23,17 +23,23 @@ test("solo en el proyecto de producción y separado del de pruebas", () => {
   assert.doesNotMatch(qa, /PRODUCCION|permitirProduccion|flqercbgpgmmfaakrwkc/);
 });
 
-test("orden de las barreras: entorno, modo, sesión, permiso del administrador, certificado y después la cola", () => {
+test("orden de las barreras: entorno, modo, (sesión y permiso del administrador | token de Vault), certificado y después la cola", () => {
   const entorno = posicion(/hostname !== `\$\{PROD_PROJECT_REF\}/);
-  const modo = posicion(/if \(modo !== "MANUAL"\)/);
+  const modo = posicion(/if \(modo !== "MANUAL" && modo !== "AUTOMATICO"\)/);
   const sesion = posicion(/caller\.auth\.getUser\(\)/);
   const permiso = posicion(/caller\.rpc\("abc_verifactu_prod_autorizar_envio"/);
+  const token = posicion(/req\.headers\.get\("x-verifactu-auto"\)/);
+  const aviso = posicion(/verificador\.rpc\("abc_verifactu_prod_validar_auto"/);
   const certificado = posicion(/Deno\.env\.get\(`VERIFACTU_PROD_CERT_PEM_\$\{ref\}`\)/);
   const admin = posicion(/const admin = createClient\(supabaseUrl, serviceKey/);
   const cola = posicion(/admin\.rpc\("abc_verifactu_prod_reclamar_lote"/);
-  assert.ok(entorno < modo && modo < sesion && sesion < permiso && permiso < certificado && certificado < admin && admin < cola);
-  // Solo el modo manual; el automático de producción llegará en otro paso.
-  assert.doesNotMatch(fuente, /AUTOMATICO|x-verifactu-auto|EXPORTAR/);
+  assert.ok(entorno < modo && modo < sesion && sesion < permiso && permiso < token && token < aviso && aviso < certificado && certificado < admin && admin < cola);
+  // Paso 6d-3: el modo automático lo valida la base de datos (token de Vault y las mismas barreras); nada de exportar aquí.
+  assert.match(fuente, /if \(modo === "MANUAL"\) \{/);
+  assert.match(fuente, /if \(!token\) return json\(req, \{ ok: false, error: "Aviso automático incompleto\." \}, 400\);/);
+  assert.doesNotMatch(fuente, /EXPORTAR/);
+  // Un aviso rechazado no sigue: mismo corte que el permiso manual.
+  assert.match(fuente, /if \(!permiso\?\.ok \|\| !permiso\?\.entidad_fiscal_id\) \{\n\s+return json\(req, \{ ok: false, motivo: permiso\?\.motivo \|\| "SIN_PERMISO" \}, 403\);/);
 });
 
 test("el obligado y el certificado los decide la base de datos", () => {
@@ -69,5 +75,5 @@ test("manifiesto de seguridad de funciones", () => {
   assert.ok(entrada);
   assert.equal(entrada.verify_jwt, true);
   assert.equal(entrada.service_role, true);
-  assert.equal(entrada.exposure, "platform-admin-only");
+  assert.equal(entrada.exposure, "platform-admin-or-internal-secret");
 });

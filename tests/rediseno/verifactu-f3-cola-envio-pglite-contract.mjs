@@ -43,6 +43,7 @@ const MIG6B = await readFile(path.join(raiz, 'supabase/migrations/20261219190000
 const MIG6C = await readFile(path.join(raiz, 'supabase/migrations/20261219200000_abc_verifactu_f6c_identidad_sistema_qa.sql'), 'utf8');
 const MIG6D = await readFile(path.join(raiz, 'supabase/migrations/20261219210000_abc_verifactu_f6d_produccion_barreras.sql'), 'utf8');
 const MIG6D2 = await readFile(path.join(raiz, 'supabase/migrations/20261219220000_abc_verifactu_f6d2_produccion_panel.sql'), 'utf8');
+const MIG6D3 = await readFile(path.join(raiz, 'supabase/migrations/20261219230000_abc_verifactu_f6d3_qr_auto_produccion.sql'), 'utf8');
 
 let fallos = 0;
 function check(nombre, ok, detalle = '') {
@@ -1172,6 +1173,103 @@ const perm6d2 = await uno(db, `select has_function_privilege('anon', 'public.abc
   has_function_privilege('authenticated', 'private.abc_verifactu_prod_listo(text,uuid)', 'execute') la`);
 check('6d-2: permisos: anon no ve el estado; la comprobación interna sigue cerrada', !perm6d2.ea && !perm6d2.la, JSON.stringify(perm6d2));
 check('la cadena completa sigue siendo válida tras la fase 6d-2', (await cadenaOk()).ok === true);
+
+// 18. Fase 6d (parte 3): separación pruebas/producción, QR de producción y envío automático de producción
+const m6d3 = await exec(db, MIG6D3);
+check('la migración de la fase 6d-3 se aplica', m6d3.ok, m6d3.error);
+const tokenProd = (await uno(db, `select decrypted_secret t from vault.decrypted_secrets where name = 'verifactu_prod_auto_token'`))?.t;
+check('6d-3: el token del aviso de producción se genera en Vault (64) y no está en la migración; sin NIF ni claves escritas',
+  /^[0-9a-f]{64}$/.test(tokenProd ?? '') && !MIG6D3.includes(tokenProd) && tokenProd !== token
+  && !/'(?=[A-Z0-9]*\d)[A-Z0-9]{9}'/.test(MIG6D3) && !/eyJ[a-zA-Z0-9_-]{20,}|sb_publishable_|sb_secret_|BEGIN CERTIFICATE|PRIVATE KEY|flqercbgpgmmfaakrwkc|qjqorixtkilwsndqayyx/.test(MIG6D3));
+const perm6d3 = await uno(db, `select to_regprocedure('private.abc_verifactu_cola_reclamar_lote(text,uuid,integer)') is not null nucleo,
+  has_function_privilege('service_role', 'private.abc_verifactu_cola_reclamar_lote(text,uuid,integer)', 'execute') ns,
+  has_function_privilege('service_role', 'public.abc_verifactu_qa_reclamar_lote(text,uuid,integer)', 'execute') qs,
+  has_function_privilege('authenticated', 'public.abc_verifactu_qa_reclamar_lote(text,uuid,integer)', 'execute') qa,
+  has_function_privilege('service_role', 'public.abc_verifactu_prod_validar_auto(text,text,uuid)', 'execute') vs,
+  has_function_privilege('authenticated', 'public.abc_verifactu_prod_validar_auto(text,text,uuid)', 'execute') va`);
+check('6d-3: el núcleo de la cola pasa a private (nadie lo llama de fuera); la entrada de pruebas y el aviso, solo el servidor',
+  perm6d3.nucleo && !perm6d3.ns && perm6d3.qs && !perm6d3.qa && perm6d3.vs && !perm6d3.va, JSON.stringify(perm6d3));
+const reclamarQa = async () => (await uno(db, `select public.abc_verifactu_qa_reclamar_lote($1, $2, 1000) r`, [E, ENT])).r;
+
+// Negocio sin activar: pruebas sigue igual.
+const c18a = await emitir(db, venta(18));
+await sinEspera();
+const l18a = await reclamarQa();
+check('6d-3: un negocio sin activar sigue enviándose a pruebas', l18a.ok === true && l18a.entorno === 'PRUEBAS', JSON.stringify(l18a).slice(0, 200));
+await registrar(l18a.envio_id, { nivel: 'ENVIO', outcome: 'ACCEPTED', registros: [] });
+check('6d-3: QR de un negocio sin activar: pruebas', (await qrTicket(await ventaDe(c18a))).entorno === 'PRUEBAS');
+
+// Negocio activado para producción.
+await exec(db, `update public.entidades_fiscales set simulada = false where id = '${ENT}'`);
+const act3 = await activar(ENT, '89890001K', 'NEG1', 'op-6d3-act');
+const c18b = await emitir(db, venta(19));
+await sinEspera();
+check('6d-3: (andamio) negocio activado con el interruptor apagado', act3.ok && (await estLocal()).activo === false);
+const l18b = await reclamarQa();
+check('6d-3: la cola de pruebas rechaza un negocio activado para producción sin tocar nada', l18b.ok === false && l18b.motivo === 'ENTIDAD_EN_PRODUCCION'
+  && (await enEnvio()) === 0, JSON.stringify(l18b));
+await exec(db, `insert into private.abc_verifactu_auto_qa(empresa_id, entidad_fiscal_id, activo) values ('${E}', '${ENT}', true)
+  on conflict (empresa_id, entidad_fiscal_id) do update set activo = true, ultimo_aviso_at = null`);
+check('6d-3: el aviso automático de pruebas no avisa a un negocio de producción',
+  (await uno(db, `select private.abc_verifactu_qa_auto_listo($1, $2) r`, [E, ENT])).r === false);
+await exec(db, `update private.abc_verifactu_auto_qa set activo = false`);
+const q18b = await qrTicket(await ventaDe(c18b));
+check('6d-3: QR de un negocio activado: producción (aunque el interruptor esté apagado), con los datos del alta', q18b.ok && q18b.entorno === 'PRODUCCION'
+  && q18b.nif === '89890001K', JSON.stringify(q18b));
+await exec(db, `update public.entidades_fiscales set identificador_fiscal = 'B12345674' where id = '${ENT}'`);
+check('6d-3: si su activación no cuadra (NIF cambiado), no hay QR hasta arreglarlo', (await qrTicket(await ventaDe(c18b))).motivo === 'PRODUCCION_NO_LISTA');
+await exec(db, `update public.entidades_fiscales set identificador_fiscal = '89890001K' where id = '${ENT}'`);
+
+// Envío automático de producción: sin configurar (como en QA) no avisa a nadie.
+const llamadas6d3 = async () => (await uno(db, `select count(*)::int n from net.llamadas`)).n;
+await interruptor(true, 'ACTIVAR PRODUCCION', 'Encendido 6d-3', 'op-6d3-enc');
+const ll0 = await llamadas6d3();
+await emitir(db, venta(20));
+check('6d-3: sin la dirección del trabajador y la clave en Vault no se avisa a nadie', (await llamadas6d3()) === ll0
+  && (await estLocal()).auto?.configurado === false
+  && (await uno(db, `select private.abc_verifactu_prod_barrido() r`)).r === 0);
+check('6d-3: el barrido de producción queda programado cada minuto',
+  (await uno(db, `select schedule, command from cron.job where jobname = 'verifactu-prod-barrido'`))?.command === 'select private.abc_verifactu_prod_barrido()');
+await exec(db, `select vault.create_secret('https://abcdefghijklmnopqrst.supabase.co/functions/v1/verifactu-worker', 'verifactu_prod_url_trabajador', 'prueba');
+  select vault.create_secret(repeat('p', 40), 'verifactu_prod_clave_publica', 'prueba')`);
+check('6d-3: con la configuración guardada en Vault queda configurado', (await estLocal()).auto?.configurado === true);
+await sinEspera();
+await emitir(db, venta(21));
+const aviso6d3 = await uno(db, `select url, body, headers from net.llamadas order by id desc limit 1`);
+check('6d-3: tras una venta de un negocio listo se avisa al trabajador de producción con el token de Vault', (await llamadas6d3()) === ll0 + 1
+  && aviso6d3.url === 'https://abcdefghijklmnopqrst.supabase.co/functions/v1/verifactu-worker' && aviso6d3.body.modo === 'AUTOMATICO'
+  && aviso6d3.body.entidadFiscalId === ENT && aviso6d3.body.origen === 'VENTA' && aviso6d3.headers['x-verifactu-auto'] === tokenProd, JSON.stringify(aviso6d3));
+await emitir(db, venta(22));
+check('6d-3: no se repite el aviso en menos de 10 s', (await llamadas6d3()) === ll0 + 1 && (await estLocal()).auto?.ultimo_aviso_origen === 'VENTA');
+await exec(db, `update private.abc_verifactu_obligados_produccion set ultimo_aviso_at = now() - interval '11 seconds'`);
+check('6d-3: el barrido avisa a los negocios listos con registros pendientes', (await uno(db, `select private.abc_verifactu_prod_barrido() r`)).r === 1
+  && (await uno(db, `select body from net.llamadas order by id desc limit 1`)).body.origen === 'BARRIDO');
+const validarProd = async (tk) => (await uno(db, `select public.abc_verifactu_prod_validar_auto($1, $2, $3) r`, [tk, E, ENT])).r;
+check('6d-3: el trabajador valida el aviso: token correcto y negocio listo → certificado', (await validarProd(tokenProd)).certificado_ref === 'NEG1'
+  && (await validarProd('x'.repeat(64))).motivo === 'TOKEN_NO_VALIDO' && (await validarProd(null)).motivo === 'TOKEN_NO_VALIDO');
+const lp = await reclamarProd();
+check('6d-3: el lote de producción sigue saliendo (con el núcleo de la cola)', lp.ok === true && lp.entorno === 'PRODUCCION' && lp.certificado_ref === 'NEG1', JSON.stringify(lp).slice(0, 200));
+await registrar(lp.envio_id, { nivel: 'ENVIO', outcome: 'RETRYABLE' });
+await interruptor(false, null, 'Apagado 6d-3', 'op-6d3-apa');
+await exec(db, `update private.abc_verifactu_obligados_produccion set ultimo_aviso_at = null`);
+await sinEspera();
+check('6d-3: con el interruptor apagado ni se avisa ni se valida', (await uno(db, `select private.abc_verifactu_prod_barrido() r`)).r === 0
+  && (await validarProd(tokenProd)).motivo === 'PRODUCCION_APAGADA');
+
+// Base solo de producción (se activará al llevar el motor a producción).
+await desactivar(ENT, 'op-6d3-des');
+await exec(db, `update private.abc_verifactu_produccion set solo_produccion = true`);
+check('6d-3: en una base solo de producción nada va a pruebas y un negocio sin activar no tiene QR VERI*FACTU',
+  (await reclamarQa()).motivo === 'SOLO_PRODUCCION' && (await qrTicket(await ventaDe(c18a))).motivo === 'SIN_ACTIVAR_PRODUCCION'
+  && (await uno(db, `select private.abc_verifactu_qa_auto_listo($1, $2) r`, [E, ENT])).r === false);
+await exec(db, `update private.abc_verifactu_produccion set solo_produccion = false;
+  update public.entidades_fiscales set simulada = true where id = '${ENT}'`);
+const m6d3b = await exec(db, MIG6D3);
+check('6d-3: la migración aplicada dos veces no falla ni cambia el token ni duplica el barrido', m6d3b.ok
+  && (await uno(db, `select decrypted_secret t from vault.decrypted_secrets where name = 'verifactu_prod_auto_token'`)).t === tokenProd
+  && (await uno(db, `select count(*)::int n from cron.job where jobname = 'verifactu-prod-barrido'`)).n === 1
+  && (await reclamarQa()).ok !== undefined, m6d3b.error);
+check('la cadena completa sigue siendo válida tras la fase 6d-3', (await cadenaOk()).ok === true);
 
 await db.close();
 console.log(fallos === 0 ? '\nVERIFACTU_F3_COLA=PASS' : `\nVERIFACTU_F3_COLA=FAIL (${fallos})`);
