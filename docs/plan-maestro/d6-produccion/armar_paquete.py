@@ -1,4 +1,4 @@
-"""Arma APLICAR_VERIFACTU_PRODUCCION.sql: las 14 migraciones VERI*FACTU (fase 2 a paso 6d-4) en una sola
+"""Arma APLICAR_VERIFACTU_PRODUCCION.sql: las 15 migraciones VERI*FACTU (fase 2 a paso 6d-5) en una sola
 transacción para la base de producción, con estos cambios respecto a QA:
 
   * fase 4: sin la dirección del trabajador de QA (la función devuelve null), sin token de QA en Vault
@@ -28,6 +28,7 @@ ARCHIVOS = [
     '20261219220000_abc_verifactu_f6d2_produccion_panel.sql',
     '20261219230000_abc_verifactu_f6d3_qr_auto_produccion.sql',
     '20261219233000_abc_verifactu_f6d4_cadena_solo_activados.sql',
+    '20261219236000_abc_verifactu_f6d5_exportar_produccion.sql',
 ]
 
 HUELLA = """(select pg_catalog.md5(pg_catalog.string_agg(pg_catalog.md5(pg_catalog.pg_get_functiondef(p.oid)), ',' order by p.oid::regprocedure::text collate "C"))

@@ -42,7 +42,7 @@
       "verify_jwt": true,
       "exposure": "platform-admin-or-internal-secret",
       "service_role": true,
-      "tenant_boundary": "platform admin session via abc_verifactu_prod_autorizar_envio (general switch on, obligado activated with typed NIF, production declaration); production project ref only; per-obligado certificate secret by reference; AUTOMATICO only with the Vault token checked by abc_verifactu_prod_validar_auto (same production gates)"
+      "tenant_boundary": "platform admin session via abc_verifactu_prod_autorizar_envio (general switch on, obligado activated with typed NIF, production declaration); production project ref only; per-obligado certificate secret by reference; AUTOMATICO only with the Vault token checked by abc_verifactu_prod_validar_auto (same production gates); EXPORTAR with the caller session through abc_verifactu_prod_exportar (fiscal issuer capability or platform admin), no certificate, no service key"
     }
   ]
 }

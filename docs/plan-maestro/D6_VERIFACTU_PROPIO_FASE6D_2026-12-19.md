@@ -19,7 +19,11 @@ Motivos:
 - Es el mismo camino que ya funciona en QA con la AEAT de pruebas.
 - Un fallo afecta a un solo negocio.
 
-Pendiente antes de la opción B: comprobar en las fuentes oficiales si una persona física, como productor, puede firmar el acuerdo de colaboración social.
+Investigado el 19/12 en las páginas oficiales de la AEAT ([envío por un tercero](D6_VERIFACTU_ENVIO_POR_TERCERO_2026-12-19.md)):
+
+- **Hay una tercera vía, el apoderamiento.** Cada negocio da por internet al propietario un poder específico para enviar los registros de VERI*FACTU, y la plataforma envía con un solo certificado, el del propietario. No exige ser empresa ni firmar un acuerdo con la AEAT. **El programa no necesita cambios**: varios negocios pueden usar la misma referencia de certificado.
+- **Colaboración social (opción B):** la AEAT la ofrece a «empresas desarrolladoras de software». Ninguna página dice si una persona física puede firmar el acuerdo; hay que preguntarlo a la AEAT.
+- Recomendación: para el primer negocio, apoderamiento, con la opción A como alternativa. Confirmarlo con la AEAT o con un asesor antes del primer negocio real.
 
 ## 2. Lo que se encontró en producción (solo lectura, 19/12)
 
@@ -196,7 +200,29 @@ Así se evita que se acumulen registros pendientes que saldrían de golpe a la A
 - PGlite, sección 19: PASS. En QA la venta sigue generando registro; con solo producción y sin activar, no genera; al activar, vuelve a generar y la cadena sigue siendo válida; la migración se puede aplicar dos veces.
 - QA: aplicada; la función instalada es idéntica al archivo; QA intacto.
 
-## 7. Plan para llevar el motor a producción (preparado y ensayado)
+## 7. Parte 5: exportación de los registros de producción (hecha)
+
+El negocio tiene que poder descargar la copia oficial de sus registros: la AEAT puede pedírsela. Hasta ahora eso solo existía en el panel de pruebas.
+
+- **Base de datos** (migración `20261219236000_abc_verifactu_f6d5_exportar_produccion.sql`):
+  - `abc_verifactu_prod_exportar` devuelve los registros de un negocio que está o estuvo activado para producción, con la identidad de producción del sistema. La puede pedir quien puede cambiar el emisor fiscal del local, o el administrador.
+  - `abc_verifactu_prod_negocio` dice si el negocio está activado, para mostrar la sección.
+  - La exportación de pruebas ya no exporta un negocio de producción, porque lo haría con la identidad de pruebas.
+- **Trabajador de producción:** modo `EXPORTAR` con la sesión de quien lo pide. No usa certificado ni la clave de servicio y no toca la cola.
+- **Pantalla:** sección «VERI*FACTU · tus registros de facturación» en Fiscalidad y AEAT. Solo aparece si el negocio está o estuvo activado. Tiene fechas y descarga el XML oficial (uno por cada 1.000 registros) y un resumen CSV.
+
+Pruebas:
+
+| Prueba | Resultado |
+|---|---|
+| PGlite, sección 20 | PASS. Cubre: permisos, la de pruebas se niega con negocios de producción, solo los registros desde la activación (en QA) o todos (solo producción), XML de producción que pasa el XSD, sin permiso de producción el módulo no lo construye, negocio nunca activado, repetición. |
+| `verifactu-worker-produccion-static-contract` | 7 correctas (nueva: exportar con sesión, sin certificado, sin clave de servicio, sin cola) |
+| `verifactu-produccion-panel-static-contract` | 12 correctas (2 nuevas) |
+| Comprobación de tipos del trabajador (Deno) y contrato de seguridad | OK |
+| QA | Aplicada; las 3 funciones son idénticas al archivo. Con pm07: la sección no aparecería (negocio nunca activado) y la exportación de producción responde `NO_PRODUCCION`. |
+| Paquete de producción | Regenerado con la 6d-5 y ensayado otra vez: aplica, la segunda pasada se para, deshacer deja la copia como producción y se puede volver a aplicar. |
+
+## 8. Plan para llevar el motor a producción (preparado y ensayado)
 
 Está en [d6-produccion/LEEME_LLEVAR_MOTOR_A_PRODUCCION_2026-12-19.md](d6-produccion/LEEME_LLEVAR_MOTOR_A_PRODUCCION_2026-12-19.md). Incluye:
 
@@ -205,12 +231,12 @@ Está en [d6-produccion/LEEME_LLEVAR_MOTOR_A_PRODUCCION_2026-12-19.md](d6-produc
 - el ensayo en una copia local idéntica a producción;
 - los pasos, en orden, que necesitan autorización.
 
-## 8. Lo que falta del paso 6d
+## 9. Lo que falta del paso 6d
 
 | Parte | Qué | Necesita |
 |---|---|---|
 | ~~2. Pantalla del administrador~~ | Hecha (apartado 4). | — |
 | ~~3. QR de producción~~ | Hecho (apartado 5). | — |
 | ~~4. Envío automático de producción~~ | Hecho (apartado 5). | — |
-| **5. Llevar el motor a producción** | Preparado y ensayado (apartado 7). Versión de producción de las migraciones 2 a 6d-4 (sin la dirección del trabajador de QA), ensayada en una copia local de producción. Activar pg_net y pg_cron. Poner `solo_produccion` a verdadero. Guardar en Vault la dirección de `verifactu-worker` y la clave pública. Desplegar `verifactu-worker`. Todo con el interruptor apagado. | **Autorización expresa del propietario** para cada cosa que se haga en producción |
-| **6. Antes del primer negocio** | El propietario firma la declaración de producción, guarda el certificado del negocio como secreto y enciende el interruptor. | Decisión 3 y autorización |
+| **5. Llevar el motor a producción** | Preparado y ensayado (apartado 8). Versión de producción de las migraciones 2 a 6d-5 (sin la dirección del trabajador de QA), ensayada en una copia local de producción. Activar pg_net y pg_cron. Poner `solo_produccion` a verdadero. Guardar en Vault la dirección de `verifactu-worker` y la clave pública. Desplegar `verifactu-worker`. Todo con el interruptor apagado. | **Autorización expresa del propietario** para cada cosa que se haga en producción |
+| **6. Antes del primer negocio** | El propietario firma la declaración de producción. El negocio da el poder al propietario (apoderamiento) o el propietario guarda el certificado del negocio como secreto (opción A). Después enciende el interruptor. | Decisión 3 y autorización |

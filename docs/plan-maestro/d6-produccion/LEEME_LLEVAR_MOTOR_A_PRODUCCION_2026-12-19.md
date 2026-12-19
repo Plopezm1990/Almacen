@@ -26,7 +26,7 @@ Con 0 emisiones fiscales y ninguna entidad real, llevar el motor no cambia nada 
 
 ## 3. El paquete
 
-`APLICAR_VERIFACTU_PRODUCCION.sql` lo genera `armar_paquete.py` a partir de las 14 migraciones del repositorio (fase 2 a paso 6d-4). Va en **una sola transacción**: si algo falla, no se aplica nada.
+`APLICAR_VERIFACTU_PRODUCCION.sql` lo genera `armar_paquete.py` a partir de las 15 migraciones del repositorio (fase 2 a paso 6d-5). Va en **una sola transacción**: si algo falla, no se aplica nada.
 
 Cambios respecto a QA:
 
@@ -42,9 +42,9 @@ Comprobaciones al final, que si fallan lo deshacen todo:
 
 - solo producción, interruptor apagado, 0 negocios, 0 registros;
 - envío automático sin configurar;
-- las funciones quedan exactamente como en el ensayo (huella `26e1a8e6…`).
+- las funciones quedan exactamente como en el ensayo (huella `515ca49f…`).
 
-Qué añade: 59 funciones nuevas, 11 tablas nuevas y 1 secuencia, todas con nombre `abc_verifactu_*`. **No cambia ninguna función ni tabla que ya exista.** Lo único que toca de lo existente es un disparador nuevo en `abc_c07d_registros_fiscales`, que con «solo producción» no hace nada mientras no haya un negocio activado.
+Qué añade: 61 funciones nuevas, 11 tablas nuevas y 1 secuencia, todas con nombre `abc_verifactu_*`. **No cambia ninguna función ni tabla que ya exista.** Lo único que toca de lo existente es un disparador nuevo en `abc_c07d_registros_fiscales`, que con «solo producción» no hace nada mientras no haya un negocio activado.
 
 Queda programado un barrido cada minuto (`verifactu-prod-barrido`). No hace nada mientras no haya negocios activados.
 
@@ -56,7 +56,7 @@ La copia se montó con la estructura actual de producción, sacada con lecturas.
 
 | Prueba | Resultado |
 |---|---|
-| Las 14 migraciones, una a una | Se aplican sin error |
+| Las 15 migraciones, una a una | Se aplican sin error |
 | Paquete completo | Se aplica; queda solo producción, apagado, sin negocios, sin registros, con el barrido programado y solo el token de producción en Vault |
 | Segunda pasada | La para el candado: «ya aplicado» |
 | Producción cambiada (una función de más) | La para el candado de la huella; no se aplica nada |
@@ -77,7 +77,7 @@ La copia se montó con la estructura actual de producción, sacada con lecturas.
 
 El orden importa: el programa nuevo pide al servidor el QR y el estado de producción, así que las funciones (paso 2) tienen que estar antes de publicarlo (paso 5).
 
-En el historial de migraciones de producción el paquete quedará con un solo nombre, no con los 14 del repositorio, igual que se hizo con B1 y B2. No se usa `db push` ni `migration repair`.
+En el historial de migraciones de producción el paquete quedará con un solo nombre, no con los 15 del repositorio, igual que se hizo con B1 y B2. No se usa `db push` ni `migration repair`.
 
 ## 6. Después (no forma parte de este paso)
 

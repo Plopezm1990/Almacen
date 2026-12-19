@@ -76,3 +76,27 @@ test("paso 6d-3: el ticket pide el QR al servidor, que decide el entorno; la ley
   assert.ok(fuente.includes('moduloQr.buildVerifactuTicketQr({ entorno: data.entorno, nif: data.nif, numserie: data.numserie, fecha: data.fecha, importe: data.importe })'));
   assert.ok(fuente.includes('qr.entorno === "PRUEBAS" ? h("div", { className: "text-[9px] mt-1", style: { color: C2.inkSoft } }, "Entorno de pruebas de la AEAT · sin validez fiscal") : null'));
 });
+
+test("paso 6d-5: el negocio activado descarga la copia oficial de sus registros de producción", () => {
+  const i = fuente.indexOf("function VerifactuExportarProduccion(");
+  assert.ok(i > 0, "falta VerifactuExportarProduccion");
+  const exp = fuente.slice(i, fuente.indexOf("function verifactuQaDescargar(", i));
+  assert.match(exp, /configRpc\("abc_verifactu_prod_negocio", \{ p_empresa_id: empresaId, p_local_id: localId \}\)/);
+  // Solo aparece si el negocio está o estuvo activado para producción.
+  assert.match(exp, /if \(!negocio\?\.ok \|\| !negocio\.alguna_vez\) return null;/);
+  // Solo exporta: ni envía, ni activa, ni toca certificados.
+  const invocaciones = exp.match(/functions\.invoke\("[^"]+", \{ body: \{[^}]*\} \}\)/g) || [];
+  assert.deepEqual(invocaciones, ['functions.invoke("verifactu-worker", { body: { modo: "EXPORTAR", empresaId, localId, desde, hasta, parte } })']);
+  assert.doesNotMatch(exp, /MANUAL|AUTOMATICO|activar_obligado|interruptor|CERT_PEM|KEY_PEM/);
+  assert.match(exp, /verifactuQaDescargar\(`verifactu-\$\{desde\}-a-\$\{hasta\}\$\{sufijo\}\.xml`, data\.xml, "application\/xml"\)/);
+  assert.match(exp, /verifactuQaDescargar\(`verifactu-\$\{desde\}-a-\$\{hasta\}-resumen\.csv`/);
+  // Cada motivo del servidor tiene su texto para el usuario.
+  for (const motivo of ["SIN_PERMISO", "PERIODO_INVALIDO", "SIN_REGISTROS", "SIN_ENTIDAD_FISCAL", "NO_PRODUCCION", "SIN_IDENTIDAD_PRODUCCION", "PARTE_INEXISTENTE", "EXPORTACION_INVALIDA"]) {
+    assert.match(fuente, new RegExp(`VERIFACTU_PROD_EXPORTAR_MOTIVO = \\{[^}]*${motivo}:`));
+  }
+});
+
+test("paso 6d-5: la sección de exportación va justo después de la del administrador, fuera del modo de pruebas", () => {
+  assert.ok(fuente.includes("    !modoFiscalLocal && empresaId && localId ? h(VerifactuProduccionAdmin, { empresaId, localId }) : null,\n    !modoFiscalLocal && empresaId && localId ? h(VerifactuExportarProduccion, { empresaId, localId }) : null,\n"));
+  assert.equal(desde(fuente).includes("function VerifactuExportarProduccion("), desde(recuperado).includes("function VerifactuExportarProduccion("));
+});

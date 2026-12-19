@@ -24,6 +24,13 @@ test("solo en el proyecto de producción y separado del de pruebas", () => {
 });
 
 test("orden de las barreras: entorno, modo, (sesión y permiso del administrador | token de Vault), certificado y después la cola", () => {
+  // Las posiciones se miden dentro del flujo principal (Deno.serve); la exportación va en su propia función.
+  const principal = fuente.slice(fuente.indexOf("Deno.serve("));
+  const posicion = (re) => {
+    const m = re.exec(principal);
+    assert.ok(m, `falta ${re}`);
+    return m.index;
+  };
   const entorno = posicion(/hostname !== `\$\{PROD_PROJECT_REF\}/);
   const modo = posicion(/if \(modo !== "MANUAL" && modo !== "AUTOMATICO"\)/);
   const sesion = posicion(/caller\.auth\.getUser\(\)/);
@@ -34,10 +41,12 @@ test("orden de las barreras: entorno, modo, (sesión y permiso del administrador
   const admin = posicion(/const admin = createClient\(supabaseUrl, serviceKey/);
   const cola = posicion(/admin\.rpc\("abc_verifactu_prod_reclamar_lote"/);
   assert.ok(entorno < modo && modo < sesion && sesion < permiso && permiso < token && token < aviso && aviso < certificado && certificado < admin && admin < cola);
-  // Paso 6d-3: el modo automático lo valida la base de datos (token de Vault y las mismas barreras); nada de exportar aquí.
+  // Paso 6d-3: el modo automático lo valida la base de datos (token de Vault y las mismas barreras).
   assert.match(fuente, /if \(modo === "MANUAL"\) \{/);
   assert.match(fuente, /if \(!token\) return json\(req, \{ ok: false, error: "Aviso automático incompleto\." \}, 400\);/);
-  assert.doesNotMatch(fuente, /EXPORTAR/);
+  // Paso 6d-5: exportar se desvía después de la barrera de entorno y antes de cualquier otra cosa.
+  const exportarEn = posicion(/if \(modo === "EXPORTAR"\) return await exportar\(req, body, supabaseUrl, anonKey\);/);
+  assert.ok(entorno < exportarEn && exportarEn < modo);
   // Un aviso rechazado no sigue: mismo corte que el permiso manual.
   assert.match(fuente, /if \(!permiso\?\.ok \|\| !permiso\?\.entidad_fiscal_id\) \{\n\s+return json\(req, \{ ok: false, motivo: permiso\?\.motivo \|\| "SIN_PERMISO" \}, 403\);/);
 });
@@ -76,4 +85,23 @@ test("manifiesto de seguridad de funciones", () => {
   assert.equal(entrada.verify_jwt, true);
   assert.equal(entrada.service_role, true);
   assert.equal(entrada.exposure, "platform-admin-or-internal-secret");
+});
+
+test("paso 6d-5: exportar usa la sesión de quien lo pide, sin certificado, sin clave de servicio y sin tocar la cola", () => {
+  const ini = fuente.indexOf("async function exportar(");
+  assert.ok(ini > 0, "falta la función exportar");
+  const fn = fuente.slice(ini, fuente.indexOf("\n}\n", ini));
+  const pos = (re) => {
+    const m = re.exec(fn);
+    assert.ok(m, `falta ${re}`);
+    return m.index;
+  };
+  const bearer = pos(/if \(!authorization\.startsWith\("Bearer "\)\)/);
+  const sesion = pos(/caller\.auth\.getUser\(\)/);
+  const lectura = pos(/caller\.rpc\("abc_verifactu_prod_exportar"/);
+  const xml = pos(/prepararExportacion\(datos, \{ permitirProduccion: true \}\)/);
+  assert.ok(bearer < sesion && sesion < lectura && xml > lectura);
+  assert.match(fn, /createClient\(supabaseUrl, anonKey,/);
+  assert.match(fn, /if \(datos\.entorno !== "PRODUCCION"\) return json\(req, \{ ok: false, motivo: "EXPORTACION_INVALIDA" \}, 500\);/);
+  assert.doesNotMatch(fn, /serviceKey|VERIFACTU_PROD_CERT_PEM|VERIFACTU_PROD_KEY_PEM|reclamar_lote|registrar_resultado|createHttpClient|fetch\(/);
 });

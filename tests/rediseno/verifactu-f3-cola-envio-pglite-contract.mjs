@@ -44,6 +44,7 @@ const MIG6C = await readFile(path.join(raiz, 'supabase/migrations/20261219200000
 const MIG6D = await readFile(path.join(raiz, 'supabase/migrations/20261219210000_abc_verifactu_f6d_produccion_barreras.sql'), 'utf8');
 const MIG6D2 = await readFile(path.join(raiz, 'supabase/migrations/20261219220000_abc_verifactu_f6d2_produccion_panel.sql'), 'utf8');
 const MIG6D3 = await readFile(path.join(raiz, 'supabase/migrations/20261219230000_abc_verifactu_f6d3_qr_auto_produccion.sql'), 'utf8');
+const MIG6D5 = await readFile(path.join(raiz, 'supabase/migrations/20261219236000_abc_verifactu_f6d5_exportar_produccion.sql'), 'utf8');
 const MIG6D4 = await readFile(path.join(raiz, 'supabase/migrations/20261219233000_abc_verifactu_f6d4_cadena_solo_activados.sql'), 'utf8');
 
 let fallos = 0;
@@ -1292,6 +1293,47 @@ await desactivar(ENT, 'op-6d4-des');
 await exec(db, `update private.abc_verifactu_produccion set solo_produccion = false;
   update public.entidades_fiscales set simulada = true where id = '${ENT}'`);
 check('6d-4: la migración aplicada dos veces no falla', (await exec(db, MIG6D4)).ok);
+
+// 20. Fase 6d (parte 5): exportación de los registros de producción
+const m6d5 = await exec(db, MIG6D5);
+check('6d-5: la migración se aplica', m6d5.ok, m6d5.error);
+const negocio = (u = U1, rol = 'authenticated') => como6(u, `select public.abc_verifactu_prod_negocio($1, $2) r`, [E, L], rol);
+const exportarProd = (desde, hasta, parte = 1, u = U1, rol = 'authenticated') =>
+  como6(u, `select public.abc_verifactu_prod_exportar($1, $2, $3::date, $4::date, $5) r`, [E, L, desde, hasta, parte], rol);
+const n20a = await negocio();
+check('6d-5: el negocio ve si está activado para producción (desactivado, pero lo estuvo)', n20a.ok && n20a.en_produccion === false && n20a.alguna_vez === true, JSON.stringify(n20a));
+check('6d-5: quien solo cobra no lo ve; anon tampoco', (await negocio(U2)).motivo === 'SIN_PERMISO' && /permission denied/.test((await negocio(null, 'anon')).error || ''));
+await exec(db, `update public.entidades_fiscales set simulada = false where id = '${ENT}'`);
+const act20 = await activar(ENT, '89890001K', 'NEG1', 'op-6d5-act');
+await emitir(db, venta(26));
+check('6d-5: (andamio) negocio activado de nuevo', act20.ok && (await negocio()).en_produccion === true && (await negocio(ADMIN)).ok === true);
+check('6d-5: la exportación de pruebas ya no exporta un negocio de producción', (await exportar('2026-01-01', '2026-12-31')).motivo === 'ENTIDAD_EN_PRODUCCION');
+const px = await exportarProd('2026-01-01', '2026-12-31');
+check('6d-5: en QA solo exporta los registros creados desde la activación, con la identidad de producción', px.ok && px.entorno === 'PRODUCCION'
+  && px.total === 1 && px.registros.length === 1 && px.sistema_informatico?.nif, JSON.stringify(px).slice(0, 300));
+const pxe = px.ok ? await prepararExportacion(px, { permitirProduccion: true }).catch((e) => ({ error: e.code || e.message })) : { error: 'sin datos' };
+const xsd20 = pxe.xml ? validarConXsd(pxe.xml, 'SuministroLR.xsd') : { ok: false, errores: [pxe.error] };
+check('6d-5: el XML de producción se construye con permiso y pasa el XSD', pxe.registros === 1 && xsd20.ok, xsd20.errores?.join(' | '));
+const sinPermiso20 = px.ok ? await prepararExportacion(px).then(() => 'construido', (e) => e.code || e.message) : 'sin datos';
+check('6d-5: sin el permiso de producción el módulo no construye el XML', sinPermiso20 !== 'construido', sinPermiso20);
+await exec(db, `update private.abc_verifactu_produccion set solo_produccion = true`);
+const totalEnt = (await uno(db, `select count(*)::int n from public.abc_verifactu_registros where empresa_id = $1 and entidad_fiscal_id = $2
+  and estado = 'ENCADENADO' and (created_at at time zone 'Europe/Madrid')::date between '2026-01-01' and '2026-12-31'`, [E, ENT])).n;
+const px2 = await exportarProd('2026-01-01', '2026-12-31', 1, ADMIN);
+check('6d-5: en una base solo de producción exporta todos los registros del negocio (y la de pruebas se niega)', px2.ok && px2.total === totalEnt
+  && (await exportar('2026-01-01', '2026-12-31')).motivo === 'SOLO_PRODUCCION', JSON.stringify({ total: px2.total, totalEnt, motivo: px2.motivo }));
+check('6d-5: quien solo cobra no puede exportar; anon tampoco; periodo inválido', (await exportarProd('2026-01-01', '2026-12-31', 1, U2)).motivo === 'SIN_PERMISO'
+  && /permission denied/.test((await exportarProd('2026-01-01', '2026-12-31', 1, null, 'anon')).error || '')
+  && (await exportarProd('2026-12-31', '2026-01-01')).motivo === 'PERIODO_INVALIDO');
+await desactivar(ENT, 'op-6d5-des');
+await exec(db, `update private.abc_verifactu_produccion set solo_produccion = false;
+  update public.entidades_fiscales set simulada = true where id = '${ENT}'`);
+await exec(db, `create temp table obligados_copia as select * from private.abc_verifactu_obligados_produccion;
+  delete from private.abc_verifactu_obligados_produccion`);
+check('6d-5: un negocio que nunca se activó para producción no exporta nada de producción', (await exportarProd('2026-01-01', '2026-12-31')).motivo === 'NO_PRODUCCION'
+  && (await negocio()).alguna_vez === false);
+await exec(db, `insert into private.abc_verifactu_obligados_produccion select * from obligados_copia`);
+check('6d-5: la migración aplicada dos veces no falla', (await exec(db, MIG6D5)).ok);
 
 await db.close();
 console.log(fallos === 0 ? '\nVERIFACTU_F3_COLA=PASS' : `\nVERIFACTU_F3_COLA=FAIL (${fallos})`);

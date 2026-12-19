@@ -104121,6 +104121,79 @@ function verifactuQaFecha(valor) {
   return Number.isNaN(d.getTime()) ? "—" : d.toLocaleString("es-ES", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
 }
 // Fase 5b: descarga de un fichero generado en el navegador (XML o CSV de la exportación).
+// D6 paso 6d (parte 5): el negocio descarga la copia oficial de sus registros VERI*FACTU de producción.
+var VERIFACTU_PROD_EXPORTAR_MOTIVO = {
+  SIN_PERMISO: "Necesitas el permiso para cambiar el emisor fiscal de este local.",
+  PERIODO_INVALIDO: "Revisa las fechas: «desde» no puede ser posterior a «hasta» y el periodo no puede pasar de un año.",
+  SIN_REGISTROS: "No hay registros VERI*FACTU en ese periodo.",
+  SIN_ENTIDAD_FISCAL: "Este local no tiene una entidad fiscal activa.",
+  NO_PRODUCCION: "Este negocio no tiene registros VERI*FACTU de producción.",
+  SIN_IDENTIDAD_PRODUCCION: "Falta la declaración responsable de producción. Avisa al soporte.",
+  PARTE_INEXISTENTE: "El periodo ha cambiado mientras se descargaba. Vuelve a intentarlo.",
+  EXPORTACION_INVALIDA: "Un registro no coincide con su huella: no se ha exportado nada. Avisa al soporte."
+};
+function VerifactuExportarProduccion({ empresaId, localId }) {
+  const h = import_react4.default.createElement;
+  const [negocio, setNegocio] = (0, import_react4.useState)(null);
+  const [desde, setDesde] = (0, import_react4.useState)(() => verifactuQaHoy().slice(0, 8) + "01");
+  const [hasta, setHasta] = (0, import_react4.useState)(() => verifactuQaHoy());
+  const [exportando, setExportando] = (0, import_react4.useState)(false);
+  const [error, setError] = (0, import_react4.useState)("");
+  const [aviso, setAviso] = (0, import_react4.useState)("");
+  (0, import_react4.useEffect)(() => {
+    let vigente = true;
+    setNegocio(null); setError(""); setAviso("");
+    if (empresaId && localId) {
+      configRpc("abc_verifactu_prod_negocio", { p_empresa_id: empresaId, p_local_id: localId })
+        .then((r2) => { if (vigente) setNegocio(r2 || null); })
+        .catch(() => { if (vigente) setNegocio(null); });
+    }
+    return () => { vigente = false; };
+  }, [empresaId, localId]);
+  // Solo para negocios que están (o han estado) activados para producción.
+  if (!negocio?.ok || !negocio.alguna_vez) return null;
+  const exportar = async () => {
+    setError(""); setAviso(""); setExportando(true);
+    try {
+      const supabase = await configCliente();
+      const resumenCsv = [];
+      let partes = 1, total = 0, ficheros = 0;
+      for (let parte = 1; parte <= partes; parte++) {
+        const { data, error: e2 } = await supabase.functions.invoke("verifactu-worker", { body: { modo: "EXPORTAR", empresaId, localId, desde, hasta, parte } });
+        if (e2) {
+          let detalle = null;
+          try { detalle = await e2.context?.json?.(); } catch (_) { detalle = null; }
+          throw new Error(VERIFACTU_PROD_EXPORTAR_MOTIVO[detalle?.motivo] || detalle?.error || "No se pudo exportar.");
+        }
+        if (!data?.ok) throw new Error(VERIFACTU_PROD_EXPORTAR_MOTIVO[data?.motivo] || data?.error || "No se pudo exportar.");
+        partes = Number(data.partes) || 1; total = Number(data.total) || 0;
+        const sufijo = partes > 1 ? `-parte${parte}de${partes}` : "";
+        verifactuQaDescargar(`verifactu-${desde}-a-${hasta}${sufijo}.xml`, data.xml, "application/xml");
+        ficheros++;
+        resumenCsv.push(...(Array.isArray(data.resumen) ? data.resumen : []));
+      }
+      verifactuQaDescargar(`verifactu-${desde}-a-${hasta}-resumen.csv`, verifactuQaCsv(resumenCsv), "text/csv");
+      setAviso(`Exportados ${total} registro${total === 1 ? "" : "s"} (${ficheros} fichero${ficheros === 1 ? "" : "s"} XML y un resumen CSV). Guárdalos: son la copia de tus registros de facturación.`);
+    } catch (e2) {
+      setError(e2?.message || "No se pudo exportar.");
+    } finally {
+      setExportando(false);
+    }
+  };
+  const activo = negocio.en_produccion === true;
+  return h(Card, { className: "mb-3", "data-verifactu-exportar-produccion": activo ? "activo" : "desactivado" },
+    h("div", { className: "flex flex-wrap items-start justify-between gap-2 mb-1" },
+      h("div", { className: "font-semibold" }, "VERI*FACTU · tus registros de facturación"),
+      h("span", { className: "text-[11px] px-2 py-0.5 rounded-full", style: activo ? { background: C2.accentSoft, color: C2.ink } : { background: C2.amberSoft, color: C2.ink } }, activo ? "Activo" : "Desactivado")),
+    h("div", { className: "text-[11px] mb-3", style: { color: C2.inkSoft } }, activo
+      ? "Cada venta de este local genera su registro VERI*FACTU y se envía sola a la AEAT. Descarga aquí la copia oficial de tus registros de un periodo y guárdala: la AEAT puede pedírtela."
+      : "Este local ya no envía a la AEAT con VERI*FACTU. Puedes seguir descargando la copia oficial de los registros que generó."),
+    h(ConfigAviso, { error, confirmacion: aviso }),
+    h("div", { className: "flex flex-wrap items-end gap-2" },
+      h("label", { className: "text-[11px]" }, "Desde", h("input", { type: "date", className: "block rounded-lg px-2 py-1 text-[12px] min-h-[36px]", style: { border: `1px solid ${C2.line}`, background: C2.surface }, value: desde, max: hasta, onChange: (ev) => setDesde(ev.target.value), "data-verifactu-prod-exportar-desde": "1" })),
+      h("label", { className: "text-[11px]" }, "Hasta", h("input", { type: "date", className: "block rounded-lg px-2 py-1 text-[12px] min-h-[36px]", style: { border: `1px solid ${C2.line}`, background: C2.surface }, value: hasta, min: desde, onChange: (ev) => setHasta(ev.target.value), "data-verifactu-prod-exportar-hasta": "1" })),
+      h(Btn, { small: true, variant: "ghost", onClick: exportar, disabled: exportando || !desde || !hasta || desde > hasta }, exportando ? "Preparando…" : "Descargar XML y resumen")));
+}
 function verifactuQaDescargar(nombre, texto, tipo) {
   const url = URL.createObjectURL(new Blob([texto], { type: tipo }));
   const a = document.createElement("a");
@@ -104136,7 +104209,9 @@ var VERIFACTU_QA_EXPORTAR_MOTIVO = {
   PERIODO_INVALIDO: "Revisa las fechas: «desde» no puede ser posterior a «hasta» y el periodo no puede pasar de un año.",
   SIN_REGISTROS: "No hay registros VERI*FACTU en ese periodo.",
   SIN_ENTIDAD_FISCAL: "Este local no tiene una entidad fiscal activa.",
-  EXPORTACION_INVALIDA: "Un registro no coincide con su huella: no se ha exportado nada. Avisa al soporte."
+  EXPORTACION_INVALIDA: "Un registro no coincide con su huella: no se ha exportado nada. Avisa al soporte.",
+  ENTIDAD_EN_PRODUCCION: "Este negocio está activado para producción: descarga sus registros en «VERI*FACTU · tus registros de facturación».",
+  SOLO_PRODUCCION: "Esta instalación solo trabaja con la AEAT real: descarga los registros en «VERI*FACTU · tus registros de facturación»."
 };
 function verifactuQaCsv(filas) {
   const celda = (v) => {
@@ -104958,6 +105033,7 @@ function ConfigFiscalidad({ empresaId, localId, localNombre = "", procesarColaFi
     modoFiscalQa && !modoFiscalLocal && empresaId && localId ? h(VerifactuPanelQa, { empresaId, localId }) : null,
     modoFiscalQa && !modoFiscalLocal && empresaId && localId ? h(DeclaracionResponsableVerifactu, { empresaId, localId }) : null,
     !modoFiscalLocal && empresaId && localId ? h(VerifactuProduccionAdmin, { empresaId, localId }) : null,
+    !modoFiscalLocal && empresaId && localId ? h(VerifactuExportarProduccion, { empresaId, localId }) : null,
     h(Card, { className: "mb-3", style: { background: C2.amberSoft } },
       h("div", { className: "font-semibold text-[13px]" }, "Configuración fiscal en borrador"),
       h("div", { className: "text-[12px] mt-1", style: { color: C2.inkSoft } }, "Prepara la situación de cada empresa y emisor. No convierte el TPV en sistema fiscal, no envía a la AEAT y no admite certificados, claves privadas ni contraseñas.")),
