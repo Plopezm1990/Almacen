@@ -68,8 +68,8 @@ La copia se montó con la estructura actual de producción, sacada con lecturas.
 
 | Orden | Paso | Cómo | Se puede deshacer |
 |---|---|---|---|
-| 1 | Comprobar que la huella de producción sigue siendo `e1825c66…` | Lectura | — |
-| 2 | Aplicar el paquete | Una migración con el contenido de `APLICAR_VERIFACTU_PRODUCCION.sql` (instala pg_net y pg_cron) | Sí, con `DESHACER_…` |
+| ~~1~~ | ~~Comprobar que la huella de producción sigue siendo `e1825c66…`~~ | **Hecho el 19/12** (529 funciones, sin tablas VERI*FACTU) | — |
+| ~~2~~ | ~~Aplicar el paquete~~ | **Hecho el 19/12 con autorización del propietario** (ver «Cómo se aplicó» abajo). Instaló pg_net y pg_cron. | Sí, con `DESHACER_…` |
 | 3 | Desplegar el trabajador `verifactu-worker` | Despliegue de la función, con verificación de sesión | Sí, borrándolo |
 | 4 | Guardar en Vault la dirección del trabajador y la clave pública del proyecto | Dos secretos `verifactu_prod_url_trabajador` y `verifactu_prod_clave_publica`. La clave pública no es secreta, pero no se escribe en el repositorio. | Sí, borrándolos |
 | 5 | Publicar la versión del programa con la pantalla de producción | Fusionar la rama y publicar | Sí, volviendo a la versión anterior |
@@ -77,7 +77,21 @@ La copia se montó con la estructura actual de producción, sacada con lecturas.
 
 El orden importa: el programa nuevo pide al servidor el QR y el estado de producción, así que las funciones (paso 2) tienen que estar antes de publicarlo (paso 5).
 
-En el historial de migraciones de producción el paquete quedará con un solo nombre, no con los 15 del repositorio, igual que se hizo con B1 y B2. No se usa `db push` ni `migration repair`.
+En el historial de migraciones de producción el paquete queda con dos nombres, no con los 15 del repositorio (ver abajo). No se usa `db push` ni `migration repair`.
+
+### Cómo se aplicó el paso 2 (19/12)
+
+El paquete (unos 250 KB) no cabía en una sola llamada, así que se aplicó por partes sin perder la atomicidad:
+
+1. Migración `verifactu_motor_produccion_preparar`: crea la tabla temporal `private.tmp_verifactu_paquete` (sin permisos para nadie).
+2. Se guardó el paquete, sin las líneas `begin;` y `commit;`, en 6 trozos. Cada trozo se comprobó con su md5 al guardarlo.
+3. Migración `verifactu_motor_produccion`: junta los 6 trozos, comprueba que son 6 y que el md5 del total es `a392bea3f430a1b16c83988944a96218` (el del repositorio), ejecuta el paquete y borra la tabla temporal. Todo en una sola transacción: si algo falla, no queda nada.
+
+Se ensayó igual en una copia local de producción antes de hacerlo.
+
+Comprobado después (solo lectura): huella de funciones `515ca49f…` (590 funciones, la del ensayo), `solo_produccion` verdadero, interruptor apagado, 0 negocios activados, 0 registros, tabla temporal borrada, pg_net y pg_cron instalados, tarea `verifactu-prod-barrido` cada minuto y su primera ejecución sin errores, y en Vault solo el secreto `verifactu_prod_auto_token` (ni secretos de QA ni dirección del trabajador ni clave pública).
+
+Faltan los pasos 3 a 6, cada uno con su autorización.
 
 ## 6. Después (no forma parte de este paso)
 
