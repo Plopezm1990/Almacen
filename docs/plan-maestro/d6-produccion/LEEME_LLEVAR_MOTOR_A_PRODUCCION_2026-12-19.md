@@ -71,7 +71,7 @@ La copia se montó con la estructura actual de producción, sacada con lecturas.
 | ~~1~~ | ~~Comprobar que la huella de producción sigue siendo `e1825c66…`~~ | **Hecho el 19/12** (529 funciones, sin tablas VERI*FACTU) | — |
 | ~~2~~ | ~~Aplicar el paquete~~ | **Hecho el 19/12 con autorización del propietario** (ver «Cómo se aplicó» abajo). Instaló pg_net y pg_cron. | Sí, con `DESHACER_…` |
 | ~~3~~ | ~~Desplegar el trabajador `verifactu-worker`~~ | **Hecho el 19/12 con autorización del propietario** (versión 1, con verificación de sesión; ver abajo) | Sí, borrándolo |
-| 4 | Guardar en Vault la dirección del trabajador y la clave pública del proyecto | Dos secretos `verifactu_prod_url_trabajador` y `verifactu_prod_clave_publica`. La clave pública no es secreta, pero no se escribe en el repositorio. | Sí, borrándolos |
+| ~~4~~ | ~~Guardar en Vault la dirección del trabajador y la clave pública del proyecto~~ **Hecho el 19/12 con autorización del propietario** (ver abajo) | Dos secretos `verifactu_prod_url_trabajador` y `verifactu_prod_clave_publica`. La clave pública no es secreta, pero no se escribe en el repositorio. | Sí, borrándolos |
 | 5 | Publicar la versión del programa con la pantalla de producción | Fusionar la rama y publicar | Sí, volviendo a la versión anterior |
 | 6 | Comprobar | Lecturas: todo apagado, 0 registros, barrido sin errores, el TPV sigue cobrando igual | — |
 
@@ -101,7 +101,16 @@ Comprobado después:
 - La base sigue apagada: interruptor apagado, 0 registros, envío automático sin configurar (faltan los secretos del paso 4), barrido de cada minuto sin errores y ninguna llamada HTTP hecha por la base de datos.
 - No hay certificados de producción guardados: aunque se encendiera, el trabajador respondería «SIN_CERTIFICADO» sin tocar la cola.
 
-Faltan los pasos 4 a 6, cada uno con su autorización.
+### Paso 4 (19/12)
+
+Guardados en Vault de producción `verifactu_prod_url_trabajador` (la dirección de `verifactu-worker` del proyecto de producción) y `verifactu_prod_clave_publica` (la clave pública anon del proyecto, la que admite la verificación de sesión del trabajador). La clave no se escribe en el repositorio.
+
+Comprobado después:
+- El envío automático queda configurado (`abc_verifactu_prod_auto_configurado` verdadero) y en Vault hay exactamente los tres secretos de producción; ninguno de QA.
+- Una llamada con la clave pública y un token falso llega al trabajador y la base de datos la rechaza: «TOKEN_NO_VALIDO» (403). La puerta funciona y el token sigue siendo necesario.
+- Sigue todo apagado: interruptor apagado, 0 negocios activados, 0 registros. El barrido de cada minuto solo avisa a negocios activados, así que la base de datos no ha hecho ninguna llamada HTTP (cola y respuestas de pg_net vacías). Barrido: 18 ejecuciones sin errores.
+
+Faltan los pasos 5 y 6, cada uno con su autorización.
 
 ## 6. Después (no forma parte de este paso)
 
