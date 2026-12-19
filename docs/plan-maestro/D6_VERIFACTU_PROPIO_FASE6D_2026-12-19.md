@@ -187,12 +187,30 @@ En QA, la comprobación previa de la migración falló la primera vez: allí `va
 
 Después, QA quedó intacto: interruptor apagado, ningún negocio activado, ningún evento, nada en envío y QA-A1 sin cambios. El barrido ya se ejecutó sin errores.
 
-## 6. Lo que falta del paso 6d
+## 6. Parte 4: la cadena solo para negocios activados (hecha)
+
+Migración `20261219233000_abc_verifactu_f6d4_cadena_solo_activados.sql`. En una base solo de producción, una venta de un negocio que no está activado no genera registro VERI*FACTU. La cadena de cada negocio empieza con su primera venta después de activarlo.
+
+Así se evita que se acumulen registros pendientes que saldrían de golpe a la AEAT al activar el negocio. Esto cierra el caso que quedaba anotado en el apartado 5.1. En QA no cambia nada.
+
+- PGlite, sección 19: PASS. En QA la venta sigue generando registro; con solo producción y sin activar, no genera; al activar, vuelve a generar y la cadena sigue siendo válida; la migración se puede aplicar dos veces.
+- QA: aplicada; la función instalada es idéntica al archivo; QA intacto.
+
+## 7. Plan para llevar el motor a producción (preparado y ensayado)
+
+Está en [d6-produccion/LEEME_LLEVAR_MOTOR_A_PRODUCCION_2026-12-19.md](d6-produccion/LEEME_LLEVAR_MOTOR_A_PRODUCCION_2026-12-19.md). Incluye:
+
+- un paquete de una sola transacción, con candados y comprobaciones;
+- un archivo para deshacerlo;
+- el ensayo en una copia local idéntica a producción;
+- los pasos, en orden, que necesitan autorización.
+
+## 8. Lo que falta del paso 6d
 
 | Parte | Qué | Necesita |
 |---|---|---|
 | ~~2. Pantalla del administrador~~ | Hecha (apartado 4). | — |
 | ~~3. QR de producción~~ | Hecho (apartado 5). | — |
 | ~~4. Envío automático de producción~~ | Hecho (apartado 5). | — |
-| **5. Llevar el motor a producción** | Versión de producción de las migraciones 2 a 6d-3 (sin la dirección del trabajador de QA), ensayada antes en una copia local de producción. Activar pg_net y pg_cron. Poner `solo_produccion` a verdadero. Guardar en Vault la dirección de `verifactu-worker` y la clave pública. Desplegar `verifactu-worker`. Todo con el interruptor apagado. | **Autorización expresa del propietario** para cada cosa que se haga en producción |
+| **5. Llevar el motor a producción** | Preparado y ensayado (apartado 7). Versión de producción de las migraciones 2 a 6d-4 (sin la dirección del trabajador de QA), ensayada en una copia local de producción. Activar pg_net y pg_cron. Poner `solo_produccion` a verdadero. Guardar en Vault la dirección de `verifactu-worker` y la clave pública. Desplegar `verifactu-worker`. Todo con el interruptor apagado. | **Autorización expresa del propietario** para cada cosa que se haga en producción |
 | **6. Antes del primer negocio** | El propietario firma la declaración de producción, guarda el certificado del negocio como secreto y enciende el interruptor. | Decisión 3 y autorización |

@@ -352,6 +352,10 @@ const EXCLUIDAS = new Set([
   // producción y envío automático de producción (sin configurar hasta llevar el motor). Lo prueba:
   //   tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs
   '20261219230000_abc_verifactu_f6d3_qr_auto_produccion.sql',
+  // VERI*FACTU propio, paso 6d parte 4 (19/12, D6): en una base solo de producción, solo los negocios
+  // activados generan registros VERI*FACTU. Lo prueba:
+  //   tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs
+  '20261219233000_abc_verifactu_f6d4_cadena_solo_activados.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -554,6 +558,8 @@ const JUSTIFICACION = {
     'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
   ],
   '20261219230000_abc_verifactu_f6d3_qr_auto_produccion.sql': [
+    'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
+  ],  '20261219233000_abc_verifactu_f6d4_cadena_solo_activados.sql': [
     'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
   ],
 };

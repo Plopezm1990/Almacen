@@ -44,6 +44,7 @@ const MIG6C = await readFile(path.join(raiz, 'supabase/migrations/20261219200000
 const MIG6D = await readFile(path.join(raiz, 'supabase/migrations/20261219210000_abc_verifactu_f6d_produccion_barreras.sql'), 'utf8');
 const MIG6D2 = await readFile(path.join(raiz, 'supabase/migrations/20261219220000_abc_verifactu_f6d2_produccion_panel.sql'), 'utf8');
 const MIG6D3 = await readFile(path.join(raiz, 'supabase/migrations/20261219230000_abc_verifactu_f6d3_qr_auto_produccion.sql'), 'utf8');
+const MIG6D4 = await readFile(path.join(raiz, 'supabase/migrations/20261219233000_abc_verifactu_f6d4_cadena_solo_activados.sql'), 'utf8');
 
 let fallos = 0;
 function check(nombre, ok, detalle = '') {
@@ -1270,6 +1271,27 @@ check('6d-3: la migración aplicada dos veces no falla ni cambia el token ni dup
   && (await uno(db, `select count(*)::int n from cron.job where jobname = 'verifactu-prod-barrido'`)).n === 1
   && (await reclamarQa()).ok !== undefined, m6d3b.error);
 check('la cadena completa sigue siendo válida tras la fase 6d-3', (await cadenaOk()).ok === true);
+
+// 19. Fase 6d (parte 4): en una base solo de producción, solo los negocios activados generan registros
+const m6d4 = await exec(db, MIG6D4);
+check('6d-4: la migración se aplica', m6d4.ok, m6d4.error);
+const regsDe = async () => (await uno(db, `select count(*)::int n from public.abc_verifactu_registros where empresa_id = $1 and entidad_fiscal_id = $2`, [E, ENT])).n;
+const r19a = await regsDe();
+await emitir(db, venta(23));
+check('6d-4: en QA (no solo producción) la venta sigue generando su registro', (await regsDe()) === r19a + 1);
+await exec(db, `update private.abc_verifactu_produccion set solo_produccion = true`);
+const r19b = await regsDe();
+await emitir(db, venta(24));
+check('6d-4: solo producción y negocio sin activar: la venta no genera registro VERI*FACTU (ni nada pendiente de enviar)', (await regsDe()) === r19b);
+await exec(db, `update public.entidades_fiscales set simulada = false where id = '${ENT}'`);
+const act19 = await activar(ENT, '89890001K', 'NEG1', 'op-6d4-act');
+await emitir(db, venta(25));
+check('6d-4: al activarlo, sus ventas vuelven a generar registro y la cadena sigue válida', act19.ok && (await regsDe()) === r19b + 1
+  && (await cadenaOk()).ok === true, JSON.stringify(act19));
+await desactivar(ENT, 'op-6d4-des');
+await exec(db, `update private.abc_verifactu_produccion set solo_produccion = false;
+  update public.entidades_fiscales set simulada = true where id = '${ENT}'`);
+check('6d-4: la migración aplicada dos veces no falla', (await exec(db, MIG6D4)).ok);
 
 await db.close();
 console.log(fallos === 0 ? '\nVERIFACTU_F3_COLA=PASS' : `\nVERIFACTU_F3_COLA=FAIL (${fallos})`);

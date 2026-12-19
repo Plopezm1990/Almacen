@@ -1,0 +1,101 @@
+# D6 · Llevar el motor VERI*FACTU a producción con todo apagado (19/12/2026)
+
+> **Estado:** preparado y ensayado en una copia local fiel de producción. **No se ha tocado producción** (solo lecturas). Cada paso en producción necesita la autorización expresa del propietario.
+
+## 1. Qué es y qué no es
+
+Es llevar a producción las piezas de VERI*FACTU que ya funcionan en QA, **todo apagado**:
+
+- interruptor general apagado;
+- ningún negocio activado;
+- producción marcada como «solo producción»: nada puede ir a la AEAT de pruebas, y un negocio sin activar no genera registros VERI*FACTU ni QR.
+
+No envía nada a la AEAT, no activa ningún negocio y no guarda certificados. Facturar de verdad sigue necesitando el paso 6 del documento del paso 6d (declaración firmada, certificado del negocio, activar y encender), que depende de la decisión 3.
+
+## 2. Lo que se encontró en producción (solo lectura, 19/12)
+
+| Dato | Valor |
+|---|---|
+| Funciones de public y private | 529 (huella `e1825c66…`) |
+| Registros fiscales C07-D / documentos C05 | 0 / 0 |
+| Entidades fiscales | 1, simulada |
+| Extensiones | sin pg_net ni pg_cron (disponibles para instalar); Vault instalado |
+| VERI*FACTU | nada |
+
+Con 0 emisiones fiscales y ninguna entidad real, llevar el motor no cambia nada de lo que pasa hoy en producción.
+
+## 3. El paquete
+
+`APLICAR_VERIFACTU_PRODUCCION.sql` lo genera `armar_paquete.py` a partir de las 14 migraciones del repositorio (fase 2 a paso 6d-4). Va en **una sola transacción**: si algo falla, no se aplica nada.
+
+Cambios respecto a QA:
+
+- sin la dirección del trabajador de pruebas, sin token de pruebas y sin barrido de pruebas;
+- al final, `solo_produccion = verdadero`.
+
+Candados al principio:
+
+- si ya está aplicado, se para;
+- si las funciones de producción han cambiado desde el ensayo (huella distinta de `e1825c66…`), se para y hay que repetir el ensayo.
+
+Comprobaciones al final, que si fallan lo deshacen todo:
+
+- solo producción, interruptor apagado, 0 negocios, 0 registros;
+- envío automático sin configurar;
+- las funciones quedan exactamente como en el ensayo (huella `26e1a8e6…`).
+
+Qué añade: 59 funciones nuevas, 11 tablas nuevas y 1 secuencia, todas con nombre `abc_verifactu_*`. **No cambia ninguna función ni tabla que ya exista.** Lo único que toca de lo existente es un disparador nuevo en `abc_c07d_registros_fiscales`, que con «solo producción» no hace nada mientras no haya un negocio activado.
+
+Queda programado un barrido cada minuto (`verifactu-prod-barrido`). No hace nada mientras no haya negocios activados.
+
+`DESHACER_VERIFACTU_PRODUCCION.sql` lo quita todo. Solo funciona mientras no haya registros, negocios activados ni el interruptor encendido, porque un registro fiscal no se borra. Deja las funciones como antes (lo comprueba con la huella).
+
+## 4. Ensayo en la copia local (19/12)
+
+La copia se montó con la estructura actual de producción, sacada con lecturas. Es idéntica en las 529 funciones (mismo texto), las tablas, las restricciones, los índices, las políticas y los permisos. Vault, pg_net y pg_cron se simulan.
+
+| Prueba | Resultado |
+|---|---|
+| Las 14 migraciones, una a una | Se aplican sin error |
+| Paquete completo | Se aplica; queda solo producción, apagado, sin negocios, sin registros, con el barrido programado y solo el token de producción en Vault |
+| Segunda pasada | La para el candado: «ya aplicado» |
+| Producción cambiada (una función de más) | La para el candado de la huella; no se aplica nada |
+| Deshacer | La copia queda idéntica a producción (funciones, tablas, permisos, políticas) |
+| Volver a aplicar tras deshacer | Se aplica |
+| Deshacer con el interruptor encendido | Se niega |
+
+## 5. Pasos en producción (cada uno con autorización)
+
+| Orden | Paso | Cómo | Se puede deshacer |
+|---|---|---|---|
+| 1 | Comprobar que la huella de producción sigue siendo `e1825c66…` | Lectura | — |
+| 2 | Aplicar el paquete | Una migración con el contenido de `APLICAR_VERIFACTU_PRODUCCION.sql` (instala pg_net y pg_cron) | Sí, con `DESHACER_…` |
+| 3 | Desplegar el trabajador `verifactu-worker` | Despliegue de la función, con verificación de sesión | Sí, borrándolo |
+| 4 | Guardar en Vault la dirección del trabajador y la clave pública del proyecto | Dos secretos `verifactu_prod_url_trabajador` y `verifactu_prod_clave_publica`. La clave pública no es secreta, pero no se escribe en el repositorio. | Sí, borrándolos |
+| 5 | Publicar la versión del programa con la pantalla de producción | Fusionar la rama y publicar | Sí, volviendo a la versión anterior |
+| 6 | Comprobar | Lecturas: todo apagado, 0 registros, barrido sin errores, el TPV sigue cobrando igual | — |
+
+El orden importa: el programa nuevo pide al servidor el QR y el estado de producción, así que las funciones (paso 2) tienen que estar antes de publicarlo (paso 5).
+
+En el historial de migraciones de producción el paquete quedará con un solo nombre, no con los 14 del repositorio, igual que se hizo con B1 y B2. No se usa `db push` ni `migration repair`.
+
+## 6. Después (no forma parte de este paso)
+
+Lo hace el propietario cuando decida el primer negocio (decisión 3):
+
+1. guardar el certificado del negocio como secreto (`VERIFACTU_PROD_CERT_PEM_<REF>` y `VERIFACTU_PROD_KEY_PEM_<REF>`);
+2. firmar la declaración responsable de producción;
+3. activar el negocio escribiendo su NIF;
+4. encender el interruptor.
+
+Desde ese momento, ese negocio genera registros, imprime el QR de la AEAT real y envía de forma automática. Los demás negocios siguen sin VERI*FACTU.
+
+## 7. Cómo repetir el ensayo
+
+1. Sacar la estructura de producción con lecturas (consulta `catalogo.sql` del ensayo de diciembre y las definiciones de las funciones).
+2. Montar la copia con `gen.py`.
+3. Aplicar los simulados de Vault, pg_net y pg_cron.
+4. Ejecutar `python3 armar_paquete.py <huella_antes> <huella_despues>`.
+5. Aplicar el paquete en la copia.
+
+Las huellas se calculan con la consulta que llevan los candados del paquete.
