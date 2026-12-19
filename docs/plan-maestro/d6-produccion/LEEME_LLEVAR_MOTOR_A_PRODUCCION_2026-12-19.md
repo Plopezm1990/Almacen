@@ -110,7 +110,7 @@ Comprobado después:
 - Una llamada con la clave pública y un token falso llega al trabajador y la base de datos la rechaza: «TOKEN_NO_VALIDO» (403). La puerta funciona y el token sigue siendo necesario.
 - Sigue todo apagado: interruptor apagado, 0 negocios activados, 0 registros. El barrido de cada minuto solo avisa a negocios activados, así que la base de datos no ha hecho ninguna llamada HTTP (cola y respuestas de pg_net vacías). Barrido: 18 ejecuciones sin errores.
 
-Faltan los pasos 5 y 6, cada uno con su autorización.
+Faltan los pasos 5 y 6, cada uno con su autorización. Para el paso 5 se abrió el 19/12 la solicitud de fusión Plopezm1990/Almacen#261 hacia `main`, sin fusionar, para que Codex la revise.
 
 ## 6. Después (no forma parte de este paso)
 
