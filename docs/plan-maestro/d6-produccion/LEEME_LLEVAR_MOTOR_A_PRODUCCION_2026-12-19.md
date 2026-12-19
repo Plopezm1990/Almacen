@@ -70,7 +70,7 @@ La copia se montó con la estructura actual de producción, sacada con lecturas.
 |---|---|---|---|
 | ~~1~~ | ~~Comprobar que la huella de producción sigue siendo `e1825c66…`~~ | **Hecho el 19/12** (529 funciones, sin tablas VERI*FACTU) | — |
 | ~~2~~ | ~~Aplicar el paquete~~ | **Hecho el 19/12 con autorización del propietario** (ver «Cómo se aplicó» abajo). Instaló pg_net y pg_cron. | Sí, con `DESHACER_…` |
-| 3 | Desplegar el trabajador `verifactu-worker` | Despliegue de la función, con verificación de sesión | Sí, borrándolo |
+| ~~3~~ | ~~Desplegar el trabajador `verifactu-worker`~~ | **Hecho el 19/12 con autorización del propietario** (versión 1, con verificación de sesión; ver abajo) | Sí, borrándolo |
 | 4 | Guardar en Vault la dirección del trabajador y la clave pública del proyecto | Dos secretos `verifactu_prod_url_trabajador` y `verifactu_prod_clave_publica`. La clave pública no es secreta, pero no se escribe en el repositorio. | Sí, borrándolos |
 | 5 | Publicar la versión del programa con la pantalla de producción | Fusionar la rama y publicar | Sí, volviendo a la versión anterior |
 | 6 | Comprobar | Lecturas: todo apagado, 0 registros, barrido sin errores, el TPV sigue cobrando igual | — |
@@ -91,7 +91,17 @@ Se ensayó igual en una copia local de producción antes de hacerlo.
 
 Comprobado después (solo lectura): huella de funciones `515ca49f…` (590 funciones, la del ensayo), `solo_produccion` verdadero, interruptor apagado, 0 negocios activados, 0 registros, tabla temporal borrada, pg_net y pg_cron instalados, tarea `verifactu-prod-barrido` cada minuto y su primera ejecución sin errores, y en Vault solo el secreto `verifactu_prod_auto_token` (ni secretos de QA ni dirección del trabajador ni clave pública).
 
-Faltan los pasos 3 a 6, cada uno con su autorización.
+### Paso 3 (19/12)
+
+`verifactu-worker` desplegado en producción, versión 1, con verificación de sesión (`verify_jwt`), con `index.ts` y los cinco módulos de `_shared/verifactu/` que usa (trabajador, registro-xml, huella, respuesta, transporte). Antes se pasaron las 13 pruebas VERI*FACTU del repositorio.
+
+Comprobado después:
+- El código leído de vuelta desde Supabase es idéntico al del repositorio (los 6 ficheros, comparados por md5).
+- Desde fuera, sin sesión: una llamada sin sesión responde 401; con una sesión falsa, 401; una petición desde un origen ajeno, 403.
+- La base sigue apagada: interruptor apagado, 0 registros, envío automático sin configurar (faltan los secretos del paso 4), barrido de cada minuto sin errores y ninguna llamada HTTP hecha por la base de datos.
+- No hay certificados de producción guardados: aunque se encendiera, el trabajador respondería «SIN_CERTIFICADO» sin tocar la cola.
+
+Faltan los pasos 4 a 6, cada uno con su autorización.
 
 ## 6. Después (no forma parte de este paso)
 
