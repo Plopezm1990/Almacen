@@ -125,12 +125,74 @@ La vista del administrador no se ha probado con una cuenta real porque en QA no 
 
 Después de las pruebas, QA quedó intacto: interruptor apagado, ningún negocio activado, ningún evento, nada en envío y QA-A1 sin cambios.
 
-## 5. Lo que falta del paso 6d
+## 5. Parte 3: QR y envío automático de producción (hecha)
+
+### 5.1 Pruebas y producción, separados por negocio
+
+Un negocio activado para producción ya no puede ir a la AEAT de pruebas, aunque el interruptor esté apagado:
+
+- la cola de pruebas lo rechaza (`ENTIDAD_EN_PRODUCCION`);
+- el envío automático de pruebas no lo avisa.
+
+El núcleo de la cola no cambia: pasa a `private.abc_verifactu_cola_reclamar_lote`, que solo pueden usar la entrada de pruebas y el lote de producción.
+
+Nueva marca `solo_produccion`, apagada en QA. Al llevar el motor a producción se encenderá allí. Desde ese momento:
+
+- nada irá a pruebas;
+- un negocio sin activar no imprimirá QR VERI*FACTU.
+
+Caso a tener en cuenta: si un negocio tiene registros pendientes al activarlo, esos registros irán a producción.
+
+### 5.2 QR del ticket
+
+El entorno del QR sigue al negocio:
+
+| Situación del negocio | QR que se imprime |
+|---|---|
+| Activado para producción | `www2.agenciatributaria.gob.es` (cotejo real). Sale aunque el interruptor esté apagado un momento, porque sus registros solo pueden ir allí. |
+| Activado, pero algo no cuadra (NIF cambiado, entidad simulada, sin declaración) | Ninguno (`PRODUCCION_NO_LISTA`) hasta arreglarlo |
+| Sin activar, en una base solo de producción | Ninguno (`SIN_ACTIVAR_PRODUCCION`) |
+| Sin activar, en QA | El de pruebas, como hasta ahora |
+
+`fiscal/qr/aeat-qr.mjs` ya admite `PRODUCCION`.
+
+### 5.3 Envío automático de producción
+
+El envío automático es obligatorio y no tiene interruptor propio. Funciona para los negocios listos (interruptor encendido y negocio activado):
+
+- tras cada venta, con un disparador;
+- además, con un barrido cada minuto que recoge los reintentos y las esperas de la AEAT.
+
+La base de datos avisa a `verifactu-worker` en modo `AUTOMATICO` con un token que solo está en Vault. El trabajador lo comprueba con `abc_verifactu_prod_validar_auto`, que también exige que el negocio esté listo.
+
+Para avisar hacen falta dos secretos más de Vault: la dirección del trabajador y la clave pública. Se guardarán al llevar el motor a producción. En QA no existen, así que no avisa a nadie.
+
+En QA, el barrido queda programado cada minuto y no hace nada, porque no hay ningún negocio activado.
+
+La pantalla del administrador muestra una fila nueva, «6. Envío automático», y una nota sobre el QR cuando el negocio está activado.
+
+### 5.4 Pruebas
+
+| Prueba | Resultado |
+|---|---|
+| PGlite, sección 18 | PASS. Cubre: token, permisos, QR de pruebas y de producción, `PRODUCCION_NO_LISTA`, cola de pruebas cerrada para negocios activados, aviso solo con todo configurado, espera de 10 s, barrido, validación del token, lote de producción, interruptor apagado, `solo_produccion`, repetición de la migración y cadena válida. |
+| `aeat-qr-contract` | 11 correctas |
+| Pruebas `tests/fiscal` | 161 correctas |
+| Comprobación de tipos del trabajador (Deno) | OK |
+| Contrato de seguridad de funciones (`p2-edge-security`) | OK |
+| QA: migración aplicada | Las 14 funciones instaladas son idénticas al archivo (md5). El núcleo de la cola solo lo puede ejecutar el dueño, ni siquiera `service_role`. |
+| QA: comprobaciones dentro de una transacción deshecha | Con un negocio activado de prueba: cola de pruebas `ENTIDAD_EN_PRODUCCION`, aviso de pruebas no, aviso de producción no (sin configurar), barrido 0. Sin activar: la cola de pruebas sigue llegando al núcleo, así que el trabajador de QA no cambia. Token equivocado: `TOKEN_NO_VALIDO`. |
+
+En QA, la comprobación previa de la migración falló la primera vez: allí `vault.create_secret` tiene 4 parámetros. Se corrigió la comprobación y se aplicó; no llegó a cambiar nada antes del fallo.
+
+Después, QA quedó intacto: interruptor apagado, ningún negocio activado, ningún evento, nada en envío y QA-A1 sin cambios. El barrido ya se ejecutó sin errores.
+
+## 6. Lo que falta del paso 6d
 
 | Parte | Qué | Necesita |
 |---|---|---|
 | ~~2. Pantalla del administrador~~ | Hecha (apartado 4). | — |
-| **3. QR de producción** | El ticket muestra la dirección de cotejo de producción si el negocio está activado y el interruptor encendido. | Nada nuevo |
-| **4. Envío automático de producción** | Igual que el de pruebas (fase 4), con su propio token y su propio barrido, apagado por defecto. | Nada nuevo |
-| **5. Llevar el motor a producción** | Versión de producción de las migraciones 2 a 6d (sin la dirección del trabajador de QA y sin el barrido de cada minuto hasta activarlo), ensayada antes en una copia local de producción. Activar pg_net y pg_cron. Desplegar `verifactu-worker`. Todo con el interruptor apagado. | **Autorización expresa del propietario** para cada cosa que se haga en producción |
+| ~~3. QR de producción~~ | Hecho (apartado 5). | — |
+| ~~4. Envío automático de producción~~ | Hecho (apartado 5). | — |
+| **5. Llevar el motor a producción** | Versión de producción de las migraciones 2 a 6d-3 (sin la dirección del trabajador de QA), ensayada antes en una copia local de producción. Activar pg_net y pg_cron. Poner `solo_produccion` a verdadero. Guardar en Vault la dirección de `verifactu-worker` y la clave pública. Desplegar `verifactu-worker`. Todo con el interruptor apagado. | **Autorización expresa del propietario** para cada cosa que se haga en producción |
 | **6. Antes del primer negocio** | El propietario firma la declaración de producción, guarda el certificado del negocio como secreto y enciende el interruptor. | Decisión 3 y autorización |

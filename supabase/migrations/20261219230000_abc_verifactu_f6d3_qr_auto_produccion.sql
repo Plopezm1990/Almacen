@@ -30,7 +30,8 @@ begin
      or (to_regprocedure('public.abc_verifactu_qa_reclamar_lote(text,uuid,integer)') is null
          and to_regprocedure('private.abc_verifactu_cola_reclamar_lote(text,uuid,integer)') is null)
      or to_regclass('vault.decrypted_secrets') is null
-     or to_regprocedure('vault.create_secret(text,text,text)') is null then
+     or (to_regprocedure('vault.create_secret(text,text,text,uuid)') is null
+         and to_regprocedure('vault.create_secret(text,text,text)') is null) then
     raise exception 'f6d3: faltan las partes 1 y 2 del paso 6d, la cola VERI*FACTU o Vault';
   end if;
 end $$;
