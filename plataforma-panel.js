@@ -624,6 +624,7 @@
     abc_verifactu_prod_estado_local: true,
     abc_verifactu_prod_interruptor: true,
     abc_verifactu_prod_activar_obligado: true,
+    abc_verifactu_prod_entidad_fiscal: true,
     abc_verifactu_prod_desactivar_obligado: true,
     abc_verifactu_prod_negocio: true,
     abc_verifactu_declaracion_leer: true,

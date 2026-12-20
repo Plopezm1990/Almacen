@@ -47,6 +47,7 @@ const MIG6D3 = await readFile(path.join(raiz, 'supabase/migrations/2026121923000
 const MIG6D5 = await readFile(path.join(raiz, 'supabase/migrations/20261219236000_abc_verifactu_f6d5_exportar_produccion.sql'), 'utf8');
 const MIG6D4 = await readFile(path.join(raiz, 'supabase/migrations/20261219233000_abc_verifactu_f6d4_cadena_solo_activados.sql'), 'utf8');
 const MIG6D6 = await readFile(path.join(raiz, 'supabase/migrations/20261220100000_abc_verifactu_f6d6_consola_plataforma.sql'), 'utf8');
+const MIG6D7 = await readFile(path.join(raiz, 'supabase/migrations/20261220110000_abc_verifactu_f6d7_entidad_real.sql'), 'utf8');
 
 let fallos = 0;
 function check(nombre, ok, detalle = '') {
@@ -1366,6 +1367,63 @@ const perm6d6 = await uno(db, `select has_function_privilege('anon', 'public.pla
 check('6d-6: permisos: anon no puede listar locales; las sesiones sí (y el servidor decide)', !perm6d6.a && perm6d6.b, JSON.stringify(perm6d6));
 check('6d-6: la migración aplicada dos veces no falla', (await exec(db, MIG6D6)).ok && (await locales21()).ok === true);
 check('la cadena completa sigue siendo válida tras la fase 6d-6', (await cadenaOk()).ok === true);
+
+// 22. Fase 6d (parte 7): datos fiscales reales de la entidad (hasta ahora toda entidad nacía simulada y no había forma de cambiarlo)
+const m6d7 = await exec(db, MIG6D7);
+check('6d-7: la migración se aplica', m6d7.ok, m6d7.error);
+check('6d-7: la migración no lleva ningún NIF ni certificado ni dirección de la AEAT', !/'(?=[A-Z0-9]*\d)[A-Z0-9]{9}'/.test(MIG6D7)
+  && !/BEGIN CERTIFICATE|PRIVATE KEY|agenciatributaria|prewww|flqercbgpgmmfaakrwkc|qjqorixtkilwsndqayyx/.test(MIG6D7));
+const nifOk = async (v) => (await uno(db, `select private.abc_verifactu_nif_valido($1) r`, [v])).r;
+const buenos = await Promise.all(['12345678Z', 'X1234567L', 'Z1234567R', 'B12345674', 'b-1234567 4', '89890001K'].map(nifOk));
+const malos = await Promise.all(['12345678A', 'B12345675', 'QA-A2-TEST', '', null, '1234567Z', 'I12345674'].map(nifOk));
+check('6d-7: NIF, NIE y CIF con control: los buenos pasan (con espacios o guiones también) y los malos no', buenos.every((x) => x === true) && malos.every((x) => x === false),
+  JSON.stringify({ buenos, malos }));
+const entidad22 = (real, ent, nombre, nif, op, u = ADMIN, motivo = 'Datos del titular, con su autorización', rol = 'authenticated') =>
+  como6(u, `select public.abc_verifactu_prod_entidad_fiscal($1, $2, $3, $4, $5, $6, $7) r`, [E, ent, real, nombre, nif, motivo, op], rol);
+const fila22 = async (ent) => uno(db, `select nombre_legal, identificador_fiscal, simulada, version from public.entidades_fiscales where id = $1`, [ent]);
+const eventos22 = async (tipo) => (await uno(db, `select count(*)::int n from private.abc_verifactu_produccion_eventos where tipo = $1`, [tipo])).n;
+check('6d-7: solo el administrador: los demás SIN_PERMISO; anon no puede; sin motivo no', (await entidad22(true, ENT_SIN_NIF, 'Chocolatería De Ejemplo SL', 'B12345674', 'op-6d7-u1', U1)).motivo === 'SIN_PERMISO'
+  && (await entidad22(true, ENT_SIN_NIF, 'Chocolatería De Ejemplo SL', 'B12345674', 'op-6d7-null', null)).motivo === 'SIN_PERMISO'
+  && /permission denied/.test((await entidad22(true, ENT_SIN_NIF, 'X SL', 'B12345674', 'op-6d7-anon', ADMIN, 'Motivo', 'anon')).error || '')
+  && (await entidad22(true, ENT_SIN_NIF, 'Chocolatería De Ejemplo SL', 'B12345674', 'op-6d7-mot', ADMIN, ' ')).motivo === 'MOTIVO_REQUERIDO');
+check('6d-7: NIF con el control mal o razón social vacía se rechazan, y la entidad no cambia',
+  (await entidad22(true, ENT_SIN_NIF, 'Chocolatería De Ejemplo SL', 'B12345675', 'op-6d7-nifmal')).motivo === 'NIF_INVALIDO'
+  && (await entidad22(true, ENT_SIN_NIF, ' ', 'B12345674', 'op-6d7-nommal')).motivo === 'NOMBRE_INVALIDO'
+  && (await fila22(ENT_SIN_NIF)).simulada === true && (await fila22(ENT_SIN_NIF)).identificador_fiscal === null);
+const r22 = await entidad22(true, ENT_SIN_NIF, '  Chocolatería   De Ejemplo SL ', 'b-1234567 4', 'op-6d7-real');
+const f22 = await fila22(ENT_SIN_NIF);
+check('6d-7: el administrador escribe la razón social y el NIF y la entidad pasa a real', r22.ok && r22.simulada === false && r22.nif_final === '674'
+  && f22.simulada === false && f22.identificador_fiscal === 'B12345674' && f22.nombre_legal === 'Chocolatería De Ejemplo SL', JSON.stringify({ r22, f22 }));
+const ev22 = await uno(db, `select resultado::text t, motivo, actor from private.abc_verifactu_produccion_eventos where operation_id = 'op-6d7-real'`);
+check('6d-7: queda en el registro de cambios con su motivo, sin el NIF completo', ev22?.motivo === 'Datos del titular, con su autorización'
+  && ev22.actor === ADMIN && !ev22.t.includes('B12345674'), JSON.stringify(ev22));
+const rep22 = await entidad22(true, ENT_SIN_NIF, 'Otra SL', '12345678Z', 'op-6d7-real');
+check('6d-7: repetir la misma operación devuelve lo mismo y no cambia nada', rep22.replayed === true && (await fila22(ENT_SIN_NIF)).identificador_fiscal === 'B12345674'
+  && (await eventos22('ENTIDAD_REAL')) === 1);
+const est22 = await estLocal();
+check('6d-7: la entidad con registros encadenados no puede cambiar de NIF ni de razón social',
+  (await entidad22(true, ENT, 'Bar "Peña" & Cía SL', 'B12345674', 'op-6d7-otro-nif')).motivo === 'ENTIDAD_CON_REGISTROS'
+  && (await entidad22(true, ENT, 'Otro nombre SL', '89890001K', 'op-6d7-otro-nom')).motivo === 'ENTIDAD_CON_REGISTROS'
+  && (await fila22(ENT)).simulada === true, JSON.stringify(est22.entidad));
+const r22b = await entidad22(true, ENT, 'Bar "Peña" & Cía SL', '89890001K', 'op-6d7-ent');
+check('6d-7: con los mismos datos que su cadena sí se marca como real (y la pantalla lo ve)', r22b.ok && (await fila22(ENT)).simulada === false
+  && (await estLocal()).entidad?.simulada === false, JSON.stringify(r22b));
+const act22 = await activar(ENT, '89890001K', 'NEG1', 'op-6d7-act');
+check('6d-7: con el negocio activado no se puede tocar la entidad (ni volver a simulada)', act22.ok
+  && (await entidad22(false, ENT, null, null, 'op-6d7-sim-activo')).motivo === 'OBLIGADO_ACTIVO'
+  && (await entidad22(true, ENT, 'Bar "Peña" & Cía SL', '89890001K', 'op-6d7-real-activo')).motivo === 'OBLIGADO_ACTIVO', JSON.stringify(act22));
+await desactivar(ENT, 'op-6d7-des');
+const sim22 = await entidad22(false, ENT, null, null, 'op-6d7-sim');
+check('6d-7: desactivado el negocio, se puede volver a simulada y queda registrado', sim22.ok && sim22.simulada === true && (await fila22(ENT)).simulada === true
+  && (await eventos22('ENTIDAD_SIMULADA')) === 1 && (await fila22(ENT)).identificador_fiscal === '89890001K', JSON.stringify(sim22));
+check('6d-7: la pantalla del administrador ve el cambio en «Últimos cambios»', ((await estLocal()).eventos || []).some((e) => e.tipo === 'ENTIDAD_SIMULADA'));
+check('6d-7: entidad de otra empresa o inexistente: ENTIDAD_NO_ENCONTRADA', (await entidad22(false, '00000000-0000-4000-8000-000000000999', null, null, 'op-6d7-nada')).motivo === 'ENTIDAD_NO_ENCONTRADA');
+const perm6d7 = await uno(db, `select has_function_privilege('anon', 'public.abc_verifactu_prod_entidad_fiscal(text,uuid,boolean,text,text,text,text)', 'execute') a,
+  has_function_privilege('authenticated', 'public.abc_verifactu_prod_entidad_fiscal(text,uuid,boolean,text,text,text,text)', 'execute') b,
+  has_function_privilege('authenticated', 'private.abc_verifactu_nif_valido(text)', 'execute') c`);
+check('6d-7: permisos: anon no; las sesiones sí (y el servidor decide); la comprobación del NIF es interna', !perm6d7.a && perm6d7.b && !perm6d7.c, JSON.stringify(perm6d7));
+check('6d-7: la migración aplicada dos veces no falla', (await exec(db, MIG6D7)).ok);
+check('la cadena completa sigue siendo válida tras la fase 6d-7', (await cadenaOk()).ok === true);
 
 await db.close();
 console.log(fallos === 0 ? '\nVERIFACTU_F3_COLA=PASS' : `\nVERIFACTU_F3_COLA=FAIL (${fallos})`);

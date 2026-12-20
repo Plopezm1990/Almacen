@@ -124,3 +124,25 @@ test("paso 6d-6: la consola de la plataforma monta la misma sección con su prop
   const qa = fuente.slice(fuente.indexOf("function VerifactuPanelQa("), fuente.indexOf("function ConfigFiscalSelect("));
   assert.ok(/configRpc\("abc_verifactu_qa_estado_local"/.test(qa) && !qa.includes("verifactuProdClienteConsola"));
 });
+
+test("paso 6d-7: datos fiscales reales de la entidad desde la sección de producción (NIF dos veces, autorización y motivo)", () => {
+  const comp = fuente.slice(fuente.indexOf("function VerifactuProduccionAdmin("), fuente.indexOf("function montarVerifactuProduccionConsola("));
+  assert.ok(comp.includes('verifactuProdRpc("abc_verifactu_prod_entidad_fiscal", { p_empresa_id: empresaId, p_entidad_fiscal_id: entidad.entidad_fiscal_id, p_real: real, p_nombre_legal: real ? nombreLegal : null, p_nif: real ? nifLimpio : null, p_motivo: motivo, p_operation_id: accion.op })'));
+  // El botón de guardar solo se habilita con razón social, NIF válido escrito dos veces, la autorización del titular y el motivo.
+  assert.ok(/accion\.tipo === "ENTIDAD" \? motivoValido && nombreLegal\.length >= 2 && nombreLegal\.length <= 120 && nifEntidadValido\s+&& \(accion\.nif2 \|\| ""\)/.test(comp));
+  assert.ok(comp.includes("accion.autorizado === true") && comp.includes("verifactuNifValido(nifLimpio)"));
+  // La comprobación del NIF del navegador da lo mismo que la del servidor en los casos de la prueba PGlite.
+  const ini = fuente.indexOf("function verifactuNifValido(");
+  const nifOk = new Function(fuente.slice(ini, fuente.indexOf("function verifactuProdOperacion(")) + "; return verifactuNifValido;")();
+  assert.deepEqual(["12345678Z", "X1234567L", "Z1234567R", "B12345674", "b-1234567 4", "89890001K"].map(nifOk), [true, true, true, true, true, true]);
+  assert.deepEqual(["12345678A", "B12345675", "QA-A2-TEST", "", null, "1234567Z", "I12345674"].map(nifOk), [false, false, false, false, false, false, false]);
+  // Con el negocio activado no se ofrece: el servidor también lo impide (OBLIGADO_ACTIVO).
+  assert.ok(comp.includes('!negocioActivo ? h(Btn, { small: true, variant: "ghost", onClick: () => abrir("ENTIDAD") }'));
+  assert.ok(comp.includes('!negocioActivo && entidad.simulada === false ? h(Btn, { small: true, variant: "ghost", onClick: () => abrir("SIMULAR") }'));
+  for (const m of ["OBLIGADO_ACTIVO", "NOMBRE_INVALIDO", "NIF_INVALIDO", "ENTIDAD_CON_REGISTROS"]) assert.ok(fuente.includes(`  ${m}: "`), m);
+  assert.ok(fuente.includes('ENTIDAD_REAL: "Entidad fiscal marcada como real", ENTIDAD_SIMULADA: "Entidad fiscal vuelta a simulada"'));
+  // La consola y el canal estrecho la dejan pasar, y nada más nuevo.
+  const prelock = readFileSync(new URL("../../owner-bootstrap-prelock.js", import.meta.url), "utf8");
+  const panel = readFileSync(new URL("../../plataforma-panel.js", import.meta.url), "utf8");
+  assert.ok(prelock.includes("    abc_verifactu_prod_entidad_fiscal: true,") && panel.includes("    abc_verifactu_prod_entidad_fiscal: true,"));
+});
