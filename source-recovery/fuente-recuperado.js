@@ -6239,7 +6239,7 @@ function GestionAlmacen() {
         const data = [];
         const tamanoPagina = 1e3;
         for (let desde = 0; desde < 5e4; desde += tamanoPagina) {
-          const pagina = await supabase.from("movimientos_stock").select("id,producto_id,tipo,delta_almacen,movimiento_original_id").eq("empresa_id", empresaId).eq("local_id", localActivoId).in("tipo", ["VENTA", "REVERSO"]).gte("created_at", inicio.toISOString()).order("id", { ascending: true }).range(desde, desde + tamanoPagina - 1);
+          const pagina = await supabase.from("movimientos_stock").select("id,producto_id,tipo,delta_almacen,delta_piso,movimiento_original_id").eq("empresa_id", empresaId).eq("local_id", localActivoId).in("tipo", ["VENTA", "REVERSO", "TRASLADO_INTERNO"]).gte("created_at", inicio.toISOString()).order("id", { ascending: true }).range(desde, desde + tamanoPagina - 1);
           if (pagina.error) throw pagina.error;
           const filas = Array.isArray(pagina.data) ? pagina.data : [];
           data.push(...filas);
@@ -12431,16 +12431,25 @@ function textoAvisoStockVentaTpv(nombre, reparto) {
 }
 // H-15: lo vendido HOY que salio del almacen porque el piso no alcanzaba (VENTA con delta_almacen < 0, menos los reversos de esas ventas),
 // por producto. Es el «deficit del piso» que el Encargado ve en pendientes para reponerlo con un traspaso.
+// E1 (20/12/2026): antes el aviso no se apagaba al reponer, porque no se miraban los traspasos. Ahora se recorren los movimientos en orden
+// (por id) y un traspaso interno que entra en el piso (TRASLADO_INTERNO con delta_piso > 0) descuenta lo que haya por reponer en ese momento;
+// lo que sobre no se guarda para ventas posteriores (si se repuso antes de vender, esa venta ya salio del piso y no genera deficit).
+// Un traspaso del piso al almacen no cambia nada: el deficit solo nace de ventas. Los traspasos no se pueden revertir (solo las ventas).
 function pisoPorReponerDeMovimientosTpv(movimientos, productos) {
-  const lista = Array.isArray(movimientos) ? movimientos : [];
-  const idsVenta = new Set(lista.filter((m22) => m22 && m22.tipo === "VENTA").map((m22) => String(m22.id)));
+  const lista = (Array.isArray(movimientos) ? movimientos : []).filter(Boolean).slice()
+    .sort((a22, b2) => Number(a22.id) - Number(b2.id));
+  const idsVenta = new Set(lista.filter((m22) => m22.tipo === "VENTA").map((m22) => String(m22.id)));
   const neto = new Map();
+  const r6 = (v) => Math.round(v * 1e6) / 1e6;
   for (const m22 of lista) {
-    if (!m22) continue;
-    const esVenta = m22.tipo === "VENTA";
-    const esReversoDeVenta = m22.tipo === "REVERSO" && m22.movimiento_original_id != null && idsVenta.has(String(m22.movimiento_original_id));
-    if (!esVenta && !esReversoDeVenta) continue;
-    neto.set(m22.producto_id, (neto.get(m22.producto_id) || 0) - (Number(m22.delta_almacen) || 0));
+    const actual = neto.get(m22.producto_id) || 0;
+    const original = m22.movimiento_original_id != null ? String(m22.movimiento_original_id) : null;
+    if (m22.tipo === "VENTA" || (m22.tipo === "REVERSO" && original && idsVenta.has(original))) {
+      neto.set(m22.producto_id, r6(Math.max(0, actual - (Number(m22.delta_almacen) || 0))));
+    } else if (m22.tipo === "TRASLADO_INTERNO") {
+      const alPiso = Number(m22.delta_piso) || 0;
+      if (alPiso > 0) neto.set(m22.producto_id, r6(Math.max(0, actual - alPiso)));
+    }
   }
   const resultado = [];
   neto.forEach((cantidad, id) => {

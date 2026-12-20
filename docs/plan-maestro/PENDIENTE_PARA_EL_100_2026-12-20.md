@@ -51,7 +51,7 @@ Decididas el 20/12: el propietario acepta todas las recomendaciones (columna «D
 
 | # | Qué | Quién |
 |---|---|---|
-| E1 | H-15: el aviso «Piso por reponer» no se apaga al reponer | Claude |
+| E1 | H-15: el aviso «Piso por reponer» no se apaga al reponer | Claude. **Hecho en el programa** (20/12): ahora descuenta los traspasos al piso. Sin migración: [E1_PISO_POR_REPONER_SE_APAGA_2026-12-20.md](E1_PISO_POR_REPONER_SE_APAGA_2026-12-20.md). Falta la prueba visual de Codex |
 | E2 | En la consola del administrador, el navegador muestra avisos «El almacenamiento no respondió a tiempo». Vienen de la aplicación del negocio, que intenta cargar en segundo plano. No afectan a nada, pero ensucian la consola | Claude |
 | E3 | Limpieza de QA: cuentas de prueba, cuentas abiertas, ventas sin documento y stock del agua. No se toca QA-A1 sin autorización | Propietario decide qué se limpia |
 | E4 | F1-02: el terminal sembrado de QA-A2 no tiene un identificador estándar (solo datos de QA) | Claude, con E3 |
