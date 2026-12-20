@@ -24,8 +24,8 @@ test("el componente existe y se muestra justo después del panel VERI*FACTU", ()
 });
 
 test("lee y firma con las funciones del servidor y el módulo de la declaración", () => {
-  assert.ok(comp.includes('configRpc("abc_verifactu_declaracion_leer", { p_empresa_id: empresaId, p_local_id: localId })'));
-  assert.ok(comp.includes('configRpc("abc_verifactu_declaracion_firmar", { p_empresa_id: empresaId, p_local_id: localId, p_entorno: entorno, p_datos: datosForm, p_operation_id: op })'));
+  assert.ok(comp.includes('verifactuProdRpc("abc_verifactu_declaracion_leer", { p_empresa_id: empresaId, p_local_id: localId })'));
+  assert.ok(comp.includes('verifactuProdRpc("abc_verifactu_declaracion_firmar", { p_empresa_id: empresaId, p_local_id: localId, p_entorno: entorno, p_datos: datosForm, p_operation_id: op })'));
   assert.ok(comp.includes('import("./fiscal/verifactu/declaracion-responsable.mjs")'));
   assert.ok(existsSync(new URL("../../fiscal/verifactu/declaracion-responsable.mjs", import.meta.url)));
   for (const f of ["contenidoDeclaracion", "pdfDeclaracion", "validarDeclaracion", "COMPONENTES_LA_SUITE"]) assert.ok(comp.includes(`modulo.${f}`) || comp.includes(`modulo?.${f}`), f);

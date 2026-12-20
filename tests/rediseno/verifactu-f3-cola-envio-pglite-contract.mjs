@@ -46,6 +46,7 @@ const MIG6D2 = await readFile(path.join(raiz, 'supabase/migrations/2026121922000
 const MIG6D3 = await readFile(path.join(raiz, 'supabase/migrations/20261219230000_abc_verifactu_f6d3_qr_auto_produccion.sql'), 'utf8');
 const MIG6D5 = await readFile(path.join(raiz, 'supabase/migrations/20261219236000_abc_verifactu_f6d5_exportar_produccion.sql'), 'utf8');
 const MIG6D4 = await readFile(path.join(raiz, 'supabase/migrations/20261219233000_abc_verifactu_f6d4_cadena_solo_activados.sql'), 'utf8');
+const MIG6D6 = await readFile(path.join(raiz, 'supabase/migrations/20261220100000_abc_verifactu_f6d6_consola_plataforma.sql'), 'utf8');
 
 let fallos = 0;
 function check(nombre, ok, detalle = '') {
@@ -1334,6 +1335,37 @@ check('6d-5: un negocio que nunca se activó para producción no exporta nada de
   && (await negocio()).alguna_vez === false);
 await exec(db, `insert into private.abc_verifactu_obligados_produccion select * from obligados_copia`);
 check('6d-5: la migración aplicada dos veces no falla', (await exec(db, MIG6D5)).ok);
+
+// 21. Fase 6d (parte 6): producción también desde la consola de la plataforma (el administrador no es de ningún negocio)
+const sinLocales = await exec(db, MIG6D6);
+check('6d-6: sin la tabla de locales la migración no se aplica', !sinLocales.ok && /f6d6:/.test(sinLocales.error), sinLocales.error);
+await exec(db, `create table public.locales (id text primary key, empresa_id text not null, nombre text, activo boolean, created_at timestamptz default now(), datos jsonb);
+  insert into public.locales(id, empresa_id, nombre, activo) values ('${L}', '${E}', 'Local "Centro" <b>', true), ('LOC-VF3-CERRADO', '${E}', 'Antiguo', false),
+    ('LOC-OTRA', 'EMP-OTRA', 'De otra empresa', true)`);
+const m6d6 = await exec(db, MIG6D6);
+check('6d-6: la migración se aplica', m6d6.ok, m6d6.error);
+check('6d-6: la migración no lleva ningún NIF ni certificado ni dirección de la AEAT', !/'(?=[A-Z0-9]*\d)[A-Z0-9]{9}'/.test(MIG6D6)
+  && !/BEGIN CERTIFICATE|PRIVATE KEY|agenciatributaria|prewww|flqercbgpgmmfaakrwkc|qjqorixtkilwsndqayyx/.test(MIG6D6));
+const locales21 = (u = ADMIN, emp = E, rol = 'authenticated') => como6(u, `select public.plataforma_listar_locales($1) r`, [emp], rol);
+const lc = await locales21();
+check('6d-6: el administrador ve los locales de la empresa (activos primero), solo id, nombre y si está activo', lc.ok && lc.locales.length === 2
+  && lc.locales[0].id === L && lc.locales[0].activo === true && lc.locales[1].activo === false
+  && lc.locales.every((x) => Object.keys(x).sort().join() === 'activo,id,nombre'), JSON.stringify(lc));
+check('6d-6: no mezcla locales de otra empresa', !JSON.stringify(lc).includes('LOC-OTRA'));
+check('6d-6: nadie más ve los locales; anon no puede; empresa vacía o enorme se rechaza', (await locales21(U1)).motivo === 'SIN_PERMISO'
+  && (await locales21(null)).motivo === 'SIN_PERMISO' && /permission denied/.test((await locales21(ADMIN, E, 'anon')).error || '')
+  && (await locales21(ADMIN, '')).motivo === 'PARAMETROS_INVALIDOS' && (await locales21(ADMIN, 'x'.repeat(201))).motivo === 'PARAMETROS_INVALIDOS');
+const leer21 = (u, local = L) => como6(u, `select public.abc_verifactu_declaracion_leer($1, $2) r`, [E, local]);
+const dAdmin = await leer21(ADMIN, 'LOC-VF3-CERRADO');
+check('6d-6: el administrador lee las declaraciones sin permisos en el local y solo puede firmar la de producción', dAdmin.ok === true
+  && dAdmin.puede_firmar?.PRODUCCION === true && dAdmin.puede_firmar?.PRUEBAS === false && Array.isArray(dAdmin.historial), JSON.stringify(dAdmin).slice(0, 300));
+check('6d-6: los demás, igual que antes: con permisos sí, sin sesión no', (await leer21(U1)).ok === true && (await leer21(null)).motivo === 'SIN_PERMISO');
+check('6d-6: quien no es administrador ni tiene permisos en el local sigue sin poder leerlas', (await leer21('55555555-5555-4555-8555-555555555555')).motivo === 'SIN_PERMISO');
+const perm6d6 = await uno(db, `select has_function_privilege('anon', 'public.plataforma_listar_locales(text)', 'execute') a,
+  has_function_privilege('authenticated', 'public.plataforma_listar_locales(text)', 'execute') b`);
+check('6d-6: permisos: anon no puede listar locales; las sesiones sí (y el servidor decide)', !perm6d6.a && perm6d6.b, JSON.stringify(perm6d6));
+check('6d-6: la migración aplicada dos veces no falla', (await exec(db, MIG6D6)).ok && (await locales21()).ok === true);
+check('la cadena completa sigue siendo válida tras la fase 6d-6', (await cadenaOk()).ok === true);
 
 await db.close();
 console.log(fallos === 0 ? '\nVERIFACTU_F3_COLA=PASS' : `\nVERIFACTU_F3_COLA=FAIL (${fallos})`);

@@ -32,12 +32,25 @@
     plataforma_resumen_eliminacion: true,
     plataforma_exportar_empresa: true,
     plataforma_preparar_eliminacion: true,
-    plataforma_eliminar_empresa: true
+    plataforma_eliminar_empresa: true,
+    // D6 6d-6: sección VERI*FACTU de producción dentro de la consola de la plataforma. El administrador no pertenece a
+    // ningún negocio, así que la barrera no se abre para él. Todas comprueban en el servidor que quien llama es el
+    // administrador de la plataforma; la declaración de pruebas sigue pidiendo permisos en el local.
+    plataforma_listar_locales: true,
+    abc_verifactu_prod_estado_local: true,
+    abc_verifactu_prod_interruptor: true,
+    abc_verifactu_prod_activar_obligado: true,
+    abc_verifactu_prod_desactivar_obligado: true,
+    abc_verifactu_prod_negocio: true,
+    abc_verifactu_declaracion_leer: true,
+    abc_verifactu_declaracion_firmar: true
   };
   // Única Edge Function que puede llamarse por el canal previo a la barrera: la que crea la cuenta del dueño
   // de una empresa cliente (comprueba en el servidor que quien llama es administrador de la plataforma).
   var FUNCIONES_PERMITIDAS = {
-    "plataforma-crear-propietario": true
+    "plataforma-crear-propietario": true,
+    // D6 6d-6: trabajador de producción (envío manual y exportación), solo para el administrador de la plataforma.
+    "verifactu-worker": true
   };
 
   // Interlock adicional sobre la barrera P1: aunque el código histórico pida
@@ -455,7 +468,10 @@
     try { datos = texto ? JSON.parse(texto) : null; } catch (e) {}
     if (!respuesta.ok) {
       var detalle = datos && (datos.message || datos.details || datos.hint);
-      throw new Error(detalle || ("RPC bootstrap HTTP " + respuesta.status));
+      var errorRpc = new Error(detalle || ("RPC bootstrap HTTP " + respuesta.status));
+      errorRpc.status = respuesta.status;
+      errorRpc.datos = datos;
+      throw errorRpc;
     }
     return datos;
   };
@@ -483,7 +499,11 @@
     try { datos = texto ? JSON.parse(texto) : null; } catch (e) {}
     if (!respuesta.ok) {
       var detalle = datos && (datos.error || datos.message || datos.msg);
-      throw new Error(detalle || ("Función de servidor HTTP " + respuesta.status));
+      // Se conserva la respuesta (p. ej. {ok:false, motivo}) para que quien llama pueda explicar el motivo.
+      var errorFuncion = new Error(detalle || ("Función de servidor HTTP " + respuesta.status));
+      errorFuncion.status = respuesta.status;
+      errorFuncion.datos = datos;
+      throw errorFuncion;
     }
     return datos;
   };
