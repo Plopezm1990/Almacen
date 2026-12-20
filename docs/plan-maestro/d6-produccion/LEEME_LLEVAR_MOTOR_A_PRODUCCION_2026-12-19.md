@@ -210,3 +210,21 @@ Las huellas se calculan con la consulta que llevan los candados del paquete.
     - cola de pg_net vacía.
   - Vuelta atrás: volver a publicar desde Netlify el despliegue del commit `220a4246`.
   - Falta: que el propietario entre con el administrador, pulse «VERI*FACTU · producción» en una empresa y compruebe que todo sale apagado.
+
+### Paso 6 (20/12, cierre): comprobado con el administrador real
+
+- El propietario entró en producción con la cuenta de administrador y abrió «VERI*FACTU · producción» en una empresa activa con un solo local. La sección cargó dentro de la consola y mostró:
+  - envío real apagado;
+  - declaración responsable de producción sin firmar;
+  - entidad fiscal marcada como «Simulada (de pruebas)»;
+  - negocio sin activar;
+  - «¿Puede enviar ya?»: el envío real está apagado;
+  - envío automático configurado;
+  - 0 registros;
+  - «Encender el envío real…» deshabilitado.
+- La entidad de esa empresa es simulada, así que no se podría activar para producción. Es lo esperado: todavía no hay ningún negocio real (decisión 3).
+- Base de datos de producción, solo leyendo, después de abrirla: interruptor apagado, 0 negocios activados, 0 registros, 0 envíos, 0 declaraciones, 0 eventos y cola de pg_net vacía. Abrir la sección no escribió nada.
+- **Paso 6 terminado.** Lo siguiente, antes del primer negocio real, depende de la decisión 3:
+  - firmar la declaración de producción;
+  - el certificado del negocio;
+  - activar el negocio y encender el interruptor.
