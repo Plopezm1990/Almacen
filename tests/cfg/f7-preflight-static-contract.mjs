@@ -359,6 +359,10 @@ const EXCLUIDAS = new Set([
   // VERI*FACTU propio, paso 6d parte 5 (19/12, D6): exportación de los registros de producción. Lo prueba:
   //   tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs
   '20261219236000_abc_verifactu_f6d5_exportar_produccion.sql',
+  // VERI*FACTU propio, paso 6d parte 6 (20/12, D6): la consola de la plataforma lista los locales de una
+  // empresa y el administrador puede leer la declaración responsable. Lo prueba:
+  //   tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs
+  '20261220100000_abc_verifactu_f6d6_consola_plataforma.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -565,6 +569,9 @@ const JUSTIFICACION = {
   ],  '20261219233000_abc_verifactu_f6d4_cadena_solo_activados.sql': [
     'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
   ],  '20261219236000_abc_verifactu_f6d5_exportar_produccion.sql': [
+    'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
+  ],
+  '20261220100000_abc_verifactu_f6d6_consola_plataforma.sql': [
     'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
   ],
 };

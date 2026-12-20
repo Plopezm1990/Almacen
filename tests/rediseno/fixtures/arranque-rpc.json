@@ -24,5 +24,6 @@
   "plataforma_resumen_eliminacion": { "clase": "canal_bootstrap", "script": "plataforma-panel.js" },
   "plataforma_preparar_eliminacion": { "clase": "canal_bootstrap", "script": "plataforma-panel.js" },
   "plataforma_eliminar_empresa": { "clase": "canal_bootstrap", "script": "plataforma-panel.js" },
-  "plataforma_listar_empresas": { "clase": "canal_bootstrap", "script": "plataforma-panel.js" }
+  "plataforma_listar_empresas": { "clase": "canal_bootstrap", "script": "plataforma-panel.js" },
+  "plataforma_listar_locales": { "clase": "canal_bootstrap", "script": "plataforma-panel.js" }
 }
