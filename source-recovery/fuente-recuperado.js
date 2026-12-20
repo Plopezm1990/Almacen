@@ -29091,7 +29091,7 @@ function guardarTerminalNavegadorQA(clave, terminalId) {
 // arts. 20 y 21; especificación AEAT del QR v0.5.0). Va al principio del ticket, con «QR tributario:»
 // encima y «VERI*FACTU» debajo, y mide 35 mm al imprimir. Los datos (NIF, serie y número, fecha e
 // importe) son los del registro remitido; el navegador solo construye la URL y dibuja la matriz.
-function QrVerifactuTicket({ empresaId, localId, ventaFiscalId }) {
+function QrVerifactuTicket({ empresaId, localId, ventaFiscalId, onEmisor }) {
   const h = import_react4.default.createElement;
   const [qr, setQr] = (0, import_react4.useState)(null);
   const [cargando, setCargando] = (0, import_react4.useState)(Boolean(empresaId && localId && ventaFiscalId));
@@ -29112,6 +29112,8 @@ function QrVerifactuTicket({ empresaId, localId, ventaFiscalId }) {
         const datos = moduloQr.buildVerifactuTicketQr({ entorno: data.entorno, nif: data.nif, numserie: data.numserie, fecha: data.fecha, importe: data.importe });
         const svg = moduloMatriz.renderQrSvg(datos.url, { quietZone: 4 });
         if (vigente) setQr({ url: datos.url, textLabel: datos.textLabel, modalityLabel: datos.modalityLabel, entorno: datos.entorno, svg, anulada: data.anulada === true });
+        // 6d-8: la cabecera del ticket imprime el mismo emisor que el QR y que el registro enviado a la AEAT.
+        if (vigente && typeof onEmisor === "function" && data.nif) onEmisor({ ventaFiscalId, nif: String(data.nif), nombre: String(data.nombre || "") });
       } catch (_) {
       } finally {
         if (vigente) setCargando(false);
@@ -29317,6 +29319,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
   const [procesandoAnulacion, setProcesandoAnulacion] = (0, import_react4.useState)(false);
   const [ventaDetalle, setVentaDetalle] = (0, import_react4.useState)(null);
   const [ticketVenta, setTicketVenta] = (0, import_react4.useState)(() => ticketQrQaFixtureInicial(productos));
+  const [emisorFiscalTicket, setEmisorFiscalTicket] = (0, import_react4.useState)(null);
   // Ticket de la última venta rápida: se guarda sin abrirse; el operador decide si lo ve o lo imprime.
   const [ticketUltimaVentaRapida, setTicketUltimaVentaRapida] = (0, import_react4.useState)(null);
   const [imprimirTicketPendiente, setImprimirTicketPendiente] = (0, import_react4.useState)(false);
@@ -29590,7 +29593,9 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
     const razonSocialEmpresa = empresa.razonSocial || "";
     const nifOriginalEmpresa = empresa.nif || "";
     const estadoNifEmpresa = estadoIdentidadFiscalPM18(nifOriginalEmpresa);
-    const nifEmpresa = estadoNifEmpresa === "sin_verificar" ? nifOriginalEmpresa : "";
+    const emisorRegistro = emisorFiscalTicket && v22.ventaFiscalId && emisorFiscalTicket.ventaFiscalId === v22.ventaFiscalId ? emisorFiscalTicket : null;
+    const razonSocialTicket = emisorRegistro?.nombre || razonSocialEmpresa;
+    const nifEmpresa = emisorRegistro ? emisorRegistro.nif : estadoNifEmpresa === "sin_verificar" ? nifOriginalEmpresa : "";
     const redSocialEmpresa = empresa.redSocial || "";
     const webEmpresa = empresa.web || "";
     const pieEmpresa = empresa.pieDocumentos || "GRACIAS POR SU VISITA";
@@ -29606,7 +29611,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
       h3(
         "div",
         { className: "rounded-xl p-4 mono zona-impresion", style: { background: C2.surface, border: `1px solid ${C2.line}` } },
-        h3(QrVerifactuTicket, { key: `vfqr:${v22.ventaFiscalId || ""}`, empresaId: configEmpresa?.id || null, localId: local?.id || null, ventaFiscalId: v22.ventaFiscalId || null }),
+        h3(QrVerifactuTicket, { key: `vfqr:${v22.ventaFiscalId || ""}`, empresaId: configEmpresa?.id || null, localId: local?.id || null, ventaFiscalId: v22.ventaFiscalId || null, onEmisor: setEmisorFiscalTicket }),
         h3(
           "div",
           { className: "text-center mb-3" },
@@ -29617,14 +29622,14 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
         h3(
           "div",
           { className: "text-center text-[10.5px] leading-5 mb-3" },
-          razonSocialEmpresa ? h3("div", { className: "font-bold" }, razonSocialEmpresa) : h3("div", { className: "font-bold" }, "Raz\xF3n social no configurada"),
-          nifEmpresa ? h3("div", null, `N.I.F.: ${nifEmpresa}`) : h3("div", null, identidadTicket),
+          razonSocialTicket ? h3("div", { className: "font-bold", "data-ticket-razon-social": emisorRegistro ? "registro" : "configuracion" }, razonSocialTicket) : h3("div", { className: "font-bold" }, "Raz\xF3n social no configurada"),
+          nifEmpresa ? h3("div", { "data-ticket-nif": emisorRegistro ? "registro" : "configuracion" }, `N.I.F.: ${nifEmpresa}`) : h3("div", null, identidadTicket),
           direccionLocal ? h3("div", null, direccionLocal) : null,
           telefonoLocal ? h3("div", null, `Tfno.: ${telefonoLocal}`) : null,
           emailLocal ? h3("div", null, emailLocal) : null,
           h3("div", { className: "mt-1 font-semibold" }, `LOCAL: ${nombreLocal}`)
         ),
-        h3("div", { className: "text-center text-[12px] font-bold my-3" }, tieneNumeroFiscal && estadoNifEmpresa === "sin_verificar" ? "FACTURA SIMPLIFICADA" : "TICKET / RECIBO INTERNO"),
+        h3("div", { className: "text-center text-[12px] font-bold my-3" }, tieneNumeroFiscal && (emisorRegistro || estadoNifEmpresa === "sin_verificar") ? "FACTURA SIMPLIFICADA" : "TICKET / RECIBO INTERNO"),
         v22.reembolsadoEconomico > 0 ? h3("div", { className: "text-center text-[11px] font-bold rounded-lg py-2 mb-3", "data-ticket-reembolsada": "1", style: { background: C2.amberSoft || C2.surface2, color: C2.amber || C2.ink } }, etiquetaReembolsoVentaTpv(v22)) : null,
         v22.estado !== "ACTIVA" ? h3("div", { className: "text-center text-[11px] font-bold rounded-lg py-2 mb-3", style: { background: v22.estado === "ANULADA" ? C2.redSoft || "#FCE8E6" : C2.amberSoft || C2.surface2, color: colorEstadoVentaHistorialPM09(v22.estado) } }, etiquetaEstadoVentaHistorialPM09(v22.estado)) : null,
         h3(
