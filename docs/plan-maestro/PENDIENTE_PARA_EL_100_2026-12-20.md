@@ -32,7 +32,7 @@ Cada punto dice quién lo tiene que hacer:
 
 | # | Qué | Quién | Estado |
 |---|---|---|---|
-| C1 | Impresora de tickets y pantalla de cocina (KDS) físicas. Hasta ahora solo se ha probado la entrega a un archivo de ensayo | Propietario o Codex con el aparato; Claude prepara la prueba | Pendiente |
+| C1 | Impresora de tickets y pantalla de cocina (KDS) físicas. Hasta ahora solo se ha probado la entrega a un archivo de ensayo | Propietario o Codex con el aparato; Claude prepara la prueba | **Prueba preparada** (20/12): [C1_PRUEBA_IMPRESORA_Y_COCINA_2026-12-20.md](C1_PRUEBA_IMPRESORA_Y_COCINA_2026-12-20.md). Falta hacerla con los aparatos. Hallazgos: el ticket declara hoja A4 (probable fallo en rollo de 80 mm); no existe ningún puente hacia una impresora de cocina; la comanda solo pasa a «RECIBIDA» desde el servidor. Decisión nueva para la sección D: cocina con tablet y botón «Recibida» o impresora de cocina |
 
 ## D. Decisiones de producto abiertas
 
