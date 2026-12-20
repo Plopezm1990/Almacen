@@ -72,7 +72,7 @@ La copia se montó con la estructura actual de producción, sacada con lecturas.
 | ~~2~~ | ~~Aplicar el paquete~~ | **Hecho el 19/12 con autorización del propietario** (ver «Cómo se aplicó» abajo). Instaló pg_net y pg_cron. | Sí, con `DESHACER_…` |
 | ~~3~~ | ~~Desplegar el trabajador `verifactu-worker`~~ | **Hecho el 19/12 con autorización del propietario** (versión 1, con verificación de sesión; ver abajo) | Sí, borrándolo |
 | ~~4~~ | ~~Guardar en Vault la dirección del trabajador y la clave pública del proyecto~~ **Hecho el 19/12 con autorización del propietario** (ver abajo) | Dos secretos `verifactu_prod_url_trabajador` y `verifactu_prod_clave_publica`. La clave pública no es secreta, pero no se escribe en el repositorio. | Sí, borrándolos |
-| 5 | Publicar la versión del programa con la pantalla de producción | Fusionar la rama y publicar | Sí, volviendo a la versión anterior |
+| ~~5~~ | ~~Publicar la versión del programa con la pantalla de producción~~ (hecho el 20/12) | Fusionar la rama y publicar | Sí, volviendo a la versión anterior |
 | 6 | Comprobar | Lecturas: todo apagado, 0 registros, barrido sin errores, el TPV sigue cobrando igual | — |
 
 El orden importa: el programa nuevo pide al servidor el QR y el estado de producción, así que las funciones (paso 2) tienen que estar antes de publicarlo (paso 5).
@@ -110,7 +110,7 @@ Comprobado después:
 - Una llamada con la clave pública y un token falso llega al trabajador y la base de datos la rechaza: «TOKEN_NO_VALIDO» (403). La puerta funciona y el token sigue siendo necesario.
 - Sigue todo apagado: interruptor apagado, 0 negocios activados, 0 registros. El barrido de cada minuto solo avisa a negocios activados, así que la base de datos no ha hecho ninguna llamada HTTP (cola y respuestas de pg_net vacías). Barrido: 18 ejecuciones sin errores.
 
-Faltan los pasos 5 y 6, cada uno con su autorización. Para el paso 5 se abrió el 19/12 la solicitud de fusión Plopezm1990/Almacen#261 hacia `main`, sin fusionar, para que Codex la revise.
+Falta el paso 6, la comprobación con el administrador real. El paso 5 se hizo el 20/12; el detalle está más abajo.
 
 ### Comprobación antes del paso 5 (20/12, solo lectura)
 
@@ -123,7 +123,7 @@ Se comparó lo que llama el programa de la rama (los ficheros que carga `index.h
 
 Conclusión: publicar el programa no deja ninguna pantalla de producción sin su función de servidor.
 
-### Paso 5 (20/12, en curso)
+### Paso 5 (20/12, hecho)
 
 - Plopezm1990/Almacen#261 fusionada en `main` (commit `b7aa6998`) con la autorización del paso 5.
 - La web de producción (Netlify) se publica desde la rama `release`, no desde `main`. Para publicar se abrió Plopezm1990/Almacen#262 (`main` → `release`).
@@ -131,8 +131,21 @@ Conclusión: publicar el programa no deja ninguna pantalla de producción sin su
   - faltaba `xmllint` en el runner;
   - el build de comprobación no encontraba los módulos `./fiscal/*`, que se cargan en tiempo de ejecución;
   - el registro D6 de trabajadores no encajaba en el perímetro P2.
-- El arreglo, que solo toca CI, está en Plopezm1990/Almacen#263 hacia `main`, con todas las comprobaciones en verde. Falta fusionarla; después la #262 vuelve a pasar la puerta y se fusiona para publicar.
-- Mientras tanto la web de producción sigue con la versión anterior (`75fd97b6`) y el interruptor VERI*FACTU sigue apagado.
+- El arreglo de CI se fusionó en `main` en dos partes, con autorización:
+  - Plopezm1990/Almacen#263: `xmllint`, módulos fiscales externos y perímetro P2.
+  - Plopezm1990/Almacen#264: el número de contratos PGlite (29) sale del manifiesto.
+- Con eso `gate-final` pasó en verde y Plopezm1990/Almacen#262 se fusionó en `release` (commit `220a4246`). Netlify publicó el despliegue `6b27666149c32a651838d3a4`.
+- Comprobado después de publicar:
+  - la web de producción sirve `fuente.js` idéntico a `release` (md5 `821bc058…`);
+  - sirve los módulos `fiscal/qr/aeat-qr.mjs`, `fiscal/qr/qr-matrix.mjs` y `fiscal/verifactu/declaracion-responsable.mjs`, idénticos al repositorio;
+  - la pantalla de entrada carga sin peticiones fallidas.
+- Base de datos de producción, solo lectura:
+  - interruptor apagado (`activo` falso, `solo_produccion` verdadero);
+  - 0 obligados, 0 registros y 0 envíos;
+  - cola de pg_net vacía;
+  - el barrido `verifactu-prod-barrido`, 30 ejecuciones correctas en 30 minutos.
+- La consola muestra un aviso de la política de seguridad (CSP) por un script en línea. Viene del panel que Netlify inyecta por su cuenta (`/.netlify/scripts/hud`), no de la aplicación: si se bloquea ese script, el aviso desaparece. No afecta al funcionamiento.
+- Vuelta atrás: volver a publicar en Netlify el despliegue anterior `6b22eb90cc626b29082aa75b` (commit `75fd97b6`).
 
 
 ## 6. Después (no forma parte de este paso)
