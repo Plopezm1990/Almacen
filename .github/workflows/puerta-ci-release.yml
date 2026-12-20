@@ -133,6 +133,18 @@ jobs:
           } >> "$GITHUB_ENV"
           echo "CFG_DEPS_INSTALADAS=$deps"
 
+      - name: Instalar xmllint para validar XML VERI*FACTU contra los esquemas oficiales de la AEAT
+        shell: bash
+        run: |
+          set -euo pipefail
+          # tests/fiscal/verifactu-{esquemas,registro-xml,respuesta,trabajador}-contract.mjs validan los XML
+          # con xmllint (fiscal/verifactu/esquemas.mjs), sin red. El runner no siempre lo trae instalado.
+          if ! command -v xmllint >/dev/null 2>&1; then
+            sudo apt-get update -y
+            sudo apt-get install -y --no-install-recommends libxml2-utils
+          fi
+          xmllint --version 2>&1 | head -1
+
       - name: Contratos activos Node según manifiesto (incluye build de Netlify previo)
         id: node_run
         shell: bash
