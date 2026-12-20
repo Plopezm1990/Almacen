@@ -168,3 +168,14 @@ Desde ese momento, ese negocio genera registros, imprime el QR de la AEAT real y
 5. Aplicar el paquete en la copia.
 
 Las huellas se calculan con la consulta que llevan los candados del paquete.
+
+### Paso 6 (20/12, primera parte)
+
+- El propietario entró en producción con una cuenta de **Propietario de negocio** que no es la administradora de la plataforma. Fue a Configuración → Fiscalidad y AEAT de un local cuya entidad fiscal es simulada.
+- La pantalla nueva pidió el estado de producción (`abc_verifactu_prod_estado_local`, respuesta 200). El servidor contestó `SIN_PERMISO`: esa cuenta no está en `private.plataforma_admins`. Por eso la tarjeta «VERI*FACTU · producción (AEAT real)» **no se mostró**, que es lo correcto: un propietario de negocio no ve ni toca producción.
+- La pantalla fiscal de siempre (borrador, emisor, ámbito, asesoría) se ve igual que antes.
+- Base de datos antes (13:54 UTC) y después (14:05 UTC), solo lectura:
+  - interruptor apagado;
+  - 0 eventos, 0 obligados, 0 registros, 0 envíos y 0 declaraciones;
+  - cola y respuestas de pg_net vacías.
+- Falta la segunda parte: entrar con la cuenta de **administrador de la plataforma** (hay una sola) y ver la tarjeta con «Envío real apagado». Después, el TPV.
