@@ -38,6 +38,7 @@ Si el equipo cambia de cuenta, el apunte viaja con la copia local de su dueño, 
 
 - `tests/rediseno/d19-modo-local-pregunta-contract.mjs` (nueva). Ejecuta el script real de guardado con una nube simulada: 7 bloques PASS (apuntar sin subir, no adoptar sin preguntar, subir solo si se pide, rechazo del servidor, descartar, sin espacio, pantalla).
 - 23 pruebas que usan el arranque o el guardado: PASS. `netlify-publish-boundary` no se pudo ejecutar aquí: necesita las dependencias de la construcción y el repositorio no tiene `package-lock.json`. Netlify ejecuta esa misma construcción al publicar cada vista previa.
+- **Navegador real** (Chromium, programa servido en local): con «Trabajar solo en este equipo» y un proveedor de prueba guardado, el cambio queda apuntado con su copia, no entra en la cola de subida y no hay errores en la página. El arranque en modo local no apuntó ningún cambio falso. La parte con sesión no se probó en el navegador: hace falta entrar con la cuenta de pruebas (lo hará Codex).
 - Manifiesto de CI: 471 en total, 454 contratos activos. El validador da OK.
 - Versión del script en `index.html`: `d19-modo-local-20261220`, para que el navegador no use la copia anterior.
 
