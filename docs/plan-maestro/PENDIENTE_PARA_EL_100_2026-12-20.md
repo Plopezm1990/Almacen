@@ -41,7 +41,7 @@ Decididas el 20/12: el propietario acepta todas las recomendaciones (columna «D
 | # | Pregunta | Recomendación escrita | Decisión |
 |---|---|---|---|
 | D-47 | ¿Exigir también en el servidor el permiso para deshacer un reparto? | Sí, si deshacer debe estar más restringido que repartir | Se queda como está (mismo permiso que repartir). Sin trabajo |
-| D-05 | Devolución parcial del anticipo; señales en efectivo en el arqueo | Primero llevar al arqueo la señal y su reverso | Aceptada: primero la señal y su reverso en el arqueo; la devolución parcial, después |
+| D-05 | Devolución parcial del anticipo; señales en efectivo en el arqueo | Primero llevar al arqueo la señal y su reverso | Aceptada. **Primera parte hecha en QA** (20/12): la señal y el resto en efectivo y su devolución entran en el arqueo ([D05_SENAL_ENCARGO_EN_ARQUEO_2026-12-20.md](D05_SENAL_ENCARGO_EN_ARQUEO_2026-12-20.md)). Falta producción (con autorización) y la devolución parcial |
 | D-06 | Vale regalo, ticket por correo y tipo de negocio: ¿a migraciones reales? | Solo si van a producción | Aceptada: siguen solo en QA (`qa-only`). Sin trabajo |
 | D-19 | Datos del «modo local» al entrar con sesión | Pedir confirmación antes de subirlos | Aceptada: preguntar antes de subir los datos del modo local |
 | D-28 | Pantalla para resolver una a una las cuentas con pedido sin cobrar | Sí: cobrar o anular desde una lista | Aceptada: lista para cobrar o anular, sin cierre automático |
