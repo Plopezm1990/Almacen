@@ -371,6 +371,10 @@ const EXCLUIDAS = new Set([
   // cabecera imprima el mismo emisor que el registro. Lo prueba:
   //   tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs
   '20261220120000_abc_verifactu_f6d8_ticket_emisor.sql',
+  // D-05 (20/12, decisión del propietario): la señal de encargo en efectivo y su devolución entran en el arqueo.
+  // Lo prueba:
+  //   tests/rediseno/d05-pago-encargo-caja-pglite-contract.mjs
+  '20261220140000_d05_pago_encargo_en_caja.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -587,6 +591,9 @@ const JUSTIFICACION = {
   ],
   '20261220120000_abc_verifactu_f6d8_ticket_emisor.sql': [
     'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
+  ],
+  '20261220140000_d05_pago_encargo_en_caja.sql': [
+    'tests/rediseno/d05-pago-encargo-caja-pglite-contract.mjs',
   ],
 };
 

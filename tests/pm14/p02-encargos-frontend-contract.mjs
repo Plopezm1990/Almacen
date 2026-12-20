@@ -79,7 +79,7 @@ ctx.window = {
     rpc: async (nombre, args) => {
       llamadas.push({ nombre, args });
       if (nombre === 'registrar_encargo') return { data: { ok: true, encargo: {} }, error: null };
-      if (nombre === 'registrar_pago_encargo') {
+      if (nombre === 'abc_cobrar_pago_encargo_caja') {
         return { data: { ok: true, replayed: false, pago: { id: args.p_id }, pagado: args.p_importe, pendiente: 20 - args.p_importe }, error: null };
       }
       throw new Error('rpc inesperada: ' + nombre);
@@ -90,27 +90,52 @@ h = harness([base]);
 r = await h.logica.registrarAnticipoEncargo('enc-1', { concepto: 'SEÑAL', importe: 5, medioPago: 'Tarjeta' });
 assert.equal(r.ok, true, JSON.stringify(r));
 assert.equal(r.pendiente, 15);
-const pagoLlamada = llamadas.find((l) => l.nombre === 'registrar_pago_encargo');
+const pagoLlamada = llamadas.find((l) => l.nombre === 'abc_cobrar_pago_encargo_caja');
 assert.equal(pagoLlamada.args.p_id, 'pago-encargo:enc-1:senal');
 assert.equal(pagoLlamada.args.p_operation_id, 'anticipo-encargo:enc-1:senal');
 assert.equal(pagoLlamada.args.p_empresa_id, 'E1');
 assert.equal(pagoLlamada.args.p_local_id, 'L1');
 assert.equal(pagoLlamada.args.p_concepto, 'SEÑAL');
+// D-05: el cobro va por la función que también lo apunta en caja si es efectivo; el terminal viaja siempre (aquí no hay ninguno guardado).
+assert.ok('p_terminal_id' in pagoLlamada.args);
+assert.equal(pagoLlamada.args.p_terminal_id, null);
+assert.equal(pagoLlamada.args.p_medio_pago, 'Tarjeta');
 console.log('P02_FRONT_SEÑAL_OK=PASS');
 
 // El mismo id/operationId se reutiliza en una segunda llamada equivalente (replay real
 // lo decide el backend, pero el cliente no debe generar un id distinto cada vez).
 llamadas.length = 0;
 r = await h.logica.registrarAnticipoEncargo('enc-1', { concepto: 'SEÑAL', importe: 5, medioPago: 'Tarjeta' });
-assert.equal(llamadas.find((l) => l.nombre === 'registrar_pago_encargo').args.p_id, 'pago-encargo:enc-1:senal');
+assert.equal(llamadas.find((l) => l.nombre === 'abc_cobrar_pago_encargo_caja').args.p_id, 'pago-encargo:enc-1:senal');
 console.log('P02_FRONT_ID_DETERMINISTA_REPETIDO=PASS');
 
 // ---- RESTO_ENTREGA usa su propio id determinista, distinto del de la señal. ----
 llamadas.length = 0;
 r = await h.logica.registrarAnticipoEncargo('enc-1', { concepto: 'RESTO_ENTREGA', importe: 15, medioPago: 'Efectivo' });
 assert.equal(r.ok, true, JSON.stringify(r));
-assert.equal(llamadas.find((l) => l.nombre === 'registrar_pago_encargo').args.p_id, 'pago-encargo:enc-1:resto');
+assert.equal(llamadas.find((l) => l.nombre === 'abc_cobrar_pago_encargo_caja').args.p_id, 'pago-encargo:enc-1:resto');
 console.log('P02_FRONT_RESTO_ID_DISTINTO=PASS');
+
+// ---- D-05: efectivo sin caja abierta en el terminal: el servidor lo rechaza y la pantalla lo explica. ----
+{
+  const previo = ctx.window;
+  ctx.window = {
+    __nubeActiva: true,
+    getSupabaseClient: async () => ({
+      rpc: async (nombre) => {
+        if (nombre === 'registrar_encargo') return { data: { ok: true }, error: null };
+        return { data: null, error: { message: 'sesion_caja_no_abierta' } };
+      }
+    })
+  };
+  const hc = harness([base]);
+  const rc = await hc.logica.registrarAnticipoEncargo('enc-1', { concepto: 'SEÑAL', importe: 5, medioPago: 'Efectivo' });
+  assert.equal(rc.ok, false);
+  assert.equal(rc.codigo, 'sesion_caja_no_abierta');
+  assert.match(rc.error, /abre la caja en este terminal/);
+  ctx.window = previo;
+  console.log('P02_FRONT_EFECTIVO_SIN_CAJA=PASS');
+}
 
 // ---- addEncargo dispara en segundo plano registrar_encargo sin bloquear el alta local. ----
 llamadas.length = 0;

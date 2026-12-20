@@ -12146,6 +12146,14 @@ function crearLogicaEncargos({ encargos, setEncargos, registrarAuditoria, produc
       return { ok: false, error: error?.message || "No se pudo sincronizar el encargo con el servidor." };
     }
   }
+  // D-05: terminal de caja de este navegador (el mismo que usa el TPV). Sin terminal, el servidor rechaza el efectivo.
+  function terminalCajaEncargos() {
+    try {
+      return leerTerminalNavegadorQA(`la_suite_abc_terminal_id_v1:${empresaId}:${localActivoId}`) || null;
+    } catch {
+      return null;
+    }
+  }
   async function registrarAnticipoEncargo(encargoOrId, { concepto, importe, medioPago = "Efectivo", fecha } = {}) {
     const id = typeof encargoOrId === "string" ? encargoOrId : encargoOrId && encargoOrId.id;
     const encontrado = encargos.find((e2) => e2.id === id);
@@ -12165,11 +12173,13 @@ function crearLogicaEncargos({ encargos, setEncargos, registrarAuditoria, produc
     const pagoId = `pago-encargo:${actual.id}:${sufijo}`;
     const operationId = `anticipo-encargo:${actual.id}:${sufijo}`;
     const fechaCobro = fecha || todayISO();
+    // D-05: en efectivo, el servidor apunta el cobro en la caja abierta de este terminal (si no hay, lo rechaza).
+    const terminalCaja = terminalCajaEncargos();
     await sincronizarEncargoNube(actual);
     async function intentarRpc(msTimeout) {
       const supabase = await window.getSupabaseClient();
       const r2 = await Promise.race([
-        supabase.rpc("registrar_pago_encargo", {
+        supabase.rpc("abc_cobrar_pago_encargo_caja", {
           p_id: pagoId,
           p_operation_id: operationId,
           p_encargo_id: actual.id,
@@ -12179,7 +12189,8 @@ function crearLogicaEncargos({ encargos, setEncargos, registrarAuditoria, produc
           p_importe: importeNum,
           p_fecha: fechaCobro,
           p_medio_pago: medioPago,
-          p_datos: {}
+          p_datos: {},
+          p_terminal_id: terminalCaja
         }),
         new Promise((_22, reject) => setTimeout(() => reject(new Error("El servidor tard\xF3 demasiado en responder")), msTimeout))
       ]);
@@ -12188,6 +12199,7 @@ function crearLogicaEncargos({ encargos, setEncargos, registrarAuditoria, produc
     }
     function errorVisible(error) {
       const msg = String(error?.message || error || "");
+      if (msg.includes("sesion_caja_no_abierta")) return { codigo: "sesion_caja_no_abierta", error: "Para cobrar en efectivo abre la caja en este terminal, o cobra con tarjeta o transferencia. No se ha registrado ning\xFAn importe." };
       if (msg.includes("pago_supera_saldo")) return { error: "El importe supera el saldo pendiente del encargo." };
       if (msg.includes("encargo_ya_liquidado")) return { error: "Este encargo ya est\xE1 completamente cobrado." };
       if (msg.includes("encargo_no_encontrado_o_no_autorizado")) return { error: "No se pudo confirmar el encargo con el servidor antes de cobrar. Reintenta." };
@@ -12202,7 +12214,7 @@ function crearLogicaEncargos({ encargos, setEncargos, registrarAuditoria, produc
       } catch (e1) {
         r2 = await intentarRpc(4e3);
       }
-      return { ok: true, replayed: !!r2.data?.replayed, pago: r2.data?.pago, pendiente: r2.data?.pendiente, pagado: r2.data?.pagado };
+      return { ok: true, replayed: !!r2.data?.replayed, pago: r2.data?.pago, pendiente: r2.data?.pendiente, pagado: r2.data?.pagado, cajaOperationId: r2.data?.caja_operation_id || null };
     } catch (error) {
       return { ok: false, ...errorVisible(error) };
     }
@@ -12215,16 +12227,19 @@ function crearLogicaEncargos({ encargos, setEncargos, registrarAuditoria, produc
     const reversoId = `reverso-encargo:${pagoId}`;
     try {
       const supabase = await window.getSupabaseClient();
-      const r2 = await supabase.rpc("revertir_pago_encargo", {
+      // D-05: si el cobro fue en efectivo, la devolución sale de la caja abierta de este terminal.
+      const r2 = await supabase.rpc("abc_revertir_pago_encargo_caja", {
         p_id: reversoId,
         p_operation_id: reversoId,
         p_pago_id: pagoId,
-        p_motivo: motivoTexto
+        p_motivo: motivoTexto,
+        p_terminal_id: terminalCajaEncargos()
       });
       if (r2.error) throw r2.error;
-      return { ok: true, replayed: !!r2.data?.replayed, pago: r2.data?.pago };
+      return { ok: true, replayed: !!r2.data?.replayed, pago: r2.data?.pago, cajaOperationId: r2.data?.caja_operation_id || null };
     } catch (error) {
       const msg = String(error?.message || "");
+      if (msg.includes("sesion_caja_no_abierta")) return { ok: false, codigo: "sesion_caja_no_abierta", error: "Ese cobro fue en efectivo: para devolverlo abre la caja en este terminal. No se ha devuelto nada." };
       if (msg.includes("pago_ya_revertido")) return { ok: false, codigo: "pago_ya_revertido", error: "Ese cobro ya estaba anulado." };
       if (msg.includes("reverso_pago_encargo_no_autorizado")) return { ok: false, codigo: "no_autorizado", error: "No tienes permiso para anular este cobro." };
       return { ok: false, codigo: "error_reverso", error: "No se pudo confirmar la anulaci\xF3n con el servidor." };
