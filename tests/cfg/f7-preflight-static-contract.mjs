@@ -367,6 +367,10 @@ const EXCLUIDAS = new Set([
   // producción (solo el administrador). Lo prueba:
   //   tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs
   '20261220110000_abc_verifactu_f6d7_entidad_real.sql',
+  // VERI*FACTU propio, paso 6d parte 8 (20/12, D6): el QR del ticket da también el nombre del emisor, para que la
+  // cabecera imprima el mismo emisor que el registro. Lo prueba:
+  //   tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs
+  '20261220120000_abc_verifactu_f6d8_ticket_emisor.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -579,6 +583,9 @@ const JUSTIFICACION = {
     'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
   ],
   '20261220110000_abc_verifactu_f6d7_entidad_real.sql': [
+    'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
+  ],
+  '20261220120000_abc_verifactu_f6d8_ticket_emisor.sql': [
     'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
   ],
 };

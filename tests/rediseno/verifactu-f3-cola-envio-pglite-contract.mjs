@@ -48,6 +48,7 @@ const MIG6D5 = await readFile(path.join(raiz, 'supabase/migrations/2026121923600
 const MIG6D4 = await readFile(path.join(raiz, 'supabase/migrations/20261219233000_abc_verifactu_f6d4_cadena_solo_activados.sql'), 'utf8');
 const MIG6D6 = await readFile(path.join(raiz, 'supabase/migrations/20261220100000_abc_verifactu_f6d6_consola_plataforma.sql'), 'utf8');
 const MIG6D7 = await readFile(path.join(raiz, 'supabase/migrations/20261220110000_abc_verifactu_f6d7_entidad_real.sql'), 'utf8');
+const MIG6D8 = await readFile(path.join(raiz, 'supabase/migrations/20261220120000_abc_verifactu_f6d8_ticket_emisor.sql'), 'utf8');
 
 let fallos = 0;
 function check(nombre, ok, detalle = '') {
@@ -1424,6 +1425,23 @@ const perm6d7 = await uno(db, `select has_function_privilege('anon', 'public.abc
 check('6d-7: permisos: anon no; las sesiones sí (y el servidor decide); la comprobación del NIF es interna', !perm6d7.a && perm6d7.b && !perm6d7.c, JSON.stringify(perm6d7));
 check('6d-7: la migración aplicada dos veces no falla', (await exec(db, MIG6D7)).ok);
 check('la cadena completa sigue siendo válida tras la fase 6d-7', (await cadenaOk()).ok === true);
+
+// 23. Fase 6d (parte 8): el ticket imprime el mismo emisor que el registro (antes salía de la configuración)
+const m6d8 = await exec(db, MIG6D8);
+check('6d-8: la migración se aplica', m6d8.ok, m6d8.error);
+check('6d-8: la migración no lleva ningún NIF ni certificado ni dirección de la AEAT', !/'(?=[A-Z0-9]*\d)[A-Z0-9]{9}'/.test(MIG6D8)
+  && !/BEGIN CERTIFICATE|PRIVATE KEY|agenciatributaria|prewww|flqercbgpgmmfaakrwkc|qjqorixtkilwsndqayyx/.test(MIG6D8));
+const d6d8 = await qrTicket(vqr);
+check('6d-8: el QR del ticket da también el nombre del emisor del mismo registro, y lo demás igual', d6d8.ok && d6d8.entorno === 'PRUEBAS'
+  && d6d8.nif === alta6.id_emisor && d6d8.nombre === alta6.nombre_razon_emisor && d6d8.numserie === alta6.num_serie_factura
+  && d6d8.importe === alta6.importe_total && d6d8.anulada === false, JSON.stringify(d6d8));
+check('6d-8: sigue sin dar huella, cadena ni desglose', d6d8.ok && !/huella|cadena|desglose|cuota/i.test(JSON.stringify(d6d8)));
+check('6d-8: sin registro VERI*FACTU sigue sin datos (la pantalla usa la configuración)', (await qrTicket(await ventaDe(c07sin))).motivo === 'NO_VERIFACTU');
+check('6d-8: otro local sigue sin verlo', (await qrTicket(vqr, U2, 'authenticated', 'OTRO')).motivo === 'SIN_PERMISO');
+const perm6d8 = await uno(db, `select has_function_privilege('authenticated', 'public.abc_verifactu_qa_qr_ticket(text,text,uuid)', 'execute') a,
+  has_function_privilege('anon', 'public.abc_verifactu_qa_qr_ticket(text,text,uuid)', 'execute') n`);
+check('6d-8: solo authenticated', perm6d8.a && !perm6d8.n, JSON.stringify(perm6d8));
+check('6d-8: la migración aplicada dos veces no falla', (await exec(db, MIG6D8)).ok);
 
 await db.close();
 console.log(fallos === 0 ? '\nVERIFACTU_F3_COLA=PASS' : `\nVERIFACTU_F3_COLA=FAIL (${fallos})`);
