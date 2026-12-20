@@ -238,3 +238,8 @@ Las huellas se calculan con la consulta que llevan los candados del paquete.
     - `anon` no puede ejecutarlas y sin sesión responden SIN_PERMISO;
     - siguen 0 eventos y 0 entidades reales, con el interruptor apagado.
 - Abierta la PR de la rama a `main`, sin fusionar.
+- 20/12, con autorización, se fusionaron la PR 267 (rama → `main`) y la PR 268 (`main` → `release`, commit `c861ee0e`). Todas sus comprobaciones pasaron, también `gate-final`.
+  - Producción sirve `fuente.js`, `plataforma-panel.js` y `owner-bootstrap-prelock.js` idénticos a `release`, y `fuente.js` ya incluye la función nueva.
+  - La página de entrada carga sin errores de red. Solo sale el aviso de CSP de Netlify, ya conocido.
+  - Base de datos de producción, solo leyendo: interruptor apagado; 0 entidades reales, 0 negocios activados, 0 registros, 0 envíos, 0 declaraciones y 0 eventos; cola de pg_net vacía.
+  - Vuelta atrás: volver a publicar desde Netlify el despliegue del commit `8669c971`.
