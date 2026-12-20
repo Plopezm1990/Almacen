@@ -108333,7 +108333,7 @@ function GestionAlmacen() {
       movimientos: movimientosDelLocalActivo,
       setTab: cambiarTabPM15
     }
-  ), tab === "venta" && (localInformeId && localActivoId === localInformeId ? /* @__PURE__ */ import_react4.default.createElement(VentaRapida, { productos: productosDelLocalActivo, venderCarrito: venderCarritoA02, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, asignarMesaCuentaA07, listarResponsablesCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, nombreResponsableActualA07: miPerfil?.nombre || nombreActivoEmpleado || "", anularVenta, puedeAnularVenta: !(typeof window !== "undefined" && window.__nubeActiva === true) || ["Propietario", "Encargado"].includes(String(miPerfil?.rol || "")), rolPerfil: miPerfil?.rol || "", movimientos: movimientosDelLocalActivo, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, registrarAuditoria, iniciarCobroCuentaF4, reintentarCobroF4, reanudarEmisionesPendientesF4, venderRapidoEfectivoA02, leerEstadoCobroF4, emitirCheckoutFiscalC07D, resolverTarjetaSimuladaQa, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, abrirSesionCajaA10, irACaja: () => setTab("caja"), aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCategoriasTpv, configurarCategoriasTpv, temaOscuro, setTemaOscuro, local: locales.find((l22) => l22.id === localActivoId) || null, configEmpresa: empresaDelLocalActivo, listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, mesaDestino: mesaDestinoTpv, cerrarCuentasSinActividadA06, puedeLimpiarCuentasA06: typeof window !== "undefined" && window.__nubeActiva === true && ["Propietario", "Encargado"].includes(String(miPerfil?.rol || "")), cargarSalaDestino: () => cargarMapaSalaA07({ paraPanel: true }), listarCuentasAparcadasA06, unirCuentasA08 }) : /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement(Card, { className: "p-5 mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[16px] font-semibold mb-2" }, "TPV"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]", style: { color: C2.inkSoft } }, "El TPV no puede abrirse en Todos los locales. Selecciona un local concreto: cada venta, stock y caja pertenecen a un único local.")), /* @__PURE__ */ import_react4.default.createElement(SelectorLocalInformes, { locales: localesEmpresaActiva, empresas, empresaActivaId: empresaDelLocalActivo?.id || "", onCambiarEmpresa: seleccionarContextoEmpresaPM32, valor: localInformeId, onChange: seleccionarContextoLocal }))), tab === "cocina" && /* @__PURE__ */ import_react4.default.createElement(CocinaA10, { productos: productosDelLocalActivo, local: localActivoId ? locales.find((l22) => l22.id === localActivoId) || null : null, configEmpresa: empresaDelLocalActivo, listarEstacionesA10, listarComandasA10, crearEstacionA10, actualizarEstacionA10, asignarProductoEstacionA10, enviarCambioComandaA10, reimprimirComandaA10, resolverMermaComandaA10, rolPerfil: miPerfil?.rol || "", pedidoDestino: pedidoDestinoCocina, limpiarPedidoDestino: () => setPedidoDestinoCocina(null) }), tab === "encargos" && /* @__PURE__ */ import_react4.default.createElement(
+  ), /* @__PURE__ */ import_react4.default.createElement(AvisoCambiosModoLocalD19, { empresaId: empresaDelLocalActivo?.id || "", empresaNombre: empresaDelLocalActivo?.nombre || "", localId: localActivoId || "" }), tab === "venta" && (localInformeId && localActivoId === localInformeId ? /* @__PURE__ */ import_react4.default.createElement(VentaRapida, { productos: productosDelLocalActivo, venderCarrito: venderCarritoA02, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, asignarMesaCuentaA07, listarResponsablesCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, nombreResponsableActualA07: miPerfil?.nombre || nombreActivoEmpleado || "", anularVenta, puedeAnularVenta: !(typeof window !== "undefined" && window.__nubeActiva === true) || ["Propietario", "Encargado"].includes(String(miPerfil?.rol || "")), rolPerfil: miPerfil?.rol || "", movimientos: movimientosDelLocalActivo, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, registrarAuditoria, iniciarCobroCuentaF4, reintentarCobroF4, reanudarEmisionesPendientesF4, venderRapidoEfectivoA02, leerEstadoCobroF4, emitirCheckoutFiscalC07D, resolverTarjetaSimuladaQa, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, abrirSesionCajaA10, irACaja: () => setTab("caja"), aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCategoriasTpv, configurarCategoriasTpv, temaOscuro, setTemaOscuro, local: locales.find((l22) => l22.id === localActivoId) || null, configEmpresa: empresaDelLocalActivo, listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, mesaDestino: mesaDestinoTpv, cerrarCuentasSinActividadA06, puedeLimpiarCuentasA06: typeof window !== "undefined" && window.__nubeActiva === true && ["Propietario", "Encargado"].includes(String(miPerfil?.rol || "")), cargarSalaDestino: () => cargarMapaSalaA07({ paraPanel: true }), listarCuentasAparcadasA06, unirCuentasA08 }) : /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement(Card, { className: "p-5 mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[16px] font-semibold mb-2" }, "TPV"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]", style: { color: C2.inkSoft } }, "El TPV no puede abrirse en Todos los locales. Selecciona un local concreto: cada venta, stock y caja pertenecen a un único local.")), /* @__PURE__ */ import_react4.default.createElement(SelectorLocalInformes, { locales: localesEmpresaActiva, empresas, empresaActivaId: empresaDelLocalActivo?.id || "", onCambiarEmpresa: seleccionarContextoEmpresaPM32, valor: localInformeId, onChange: seleccionarContextoLocal }))), tab === "cocina" && /* @__PURE__ */ import_react4.default.createElement(CocinaA10, { productos: productosDelLocalActivo, local: localActivoId ? locales.find((l22) => l22.id === localActivoId) || null : null, configEmpresa: empresaDelLocalActivo, listarEstacionesA10, listarComandasA10, crearEstacionA10, actualizarEstacionA10, asignarProductoEstacionA10, enviarCambioComandaA10, reimprimirComandaA10, resolverMermaComandaA10, rolPerfil: miPerfil?.rol || "", pedidoDestino: pedidoDestinoCocina, limpiarPedidoDestino: () => setPedidoDestinoCocina(null) }), tab === "encargos" && /* @__PURE__ */ import_react4.default.createElement(
     Encargos,
     {
       encargosPendientes: encargosPendientesDelLocalActivo,
@@ -123634,6 +123634,124 @@ function DiagnosticoSincronizacion() {
     if (abierto) leerPendientes();
   }, [abierto]);
   return /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] font-medium" }, "Diagn\xF3stico de sincronizaci\xF3n"), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => setAbierto(!abierto) }, abierto ? "Ocultar" : "Ver")), abierto && /* @__PURE__ */ import_react4.default.createElement("div", { className: "mt-3" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2", style: { color: C2.inkSoft } }, pendientes.length === 0 ? "Nada pendiente de subir en este dispositivo ahora mismo." : `${pendientes.length} cosa(s) sin subir todav\xEDa: ${pendientes.join(", ")}`), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, onClick: reintentarConDetalle, disabled: reintentando }, reintentando ? "Reintentando\u2026" : "Reintentar ahora y ver el error real"), resultados && /* @__PURE__ */ import_react4.default.createElement("div", { className: "mt-3 space-y-1.5" }, resultados.map((r2) => /* @__PURE__ */ import_react4.default.createElement("div", { key: r2.key, className: "text-[12px]", style: { color: r2.ok ? C2.accent : C2.red } }, r2.ok ? /* @__PURE__ */ import_react4.default.createElement(CircleCheck, { size: 12, style: { verticalAlign: "middle" } }) : /* @__PURE__ */ import_react4.default.createElement(X2, { size: 12, style: { verticalAlign: "middle" } }), " ", r2.key, !r2.ok && r2.error ? `: ${r2.error}` : r2.ok ? ": subido con \xE9xito" : "")))));
+}
+// D-19 (20/12/2026): lo que se cambio en «modo local» (sin sesion) no se sube solo a ninguna empresa. Al entrar con
+// sesion se pregunta: subirlo a la empresa activa, descartarlo o decidir mas tarde. Subir sustituye las listas de la
+// empresa por las del equipo, asi que se confirma antes; el servidor sigue decidiendo los permisos.
+var ETIQUETAS_CLAVE_MODO_LOCAL_D19 = {
+  productos: "Productos y stock", movimientos: "Movimientos de stock", proveedores: "Proveedores", clientes: "Clientes",
+  pedidos: "Pedidos a proveedores", albaranes: "Albaranes", facturasDirectas: "Facturas directas", gastosGenerales: "Gastos generales",
+  locales: "Locales", empresas: "Empresas", configEmpresa: "Configuraci\u00f3n de la empresa", empleados: "Personal",
+  encargos: "Encargos", auditoria: "Auditor\u00eda", turnos: "Turnos", fichajes: "Fichajes", nominas: "N\u00f3minas",
+  entrevistas: "Entrevistas", traspasos: "Traspasos", conteos: "Conteos de inventario", catalogoProv: "Cat\u00e1logo de proveedores",
+  fichasCosto: "Fichas de coste", ordenesProduccion: "\u00d3rdenes de producci\u00f3n", registrosAppcc: "Registros APPCC",
+  registrosAceite: "Registros de aceite", puntosControl: "Puntos de control", freidoras: "Freidoras",
+  localActivoId: "Local activo", temaOscuro: "Tema oscuro", pinPropietario: "PIN del propietario"
+};
+function textoErrorCambiosModoLocalD19(codigo) {
+  const c2 = String(codigo || "");
+  if (c2 === "sin_copia") return "no cupo una copia en este equipo y no se puede subir";
+  if (c2 === "rechazado") return "el servidor no lo ha aceptado con tu cargo";
+  if (c2 === "sin_conexion") return "no hay conexi\u00f3n con el servidor";
+  if (c2 === "sin_empresa") return "elige primero un local de la empresa";
+  if (c2 === "modo_local_activo") return "sigues en modo local; entra con tu cuenta";
+  return c2 || "error desconocido";
+}
+function AvisoCambiosModoLocalD19({ empresaId = "", empresaNombre = "", localId = "" }) {
+  const [cambios, setCambios] = import_react4.default.useState([]);
+  const [oculto, setOculto] = import_react4.default.useState(false);
+  const [confirmar, setConfirmar] = import_react4.default.useState("");
+  const [procesando, setProcesando] = import_react4.default.useState(false);
+  const [error, setError] = import_react4.default.useState("");
+  const [mensaje, setMensaje] = import_react4.default.useState("");
+  import_react4.default.useEffect(() => {
+    const leer = () => {
+      try {
+        setCambios(typeof window !== "undefined" && typeof window.__cambiosModoLocal === "function" ? window.__cambiosModoLocal() : []);
+      } catch (e2) {
+        setCambios([]);
+      }
+    };
+    leer();
+    if (typeof window === "undefined" || typeof window.addEventListener !== "function") return void 0;
+    window.addEventListener("cambios-modo-local", leer);
+    return () => window.removeEventListener("cambios-modo-local", leer);
+  }, [empresaId, localId]);
+  const conSesion = typeof window !== "undefined" && window.__nubeActiva === true && window.__modoPruebasLocal !== true;
+  const nombreEmpresa = String(empresaNombre || "").trim() || "esta empresa";
+  async function subir() {
+    if (procesando || typeof window.__subirCambiosModoLocal !== "function") return;
+    setProcesando(true);
+    setError("");
+    setMensaje("");
+    let resultado = null;
+    try {
+      resultado = await window.__subirCambiosModoLocal();
+    } catch (e2) {
+      resultado = { ok: false, error: e2 && e2.message ? e2.message : String(e2), subidas: [], fallidas: [] };
+    }
+    setProcesando(false);
+    setConfirmar("");
+    const subidas = Array.isArray(resultado?.subidas) ? resultado.subidas : [];
+    const fallidas = Array.isArray(resultado?.fallidas) ? resultado.fallidas : [];
+    if (resultado?.error) {
+      setError("No se ha subido nada: " + textoErrorCambiosModoLocalD19(resultado.error) + ". Los cambios siguen guardados en este equipo.");
+      return;
+    }
+    if (fallidas.length > 0) {
+      setError("No se pudo subir: " + fallidas.map((f22) => (ETIQUETAS_CLAVE_MODO_LOCAL_D19[f22.key] || f22.key) + " (" + textoErrorCambiosModoLocalD19(f22.error) + ")").join(", ") + ". Siguen guardados en este equipo.");
+    }
+    if (subidas.length > 0) setMensaje("Subido a " + nombreEmpresa + ": " + subidas.map((k2) => ETIQUETAS_CLAVE_MODO_LOCAL_D19[k2] || k2).join(", ") + ".");
+  }
+  function descartar() {
+    if (procesando || typeof window.__descartarCambiosModoLocal !== "function") return;
+    window.__descartarCambiosModoLocal();
+    setConfirmar("");
+    setError("");
+    setMensaje("Descartados. " + nombreEmpresa + " se queda como estaba.");
+  }
+  if (!conSesion || !empresaId || !localId) return null;
+  if (cambios.length === 0 || oculto) {
+    if (!mensaje) return null;
+    return /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4" },
+      /* @__PURE__ */ import_react4.default.createElement("div", { role: "status", "data-d19-resultado": "1", className: "flex items-center justify-between gap-2 text-[12px]" },
+        mensaje,
+        /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => setMensaje("") }, "Cerrar")
+      )
+    );
+  }
+  return /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4" },
+    /* @__PURE__ */ import_react4.default.createElement("div", { role: "alertdialog", "aria-label": "Cambios hechos sin sesi\u00f3n en este equipo", "data-d19-cambios-modo-local": String(cambios.length), className: "text-[12px] p-3 rounded-lg", style: { background: C2.amberSoft, color: C2.ink } },
+      /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] font-semibold mb-1" }, "Cambios hechos sin sesi\u00f3n en este equipo"),
+      /* @__PURE__ */ import_react4.default.createElement("div", { className: "mb-2" }, "Mientras se trabaj\u00f3 en \u00abmodo local\u00bb se cambiaron estas listas. No se han subido a ninguna empresa. Decide qu\u00e9 hacer con ellas:"),
+      /* @__PURE__ */ import_react4.default.createElement("ul", { className: "mb-2 pl-4", style: { listStyle: "disc" } }, cambios.map((c2) => /* @__PURE__ */ import_react4.default.createElement("li", { key: c2.key },
+        ETIQUETAS_CLAVE_MODO_LOCAL_D19[c2.key] || c2.key,
+        c2.fecha ? " \u00b7 " + new Date(c2.fecha).toLocaleString("es-ES") : "",
+        c2.sinCopia ? " \u00b7 no se puede subir (no cupo una copia)" : ""
+      ))),
+      confirmar === "subir" ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "mb-2 p-2 rounded-lg", style: { background: C2.bg } },
+        /* @__PURE__ */ import_react4.default.createElement("div", { className: "font-semibold mb-1" }, "\u00bfSubirlas a ", nombreEmpresa, "?"),
+        /* @__PURE__ */ import_react4.default.createElement("div", { className: "mb-2" }, "Cada lista de ", nombreEmpresa, " se sustituye por la de este equipo. Lo que se haya cambiado en la empresa desde otro equipo en esas listas se perder\u00e1."),
+        /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" },
+          /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "danger", onClick: subir, disabled: procesando }, procesando ? "Subiendo\u2026" : "S\u00ed, subir"),
+          /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => setConfirmar(""), disabled: procesando }, "Volver")
+        )
+      ) : confirmar === "descartar" ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "mb-2 p-2 rounded-lg", style: { background: C2.bg } },
+        /* @__PURE__ */ import_react4.default.createElement("div", { className: "font-semibold mb-1" }, "\u00bfDescartar los cambios?"),
+        /* @__PURE__ */ import_react4.default.createElement("div", { className: "mb-2" }, "Se borran de este equipo y ", nombreEmpresa, " se queda como est\u00e1. No se puede deshacer."),
+        /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" },
+          /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "danger", onClick: descartar }, "S\u00ed, descartar"),
+          /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => setConfirmar("") }, "Volver")
+        )
+      ) : /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2 flex-wrap" },
+        /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, "data-d19-subir": "1", onClick: () => setConfirmar("subir") }, "Subir a ", nombreEmpresa),
+        /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", "data-d19-descartar": "1", onClick: () => setConfirmar("descartar") }, "Descartar"),
+        /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", "data-d19-mas-tarde": "1", onClick: () => setOculto(true) }, "Decidir m\u00e1s tarde")
+      ),
+      error ? /* @__PURE__ */ import_react4.default.createElement("div", { role: "alert", className: "mt-2 p-2 rounded-lg", style: { background: C2.redSoft, color: C2.red } }, "\u26A0 ", error) : null,
+      mensaje ? /* @__PURE__ */ import_react4.default.createElement("div", { role: "status", className: "mt-2" }, mensaje) : null
+    )
+  );
 }
 function FichaDatosLocal({ local, actualizarLocal }) {
   const [abierto, setAbierto] = import_react4.default.useState(false);
