@@ -6,6 +6,33 @@ Este documento convierte la clasificación de las migraciones del PR #260 en
 un orden de promoción verificable. No se debe ejecutar `supabase db push`, una
 fusión ni un despliegue de producción basándose solo en este documento.
 
+## Puerta crítica aún no cerrada: separación ejecutable
+
+La tabla de clasificación S/C/O/P es documentación y no cambia la selección que
+haría un `supabase db push`: las migraciones siguen físicamente bajo
+`supabase/migrations`. Varias llevan cabecera `QA primero` o `No aplicar a
+ningún entorno hasta completar la revisión`, y QA ya las tiene registradas con
+versiones históricas distintas a sus nombres del repositorio.
+
+Por tanto, el PR no se considera todavía listo para producción. Antes de
+fusionarlo hay que preparar una ruta productiva ejecutable y separada:
+
+1. archivar los 19 originales como histórico QA sin cambiar su contenido ni su
+   huella;
+2. extraer las definiciones finales a migraciones productivas nuevas, en un
+   orden que respete sus dependencias;
+3. crear una barrera CI/ejecutor que solo acepte ese paquete, valide el proyecto
+   destino y aborte ante archivos inesperados;
+4. relacionar cada archivo original con su versión aplicada en QA y con la
+   migración productiva que lo sustituye, sin usar `migration repair` para
+   fingir que el esquema está instalado;
+5. ensayar instalación y recuperación desde una base representativa antes de
+   considerar la fusión.
+
+Mover archivos sin resolver el historial de Supabase tampoco cerraría esta
+puerta. Hasta que exista esa ruta, la clasificación sirve como inventario y
+criterio de revisión, pero no como autorización ni paquete de despliegue.
+
 ## Regla de separación
 
 El PR contiene migraciones necesarias para construir y probar la funcionalidad
