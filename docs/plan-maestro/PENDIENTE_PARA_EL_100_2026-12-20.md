@@ -45,7 +45,7 @@ Decididas el 20/12: el propietario acepta todas las recomendaciones (columna «D
 | D-06 | Vale regalo, ticket por correo y tipo de negocio: ¿a migraciones reales? | Solo si van a producción | Aceptada: siguen solo en QA (`qa-only`). Sin trabajo |
 | D-19 | Datos del «modo local» al entrar con sesión | Pedir confirmación antes de subirlos | Aceptada. **Hecha en el programa** (20/12): lo hecho en «modo local» se apunta aparte y, al entrar con sesión, un aviso pregunta si se sube, se descarta o se decide más tarde ([D19_MODO_LOCAL_PREGUNTAR_2026-12-20.md](D19_MODO_LOCAL_PREGUNTAR_2026-12-20.md)). Falta la prueba visual de Codex y publicarlo con autorización |
 | D-28 | Pantalla para resolver una a una las cuentas con pedido sin cobrar | Sí: cobrar o anular desde una lista | Aceptada. **Hecha en el programa** (20/12): en «Cuentas abiertas y aparcadas», cada cuenta de un día cerrado tiene «Día cerrado · Cobrar o anular». Sin migración ([D28_CUENTAS_DIA_CERRADO_2026-12-20.md](D28_CUENTAS_DIA_CERRADO_2026-12-20.md)). Falta que Codex lo pruebe en QA-A2 y publicarlo con autorización |
-| D-cocina | ¿Cómo confirma la cocina que ha recibido una comanda? (sale de C1) | Tablet con botón «Recibida»; impresora de cocina cuando haya un local real | Aceptada: botón «Recibida» en «Cocina y comandas» |
+| D-cocina | ¿Cómo confirma la cocina que ha recibido una comanda? (sale de C1) | Tablet con botón «Recibida»; impresora de cocina cuando haya un local real | **Hecho en QA** (20/12): botón «Recibida» y función nueva en el servidor, ensayado y deshecho en QA-A2, QA-A1 intacto: [DCOCINA_BOTON_RECIBIDA_2026-12-20.md](DCOCINA_BOTON_RECIBIDA_2026-12-20.md). Falta la prueba visual de Codex; producción espera autorización |
 
 ## E. Detalles menores
 

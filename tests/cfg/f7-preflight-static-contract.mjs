@@ -375,6 +375,9 @@ const EXCLUIDAS = new Set([
   // Lo prueba:
   //   tests/rediseno/d05-pago-encargo-caja-pglite-contract.mjs
   '20261220140000_d05_pago_encargo_en_caja.sql',
+  // D-cocina (20/12, decisión del propietario): botón «Recibida» en la pantalla de cocina. Lo prueba:
+  //   tests/rediseno/dcocina-recibida-pglite-contract.mjs
+  '20261220150000_dcocina_confirmar_recepcion_comanda.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -594,6 +597,9 @@ const JUSTIFICACION = {
   ],
   '20261220140000_d05_pago_encargo_en_caja.sql': [
     'tests/rediseno/d05-pago-encargo-caja-pglite-contract.mjs',
+  ],
+  '20261220150000_dcocina_confirmar_recepcion_comanda.sql': [
+    'tests/rediseno/dcocina-recibida-pglite-contract.mjs',
   ],
 };
 
