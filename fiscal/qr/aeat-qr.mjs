@@ -10,6 +10,16 @@
 export const AEAT_QR_ENDPOINT =
   "https://www2.agenciatributaria.gob.es/wlpl/TIKE-CONT/ValidarQR";
 
+/**
+ * D6 · fase 6a: URL de cotejo según el entorno al que se envió el registro
+ * (especificación AEAT del QR, v0.5.0, §5.1). Paso 6d: producción solo para
+ * los negocios activados; lo decide el servidor (abc_verifactu_qa_qr_ticket).
+ */
+export const AEAT_QR_ENDPOINTS = Object.freeze({
+  PRUEBAS: "https://prewww2.aeat.es/wlpl/TIKE-CONT/ValidarQR",
+  PRODUCCION: AEAT_QR_ENDPOINT,
+});
+
 export const QR_RENDER_CONTRACT = Object.freeze({
   iso: "ISO/IEC 18004:2015",
   errorCorrection: "M",
@@ -131,5 +141,31 @@ export function buildAeatQrPayload(input, options = {}) {
     render: QR_RENDER_CONTRACT,
     source: normalized,
     production: false,
+  });
+}
+
+/**
+ * D6 · fase 6a: QR del ticket a partir del registro VERI*FACTU ya encadenado.
+ * `datos` viene del servidor (abc_verifactu_qa_qr_ticket): NIF del emisor,
+ * NumSerieFactura, FechaExpedicionFactura e ImporteTotal tal y como se
+ * registraron y enviaron, y el entorno de envío. Así el cotejo de la AEAT
+ * encuentra exactamente la factura remitida. El entorno lo decide el servidor:
+ * PRODUCCION solo para un negocio activado para la AEAT real (paso 6d).
+ */
+export function buildVerifactuTicketQr(datos) {
+  if (!datos || typeof datos !== "object" || Array.isArray(datos)) {
+    fail("QR_ENTRADA_INVALIDA", "Faltan los datos del registro VERI*FACTU");
+  }
+  const { entorno, nif, numserie, fecha, importe } = datos;
+  if (entorno !== "PRUEBAS" && entorno !== "PRODUCCION") fail("QR_ENTORNO_INVALIDO", "Entorno VERI*FACTU desconocido");
+  const normalized = normalizeAeatQrInput({ nif, numserie, fecha, importe });
+  return Object.freeze({
+    url: buildAeatQrUrl(normalized, { endpoint: AEAT_QR_ENDPOINTS[entorno] }),
+    textLabel: QR_RENDER_CONTRACT.label,
+    modalityLabel: QR_RENDER_CONTRACT.verifactuLabel,
+    entorno,
+    render: QR_RENDER_CONTRACT,
+    source: normalized,
+    production: entorno === "PRODUCCION",
   });
 }

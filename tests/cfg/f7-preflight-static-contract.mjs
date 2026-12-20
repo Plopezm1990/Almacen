@@ -303,6 +303,62 @@ const EXCLUIDAS = new Set([
   // siempre en una transacción idempotente; aplicada en QA. Lo prueba:
   //   tests/rediseno/pm2-venta-rapida-efectivo-pglite-contract.mjs
   '20261213130000_pm2_venta_rapida_efectivo_una_operacion.sql',
+  // VERI*FACTU propio, fase 2 (17/12, D6): tabla abc_verifactu_registros y disparador con la huella oficial de la
+  // AEAT encadenada por obligado. Se promueve con su propia puerta (fase 6), no con la foto F7. Lo prueba:
+  //   tests/rediseno/verifactu-f2-cadena-pglite-contract.mjs
+  '20261219110000_abc_verifactu_f2_cadena_oficial_qa.sql',
+  // VERI*FACTU propio, fase 3 (17/12, D6): cola de envío al entorno de pruebas de la AEAT, control de flujo
+  // por obligado y permiso de envío. Solo QA; se promueve con la puerta de la fase 6. Lo prueba:
+  //   tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs
+  '20261219120000_abc_verifactu_f3_cola_envio_qa.sql',
+  // VERI*FACTU propio, fase 3b (18/12, D6): fabricante de pruebas fuera del repositorio y reenvío de
+  // registros rechazados tras el primer envío real a la AEAT. Solo QA. Lo prueba:
+  //   tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs
+  '20261219130000_abc_verifactu_f3b_fabricante_reenvio_qa.sql',
+  '20261219140000_abc_verifactu_f3c_panel_qa.sql',
+  // VERI*FACTU propio, fase 4 (18/12, D6): envío automático al entorno de pruebas (pg_net tras cada
+  // venta, barrido de pg_cron cada minuto, token en Vault). Solo QA. Lo prueba:
+  //   tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs
+  '20261219150000_abc_verifactu_f4_envio_automatico_qa.sql',
+  // VERI*FACTU propio, fase 5 (18/12, D6): subsanación y anulación de registros con las marcas del
+  // anexo 6 de «Validaciones y errores» de la AEAT. Solo QA. Lo prueba:
+  //   tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs
+  '20261219160000_abc_verifactu_f5_subsanacion_anulacion_qa.sql',
+  // VERI*FACTU propio, fase 5b (18/12, D6): incidencias (Orden HAC/1177/2024, art. 16.4) y exportación
+  // del XML oficial. Solo QA. Lo prueba:
+  //   tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs
+  '20261219170000_abc_verifactu_f5b_incidencias_exportacion_qa.sql',
+  // VERI*FACTU propio, fase 6a (18/12, D6): datos del QR del ticket desde el alta VERI*FACTU
+  // (Orden HAC/1177/2024, arts. 20 y 21). Solo QA. Lo prueba:
+  //   tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs
+  '20261219180000_abc_verifactu_f6a_qr_ticket_qa.sql',
+  // VERI*FACTU propio, paso 6b (18/12, D6): declaración responsable del sistema, versionada e
+  // inmutable (Orden HAC/1177/2024, art. 15). Solo QA. Lo prueba:
+  //   tests/rediseno/verifactu-f6b-declaracion-pglite-contract.mjs
+  '20261219190000_abc_verifactu_f6b_declaracion_responsable_qa.sql',
+  // VERI*FACTU propio, paso 6c (18/12, D6): identidad completa del sistema informático desde la
+  // configuración (productor, versión, número de instalación) y tipo de productor. Solo QA. Lo prueba:
+  //   tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs
+  '20261219200000_abc_verifactu_f6c_identidad_sistema_qa.sql',
+  // VERI*FACTU propio, paso 6d (19/12, D6): barreras de producción (interruptor general apagado,
+  // negocios activados con NIF confirmado, lote de producción). No envía nada. Lo prueba:
+  //   tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs
+  '20261219210000_abc_verifactu_f6d_produccion_barreras.sql',
+  // VERI*FACTU propio, paso 6d parte 2 (19/12, D6): estado de producción por local para la pantalla
+  // del administrador y rechazo de entidades simuladas. No envía nada. Lo prueba:
+  //   tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs
+  '20261219220000_abc_verifactu_f6d2_produccion_panel.sql',
+  // VERI*FACTU propio, paso 6d parte 3 (19/12, D6): separación pruebas/producción por negocio, QR de
+  // producción y envío automático de producción (sin configurar hasta llevar el motor). Lo prueba:
+  //   tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs
+  '20261219230000_abc_verifactu_f6d3_qr_auto_produccion.sql',
+  // VERI*FACTU propio, paso 6d parte 4 (19/12, D6): en una base solo de producción, solo los negocios
+  // activados generan registros VERI*FACTU. Lo prueba:
+  //   tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs
+  '20261219233000_abc_verifactu_f6d4_cadena_solo_activados.sql',
+  // VERI*FACTU propio, paso 6d parte 5 (19/12, D6): exportación de los registros de producción. Lo prueba:
+  //   tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs
+  '20261219236000_abc_verifactu_f6d5_exportar_produccion.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -467,6 +523,49 @@ const JUSTIFICACION = {
   ],
   '20261213130000_pm2_venta_rapida_efectivo_una_operacion.sql': [
     'tests/rediseno/pm2-venta-rapida-efectivo-pglite-contract.mjs',
+  ],
+  '20261219110000_abc_verifactu_f2_cadena_oficial_qa.sql': [
+    'tests/rediseno/verifactu-f2-cadena-pglite-contract.mjs',
+  ],
+  '20261219120000_abc_verifactu_f3_cola_envio_qa.sql': [
+    'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
+  ],
+  '20261219130000_abc_verifactu_f3b_fabricante_reenvio_qa.sql': [
+    'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
+  ],
+  '20261219140000_abc_verifactu_f3c_panel_qa.sql': [
+    'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
+  ],
+  '20261219150000_abc_verifactu_f4_envio_automatico_qa.sql': [
+    'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
+  ],
+  '20261219160000_abc_verifactu_f5_subsanacion_anulacion_qa.sql': [
+    'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
+  ],
+  '20261219170000_abc_verifactu_f5b_incidencias_exportacion_qa.sql': [
+    'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
+  ],
+  '20261219180000_abc_verifactu_f6a_qr_ticket_qa.sql': [
+    'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
+  ],
+  '20261219190000_abc_verifactu_f6b_declaracion_responsable_qa.sql': [
+    'tests/rediseno/verifactu-f6b-declaracion-pglite-contract.mjs',
+  ],
+  '20261219200000_abc_verifactu_f6c_identidad_sistema_qa.sql': [
+    'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
+  ],
+  '20261219210000_abc_verifactu_f6d_produccion_barreras.sql': [
+    'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
+  ],
+  '20261219220000_abc_verifactu_f6d2_produccion_panel.sql': [
+    'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
+  ],
+  '20261219230000_abc_verifactu_f6d3_qr_auto_produccion.sql': [
+    'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
+  ],  '20261219233000_abc_verifactu_f6d4_cadena_solo_activados.sql': [
+    'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
+  ],  '20261219236000_abc_verifactu_f6d5_exportar_produccion.sql': [
+    'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
   ],
 };
 
