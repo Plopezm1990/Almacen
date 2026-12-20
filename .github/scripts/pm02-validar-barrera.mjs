@@ -4,22 +4,29 @@ import vm from 'node:vm';
 const codigo = fs.readFileSync('reset-pruebas-preview.js', 'utf8');
 const PROD = 'flqercbgpgmmfaakrwkc.supabase.co';
 
-function localStorageFake() {
-  const m = new Map();
-  return {
-    get length() { return m.size; },
-    key(i) { return [...m.keys()][i] ?? null; },
-    getItem(k) { return m.has(k) ? m.get(k) : null; },
-    setItem(k, v) { m.set(String(k), String(v)); },
-    removeItem(k) { m.delete(k); }
-  };
+class StorageFake {
+  constructor() { this.m = new Map(); }
+  get length() { return this.m.size; }
+  key(i) { return [...this.m.keys()][i] ?? null; }
+  getItem(k) { return this.m.has(k) ? this.m.get(k) : null; }
+  setItem(k, v) { this.m.set(String(k), String(v)); }
+  removeItem(k) { this.m.delete(k); }
+}
+
+function documentFake() {
+  const head = { appendChild() {} };
+  return { head, documentElement: head, createElement() { return { setAttribute() {} }; } };
 }
 
 async function probar(hostname, debeSerPreview) {
   let llamadasRed = 0;
   const window = {
     location: { hostname, href: `https://${hostname}/` },
-    localStorage: localStorageFake(),
+    localStorage: new StorageFake(),
+    sessionStorage: new StorageFake(),
+    Storage: StorageFake,
+    setInterval() { return 0; },
+    clearInterval() {},
     URL,
     console,
     fetch: async (input) => {
@@ -29,11 +36,13 @@ async function probar(hostname, debeSerPreview) {
   };
   window.window = window;
 
-  const ctx = vm.createContext({ window, localStorage: window.localStorage, URL, console });
+  const document = documentFake();
+  window.document = document;
+  const ctx = vm.createContext({ window, localStorage: window.localStorage, URL, document, Storage: StorageFake, console });
   vm.runInContext(codigo, ctx, { filename: 'reset-pruebas-preview.js' });
 
   if (debeSerPreview) {
-    if (window.__modoPruebasLocal !== true) throw new Error(`${hostname}: modo QA no activo`);
+    if (window.__modoPruebasQA !== true || window.__modoPruebasLocal === true) throw new Error(`${hostname}: modo QA no activo`);
     if (window.__qaFetchProduccionBloqueado !== true) throw new Error(`${hostname}: wrapper no instalado`);
     try {
       await window.fetch(`https://${PROD}/rest/v1/__pm02_probe`);

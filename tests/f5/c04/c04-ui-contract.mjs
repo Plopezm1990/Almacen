@@ -28,6 +28,16 @@ for (const { path, text } of sources) {
   assert.match(text, /CIERRE_PROVISIONAL/);
   assert.match(text, /Reabrir cierre provisional/);
   assert.match(text, /motivo_reapertura_requerido/);
+  assert.match(text, /abc_confirmar_cierre_provisional_v2/, `${path}: falta enviar el conteo por denominaciones al contrato v2`);
+  assert.match(text, /p_modo_conteo/);
+  assert.match(text, /p_denominaciones/);
+  assert.match(text, /abc_obtener_conteo_cierre/, `${path}: falta recuperar el conteo persistido del cierre`);
+  assert.match(text, /registrarDiferenciaCajaA10/, `${path}: el arqueo debe exponer el registro de diferencias`);
+  assert.match(text, /decidirDiferenciaCajaA10/, `${path}: el arqueo debe exponer la decisión de diferencias`);
+  assert.match(text, /data-arqueo-diferencia/, `${path}: falta el panel visible de diferencia`);
+  assert.match(text, /Motivo de reapertura/, `${path}: falta pedir el motivo real de reapertura`);
+  assert.match(text, /Guarda primero el arqueo confirmado/, `${path}: el cierre no debe aceptar un borrador en edición`);
+  assert.match(text, /rechazoDeterminista/, `${path}: falta liberar el pendiente tras un rechazo de validación`);
 }
 
 console.log('ABC_F5_C04_UI_CONTRACT=PASS');

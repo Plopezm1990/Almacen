@@ -44,13 +44,13 @@ const checks = {
   contexto_cloud_no_hidrata_locales: !contexto.includes('setLocales('),
   contexto_cloud_no_hidrata_local_activo: !contexto.includes('setLocalActivoId('),
   contexto_cloud_hidrata_productos: contexto.includes('setProductos(productosNube.filter'),
-  contexto_cloud_solo_propietario_una_vez: s.includes('miPerfil.rol === "Propietario" && !contextoPm07InicializadoRef.current') && /await\s+sincronizarContextoPm07\(\{\s*setProductos,\s*esContextoVigente\s*\}\)/.test(s),
+  contexto_cloud_solo_propietario_una_vez: s.includes('const sincronizarContextoCompleto = perfilContextoListo && miPerfil.rol === "Propietario"') && /await\s+sincronizarContextoPm07\(\{\s*setProductos,\s*empresaId:\s*empresaContexto,[\s\S]*?localActivoId,[\s\S]*?esContextoVigente\s*\}\)/.test(s),
   // RPC con prefijo estable: el sufijo de versión (_pm07 en origen, _pm09
   // desde una ronda posterior que las renombró) puede volver a cambiar;
   // lo que importa es que sigue siendo la RPC atómica de venta/reverso de
   // carrito, no una llamada distinta.
   venta_rpc_pm07: /supabase\.rpc\("registrar_venta_stock_carrito(_\w+)?"/.test(venta),
-  venta_solo_un_fallback_offline: (venta.match(/return venderLocal\(lineas, medioPago, detallePago\);/g) || []).length === 1,
+  venta_solo_un_fallback_offline: (venta.match(/return resultadoLocal;/g) || []).length === 1,
   venta_fallo_cloud_no_muta_local: venta.includes('No se ha descontado stock localmente.'),
   venta_sin_rpc_antigua: !venta.includes('descontar_stock_carrito'),
   reverso_rpc_pm07: /supabase\.rpc\("revertir_venta_stock_carrito(_\w+)?"/.test(anular),
@@ -65,7 +65,10 @@ const checks = {
   // paréntesis (`?` inmediatamente tras _pm07Servidor sin `(` delante).
   alertas_sin_precedencia_ambigua: !/tipo !== "elaborado" && \w+\._pm07Servidor \?/.test(s),
   alertas_pm07_parentesis: (s.match(/tipo !== "elaborado" && \(\w+\._pm07Servidor \?/g) || []).length >= 2,
-  tpv_precheck_autoritativo: /(\w+)\.producto\._pm07Servidor \? Number\(\1\.producto\.stock\) \|\| 0 : Number\(\1\.producto\.stockPisoVenta\) \|\| 0/.test(s),
+  // El aviso previo de stock de un producto del servidor se calcula con el stock AUTORITATIVO del servidor (el total), no con el local. Desde H-15
+  // (Ola 4) lo hace repartoStockDeVentaTpv, que ademas lo reparte entre piso y almacen; el servidor sigue siendo quien rechaza si no alcanza.
+  tpv_precheck_autoritativo: /(\w+)\.producto\._pm07Servidor \? Number\(\1\.producto\.stock\) \|\| 0 : Number\(\1\.producto\.stockPisoVenta\) \|\| 0/.test(s)
+    || s.includes('const total = Math.max(0, Number(servidor ? producto.stock : producto.stockPisoVenta) || 0);'),
   tpv_vendibles_autoritativo: /(\w+)\._pm07Servidor \? Number\(\1\.stock\) \|\| 0 : Number\(\1\.stockPisoVenta\) \|\| 0/.test(s),
   submit_traspaso_async: s.includes('async function submit() {\n    const res = await traspasarStock('),
   submit_interlocal_async: s.includes('async function submitEntreLocales() {\n    const res = await traspasarEntreLocales('),

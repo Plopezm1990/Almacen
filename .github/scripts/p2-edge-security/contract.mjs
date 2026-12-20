@@ -4,6 +4,9 @@ import assert from 'node:assert/strict';
 const createAccount = fs.readFileSync('supabase/functions/crear-cuenta-empleado/index.ts', 'utf8');
 const notify = fs.readFileSync('supabase/functions/enviar-notificacion/index.ts', 'utf8');
 const prefiltro = fs.readFileSync('supabase/functions/prefiltro-candidato/index.ts', 'utf8');
+const workerQa = fs.readFileSync('supabase/functions/c07d-worker-qa/index.ts', 'utf8');
+const verifactuQa = fs.readFileSync('supabase/functions/verifactu-worker-qa/index.ts', 'utf8');
+const verifactuProd = fs.readFileSync('supabase/functions/verifactu-worker/index.ts', 'utf8');
 const shared = fs.readFileSync('supabase/functions/_shared/tenant-scope.js', 'utf8');
 const manifest = JSON.parse(fs.readFileSync('supabase/functions/edge-security-manifest.json', 'utf8'));
 const rateMigration = fs.readFileSync('supabase/migrations/20260922080500_p2_sec_prefiltro_rate_limit_rpc.sql', 'utf8');
@@ -18,13 +21,46 @@ assert.deepEqual(
     ['crear-cuenta-empleado', true],
     ['enviar-notificacion', false],
     ['prefiltro-candidato', false],
+    ['c07d-worker-qa', true],
+    ['verifactu-worker-qa', true],
+    ['verifactu-worker', true],
   ],
 );
 
-for (const [name, source] of Object.entries({ createAccount, notify, prefiltro })) {
+for (const [name, source] of Object.entries({ createAccount, notify, prefiltro, workerQa, verifactuQa, verifactuProd })) {
   assert.doesNotMatch(source, /https:\/\/[a-z]{20}\.supabase\.co/i, name + ' must not hardcode a Supabase project URL');
   assert.doesNotMatch(source, /sb_secret_|eyJ[a-zA-Z0-9_-]{20,}/, name + ' must not contain credential literals');
 }
+
+assert.match(workerQa, /caller\.auth\.getUser\(\)/);
+assert.match(workerQa, /modo !== "QA_SIMULADOR"/);
+assert.match(workerQa, /aeat_real: false/);
+assert.match(workerQa, /abc_c07d_reclamar_cola_fiscal/);
+assert.match(workerQa, /abc_c07d_resolver_cola_fiscal/);
+assert.doesNotMatch(workerQa, /SUPABASE_SERVICE_ROLE_KEY/);
+
+// D6 fase 3: el trabajador VERI*FACTU usa service_role solo tras comprobar la sesión y el permiso, y solo en QA.
+assert.match(verifactuQa, /caller\.auth\.getUser\(\)/);
+assert.match(verifactuQa, /caller\.rpc\("abc_verifactu_qa_autorizar_envio"/);
+assert.match(verifactuQa, /QA_PROJECT_REF = "qjqorixtkilwsndqayyx"/);
+assert.match(verifactuQa, /endpointVerifactu\("PRUEBAS", tipoCertificado\)/);
+assert.doesNotMatch(verifactuQa, /PRODUCCION|permitirProduccion/);
+assert.match(verifactuProd, /PROD_PROJECT_REF = "flqercbgpgmmfaakrwkc"/);
+assert.match(verifactuProd, /caller\.rpc\("abc_verifactu_prod_autorizar_envio"/);
+assert.ok(verifactuProd.indexOf('caller.rpc("abc_verifactu_prod_autorizar_envio"') < verifactuProd.indexOf('createClient(supabaseUrl, serviceKey'),
+  'verifactu-worker must check the platform admin and the production gates before using service_role');
+assert.doesNotMatch(verifactuProd, /qjqorixtkilwsndqayyx|abc_verifactu_qa_reclamar_lote|VERIFACTU_QA_CERT_PEM/);
+// D6 paso 6d-3: el aviso automático de producción solo usa service_role para comprobar su token; la cola, después.
+assert.ok(verifactuProd.indexOf('verificador.rpc("abc_verifactu_prod_validar_auto"') > verifactuProd.indexOf('caller.rpc("abc_verifactu_prod_autorizar_envio"'));
+assert.ok(verifactuProd.indexOf('verificador.rpc("abc_verifactu_prod_validar_auto"') < verifactuProd.indexOf('const admin = createClient(supabaseUrl, serviceKey'),
+  'la cola de producción solo se toca después de comprobar el aviso');
+assert.ok(verifactuQa.indexOf('caller.rpc("abc_verifactu_qa_autorizar_envio"') < verifactuQa.indexOf('createClient(supabaseUrl, serviceKey'),
+  'service_role solo después de autorizar');
+// D6 fase 4: el aviso automático de la base de datos solo usa service_role para comprobar su token, y la cola
+// solo se toca después (cliente admin creado tras el certificado).
+assert.ok(verifactuQa.indexOf('verificador.rpc("abc_verifactu_qa_validar_auto"') > verifactuQa.indexOf('caller.rpc("abc_verifactu_qa_autorizar_envio"'));
+assert.ok(verifactuQa.indexOf('verificador.rpc("abc_verifactu_qa_validar_auto"') < verifactuQa.indexOf('const admin = createClient(supabaseUrl, serviceKey'),
+  'la cola solo se toca después de comprobar el aviso');
 
 assert.match(createAccount, /SUPABASE_SERVICE_ROLE_KEY/);
 assert.match(createAccount, /caller\.auth\.getUser\(\)/);

@@ -62,6 +62,77 @@
     }
   };
 
+  // El historial de respaldos contiene snapshots completos y puede superar
+  // con facilidad el límite de localStorage. Se mantiene local al dispositivo,
+  // pero se guarda en IndexedDB para no competir con la caché operativa. La
+  // migración es conservadora: primero escribe y verifica IndexedDB, y solo
+  // después retira la copia antigua de localStorage.
+  var HISTORIAL_RESPALDOS_IDB = "la_suite_respaldos_v1";
+  function abrirIndexedDbRespaldos() {
+    return new Promise(function (resolve, reject) {
+      if (!window.indexedDB) {
+        reject(new Error("indexedDB_no_disponible"));
+        return;
+      }
+      var solicitud;
+      try { solicitud = window.indexedDB.open(HISTORIAL_RESPALDOS_IDB, 1); }
+      catch (e) { reject(e); return; }
+      solicitud.onupgradeneeded = function () {
+        var db = solicitud.result;
+        if (!db.objectStoreNames.contains("estado")) db.createObjectStore("estado");
+      };
+      solicitud.onsuccess = function () { resolve(solicitud.result); };
+      solicitud.onerror = function () { reject(solicitud.error || new Error("indexedDB_error")); };
+      solicitud.onblocked = function () { reject(new Error("indexedDB_bloqueada")); };
+    });
+  }
+  function leerHistorialRespaldosIndexedDb() {
+    return abrirIndexedDbRespaldos().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction("estado", "readonly");
+        var req = tx.objectStore("estado").get("historial");
+        req.onsuccess = function () { resolve(req.result == null ? null : String(req.result)); };
+        req.onerror = function () { reject(req.error || new Error("indexedDB_lectura_error")); };
+        tx.oncomplete = function () { try { db.close(); } catch (e) {} };
+        tx.onerror = function () { reject(tx.error || new Error("indexedDB_transaccion_error")); };
+      });
+    });
+  }
+  function guardarHistorialRespaldosIndexedDb(value) {
+    return abrirIndexedDbRespaldos().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction("estado", "readwrite");
+        tx.objectStore("estado").put(String(value), "historial");
+        tx.oncomplete = function () { try { db.close(); } catch (e) {} resolve(true); };
+        tx.onerror = function () { reject(tx.error || new Error("indexedDB_escritura_error")); };
+        tx.onabort = function () { reject(tx.error || new Error("indexedDB_abortada")); };
+      });
+    });
+  }
+  function borrarHistorialRespaldosIndexedDb() {
+    return abrirIndexedDbRespaldos().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction("estado", "readwrite");
+        tx.objectStore("estado").delete("historial");
+        tx.oncomplete = function () { try { db.close(); } catch (e) {} resolve(true); };
+        tx.onerror = function () { reject(tx.error || new Error("indexedDB_borrado_error")); };
+        tx.onabort = function () { reject(tx.error || new Error("indexedDB_abortada")); };
+      });
+    });
+  }
+
+  // La marca de solo-local de productos procede de una versión anterior que
+  // no enviaba empresa/local a la RPC. Se invalida una sola vez al instalar la
+  // corrección PM10; no se borra ningún producto ni se toca la nube.
+  try {
+    var VERSION_REINTENTO_PRODUCTOS = "pm10-recepcion-20261028";
+    var versionAnteriorProductos = localStorage.getItem("almacen__productos_reintento_version");
+    if (versionAnteriorProductos !== VERSION_REINTENTO_PRODUCTOS) {
+      quitarDenegado("productos");
+      localStorage.setItem("almacen__productos_reintento_version", VERSION_REINTENTO_PRODUCTOS);
+    }
+  } catch (e) {}
+
   // Una clave que todavía no existe es un estado normal de primer arranque.
   // Solo se normaliza ese sentinel exacto; SecurityError/cuota/etc. se propagan.
   function leerLocalOpcional(key) {
@@ -182,22 +253,6 @@
     if (e.code === "42501") return true;
     return /row-level security|permission denied/i.test(String(e.message || ""));
   }
-  function esRechazoPorCuota(e) {
-    if (!e) return false;
-    var texto = String((e && (e.message || e.details || e.hint)) || e);
-    return /(?:payload|upload|request|value).*(?:exceed|exceeds|too large|quota|limit)|(?:quota|limit|too large).*(?:exceed|payload|upload|value)/i.test(texto);
-  }
-  function esPreviewQa() {
-    return typeof location !== "undefined" && /^deploy-preview-\d+--/i.test(String(location.hostname || ""));
-  }
-  function esRechazoSoloLocal(key, e) {
-    // Las copias automáticas no son un dato operativo ni tienen una ruta
-    // autoritativa propia. En QA, donde la autoridad puede devolver 401 o
-    // rechazar su payload por tamaño, se conservan localmente para no bloquear
-    // los datos operativos. Producción conserva el comportamiento normal.
-    var respaldoSoloLocalQa = key === "historialRespaldos" && esPreviewQa();
-    return esRechazoPorPermisos(e) || esRechazoPorCuota(e) || respaldoSoloLocalQa;
-  }
   function marcarDenegado(key, error) {
     var yaVigente = denegadoVigente(key);
     var o = denegados();
@@ -205,25 +260,16 @@
     try { localStorage.setItem("almacen__denegados", JSON.stringify(o)); } catch (e) {}
     quitarPendiente(key);
     if (!yaVigente) {
-      var porCuota = esRechazoPorCuota(error);
-      var porQa = key === "historialRespaldos" && esPreviewQa();
-      var mensaje = porCuota
-        ? "Guardado en este equipo; el respaldo supera el límite de carga del servidor. Puedes reintentarlo ahora después de reducirlo."
-        : porQa
-          ? "Guardado en este equipo; el respaldo automático de QA no se sube a la nube y no bloquea los datos operativos."
-        : "Guardado en este equipo; el servidor no permite confirmar este cambio. Puedes reintentarlo ahora.";
-      var motivo = porCuota ? "cuota" : porQa ? "respaldo-qa-solo-local" : "permisos";
       try {
-        console.warn("[almacén] «" + key + "» se conserva solo en este equipo porque el servidor no pudo aceptarlo.", error && error.message);
+        console.warn("[almacén] El servidor no permite guardar «" + key + "» en la nube; se conserva solo en este equipo.", error && error.message);
       } catch (e) {}
       try {
         if (typeof window.dispatchEvent === "function" && typeof CustomEvent === "function") {
-          window.dispatchEvent(new CustomEvent("clave-solo-local", { detail: { key: key, motivo: motivo, mensaje: error && error.message } }));
+          window.dispatchEvent(new CustomEvent("clave-solo-local", { detail: { key: key, mensaje: error && error.message } }));
           window.dispatchEvent(new CustomEvent("fallo-guardado", { detail: {
             key: key,
             soloLocal: true,
-            motivo: motivo,
-            mensaje: mensaje
+            mensaje: "Guardado en este equipo; el servidor no permite confirmar este cambio. Puedes reintentarlo ahora."
           } }));
         }
       } catch (e) {}
@@ -250,7 +296,7 @@
   // que "lo que ya no está en local" NO significa "borrado" — significa
   // "más antiguo de 500". Si se tratara como borrado, cada apunte nuevo
   // iría eliminando el histórico de la nube. Por eso se excluye.
-  var NUNCA_BORRAR = { auditoria: true };
+  var NUNCA_BORRAR = { auditoria: true, movimientos: true };
 
   function borradosDe(key) {
     if (NUNCA_BORRAR[key]) return [];
@@ -288,7 +334,7 @@
       el.style.cssText = "position:fixed;bottom:8px;right:8px;padding:5px 11px;border-radius:14px;font-family:sans-serif;font-size:11px;z-index:9998;pointer-events:none;opacity:0.9;";
       document.body.appendChild(el);
     }
-    var sinSubir = pendientes().length;
+    var sinSubir = pendientes().filter(pendienteEsDelContexto).length;
     var soloLocal = clavesDenegadasVigentes().length;
     if (window.__nubeActiva && sinSubir === 0 && soloLocal === 0) {
       el.style.display = "none";
@@ -326,7 +372,7 @@
   // producción, aunque el programa seguía funcionando por el camino local.
 
   // --- Subir a la nube lo que quedó pendiente ---
-  window.subirPendientes = async function () {
+  async function pasarColaPendientes() {
     // Tras un reset, ninguna cola local puede llegar al servidor hasta que la
     // sesión haya validado la generación autoritativa de la instalación.
     // El valor solo lo habilita __prepararSesionPostReset() después de limpiar
@@ -371,14 +417,76 @@
         quitarPendiente(key);
         quitarDenegado(key);
       } catch (e) {
-        // Rechazo por permisos o por tamaño: no se arregla reintentando
-        // automáticamente (ver arriba). Cualquier otro fallo (red, tiempo)
-        // se reintenta la próxima vez.
-        if (esRechazoSoloLocal(key, e)) marcarDenegado(key, e);
+        // Rechazo por permisos: no se arregla reintentando (ver arriba).
+        // Cualquier otro fallo (red, tiempo) se reintenta la próxima vez.
+        if (esRechazoPorPermisos(e)) marcarDenegado(key, e);
       }
     }
     actualizarIndicador();
+  }
+
+  // Una sola pasada a la vez: varias partes de la página piden subir la cola
+  // (arranque, inicio de sesión, contexto publicado). Dos pasadas a la vez
+  // leerían la misma cola y subirían dos veces el mismo pendiente. Si se pide
+  // otra durante una pasada, se hace una más al terminar.
+  var colaEnCurso = null;
+  var colaRepetir = false;
+  window.subirPendientes = async function () {
+    if (colaEnCurso) { colaRepetir = true; return colaEnCurso; }
+    colaEnCurso = (async function () {
+      try {
+        do { colaRepetir = false; await pasarColaPendientes(); } while (colaRepetir);
+      } finally {
+        colaEnCurso = null;
+      }
+    })();
+    return colaEnCurso;
   };
+
+  // --- Reintentar la cola cuando se conoce el local ---
+  // Tras iniciar sesión (o caducar por inactividad, que olvida el local),
+  // subirPendientes() se llama antes de que fuente.js publique la empresa y
+  // el local. Cada pendiente va etiquetado con su contexto, así que entonces
+  // se salta y no volvía a intentarse hasta recargar la página (13/12, la
+  // lista de productos de producción). Al publicarse un contexto completo con
+  // pendientes suyos, se vuelve a pasar la cola una vez. subirPendientes()
+  // conserva todas sus barreras (instalación validada, nube activa, permisos).
+  var reintentoContextoProgramado = false;
+  function reintentarPendientesDelContexto() {
+    if (reintentoContextoProgramado) return;
+    var contexto = contextoPendienteActual();
+    if (!contexto.empresaId || !contexto.localId) return;
+    var hay = pendientes().some(function (key) {
+      return !esClaveSoloDispositivo(key) && pendienteEsDelContexto(key);
+    });
+    if (!hay) return;
+    reintentoContextoProgramado = true;
+    setTimeout(function () {
+      reintentoContextoProgramado = false;
+      if (typeof window.subirPendientes !== "function") return;
+      Promise.resolve()
+        .then(function () { return window.subirPendientes(); })
+        .catch(function (e) {
+          try { console.warn("[almacén] No se pudo reintentar lo pendiente al cargar el local.", e && e.message); } catch (e2) {}
+        });
+    }, 0);
+  }
+  ["__empresaActivaIdParaContexto", "__localActivoIdParaContexto"].forEach(function (nombre) {
+    var valor = window[nombre];
+    try {
+      Object.defineProperty(window, nombre, {
+        configurable: true,
+        enumerable: true,
+        get: function () { return valor; },
+        set: function (nuevo) {
+          var cambia = nuevo !== valor;
+          valor = nuevo;
+          if (cambia) reintentarPendientesDelContexto();
+        }
+      });
+    } catch (e) {}
+  });
+  window.__reintentarPendientesDelContexto = reintentarPendientesDelContexto;
 
   // Permite recuperar un navegador que quedó marcado como solo local sin
   // esperar seis horas: vuelve a encolar el valor local y usa el mismo camino
@@ -397,18 +505,6 @@
       }
     }
     await window.subirPendientes();
-    // El reintento se ejecuta fuera de saveKey(), por lo que no pasa por el
-    // camino que emite `guardado-confirmado`. Si la sincronización terminó y
-    // la clave no quedó pendiente ni marcada como solo local, notificarlo es
-    // necesario para que la interfaz retire el aviso rojo persistente.
-    if (typeof window.dispatchEvent === "function") {
-      for (var j = 0; j < claves.length; j++) {
-        var claveConfirmada = claves[j];
-        if (pendientes().indexOf(claveConfirmada) === -1 && !denegadoVigente(claveConfirmada)) {
-          window.dispatchEvent(new CustomEvent("guardado-confirmado", { detail: { key: claveConfirmada, reintento: true } }));
-        }
-      }
-    }
     actualizarIndicador();
   };
 
@@ -460,9 +556,13 @@
   // Preferencias de interfaz del dispositivo. No contienen datos de negocio
   // ni deben viajar a Supabase: sincronizarlas provoca avisos al cambiar de
   // usuario en una sesión abierta, aunque el cambio local se haya guardado.
+  // El historial de respaldos también: sus instantáneas son del equipo (se guardan en IndexedDB) y,
+  // si IndexedDB falla, el respaldo en localStorage no puede acabar en la empresa de quien tenga la
+  // sesión (hallazgo H-19 de la auditoría del TPV, 26/11/2026).
   var CLAVES_SOLO_DISPOSITIVO = {
     modoEmpleado: true,
-    usuarioActivoId: true
+    usuarioActivoId: true,
+    historialRespaldos: true
   };
   function esClaveSoloDispositivo(key) {
     return !!CLAVES_SOLO_DISPOSITIVO[key];
@@ -479,7 +579,15 @@
   }
 
   async function leerColeccionEmpresa(tabla) {
-    var r = await window.__nubeCliente.from(tabla).select("id,empresa_id,datos").order("updated_at", { ascending: true });
+    // clientes_empresa y proveedores_empresa son tablas legacy con solo
+    // id/empresa_id/datos. No se puede ordenar por updated_at porque esa
+    // columna no existe en QA y PostgREST devuelve un error; en ese caso el
+    // bootstrap caía a la caché local vacía y ocultaba registros válidos.
+    var consulta = window.__nubeCliente.from(tabla).select("id,empresa_id,datos");
+    if (tabla !== "clientes_empresa" && tabla !== "proveedores_empresa") {
+      consulta = consulta.order("updated_at", { ascending: true });
+    }
+    var r = await consulta;
     if (r.error) throw r.error;
     return (r.data || []).map(function (fila) {
       var d = fila.datos || {};
@@ -496,7 +604,11 @@
     if (rLee.error) throw rLee.error;
     var remotos = rLee.data || [];
     var porId = {}; remotos.forEach(function (r) { porId[r.id] = r; });
-    var filas = listaLocal.map(function (x) { return { id: x.id, empresa_id: x.empresaId, datos: x, updated_at: new Date().toISOString() }; });
+    var filas = listaLocal.map(function (x) {
+      var fila = { id: x.id, empresa_id: x.empresaId, datos: x };
+      if (tabla !== "clientes_empresa" && tabla !== "proveedores_empresa") fila.updated_at = new Date().toISOString();
+      return fila;
+    });
     if (filas.length) {
       var rUp = await window.__nubeCliente.from(tabla).upsert(filas);
       if (rUp.error) throw rUp.error;
@@ -608,11 +720,12 @@
   // movimiento 1001 el programa creía que la nube estaba medio vacía, así
   // que resubía miles de filas en cada guardado (lento, y se pasaba del
   // tiempo límite) y daba por inexistente lo que sí estaba.
-  async function leerFilasCompletas(tabla) {
+  async function leerFilasCompletas(tabla, incluirContextoMovimiento) {
     var todas = [];
     var desde = 0;
     for (;;) {
-      var r = await window.__nubeCliente.from(tabla).select("id, datos")
+      var columnas = incluirContextoMovimiento ? "id, datos, empresa_id, local_id" : "id, datos";
+      var r = await window.__nubeCliente.from(tabla).select(columnas)
         .order("creado_en", { ascending: false })
         .range(desde, desde + PAGINA_LECTURA - 1);
       if (r.error) throw r.error;
@@ -647,24 +760,45 @@
   function contenidoFilaIgual(a, b) {
     return JSON.stringify(contenidoSinMarcasLocales(a)) === JSON.stringify(contenidoSinMarcasLocales(b));
   }
+  function textoContextoMovimiento(valor) {
+    return typeof valor === "string" ? valor.trim() : "";
+  }
+  function contextoMovimientoHistoricoIgual(filaRemota, datosLocales) {
+    var datosRemotos = filaRemota && filaRemota.datos && typeof filaRemota.datos === "object"
+      ? filaRemota.datos : {};
+    var empresaSql = textoContextoMovimiento(filaRemota && filaRemota.empresa_id);
+    var localSql = textoContextoMovimiento(filaRemota && filaRemota.local_id);
+    var empresaRemota = textoContextoMovimiento(datosRemotos.empresaId);
+    var localRemoto = textoContextoMovimiento(datosRemotos.localId);
+    var empresaLocal = textoContextoMovimiento(datosLocales && datosLocales.empresaId);
+    var localLocal = textoContextoMovimiento(datosLocales && datosLocales.localId);
+
+    // La pareja SQL es la autoridad de aislamiento. Si existe en la fila,
+    // una caché de otro tenant/local no puede considerarse un replay válido.
+    if (empresaSql && empresaLocal && empresaSql !== empresaLocal) return false;
+    if (localSql && localLocal && localSql !== localLocal) return false;
+    // Detectar también una fila histórica internamente incoherente entre sus
+    // columnas SQL y su JSON, sin reparar ni sobrescribir desde el cliente.
+    if (empresaSql && empresaRemota && empresaSql !== empresaRemota) return false;
+    if (localSql && localRemoto && localSql !== localRemoto) return false;
+    // Cuando ambos JSON contienen contexto explícito, debe ser el mismo.
+    if (empresaRemota && empresaLocal && empresaRemota !== empresaLocal) return false;
+    if (localRemoto && localLocal && localRemoto !== localLocal) return false;
+
+    // Los registros anteriores a PM21 pueden no tener empresaId/localId en
+    // datos aunque la aplicación los infiera al arrancar. Esos dos campos no
+    // son contenido operativo del movimiento histórico y no deben convertir
+    // un replay inmutable en una falsa divergencia. Nunca se escribe la fila.
+    var remotoComparable = Object.assign({}, datosRemotos);
+    var localComparable = Object.assign({}, datosLocales || {});
+    delete remotoComparable.empresaId;
+    delete remotoComparable.localId;
+    delete localComparable.empresaId;
+    delete localComparable.localId;
+    return contenidoFilaIgual(remotoComparable, localComparable);
+  }
   function datosFilaParaServidor(valor, claveColeccion) {
     if (!valor || typeof valor !== "object") return valor;
-    // Las aperturas que instala el fixture de QA no son operaciones del
-    // negocio: no tienen empresa/local ni una RPC autoritativa detrás. Si se
-    // intentan subir como movimientos heredados, la política de plataforma
-    // las rechaza y deja la colección atascada en «Subiendo…». Se conservan
-    // en este navegador para las pruebas, pero no se envían a la tabla
-    // operativa. El filtro queda limitado al marcador explícito del fixture
-    // y a previews QA; nunca afecta a movimientos reales ni a producción.
-    if (claveColeccion === "movimientos" && esPreviewQa() && String(valor.tipo || "").toUpperCase() === "APERTURA_FIXTURE") return null;
-    // Las mermas sintéticas de las pruebas AUD llevan un motivo QA explícito
-    // y no representan una operación pendiente que deba replicarse. Se dejan
-    // en el almacenamiento local para conservar la evidencia de QA, pero se
-    // excluyen de la tabla heredada cuando el registro no trae empresa propia.
-    if (claveColeccion === "movimientos" && esPreviewQa()
-      && String(valor.tipo || "").toUpperCase() === "MERMA"
-      && !valor.empresaId
-      && /^Merma\s*·\s*QA[-_]/i.test(String(valor.motivo || ""))) return null;
     // Estos movimientos ya viven en movimientos_stock y solo se hidratan en
     // la colección local como referencia autoritativa. No se duplican en la
     // tabla histórica heredada movimientos_registro.
@@ -672,34 +806,89 @@
     return contenidoSinMarcasLocales(valor);
   }
 
+  function registrarRechazoMovimiento(rechazados, fila, error) {
+    rechazados.push({
+      id: fila && fila.id ? fila.id : null,
+      code: error && error.code ? error.code : "MOVIMIENTO_HISTORICO_RECHAZADO",
+      mensaje: error && error.message ? error.message : "movimiento_historico_rechazado"
+    });
+  }
+  function notificarResultadoParcialMovimientos(claveColeccion, rechazados, confirmadas) {
+    if (typeof window === "undefined" || typeof window.dispatchEvent !== "function" || typeof CustomEvent !== "function") return;
+    var resumen = rechazados.map(function (fila) {
+      return (fila.id || "sin-id") + " (" + fila.mensaje + ")";
+    }).join(", ");
+    window.dispatchEvent(new CustomEvent("movimientos-sync-parcial", { detail: {
+      key: claveColeccion,
+      filasRechazadas: rechazados,
+      filasConfirmadas: confirmadas
+    } }));
+    window.dispatchEvent(new CustomEvent("fallo-guardado", { detail: {
+      key: claveColeccion,
+      pendiente: true,
+      parcial: true,
+      filasRechazadas: rechazados,
+      filasConfirmadas: confirmadas,
+      mensaje: "Hay movimientos pendientes de contexto o revisión (" + resumen + "); los demás se han confirmado sin sobrescribir el histórico."
+    } }));
+  }
+
   // Sube a la nube lo que ha cambiado en este equipo, y borra únicamente lo
   // que este equipo ha quitado a propósito (una venta anulada, un albarán
   // anulado). Lo que no conoce, no lo toca: puede venir del otro dispositivo.
   async function sincronizarColeccionPorFila(tabla, listaLocal, claveColeccion) {
-    // Filtra antes de leer la tabla remota. En QA puede haber una colección
-    // pendiente compuesta únicamente por referencias locales o fixtures; en
-    // ese caso no hay nada que subir y una lectura de autoridad 401 no debe
-    // mantener artificialmente la cola abierta.
-    var filasSubibles = (listaLocal || []).filter(function (x) {
-      if (!x || !x.id) return false;
-      return datosFilaParaServidor(x, claveColeccion) !== null;
-    });
-    if (!filasSubibles.length) return;
-    var filasRemotas = await leerFilasCompletas(tabla);
+    var esMovimientoHistorico = claveColeccion === "movimientos" && tabla === "movimientos_registro";
+    if (esMovimientoHistorico && !Array.isArray(listaLocal)) throw new Error("movimientos_historicos_lista_invalida");
+    var filasRemotas = await leerFilasCompletas(tabla, esMovimientoHistorico);
     var remotoPorId = {};
-    filasRemotas.forEach(function (fila) { remotoPorId[fila.id] = fila.datos; });
+    filasRemotas.forEach(function (fila) {
+      remotoPorId[fila.id] = esMovimientoHistorico ? fila : fila.datos;
+    });
 
     var filasParaGuardar = [];
-    filasSubibles.forEach(function (x) {
+    var rechazados = [];
+    var confirmadas = [];
+    var primerError = null;
+    listaLocal.forEach(function (x) {
+      if (!x || !x.id) return;
       var datosServidor = datosFilaParaServidor(x, claveColeccion);
       if (datosServidor === null) return;
+      var existeRemoto = Object.prototype.hasOwnProperty.call(remotoPorId, x.id);
       var enNube = remotoPorId[x.id];
-      if (!enNube || !contenidoFilaIgual(enNube, datosServidor)) {
-        filasParaGuardar.push({
+      if (esMovimientoHistorico && existeRemoto) {
+        // El historial confirmado es inmutable; ninguna caché desactualizada
+        // puede reescribir una fila de este ledger heredado.
+        if (!contextoMovimientoHistoricoIgual(enNube, datosServidor)) {
+          var conflicto = new Error("movimiento_historico_divergente");
+          conflicto.code = "MOVIMIENTO_HISTORICO_DIVERGENTE";
+          registrarRechazoMovimiento(rechazados, x, conflicto);
+          return;
+        }
+        confirmadas.push(x.id);
+        return;
+      }
+      if (!existeRemoto || !contenidoFilaIgual(enNube, datosServidor)) {
+        var nuevaFila = {
           id: x.id,
           fecha: datosServidor.fecha || new Date().toISOString().slice(0, 10),
           datos: datosServidor,
-        });
+        };
+        if (esMovimientoHistorico) {
+          // No aceptar un tenant inferido silenciosamente por triggers.
+          // El servidor vuelve a autorizar la pareja empresa/local mediante RLS.
+          var empresaId = typeof datosServidor.empresaId === "string" ? datosServidor.empresaId.trim() : "";
+          var localId = typeof datosServidor.localId === "string" ? datosServidor.localId.trim() : "";
+          if (!empresaId || empresaId.toUpperCase() === "TODOS" || empresaId.toUpperCase() === "TODAS LAS EMPRESAS" ||
+              !localId || localId.toUpperCase() === "TODOS" || localId.toUpperCase() === "TODOS LOS LOCALES") {
+            var sinContexto = new Error("movimiento_historico_sin_empresa_local");
+            sinContexto.code = "MOVIMIENTO_HISTORICO_SIN_CONTEXTO";
+            registrarRechazoMovimiento(rechazados, x, sinContexto);
+            return;
+          }
+          nuevaFila.empresa_id = empresaId;
+          nuevaFila.local_id = localId;
+        }
+        filasParaGuardar.push(nuevaFila);
       }
     });
 
@@ -710,7 +899,6 @@
       return Object.prototype.hasOwnProperty.call(remotoPorId, id);
     });
 
-    var primerError = null;
     if (filasParaGuardar.length > 0) {
       if (tabla === "auditoria_registro") {
         // auditoria_registro no admite escritura directa a propósito — cada
@@ -724,8 +912,10 @@
               p_fecha: d.fecha, p_hora: d.hora, p_empresa_id: d.empresaId || null, p_local_id: d.localId || null,
             });
             if (rRpc.error) throw rRpc.error;
+            confirmadas.push(filasParaGuardar[i].id);
           } catch (e) {
             if (!primerError) primerError = e;
+            if (esMovimientoHistorico) registrarRechazoMovimiento(rechazados, filasParaGuardar[i], e);
           }
         }
       } else {
@@ -734,16 +924,43 @@
         // gracias a la comparación canónica anterior.
         for (var j = 0; j < filasParaGuardar.length; j++) {
           try {
-            var rUp = await window.__nubeCliente.from(tabla).upsert([filasParaGuardar[j]]);
+            // INSERT evita que el cliente haga UPDATE a movimientos ya confirmados.
+            // La tabla heredada no tiene una política de UPDATE por diseño.
+            var rUp = esMovimientoHistorico
+              ? await window.__nubeCliente.from(tabla).insert([filasParaGuardar[j]])
+              : await window.__nubeCliente.from(tabla).upsert([filasParaGuardar[j]]);
+            if (rUp.error && esMovimientoHistorico && rUp.error.code === "23505") {
+              // Dos equipos pueden insertar simultáneamente el mismo id.
+              // Solo se considera replay válido si la fila persistida coincide.
+              var comprobacion = await window.__nubeCliente.from(tabla)
+                .select("id,datos,empresa_id,local_id").eq("id", filasParaGuardar[j].id).maybeSingle();
+              if (!comprobacion.error && comprobacion.data &&
+                  contextoMovimientoHistoricoIgual(comprobacion.data, filasParaGuardar[j].datos)) {
+                confirmadas.push(filasParaGuardar[j].id);
+                continue;
+              }
+            }
             if (rUp.error) throw rUp.error;
+            confirmadas.push(filasParaGuardar[j].id);
           } catch (e2) {
             if (!primerError) primerError = e2;
+            if (esMovimientoHistorico) registrarRechazoMovimiento(rechazados, filasParaGuardar[j], e2);
           }
         }
       }
     }
+    if (rechazados.length > 0) {
+      notificarResultadoParcialMovimientos(claveColeccion, rechazados, confirmadas);
+      var parcial = new Error("movimientos_historicos_rechazados: " + rechazados.map(function (fila) {
+        return (fila.id || "sin-id") + " (" + fila.mensaje + ")";
+      }).join(", "));
+      parcial.code = "MOVIMIENTOS_HISTORICOS_PARCIAL";
+      parcial.rechazados = rechazados;
+      parcial.confirmadas = confirmadas;
+      throw parcial;
+    }
     if (primerError) throw primerError;
-    if (idsParaBorrar.length > 0) {
+    if (!esMovimientoHistorico && idsParaBorrar.length > 0) {
       var rDel = await window.__nubeCliente.from(tabla).delete().in("id", idsParaBorrar);
       if (rDel.error) throw rDel.error;
     }
@@ -849,6 +1066,15 @@
     return { resultado: ahora, conflictos: [] }; // números, textos y preferencias del propio equipo
   }
 
+  function normalizarListaProductosParaRpc(lista) {
+    if (!Array.isArray(lista)) return lista;
+    var porId = {};
+    lista.forEach(function (producto) {
+      if (producto && producto.id) porId[String(producto.id)] = producto;
+    });
+    return Object.keys(porId).sort().map(function (id) { return porId[id]; });
+  }
+
   // La referencia de productos se conserva hasta que el servidor confirma el
   // guardado. Si hay varios set seguidos u ocurre un corte de red, el siguiente
   // intento compara contra la última lista confirmada, no contra otro borrador
@@ -893,6 +1119,94 @@
     return "p3c.lista." + id;
   }
 
+  // Rechazos de la RPC que nacen de una base desfasada en este equipo (un alta
+  // que otro dispositivo ya subió, un producto que ya no está, un campo que
+  // cambió en los dos sitios). Sin recuperación, el equipo reenvía la misma
+  // base para siempre y ningún cambio de productos vuelve a llegar a la nube.
+  var CONFLICTO_BASE_PRODUCTOS = /^abc_productos_(conflicto_(alta|ausente|campo)|cambio_contexto_no_admitido|borrado_fisico_no_admitido)(:|$)/;
+  function esConflictoBaseProductos(error) {
+    return !!(error && typeof error.message === "string" && CONFLICTO_BASE_PRODUCTOS.test(error.message));
+  }
+  // Campos que el servidor recalcula; nunca cuentan como conflicto del usuario.
+  var CAMPOS_DERIVADOS_PRODUCTO = {
+    stock: 1, stockPisoVenta: 1, stockMinimo: 1, stockMinimoPisoVenta: 1,
+    _pm07BajoMinimo: 1, _pm07Servidor: 1, _pm07LocalOperable: 1, deficitPendiente: 1
+  };
+  function igualJson(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
+  // Rehace lo que este equipo quiere subir sobre la lista real de la nube:
+  // solo viajan los campos que este equipo cambió respecto a su propia base;
+  // lo que cambió otro equipo y aquí no se tocó se conserva. Si los dos
+  // cambiaron el mismo campo, manda este equipo (misma regla que la fusión
+  // heredada) y se avisa con "conflicto-fusion", que deja el valor del otro
+  // registrado en Errores del sistema.
+  function rebasarProductosContraNube(baseVieja, nuevo, nube) {
+    var mapaBase = {}, mapaNube = {}, enNuevo = {};
+    baseVieja.forEach(function (p) { if (p && p.id) mapaBase[String(p.id)] = p; });
+    nube.forEach(function (p) { if (p && p.id) mapaNube[String(p.id)] = p; });
+    var resultado = [];
+    var conflictos = [];
+    nuevo.forEach(function (item) {
+      if (!item || !item.id) return;
+      var id = String(item.id);
+      enNuevo[id] = true;
+      var previo = mapaBase[id];
+      var remoto = mapaNube[id];
+      if (!remoto) {
+        // No está en la nube: alta de este equipo, o borrado en otro equipo de
+        // algo que aquí no se ha tocado (se respeta el borrado).
+        if (!previo || !igualJson(previo, item)) resultado.push(item);
+        return;
+      }
+      var final = JSON.parse(JSON.stringify(remoto));
+      var distintos = [];
+      if (!previo) {
+        // Alta que otro equipo ya subió con el mismo id: se conserva lo que
+        // solo tiene la nube y manda lo de este equipo en lo demás.
+        Object.keys(item).forEach(function (k) {
+          if (k !== "id" && !CAMPOS_DERIVADOS_PRODUCTO[k] && Object.prototype.hasOwnProperty.call(remoto, k) &&
+              !igualJson(remoto[k], item[k])) distintos.push(k);
+          final[k] = item[k];
+        });
+      } else {
+        var claves = {};
+        Object.keys(previo).forEach(function (k) { claves[k] = true; });
+        Object.keys(item).forEach(function (k) { claves[k] = true; });
+        Object.keys(claves).sort().forEach(function (k) {
+          if (k === "id" || igualJson(previo[k], item[k])) return; // este equipo no lo tocó
+          if (!igualJson(remoto[k], previo[k]) && !igualJson(remoto[k], item[k]) && !CAMPOS_DERIVADOS_PRODUCTO[k]) {
+            distintos.push(k); // los dos lo cambiaron: manda este equipo, se avisa
+          }
+          if (Object.prototype.hasOwnProperty.call(item, k)) final[k] = item[k];
+          else delete final[k];
+        });
+      }
+      if (distintos.length) {
+        conflictos.push({ id: id, nombre: item.nombre || remoto.nombre || id, campos: distintos, mio: item, delOtro: remoto });
+      }
+      resultado.push(final);
+    });
+    // Lo que otro equipo dio de alta y este no ha visto se conserva tal cual.
+    nube.forEach(function (p) {
+      if (p && p.id && !enNuevo[String(p.id)]) resultado.push(p);
+    });
+    return {
+      base: normalizarListaProductosParaRpc(nube),
+      nuevo: normalizarListaProductosParaRpc(resultado),
+      conflictos: conflictos
+    };
+  }
+  // Una intención comercial solo puede viajar si coincide con el producto que
+  // se envía (la RPC lo exige); si no coincide, esa intención se retira.
+  var CAMPOS_VENTA_PRODUCTO = ["nombre", "unidad", "fraccionable", "precisionCantidad", "precioVenta", "ivaVenta", "activo", "tipo", "localId"];
+  function ventaCompatible(venta, lista) {
+    var porId = {};
+    lista.forEach(function (p) { if (p && p.id) porId[String(p.id)] = p; });
+    return venta.filter(function (v) {
+      var p = v && v.id ? porId[String(v.id)] : null;
+      return !!p && CAMPOS_VENTA_PRODUCTO.every(function (c) { return igualJson(v[c], p[c]); });
+    });
+  }
+
   // Las filas de almacen_kv están segregadas por empresa. El contexto lo
   // publica fuente.js cuando ya se ha resuelto el local activo; nunca se
   // inventa una empresa ni se escribe una fila global sin empresa_id.
@@ -912,31 +1226,74 @@
       .eq("key", key);
     var contexto = contextoKvActual();
     if (contexto.empresaId) consulta = consulta.eq("empresa_id", contexto.empresaId);
+    else consulta = consulta.eq("empresa_id", "__contexto_empresa_pendiente__");
     return consulta;
   }
 
   async function guardarBloque(key, textoAnterior, textoNuevo) {
     var nuevo = JSON.parse(textoNuevo);
+    if (key === "productos") nuevo = normalizarListaProductosParaRpc(nuevo);
     var aSubir = nuevo;
+    var contexto = contextoKvActual();
+    if (!contexto.empresaId) throw new Error("No hay empresa activa para guardar " + key + " en la nube");
 
     if (key === "productos") {
       var textoBase = localStorage.getItem(BASE_PRODUCTOS_PENDIENTE);
       if (textoBase === null) textoBase = textoAnterior;
       var base = textoBase === null ? [] : JSON.parse(textoBase);
+      base = normalizarListaProductosParaRpc(base);
+      // Recupera una base antigua que quedó vacía tras un corte o una
+      // primera carga incompleta. Sin esta lectura, la RPC interpreta todos
+      // los productos ya existentes como altas nuevas y rechaza el reintento.
+      if (Array.isArray(base) && base.length === 0 && nuevo.length > 0 &&
+          (textoBase === null || textoBase === "[]")) {
+        var rBaseActual = await consultaKvPorClave("productos", "value").maybeSingle();
+        if (rBaseActual.error) throw rBaseActual.error;
+        if (rBaseActual.data && Array.isArray(rBaseActual.data.value)) {
+          base = normalizarListaProductosParaRpc(rBaseActual.data.value);
+        }
+      }
       var mapaVenta = leerVentaProductos();
-      var ventaPendiente = Object.keys(mapaVenta).sort().map(function (id) { return mapaVenta[id]; });
+      var idsNuevo = {};
+      nuevo.forEach(function (producto) { if (producto && producto.id) idsNuevo[String(producto.id)] = true; });
+      var ventaPendiente = Object.keys(mapaVenta).sort().map(function (id) { return mapaVenta[id]; }).filter(function (producto) {
+        return producto && producto.id && idsNuevo[String(producto.id)];
+      });
+      var ventaEnviada = ventaPendiente;
       var rProductos = await window.__nubeCliente.rpc("abc_productos_guardar_lista", {
         p_operation_id: nuevaOperacionProductos(), p_base: base, p_nuevo: nuevo,
-        p_venta: ventaPendiente
+        p_venta: ventaPendiente, p_empresa_id: contexto.empresaId,
+        p_local_id: contexto.localId
       });
+      // Base desfasada: se relee la nube, se rehace el envío con solo lo que
+      // cambió este equipo y se reintenta UNA vez. Si vuelve a fallar, el
+      // guardado queda pendiente como antes (sin bucles ni subida directa).
+      if (rProductos.error && esConflictoBaseProductos(rProductos.error)) {
+        var rNube = await consultaKvPorClave("productos", "value").maybeSingle();
+        if (rNube.error) throw rNube.error;
+        var listaNube = rNube.data && Array.isArray(rNube.data.value) ? rNube.data.value : null;
+        if (listaNube) {
+          var rehecho = rebasarProductosContraNube(base, nuevo, listaNube);
+          ventaEnviada = ventaCompatible(ventaPendiente, rehecho.nuevo);
+          rProductos = await window.__nubeCliente.rpc("abc_productos_guardar_lista", {
+            p_operation_id: nuevaOperacionProductos(), p_base: rehecho.base, p_nuevo: rehecho.nuevo,
+            p_venta: ventaEnviada, p_empresa_id: contexto.empresaId,
+            p_local_id: contexto.localId
+          });
+          if (!rProductos.error && rehecho.conflictos.length && typeof window.dispatchEvent === "function") {
+            try {
+              window.dispatchEvent(new CustomEvent("conflicto-fusion", { detail: { key: "productos", conflictos: rehecho.conflictos } }));
+            } catch (e) {}
+          }
+        }
+      }
       if (!rProductos.error) {
         if (!rProductos.data || rProductos.data.ok !== true) throw new Error("Respuesta inesperada al guardar productos");
         var listaConfirmada = rProductos.data.lista_confirmada;
         if (!Array.isArray(listaConfirmada)) {
           // Compatibilidad con instalaciones que aún tengan la primera RPC:
           // una lectura posterior al COMMIT obtiene la lista final en nube.
-          var rConfirmada = await window.__nubeCliente.from("almacen_kv")
-            .select("value").eq("key", "productos").maybeSingle();
+          var rConfirmada = await consultaKvPorClave("productos", "value").maybeSingle();
           if (rConfirmada.error) throw rConfirmada.error;
           listaConfirmada = rConfirmada.data && rConfirmada.data.value;
         }
@@ -985,8 +1342,6 @@
       }
     }
 
-    var contexto = contextoKvActual();
-    if (!contexto.empresaId) throw new Error("No hay empresa activa para guardar " + key + " en la nube");
     var rSube = await window.__nubeCliente.from("almacen_kv").upsert({
       empresa_id: contexto.empresaId,
       key: key,
@@ -1067,6 +1422,28 @@
     // Leer: si hay nube, se prefiere (trae lo que hayan hecho en otro
     // dispositivo) y se deja copia local. Si no, se lee de local.
     async get(key) {
+      if (key === "historialRespaldos") {
+        try {
+          // IndexedDB puede quedarse en estado `blocked` si otra pestaña
+          // conserva una conexión antigua. El historial es auxiliar y nunca
+          // debe impedir la hidratación del resto de la suite: acotamos esta
+          // lectura y volvemos a la copia local si no responde rápido.
+          var historialIndexedDb = await conTiempoLimite(leerHistorialRespaldosIndexedDb(), 1200);
+          if (historialIndexedDb !== null) {
+            try { localStorage.removeItem("almacen:" + key); } catch (e) {}
+            return { key: key, value: historialIndexedDb, shared: false };
+          }
+          var historialLocal = leerLocalOpcional(key);
+          if (historialLocal !== null) {
+            await guardarHistorialRespaldosIndexedDb(historialLocal);
+            try { localStorage.removeItem("almacen:" + key); } catch (e) {}
+          }
+          return { key: key, value: historialLocal, shared: false };
+        } catch (e) {
+          // Navegadores sin IndexedDB siguen usando el mecanismo anterior.
+          // El error de cuota se tratará como antes y no se oculta.
+        }
+      }
       var tablaEmpresa = TABLAS_EMPRESA[key];
       var tablaEmpresaLocal = TABLAS_EMPRESA_LOCAL[key];
       var tablaEspecial = TABLAS_POR_FILA[key];
@@ -1080,7 +1457,8 @@
       if (esLedgerRpc && !esPagosFactura) {
         return { key: key, value: leerLocalOpcional(cacheKey), shared: false };
       }
-      if (window.__nubeActiva && window.__nubeCliente && pendientes().indexOf(key) === -1 && !tieneMarcaDenegado(key)) {
+      var pendienteActual = pendientes().indexOf(key) !== -1 && pendienteEsDelContexto(key);
+      if (window.__nubeActiva && window.__nubeCliente && !pendienteActual && !tieneMarcaDenegado(key) && !esClaveSoloDispositivo(key)) {
         try {
           var lista;
           if (esPagosFactura) {
@@ -1121,6 +1499,21 @@
     // Guardar: primero en el dispositivo (instantáneo y sin fallo posible),
     // y después se intenta subir. Si no sube, queda en la cola de pendientes.
     async set(key, value, _shared, opcionesP3c) {
+      if (key === "historialRespaldos") {
+        try {
+          await guardarHistorialRespaldosIndexedDb(value);
+          try { localStorage.removeItem("almacen:" + key); } catch (e) {}
+          // Una versión anterior podía dejar esta clave en la cola después
+          // de agotar la cuota de localStorage. IndexedDB ya la confirmó en
+          // este equipo, así que retirar la marca evita que reaparezca el
+          // aviso antiguo en cada recarga.
+          quitarPendiente(key);
+          quitarDenegado(key);
+          return { key: key, value: value, shared: false, confirmadoServidor: false, pendienteSincronizacion: false };
+        } catch (e) {
+          // Se continúa con localStorage como fallback explícito.
+        }
+      }
       var tablaEmpresa = TABLAS_EMPRESA[key];
       var tablaEmpresaLocal = TABLAS_EMPRESA_LOCAL[key];
       var tablaEspecial = TABLAS_POR_FILA[key];
@@ -1169,6 +1562,7 @@
         return { key: key, value: value, shared: false, confirmadoServidor: false, pendienteSincronizacion: false };
       }
 
+      if (key === "productos" && opcionesP3c && opcionesP3c.forzarReintento) quitarDenegado(key);
       if (window.__nubeActiva && window.__nubeCliente) {
         var resultadoProductos = null;
         var catalogoBloqueado = false;
@@ -1202,7 +1596,7 @@
             confirmadoServidor = true;
           } catch (e) {
             if (key === "productos") catalogoBloqueado = true;
-            if (esRechazoSoloLocal(key, e)) marcarDenegado(key, e);
+            if (esRechazoPorPermisos(e)) marcarDenegado(key, e);
             else { marcarPendiente(key, value, cacheKey); pendienteSincronizacion = true; }
           }
         }
@@ -1222,7 +1616,7 @@
       return {
         key: key, value: value, shared: false,
         confirmadoServidor: confirmadoServidor,
-        pendienteSincronizacion: pendienteSincronizacion || pendientes().indexOf(key) !== -1,
+        pendienteSincronizacion: pendienteSincronizacion || (pendientes().indexOf(key) !== -1 && pendienteEsDelContexto(key)),
         catalogoYaSincronizado: !!(resultadoProductos && resultadoProductos.catalogoYaSincronizado),
         catalogoBloqueado: !!catalogoBloqueado,
         productosConfirmados: !!(resultadoProductos && resultadoProductos.productosConfirmados),
@@ -1231,6 +1625,11 @@
     },
 
     async delete(key) {
+      if (key === "historialRespaldos") {
+        try { await borrarHistorialRespaldosIndexedDb(); } catch (e) {}
+        try { localStorage.removeItem("almacen:" + key); } catch (e) {}
+        return { key: key, deleted: true, shared: false };
+      }
       var cacheKey = await claveCacheLocal(key);
       LOCAL.delete(cacheKey);
       if (window.__nubeActiva && window.__nubeCliente) {
@@ -1246,6 +1645,8 @@
           } else if (tablaEmpresaLocal) {
             var rFinDel = await conTiempoLimite(window.__nubeCliente.from(tablaEmpresaLocal).delete().neq("id", ""), ESPERA_NUBE_MS);
             if (rFinDel.error) throw rFinDel.error;
+          } else if (tablaEspecial && key === "movimientos") {
+            // Limpiar la caché local nunca borra el historial remoto.
           } else if (tablaEspecial) {
             await conTiempoLimite(window.__nubeCliente.from(tablaEspecial).delete().neq("id", ""), ESPERA_NUBE_MS);
           } else {

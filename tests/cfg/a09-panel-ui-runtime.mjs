@@ -14,6 +14,7 @@
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { crearServidorFalso } from './lib/servidor-caja-falso.mjs';
 import { SIN_ACCESO_QA } from './lib/tablas-sin-acceso-qa.mjs';
 
@@ -36,7 +37,7 @@ const React = require('react');
 const { createRoot } = require('react-dom/client');
 const act = React.act;
 
-const REPO = resolve(new URL('../../', import.meta.url).pathname);
+const REPO = resolve(fileURLToPath(new URL('../../', import.meta.url)));
 const origen = process.env.CFG_A09PN_FUENTE || join(REPO, 'source-recovery/fuente-recuperado.js');
 
 // ---------- carga del módulo real ----------
@@ -64,7 +65,7 @@ async function clic(el) {
 
 function consultaSobre(filas, error = null) {
   const q = {
-    select() { return q; }, eq() { return q; }, in() { return q; }, is() { return q; }, order() { return q; }, limit() { return q; },
+    select() { return q; }, eq() { return q; }, in() { return q; }, is() { return q; }, order() { return q; }, limit() { return q; }, range() { return q; },
     maybeSingle() { return Promise.resolve(error ? { data: null, error } : { data: filas[0] || null, error: null }); },
     then(res, rej) { return Promise.resolve(error ? { data: null, error } : { data: filas, error: null }).then(res, rej); }
   };
@@ -138,6 +139,29 @@ async function montar(env, props = {}) {
     }));
   });
   await esperar(250);
+  await abrirOperacionesDeCuenta();
+}
+// 20/11/2026. En algún momento de esta rama el TPV plegó cinco paneles de cuenta
+// —descuentos A09, unir cuentas A08 y tres más— detrás de un botón «Mostrar
+// operaciones de cuenta» que arranca cerrado (`operacionesCuentaAbiertas` en
+// false). Esa variable no existe en la base de la rama (ba471956), así que es un
+// cambio de aquí, no algo heredado.
+//
+// Esta prueba se quedó en rojo desde entonces, y el síntoma engañaba: fallaba en
+// A1 diciendo que no encontraba la tarjeta «Descuento / cortesía», como si el
+// panel hubiera desaparecido. No había desaparecido: estaba plegado. Es el mismo
+// caso que «Mostrar gestión avanzada» antes de «Iniciar cierre» en
+// tests/cfg/cfg6-ui-runtime.mjs y cfg6d-ui-runtime.mjs.
+//
+// Se abre al montar, y se comprueba que el botón existe: si alguien quita el
+// plegado, esto se pone rojo y se viene aquí a borrarlo, en vez de dejar una
+// pulsación muda que ya no hace nada.
+async function abrirOperacionesDeCuenta() {
+  const boton = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Mostrar operaciones de cuenta');
+  ok('A0b el TPV pliega las operaciones de cuenta tras un botón, y se puede abrir', !!boton, texto().slice(-400));
+  if (!boton) return;
+  await clic(boton);
+  await esperar(250);
 }
 function tarjetaDescuento() {
   const titulo = [...document.querySelectorAll('div')].find((d) => d.children.length === 0 && d.textContent.trim() === 'Descuento / cortesía');
@@ -162,9 +186,9 @@ try {
     const tarjeta = tarjetaDescuento();
     ok('B1 el panel termina de cargar: ya no dice «Cargando autorizaciones…» (antes: se quedaba fijo)', !t.includes('Cargando autorizaciones…') && !!tarjeta, t.slice(-900));
     ok('B2 el botón de actualizar vuelve a «Actualizar» (antes: se quedaba en «Actualizando…»)', !!botonDe(tarjeta, 'Actualizar') && !botonDe(tarjeta, 'Actualizando…'), [...tarjeta.querySelectorAll('button')].map((b) => b.textContent));
-    ok('B3 sale el historial con su título', t.includes('Auditoría A09 · historial'), t.slice(-900));
+    ok('B3 sale el historial con su título', t.includes('Historial de descuentos'), t.slice(-900));
     ok('B4 sin cartel rojo de error', !tarjeta.querySelector('[role="alert"]'), tarjeta.querySelector('[role="alert"]')?.textContent);
-    ok('B5 salen los eventos de descuento que da el servidor', t.includes('Eventos server-side · 1') && t.includes('CUENTA_DESCUENTO_APLICADO'), t.slice(-900));
+    ok('B5 salen los eventos de descuento que da el servidor, con texto de usuario y el código en data-evento', t.includes('Eventos registrados en el servidor · 1') && t.includes('Descuento aplicado a la cuenta') && !t.includes('CUENTA_DESCUENTO_APLICADO') && !!tarjeta.querySelector('[data-evento="CUENTA_DESCUENTO_APLICADO"]'), t.slice(-900));
     ok('B6 salen los efectos de caja del cobro (no «Sin movimientos de caja asociados»)', !t.includes('Sin movimientos de caja asociados'), t.slice(-900));
     ok('B7 con datos no sale «No hay registros de auditoría para esta cuenta.»', !t.includes('No hay registros de auditoría para esta cuenta.'), t.slice(-600));
     const c = env.llamadas.filter((x) => x.nombre === 'abc_listar_eventos_descuento_cuenta');

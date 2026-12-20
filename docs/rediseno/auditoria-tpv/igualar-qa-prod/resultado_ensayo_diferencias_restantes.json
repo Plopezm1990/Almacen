@@ -1,0 +1,64 @@
+{
+ "tablas": {
+  "solo_prod": [
+   "private.pm27_prod_recovery_20260914"
+  ],
+  "solo_qa": [
+   "public.pm29_res"
+  ]
+ },
+ "disparadores": {
+  "solo_qa": [
+   "public.almacen_kv.pm05_scope_almacen_kv_trg"
+  ]
+ },
+ "politicas": {
+  "solo_qa": [
+   "storage.objects.qa_storage_empresa_local_delete",
+   "storage.objects.qa_storage_empresa_local_insert",
+   "storage.objects.qa_storage_empresa_local_select",
+   "storage.objects.qa_storage_empresa_local_update"
+  ]
+ },
+ "permisos_funcion": {
+  "solo_qa": [
+   "abc_preparar_bizum_qa(text,text,text,uuid,numeric,text,uuid)",
+   "abc_preparar_ticket_fiscal_qa(text,text,text,uuid,uuid,date)",
+   "abc_qa_a2_resolver_tarjeta(text,text,uuid,numeric,text,text)",
+   "abc_qa_cancelar_pago_cierre(text,text,uuid,uuid,text)",
+   "abc_qa_compensar_efecto_cierre(text,text,uuid,uuid,text)",
+   "abc_qa_confirmar_pago_simulado(text,text,uuid,numeric)",
+   "abc_qa_listar_pendientes_cierre(text,text,uuid)",
+   "abc_qa_rechazar_pago_simulado(text,text,uuid,text)",
+   "abc_simular_apertura_cajon(text,text,text,uuid,text,uuid,uuid)",
+   "abc_simular_impresion_ticket(text,text,text,uuid,uuid)",
+   "pm05_scope_almacen_kv()",
+   "private.abc_qa_c04_propietario(text,text)",
+   "private.obtener_contexto_operativo_p1_qa_anterior()",
+   "qa_ping()"
+  ]
+ },
+ "permisos_esquema": {
+  "distintos": [
+   "public"
+  ]
+ },
+ "funciones": {
+  "solo_qa": [
+   "abc_preparar_bizum_qa(text,text,text,uuid,numeric,text,uuid)",
+   "abc_preparar_ticket_fiscal_qa(text,text,text,uuid,uuid,date)",
+   "abc_qa_a2_resolver_tarjeta(text,text,uuid,numeric,text,text)",
+   "abc_qa_cancelar_pago_cierre(text,text,uuid,uuid,text)",
+   "abc_qa_compensar_efecto_cierre(text,text,uuid,uuid,text)",
+   "abc_qa_confirmar_pago_simulado(text,text,uuid,numeric)",
+   "abc_qa_listar_pendientes_cierre(text,text,uuid)",
+   "abc_qa_rechazar_pago_simulado(text,text,uuid,text)",
+   "abc_simular_apertura_cajon(text,text,text,uuid,text,uuid,uuid)",
+   "abc_simular_impresion_ticket(text,text,text,uuid,uuid)",
+   "pm05_scope_almacen_kv()",
+   "private.abc_qa_c04_propietario(text,text)",
+   "private.obtener_contexto_operativo_p1_qa_anterior()",
+   "qa_ping()"
+  ]
+ }
+}

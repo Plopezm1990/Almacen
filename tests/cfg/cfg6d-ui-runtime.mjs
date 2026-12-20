@@ -213,7 +213,7 @@ try {
     env = await preparar(entorno());
     env.s.sesiones[0].estado = 'CERRADA_FINAL';
     r = await env.A.consultarCierreCajaA10();
-    ok('A8.4 una sesión ya cerrada no se trata como activa', r.ok === false, r);
+    ok('A8.4 una sesión ya cerrada se muestra como cerrada y no se trata como activa', r.ok === true && r.sessionEstado === 'CERRADA_FINAL', r);
     env = await preparar(entorno());
     env.s.fallos.abc_obtener_dia_operativo_local = 'dia_operativo_local_no_disponible';
     r = await env.A.iniciarCierreSesionCajaA10();
@@ -247,6 +247,12 @@ try {
   }
   const contado = () => document.querySelector('input[type=number][step="0.01"]');
   async function cerrarHastaProvisional(env, valor) {
+    // 18/11/2026: la sesión, las estaciones y el cierre se plegaron tras «Mostrar
+    // gestión avanzada»; lo primero de la pantalla son las comandas. Hay que abrir
+    // ese desplegable antes de buscar el cierre. Se hace solo si existe, para que
+    // la prueba siga valiendo si algún día vuelve a estar desplegado.
+    const avanzada = boton('Mostrar gestión avanzada');
+    if (avanzada) await clic(avanzada);
     await clic(boton('Iniciar cierre'));
     await escribir(contado(), String(valor));
     await clic(boton('Confirmar cierre provisional'));
@@ -256,14 +262,21 @@ try {
     // B1: cierre sin diferencia, sin cuenta abierta en el navegador
     const env = entorno({ esperado: 0, rol: 'Cajero/a' });
     await montar(env);
+    // Lo que se comprueba es el estado de la caja, no dónde vive el botón: desde
+    // el 18/11/2026 el cierre está tras «Mostrar gestión avanzada», así que se
+    // abre primero y luego se mira.
+    const avanzadaB1 = boton('Mostrar gestión avanzada');
+    if (avanzadaB1) await clic(avanzadaB1);
     ok('B1.1 con la caja abierta se ve «Iniciar cierre» y no «Abrir sesión de caja»', !!boton('Iniciar cierre') && !texto().includes('Abrir sesión de caja'), texto().slice(0, 400));
+    const avanzada1 = boton('Mostrar gestión avanzada');
+    if (avanzada1) await clic(avanzada1);
     await clic(boton('Iniciar cierre'));
     ok('B1.2 iniciar el cierre ya no da el aviso del pedido real', !texto().includes('Abre o recupera primero un pedido real') && texto().includes('EN_CIERRE') && !!contado(), texto().slice(0, 500));
     await escribir(contado(), '0');
     await clic(boton('Confirmar cierre provisional'));
     ok('B1.3 el provisional se registra y no sale ningún aviso rojo', texto().includes('CIERRE_PROVISIONAL') && !document.querySelector('[role=alert]'), texto().slice(0, 600));
-    ok('B1.3b se ofrece el ensayo C12 antes del cierre definitivo', !!boton('Ensayar cierre C12') && texto().includes('comprobar efectivo, pagos, efectos y documentos'), texto().slice(0, 800));
-    await clic(boton('Ensayar cierre C12'));
+    ok('B1.3b se ofrece el ensayo C12 antes del cierre definitivo', !!boton('Comprobar cierre') && texto().includes('revisar efectivo, pagos, efectos y documentos'), texto().slice(0, 800));
+    await clic(boton('Comprobar cierre'));
     ok('B1.3c el ensayo apto se explica sin cerrar la sesión', document.querySelector('[data-c12-ensayo="APTO_CIERRE"]') && texto().includes('documentos conciliados 1') && env.s.sesiones[0].estado === 'CIERRE_PROVISIONAL', texto().slice(0, 900));
     ok('B1.4 sin diferencia no hay caja de diferencia y se puede finalizar', !document.querySelector('[data-diferencia-caja]') && boton('Finalizar cierre') && !boton('Finalizar cierre').disabled, texto().slice(0, 600));
     ok('B1.5 tras el ensayo apto se mantiene disponible el cierre definitivo', texto().includes('la sesión está preparada para el cierre definitivo') && boton('Finalizar cierre') && !boton('Finalizar cierre').disabled, texto().slice(0, 700));
@@ -275,7 +288,7 @@ try {
     const env = entorno({ esperado: 0, rol: 'Cajero/a', ensayoDocumentosPendientes: 1 });
     await montar(env);
     await cerrarHastaProvisional(env, 0);
-    await clic(boton('Ensayar cierre C12'));
+    await clic(boton('Comprobar cierre'));
     ok('B1b.1 C12 muestra PENDIENTE y la causa documental sin cerrar la sesión', document.querySelector('[data-c12-ensayo="PENDIENTE"]') && texto().includes('documentos de esta sesión pendientes de conciliación') && texto().includes('pendientes 1') && env.s.sesiones[0].estado === 'CIERRE_PROVISIONAL', texto().slice(0, 1000));
   }
   {
@@ -350,6 +363,8 @@ try {
     // B6: si la pantalla no sabía de la diferencia, el rechazo del servidor la enseña
     const env = entorno({ esperado: 10, rol: 'Cajero/a' });
     await montar(env);
+    const avanzada2 = boton('Mostrar gestión avanzada');
+    if (avanzada2) await clic(avanzada2);
     await clic(boton('Iniciar cierre'));
     env.s.fallos.abc_obtener_diferencia_caja = 'abc_caja_no_autorizado';
     await escribir(contado(), '8');

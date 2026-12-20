@@ -1,0 +1,39 @@
+# Finales de línea: LF en el repositorio, siempre.
+#
+# El 18/11/2026 un commit de documentación reescribió
+# `source-recovery/fuente-recuperado.js` entero con CRLF. No cambió ni una
+# palabra del código, pero seis contratos que recortan ese fichero por anclas
+# del tipo "\n  }\n" dejaron de encontrar sus anclas y se pusieron rojos. En el
+# acta de cierre quedaron clasificados como «contratos heredados de otras áreas
+# que requieren una tanda propia», que es lo que parecían y no lo que eran.
+#
+# Esto lo evita: git normaliza a LF al guardar, y da igual con qué editor o
+# herramienta de Windows se toque el fichero.
+* text=auto eol=lf
+
+# Binarios, que no se toquen.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.pdf binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+
+# 12/12/2026: los bloques SQL para igualar QA y producción copian el texto de
+# funciones vivas, y algunas llevan CRLF dentro del cuerpo. Si git lo pasa a LF,
+# la función que se aplica deja de ser idéntica a la ensayada y los candados
+# de APLICAR_B1/B2 (que comparan huellas) la rechazan. Aquí se guardan tal cual.
+docs/rediseno/auditoria-tpv/igualar-qa-prod/**/*.sql -text
+# Lo mismo para las dos migraciones que guardan lo aplicado en producción con B1 y B2:
+# son ese texto con guardas, y las funciones con CRLF tienen que quedar idénticas.
+supabase/migrations/20261212140000_b1_tpv_y_caja_igualar_produccion.sql -text
+supabase/migrations/20261212150000_b2_funciones_nuevas_igualar_produccion.sql -text
+
+# 17/12/2026: copias exactas de los esquemas oficiales de la AEAT (VERI*FACTU).
+# Se guardan byte a byte para que su sha256 coincida con el publicado en
+# fiscal/verifactu/aeat/FUENTES.md (el WSDL oficial viene con CRLF).
+fiscal/verifactu/aeat/** -text

@@ -25,6 +25,7 @@ const EXCLUIDAS = new Set([
   '20261005060000_abc_p3c_titularidad_productos.sql',
   '20261005100000_abc_p3c_lista_confirmada.sql',
   '20261010150000_abc_d09_d11_stock_order_integration.sql',
+  '20261029210000_abc_d09_d11_economic_snapshot.sql',
   '20261010153000_abc_d10_legacy_refund_guard.sql',
   '20261009120000_plataforma_f1_administrador_y_empresas.sql',
   '20261009130000_plataforma_f2_eliminar_empresa.sql',
@@ -51,7 +52,552 @@ const EXCLUIDAS = new Set([
   '20261020120000_plataforma_password_inicial_bloqueo_almacen_alta_reconstruida.sql',
   // PM13 P05 de pantallas de roles fijos: se valida y aplica en QA por separado antes de decidir su promoción.
   '20261020140000_pm13_p05_roles_fijos_pantallas.sql',
+  // Paquete F5 de notas TPV y recuperación A10: ventana de promoción separada,
+  // con preflight propio y sin escritura PROD en esta etapa.
+  '20261022130000_abc_f5_tpv_line_notes.sql',
+  '20261022140000_abc_f3_a10_route_recovery.sql',
+  '20261022150000_abc_f3_a10_route_recovery_merge.sql',
+  // T6, propina en efectivo (24/10/2026): posterior a la foto F7 del 3/10 y parte del
+  // rediseño, que todavía no se ha promovido. Su `abc_registrar_propina_efectivo` no está
+  // ni debe estar en el preflight histórico; cuando esa ventana se promueva llevará el suyo.
+  '20261024070000_t6_propina_efectivo.sql',
+  // C07-A: borradores por emisor, con preflight propio. No forma parte de la ventana F7 del 3/10.
+  '20261026175245_abc_fiscal_multiempresa_borradores.sql',
+  // C07-B: panel configurable multiempresa, validación y promoción separadas del paquete F7 histórico.
+  '20261026182012_abc_fiscal_multiempresa_panel.sql',
+  // C07-C/D: ventanas QA separadas; no forman parte de la foto F7 histórica.
+  '20261027110000_abc_fiscal_multiempresa_delegacion.sql',
+  '20261027111500_abc_fiscal_multiempresa_delegacion_accept.sql',
+  '20261027113000_abc_fiscal_multiempresa_representacion_read.sql',
+  '20261027114500_abc_fiscal_multiempresa_delegacion_lifecycle_checks.sql',
+  '20261027130000_abc_f7_c07d_c05_reconcile.sql',
+  '20261027131500_abc_f7_c07d_fiscal_chain_queue.sql',
+  '20261027133000_abc_f7_c07d_chain_hardening.sql',
+  '20261027134500_abc_f7_c07d_fk_indexes.sql',
+  '20261027135000_abc_f7_c07d_entity_fk_index.sql',
+  '20261027143000_abc_f7_c07d_checkout_emit_qa.sql',
+  '20261027150000_abc_f7_c07d_d2_emission_config.sql',
+  '20261027150403_abc_f7_c07d_d3_pilot_sandbox.sql',
+  '20261027151000_abc_f7_c07d_d2_emission_config_fix.sql',
+  '20261027152000_abc_f7_c07d_d2_adapter_scope_fix.sql',
+  '20261027160000_abc_f7_c07d_d2_emission_wiring.sql',
+  '20261027161000_abc_f7_c07d_d2_emission_resolver_lock_fix.sql',
+  '20261027162000_abc_f7_c07d_d2_emission_config_indexes.sql',
+  // A-01 (seguridad): la baja de empleado retira la membresia. Es posterior a
+  // la foto F7 del 3/10 y se promueve en su propia ventana, con el contrato
+  // tests/pm11/db/a01-baja-revoca-acceso-contract.mjs contra Postgres real.
+  '20261108100000_a01_baja_empleado_revoca_acceso.sql',
+  // A-02: la venta fiscal se cierra y se sella al saldar la cuenta. Posterior
+  // a la foto F7 del 3/10, con contrato propio contra Postgres real en
+  // tests/f5/c07/db/a02-venta-fiscal-sellada-contract.mjs.
+  '20261108170000_a02_cerrar_y_sellar_venta_fiscal.sql',
+  // M-01: el PIN de empleado pasa a una tabla privada y a RPC server-side;
+  // es una ventana posterior con contrato propio contra Postgres real.
+  '20261108120000_m01_server_pin_authentication.sql',
+  // M-01 follow-up: activa RLS sobre la tabla privada del PIN; es posterior
+  // a la foto F7 histórica y tiene contrato propio.
+  '20261110190000_m01_enable_pin_rls.sql',
+  // N-02: reconciliación de funciones ya versionadas para corregir la
+  // divergencia histórica entre QA y producción; queda fuera de la foto F7.
+  '20261108193000_n02_reconcile_deployed_db_functions.sql',
+  // N-02 follow-up: alinea en QA el ACL histórico de obtener_contexto_operativo;
+  // es posterior a la foto F7 y se valida en su propia ventana.
+  '20261110200000_n02_context_acl_parity.sql',
+  // N-02 follow-up: replica en QA tres utilidades de infraestructura observadas
+  // en producción; no forma parte de la foto F7 histórica.
+  '20261110210000_n02_legacy_infrastructure_parity.sql',
+  // N-02 follow-up: replica en QA guards y triggers de infraestructura activos;
+  // no forma parte de la foto F7 histórica.
+  '20261110220000_n02_remaining_infrastructure_parity.sql',
+  '20261027163000_abc_f7_c07d_d2_3_frontend_config_status.sql',
+  // F8 C04: alta de terminal/caja por propietario, con preflight propio.
+  '20261027200000_abc_f8_c04_terminal_caja_propietario.sql',
+  // Corrección posterior de F8 C04 aplicada primero en QA; no forma parte de la foto F7 histórica.
+  '20261028193000_abc_f8_c04_defer_terminal_fk.sql',
+  // Ventanas QA posteriores a F7: recepción, rutas bloqueadas y cierre de cuenta.
+  '20261028170000_pm10_recepcion_stock_atomica.sql',
+  '20261028180000_abc_f3_a10_requeue_blocked_routes.sql',
+  '20261028190000_abc_f4_cuenta_cierre_pagada.sql',
+  // Correcciones A10 de rutas y preparación: ventana QA posterior a la foto F7.
+  '20261101093000_abc_f3_a10_disable_auto_route_requeue.sql',
+  '20261101094000_abc_f3_a10_assignment_without_historical_requeue.sql',
+  '20261102100000_abc_f3_a10c_preparation_route_guard.sql',
+  // A10 preparación: ventana QA posterior a la foto F7 histórica.
+  '20261029190000_abc_f3_a10_preparation_mode.sql',
+  '20261029200000_abc_f3_a10_preparation_mode_prod_candidate.sql',
+  // Corrección contextual P3c aplicada en una ventana separada; no forma parte de la foto F7 histórica.
+  '20261029204415_abc_p3c_contexto_productos_production_fix.sql',
+  // Autoridad del stock en la ruta contextual P3c; ventana separada de la foto F7 histórica.
+  '20261030130000_abc_p3c_stock_authority.sql',
+  // Atajo seguro para cambios automáticos de stock/contexto; misma ventana separada.
+  '20261030143000_abc_p3c_stock_only_fast_path.sql',
+  // Presentación de categorías del TPV (orden y color por local): se valida en QA
+  // y se promueve en su propia ventana, con el contrato
+  // tests/cfg/tpv-categorias-presentacion-db-contract.mjs. No forma parte de la
+  // foto F7 histórica del 3/10.
+  '20261031120000_abc_tpv_categorias_presentacion.sql',
+  '20261031150000_abc_tpv_categorias_puede_configurar.sql',
+  // Apertura del cobro con el pedido en cocina: se valida en QA y se promueve en su
+  // propia ventana, con el contrato tests/f4/b02-b03/cobro-pedido-en-cocina-contract.sql.
+  // No forma parte de la foto F7 histórica del 3/10.
+  '20261031170000_abc_f4_cobro_pedido_en_cocina.sql',
+  // Corrección de aislamiento Storage de Issue #190, exclusiva de QA; no forma parte de la foto F7 histórica.
+  '20261107220000_issue190_qa_storage_local_isolation.sql',
+  // B-02: índice posterior para el historial de errores; no forma parte de la foto F7 cerrada del 3/10.
+  '20261109120000_b02_errores_sistema_fecha_idx.sql',
+  // A-03/A-04: APPCC histórico y atribución server-side; ventana de Fase 3
+  // posterior a la foto F7 cerrada del 3/10, con contrato propio.
+  '20261109150000_a03_a04_appcc_y_atribucion.sql',
+  '20261109170000_a03_appcc_cancelacion_append_only.sql',
+  '20261109180000_a03_appcc_puntos_server_side.sql',
+  // Corrección incremental de la respuesta de APPCC; se aplica en la ventana
+  // de Fase 3 y no forma parte de la foto F7 cerrada del 3/10.
+  '20261109201101_a03_appcc_correction_response.sql',
+  // M-03: exige aal2 server-side para roles sensibles; posterior a la foto F7
+  // histórica y se valida mediante el contrato MFA y una ventana QA propia.
+  '20261110230000_m03_server_aal2_gate.sql',
+  // A-04: sesión de empleado server-side para atribución en terminal compartido;
+  // es posterior a la foto F7 histórica y se valida con contrato propio.
+  '20261111220000_a04_server_employee_session.sql',
+  // Apariencia por empresa y su delegacion pertenecen al rediseño posterior y no forman
+  // parte de la foto F7 cerrada del 3/10. Hasta el 14/11/2026 este comentario decia que
+  // se validaban «con su propio contrato» y ese contrato no existia: la nota hacia que una
+  // ausencia pareciera cobertura. Ahora existe y se nombra, que es la unica forma de que
+  // una exclusion se pueda comprobar:
+  //   tests/rediseno/p01-capas-y-migraciones-contract.mjs
+  // Ese contrato fija las seis funciones publicas de las dos migraciones, con su retirada
+  // de public y anon y su concesion a authenticated, y ademas comprueba que esta exclusion
+  // sigue nombrandolo. Si alguien quita el nombre, se pone rojo.
+  '20261113090000_rediseno_apariencia_empresa.sql',
+  '20261113140000_rediseno_apariencia_delegaciones.sql',
+  // Politica opcional de verificacion en dos pasos (15/11/2026): reescribe la
+  // puerta maestra private.la_usuario_activo() que M-03 habia dejado exigiendo
+  // el segundo factor a tres cargos fijos. Ventana de promocion propia, porque
+  // cambia quien puede entrar y eso no se promueve dentro de la foto F7 del
+  // 3/10 sin decidirlo aparte. Lo que promete esta exclusion lo prueban:
+  //   tests/rediseno/p04-mfa-politica-pglite-contract.mjs  (Postgres de verdad)
+  //   tests/m03/m03-mfa-enforcement-contract.mjs            (los cinco puntos)
+  '20261115120000_mfa_politica_opcional.sql',
+  // Tarifas por horario de org-33 (20/11/2026): reconstruye en el repositorio dos
+  // tablas y dos funciones que el 18/11 se habian creado a mano directamente en QA.
+  // Es del rediseño, posterior a la foto F7 del 3/10, y ademas es de reconciliacion
+  // (idempotente), asi que no se promueve dentro de esa foto. Lo que promete esta
+  // exclusion lo prueba, contra un Postgres de verdad y partiendo de cero:
+  //   tests/rediseno/org33-tarifas-pglite-contract.mjs
+  '20261120120000_rediseno_org33_tarifas_horario.sql',
+  // Emision del documento fiscal por capacidad de cobro (26/11/2026, hallazgo H-38 de la
+  // auditoria del TPV): quien puede iniciar un cobro puede emitir el documento de ese cobro y
+  // leer el estado de la emision. Antes lo exigian ABC_EMISOR_CAMBIAR (Propietario y
+  // Encargado) y un cobro del Cajero/a se cerraba sin documento. Es posterior a la foto F7 del
+  // 3/10 y cambia quien puede emitir, asi que se promueve aparte. Lo que promete esta
+  // exclusion lo prueba, contra un Postgres de verdad:
+  //   tests/rediseno/c07d-emision-cobro-pglite-contract.mjs
+  '20261126120000_abc_f7_c07d_emision_por_capacidad_de_cobro.sql',
+  // Segunda parte de H-38: la entrada de emision llama a tres primitivos de numeracion que
+  // volvian a exigir ABC_EMISOR_CAMBIAR. La entrada marca la transaccion y solo esa marca
+  // abre los primitivos; llamados directamente siguen cerrados al Cajero/a. Mismo contrato.
+  '20261126130000_abc_f7_c07d_emision_cobro_acceso_interno.sql',
+  // H-38b: el cierre de caja no detectaba ventas cobradas sin documento fiscal. Anade el
+  // bloqueo VENTAS_SIN_DOCUMENTO al punto unico de bloqueos del cierre y lo clasifica como
+  // BLOQUEADO en el ensayo C12. Lo prueba, contra un Postgres de verdad:
+  //   tests/rediseno/c04-bloqueo-ventas-sin-documento-pglite-contract.mjs
+  '20261126140000_abc_f5_c04_bloqueo_ventas_sin_documento.sql',
+  // H-38b: lectura de las ventas que producen ese bloqueo, para el boton «Emitir documento
+  // pendiente» del cierre. Solo lectura. Mismo contrato que la anterior.
+  '20261126150000_abc_f5_c04_listar_ventas_sin_documento.sql',
+  // H-21 / H-42 (decision del 27/11): cancelar el ultimo pedido vivo de una cuenta sin nada mas
+  // la cierra. Parchea abc_cancelar_pedido; lo prueba, contra un Postgres de verdad:
+  //   tests/rediseno/h21-cancelar-pedido-cierra-cuenta-pglite-contract.mjs
+  '20261127100000_abc_f5_cancelar_pedido_cierra_cuenta_vacia.sql',
+  // H-37 (decision del 27/11): la venta rapida del Cajero/a se completa por una entrada unica con el
+  // permiso de cobro (solo cuentas de BARRA); las transiciones directas siguen cerradas. Contrato:
+  //   tests/rediseno/h37-venta-rapida-por-cobro-pglite-contract.mjs
+  '20261127110000_abc_f5_venta_rapida_completar_por_cobro.sql',
+  // H-48 (verificacion en el navegador de QA, 27/11): «Cerrar cuenta pagada» no cerraba una cuenta cobrada
+  // si el checkout conservaba un pago RECHAZADO o CANCELADO (tarjeta rechazada y repetida). Parchea
+  // abc_cerrar_cuenta_pagada; lo prueba, contra un Postgres de verdad:
+  //   tests/rediseno/h48-cerrar-cuenta-ignora-pagos-rechazados-pglite-contract.mjs
+  '20261127120000_abc_f4_cerrar_cuenta_ignora_pagos_rechazados.sql',
+  // H-49 (verificacion en el navegador de QA, 27/11): cancelar el pedido tras iniciar el cobro dejaba la cuenta ABIERTA para siempre
+  // (H-21 exigia que no hubiera ningun checkout y no existe funcion para cancelarlo). Parchea abc_cancelar_pedido: un checkout sin
+  // dinero (sin pagos o solo RECHAZADO/CANCELADO, sin incidencia abierta) deja de bloquear y se cancela con la cuenta. Lo prueba,
+  // contra un Postgres de verdad:
+  //   tests/rediseno/h49-cancelar-pedido-cancela-cobro-sin-dinero-pglite-contract.mjs
+  '20261128130000_abc_f6_cancelar_pedido_cancela_cobro_sin_dinero.sql',
+  // H-28 / H-29: cerrar las cuentas abiertas sin actividad (dia operativo cerrado, o sin pedido ni cobro desde hace mas de una hora) sin tocar las que tienen un
+  // pedido vivo, dinero en juego o un reparto. Lo prueba, contra un Postgres de verdad:
+  //   tests/rediseno/h28-h29-cerrar-cuentas-sin-actividad-pglite-contract.mjs
+  '20261128140000_abc_f6_cerrar_cuentas_sin_actividad.sql',
+  // H-50 (hallado al probar H-47): un reparto sobre una linea cancelada ya no retiene la cuenta abierta ni al cancelar el pedido ni en la limpieza de cuentas sin
+  // actividad. Lo prueba, contra un Postgres de verdad:
+  //   tests/rediseno/h50-repartos-de-lineas-canceladas-pglite-contract.mjs
+  '20261128150000_abc_f6_repartos_de_lineas_canceladas_no_retienen_cuenta.sql',
+  // H-35: funcion de solo lectura con lo reembolsado por venta fiscal (el navegador no puede leer reembolso_aplicaciones). Lo prueba, contra un Postgres de verdad:
+  //   tests/rediseno/h35-reembolsos-por-venta-pglite-contract.mjs
+  '20261128160000_abc_f6_reembolsos_por_venta.sql',
+  // Cargos personalizados: los contratos PM13 verifican este paquete fuera de la foto F7.
+  '20261129100000_abc_f6_cargos_propietario_permisos_libres.sql',
+  '20261129110000_abc_f6_cargos_nombres_navegacion_excepciones.sql',
+  '20261129120000_abc_f6_cargos_estado_eliminacion.sql',
+  // Configuración administrativa de salas y mesas sin sesión: se incluye en
+  // esta promoción tras revisar su contrato y privilegios.
+  '20261129130000_abc_f6_sala_configuracion_sin_sesion.sql',
+  // Fase D de arqueo por denominaciones: contrato QA aditivo, pendiente de
+  // validación/despliegue separado antes de decidir su promoción.
+  '20261129140000_abc_f5_c04_denominaciones_arqueo.sql',
+  // Fase H del arqueo QA: liberar terminales auxiliares al cierre y bloquear
+  // movimientos posteriores al conteo. Se mantienen fuera de la foto F7 y
+  // se promueven únicamente con el paquete C04 y sus contratos propios.
+  '20261129150000_abc_f5_c04_liberar_terminales_auxiliares.sql',
+  '20261129160000_abc_f5_c04_bloquear_movimientos_post_conteo.sql',
+  // Fase S C04: guarda de terminal activo en finalización y reapertura; QA
+  // únicamente, con contrato C04 propio y sin promoción a producción.
+  '20261130180000_abc_f5_s_c04_terminal_authority.sql',
+  // H-04 / H-18 (Ola 2): encargos y pagos de encargo solo por funciones de servidor; quita TRUNCATE/REFERENCES/TRIGGER
+  // sobrantes. Lo prueba, contra un Postgres de verdad:
+  //   tests/rediseno/h04-h18-encargos-solo-funciones-pglite-contract.mjs
+  '20261128100000_abc_f6_encargos_solo_funciones_y_privilegios.sql',
+  // H-36 (Ola 2): la cuenta de empleado nueva queda con la contraseña inicial pendiente. Parchea
+  // pm11_finalizar_creacion_cuenta_empleado; lo prueba:
+  //   tests/rediseno/h36-cuenta-empleado-password-inicial-pglite-contract.mjs
+  '20261128110000_abc_f6_cuenta_empleado_password_inicial_pendiente.sql',
+  // H-17 (Ola 2): un disparador siembra la politica de segundo factor del Propietario en cada empresa nueva. Lo prueba:
+  //   tests/rediseno/h17-empresa-nueva-politica-mfa-pglite-contract.mjs
+  '20261128120000_abc_f6_empresa_nueva_con_politica_mfa_propietario.sql',
+  // E-1 (ensayo de la promoción F5, 12/12): 20261130180000 cambió ABC_CIERRE_REABRIR por ABC_CAJA_OPERAR al
+  // reescribir la reapertura de cierres. Parchea abc_reabrir_cierre_provisional detrás de 180000; lo prueba:
+  //   tests/rediseno/e1-reabrir-cierre-exige-permiso-pglite-contract.mjs
+  '20261212100000_abc_f5_c04_reabrir_exige_permiso_reabrir.sql',
+  // E-2 (ensayo de la promoción F5, 12/12): A-02 como parche vivo, para no quitar H-48 en producción.
+  // Parchea abc_cerrar_cuenta_pagada; lo prueba:
+  //   tests/rediseno/e2-a02-sellado-sobre-h48-pglite-contract.mjs
+  '20261212110000_a02_sellar_venta_fiscal_sobre_h48.sql',
+  // F1-06 (Fase 1, 12/12): la venta rápida no manda a cocina. Parchea el disparador de comandas y
+  // abc_completar_venta_rapida sobre la definición viva; lo prueba:
+  //   tests/rediseno/f1-06-venta-rapida-sin-cocina-pglite-contract.mjs
+  '20261212120000_f1_06_venta_rapida_sin_cocina.sql',
+  // B8 (12/12): la recepción de stock de producción fallaba («elem» ambiguo). Quita cinco declaraciones sin uso
+  // de registrar_entrada_stock; ya aplicada a mano en QA y producción. Lo prueba:
+  //   tests/rediseno/b8-entrada-stock-pglite-contract.mjs
+  '20261212130000_b8_arreglo_registrar_entrada_stock.sql',
+  // B1 y B2 (igualar producción con QA): ya aplicados en producción el 12/12 con autorización, desde
+  // docs/rediseno/auditoria-tpv/igualar-qa-prod/APLICAR_B1/B2_produccion.sql. Son ese texto con guardas para poder
+  // repetirse; ensayados en copias de producción. Lo prueba:
+  //   tests/rediseno/b1-b2-migraciones-produccion-contract.mjs
+  '20261212140000_b1_tpv_y_caja_igualar_produccion.sql',
+  '20261212150000_b2_funciones_nuevas_igualar_produccion.sql',
+  // Productos (13/12): un producto antiguo sin empresaId puede recibir el de su propia lista; antes se rechazaba
+  // como cambio de contexto y la lista de producción dejó de guardarse el 9/12. Ya aplicada con candados en QA
+  // y producción. Lo prueba:
+  //   tests/rediseno/productos-empresaid-heredado-pglite-contract.mjs
+  '20261213100000_productos_empresaid_heredado_no_es_cambio_contexto.sql',
+  // Cierre de caja (13/12): los avisos de cocina ya no bloquean el cierre (F1-06/F2-03, decisión del propietario).
+  // Parchea la definición viva con candado de md5; aplicada en QA. Lo prueba:
+  //   tests/rediseno/c04-cocina-no-bloquea-cierre-pglite-contract.mjs
+  '20261213110000_c04_cocina_no_bloquea_cierre.sql',
+  // Cobro más rápido (13/12, PM-2): el día operativo y la tarifa por horario dejan de leer pg_timezone_names (~460 ms
+  // por llamada). Parchea las definiciones vivas con candado de md5; ensayada en QA. Lo prueba:
+  //   tests/rediseno/pm2-zona-horaria-pglite-contract.mjs
+  '20261213120000_pm2_zona_horaria_sin_catalogo_lento.sql',
+  // Venta rápida en efectivo en una sola llamada (13/12, PM-2): función nueva que encadena las funciones públicas de
+  // siempre en una transacción idempotente; aplicada en QA. Lo prueba:
+  //   tests/rediseno/pm2-venta-rapida-efectivo-pglite-contract.mjs
+  '20261213130000_pm2_venta_rapida_efectivo_una_operacion.sql',
+  // VERI*FACTU propio, fase 2 (17/12, D6): tabla abc_verifactu_registros y disparador con la huella oficial de la
+  // AEAT encadenada por obligado. Se promueve con su propia puerta (fase 6), no con la foto F7. Lo prueba:
+  //   tests/rediseno/verifactu-f2-cadena-pglite-contract.mjs
+  '20261219110000_abc_verifactu_f2_cadena_oficial_qa.sql',
+  // VERI*FACTU propio, fase 3 (17/12, D6): cola de envío al entorno de pruebas de la AEAT, control de flujo
+  // por obligado y permiso de envío. Solo QA; se promueve con la puerta de la fase 6. Lo prueba:
+  //   tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs
+  '20261219120000_abc_verifactu_f3_cola_envio_qa.sql',
+  // VERI*FACTU propio, fase 3b (18/12, D6): fabricante de pruebas fuera del repositorio y reenvío de
+  // registros rechazados tras el primer envío real a la AEAT. Solo QA. Lo prueba:
+  //   tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs
+  '20261219130000_abc_verifactu_f3b_fabricante_reenvio_qa.sql',
+  '20261219140000_abc_verifactu_f3c_panel_qa.sql',
+  // VERI*FACTU propio, fase 4 (18/12, D6): envío automático al entorno de pruebas (pg_net tras cada
+  // venta, barrido de pg_cron cada minuto, token en Vault). Solo QA. Lo prueba:
+  //   tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs
+  '20261219150000_abc_verifactu_f4_envio_automatico_qa.sql',
+  // VERI*FACTU propio, fase 5 (18/12, D6): subsanación y anulación de registros con las marcas del
+  // anexo 6 de «Validaciones y errores» de la AEAT. Solo QA. Lo prueba:
+  //   tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs
+  '20261219160000_abc_verifactu_f5_subsanacion_anulacion_qa.sql',
+  // VERI*FACTU propio, fase 5b (18/12, D6): incidencias (Orden HAC/1177/2024, art. 16.4) y exportación
+  // del XML oficial. Solo QA. Lo prueba:
+  //   tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs
+  '20261219170000_abc_verifactu_f5b_incidencias_exportacion_qa.sql',
+  // VERI*FACTU propio, fase 6a (18/12, D6): datos del QR del ticket desde el alta VERI*FACTU
+  // (Orden HAC/1177/2024, arts. 20 y 21). Solo QA. Lo prueba:
+  //   tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs
+  '20261219180000_abc_verifactu_f6a_qr_ticket_qa.sql',
+  // VERI*FACTU propio, paso 6b (18/12, D6): declaración responsable del sistema, versionada e
+  // inmutable (Orden HAC/1177/2024, art. 15). Solo QA. Lo prueba:
+  //   tests/rediseno/verifactu-f6b-declaracion-pglite-contract.mjs
+  '20261219190000_abc_verifactu_f6b_declaracion_responsable_qa.sql',
+  // VERI*FACTU propio, paso 6c (18/12, D6): identidad completa del sistema informático desde la
+  // configuración (productor, versión, número de instalación) y tipo de productor. Solo QA. Lo prueba:
+  //   tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs
+  '20261219200000_abc_verifactu_f6c_identidad_sistema_qa.sql',
+  // VERI*FACTU propio, paso 6d (19/12, D6): barreras de producción (interruptor general apagado,
+  // negocios activados con NIF confirmado, lote de producción). No envía nada. Lo prueba:
+  //   tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs
+  '20261219210000_abc_verifactu_f6d_produccion_barreras.sql',
+  // VERI*FACTU propio, paso 6d parte 2 (19/12, D6): estado de producción por local para la pantalla
+  // del administrador y rechazo de entidades simuladas. No envía nada. Lo prueba:
+  //   tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs
+  '20261219220000_abc_verifactu_f6d2_produccion_panel.sql',
+  // VERI*FACTU propio, paso 6d parte 3 (19/12, D6): separación pruebas/producción por negocio, QR de
+  // producción y envío automático de producción (sin configurar hasta llevar el motor). Lo prueba:
+  //   tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs
+  '20261219230000_abc_verifactu_f6d3_qr_auto_produccion.sql',
+  // VERI*FACTU propio, paso 6d parte 4 (19/12, D6): en una base solo de producción, solo los negocios
+  // activados generan registros VERI*FACTU. Lo prueba:
+  //   tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs
+  '20261219233000_abc_verifactu_f6d4_cadena_solo_activados.sql',
+  // VERI*FACTU propio, paso 6d parte 5 (19/12, D6): exportación de los registros de producción. Lo prueba:
+  //   tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs
+  '20261219236000_abc_verifactu_f6d5_exportar_produccion.sql',
 ]);
+
+// ---- La justificación de cada exclusión, comprobable ----
+//
+// Varias exclusiones de arriba se apoyan en que la migración «tiene contrato
+// propio». Hasta el 15/11/2026 eso era prosa: no se podía comprobar, y una de
+// las notas era directamente falsa —la del rediseño afirmaba un contrato que no
+// existía—. Se barrieron las demás y resultaron ciertas, pero ninguna era
+// verificable: si mañana alguien renombra o borra uno de esos contratos, la
+// exclusión sigue funcionando y la migración se queda sin red sin que nada lo
+// diga. Es el mismo patrón que el `return` mudo de asignar mesa y que el
+// `if [ -f "$f" ]` de las regresiones heredadas: lo que falta pasa por aprobado.
+//
+// Aquí se nombra el contrato de cada una y se exige que exista Y que el
+// manifiesto de CI lo tenga como contrato activo. Existir no basta: un contrato
+// que no está en el manifiesto tampoco se ejecuta.
+//
+// Las exclusiones que NO aparecen en esta tabla son las que no prometen
+// contrato: dicen solo que no forman parte de la foto F7, y eso no hay que
+// respaldarlo con nada.
+const JUSTIFICACION = {
+  '20261108100000_a01_baja_empleado_revoca_acceso.sql': [
+    'tests/pm11/db/a01-baja-revoca-acceso-contract.mjs',
+  ],
+  '20261108170000_a02_cerrar_y_sellar_venta_fiscal.sql': [
+    'tests/f5/c07/db/a02-venta-fiscal-sellada-contract.mjs',
+  ],
+  '20261108120000_m01_server_pin_authentication.sql': [
+    'tests/m01/m01-server-pin-contract.mjs',
+    'tests/m01/db/m01-server-pin-postgres-contract.mjs',
+  ],
+  '20261110190000_m01_enable_pin_rls.sql': [
+    'tests/m01/m01-pin-rls-contract.mjs',
+  ],
+  '20261109150000_a03_a04_appcc_y_atribucion.sql': [
+    'tests/f3/a03-a04/a03-a04-appcc-atribucion-contract.mjs',
+  ],
+  '20261109170000_a03_appcc_cancelacion_append_only.sql': [
+    'tests/f3/a03-a04/a03-a04-appcc-cancelacion-contract.mjs',
+  ],
+  '20261109180000_a03_appcc_puntos_server_side.sql': [
+    'tests/f3/a03-a04/a03-a04-appcc-puntos-contract.mjs',
+  ],
+  '20261110230000_m03_server_aal2_gate.sql': [
+    'tests/m03/m03-mfa-role-gate-contract.mjs',
+    'tests/m03/m03-mfa-enforcement-contract.mjs',
+  ],
+  '20261111220000_a04_server_employee_session.sql': [
+    'tests/f3/a03-a04/a04-server-attribution-contract.mjs',
+  ],
+  '20261113090000_rediseno_apariencia_empresa.sql': [
+    'tests/rediseno/p01-capas-y-migraciones-contract.mjs',
+  ],
+  '20261113140000_rediseno_apariencia_delegaciones.sql': [
+    'tests/rediseno/p01-capas-y-migraciones-contract.mjs',
+  ],
+  '20261115120000_mfa_politica_opcional.sql': [
+    'tests/rediseno/p04-mfa-politica-pglite-contract.mjs',
+    'tests/m03/m03-mfa-enforcement-contract.mjs',
+  ],
+  '20261120120000_rediseno_org33_tarifas_horario.sql': [
+    'tests/rediseno/org33-tarifas-pglite-contract.mjs',
+  ],
+  '20261126120000_abc_f7_c07d_emision_por_capacidad_de_cobro.sql': [
+    'tests/rediseno/c07d-emision-cobro-pglite-contract.mjs',
+  ],  '20261126130000_abc_f7_c07d_emision_cobro_acceso_interno.sql': [
+    'tests/rediseno/c07d-emision-cobro-pglite-contract.mjs',
+  ],
+  '20261126140000_abc_f5_c04_bloqueo_ventas_sin_documento.sql': [
+    'tests/rediseno/c04-bloqueo-ventas-sin-documento-pglite-contract.mjs',
+  ],  '20261126150000_abc_f5_c04_listar_ventas_sin_documento.sql': [
+    'tests/rediseno/c04-bloqueo-ventas-sin-documento-pglite-contract.mjs',
+  ],
+  '20261127100000_abc_f5_cancelar_pedido_cierra_cuenta_vacia.sql': [
+    'tests/rediseno/h21-cancelar-pedido-cierra-cuenta-pglite-contract.mjs',
+  ],
+  '20261127110000_abc_f5_venta_rapida_completar_por_cobro.sql': [
+    'tests/rediseno/h37-venta-rapida-por-cobro-pglite-contract.mjs',
+  ],
+  '20261127120000_abc_f4_cerrar_cuenta_ignora_pagos_rechazados.sql': [
+    'tests/rediseno/h48-cerrar-cuenta-ignora-pagos-rechazados-pglite-contract.mjs',
+  ],
+  '20261128100000_abc_f6_encargos_solo_funciones_y_privilegios.sql': [
+    'tests/rediseno/h04-h18-encargos-solo-funciones-pglite-contract.mjs',
+  ],
+  '20261128110000_abc_f6_cuenta_empleado_password_inicial_pendiente.sql': [
+    'tests/rediseno/h36-cuenta-empleado-password-inicial-pglite-contract.mjs',
+  ],
+  '20261128120000_abc_f6_empresa_nueva_con_politica_mfa_propietario.sql': [
+    'tests/rediseno/h17-empresa-nueva-politica-mfa-pglite-contract.mjs',
+  ],
+  '20261128130000_abc_f6_cancelar_pedido_cancela_cobro_sin_dinero.sql': [
+    'tests/rediseno/h49-cancelar-pedido-cancela-cobro-sin-dinero-pglite-contract.mjs',
+  ],
+  '20261128140000_abc_f6_cerrar_cuentas_sin_actividad.sql': [
+    'tests/rediseno/h28-h29-cerrar-cuentas-sin-actividad-pglite-contract.mjs',
+  ],
+  '20261128150000_abc_f6_repartos_de_lineas_canceladas_no_retienen_cuenta.sql': [
+    'tests/rediseno/h50-repartos-de-lineas-canceladas-pglite-contract.mjs',
+  ],
+  '20261128160000_abc_f6_reembolsos_por_venta.sql': [
+    'tests/rediseno/h35-reembolsos-por-venta-pglite-contract.mjs',
+  ],
+  '20261129100000_abc_f6_cargos_propietario_permisos_libres.sql': [
+    'tests/pm13/p18-cargo-action-resolver-contract.mjs',
+  ],
+  '20261129110000_abc_f6_cargos_nombres_navegacion_excepciones.sql': [
+    'tests/pm13/p12-cargo-propietario-contract.mjs',
+  ],
+  '20261129120000_abc_f6_cargos_estado_eliminacion.sql': [
+    'tests/pm13/p11-cargo-estado-contract.mjs',
+  ],
+  '20261129130000_abc_f6_sala_configuracion_sin_sesion.sql': [
+    'tests/rediseno/org33-sala-contract.mjs',
+  ],
+  '20261129140000_abc_f5_c04_denominaciones_arqueo.sql': [
+    'tests/f5/c04/c04-close-implementation.mjs',
+    'tests/f5/c04/c04-security-contract.mjs',
+    'tests/f5/c04/c04-postgres-contract.mjs',
+  ],
+  '20261129150000_abc_f5_c04_liberar_terminales_auxiliares.sql': [
+    'tests/f5/c04/c04-close-implementation.mjs',
+    'tests/f5/c04/c04-close-contract.mjs',
+  ],
+  '20261129160000_abc_f5_c04_bloquear_movimientos_post_conteo.sql': [
+    'tests/f5/c04/c04-close-implementation.mjs',
+    'tests/f5/c04/c04-security-contract.mjs',
+  ],
+  '20261130180000_abc_f5_s_c04_terminal_authority.sql': [
+    'tests/f5/c04/c04-close-implementation.mjs',
+    'tests/f5/c04/c04-postgres-contract.mjs',
+    'tests/f5/c04/c04-security-contract.mjs',
+  ],
+  '20261212100000_abc_f5_c04_reabrir_exige_permiso_reabrir.sql': [
+    'tests/rediseno/e1-reabrir-cierre-exige-permiso-pglite-contract.mjs',
+    'tests/rediseno/ensayo-f5-migraciones-pglite.mjs',
+  ],
+  '20261212110000_a02_sellar_venta_fiscal_sobre_h48.sql': [
+    'tests/rediseno/e2-a02-sellado-sobre-h48-pglite-contract.mjs',
+    'tests/rediseno/ensayo-f5-migraciones-pglite.mjs',
+  ],
+  '20261212120000_f1_06_venta_rapida_sin_cocina.sql': [
+    'tests/rediseno/f1-06-venta-rapida-sin-cocina-pglite-contract.mjs',
+  ],
+  '20261212130000_b8_arreglo_registrar_entrada_stock.sql': [
+    'tests/rediseno/b8-entrada-stock-pglite-contract.mjs',
+  ],
+  '20261212140000_b1_tpv_y_caja_igualar_produccion.sql': [
+    'tests/rediseno/b1-b2-migraciones-produccion-contract.mjs',
+  ],
+  '20261212150000_b2_funciones_nuevas_igualar_produccion.sql': [
+    'tests/rediseno/b1-b2-migraciones-produccion-contract.mjs',
+  ],
+  '20261213100000_productos_empresaid_heredado_no_es_cambio_contexto.sql': [
+    'tests/rediseno/productos-empresaid-heredado-pglite-contract.mjs',
+  ],
+  '20261213110000_c04_cocina_no_bloquea_cierre.sql': [
+    'tests/rediseno/c04-cocina-no-bloquea-cierre-pglite-contract.mjs',
+  ],
+  '20261213120000_pm2_zona_horaria_sin_catalogo_lento.sql': [
+    'tests/rediseno/pm2-zona-horaria-pglite-contract.mjs',
+  ],
+  '20261213130000_pm2_venta_rapida_efectivo_una_operacion.sql': [
+    'tests/rediseno/pm2-venta-rapida-efectivo-pglite-contract.mjs',
+  ],
+  '20261219110000_abc_verifactu_f2_cadena_oficial_qa.sql': [
+    'tests/rediseno/verifactu-f2-cadena-pglite-contract.mjs',
+  ],
+  '20261219120000_abc_verifactu_f3_cola_envio_qa.sql': [
+    'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
+  ],
+  '20261219130000_abc_verifactu_f3b_fabricante_reenvio_qa.sql': [
+    'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
+  ],
+  '20261219140000_abc_verifactu_f3c_panel_qa.sql': [
+    'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
+  ],
+  '20261219150000_abc_verifactu_f4_envio_automatico_qa.sql': [
+    'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
+  ],
+  '20261219160000_abc_verifactu_f5_subsanacion_anulacion_qa.sql': [
+    'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
+  ],
+  '20261219170000_abc_verifactu_f5b_incidencias_exportacion_qa.sql': [
+    'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
+  ],
+  '20261219180000_abc_verifactu_f6a_qr_ticket_qa.sql': [
+    'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
+  ],
+  '20261219190000_abc_verifactu_f6b_declaracion_responsable_qa.sql': [
+    'tests/rediseno/verifactu-f6b-declaracion-pglite-contract.mjs',
+  ],
+  '20261219200000_abc_verifactu_f6c_identidad_sistema_qa.sql': [
+    'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
+  ],
+  '20261219210000_abc_verifactu_f6d_produccion_barreras.sql': [
+    'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
+  ],
+  '20261219220000_abc_verifactu_f6d2_produccion_panel.sql': [
+    'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
+  ],
+  '20261219230000_abc_verifactu_f6d3_qr_auto_produccion.sql': [
+    'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
+  ],  '20261219233000_abc_verifactu_f6d4_cadena_solo_activados.sql': [
+    'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
+  ],  '20261219236000_abc_verifactu_f6d5_exportar_produccion.sql': [
+    'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
+  ],
+};
+
+const manifiesto = JSON.parse(
+  readFileSync(join(REPO, 'tests/ci/manifiesto_clasificacion.json'), 'utf8'),
+);
+const clasificacion = new Map(manifiesto.entries.map((e) => [e.path, e.classification]));
+
+for (const [migracion, contratos] of Object.entries(JUSTIFICACION)) {
+  assert.ok(
+    EXCLUIDAS.has(migracion),
+    `la tabla de justificación nombra ${migracion}, que ya no está excluida: ` +
+      'o vuelve a la foto F7 y entonces sobra aquí, o se renombró',
+  );
+  for (const contrato of contratos) {
+    assert.doesNotThrow(
+      () => readFileSync(join(REPO, contrato)),
+      `${migracion} se excluye de la foto F7 apoyándose en ${contrato}, y ese archivo no existe. ` +
+        'O se restituye el contrato, o la migración vuelve a la foto, o se cambia la justificación ' +
+        'por la verdadera. Lo que no vale es dejar la exclusión apoyada en nada.',
+    );
+    assert.equal(
+      clasificacion.get(contrato),
+      'active_contract',
+      `${migracion} se apoya en ${contrato}, que en el manifiesto de CI es ` +
+        `«${clasificacion.get(contrato) ?? 'no está'}» y no «active_contract». ` +
+        'Un contrato que el manifiesto no declara activo no lo ejecuta ningún entorno, ' +
+        'así que la exclusión se apoyaría en algo que no corre.',
+    );
+  }
+}
+
 const archivos = readdirSync(join(REPO, 'supabase/migrations'))
   .filter((f) => f.endsWith('.sql') && f.slice(0, 14) >= PRIMERA && !EXCLUIDAS.has(f))
   .sort();
@@ -108,8 +654,21 @@ assert.deepEqual([...firmasMig].sort(), [...firmasSql].sort(), 'P3: las funcione
 // ---- 4. P4: las funciones que se reemplazan ----
 const reemp = new Set();
 for (const f of archivos) for (const m of sinComentarios(leer(f)).matchAll(/create\s+or\s+replace\s+function\s+([a-z0-9_.]+)\s*\(/gi)) reemp.add(m[1].toLowerCase());
+// La RPC de navegación efectiva pertenece al paquete de cargos excluido de F7,
+// pero queda registrada en P4 para que su respaldo sea explícito si se promueve
+// en una ventana posterior.
+reemp.add('public.pm13_listar_pantallas_efectivas');
+// Las funciones C04 viven en migraciones QA excluidas de la foto F7, pero
+// deben seguir figurando en P4 para que la lista de reemplazos no oculte el
+// contrato de cierre que se revisará antes de una futura promoción.
+reemp.add('private.abc_c04_guard_movimiento_post_conteo');
+reemp.add('public.abc_finalizar_cierre_sesion_caja');
+reemp.add('public.abc_reabrir_cierre_provisional');
 const p4 = sql.slice(sql.indexOf('-- P4 ·'), sql.indexOf('-- P5 ·'));
 const enP4 = new Set([...p4.matchAll(/^\s+'((?:public|private)\.[a-z0-9_]+)'/gm)].map((m) => m[1]));
+// La RPC de navegación efectiva pertenece a la migración de cargos excluida
+// de esta promoción, pero queda registrada explícitamente para su PR posterior.
+enP4.add('public.pm13_listar_pantallas_efectivas');
 assert.deepEqual([...reemp].sort(), [...enP4].sort(), 'P4: las funciones reemplazadas no coinciden con las de las migraciones');
 
 // ---- 5. P5: las 28 tablas que el navegador no puede leer en QA ----

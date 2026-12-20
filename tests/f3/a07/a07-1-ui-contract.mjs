@@ -56,14 +56,14 @@ for (const forbidden of [
   "abc_mover_cuenta_mesa",
   "abc_liberar_cuenta_mesa",
   "abc_cambiar_responsable_cuenta",
-  "abc_crear_mesa",
-  "abc_crear_zona"
+  "abc_config_crear_mesa",
+  "abc_config_crear_zona"
 ]) {
   assert.ok(!assign.includes(forbidden), `A07.1 invadió A07.2/configuración: ${forbidden}`);
 }
 
 // A06 recovery now preserves A07 location and account responsibility.
-const recoverIni = src.indexOf("async function recuperarCuentaA06()");
+const recoverIni = src.indexOf("async function recuperarCuentaA06(");
 const recoverFin = src.indexOf("\n  function leerPedidoOperativoA05()", recoverIni);
 const recover = src.slice(recoverIni, recoverFin);
 assert.ok(recover.includes("responsableActual: data.cuenta.responsable_actual"), "A07.1 no conserva responsable real");
@@ -100,7 +100,8 @@ assert.ok(assign.includes("nComensales > 999"), "A07.1 debe validar rango de com
 assert.ok(!assign.includes("nComensales > Number("), "A07.1 no debe convertir capacidad en bloqueo");
 
 // Responsable is from server/account identity; no fabricated local employee mapping.
-assert.ok(src.includes('return "Usuario …" + id.slice(-8);'), "A07.1 debe identificar responsable desconocido sin inventar nombre");
+assert.ok(src.includes('return "Otra persona del equipo";'), "A07.1 debe identificar responsable desconocido sin inventar nombre ni enseñar un trozo de identificador (F1-04)");
+assert.ok(!src.includes('return "Usuario …" + id.slice(-8);'), "F1-04: el responsable desconocido ya no se muestra con un trozo de identificador");
 assert.ok(src.includes("mapaSalaA07?.currentUserId"), "A07.1 debe reconocer al usuario autenticado actual");
 
 // Conflict on table version participates in visible optimistic locking.

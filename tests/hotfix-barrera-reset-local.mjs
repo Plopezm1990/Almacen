@@ -18,9 +18,9 @@ const [html, storageBootstrap, patch, resetPatch, prelock, bootstrapFlow, migrat
 const prelockPos = html.indexOf('<script src="./owner-bootstrap-prelock.js"></script>');
 const resetPos = html.indexOf('<script src="./reset-pruebas-preview.js"></script>');
 const storagePos = html.search(/<script src="\.\/index-storage-bootstrap\.js(?:\?[^\"]*)?"><\/script>/);
-const edgePos = html.indexOf('<script src="./edge-auth-patch.js"></script>');
+const edgePos = html.search(/<script src="\.\/edge-auth-patch\.js(?:\?[^\"]*)?"><\/script>/);
 const bootstrapFlowPos = html.indexOf('<script src="./owner-bootstrap-post-reset.js"></script>');
-const fuentePos = html.indexOf('<script type="module" src="./fuente.js"></script>');
+const fuentePos = html.search(/<script type="module" src="\.\/fuente\.js(?:\?[^\"]*)?"><\/script>/);
 assert.ok(prelockPos >= 0 && resetPos > prelockPos && storagePos > resetPos && edgePos > storagePos && bootstrapFlowPos > edgePos && fuentePos > bootstrapFlowPos);
 
 // Ninguna cola antigua puede procesarse hasta validar generación.
@@ -51,7 +51,8 @@ assert.ok(resetPatch.includes('metodo === "POST"'));
 assert.ok(resetPatch.includes("prefiltro-candidato"));
 assert.ok(resetPatch.includes("return !sincronizacionValidada();"));
 assert.match(resetPatch, /\/auth\\\/v1\\\//);
-assert.match(resetPatch, /obtener_generacion_instalacion\|obtener_contexto_operativo/);
+// Desde H-56 la lista de RPC de lectura permitidos vive en puerta-arranque.js; la barrera la consulta (comportamiento probado en h56).
+assert.match(resetPatch, /window\.LaArranque/);
 assert.match(resetPatch, /metodo === "GET" \|\| metodo === "HEAD" \|\| metodo === "OPTIONS"/);
 
 // Para no dejar la UI construida sobre fallbacks vacíos, tras validar se

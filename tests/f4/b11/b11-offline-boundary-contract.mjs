@@ -82,7 +82,7 @@ assert.match(recoveredSource, /estado: "BORRADOR_LOCAL"/);
 assert.match(source, /VentaRapida, \{ productos: productosDelLocalActivo, venderCarrito: venderCarritoA02,/);
 assert.match(primarySale, /const hayConexion = typeof window !== "undefined" && window\.__nubeActiva && typeof window\.getSupabaseClient === "function"/);
 assert.match(primarySale, /requiere conexi(?:ó|\\xF3)n con el servidor/);
-assert.match(primarySale, /No se ha registrado nada localmente/);
+assert.match(primarySale, /No se ha registrado nada en este dispositivo/);
 assert.doesNotMatch(primarySale, /venderLocal\(/);
 assert.match(legacySale, /No se ha descontado stock localmente/);
 assert.match(localSale, /permitirDeficit: false/);

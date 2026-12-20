@@ -8,8 +8,30 @@ const controlAcceso = await readFile("edge-auth-patch.js", "utf8");
 const puente = await readFile("ui-context-bridge.js", "utf8");
 const bundle = await readFile("fuente.js", "utf8");
 const recuperado = await readFile("source-recovery/fuente-recuperado.js", "utf8");
+const migracionContextual = await readFile("supabase/migrations/20261029204415_abc_p3c_contexto_productos_production_fix.sql", "utf8");
+const migracionAutoridadStock = await readFile("supabase/migrations/20261030130000_abc_p3c_stock_authority.sql", "utf8");
+const migracionFastPath = await readFile("supabase/migrations/20261030143000_abc_p3c_stock_only_fast_path.sql", "utf8");
 const base = [{ id: "p1", empresaId: "QA-EMP-A", localId: "QA-A1", nombre: "Agua", precioVenta: 1, costo: 0.4 }];
 const textoBase = JSON.stringify(base);
+
+// El cliente contextual y la base de datos deben publicar la misma firma.
+assert.match(migracionContextual, /create or replace function public\.abc_productos_guardar_lista\([\s\S]*?p_venta jsonb,[\s\S]*?p_empresa_id text,[\s\S]*?p_local_id text/s);
+assert.match(migracionContextual, /pg_notify\('pgrst', 'reload schema'\)/);
+for (const campo of [
+  "stock",
+  "stockPisoVenta",
+  "stockMinimo",
+  "stockMinimoPisoVenta",
+  "_pm07BajoMinimo",
+  "_pm07Servidor",
+  "_pm07LocalOperable",
+  "deficitPendiente"
+]) {
+  assert.match(migracionAutoridadStock, new RegExp(`'${campo}'`), `falta normalizar el campo derivado ${campo}`);
+}
+assert.match(migracionFastPath, /v_base_operativa/);
+assert.match(migracionFastPath, /'empresaId', 'localId'/);
+assert.match(migracionFastPath, /coalesce\(p_venta, '\[\]'::jsonb\) = '\[\]'::jsonb/);
 
 function entorno(rpc, leerRemoto = () => base) {
   const datos = new Map([["almacen:productos", textoBase]]);
@@ -80,6 +102,8 @@ for (const codigoUi of [bundle, recuperado]) {
   assert.equal(r.catalogoYaSincronizado, true);
   assert.equal(llamadas.length, 1);
   assert.equal(llamadas[0].nombre, "abc_productos_guardar_lista");
+  assert.equal(llamadas[0].args.p_empresa_id, "empresa-test");
+  assert.equal(llamadas[0].args.p_local_id, "local-test");
   assert.equal(JSON.stringify(llamadas[0].args.p_base), textoBase);
   assert.equal(JSON.stringify(llamadas[0].args.p_nuevo), JSON.stringify(nuevo));
   assert.equal(JSON.stringify(llamadas[0].args.p_venta), JSON.stringify(nuevo));
@@ -325,6 +349,177 @@ for (const codigoUi of [bundle, recuperado]) {
   await window.storage.set("productos", JSON.stringify(segundo));
   assert.equal(llamadas.length, 2);
   assert.equal(llamadas[1].opciones.venta.length, 0);
+}
+
+// Caso real de producción (9–13/12): este equipo tiene una base antigua sin un
+// alta que otro equipo ya subió. La RPC rechaza con conflicto_alta; el cliente
+// relee la nube, rehace el envío y reintenta una sola vez, y deja de bloquearse.
+{
+  const remotoAlta = { id: "p2", empresaId: "empresa-test", localId: "local-test", nombre: "Caja", stock: 0, proveedor: "Nube" };
+  const nube = [{ ...base[0], costo: 0.7 }, remotoAlta];
+  const llamadas = [];
+  const e = entorno(async (nombre, args) => {
+    llamadas.push(args);
+    if (llamadas.length === 1) return { data: null, error: { code: "P0001", message: "abc_productos_conflicto_alta:p2" } };
+    return { data: { ok: true, catalogo_ya_sincronizado: true, lista_confirmada: args.p_nuevo }, error: null };
+  }, () => nube);
+  // Este equipo: cambió el nombre de p1 y creó p2 por su cuenta (stock distinto, sin proveedor).
+  const nuevo = [{ ...base[0], nombre: "Agua 1L" }, { id: "p2", empresaId: "empresa-test", localId: "local-test", nombre: "Caja", stock: 84 }];
+  const r = await e.window.storage.set("productos", JSON.stringify(nuevo), false, {});
+  assert.equal(llamadas.length, 2, "un único reintento");
+  assert.equal(JSON.stringify(llamadas[1].p_base), JSON.stringify(nube), "la base del reintento es la lista real de la nube");
+  const enviado = Object.fromEntries(llamadas[1].p_nuevo.map(p => [p.id, p]));
+  assert.equal(enviado.p1.nombre, "Agua 1L", "el cambio de este equipo viaja");
+  assert.equal(enviado.p1.costo, 0.7, "el cambio del otro equipo se conserva");
+  assert.equal(enviado.p2.proveedor, "Nube", "lo que solo tiene la nube se conserva");
+  assert.equal(r.productosConfirmados, true);
+  assert.equal(e.datos.has("almacen__productos_base_pendiente_p3c"), false);
+  assert.deepEqual(JSON.parse(e.datos.get("almacen__pendientes") || "[]"), []);
+  assert.equal(e.subidasDirectas.length, 0);
+  // Diferencias solo en stock (lo recalcula el servidor) no son un conflicto.
+  assert.equal(e.eventos.filter(ev => ev.type === "conflicto-fusion").length, 0);
+}
+
+// Los dos equipos cambiaron el mismo campo: manda este equipo y se avisa con
+// el valor del otro (misma regla que la fusión heredada).
+{
+  const nube = [{ ...base[0], costo: 0.9 }];
+  const llamadas = [];
+  const e = entorno(async (nombre, args) => {
+    llamadas.push(args);
+    if (llamadas.length === 1) return { data: null, error: { code: "P0001", message: "abc_productos_conflicto_campo:p1:costo" } };
+    return { data: { ok: true, catalogo_ya_sincronizado: true, lista_confirmada: args.p_nuevo }, error: null };
+  }, () => nube);
+  const nuevo = [{ ...base[0], costo: 0.5 }];
+  await e.window.storage.set("productos", JSON.stringify(nuevo), false, {});
+  assert.equal(llamadas.length, 2);
+  assert.equal(llamadas[1].p_nuevo[0].costo, 0.5);
+  const aviso = e.eventos.find(ev => ev.type === "conflicto-fusion");
+  assert.ok(aviso, "se avisa del conflicto");
+  assert.equal(aviso.detail.key, "productos");
+  assert.equal(JSON.stringify(aviso.detail.conflictos[0].campos), JSON.stringify(["costo"]));
+  assert.equal(aviso.detail.conflictos[0].delOtro.costo, 0.9);
+}
+
+// El caso de empresaId heredado: la nube no lo tiene y este equipo lo añade.
+// Viaja tal cual (el servidor arreglado lo acepta si es la empresa de la lista).
+{
+  const nube = [{ id: "p1", localId: "QA-A1", nombre: "Agua", precioVenta: 1, costo: 0.4 }];
+  const llamadas = [];
+  const e = entorno(async (nombre, args) => {
+    llamadas.push(args);
+    if (llamadas.length === 1) return { data: null, error: { code: "P0001", message: "abc_productos_cambio_contexto_no_admitido:p1" } };
+    return { data: { ok: true, catalogo_ya_sincronizado: true, lista_confirmada: args.p_nuevo }, error: null };
+  }, () => nube);
+  const sinEmpresa = [{ id: "p1", localId: "QA-A1", nombre: "Agua", precioVenta: 1, costo: 0.4 }];
+  e.datos.set("almacen:productos", JSON.stringify(sinEmpresa));
+  const nuevo = [{ ...sinEmpresa[0], empresaId: "QA-EMP-A", costo: 0.5 }];
+  await e.window.storage.set("productos", JSON.stringify(nuevo), false, {});
+  assert.equal(llamadas.length, 2);
+  assert.equal(llamadas[1].p_nuevo[0].empresaId, "QA-EMP-A");
+  assert.equal(llamadas[1].p_nuevo[0].costo, 0.5);
+}
+
+// Si el reintento también falla, no hay bucle: dos llamadas, sigue pendiente,
+// conserva su base y nunca cae al upsert directo.
+{
+  const llamadas = [];
+  const e = entorno(async (nombre, args) => {
+    llamadas.push(args);
+    return { data: null, error: { code: "P0001", message: "abc_productos_conflicto_alta:p9" } };
+  });
+  const nuevo = [{ ...base[0], costo: 0.6 }];
+  const r = await e.window.storage.set("productos", JSON.stringify(nuevo), false, {});
+  assert.equal(llamadas.length, 2);
+  assert.equal(r.catalogoBloqueado, true);
+  assert.equal(e.datos.get("almacen__productos_base_pendiente_p3c"), textoBase);
+  assert.deepEqual(JSON.parse(e.datos.get("almacen__pendientes")), ["productos"]);
+  assert.equal(e.subidasDirectas.length, 0);
+}
+
+// Un rechazo que no es de base desfasada (permisos, red) no relee ni reintenta.
+{
+  const llamadas = [];
+  const e = entorno(async (nombre, args) => {
+    llamadas.push(args);
+    return { data: null, error: { code: "42501", message: "abc_productos_no_autorizado" } };
+  });
+  await e.window.storage.set("productos", JSON.stringify([{ ...base[0], costo: 0.6 }]), false, {});
+  assert.equal(llamadas.length, 1);
+}
+
+// Producción 13/12: tras iniciar sesión, la cola se pasa antes de conocer el
+// local; el pendiente (etiquetado con su contexto) se saltaba y no volvía a
+// intentarse hasta recargar. Al publicarse el contexto, se reintenta una vez.
+{
+  const llamadas = [];
+  let sinRed = true;
+  const e = entorno(async (nombre, args) => {
+    llamadas.push(args);
+    if (sinRed) return { data: null, error: { code: "NETWORK", message: "sin red" } };
+    return { data: { ok: true, catalogo_ya_sincronizado: true, lista_confirmada: args.p_nuevo }, error: null };
+  });
+  const esperar = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
+  const nuevo = [{ ...base[0], costo: 0.55 }];
+  await e.window.storage.set("productos", JSON.stringify(nuevo), false, {});
+  assert.equal(llamadas.length, 1);
+  assert.deepEqual(JSON.parse(e.datos.get("almacen__pendientes")), ["productos"]);
+
+  // Nueva sesión: aún no se sabe la empresa ni el local.
+  sinRed = false;
+  e.window.__empresaActivaIdParaContexto = null;
+  e.window.__localActivoIdParaContexto = null;
+  e.window.__instalacionSyncPermitida = true;
+  await e.window.subirPendientes();
+  await esperar();
+  assert.equal(llamadas.length, 1, "sin contexto, el pendiente no se sube");
+  assert.deepEqual(JSON.parse(e.datos.get("almacen__pendientes")), ["productos"]);
+
+  // Llega la empresa sola: todavía no basta.
+  e.window.__empresaActivaIdParaContexto = "empresa-test";
+  await esperar();
+  assert.equal(llamadas.length, 1, "sin local, no se reintenta");
+
+  // Llega el local: se reintenta una sola vez y la cola queda vacía.
+  e.window.__localActivoIdParaContexto = "local-test";
+  await esperar();
+  assert.equal(llamadas.length, 2, "al conocer el local se reintenta el pendiente");
+  assert.equal(llamadas[1].p_empresa_id, "empresa-test");
+  assert.equal(llamadas[1].p_local_id, "local-test");
+  assert.equal(JSON.stringify(llamadas[1].p_nuevo), JSON.stringify(nuevo));
+  assert.deepEqual(JSON.parse(e.datos.get("almacen__pendientes")), []);
+  assert.equal(e.subidasDirectas.length, 0);
+
+  // Volver a publicar el mismo contexto, o uno sin pendientes, no sube nada.
+  e.window.__localActivoIdParaContexto = "local-test";
+  e.window.__localActivoIdParaContexto = "otro-local";
+  await esperar();
+  assert.equal(llamadas.length, 2);
+}
+
+// Un pendiente de otro local no se sube al publicar un contexto distinto, ni
+// antes de validar la instalación.
+{
+  const llamadas = [];
+  let sinRed = true;
+  const e = entorno(async (nombre, args) => {
+    llamadas.push(args);
+    if (sinRed) return { data: null, error: { code: "NETWORK", message: "sin red" } };
+    return { data: { ok: true, catalogo_ya_sincronizado: true, lista_confirmada: args.p_nuevo }, error: null };
+  });
+  const esperar = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
+  await e.window.storage.set("productos", JSON.stringify([{ ...base[0], costo: 0.6 }]), false, {});
+  sinRed = false;
+  e.window.__instalacionSyncPermitida = false;
+  e.window.__localActivoIdParaContexto = null;
+  e.window.__localActivoIdParaContexto = "local-test";
+  await esperar();
+  assert.equal(llamadas.length, 1, "sin instalación validada no se sube");
+  e.window.__instalacionSyncPermitida = true;
+  e.window.__localActivoIdParaContexto = "otro-local";
+  await esperar();
+  assert.equal(llamadas.length, 1, "un pendiente de otro local no se sube");
+  assert.deepEqual(JSON.parse(e.datos.get("almacen__pendientes")), ["productos"]);
 }
 
 console.log("p3c-client-contract: OK");

@@ -63,8 +63,8 @@ async function parte1() {
   const componente = textoOrigen.slice(i0, i1);
 
   const import_react4 = Object.assign({ default: React }, React);
-  const fabrica = new Function('import_react4', 'window', ayudas + '\n' + componente + '\nreturn { ConfiguracionLocal, CONFIG_ERRORES, CONFIG_CAPACIDADES, CONFIG_MODALIDADES, CONFIG_TIPOS_EQUIPO, CONFIG_PANTALLAS_ROL, configMensajeError };');
-  const { ConfiguracionLocal, CONFIG_ERRORES, CONFIG_CAPACIDADES, CONFIG_PANTALLAS_ROL, configMensajeError } = fabrica(import_react4, dom.window);
+  const fabrica = new Function('import_react4', 'window', ayudas + '\n' + componente + '\nreturn { ConfiguracionLocal, ConfigPermisos, CONFIG_ERRORES, CONFIG_CAPACIDADES, CONFIG_MODALIDADES, CONFIG_TIPOS_EQUIPO, CONFIG_PANTALLAS_ROL, configMensajeError };');
+  const { ConfiguracionLocal, ConfigPermisos, CONFIG_ERRORES, CONFIG_CAPACIDADES, CONFIG_PANTALLAS_ROL, configMensajeError } = fabrica(import_react4, dom.window);
 
   // ---------- servidor falso ----------
   let llamadas = [];
@@ -93,12 +93,12 @@ async function parte1() {
   function ok(nombre, cond, det) { resultados.push({ nombre, ok: !!cond, det: cond ? undefined : det }); }
   async function esperar(ms = 0) { await act(async () => { await new Promise((r) => setTimeout(r, ms)); }); }
   let raizActual = null;
-  async function montar(props) {
+  async function montar(props, Componente = ConfiguracionLocal) {
     if (raizActual) { await act(async () => { raizActual.unmount(); }); raizActual = null; }
     document.getElementById('raiz').innerHTML = '';
     const raiz = createRoot(document.getElementById('raiz'));
     raizActual = raiz;
-    await act(async () => { raiz.render(React.createElement(ConfiguracionLocal, props)); });
+    await act(async () => { raiz.render(React.createElement(Componente, props)); });
     await esperar(5);
     return raiz;
   }
@@ -311,10 +311,10 @@ async function parte1() {
   await clic(boton('Guardar equipo'));
   ok('S5.11 nombre duplicado traducido y el formulario sigue abierto', texto().includes('Ya hay un equipo con ese nombre') && !!boton('Guardar equipo'), texto().slice(0, 300));
 
-  // S6: Permisos
+  // S6: contrato heredado de la matriz técnica, conservado fuera de la navegación
+  // principal; los permisos de cargos nuevos se verifican en PM13.
   reset(); respuestas = { abc_obtener_capacidades_rol: () => capacidades(), abc_listar_roles_retirados: { personas: [] } };
-  await montar(props);
-  await clic(boton('Permisos'));
+  await montar({ empresaId: 'EMP-1', localId: 'LOC-1' }, ConfigPermisos);
   ok('S6.1 carga la matriz con los parámetros exactos', llamadas.some((c) => c.nombre === 'abc_obtener_capacidades_rol' && c.params.p_empresa_id === 'EMP-1' && c.params.p_local_id === 'LOC-1'), llamadas);
   const filas = [...document.querySelectorAll('tbody tr')].filter((tr) => tr.querySelectorAll('input[type=checkbox]').length === 3);
   ok('S6.2 31 filas de permisos con 3 casillas cada una', filas.length === 31, filas.length);
@@ -364,8 +364,7 @@ async function parte1() {
   ok('S6.14 si falla el segundo se explica cuántos se guardaron y se traduce el error', texto().includes('1 cambio ya guardado; el siguiente falló') && texto().includes('Por seguridad, ese permiso no se puede dar a ese rol'), texto().slice(0, 400));
   // Propietario de un solo local
   respuestas.abc_obtener_capacidades_rol = () => capacidades({}, false);
-  await montar(props);
-  await clic(boton('Permisos'));
+  await montar({ empresaId: 'EMP-1', localId: 'LOC-1' }, ConfigPermisos);
   ok('S6.15 sin acceso a toda la empresa la opción queda desactivada con su explicación', [...document.querySelectorAll('option')].find((o) => o.value === 'EMPRESA').disabled === true && texto().includes('hace falta ser Propietario de todos los locales'), texto().slice(0, 300));
   // roles retirados
   respuestas.abc_listar_roles_retirados = { personas: [{ user_id: 'u1', nombre: 'Ana', rol: 'Churrero/a', activo: true, todos_locales: false, local_id: 'LOC-1' }, { user_id: 'u2', nombre: null, rol: 'Básico', activo: false, todos_locales: true, local_id: null }] };
@@ -383,6 +382,56 @@ async function parte1() {
   ok('S7.2 un error desconocido se muestra con su texto', configMensajeError(new Error('boom')).includes('boom') && configMensajeError(null).startsWith('No se pudo completar'), null);
   const grupos = CONFIG_CAPACIDADES.flatMap((g3) => g3.items.map((i2) => i2[0]));
   ok('S7.3 las 31 capacidades de la pantalla coinciden con el catálogo de prueba', grupos.length === 31 && new Set(grupos).size === 31 && Object.keys(catalogoPlantilla).every((c) => grupos.includes(c)), grupos.length);
+
+  // S8: Fiscalidad y AEAT — aislamiento por empresa/emisor, borrador y concurrencia optimista.
+  const emisorA = '20000000-0000-0000-0000-000000000001';
+  const emisorB = '20000000-0000-0000-0000-000000000002';
+  const detalleFiscal = (id, nombre, nif, version = 0, configuracion = {}) => ({
+    empresa_id: id === emisorA ? 'EMP-1' : 'EMP-2', entidad_fiscal_id: id, version,
+    estado: 'BORRADOR', conexion: 'NO_CONFIGURADA', emision_habilitada: false,
+    emisor: { nombre_legal: nombre, nif, pais: 'ES', simulada: id === emisorB }, configuracion
+  });
+  respuestas = {
+    abc_obtener_ajustes: ajustes,
+    abc_fiscal_listar_emisores: { emisores: [{ id: emisorA, nombre_legal: 'Emisor Empresa Uno', nif: 'A12345678', pais: 'ES', simulada: false, version_borrador: 0 }] },
+    abc_fiscal_leer_borrador: () => detalleFiscal(emisorA, 'Emisor Empresa Uno', 'A12345678'),
+    abc_fiscal_guardar_borrador: (p) => detalleFiscal(emisorA, 'Emisor Empresa Uno', 'A12345678', 1, p.p_configuracion)
+  };
+  reset();
+  await montar(props);
+  await clic(boton('Fiscalidad y AEAT'));
+  await esperar(20);
+  ok('S8.1 Fiscalidad lista y lee solo el emisor del alcance', llamadas.some((c) => c.nombre === 'abc_fiscal_listar_emisores' && c.params.p_empresa_id === 'EMP-1' && c.params.p_local_id === 'LOC-1') && llamadas.some((c) => c.nombre === 'abc_fiscal_leer_borrador' && c.params.p_entidad_fiscal_id === emisorA) && texto().includes('Emisor Empresa Uno') && texto().includes('Emisión: deshabilitada'), { llamadas, texto: texto().slice(-900) });
+  await escribir(campoPorEtiqueta('Administración tributaria'), 'ES_AEAT');
+  await escribir(campoPorEtiqueta('Situación frente al RRSIF'), 'SUJETO_RRSIF');
+  await escribir(campoPorEtiqueta('Modalidad prevista'), 'VERIFACTU');
+  await escribir(campoPorEtiqueta('Canal previsto'), 'ASESORIA');
+  await escribir(campoPorEtiqueta('Acreditación prevista'), 'COLABORACION_SOCIAL');
+  await escribir(campoPorEtiqueta('Nombre de la asesoría'), 'Asesoría Uno');
+  await escribir(campoPorEtiqueta('Correo de contacto'), 'fiscal@example.test');
+  reset();
+  await clic(boton('Guardar borrador fiscal'));
+  await esperar(10);
+  const guardadoFiscal = llamadas.find((c) => c.nombre === 'abc_fiscal_guardar_borrador');
+  const clavesFiscales = guardadoFiscal ? Object.keys(guardadoFiscal.params.p_configuracion).sort() : [];
+  ok('S8.2 el borrador fiscal envía UUID, versión y configuración cerrada', !!guardadoFiscal && /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(guardadoFiscal.params.p_operation_id) && guardadoFiscal.params.p_empresa_id === 'EMP-1' && guardadoFiscal.params.p_local_id === 'LOC-1' && guardadoFiscal.params.p_entidad_fiscal_id === emisorA && guardadoFiscal.params.p_version_esperada === 0 && clavesFiscales.join() === ['asesoria_email','asesoria_nombre','canal','jurisdiccion','modalidad','presentador_nif','representacion','sujecion','tipo_factura'].sort().join() && !('certificado' in guardadoFiscal.params.p_configuracion), guardadoFiscal);
+  ok('S8.3 confirma sin afirmar conexión ni emisión', texto().includes('Borrador fiscal guardado') && texto().includes('No se ha activado ninguna conexión ni envío a la AEAT') && texto().includes('Versión del borrador: 1'), texto().slice(-700));
+  respuestas.abc_fiscal_guardar_borrador = { __error: 'FISCAL_CONFIG_VERSION_OBSOLETA' };
+  respuestas.abc_fiscal_leer_borrador = () => detalleFiscal(emisorA, 'Emisor Empresa Uno', 'A12345678', 2, { canal: 'DIRECTO', representacion: 'PROPIO' });
+  reset();
+  await clic(boton('Guardar borrador fiscal'));
+  await esperar(10);
+  ok('S8.4 un conflicto de versión recarga y se explica', llamadas.filter((c) => c.nombre === 'abc_fiscal_leer_borrador').length === 1 && texto().includes('Otra sesión cambió este borrador') && texto().includes('Versión del borrador: 2'), { llamadas, texto: texto().slice(-700) });
+  respuestas = {
+    abc_obtener_ajustes: ajustes,
+    abc_fiscal_listar_emisores: { emisores: [{ id: emisorB, nombre_legal: 'Emisor Empresa Dos', nif: 'B12345678', pais: 'ES', simulada: true, version_borrador: 0 }] },
+    abc_fiscal_leer_borrador: () => detalleFiscal(emisorB, 'Emisor Empresa Dos', 'B12345678')
+  };
+  reset();
+  await montar({ ...props, empresa: { id: 'EMP-2', razonSocial: 'Empresa Dos' }, localId: 'LOC-2', localNombre: 'Local Dos' });
+  await clic(boton('Fiscalidad y AEAT'));
+  await esperar(20);
+  ok('S8.5 cambiar de empresa limpia los datos anteriores', llamadas.some((c) => c.nombre === 'abc_fiscal_listar_emisores' && c.params.p_empresa_id === 'EMP-2' && c.params.p_local_id === 'LOC-2') && texto().includes('Emisor Empresa Dos') && !texto().includes('Emisor Empresa Uno') && texto().includes('Entidad simulada'), { llamadas, texto: texto().slice(-700) });
 
 
   } catch (e) { errorFatal = String(e.message).slice(0, 600); }
@@ -460,6 +509,12 @@ async function parte2() {
     const props = { productos: [], local, configEmpresa: empresa, listarEstacionesA10: listar, listarComandasA10: async () => ({ ok: true, comandas: [] }), crearEstacionA10: async () => ({ ok: true }), actualizarEstacionA10: async () => ({ ok: true }), asignarProductoEstacionA10: async () => ({ ok: true }), enviarCambioComandaA10: async () => ({ ok: true }), reimprimirComandaA10: async () => ({ ok: true }), resolverMermaComandaA10: async () => ({ ok: true }), rolPerfil };
     await act(async () => { raiz.render(React.createElement(mod.CocinaA10, props)); });
     await esperar(20);
+    // 18/11/2026: la sesión, las estaciones y el cierre se plegaron tras «Mostrar
+    // gestión avanzada»; lo primero de la pantalla son las comandas. Hay que abrir
+    // ese desplegable antes de buscar el cierre. Se hace solo si existe, para que
+    // la prueba siga valiendo si algún día vuelve a estar desplegado.
+    const avanzada = boton('Mostrar gestión avanzada');
+    if (avanzada) await clic(avanzada);
     await clic(boton('Iniciar cierre'));
     await escribir(document.querySelector('input[type=number][step="0.01"]'), '10');
     await clic(boton('Confirmar cierre provisional'));

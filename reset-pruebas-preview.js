@@ -133,8 +133,11 @@
       }
     }
 
+    // La lista de RPC de solo lectura permitidos antes de validar la instalación vive en puerta-arranque.js (H-56), que se carga antes
+    // que este archivo. Si no cargó, no se permite ninguno: la barrera falla cerrada.
     function rpcLecturaPermitido(pathname) {
-      return /^\/rest\/v1\/rpc\/(?:obtener_generacion_instalacion|obtener_contexto_operativo)\/?$/i.test(pathname || "");
+      var arranque = window.LaArranque;
+      return !!(arranque && typeof arranque.rpcLecturaPermitido === "function" && arranque.rpcLecturaPermitido(pathname) === true);
     }
 
     if (typeof window.fetch === "function" && !window.fetch.__laPostResetNetworkGateV1) {
@@ -369,7 +372,7 @@
 
   // QA de L&A Suite SOLO en Deploy Preview.
   // Producción y cualquier otro dominio quedan fuera por diseño.
-  var HOST_PREVIEW = /^(?:deploy-preview-\d+|[a-f0-9]{24})--chic-entremet-9107cf\.netlify\.app$/i;
+  var HOST_PREVIEW = /^(?:deploy-preview-\d+|[a-f0-9]{24}|qa-fase2-\d{8})--chic-entremet-9107cf\.netlify\.app$/i;
   if (typeof window === "undefined" || !HOST_PREVIEW.test(window.location.hostname)) return;
 
   var SUPABASE_PROD_HOST = "flqercbgpgmmfaakrwkc.supabase.co";

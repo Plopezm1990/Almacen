@@ -38,7 +38,10 @@ assert.equal(R, B, "leerEstadoCobroF4 es idéntica en el bundle y en el fuente r
 // 2. Sin lectura directa de pago_intentos; los intentos vienen del servidor.
 assert.doesNotMatch(R, /\.from\("pago_intentos"\)/, "leerEstadoCobroF4 no lee pago_intentos directamente");
 assert.doesNotMatch(R.replace(/\/\/[^\n]*/g, ""), /pago_intentos/, "leerEstadoCobroF4 no nombra pago_intentos más que en comentarios");
-assert.match(R, /await supabase\.rpc\("abc_estado_pago_mixto_cuenta", \{\s+p_empresa_id: empresaId,\s+p_local_id: localActivoId,\s+p_cuenta_id: contextoCuenta\.cuentaId\s+\}\);\s+if \(detalleB05Error\) throw detalleB05Error;/, "los intentos se piden a abc_estado_pago_mixto_cuenta y su error se propaga");
+// PM-2 (13/12/2026): las lecturas van en paralelo con los mismos parámetros; el error se sigue propagando.
+assert.match(R, /const parametrosCuentaF4 = \{ p_empresa_id: empresaId, p_local_id: localActivoId, p_cuenta_id: contextoCuenta\.cuentaId \};/, "parámetros exactos de la cuenta");
+assert.match(R, /supabase\.rpc\("abc_estado_pago_mixto_cuenta", parametrosCuentaF4\)/, "los intentos se piden a abc_estado_pago_mixto_cuenta");
+assert.match(R, /if \(detalleB05Error\) throw detalleB05Error;/, "y su error se propaga");
 assert.match(R, /let intentos = \[\];\s+let incidencias = \[\];/, "los intentos empiezan vacíos (sin consulta intermedia)");
 assert.match(R, /if \(Array\.isArray\(detalleB05\?\.intentos\)\) intentos = detalleB05\.intentos;/, "los intentos son los que manda el servidor");
 assert.match(R, /const resumenServidor = detalleB05 \|\| resumen;/, "el estado final sale de la función de pago mixto (con el resumen como respaldo)");

@@ -48,26 +48,26 @@ for (const k of Object.keys(R)) assert.equal(R[k], B[k], `el bloque «${k}» es 
 
 // 2. El contexto del cierre: cualquier estado del cierre, día del servidor, sin depender del navegador.
 const ctx = funcion(R.logica, "  async function contextoCierreA10(", "contextoCierreA10");
-assert.match(ctx, /async function contextoCierreA10\(\{ conDia = true \} = \{\}\) \{/);
+assert.match(ctx, /async function contextoCierreA10\(\{ conDia = true(?:, permitirCerradaFinal = false)? \} = \{\}\) \{/);
 assert.match(ctx, /contextoTerminalA02\(supabase, empresaId, localActivoId, \{ permitirSinSesion: true \}\)/, "el terminal se resuelve sin exigir sesión ABIERTA");
 assert.match(ctx, /\.from\("caja_sesion_terminales"\)[\s\S]*?\.eq\("terminal_id", terminal\.terminalId\)[\s\S]*?\.is\("hasta", null\)/, "la sesión es la vinculada al terminal y todavía no desvinculada");
 assert.match(ctx, /vinculos\.length > 1 \? "terminal_sesion_ambigua" : "terminal_sin_sesion_abierta"/, "dos sesiones vinculadas o ninguna: se bloquea");
-assert.match(ctx, /\.from\("caja_sesiones"\)\s*\.select\("id,estado,version"\)[\s\S]*?\.eq\("id", sessionId\)\s*\.maybeSingle\(\)/);
+assert.match(ctx, /\.from\("caja_sesiones"\)\s*\.select\("id,estado,version,caja_id"\)[\s\S]*?\.eq\("id", sessionId\)\s*\.maybeSingle\(\)/);
 assert.doesNotMatch(ctx, /\.eq\("estado", "ABIERTA"\)/, "no exige que la sesión esté ABIERTA (después de «Iniciar cierre» ya no lo está)");
-assert.match(ctx, /!\["ABIERTA", "EN_CIERRE", "CIERRE_PROVISIONAL"\]\.includes\(sesion\.estado\)\) throw new Error\("terminal_sin_sesion_abierta"\)/, "acepta exactamente los tres estados activos del cierre");
+assert.match(ctx, /const estadosPermitidos = permitirCerradaFinal \? \["ABIERTA", "EN_CIERRE", "CIERRE_PROVISIONAL", "CERRADA_FINAL"\] : \["ABIERTA", "EN_CIERRE", "CIERRE_PROVISIONAL"\];/, "solo permite CERRADA_FINAL en consultas expresas de estado y no opera durante la preparación de apertura");
 assert.match(ctx, /supabase\.rpc\("abc_obtener_dia_operativo_local", \{ p_empresa_id: empresaId, p_local_id: localActivoId \}\)/, "el día lo da el servidor");
 assert.match(ctx, /if \(conDia\) \{/, "el día solo se pide cuando hace falta");
 assert.match(ctx, /\/\^\\d\{4\}-\\d\{2\}-\\d\{2\}\$\/\.test\(String\(dia\?\.operating_day \|\| ""\)\)/, "se valida la forma de la fecha");
 assert.match(ctx, /if \(!operatingDay\) throw new Error\("operating_day_servidor_ausente"\)/, "sin día del servidor no se inventa uno");
 for (const prohibido of ["leerContextoCuentaA02", "todayISO", "localStorage", "contextoA10"])
   assert.ok(!ctx.includes(prohibido), `contextoCierreA10 no debe usar ${prohibido}`);
-assert.match(ctx, /return \{ supabase, empresaId, localId: localActivoId, terminalId: terminal\.terminalId, sessionId, sessionEstado: sesion\.estado, operatingDay \};/);
+assert.match(ctx, /return \{ supabase, empresaId, localId: localActivoId, cajaId: sesion\.caja_id \|\| null, terminalId: terminal\.terminalId, sessionId, sessionEstado: sesion\.estado, operatingDay \};/);
 
 // 3. Los pasos del cierre y el ensayo C12 usan ese contexto; el resto de A10 conserva el suyo.
-for (const f of ["iniciarCierreSesionCajaA10() {", "confirmarCierreProvisionalA10({ efectivoContado = 0 } = {}) {", "ensayarCierreSesionCajaC12() {", "finalizarCierreSesionCajaA10() {", "reabrirCierreProvisionalA10({ motivo = \"\" } = {}) {"]) {
+for (const f of ["iniciarCierreSesionCajaA10() {", "confirmarCierreProvisionalA10({ efectivoContado = 0", "ensayarCierreSesionCajaC12() {", "finalizarCierreSesionCajaA10() {", "reabrirCierreProvisionalA10({ motivo = \"\" } = {}) {"]) {
   const i = R.cierre4.indexOf("async function " + f);
   assert.ok(i >= 0, "falta " + f);
-  assert.ok(R.cierre4.slice(i, i + 160).includes("const contexto = await contextoCierreA10();"), f + " usa el contexto del cierre");
+  assert.match(R.cierre4.slice(i, i + 1800), /(?:const )?contexto = await contextoCierreA10\(\);/, f + " usa el contexto del cierre");
 }
 assert.ok(!R.cierre4.includes("contextoA10("), "las operaciones del cierre ya no dependen de la última cuenta del navegador");
 for (const [nombre, t] of [["fuente recuperado", recuperado], ["bundle", bundle]]) {
@@ -94,7 +94,8 @@ const clavesDe = (texto, rpc) => {
 for (const rpc of ["abc_registrar_diferencia_caja", "abc_decidir_diferencia_caja", "abc_obtener_diferencia_caja", "abc_obtener_dia_operativo_local", "abc_previsualizar_arqueo_caja"])
   assert.deepEqual(clavesDe(R.logica, rpc), firmas.get(rpc), `${rpc}: la llamada envía exactamente los parámetros de la función del servidor, en su orden`);
 assert.deepEqual(clavesDe(R.cierre4, "abc_ensayar_cierre_sesion_caja"), firmas.get("abc_ensayar_cierre_sesion_caja"), "C12 envía exactamente los parámetros de la función del servidor, en su orden");
-assert.equal((R.logica.match(/\.rpc\(/g) || []).length, 3, "tres lecturas directas (día, vista previa y diferencia); el resto va por rpcA02ConRecuperacion");
+assert.equal((R.logica.match(/\.rpc\(/g) || []).length, 6, "seis lecturas directas (día, vista previa del cierre, diferencia, conteo del cierre, el esperado del arqueo H-24 y las ventas sin documento H-38b); el resto va por rpcA02ConRecuperacion");
+assert.equal((R.logica.match(/\.rpc\("abc_previsualizar_arqueo_caja"/g) || []).length, 2, "la vista previa se lee en dos sitios: el cierre y el esperado del arqueo; ambos de solo lectura");
 for (const rpc of ["abc_registrar_diferencia_caja", "abc_decidir_diferencia_caja"])
   assert.match(R.logica, new RegExp(`rpcA02ConRecuperacion\\(contexto\\.supabase, "${rpc}", \\{`), `${rpc} se envía con idempotencia y recuperación`);
 assert.match(R.cierre4, /rpcA02ConRecuperacion\(contexto\.supabase, "abc_ensayar_cierre_sesion_caja", \{/, "C12 se envía con idempotencia y recuperación");
@@ -106,8 +107,8 @@ assert.equal((R.logica.match(/diferencia_caja_motivo_requerido/g) || []).length,
 assert.match(R.logica, /p_decision: decisionLimpia,/);
 assert.match(R.logica, /const decisionLimpia = String\(decision \|\| ""\)\.trim\(\)\.toUpperCase\(\);/, "la decisión se normaliza a mayúsculas");
 assert.match(R.logica, /const motivoLimpio = String\(motivo \|\| ""\)\.trim\(\);/);
-// consultar: la diferencia solo se pide con el cierre provisional
-assert.match(R.logica, /if \(contexto\.sessionEstado !== "CIERRE_PROVISIONAL"\) return base;/);
+// consultar: la diferencia se pide en el cierre provisional o en el estado histórico cerrado
+assert.match(R.logica, /if \(!\["CIERRE_PROVISIONAL", "CERRADA_FINAL"\]\.includes\(contexto\.sessionEstado\)\) return base;/);
 assert.match(R.logica, /if \(error\) return \{ \.\.\.base, diferenciaError: errorRpcA02\(error\) \};/, "si no se puede leer la diferencia, se sigue y decide el servidor");
 // sin escribir en tablas
 for (const [nombre, t] of [["fuente recuperado", recuperado], ["bundle", bundle]]) {
@@ -118,9 +119,9 @@ for (const [nombre, t] of [["fuente recuperado", recuperado], ["bundle", bundle]
 
 // 4b. Detalles que la prueba de ejecución ya cubre y aquí se fijan también
 assert.match(ctx, /if \(!Array\.isArray\(vinculos\) \|\| vinculos\.length !== 1\) throw/, "exactamente una sesión vinculada");
-assert.match(R.logica, /return \{ \.\.\.base, \.\.\.\(data \|\| \{\}\), ok: true, sessionEstado: contexto\.sessionEstado \};/, "la consulta devuelve la diferencia del servidor");
+assert.match(R.logica, /return \{ \.\.\.base, \.\.\.cierre, ok: true, sessionEstado: contexto\.sessionEstado, conteo, conteoError \};/, "la consulta devuelve la diferencia y el conteo del servidor");
 assert.equal((R.logica.match(/p_motivo: motivoLimpio/g) || []).length, 2, "el motivo se envía recortado en el registro y en la decisión");
-assert.equal((R.logica.match(/contextoCierreA10\(\{ conDia: false \}\)/g) || []).length, 3, "consultar, registrar y decidir no piden el día operativo");
+assert.equal((R.logica.match(/contextoCierreA10\(\{ conDia: false \}\)/g) || []).length, 3, "registrar, decidir y las ventas sin documento (H-38b) no piden el día operativo; las consultas de estado y arqueo usan sus opciones expresas");
 assert.match(R.modulo, /umbral: r2\?\.umbral \?\? 0,/);
 assert.match(R.modulo, /requiereAprobacion: r2\?\.requiere_aprobacion === true,/);
 assert.match(R.modulo, /registro: r2\?\.registro \|\| null,/);
@@ -197,8 +198,11 @@ assert.match(c, /reábrelo para corregir la sesión\."\),\s+renderDiferencia\(\)
 assert.match(c, /onClick: finalizarCierre, disabled: !!procesando \|\| bloqueosDiferencia\.length > 0 \}/, "«Finalizar cierre» no se ofrece con bloqueos de diferencia");
 assert.equal(c.split("renderDiferencia(),").length - 1, 1, "la caja de diferencia se pinta en un único sitio");
 const ensayoUi = funcion(c, "  function renderEnsayoC12() {", "renderEnsayoC12");
-for (const txt of ["data-c12-ensayo", "Ensayo C12: ", "Efectivo esperado €", "documentos conciliados ", "documentos de esta sesión pendientes de conciliación"])
+for (const txt of ["data-c12-ensayo", "Comprobación del cierre: ", "Efectivo esperado €", "documentos conciliados "])
   assert.ok(ensayoUi.includes(txt), "el informe C12 muestra: " + txt);
+// H-26: la traducción de los bloqueos es única (ensayo C12 y cierre provisional) y vive a nivel de módulo.
+assert.ok(ensayoUi.includes("etiquetaBloqueoCierre(bloqueo)"), "el informe C12 traduce los bloqueos con la traducción común");
+assert.ok(bundle.includes("documentos de esta sesión pendientes de conciliación"), "la traducción común incluye: documentos de esta sesión pendientes de conciliación");
 const ensayarUi = funcion(c, "  async function ensayarCierre() {", "ensayarCierre");
 assert.match(ensayarUi, /await ensayarCierreSesionCajaC12\(\);/);
 assert.match(ensayarUi, /setEnsayoCierre\(resultado\);/);
@@ -207,6 +211,16 @@ assert.match(c, /onClick: ensayarCierre, disabled: !!procesando/);
 for (const k of ["DIFERENCIA_SIN_MOTIVO", "DIFERENCIA_PENDIENTE_APROBACION", "DIFERENCIA_RECHAZADA", "DIFERENCIA_CAMBIADA"]) assert.ok(R.modulo.includes(`${k}: "`), "texto para " + k);
 // 6f sigue en su sitio
 assert.match(c, /puedeReabrirCierre === false \? null : h3\(Btn, \{ small: true, variant: "ghost", onClick: reabrirProvisional/, "el permiso de reabrir (6f) no se toca");
+
+// 7b. Arqueo de caja ofrece también la apertura de la sesión operativa.
+const arqueoR = entre(recuperado, "function ArqueoCaja(", "\nvar PLANTILLAS_TURNO", "fuente recuperado");
+const arqueoB = entre(bundle, "function ArqueoCaja(", "\nvar PLANTILLAS_TURNO", "bundle");
+assert.equal(arqueoR, arqueoB, "la pantalla ArqueoCaja es idéntica en ambas fuentes");
+assert.match(arqueoR, /abrirSesionCajaA10/, "ArqueoCaja recibe la apertura de sesión existente");
+assert.match(arqueoR, /data-c01-apertura-sesion/, "ArqueoCaja pinta la tarjeta de apertura");
+assert.match(arqueoR, /Abrir sesión de caja/, "ArqueoCaja muestra el botón de apertura");
+assert.match(arqueoR, /La sesión es la caja operativa del turno/, "ArqueoCaja explica la diferencia entre sesión y arqueo");
+assert.match(bundle, /ArqueoCaja, \{ key: localActivoId \|\| "todos"[\s\S]*?abrirSesionCajaA10[, }]/, "la aplicación pasa la apertura a ArqueoCaja");
 
 // 8. El contrato vivo y la prueba de ejecución existen y cubren los casos exigidos.
 const vivo = await read("tests/cfg/cfg6d-ui-runtime.mjs");

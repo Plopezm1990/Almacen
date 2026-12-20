@@ -52,7 +52,8 @@ assert.equal(invalido.incompleto, true, 'un coste exacto legado inválido no deb
 assert.ok(src.includes('Salario bruto por paga (\\u20AC)'), 'la UI debe aclarar que el bruto se expresa por paga');
 assert.ok(src.includes('Coste medio mensual para la empresa (\\u20AC, opcional)'), 'la UI debe aclarar la semántica del coste exacto');
 assert.ok(src.includes('Coste de personal incompleto:'), 'la UI debe advertir cuando faltan fechas o costes');
-assert.ok(src.includes('fmt(costePersonalPeriodo)'), 'Resultados debe mostrar el coste temporal, no mensual × días sin historia');
+// H-59: Resultados muestra el coste temporal del periodo como fila «Personal» de «Dónde se va el dinero» (formato eurH59).
+assert.ok(src.includes('fmt(costePersonalPeriodo)') || src.includes('importe: actual.costePersonalPeriodo'), 'Resultados debe mostrar el coste temporal, no mensual × días sin historia');
 assert.ok(!src.includes('const coste = e2.costeEmpresaMensual !== "" && e2.costeEmpresaMensual != null ? Number(e2.costeEmpresaMensual) : bruto * 1.32;'), 'debe desaparecer la estimación antigua que ignoraba pagas');
 
 console.log('PM13_P06_COSTES_PERSONAL=PASS');

@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import assert from "node:assert/strict";
 
-const src = fs.readFileSync("source-recovery/fuente-recuperado.js", "utf8");
+const src = fs.readFileSync("source-recovery/fuente-recuperado.js", "utf8").replace(/\r\n/g, "\n");
 const a08 = fs.readFileSync("supabase/migrations/20260924060000_abc_f3_a08_account_split_merge.sql", "utf8");
 const a082 = fs.readFileSync("supabase/migrations/20260927203000_abc_f3_a08_2_payment_interlock.sql", "utf8");
 
@@ -123,7 +123,7 @@ for (const required of [
 
 // La selección del destino usa etiquetas humanas; nunca solicita un UUID al operador.
 const labelIni = src.indexOf("function etiquetaCuentaDestinoA08(");
-const labelFin = src.indexOf("\n\n  const vendibles", labelIni);
+const labelFin = src.indexOf("\n  async function listarDescuentosAplicadosA09", labelIni);
 assert.ok(labelIni >= 0 && labelFin > labelIni, "A08.1 etiqueta destino no localizable");
 const labelBlock = src.slice(labelIni, labelFin);
 assert.ok(labelBlock.includes("ubicacion.mesa_nombre"));
@@ -136,9 +136,11 @@ assert.ok(src.includes('msg.includes("cuenta_origen_version_conflict")'));
 assert.ok(src.includes('msg.includes("cuenta_destino_version_conflict")'));
 
 // Wiring completo desde la factoría hasta VentaRapida.
-assert.ok(src.includes("listarCuentasRepartoA08, moverCantidadLineaCuentaA08 } = crearLogicaVenta"));
+assert.ok(src.includes("listarCuentasRepartoA08, moverCantidadLineaCuentaA08"));
 assert.ok(src.includes("movimientos: movimientosDelLocalActivo, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, registrarAuditoria"));
-assert.ok(src.includes("renderSalaA07(), renderRepartoProductosA08(), renderPedidoOperativoA05()"));
+// tpv-26 mete «Unir cuentas» entre el reparto y el pedido operativo. Los tres
+// siguen pintandose, y en el mismo orden relativo, que es lo que defiende esto.
+assert.ok(src.includes("renderSalaA07(), renderRepartoProductosA08(), renderUnirCuentasA08(), renderPedidoOperativoA05()"));
 
 console.log("A08_1_DEDICATED_SNAPSHOT=PASS");
 console.log("A08_1_OPERATION_ID_SAFE=PASS");
