@@ -363,6 +363,10 @@ const EXCLUIDAS = new Set([
   // empresa y el administrador puede leer la declaración responsable. Lo prueba:
   //   tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs
   '20261220100000_abc_verifactu_f6d6_consola_plataforma.sql',
+  // VERI*FACTU propio, paso 6d parte 7 (20/12, D6): datos fiscales reales de la entidad, desde la sección de
+  // producción (solo el administrador). Lo prueba:
+  //   tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs
+  '20261220110000_abc_verifactu_f6d7_entidad_real.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -572,6 +576,9 @@ const JUSTIFICACION = {
     'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
   ],
   '20261220100000_abc_verifactu_f6d6_consola_plataforma.sql': [
+    'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
+  ],
+  '20261220110000_abc_verifactu_f6d7_entidad_real.sql': [
     'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
   ],
 };
