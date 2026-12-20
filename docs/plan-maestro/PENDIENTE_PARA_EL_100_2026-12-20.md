@@ -13,7 +13,7 @@ Cada punto dice quién lo tiene que hacer:
 | # | Qué | Quién | Estado |
 |---|---|---|---|
 | A1 | Datos fiscales reales de la entidad: razón social y NIF, y marcarla como real (paso 6d, parte 7) | Claude | Hecho en la rama y aplicado en QA el 20/12. Migración aplicada y **publicado en producción** el 20/12 (`release` `c861ee0e`). **Hecho** |
-| A2 | Ensayo completo en QA con una entidad marcada como real con datos ficticios: ticket con la razón social y el NIF nuevos, QR y envío a la AEAT de pruebas | Claude, y Codex lo revisa | Pendiente |
+| A2 | Ensayo completo en QA con una entidad marcada como real con datos ficticios: ticket con la razón social y el NIF nuevos, QR y envío a la AEAT de pruebas | Claude, y Codex lo revisa | En curso. Primer hallazgo (20-12): la cabecera del ticket saca la razón social y el NIF de la configuración de la empresa, no de la entidad fiscal; el QR sí usa el NIF del registro. Un negocio podría imprimir un NIF arriba y otro en el QR. Hay que corregirlo antes del ensayo |
 | A3 | Permiso del titular del negocio por escrito | Propietario | Pendiente (decisión 3) |
 | A4 | Certificado del negocio guardado como secreto en producción (opción A) o apoderamiento ante la AEAT | Propietario, con el titular | Pendiente |
 | A5 | Firmar la declaración responsable de producción | Propietario, en la consola | Pendiente |
