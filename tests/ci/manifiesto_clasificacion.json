@@ -1,15 +1,15 @@
 {
   "schema": "la-suite-puerta-ci-inventario-v1",
-  "total_inventory": 469,
+  "total_inventory": 470,
   "expected_counts": {
-    "active_contract": 452,
+    "active_contract": 453,
     "historical_expected_fail": 1,
     "utility": 11,
     "diagnostic": 5
   },
   "expected_environment_counts": {
     "node": {
-      "active_contract": 387,
+      "active_contract": 388,
       "historical_expected_fail": 0,
       "utility": 10,
       "diagnostic": 5
@@ -301,6 +301,11 @@
     },
     {
       "path": "tests/f3/a06/a06-3-cuentas-aparcadas-contract.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/f3/a06/d28-cuentas-dia-cerrado-contract.mjs",
       "classification": "active_contract",
       "environment": "node"
     },

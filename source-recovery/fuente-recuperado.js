@@ -13074,6 +13074,7 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
     if (msg.includes("cuenta_version_conflict") || msg.includes("pedido_version_conflict") || msg.includes("linea_version_conflict")) return "La cuenta, el pedido o una línea cambió en otro terminal. Recarga antes de continuar.";
     if (msg.includes("cuenta_recuperar_no_autorizada")) return "Tu perfil no tiene permiso para recuperar esta cuenta.";
     if (msg.includes("cuenta_no_encontrada")) return "La cuenta guardada ya no existe en el servidor.";
+    if (msg.includes("cuenta_dia_cerrado_solo_resolver")) return "Esta cuenta es de un d\u00eda ya cerrado: solo se puede cobrar o anular su pedido. Los productos nuevos van en una cuenta nueva.";
     if (msg.includes("cuenta_recuperacion_otro_dia")) return "La cuenta pertenece a otro día operativo y requiere resolución antes de continuar.";
     if (msg.includes("cuenta_recuperacion_pedidos_ambigua")) return "La cuenta tiene más de un pedido operativo y no se reanudará automáticamente.";
     if (msg.includes("cuenta_recuperacion_sin_lineas")) return "La cuenta recuperada no contiene líneas operativas.";
@@ -14467,6 +14468,8 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
     try {
       const contexto = leerContextoCuentaA02(empresaId, localActivoId);
       if (!contexto) throw new Error("contexto_cuenta_persistido_invalido");
+      // D-28: una cuenta de un dia ya cerrado solo se cobra o se anula; no se le envian productos nuevos.
+      if (contexto.diaCerrado === true && contexto.pedidoEstado !== "ENVIADO") throw new Error("cuenta_dia_cerrado_solo_resolver");
       if (contexto.pedidoEstado === "ENVIADO") {
         // H-22: el resultado sustituye al pedido operativo de la pantalla, así que lleva el contexto completo (con la cuenta).
         return { ok: true, ...contexto };
@@ -14756,7 +14759,10 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
     }
   }
 
-  async function recuperarCuentaA06({ cuentaIdDestino, diaDestino, mesaIdDestino, sigueVigente } = {}) {
+  // D-28: permitirDiaCerrado deja traer una cuenta ABIERTA de un dia operativo ya cerrado solo para cobrarla o anular su
+  // pedido. El servidor ya acepta las dos cosas con el dia de la propia cuenta; el contexto guarda diaCerrado para que el
+  // cobro y la recarga de la pantalla no la vuelvan a rechazar.
+  async function recuperarCuentaA06({ cuentaIdDestino, diaDestino, mesaIdDestino, sigueVigente, permitirDiaCerrado } = {}) {
     if (!localActivoId) return { ok: false, recuperable: false, error: "Selecciona un local antes de recuperar la cuenta." };
     const empresaId = empresaDelLocalActivo?.id || null;
     if (!empresaId) return { ok: false, recuperable: false, error: "No se pudo determinar la empresa activa para recuperar la cuenta." };
@@ -14777,6 +14783,8 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
       }
       if (contextoLocal?.cuentaId !== cuentaIdDestino) contextoLocal = { cuentaId: cuentaIdDestino, operatingDay: diaDestino };
     }
+    const aceptaDiaCerradoD28 = permitirDiaCerrado === true || (!cuentaIdDestino && contextoLocal?.diaCerrado === true)
+      || (!!cuentaIdDestino && contextoLocal?.cuentaId === cuentaIdDestino && contextoLocal?.diaCerrado === true);
     if (!contextoLocal) return { ok: false, recuperable: false, error: null };
 
     const hayConexion = typeof window !== "undefined" && window.__nubeActiva && typeof window.getSupabaseClient === "function";
@@ -14803,7 +14811,9 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
       }
       if (cuentaIdDestino && data.cuenta.estado !== "ABIERTA") return { ok: false, recuperable: false, error: "La cuenta seleccionada ya no está abierta." };
       if (mesaIdDestino && data.ubicacion?.mesa_id !== mesaIdDestino) return { ok: false, recuperable: false, error: "La cuenta ya se trasladó a otra mesa. Actualiza la sala." };
-      if (data.requires_operating_day_resolution || (data.reanudable === false && data.cuenta.estado !== "CERRADA")) {
+      const diaCerradoD28 = aceptaDiaCerradoD28 && data.cuenta.estado === "ABIERTA" && data.requires_operating_day_resolution === true
+        && /^\d{4}-\d{2}-\d{2}$/.test(String(data.cuenta.opened_operating_day || ""));
+      if (!diaCerradoD28 && (data.requires_operating_day_resolution || (data.reanudable === false && data.cuenta.estado !== "CERRADA"))) {
         limpiarContextoCuentaA02(empresaId, localActivoId);
         throw new Error("cuenta_recuperacion_otro_dia");
       }
@@ -14873,7 +14883,8 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
         lineas,
         terminalId: terminal.terminalId,
         sessionId: terminal.sessionId,
-        operatingDay: contextoLocal.operatingDay,
+        operatingDay: diaCerradoD28 ? String(data.cuenta.opened_operating_day) : contextoLocal.operatingDay,
+        diaCerrado: diaCerradoD28 || undefined,
         currencyCode: String(data.cuenta.currency_code || contextoLocal.currencyCode || "EUR"),
         modalidad: String(data.cuenta.modalidad || contextoLocal.modalidad || "BARRA"),
         responsableActual: data.cuenta.responsable_actual || contextoLocal.responsableActual || null,
@@ -32790,7 +32801,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
     setCuentasAparcadasA06(resultado);
   }
 
-  async function retomarCuentaAparcadaA06(cuenta) {
+  async function retomarCuentaAparcadaA06(cuenta, { diaCerrado = false } = {}) {
     if (typeof recuperarCuentaA06 !== "function" || !cuenta?.cuenta_id) return;
     setRetomandoCuentaA06(String(cuenta.cuenta_id));
     setErrorAparcadasA06("");
@@ -32798,7 +32809,8 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
     const resultado = await recuperarCuentaA06({
       cuentaIdDestino: cuenta.cuenta_id,
       diaDestino: cuenta.opened_operating_day,
-      mesaIdDestino: cuenta.ubicacion?.mesa_id || undefined
+      mesaIdDestino: cuenta.ubicacion?.mesa_id || undefined,
+      permitirDiaCerrado: diaCerrado === true
     });
     setRetomandoCuentaA06("");
     if (!resultado?.ok) {
@@ -32810,7 +32822,10 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
     // El refresco empieza limpiando mensajes, asi que va ANTES del aviso: al
     // reves, el aviso de que ha salido bien se borraba solo.
     await cargarCuentasAparcadasA06();
-    setMensajeAparcadasA06("Cuenta retomada. El TPV ha pasado a Sala y la cuenta est\xE1 abajo, en el pedido operativo.");
+    // D-28: la de un dia cerrado se trae solo para cobrarla o anular su pedido; no se cierra nada sola.
+    setMensajeAparcadasA06(resultado.diaCerrado === true
+      ? "Cuenta de un d\u00eda ya cerrado abierta abajo, en el pedido operativo. Solo se puede cobrar (el dinero entra en la caja abierta hoy) o anular su pedido con un motivo; no admite productos nuevos."
+      : "Cuenta retomada. El TPV ha pasado a Sala y la cuenta est\xE1 abajo, en el pedido operativo.");
   }
 
   function dondeEstaCuentaA06(cuenta) {
@@ -32854,7 +32869,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
       mensajeAparcadasA06 ? /* @__PURE__ */ import_react4.default.createElement("div", { role: "status", className: "text-[12px] mt-2 p-2 rounded-lg", style: { background: C2.bg, color: C2.ink } }, mensajeAparcadasA06) : null,
       !cargado ? null : cuentas.length === 0 ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mt-3", style: { color: C2.inkSoft } }, "No hay ninguna cuenta abierta en este local.") : /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null,
         /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mt-3 mb-2" }, /* @__PURE__ */ import_react4.default.createElement("b", null, cuentas.length, " cuenta(s) abierta(s)"), " \xB7 \u20AC", fmt(suma(cuentas)), " en total"),
-        paradas.length > 0 ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mb-3 p-2 rounded-lg", style: { background: C2.amberSoft, color: C2.ink } }, /* @__PURE__ */ import_react4.default.createElement("b", null, paradas.length, " son de d\xEDas operativos ya cerrados"), ", por \u20AC", fmt(suma(paradas)), ". Desde aqu\xED no se retoman y tampoco se cierran solas: esa resoluci\xF3n la hace el servidor. Las que no tienen pedido sin cobrar ni dinero pendiente las puede cerrar el Propietario o el Encargado con \u00abCerrar cuentas sin actividad\u00bb; las que tienen un pedido sin cobrar hay que resolverlas una a una.") : null,
+        paradas.length > 0 ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mb-3 p-2 rounded-lg", style: { background: C2.amberSoft, color: C2.ink } }, /* @__PURE__ */ import_react4.default.createElement("b", null, paradas.length, " son de d\xEDas operativos ya cerrados"), ", por \u20AC", fmt(suma(paradas)), ". No se cierran solas. Las que no tienen pedido sin cobrar ni dinero pendiente las puede cerrar el Propietario o el Encargado con \u00abCerrar cuentas sin actividad\u00bb. Las que tienen un pedido sin cobrar se resuelven una a una con \u00abD\xEDa cerrado \u00b7 Cobrar o anular\u00bb: se cobran (el dinero entra en la caja abierta hoy) o se anula su pedido con un motivo.") : null,
         /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-1.5 max-h-72 overflow-y-auto" }, cuentas.map((cuenta) => /* @__PURE__ */ import_react4.default.createElement("div", { key: String(cuenta.cuenta_id), className: "flex items-start justify-between gap-2 py-1.5 border-b last:border-0", style: { borderColor: C2.divider } },
           /* @__PURE__ */ import_react4.default.createElement("div", { className: "pr-2" },
             /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]" }, dondeEstaCuentaA06(cuenta)),
@@ -32864,7 +32879,9 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
             /* @__PURE__ */ import_react4.default.createElement("span", { className: "text-[11.5px] mono font-semibold" }, "\u20AC", fmt(Number(cuenta.total_comercial) || 0)),
             cuenta.retomable
               ? /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => retomarCuentaAparcadaA06(cuenta), disabled: !!retomandoCuentaA06 || cargandoAparcadasA06 }, String(retomandoCuentaA06) === String(cuenta.cuenta_id) ? "Retomando\u2026" : "Retomar")
-              : /* @__PURE__ */ import_react4.default.createElement("span", { className: "text-[10.5px] text-right", style: { color: C2.inkSoft } }, "D\xEDa cerrado")
+              : String(cuenta.estado || "") === "ABIERTA"
+                ? /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", "data-d28-resolver": String(cuenta.cuenta_id), title: "Cuenta de un d\u00eda ya cerrado: tr\u00e1ela para cobrarla o anular su pedido", onClick: () => retomarCuentaAparcadaA06(cuenta, { diaCerrado: true }), disabled: !!retomandoCuentaA06 || cargandoAparcadasA06 }, String(retomandoCuentaA06) === String(cuenta.cuenta_id) ? "Abriendo\u2026" : "D\xEDa cerrado \u00b7 Cobrar o anular")
+                : /* @__PURE__ */ import_react4.default.createElement("span", { className: "text-[10.5px] text-right", style: { color: C2.inkSoft } }, "D\xEDa cerrado")
           )
         )))
       ),
@@ -33031,7 +33048,8 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
     const cancelarPedidoPosible = !terminal && !tieneServidas;
     const puedeCancelarPedido = cancelarPedidoPosible && puedeCancelarPedidoF105 === true;
     const cancelarPedidoSinPermiso = cancelarPedidoPosible && puedeCancelarPedidoF105 === false;
-    const puedeEnviarPedido = pedido.pedidoEstado === "ABIERTO" && (pedido.lineas || []).some((l22) => !["CANCELADA", "ENVIADA", "EN_PREPARACION", "PREPARADA", "SERVIDA"].includes(l22.estado));
+    const diaCerradoD28 = pedido.diaCerrado === true;
+    const puedeEnviarPedido = !diaCerradoD28 && pedido.pedidoEstado === "ABIERTO" && (pedido.lineas || []).some((l22) => !["CANCELADA", "ENVIADA", "EN_PREPARACION", "PREPARADA", "SERVIDA"].includes(l22.estado));
     return /* @__PURE__ */ import_react4.default.createElement(
       Card,
       { className: "mb-4" },
@@ -33040,6 +33058,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
         /* @__PURE__ */ import_react4.default.createElement("span", { className: "text-[11px] font-semibold", style: { color: pedido.pedidoEstado === "CANCELADO" ? C2.red : C2.accent } }, etiquetaEstadoTpv(ETIQUETA_ESTADO_PEDIDO_TPV, pedido.pedidoEstado || "ABIERTO"))
       ),
       /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] mb-3", style: { color: C2.inkSoft } }, "Los permisos se validan siempre en el servidor. Preparación, servido y cancelaciones no registran cobro ni documento fiscal."),
+      diaCerradoD28 && !terminal ? /* @__PURE__ */ import_react4.default.createElement("div", { role: "status", "data-d28-dia-cerrado": "1", className: "text-[11.5px] mb-3 p-2 rounded-lg", style: { background: C2.amberSoft, color: C2.ink } }, "Cuenta del ", fechaCortaPM19(pedido.operatingDay), ", un día ya cerrado. Solo se puede cobrar (el dinero entra en la caja abierta hoy) o cancelar el pedido con un motivo. No admite productos nuevos.") : null,
       puedeEnviarPedido ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "p-2 rounded-lg mb-2", style: { background: C2.accentSoft, border: "1px solid " + C2.line } },
         /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mb-2" }, "Este pedido está guardado y todavía no se ha enviado a preparación."),
         /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: enviarPedidoOperativoA05, disabled: procesandoA05 }, procesandoA05 ? "Enviando…" : "Enviar pedido a preparación")
