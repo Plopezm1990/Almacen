@@ -13,8 +13,10 @@ const transferProjection = fs.readFileSync(path.join(root, "supabase/migrations/
 const inventoryPm12 = fs.readFileSync(path.join(root, "supabase/migrations/20261218170000_espacios_locales_inventario_pm12.sql"), "utf8");
 const inventoryCancelPm12 = fs.readFileSync(path.join(root, "supabase/migrations/20261218180000_espacios_locales_cancelacion_pm12.sql"), "utf8");
 const source = fs.readFileSync(path.join(root, "source-recovery/fuente-recuperado.js"), "utf8");
+const appSource = fs.readFileSync(path.join(root, "fuente.js"), "utf8");
 const preflight = fs.readFileSync(path.join(root, "docs/plan-abc/ESPACIOS_LOCAL_QA_PREFLIGHT_IGUALDAD_2026-12-17.sql"), "utf8");
 const qaSeed = fs.readFileSync(path.join(root, "supabase/qa-only/espacios-locales/01_cargar_compatibilidad_qa_a2.sql"), "utf8");
+const safePlantDeletion = fs.readFileSync(path.join(root, "supabase/migrations/20261220110000_espacios_locales_eliminar_planta_segura.sql"), "utf8");
 
 for (const token of [
   "create table if not exists public.local_plantas",
@@ -139,6 +141,24 @@ for (const token of [
   "local_espacios",
   "stock_espacio_activacion"
 ]) assert.ok(source.includes(token), `Falta en la fuente: ${token}`);
+
+for (const token of [
+  "tuvo_espacios boolean not null default true",
+  "private.pm12_marcar_planta_usada",
+  "public.eliminar_planta_local",
+  "planta_activa_debe_desactivarse",
+  "planta_con_historial",
+  "planta_con_espacios",
+  "PM12_ESPACIOS_ELIMINAR",
+  "private.pm11_registrar_auditoria"
+]) assert.ok(safePlantDeletion.includes(token), `Falta en la eliminación segura de plantas: ${token}`);
+for (const token of [
+  "eliminarPlantaLocal",
+]) assert.ok(source.includes(token), `Falta en la UI de eliminación de plantas: ${token}`);
+for (const token of [
+  "Solo se pueden eliminar plantas nuevas nunca utilizadas.",
+  "Planta eliminada."
+]) assert.ok(appSource.includes(token), `Falta en la UI de eliminación de plantas: ${token}`);
 
 assert.ok(!migration.includes("grant insert on public.local_plantas to authenticated"));
 assert.ok(!migration.includes("grant update on public.local_espacios to authenticated"));

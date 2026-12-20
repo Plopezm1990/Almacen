@@ -88,13 +88,13 @@ select jsonb_build_object(
 -- 6) Inventario exacto del paquete que se pretende evaluar. Es deliberadamente
 -- informativo: no ejecuta ninguna migración.
 select jsonb_build_object(
-  'migration_count', 17,
+  'migration_count', 18,
   'migration_prefixes', jsonb_build_array(
     '20261217065626','20261217180000','20261217230000','20261218100000',
     '20261218130000','20261218150000','20261218170000','20261218180000',
     '20261218200000','20261218201000','20261218210000','20261218220000',
     '20261218230000','20261218240000','20261218250000','20261218260000',
-    '20261220100000'
+    '20261220100000','20261220110000'
   ),
   'mutates_database', false
 ) as paquete;

@@ -15,7 +15,7 @@ promoción se trata como cuatro paquetes con puertas independientes:
 | Paquete | Contenido | Se puede ejecutar en producción ahora |
 |---|---|---|
 | S — estructura | `20261217065626_espacios_locales_estructura`, `20261217180000_espacios_locales_admin_hardening`, `20261217230000_espacios_locales_stock_nucleo` | No; requiere revisión de nombres, RLS, grants y colisiones con el esquema productivo. |
-| C — compatibilidad | `20261218130000_espacios_locales_cubeta_compatibilidad`, `20261218200000_espacios_locales_pm12_legacy_guard`, `20261218201000_espacios_locales_pm12_inventario_hardening`, `20261218220000_espacios_locales_cierres_diagnostico`, `20261220100000_espacios_locales_produccion_compatibilidad` | Solo después de que S esté instalada y el preflight confirme las firmas que reemplaza. |
+| C — compatibilidad | `20261218130000_espacios_locales_cubeta_compatibilidad`, `20261218200000_espacios_locales_pm12_legacy_guard`, `20261218201000_espacios_locales_pm12_inventario_hardening`, `20261218220000_espacios_locales_cierres_diagnostico`, `20261220100000_espacios_locales_produccion_compatibilidad`, `20261220110000_espacios_locales_eliminar_planta_segura` | Solo después de que S esté instalada y el preflight confirme las firmas que reemplaza. |
 | O — operación | `20261218100000_espacios_locales_writer_adapters`, `20261218150000_espacios_locales_traspaso_proyeccion`, `20261218170000_espacios_locales_inventario_pm12`, `20261218180000_espacios_locales_cancelacion_pm12`, `20261218210000_espacios_locales_ventas_reversos`, `20261218230000_espacios_locales_pm12_documento_hardening`, `20261218240000_espacios_locales_pm12_documento_coordination`, `20261218250000_espacios_locales_pm12_p0_incremental` | No; necesita regresión autenticada del legado, ventas, reversos, inventario y cierres. |
 | P — permisos | `20261218260000_espacios_locales_pm12_permisos_cargos` | No; se aplica por separado y solo tras comparar el catálogo real de cargos/permisos de producción. |
 
@@ -56,7 +56,7 @@ La promoción se detiene si ocurre cualquiera de estas condiciones:
 ## Evidencia actual del PR
 
 - Preflight de producción solo lectura: [SQL](ESPACIOS_LOCAL_PRODUCCION_PREFLIGHT_2026-12-20.sql).
-- Clasificación de las 17 migraciones: [fase 1](ESPACIOS_LOCAL_PRODUCCION_FASE1_CLASIFICACION_2026-12-20.md).
+- Clasificación de las 18 migraciones: [fase 1](ESPACIOS_LOCAL_PRODUCCION_FASE1_CLASIFICACION_2026-12-20.md).
 - Compatibilidad instalada y verificada solo en QA: [fase 2](ESPACIOS_LOCAL_PRODUCCION_FASE2_COMPATIBILIDAD_QA_2026-12-20.md).
 - Rollback y recuperación: [procedimiento](ESPACIOS_LOCAL_PRODUCCION_ROLLBACK_2026-12-20.md).
 - QA-A2 quedó PREPARADO, con planta/espacio de ensayo desactivados, 0

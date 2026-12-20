@@ -354,6 +354,9 @@ const EXCLUIDAS = new Set([
   // Correcciones hacia delante de compatibilidad heredado/espacial; se validan
   // en la ventana específica de promoción de espacios, no en la foto histórica F7.
   '20261220100000_espacios_locales_produccion_compatibilidad.sql',
+  // Eliminación segura de plantas nunca utilizadas; ventana de espacios con
+  // contrato de estructura propio, fuera de la foto histórica F7.
+  '20261220110000_espacios_locales_eliminar_planta_segura.sql',
   // VERI*FACTU propio, fase 2 (17/12, D6): tabla abc_verifactu_registros y disparador con la huella oficial de la
   // AEAT encadenada por obligado. Se promueve con su propia puerta (fase 6), no con la foto F7. Lo prueba:
   //   tests/rediseno/verifactu-f2-cadena-pglite-contract.mjs
@@ -675,6 +678,9 @@ const JUSTIFICACION = {
   ],
   '20261220100000_abc_verifactu_f6d6_consola_plataforma.sql': [
     'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
+  ],
+  '20261220110000_espacios_locales_eliminar_planta_segura.sql': [
+    'tests/espacios/estructura-contract.mjs',
   ],
 };
 

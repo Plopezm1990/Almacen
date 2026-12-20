@@ -3,7 +3,7 @@
   "pr": 260,
   "source_branch": "codex/espacios-locales-qa-20261217-v2",
   "base_branch": "release",
-  "migration_count": 17,
+  "migration_count": 18,
   "production_write_authorized": false,
   "qa_project": "qjqorixtkilwsndqayyx",
   "production_project": "flqercbgpgmmfaakrwkc",
@@ -28,7 +28,8 @@
         "20261218200000_espacios_locales_pm12_legacy_guard.sql",
         "20261218201000_espacios_locales_pm12_inventario_hardening.sql",
         "20261218220000_espacios_locales_cierres_diagnostico.sql",
-        "20261220100000_espacios_locales_produccion_compatibilidad.sql"
+        "20261220100000_espacios_locales_produccion_compatibilidad.sql",
+        "20261220110000_espacios_locales_eliminar_planta_segura.sql"
       ],
       "gate": "legacy_preparado_paused_and_trigger_model_isolation_verified"
     },

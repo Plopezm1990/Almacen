@@ -23224,6 +23224,14 @@ function crearLogicaEspaciosLocales({ plantas, setPlantas, espacios, setEspacios
     if (espacios.some((espacio) => espacio.plantaId === id && espacio.activo !== false)) return { ok: false, error: "Desplaza o desactiva primero los espacios de esta planta." };
     return actualizarPlantaLocal(id, { activo: false });
   }
+  async function eliminarPlantaLocal(id) {
+    const planta = plantas.find((item) => item.id === id);
+    if (!planta) return { ok: false, error: "No se encontró la planta." };
+    if (planta.activo !== false) return { ok: false, error: "Desactiva primero la planta." };
+    if (espacios.some((espacio) => espacio.plantaId === id)) return { ok: false, error: "La planta conserva espacios asociados; desactívala y conserva su historial." };
+    try { await rpcEspacios("eliminar_planta_local", { p_id: id }); setPlantas((actuales) => actuales.filter((item) => item.id !== id)); return { ok: true }; }
+    catch (error) { return { ok: false, error: error?.message || "No se puede eliminar una planta utilizada o con historial." }; }
+  }
   async function crearEspacioLocal({ localId, empresaId, plantaId = null, nombre, tipo = "ALMACEN", ubicacionDetalle = "", descripcion = "", orden = 0 }) {
     const local = localValido(localId);
     const limpio = String(nombre || "").trim();
@@ -23261,10 +23269,10 @@ function crearLogicaEspaciosLocales({ plantas, setPlantas, espacios, setEspacios
     try { await rpcEspacios("eliminar_espacio_local", { p_id: id }); setEspacios((actuales) => actuales.filter((item) => item.id !== id)); return { ok: true }; }
     catch (error) { return { ok: false, error: error?.message || "No se puede eliminar un espacio con stock o historial." }; }
   }
-  return { crearPlantaLocal, actualizarPlantaLocal, desactivarPlantaLocal, crearEspacioLocal, actualizarEspacioLocal, desactivarEspacioLocal, eliminarEspacioLocal };
+  return { crearPlantaLocal, actualizarPlantaLocal, desactivarPlantaLocal, eliminarPlantaLocal, crearEspacioLocal, actualizarEspacioLocal, desactivarEspacioLocal, eliminarEspacioLocal };
 }
 
-function GestionEspaciosLocalLegacy({ local, plantas = [], espacios = [], esPropietario = false, permisosEspacios = null, crearPlantaLocal, actualizarPlantaLocal, desactivarPlantaLocal, actualizarEspacioLocal, desactivarEspacioLocal, crearEspacioLocal, eliminarEspacioLocal }) {
+function GestionEspaciosLocalLegacy({ local, plantas = [], espacios = [], esPropietario = false, permisosEspacios = null, crearPlantaLocal, actualizarPlantaLocal, desactivarPlantaLocal, eliminarPlantaLocal, actualizarEspacioLocal, desactivarEspacioLocal, crearEspacioLocal, eliminarEspacioLocal }) {
   const h = import_react4.default.createElement;
   const [mostrarPlanta, setMostrarPlanta] = import_react4.default.useState(false);
   const [mostrarEspacio, setMostrarEspacio] = import_react4.default.useState(false);
@@ -23276,6 +23284,11 @@ function GestionEspaciosLocalLegacy({ local, plantas = [], espacios = [], esProp
   const [error, setError] = import_react4.default.useState("");
   const permisos = permisosEspacios || (typeof window !== "undefined" ? window.__pm12PermisosEspacios : null);
   const puede = (clave) => esPropietario || permisos?.[clave] === true;
+  const eliminarPlantaLocalSeguro = eliminarPlantaLocal || (async (id) => {
+    try { const supabase = await window.getSupabaseClient(); const { error } = await supabase.rpc("eliminar_planta_local", { p_id: id }); if (error) return { ok: false, error: error.message || "No se puede eliminar la planta." }; window.location.reload(); return { ok: true }; }
+    catch (error) { return { ok: false, error: error?.message || "No se puede eliminar la planta." }; }
+  });
+  eliminarPlantaLocal = eliminarPlantaLocalSeguro;
   const plantasLocal = plantas.filter((planta) => planta.localId === local.id && planta.activo !== false);
   const plantasTodasLocal = plantas.filter((planta) => planta.localId === local.id);
   const espaciosLocal = espacios.filter((espacio) => espacio.localId === local.id);
@@ -23302,7 +23315,7 @@ function GestionEspaciosLocalLegacy({ local, plantas = [], espacios = [], esProp
     espaciosLocal.length === 0 ? h(Empty, { text: "Todavía no hay espacios configurados." }) : h("div", { className: "space-y-2 mt-3" }, espaciosLocal.map((espacio) => h("div", { key: espacio.id, className: "flex items-center justify-between gap-2 flex-wrap p-2.5 rounded-lg", style: { background: C2.surface, opacity: espacio.activo === false ? 0.62 : 1 } }, [h("div", { key: "info" }, h("div", { className: "font-medium text-[12.5px]" }, espacio.nombre, espacio.heredado && h(Pill2, { color: C2.inkSoft }, " inicial")), h("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, TIPOS_ESPACIO_LOCAL.find((t) => t.id === espacio.tipo)?.label || espacio.tipo, " · ", plantasLocal.find((p) => p.id === espacio.plantaId)?.nombre || "Sin planta", espacio.ubicacionDetalle ? ` · ${espacio.ubicacionDetalle}` : "")), (puede("espaciosEditar") || puede("espaciosDesactivar") || puede("espaciosReactivar") || puede("espaciosEliminar")) && h("div", { key: "actions", className: "flex gap-2 flex-wrap" }, espacio.activo !== false && puede("espaciosEditar") && h(Btn, { small: true, variant: "ghost", onClick: () => { setEditando(espacio.id); setForm({ nombre: espacio.nombre || "", tipo: espacio.tipo || "ALMACEN", plantaId: espacio.plantaId || "", ubicacionDetalle: espacio.ubicacionDetalle || "", descripcion: espacio.descripcion || "" }); setMostrarEspacio(true); } }, "Editar"), espacio.activo !== false && puede("espaciosDesactivar") && h(Btn, { small: true, variant: "danger", onClick: async () => { const r = await desactivarEspacioLocal(espacio.id); setError(r.ok ? "" : r.error); setMensaje(r.ok ? "Espacio desactivado." : ""); } }, "Desactivar"), espacio.activo === false && puede("espaciosReactivar") && h(Btn, { small: true, variant: "ghost", onClick: async () => { const r = await actualizarEspacioLocal(espacio.id, { activo: true }); setError(r.ok ? "" : r.error); setMensaje(r.ok ? "Espacio reactivado." : ""); } }, "Reactivar"), !espacio.heredado && puede("espaciosEliminar") && h(Btn, { small: true, variant: "danger", onClick: async () => { const r = await eliminarEspacioLocal(espacio.id); setError(r.ok ? "" : r.error); setMensaje(r.ok ? "Espacio eliminado." : ""); } }, "Eliminar"))]))));
 }
 
-function GestionEspaciosLocal({ local, plantas = [], espacios = [], esPropietario = false, permisosEspacios = null, crearPlantaLocal, actualizarPlantaLocal, desactivarPlantaLocal, actualizarEspacioLocal, desactivarEspacioLocal, crearEspacioLocal, eliminarEspacioLocal }) {
+function GestionEspaciosLocal({ local, plantas = [], espacios = [], esPropietario = false, permisosEspacios = null, crearPlantaLocal, actualizarPlantaLocal, desactivarPlantaLocal, eliminarPlantaLocal, actualizarEspacioLocal, desactivarEspacioLocal, crearEspacioLocal, eliminarEspacioLocal }) {
   const h = import_react4.default.createElement;
   const [mostrarPlanta, setMostrarPlanta] = import_react4.default.useState(false);
   const [mostrarEspacio, setMostrarEspacio] = import_react4.default.useState(false);
@@ -23314,6 +23327,11 @@ function GestionEspaciosLocal({ local, plantas = [], espacios = [], esPropietari
   const [error, setError] = import_react4.default.useState("");
   const permisos = permisosEspacios || (typeof window !== "undefined" ? window.__pm12PermisosEspacios : null);
   const puede = (clave) => esPropietario || permisos?.[clave] === true;
+  const eliminarPlantaLocalSeguro = eliminarPlantaLocal || (async (id) => {
+    try { const supabase = await window.getSupabaseClient(); const { error } = await supabase.rpc("eliminar_planta_local", { p_id: id }); if (error) return { ok: false, error: error.message || "No se puede eliminar la planta." }; window.location.reload(); return { ok: true }; }
+    catch (error) { return { ok: false, error: error?.message || "No se puede eliminar la planta." }; }
+  });
+  eliminarPlantaLocal = eliminarPlantaLocalSeguro;
   const plantasLocal = plantas.filter((planta) => planta.localId === local.id && planta.activo !== false);
   const plantasTodasLocal = plantas.filter((planta) => planta.localId === local.id);
   const espaciosLocal = espacios.filter((espacio) => espacio.localId === local.id);
@@ -23358,7 +23376,7 @@ function GestionEspaciosLocal({ local, plantas = [], espacios = [], esPropietari
 }
 
 function Locales({ locales, localActivoId, esPropietario = true, permisosEspacios = null, fallosGuardado = [], registrarAuditoria = () => {
-}, crearLocal, actualizarLocal, desactivarLocal, cambiarLocalActivo, configEmpresa, empresas, setEmpresas, marcarFormularioAbiertoPM15 = () => {}, plantasLocales = [], espaciosLocales = [], crearPlantaLocal, actualizarPlantaLocal, desactivarPlantaLocal, crearEspacioLocal, actualizarEspacioLocal, desactivarEspacioLocal, eliminarEspacioLocal }) {
+}, crearLocal, actualizarLocal, desactivarLocal, cambiarLocalActivo, configEmpresa, empresas, setEmpresas, marcarFormularioAbiertoPM15 = () => {}, plantasLocales = [], espaciosLocales = [], crearPlantaLocal, actualizarPlantaLocal, desactivarPlantaLocal, eliminarPlantaLocal, crearEspacioLocal, actualizarEspacioLocal, desactivarEspacioLocal, eliminarEspacioLocal }) {
   const [mostrarForm, setMostrarForm] = import_react4.default.useState(false);
   import_react4.default.useEffect(() => {
     marcarFormularioAbiertoPM15(mostrarForm);
