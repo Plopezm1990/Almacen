@@ -18,6 +18,7 @@ const preflight = fs.readFileSync(path.join(root, "docs/plan-abc/ESPACIOS_LOCAL_
 const qaSeed = fs.readFileSync(path.join(root, "supabase/qa-only/espacios-locales/01_cargar_compatibilidad_qa_a2.sql"), "utf8");
 const safePlantDeletion = fs.readFileSync(path.join(root, "supabase/migrations/20261220110000_espacios_locales_eliminar_planta_segura.sql"), "utf8");
 const safePlantDeletionAuthGuard = fs.readFileSync(path.join(root, "supabase/migrations/20261220120000_espacios_locales_eliminar_planta_auth_guard.sql"), "utf8");
+const historyReconciliation = JSON.parse(fs.readFileSync(path.join(root, "docs/plan-abc/ESPACIOS_LOCAL_HISTORIAL_CONCILIACION_2026-12-20.json"), "utf8"));
 
 for (const token of [
   "create table if not exists public.local_plantas",
@@ -202,4 +203,14 @@ for (const token of [
 ]) assert.ok(qaSeed.includes(token), `Falta en la carga QA acotada: ${token}`);
 
 assert.ok(!/on conflict[\s\S]*do update/i.test(qaSeed), "La carga QA no puede sobrescribir saldos existentes");
+
+assert.equal(historyReconciliation.schema, "la-suite-espacios-historial-conciliacion-v1");
+assert.equal(historyReconciliation.repository_migrations.length, 19, "La conciliación debe cubrir las 19 migraciones del paquete espacial");
+for (const entry of historyReconciliation.repository_migrations) {
+  const migrationPath = path.join(root, "supabase/migrations", entry.file);
+  assert.ok(fs.existsSync(migrationPath), `Falta la migración registrada en la conciliación: ${entry.file}`);
+  const actualHash = (await import("node:crypto")).createHash("sha256").update(fs.readFileSync(migrationPath)).digest("hex");
+  assert.equal(actualHash, entry.sha256, `La huella de la migración no coincide: ${entry.file}`);
+  assert.ok(entry.qa_versions.length > 0, `Falta la versión real de QA: ${entry.file}`);
+}
 console.log("estructura de espacios: contrato estático correcto");

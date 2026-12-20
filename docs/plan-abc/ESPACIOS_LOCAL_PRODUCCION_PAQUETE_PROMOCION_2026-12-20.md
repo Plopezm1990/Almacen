@@ -33,6 +33,13 @@ Mover archivos sin resolver el historial de Supabase tampoco cerraría esta
 puerta. Hasta que exista esa ruta, la clasificación sirve como inventario y
 criterio de revisión, pero no como autorización ni paquete de despliegue.
 
+La primera tabla de correspondencia se ha registrado en
+`ESPACIOS_LOCAL_HISTORIAL_CONCILIACION_2026-12-20.json`. Contiene las 19
+huellas SHA-256 del repositorio y las versiones realmente registradas en QA
+(`qjqorixtkilwsndqayyx`). Las sustituciones productivas siguen sin asignarse a
+propósito: ese campo solo se rellenará después de extraer y probar el paquete
+final, no para dar por conciliado el historial de forma anticipada.
+
 ## Regla de separación
 
 El PR contiene migraciones necesarias para construir y probar la funcionalidad
