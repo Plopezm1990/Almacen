@@ -189,7 +189,9 @@ const J = (x) => JSON.parse(JSON.stringify(x));
     // (la declaración de pruebas sigue pidiendo permisos en el local).
     'abc_verifactu_declaracion_firmar', 'abc_verifactu_declaracion_leer', 'abc_verifactu_prod_activar_obligado',
     'abc_verifactu_prod_desactivar_obligado', 'abc_verifactu_prod_estado_local', 'abc_verifactu_prod_interruptor',
-    'abc_verifactu_prod_negocio', 'plataforma_listar_locales'
+    'abc_verifactu_prod_negocio', 'plataforma_listar_locales',
+    // 20/12/2026 (D6 6d-7): datos fiscales reales de la entidad, también solo para el administrador.
+    'abc_verifactu_prod_entidad_fiscal'
   ].sort());
   assert.ok(!permitidos.includes('plataforma_asignar_propietario'), 'asignar dueño solo lo llama la función de servidor, nunca el navegador');
 
@@ -212,7 +214,7 @@ const J = (x) => JSON.parse(JSON.stringify(x));
   // La sección de producción montada en la consola solo deja salir sus propias llamadas, todas en la lista blanca.
   const rpcConsola = panelSrc.match(/var VERIFACTU_RPC_CONSOLA = \{([\s\S]*?)\n  \};/)[1];
   const nombresConsola = [...rpcConsola.matchAll(/^\s*([a-z_0-9]+):\s*true/gm)].map((m) => m[1]);
-  assert.equal(nombresConsola.length, 7);
+  assert.equal(nombresConsola.length, 8);
   for (const n of nombresConsola) assert.ok(permitidos.includes(n) && n.startsWith('abc_verifactu_'), `${n} no debería salir desde la consola`);
   assert.match(panelSrc, /if \(VERIFACTU_RPC_CONSOLA\[nombre\] !== true\) return/);
   assert.match(panelSrc, /if \(nombre !== VERIFACTU_FUNCION_CONSOLA\) return/);
