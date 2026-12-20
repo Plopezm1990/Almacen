@@ -1,0 +1,60 @@
+# Espacios por local — clasificación para promoción a producción
+
+Estado: fase 1 en curso. Este documento no autoriza aplicar migraciones ni
+activar ningún local en producción.
+
+## Alcance comprobado
+
+El PR #260 incorpora dieciséis migraciones de espacios/locales. La lista se
+compara contra el commit base de `release` integrado en `2c35175b` y queda
+limitada a los archivos cuyo nombre contiene `espacios_locales`.
+
+## Clasificación
+
+| Orden | Migración | Tipo | Estado para producción | Motivo |
+|---:|---|---|---|---|
+| 1 | `20261217065626_espacios_locales_estructura.sql` | Estructura | Pendiente de adaptación | Crea plantas, espacios, saldos y RPC administrativas. Su cabecera dice “QA primero”. |
+| 2 | `20261217180000_espacios_locales_admin_hardening.sql` | Administración | Pendiente de adaptación | Endurece editar, desactivar, reactivar y eliminar. Su cabecera dice “QA primero”. |
+| 3 | `20261217230000_espacios_locales_stock_nucleo.sql` | Ledger espacial | Pendiente de adaptación | Crea movimientos, asignaciones y activación; declara que las RPC heredadas siguen siendo autoritativas. |
+| 4 | `20261218100000_espacios_locales_writer_adapters.sql` | Escritores | Pendiente de adaptación | Añade entradas/salidas y cambia el comportamiento cuando un local pasa a `ACTIVO`. |
+| 5 | `20261218130000_espacios_locales_cubeta_compatibilidad.sql` | Compatibilidad | Pendiente de adaptación | Relaciona espacios con cubetas heredadas; no activa escritores por sí sola. |
+| 6 | `20261218150000_espacios_locales_traspaso_proyeccion.sql` | Traspasos | Pendiente de adaptación | Proyecta `ALMACEN`/`VENTA`; rechaza otras cubetas por diseño. |
+| 7 | `20261218170000_espacios_locales_inventario_pm12.sql` | Inventario PM12 | QA / no promover aún | La cabecera indica que se prepara en QA y no conecta todavía la interfaz. |
+| 8 | `20261218180000_espacios_locales_cancelacion_pm12.sql` | Cancelación PM12 | QA / no promover aún | La cabecera indica “QA primero” y que no se conecta aún a la interfaz. |
+| 9 | `20261218200000_espacios_locales_pm12_legacy_guard.sql` | Protección legado | Pendiente de compatibilidad | Puede bloquear el recorrido agregado antiguo cuando existe activación espacial. |
+| 10 | `20261218201000_espacios_locales_pm12_inventario_hardening.sql` | Endurecimiento PM12 | Pendiente de preflight | Reconstruye una función desde su definición actual; exige que la firma y el texto esperado existan. |
+| 11 | `20261218210000_espacios_locales_ventas_reversos.sql` | Ventas/reversos | Pendiente de compatibilidad | Sustituye RPC compartidas y añade un trigger de devolución espacial. La propia cabecera dice “QA primero”. |
+| 12 | `20261218220000_espacios_locales_cierres_diagnostico.sql` | Diagnóstico | Candidato, no aprobado | Es de solo lectura, pero depende de tablas y funciones nuevas. |
+| 13 | `20261218230000_espacios_locales_pm12_documento_hardening.sql` | Documentos PM12 | QA / no promover aún | La cabecera indica “QA primero”. Sustituye cierre y cancelación documental. |
+| 14 | `20261218240000_espacios_locales_pm12_documento_coordination.sql` | Coordinación PM12 | QA / no promover aún | Instala triggers sobre `stock_operaciones`; falta demostrar aislamiento del recorrido heredado. |
+| 15 | `20261218250000_espacios_locales_pm12_p0_incremental.sql` | Incremental PM12 | Bloqueada hasta revisión | Su cabecera dice expresamente “No aplicar a ningún entorno hasta completar la revisión y autorización”. |
+| 16 | `20261218260000_espacios_locales_pm12_permisos_cargos.sql` | Permisos | Bloqueada hasta revisión | Cambia el catálogo común de cargos y permisos; su cabecera limita la ventana a QA y exige revisión/autorización. |
+
+## Hallazgos de la comparación con producción
+
+El preflight de solo lectura sobre el proyecto de producción
+`flqercbgpgmmfaakrwkc` confirmó:
+
+- No existen todavía las tablas `local_plantas`, `local_espacios`,
+  `stock_espacio_saldo`, `stock_espacio_activacion` ni sus tablas auxiliares.
+- Sí existe stock heredado (`stock_ubicacion`) y hay datos operativos reales.
+- Existe una empresa y un local productivos, con pedidos, ventas y registros de
+  stock; no se puede tratar la base como vacía.
+- No aparece ninguna migración registrada con nombre de espacios/locales.
+- Existen funciones y permisos PM13 que la migración de permisos reutilizaría,
+  por lo que hay que comparar definiciones y efectos antes de sobrescribirlos.
+
+## Regla de promoción
+
+Ninguna de las dieciséis migraciones se considera todavía apta para aplicarse
+directamente en producción. Para avanzar hay que convertir esta clasificación
+en dos paquetes verificables:
+
+1. **Paquete de estructura segura**, sin activar escritores ni cambiar permisos
+   heredados.
+2. **Paquete de activación controlada**, con compatibilidad, pruebas de un local
+   y rollback probado.
+
+La fusión queda bloqueada hasta que ambos paquetes tengan preflight, pruebas y
+rollback documentados. Este documento es evidencia de la fase 1, no una orden
+de despliegue.
