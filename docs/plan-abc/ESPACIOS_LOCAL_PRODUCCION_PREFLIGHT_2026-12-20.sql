@@ -88,14 +88,53 @@ select jsonb_build_object(
 -- 6) Inventario exacto del paquete que se pretende evaluar. Es deliberadamente
 -- informativo: no ejecuta ninguna migración.
 select jsonb_build_object(
-  'migration_count', 16,
+  'migration_count', 17,
   'migration_prefixes', jsonb_build_array(
     '20261217065626','20261217180000','20261217230000','20261218100000',
     '20261218130000','20261218150000','20261218170000','20261218180000',
     '20261218200000','20261218201000','20261218210000','20261218220000',
-    '20261218230000','20261218240000','20261218250000','20261218260000'
+    '20261218230000','20261218240000','20261218250000','20261218260000',
+    '20261220100000'
   ),
   'mutates_database', false
 ) as paquete;
+
+-- 7) Huellas y ACL de las funciones compartidas que el paquete puede
+-- reemplazar. Una huella ausente o distinta se debe revisar antes del DDL.
+select
+  n.nspname as esquema,
+  p.proname as funcion,
+  pg_get_function_identity_arguments(p.oid) as argumentos,
+  md5(pg_get_functiondef(p.oid)) as definicion_md5,
+  has_function_privilege('authenticated', p.oid, 'EXECUTE') as authenticated_execute,
+  has_function_privilege('anon', p.oid, 'EXECUTE') as anon_execute,
+  has_function_privilege('public', p.oid, 'EXECUTE') as public_execute
+from pg_proc p
+join pg_namespace n on n.oid=p.pronamespace
+where (n.nspname,p.proname) in (
+  ('public','abc_consultar_estado_stock_cierre'),
+  ('public','eliminar_espacio_local'),
+  ('public','crear_planta_local'),
+  ('public','actualizar_planta_local'),
+  ('private','pm12_confirmar_ajuste_stock'),
+  ('private','pm12_rechazar_aplicacion_conteo_cancelado')
+)
+order by n.nspname,p.proname,p.oid;
+
+-- 8) Activación espacial y operaciones abiertas. Solo lectura; cualquier fila
+-- ACTIVO/PAUSADO o una operación abierta debe formar parte de la decisión de
+-- la ventana y nunca se corrige desde este script.
+select jsonb_build_object(
+  'activacion_table_exists', to_regclass('public.stock_espacio_activacion') is not null,
+  'activacion_snapshot', case when to_regclass('public.stock_espacio_activacion') is null
+    then to_jsonb('NO_INSTALADA: no se puede activar ningún local espacial'::text)
+    else to_jsonb('REQUIERE_CONSULTA_POSTESTRUCTURA: ejecutar la consulta de activación en la segunda puerta'::text) end,
+  'operaciones_registradas', (select count(*) from public.stock_operaciones),
+  'operaciones_sin_estado', (select count(*) from public.stock_operaciones
+    where payload->>'estado' is null),
+  'operaciones_con_estado_no_final', (select count(*) from public.stock_operaciones
+    where payload->>'estado' is not null
+      and payload->>'estado' not in ('CERRADA','CANCELADA','FINALIZADA','REVERSADA'))
+) as estado_activacion;
 
 rollback;

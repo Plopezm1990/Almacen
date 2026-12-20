@@ -59,3 +59,26 @@ en dos paquetes verificables:
 La fusión queda bloqueada hasta que ambos paquetes tengan preflight, pruebas y
 rollback documentados. Este documento es evidencia de la fase 1, no una orden
 de despliegue.
+
+## Reejecución del preflight — 2026-12-20
+
+El SQL de preflight se corrigió para ser válido antes de que existan las tablas
+espaciales: no referencia directamente `stock_espacio_activacion` cuando la
+tabla no está instalada. Se ejecutó de nuevo en producción
+(`flqercbgpgmmfaakrwkc`) en transacción de solo lectura y terminó correctamente.
+
+Resultado relevante:
+
+- `activacion_table_exists = false`;
+- `activacion_snapshot = NO_INSTALADA: no se puede activar ningún local espacial`;
+- `stock_operaciones` registradas: 9;
+- 9 operaciones históricas no tienen un campo de estado en su `payload` y 0
+  tienen un estado no final conocido; por tanto, no se presume que estén
+  abiertas y deberán revisarse por `operation_id` durante la ventana real;
+- no se hicieron escrituras, no se aplicaron migraciones y no se activó ningún
+  local;
+- el inventario del paquete ya incluye las 17 migraciones, incluida
+  `20261220100000`.
+
+La ausencia de la tabla espacial es el estado esperado antes de la ventana de
+estructura; no constituye autorización para instalarla.
