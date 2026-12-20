@@ -319,6 +319,51 @@ Falta, con autorización: aplicarlo en producción y publicarlo.
 
 Lista general de lo que falta: [PENDIENTE_PARA_EL_100_2026-12-20.md](PENDIENTE_PARA_EL_100_2026-12-20.md).
 
+## 8d. Parte 8 y ensayo A2: el ticket imprime el emisor del registro (hecha en la rama y en QA, 20/12)
+
+**Fallo encontrado al preparar el ensayo A2.** La cabecera del ticket sacaba la razón social y el NIF de la configuración de la empresa. El QR sacaba el NIF del registro VERI*FACTU, es decir, de la entidad fiscal. Un negocio podía imprimir un NIF arriba y otro distinto en el QR.
+
+Qué cambia:
+
+- **Migración** `20261220120000_abc_verifactu_f6d8_ticket_emisor.sql`: `abc_verifactu_qa_qr_ticket` devuelve también `nombre` (la razón social del mismo registro). El resto de la función queda igual.
+- **Pantalla** (ticket del TPV):
+  - Cuando hay QR, la cabecera imprime la razón social y el NIF del registro, los mismos que van a la AEAT. El documento se titula «FACTURA SIMPLIFICADA».
+  - Sin registro VERI*FACTU, la cabecera sigue como antes, con los datos de la configuración.
+  - Marcas `data-ticket-razon-social` y `data-ticket-nif` indican el origen («registro» o «configuracion»).
+
+Pruebas:
+
+- PGlite, sección 23 (8 comprobaciones): da el nombre del mismo registro, lo demás igual, sigue sin dar huella ni cadena, sin registro no hay datos, otro local no lo ve, permisos e idempotencia.
+- Estática del QR del ticket (9/9) y `p01` de PM-18, ajustada: el NIF de la configuración solo se imprime si es válido; el del registro, siempre, porque el servidor solo encadena NIF válidos.
+- `f7` y `cfg6`. Batería completa: 415; solo falla la esperada `tests/netlify-publish-boundary.mjs`.
+
+En QA (20/12): migración aplicada. El cuerpo de la función es idéntico al del repositorio (md5 `f3eca53b…`). Producción sigue con el cuerpo anterior (`0ff36e9c…`, el de 6d-3).
+
+**Ensayo A2 en QA-A2** (20/12; QA-A1 y la caja de Codex sin tocar):
+
+1. La entidad de pruebas del propietario se marcó como real con `abc_verifactu_prod_entidad_fiscal`, con su misma razón social y NIF (los de sus registros). La cuenta de pruebas pm07 tuvo permiso de administrador **solo dentro de esa operación**: se dio y se quitó en la misma transacción, y nunca llegó a quedar guardado. Evento ENTIDAD_REAL.
+2. QA-A2 y el producto Agua apuntaron a esa entidad solo durante el ensayo, como en la fase 4.
+3. En el navegador, con el envío automático activado: caja abierta, venta rápida de un agua de 0,99 € en efectivo → **VF-PRUEBAS-000005**.
+4. La AEAT de pruebas la **aceptó**, con CSV, sin pulsar nada (registro n.º 9 de la cadena de pruebas).
+5. Ticket reimpreso desde el historial:
+   - la cabecera muestra la razón social y el NIF del registro, y el NIF es el mismo que el del QR;
+   - «FACTURA SIMPLIFICADA» y n.º VF-PRUEBAS-000005;
+   - el QR va lo primero, mide 35 mm en pantalla y al imprimir, y se lee igual que la URL esperada;
+   - el cotejo de la AEAT de pruebas con la URL leída responde «Encontrada» (resultado `00`).
+6. Todo se dejó como estaba:
+   - envío automático desactivado;
+   - caja cerrada (0,99 € contados y esperados);
+   - QA-A2 y el Agua con su entidad normal;
+   - la entidad de pruebas otra vez simulada (evento ENTIDAD_SIMULADA, versión 3);
+   - ningún permiso de administrador nuevo;
+   - 0 negocios activados para producción;
+   - QA-A1 intacto (`269370974a89161a8d59534938d4bae0/98`).
+   - La venta de prueba queda en el historial, como las de las fases anteriores. Anularla generaría otro registro y otro envío a la AEAT sin aportar nada.
+
+Las capturas y el vídeo están solo en el entorno de trabajo, porque muestran los datos reales del obligado.
+
+Falta, con autorización: aplicar la migración en producción y publicar la pantalla.
+
 ## 9. Lo que falta del paso 6d
 
 | Parte | Qué | Necesita |
@@ -329,4 +374,5 @@ Lista general de lo que falta: [PENDIENTE_PARA_EL_100_2026-12-20.md](PENDIENTE_P
 | **5. Llevar el motor a producción** | **Paquete aplicado en producción el 19/12** con autorización, apagado y comprobado (migraciones `verifactu_motor_produccion_preparar` y `verifactu_motor_produccion`; detalle en el LEEME de `d6-produccion`). `verifactu-worker` desplegado en producción el 19/12 (versión 1, código idéntico al del repositorio). Secretos de Vault (dirección y clave pública) guardados el 19/12; envío automático configurado, interruptor apagado. Programa publicado en producción el 20/12 (`release` `220a4246`), con el interruptor apagado. Falta: comprobación con el administrador real. Preparado y ensayado (apartado 8). Versión de producción de las migraciones 2 a 6d-5 (sin la dirección del trabajador de QA), ensayada en una copia local de producción. Activar pg_net y pg_cron. Poner `solo_produccion` a verdadero. Guardar en Vault la dirección de `verifactu-worker` y la clave pública. Desplegar `verifactu-worker`. Todo con el interruptor apagado. | **Autorización expresa del propietario** para cada cosa que se haga en producción |
 | **5b. Sección en la consola** | Hecha en la rama y aplicada en QA el 20/12 (apartado 8b). Migración aplicada en producción el 20/12 con autorización (huellas idénticas a QA). Publicada el 20/12 (`release` `8669c971`) y comprobada por el propietario con el administrador real: todo apagado. | **Autorización expresa** |
 | **5c. Datos fiscales reales** | Hecho en la rama y aplicado en QA el 20/12 (apartado 8c). Migración aplicada en producción el 20/12 con autorización (cuerpos idénticos a QA). Publicado el 20/12 (`release` `c861ee0e`), con todo apagado. | **Autorización expresa** |
+| **5d. Ticket con el emisor del registro** | Hecho en la rama y aplicado en QA el 20/12; ensayo A2 completo en QA (apartado 8d). | **Autorización expresa** para producción y publicación |
 | **6. Antes del primer negocio** | El propietario firma la declaración de producción. El negocio da el poder al propietario (apoderamiento) o el propietario guarda el certificado del negocio como secreto (opción A). Después enciende el interruptor. | Decisión 3 y autorización |

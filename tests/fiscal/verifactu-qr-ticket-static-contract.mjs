@@ -46,7 +46,7 @@ test("el QR va al principio del ticket, antes del nombre de la empresa", () => {
   const qr = fuente.indexOf("h3(QrVerifactuTicket, {", zona);
   const empresa = fuente.indexOf('"EMPRESA"', zona);
   assert.ok(zona > 0 && qr > zona && qr < empresa, "QrVerifactuTicket debe ser lo primero de la zona de impresión");
-  assert.match(fuente, /h3\(QrVerifactuTicket, \{ key: `vfqr:\$\{v22\.ventaFiscalId \|\| ""\}`, empresaId: configEmpresa\?\.id \|\| null, localId: local\?\.id \|\| null, ventaFiscalId: v22\.ventaFiscalId \|\| null \}\)/);
+  assert.match(fuente, /h3\(QrVerifactuTicket, \{ key: `vfqr:\$\{v22\.ventaFiscalId \|\| ""\}`, empresaId: configEmpresa\?\.id \|\| null, localId: local\?\.id \|\| null, ventaFiscalId: v22\.ventaFiscalId \|\| null, onEmisor: setEmisorFiscalTicket \}\)/);
 });
 
 test("tamaño de 35 mm (entre 30 y 40) y la vista previa antigua de QA-A1 no se duplica", () => {
@@ -69,4 +69,15 @@ test("si la función no existe o falla, el ticket sigue sin QR VERI*FACTU (no ro
   assert.match(componente, /if \(error \|\| !data\?\.ok\) return;/);
   assert.match(componente, /\} catch \(_\) \{/);
   assert.match(componente, /if \(!qr\) return null;/);
+});
+
+test("6d-8: la cabecera del ticket imprime la razón social y el NIF del registro, los mismos del QR", () => {
+  assert.match(componente, /function QrVerifactuTicket\(\{ empresaId, localId, ventaFiscalId, onEmisor \}\)/);
+  assert.match(componente, /onEmisor\(\{ ventaFiscalId, nif: String\(data\.nif\), nombre: String\(data\.nombre \|\| ""\) \}\)/);
+  assert.match(fuente, /const emisorRegistro = emisorFiscalTicket && v22\.ventaFiscalId && emisorFiscalTicket\.ventaFiscalId === v22\.ventaFiscalId \? emisorFiscalTicket : null;/);
+  assert.match(fuente, /const razonSocialTicket = emisorRegistro\?\.nombre \|\| razonSocialEmpresa;/);
+  assert.match(fuente, /const nifEmpresa = emisorRegistro \? emisorRegistro\.nif : estadoNifEmpresa === "sin_verificar" \? nifOriginalEmpresa : "";/);
+  assert.match(fuente, /"data-ticket-razon-social": emisorRegistro \? "registro" : "configuracion" \}, razonSocialTicket\)/);
+  assert.match(fuente, /"data-ticket-nif": emisorRegistro \? "registro" : "configuracion" \}, `N\.I\.F\.: \$\{nifEmpresa\}`\)/);
+  assert.match(fuente, /tieneNumeroFiscal && \(emisorRegistro \|\| estadoNifEmpresa === "sin_verificar"\) \? "FACTURA SIMPLIFICADA"/);
 });
