@@ -176,7 +176,7 @@
   // Qué botones tiene cada empresa según su estado.
   function accionesDe(emp) {
     if (!emp) return [];
-    if (emp.activa === true) return ["desactivar", "anadir_dueno"];
+    if (emp.activa === true) return ["desactivar", "anadir_dueno", "verifactu"];
     if (emp.baja_en) return ["reactivar", "copia", "eliminar"];
     return ["reactivar", "registrar_baja"];
   }
@@ -285,7 +285,9 @@
     ".lap-codigo{font-family:var(--la-mono,ui-monospace,monospace);font-size:26px;letter-spacing:.12em;font-weight:700;text-align:center;background:var(--c-bg,#17191C);border:1px solid var(--c-border-control,#737D88);border-radius:var(--la-radius-md,10px);padding:var(--la-space-2,8px);margin-top:var(--la-space-2,8px)}" +
     ".lap-btn.lap-atajo{position:fixed;left:0;top:50%;transform:translateY(-50%);z-index:45;opacity:.88;writing-mode:vertical-rl;padding:var(--la-space-2,8px) var(--la-space-1,4px);border-radius:0 var(--la-radius-sm,8px) var(--la-radius-sm,8px) 0;font-size:10px;line-height:1.2;letter-spacing:.03em}" +
     ".lap-cambio{position:fixed;inset:0;z-index:10050;display:flex;align-items:center;justify-content:center;padding:var(--la-space-6,24px);background:radial-gradient(circle at 50% 20%,var(--c-chrome,#15171B) 0%,var(--c-bg,#17191C) 48%,#08090B 100%);overflow-y:auto;font-family:var(--la-font,'Inter','Segoe UI',system-ui,sans-serif)}" +
-    ".lap-cambio .lap-dialogo{margin:auto}";
+    ".lap-cambio .lap-dialogo{margin:auto}" +
+    ".lap-dialogo.lap-dialogo-ancho{width:min(100%,860px)}" +
+    ".lap-verifactu-zona{margin-top:var(--la-space-3,12px);max-height:70vh;overflow:auto}";
 
   function asegurarEstilos() {
     if (document.getElementById(ESTILO_ID)) return;
@@ -611,6 +613,100 @@
       }
     }
     d.enfocar();
+  }
+
+  // --- VERI*FACTU de producción de una empresa (D6 6d-6) -------------------------
+  // El administrador no pertenece a ningún negocio y no puede abrir «Configuración del local». Aquí elige el local y se
+  // monta la MISMA sección de la aplicación («VERI*FACTU · producción (AEAT real)»). Sus llamadas salen por el canal
+  // estrecho de la consola; el servidor comprueba en cada una que quien llama es el administrador de la plataforma.
+  // Solo estas llamadas salen desde la sección de producción montada en la consola (y el canal estrecho las vuelve a filtrar).
+  var VERIFACTU_RPC_CONSOLA = {
+    abc_verifactu_prod_estado_local: true,
+    abc_verifactu_prod_interruptor: true,
+    abc_verifactu_prod_activar_obligado: true,
+    abc_verifactu_prod_desactivar_obligado: true,
+    abc_verifactu_prod_negocio: true,
+    abc_verifactu_declaracion_leer: true,
+    abc_verifactu_declaracion_firmar: true
+  };
+  var VERIFACTU_FUNCION_CONSOLA = "verifactu-worker";
+  function clienteVerifactuConsola() {
+    function errorCon(e) {
+      var datos = e && e.datos;
+      return { message: (e && e.message) || "Error", status: e && e.status, context: { json: async function () { return datos; } } };
+    }
+    return {
+      rpc: async function (nombre, parametros) {
+        if (VERIFACTU_RPC_CONSOLA[nombre] !== true) return { data: null, error: errorCon(new Error("Llamada no permitida desde la consola.")) };
+        try { return { data: await rpc(nombre, parametros || {}), error: null }; }
+        catch (e) { return { data: null, error: errorCon(e) }; }
+      },
+      functions: {
+        invoke: async function (nombre, opciones) {
+          if (nombre !== VERIFACTU_FUNCION_CONSOLA) return { data: null, error: errorCon(new Error("Función no permitida desde la consola.")) };
+          try { return { data: await funcion(VERIFACTU_FUNCION_CONSOLA, (opciones && opciones.body) || {}), error: null }; }
+          catch (e) { return { data: null, error: errorCon(e) }; }
+        }
+      }
+    };
+  }
+
+  async function dlgVerifactuProduccion(emp) {
+    var d = abrirDialogo("VERI*FACTU · producción — «" + (emp.nombre || "(sin nombre)") + "»");
+    d.cuerpo.parentNode.classList.add("lap-dialogo-ancho");
+    var desmontar = null;
+    var cerrarOriginal = d.cerrar;
+    d.cerrar = function (forzar) {
+      if (desmontar) { try { desmontar(); } catch (e) {} desmontar = null; }
+      cerrarOriginal(forzar);
+    };
+    var aviso = h("div", { class: "lap-muted" }, "Envío real a la AEAT de producción de esta empresa. Lo que hagas aquí queda registrado con su motivo.");
+    var estado = h("div", { class: "lap-muted lap-mt-2", role: "status" }, "Cargando los locales…");
+    var zona = h("div", { class: "lap-verifactu-zona", "data-verifactu-consola-zona": "1" });
+    d.cuerpo.appendChild(aviso);
+    d.cuerpo.appendChild(estado);
+    d.cuerpo.appendChild(zona);
+    d.pie.appendChild(boton("Cerrar", "sec", function () { d.cerrar(); }));
+
+    function montar(localId) {
+      if (desmontar) { try { desmontar(); } catch (e) {} desmontar = null; }
+      while (zona.firstChild) zona.removeChild(zona.firstChild);
+      if (typeof window.__laVerifactuProduccionMontar !== "function") {
+        d.error("La aplicación todavía no ha terminado de cargar. Espera unos segundos y vuelve a abrir esta ventana.");
+        return;
+      }
+      d.error("");
+      desmontar = window.__laVerifactuProduccionMontar(zona, { empresaId: emp.id, localId: localId, cliente: clienteVerifactuConsola() });
+    }
+
+    var r;
+    try {
+      r = await rpc("plataforma_listar_locales", { p_empresa_id: emp.id });
+    } catch (e) {
+      estado.textContent = "";
+      d.error(traducirError(e));
+      return;
+    }
+    if (!r || r.ok !== true) {
+      estado.textContent = "";
+      d.error(r && r.motivo === "SIN_PERMISO" ? "Solo el administrador de la plataforma puede ver esto." : "No se pudieron cargar los locales.");
+      return;
+    }
+    var locales = Array.isArray(r.locales) ? r.locales : [];
+    if (!locales.length) {
+      estado.textContent = "Esta empresa todavía no tiene ningún local.";
+      return;
+    }
+    if (locales.length === 1) {
+      estado.textContent = "Local: " + (locales[0].nombre || locales[0].id) + (locales[0].activo ? "" : " (desactivado)");
+    } else {
+      estado.textContent = "";
+      var sel = h("select", { name: "local", "data-verifactu-consola-local": "1" },
+        locales.map(function (l) { return h("option", { value: l.id }, (l.nombre || l.id) + (l.activo ? "" : " (desactivado)")); }));
+      sel.addEventListener("change", function () { montar(sel.value); });
+      d.cuerpo.insertBefore(campo("Local", sel, "La entidad fiscal que se activa es la del local elegido.", "local").nodo, zona);
+    }
+    montar(locales[0].id);
   }
 
   // --- Añadir dueño a una empresa existente -----------------------------------
@@ -939,6 +1035,7 @@
       switch (a) {
         case "desactivar": return boton("Desactivar", "aviso peq", function () { dlgDesactivar(emp, false); });
         case "anadir_dueno": return boton("Añadir dueño", "sec peq", function () { dlgAnadirDueno(emp); });
+        case "verifactu": return boton("VERI*FACTU · producción", "sec peq", function () { dlgVerifactuProduccion(emp); });
         case "reactivar": return boton("Reactivar", "sec peq", function () { dlgReactivar(emp); });
         case "registrar_baja": return boton("Registrar la baja", "aviso peq", function () { dlgDesactivar(emp, true); });
         case "copia": return boton("Descargar copia", "sec peq", function () { copiaDesdeTarjeta(emp); });

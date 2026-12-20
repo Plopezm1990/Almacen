@@ -104108,6 +104108,807 @@ function ConfigCargos({ empresa = null, empleados = [], localId = "", localNombr
     )
   );
 }
+// D6 · VERI*FACTU propio · panel de pruebas (fase 3c). Solo en la vista previa de QA:
+// muestra los registros VERI*FACTU del local y envía la cola al ENTORNO DE PRUEBAS de la AEAT
+// con la función de servidor verifactu-worker-qa (el certificado vive solo en el servidor).
+// Fase 4: interruptor del envío automático (la base de datos avisa al trabajador tras cada venta y
+// cada minuto) y refresco solo mientras haya algo pendiente.
+// Fase 5: subsanar o anular el último registro de una factura, con motivo obligatorio. Las marcas que
+// pide la AEAT (RechazoPrevio, SinRegistroPrevio) las decide el servidor.
+var VERIFACTU_QA_TIPO = { ALTA: "Alta", SUBSANACION: "Subsanación", ANULACION: "Anulación" };
+var VERIFACTU_QA_OPERATIVA_MOTIVO = {
+  SIN_PERMISO: "Necesitas el permiso para cambiar el emisor fiscal de este local.",
+  SIN_ENTIDAD_FISCAL: "Este local no tiene una entidad fiscal activa.",
+  MOTIVO_NO_VALIDO: "Escribe el motivo (entre 3 y 200 caracteres).",
+  NO_ENCONTRADO: "Ese registro ya no está disponible. Actualiza la lista.",
+  HAY_UN_REGISTRO_POSTERIOR: "Esta factura ya tiene un registro posterior: actúa sobre el último.",
+  ESPERANDO_RESPUESTA: "La AEAT todavía no ha respondido a esta factura. Espera a que conteste.",
+  NIF_CAMBIADO: "El NIF del obligado ha cambiado desde que se registró la factura: no se puede subsanar ni anular desde aquí.",
+  ANULADA: "Esta factura ya está anulada en la AEAT.",
+  NOMBRE_NO_VALIDO: "El nombre del obligado no es válido (entre 1 y 120 caracteres)."
+};
+var VERIFACTU_QA_AUTO_ORIGEN = { VENTA: "tras una venta", BARRIDO: "revisión de cada minuto", ACTIVACION: "al activarlo" };
+var VERIFACTU_QA_AUTO_MOTIVO = {
+  SIN_PERMISO: "Necesitas el permiso para cambiar el emisor fiscal de este local.",
+  SIN_ENTIDAD_FISCAL: "Este local no tiene una entidad fiscal activa.",
+  NIF_NO_VALIDO: "El obligado no tiene un NIF válido: el envío automático no se puede activar.",
+  SIN_CONFIGURAR: "El servidor todavía no está preparado para el envío automático."
+};
+var VERIFACTU_QA_ESTADOS = {
+  PENDIENTE: ["Pendiente de enviar", "amber"],
+  EN_ENVIO: ["Enviándose", "amber"],
+  DESCONOCIDO: ["Sin confirmar · se reintentará", "amber"],
+  ACEPTADO: ["Aceptado por la AEAT", "green"],
+  ACEPTADO_CON_ERRORES: ["Aceptado con avisos", "amber"],
+  RECHAZADO: ["Rechazado", "red"]
+};
+var VERIFACTU_QA_OUTCOME = {
+  ACCEPTED: "Aceptado",
+  ACCEPTED_WITH_ERRORS: "Aceptado con avisos",
+  REJECTED: "Rechazado",
+  UNKNOWN: "Sin confirmar",
+  RETRYABLE: "Se reintentará"
+};
+function verifactuQaFecha(valor) {
+  if (!valor) return "—";
+  const d = new Date(valor);
+  return Number.isNaN(d.getTime()) ? "—" : d.toLocaleString("es-ES", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+}
+// Fase 5b: descarga de un fichero generado en el navegador (XML o CSV de la exportación).
+// D6 paso 6d (parte 5): el negocio descarga la copia oficial de sus registros VERI*FACTU de producción.
+var VERIFACTU_PROD_EXPORTAR_MOTIVO = {
+  SIN_PERMISO: "Necesitas el permiso para cambiar el emisor fiscal de este local.",
+  PERIODO_INVALIDO: "Revisa las fechas: «desde» no puede ser posterior a «hasta» y el periodo no puede pasar de un año.",
+  SIN_REGISTROS: "No hay registros VERI*FACTU en ese periodo.",
+  SIN_ENTIDAD_FISCAL: "Este local no tiene una entidad fiscal activa.",
+  NO_PRODUCCION: "Este negocio no tiene registros VERI*FACTU de producción.",
+  SIN_IDENTIDAD_PRODUCCION: "Falta la declaración responsable de producción. Avisa al soporte.",
+  PARTE_INEXISTENTE: "El periodo ha cambiado mientras se descargaba. Vuelve a intentarlo.",
+  EXPORTACION_INVALIDA: "Un registro no coincide con su huella: no se ha exportado nada. Avisa al soporte."
+};
+// D6 6d-6: estas secciones de producción usan el cliente de la consola de la plataforma cuando se montan desde ella
+// (allí la barrera del arranque no deja salir las llamadas normales). Dentro de la aplicación, el de siempre.
+let verifactuProdClienteConsola = null;
+async function verifactuProdCliente() {
+  return verifactuProdClienteConsola || configCliente();
+}
+async function verifactuProdRpc(nombre, parametros) {
+  const supabase = await verifactuProdCliente();
+  const { data, error } = await supabase.rpc(nombre, parametros);
+  if (error) throw error;
+  return data;
+}
+function VerifactuExportarProduccion({ empresaId, localId }) {
+  const h = import_react4.default.createElement;
+  const [negocio, setNegocio] = (0, import_react4.useState)(null);
+  const [desde, setDesde] = (0, import_react4.useState)(() => verifactuQaHoy().slice(0, 8) + "01");
+  const [hasta, setHasta] = (0, import_react4.useState)(() => verifactuQaHoy());
+  const [exportando, setExportando] = (0, import_react4.useState)(false);
+  const [error, setError] = (0, import_react4.useState)("");
+  const [aviso, setAviso] = (0, import_react4.useState)("");
+  (0, import_react4.useEffect)(() => {
+    let vigente = true;
+    setNegocio(null); setError(""); setAviso("");
+    if (empresaId && localId) {
+      verifactuProdRpc("abc_verifactu_prod_negocio", { p_empresa_id: empresaId, p_local_id: localId })
+        .then((r2) => { if (vigente) setNegocio(r2 || null); })
+        .catch(() => { if (vigente) setNegocio(null); });
+    }
+    return () => { vigente = false; };
+  }, [empresaId, localId]);
+  // Solo para negocios que están (o han estado) activados para producción.
+  if (!negocio?.ok || !negocio.alguna_vez) return null;
+  const exportar = async () => {
+    setError(""); setAviso(""); setExportando(true);
+    try {
+      const supabase = await verifactuProdCliente();
+      const resumenCsv = [];
+      let partes = 1, total = 0, ficheros = 0;
+      for (let parte = 1; parte <= partes; parte++) {
+        const { data, error: e2 } = await supabase.functions.invoke("verifactu-worker", { body: { modo: "EXPORTAR", empresaId, localId, desde, hasta, parte } });
+        if (e2) {
+          let detalle = null;
+          try { detalle = await e2.context?.json?.(); } catch (_) { detalle = null; }
+          throw new Error(VERIFACTU_PROD_EXPORTAR_MOTIVO[detalle?.motivo] || detalle?.error || "No se pudo exportar.");
+        }
+        if (!data?.ok) throw new Error(VERIFACTU_PROD_EXPORTAR_MOTIVO[data?.motivo] || data?.error || "No se pudo exportar.");
+        partes = Number(data.partes) || 1; total = Number(data.total) || 0;
+        const sufijo = partes > 1 ? `-parte${parte}de${partes}` : "";
+        verifactuQaDescargar(`verifactu-${desde}-a-${hasta}${sufijo}.xml`, data.xml, "application/xml");
+        ficheros++;
+        resumenCsv.push(...(Array.isArray(data.resumen) ? data.resumen : []));
+      }
+      verifactuQaDescargar(`verifactu-${desde}-a-${hasta}-resumen.csv`, verifactuQaCsv(resumenCsv), "text/csv");
+      setAviso(`Exportados ${total} registro${total === 1 ? "" : "s"} (${ficheros} fichero${ficheros === 1 ? "" : "s"} XML y un resumen CSV). Guárdalos: son la copia de tus registros de facturación.`);
+    } catch (e2) {
+      setError(e2?.message || "No se pudo exportar.");
+    } finally {
+      setExportando(false);
+    }
+  };
+  const activo = negocio.en_produccion === true;
+  return h(Card, { className: "mb-3", "data-verifactu-exportar-produccion": activo ? "activo" : "desactivado" },
+    h("div", { className: "flex flex-wrap items-start justify-between gap-2 mb-1" },
+      h("div", { className: "font-semibold" }, "VERI*FACTU · tus registros de facturación"),
+      h("span", { className: "text-[11px] px-2 py-0.5 rounded-full", style: activo ? { background: C2.accentSoft, color: C2.ink } : { background: C2.amberSoft, color: C2.ink } }, activo ? "Activo" : "Desactivado")),
+    h("div", { className: "text-[11px] mb-3", style: { color: C2.inkSoft } }, activo
+      ? "Cada venta de este local genera su registro VERI*FACTU y se envía sola a la AEAT. Descarga aquí la copia oficial de tus registros de un periodo y guárdala: la AEAT puede pedírtela."
+      : "Este local ya no envía a la AEAT con VERI*FACTU. Puedes seguir descargando la copia oficial de los registros que generó."),
+    h(ConfigAviso, { error, confirmacion: aviso }),
+    h("div", { className: "flex flex-wrap items-end gap-2" },
+      h("label", { className: "text-[11px]" }, "Desde", h("input", { type: "date", className: "block rounded-lg px-2 py-1 text-[12px] min-h-[36px]", style: { border: `1px solid ${C2.line}`, background: C2.surface }, value: desde, max: hasta, onChange: (ev) => setDesde(ev.target.value), "data-verifactu-prod-exportar-desde": "1" })),
+      h("label", { className: "text-[11px]" }, "Hasta", h("input", { type: "date", className: "block rounded-lg px-2 py-1 text-[12px] min-h-[36px]", style: { border: `1px solid ${C2.line}`, background: C2.surface }, value: hasta, min: desde, onChange: (ev) => setHasta(ev.target.value), "data-verifactu-prod-exportar-hasta": "1" })),
+      h(Btn, { small: true, variant: "ghost", onClick: exportar, disabled: exportando || !desde || !hasta || desde > hasta }, exportando ? "Preparando…" : "Descargar XML y resumen")));
+}
+function verifactuQaDescargar(nombre, texto, tipo) {
+  const url = URL.createObjectURL(new Blob([texto], { type: tipo }));
+  const a = document.createElement("a");
+  a.href = url; a.download = nombre; a.rel = "noopener";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1e4);
+}
+function verifactuQaHoy() {
+  return new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" });
+}
+var VERIFACTU_QA_EXPORTAR_MOTIVO = {
+  SIN_PERMISO: "Necesitas el permiso para cambiar el emisor fiscal de este local.",
+  PERIODO_INVALIDO: "Revisa las fechas: «desde» no puede ser posterior a «hasta» y el periodo no puede pasar de un año.",
+  SIN_REGISTROS: "No hay registros VERI*FACTU en ese periodo.",
+  SIN_ENTIDAD_FISCAL: "Este local no tiene una entidad fiscal activa.",
+  EXPORTACION_INVALIDA: "Un registro no coincide con su huella: no se ha exportado nada. Avisa al soporte.",
+  ENTIDAD_EN_PRODUCCION: "Este negocio está activado para producción: descarga sus registros en «VERI*FACTU · tus registros de facturación».",
+  SOLO_PRODUCCION: "Esta instalación solo trabaja con la AEAT real: descarga los registros en «VERI*FACTU · tus registros de facturación»."
+};
+function verifactuQaCsv(filas) {
+  const celda = (v) => {
+    const t = v === null || v === void 0 ? "" : String(v);
+    return /[";\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+  };
+  const cab = ["secuencia", "tipo", "factura", "fecha_expedicion", "importe_total", "fecha_hora_generacion", "huella", "estado_aeat", "csv_aeat", "codigo_error", "incidencia"];
+  const lineas = filas.map((r) => [r.secuencia, r.tipo_registro === "ANULACION" ? "Anulación" : r.subsanacion === "S" ? "Subsanación" : "Alta", r.num_serie_factura, r.fecha_expedicion, r.importe_total, r.fecha_hora_huso_gen, r.huella, r.estado, r.csv, r.codigo_error, r.incidencia ? "S" : "N"].map(celda).join(";"));
+  return "\uFEFF" + [cab.join(";"), ...lineas].join("\r\n") + "\r\n";
+}
+function verifactuQaImporte(valor) {
+  const n = Number(valor);
+  return Number.isFinite(n) ? n.toFixed(2).replace(".", ",") + " €" : "—";
+}
+// D6 paso 6b: declaración responsable del sistema (Orden HAC/1177/2024, art. 15). Legible e
+// individualizada dentro del propio programa, con descarga en PDF. Los datos del productor los escribe
+// quien firma; nunca van en el código.
+var VERIFACTU_DR_CAMPO = {
+  entrada: "Faltan datos de la declaración.",
+  d: "d) Describe los componentes y funciones (al menos 20 caracteres).",
+  h: "h) Escribe el nombre y apellidos o la razón social del productor.",
+  h_tipo: "h) Indica si el productor es una persona física o una entidad.",
+  i: "i) El NIF debe tener 9 letras o cifras; si no tiene NIF español, indica otro documento, su tipo y el país.",
+  j: "j) Escribe la dirección postal completa del productor.",
+  l_fecha: "l) La fecha de la firma no es válida: no puede ser futura.",
+  l_lugar: "l) Escribe la localidad y el país de la firma.",
+  anexo: "El anexo es demasiado largo."
+};
+var VERIFACTU_DR_MOTIVO = {
+  SIN_PERMISO: "No tienes permiso para firmar esta declaración.",
+  PARAMETROS_INVALIDOS: "No se pudo identificar la operación. Vuelve a intentarlo.",
+  OPERACION_DUPLICADA: "Esta operación ya se usó. Vuelve a intentarlo."
+};
+function DeclaracionResponsableVerifactu({ empresaId, localId, entorno = "PRUEBAS", alCambiar = null }) {
+  const esProd = entorno === "PRODUCCION";
+  const entornoTexto = esProd ? "producción" : "pruebas";
+  const h = import_react4.default.createElement;
+  const [estado, setEstado] = (0, import_react4.useState)(null);
+  const [modulo, setModulo] = (0, import_react4.useState)(null);
+  const [cargando, setCargando] = (0, import_react4.useState)(false);
+  const [error, setError] = (0, import_react4.useState)("");
+  const [aviso, setAviso] = (0, import_react4.useState)("");
+  const [verTexto, setVerTexto] = (0, import_react4.useState)(false);
+  const [verHistorial, setVerHistorial] = (0, import_react4.useState)(false);
+  const [form, setForm] = (0, import_react4.useState)(null);
+  const [firmando, setFirmando] = (0, import_react4.useState)(false);
+  const solicitud = (0, import_react4.useRef)(0);
+  const cargar = async () => {
+    if (!empresaId || !localId) return;
+    const n = ++solicitud.current;
+    setCargando(true);
+    try {
+      const [r2, m2] = await Promise.all([
+        verifactuProdRpc("abc_verifactu_declaracion_leer", { p_empresa_id: empresaId, p_local_id: localId }),
+        import("./fiscal/verifactu/declaracion-responsable.mjs")
+      ]);
+      if (n !== solicitud.current) return;
+      setEstado(r2 || null);
+      setModulo(m2);
+    } catch (e2) {
+      if (n === solicitud.current) setError(configMensajeError(e2));
+    } finally {
+      if (n === solicitud.current) setCargando(false);
+    }
+  };
+  (0, import_react4.useEffect)(() => { setEstado(null); setForm(null); setError(""); setAviso(""); setVerTexto(false); cargar(); }, [empresaId, localId]);
+  const sistema = estado?.sistema || {};
+  const vigente = estado?.vigentes?.[entorno] || null;
+  const vigenteProd = estado?.vigentes?.PRODUCCION || null;
+  const historialTodo = Array.isArray(estado?.historial) ? estado.historial : [];
+  // En producción solo se listan las declaraciones de producción.
+  const historial = esProd ? historialTodo.filter((d) => d.entorno === "PRODUCCION") : historialTodo;
+  const puedeFirmar = estado?.puede_firmar?.[entorno] === true;
+  const fechaCorta = (iso) => iso ? new Date(iso).toLocaleString("es-ES", { timeZone: "Europe/Madrid", dateStyle: "short", timeStyle: "short" }) : "—";
+  const descargarPdf = (datos, revision) => {
+    try {
+      const pdf = modulo.pdfDeclaracion(datos, { pie: `${sistema.nombre || "L&A Suite"} · versión ${datos?.sistema?.version || ""} · revisión ${revision}` });
+      const entorno = datos?.entorno === "PRODUCCION" ? "produccion" : "pruebas";
+      verifactuQaDescargar(`declaracion-responsable-${datos?.sistema?.id || "LA"}-${datos?.sistema?.version || ""}-${entorno}-r${revision}.pdf`, pdf, "application/pdf");
+    } catch (e2) {
+      setError(e2?.message || "No se pudo generar el PDF.");
+    }
+  };
+  const abrirFormulario = () => {
+    const previa = vigente?.datos;
+    setError(""); setAviso("");
+    setForm({
+      tipo: previa?.productor?.tipo || "PERSONA_FISICA",
+      nombre: previa?.productor?.nombre || "",
+      sinNif: !!(previa && !previa.productor?.nif),
+      nif: previa?.productor?.nif || "",
+      otroTipo: previa?.productor?.otroId?.tipo || "03",
+      otroNumero: previa?.productor?.otroId?.numero || "",
+      otroPais: previa?.productor?.otroId?.pais || "",
+      direccion: previa?.productor?.direccion || "",
+      localidad: previa?.firma?.localidad || "",
+      pais: previa?.firma?.pais || "España",
+      fecha: verifactuQaHoy(),
+      componentes: previa?.sistema?.componentes || modulo?.COMPONENTES_LA_SUITE || "",
+      contactos: previa?.anexo?.contactos || "",
+      web: previa?.anexo?.web || "",
+      revisado: false
+    });
+  };
+  const datosForm = form ? {
+    entorno,
+    sistema: { nombre: sistema.nombre, id: sistema.id, version: sistema.version, soloVerifactu: sistema.soloVerifactu === true, multiOt: sistema.multiOt === true, componentes: form.componentes, tiposFirma: "" },
+    productor: form.sinNif
+      ? { tipo: form.tipo, nombre: form.nombre, nif: "", otroId: { tipo: form.otroTipo, numero: form.otroNumero, pais: form.otroPais }, direccion: form.direccion }
+      : { tipo: form.tipo, nombre: form.nombre, nif: form.nif, direccion: form.direccion },
+    firma: { fecha: form.fecha, localidad: form.localidad, pais: form.pais },
+    anexo: { contactos: form.contactos, web: form.web }
+  } : null;
+  let errorForm = "";
+  if (form && modulo) {
+    try { modulo.validarDeclaracion(datosForm); } catch (e2) { errorForm = e2?.message || "Revisa los datos."; }
+  }
+  const firmar = async () => {
+    if (!form || errorForm || !form.revisado) return;
+    setError(""); setAviso(""); setFirmando(true);
+    try {
+      const op = `dr-${globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2)}`;
+      const r2 = await verifactuProdRpc("abc_verifactu_declaracion_firmar", { p_empresa_id: empresaId, p_local_id: localId, p_entorno: entorno, p_datos: datosForm, p_operation_id: op });
+      if (!r2?.ok) throw new Error(r2?.motivo === "DATOS_INVALIDOS" ? (VERIFACTU_DR_CAMPO[r2?.campo] || "Revisa los datos.") : (VERIFACTU_DR_MOTIVO[r2?.motivo] || "No se pudo firmar la declaración."));
+      setAviso(`Declaración de ${entornoTexto} firmada: versión ${r2.version}, revisión ${r2.revision}.${r2.revision > 1 ? " La revisión anterior queda sustituida y se conserva en el historial." : ""}`);
+      setForm(null);
+      setVerTexto(true);
+      // La sección de producción vuelve a leer su estado (la identidad de producción ya está lista).
+      if (typeof alCambiar === "function") alCambiar();
+    } catch (e2) {
+      setError(e2?.message || configMensajeError(e2));
+    } finally {
+      setFirmando(false);
+      await cargar();
+    }
+  };
+  const campo = (etiqueta, clave, props = {}) => h(Field, { label: etiqueta },
+    h(props.multilinea ? "textarea" : "input", {
+      value: form[clave], disabled: firmando, rows: props.multilinea ? 4 : void 0, type: props.tipo || void 0, maxLength: props.max || void 0,
+      "data-dr-campo": clave,
+      onChange: (e2) => { const v = e2.target.value; setForm((f) => ({ ...f, [clave]: v, revisado: false })); },
+      className: "w-full rounded-lg px-3 py-2 text-[12.5px]", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink }
+    }));
+  const textoVigente = (() => {
+    if (!vigente || !modulo) return null;
+    try { return modulo.contenidoDeclaracion(vigente.datos); } catch (_) { return null; }
+  })();
+  if (estado && estado.ok === false) {
+    return esProd ? h("div", { className: "text-[11.5px] mt-2", style: { color: C2.inkSoft }, "data-verifactu-declaracion-entorno": "produccion" },
+      "Para ver y firmar la declaración de producción, abre un local en el que tengas acceso a Fiscalidad.") : null;
+  }
+  return h(Card, { className: esProd ? "mt-3" : "mb-3", "data-verifactu-declaracion": vigente ? "firmada" : "pendiente", "data-verifactu-declaracion-entorno": esProd ? "produccion" : "pruebas" },
+    h("div", { className: "flex flex-wrap items-center justify-between gap-2 mb-1" },
+      h("div", { className: "font-semibold" }, esProd ? "Declaración responsable de producción" : "Declaración responsable del sistema"),
+      h("span", { className: "text-[11px] px-2 py-0.5 rounded-full", style: vigente ? { background: C2.accentSoft, color: C2.ink } : { background: C2.amberSoft, color: C2.ink } },
+        vigente ? `${esProd ? "Producción" : "Pruebas"}: firmada (revisión ${vigente.revision})` : `${esProd ? "Producción" : "Pruebas"}: sin firmar`)
+    ),
+    h("div", { className: "text-[11.5px] mb-2", style: { color: C2.inkSoft } },
+      `${sistema.nombre || "L&A Suite"} · código ${sistema.id || "—"} · versión ${sistema.version || "—"}. La exige la Orden HAC/1177/2024 (art. 15): una por versión del programa, consultable aquí y descargable en PDF.`),
+    h(ConfigAviso, { error, confirmacion: aviso }),
+    cargando && !estado ? h("div", { className: "text-[12px]", style: { color: C2.inkSoft } }, "Cargando la declaración…") : null,
+    h("div", { className: "flex flex-wrap gap-2 mb-2" },
+      vigente ? h(Btn, { small: true, variant: "ghost", onClick: () => setVerTexto((v) => !v), ariaExpanded: verTexto }, verTexto ? "Ocultar la declaración" : "Ver la declaración") : null,
+      vigente && modulo ? h(Btn, { small: true, variant: "ghost", onClick: () => descargarPdf(vigente.datos, vigente.revision) }, "Descargar PDF") : null,
+      puedeFirmar && modulo && !form ? h(Btn, { small: true, onClick: abrirFormulario }, vigente ? `Firmar una nueva revisión (${entornoTexto})` : `Firmar la declaración (${entornoTexto})`) : null,
+      historial.length ? h(Btn, { small: true, variant: "ghost", onClick: () => setVerHistorial((v) => !v), ariaExpanded: verHistorial }, verHistorial ? "Ocultar historial" : `Historial (${historial.length})`) : null
+    ),
+    !vigente && estado?.ok ? h("div", { className: "text-[12px] mb-2", style: { color: C2.inkSoft } },
+      puedeFirmar ? (esProd ? "Todavía no hay declaración de producción para esta versión. Fírmala con los datos reales del productor: sin ella no se puede encender el envío real." : "Todavía no hay declaración para esta versión. Fírmala con los datos del productor del programa.") : "Todavía no hay declaración para esta versión. La firma quien gestiona el emisor fiscal.") : null,
+    esProd ? null : h("div", { className: "text-[11px] mb-2", style: { color: C2.inkSoft }, "data-verifactu-declaracion-produccion": vigenteProd ? "firmada" : "pendiente" },
+      vigenteProd ? `Producción: firmada (revisión ${vigenteProd.revision}, ${fechaCorta(vigenteProd.firmada_at)}).` : "Producción: sin firmar. La firma el productor con sus datos reales antes de activar el envío real a la AEAT."),
+    verTexto && textoVigente ? h("div", { className: "rounded-lg p-3 mb-2 text-[12px]", "data-verifactu-declaracion-texto": vigente.revision, style: { border: `1px solid ${C2.line}`, background: C2.surface } },
+      textoVigente.aviso ? h("div", { className: "text-[11px] mb-2 p-2 rounded", style: { background: C2.amberSoft, color: C2.ink } }, textoVigente.aviso) : null,
+      h("div", { className: "font-bold text-[13px] mb-2" }, textoVigente.titulo),
+      textoVigente.apartados.map((a) => h("div", { key: a.letra, className: "mb-2", "data-dr-apartado": a.letra },
+        h("div", { className: "font-semibold" }, `${a.letra}) ${a.descripcion}:`),
+        h("div", { style: { whiteSpace: "pre-wrap" } }, a.valor))),
+      textoVigente.anexo.length ? h("div", { className: "mt-3" },
+        h("div", { className: "font-bold mb-1" }, "ANEXO"),
+        textoVigente.anexo.map((a, i) => h("div", { key: i, className: "mb-2" }, h("div", { className: "font-semibold" }, `${a.descripcion}:`), h("div", { style: { whiteSpace: "pre-wrap" } }, a.valor)))) : null,
+      h("div", { className: "text-[10.5px] mt-2", style: { color: C2.inkSoft } }, `Revisión ${vigente.revision} · firmada el ${fechaCorta(vigente.firmada_at)}`)
+    ) : null,
+    verHistorial ? h("div", { className: "mb-2", "data-verifactu-declaracion-historial": historial.length },
+      historial.map((d) => h("div", { key: d.id, className: "flex flex-wrap items-center justify-between gap-2 py-1 text-[11.5px]", style: { borderTop: `1px dotted ${C2.line}` } },
+        h("span", null, `${d.entorno === "PRODUCCION" ? "Producción" : "Pruebas"} · versión ${d.version} · revisión ${d.revision} · ${d.estado === "VIGENTE" ? "vigente" : "sustituida"} · ${fechaCorta(d.firmada_at)}`),
+        modulo ? h(Btn, { small: true, variant: "ghost", onClick: () => descargarPdf(d.datos, d.revision) }, "PDF") : null))
+    ) : null,
+    form ? h("div", { className: "rounded-lg p-3 mt-2", "data-verifactu-declaracion-form": esProd ? "produccion" : "pruebas", style: { border: `1px solid ${C2.line}` } },
+      esProd
+        ? h("div", { className: "text-[11.5px] mb-2 p-2 rounded", style: { background: C2.redSoft, color: C2.red } }, "Producción: esta declaración tiene validez legal. Escribe los datos reales del productor del programa. Queda guardada y aparece en el historial.")
+        : h("div", { className: "text-[11.5px] mb-2 p-2 rounded", style: { background: C2.amberSoft, color: C2.ink } }, "Entorno de pruebas: la declaración queda como ensayo, sin validez. Puedes usar datos ficticios."),
+      h("div", { className: "text-[11.5px] mb-2", style: { color: C2.inkSoft } }, `a) ${sistema.nombre} · b) ${sistema.id} · c) ${sistema.version} · e) solo VERI*FACTU: ${sistema.soloVerifactu ? "sí" : "no"} · f) varios obligados: ${sistema.multiOt ? "sí" : "no"}. Estos datos los pone el programa.`),
+      campo("d) Componentes y funciones del sistema", "componentes", { multilinea: true, max: 4000 }),
+      h(Field, { label: "h) El productor es" }, h("select", {
+        value: form.tipo, disabled: firmando, "data-dr-campo": "tipo",
+        onChange: (e2) => { const v = e2.target.value; setForm((f) => ({ ...f, tipo: v, revisado: false })); },
+        className: "w-full rounded-lg px-2 py-2 text-[12px]", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink }
+      }, [["PERSONA_FISICA", "Una persona física"], ["ENTIDAD", "Una sociedad o entidad"]].map(([v, t]) => h("option", { key: v, value: v }, t)))),
+      campo(form.tipo === "ENTIDAD" ? "h) Razón o denominación social completa" : "h) Nombre y apellidos", "nombre", { max: 120 }),
+      h("label", { className: "flex items-center gap-2 text-[12px] mb-2" },
+        h("input", { type: "checkbox", checked: form.sinNif, disabled: firmando, onChange: (e2) => { const v = e2.target.checked; setForm((f) => ({ ...f, sinNif: v, revisado: false })); } }),
+        "El productor no tiene NIF español"),
+      form.sinNif ? h("div", { className: "grid grid-cols-1 sm:grid-cols-3 gap-2" },
+        h(Field, { label: "i) Tipo de documento" }, h("select", {
+          value: form.otroTipo, disabled: firmando, onChange: (e2) => { const v = e2.target.value; setForm((f) => ({ ...f, otroTipo: v, revisado: false })); },
+          className: "w-full rounded-lg px-2 py-2 text-[12px]", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink }
+        }, [["02", "NIF-IVA"], ["03", "Pasaporte"], ["04", "Documento oficial del país"], ["05", "Certificado de residencia"], ["06", "Otro documento"], ["07", "No censado"]].map(([v, t]) => h("option", { key: v, value: v }, t)))),
+        campo("i) Número", "otroNumero", { max: 20 }),
+        campo("i) País que lo expide (2 letras)", "otroPais", { max: 2 })
+      ) : campo("i) NIF del productor", "nif", { max: 9 }),
+      campo("j) Dirección postal completa del productor", "direccion", { max: 300 }),
+      h("div", { className: "grid grid-cols-1 sm:grid-cols-3 gap-2" },
+        campo("l) Fecha de la firma", "fecha", { tipo: "date" }),
+        campo("l) Localidad", "localidad", { max: 100 }),
+        campo("l) País", "pais", { max: 60 })
+      ),
+      campo("Anexo: otras formas de contacto (opcional)", "contactos", { max: 500 }),
+      campo("Anexo: direcciones de internet (opcional)", "web", { max: 500 }),
+      errorForm ? h("div", { role: "alert", className: "text-[11.5px] mb-2", style: { color: C2.red }, "data-dr-error": "1" }, errorForm) : null,
+      h("label", { className: "flex items-start gap-2 text-[12px] mb-2" },
+        h("input", { type: "checkbox", checked: form.revisado, disabled: firmando || !!errorForm, "data-dr-revisado": "1", onChange: (e2) => { const v = e2.target.checked; setForm((f) => ({ ...f, revisado: v })); } }),
+        `He revisado los datos y firmo la declaración como productor del programa (${entornoTexto}).`),
+      h("div", { className: "flex flex-wrap gap-2" },
+        h(Btn, { small: true, onClick: firmar, disabled: firmando || !!errorForm || !form.revisado }, firmando ? "Firmando…" : "Firmar declaración"),
+        h(Btn, { small: true, variant: "ghost", onClick: () => setForm(null), disabled: firmando }, "Cancelar"))
+    ) : null
+  );
+}
+// D6 paso 6d (parte 2): pantalla del administrador de la plataforma para la AEAT de producción
+// (opción A, certificado de cada negocio). Solo aparece si el servidor dice que quien mira es el
+// administrador; para cualquier otra persona, o si algo falla al cargar, no se muestra nada. El
+// certificado vive en el servidor como secreto; aquí solo se escribe su referencia.
+var VERIFACTU_PROD_MOTIVO = {
+  SIN_PERMISO: "Solo el administrador de la plataforma puede hacer esto.",
+  PARAMETROS_INVALIDOS: "No se pudo identificar la operación. Vuelve a intentarlo.",
+  MOTIVO_REQUERIDO: "Escribe el motivo (entre 3 y 300 caracteres).",
+  CONFIRMACION_INCORRECTA: "Para encender, escribe exactamente ACTIVAR PRODUCCION.",
+  SIN_DECLARACION_PRODUCCION: "Falta la declaración responsable de producción de esta versión. Fírmala abajo.",
+  PRODUCCION_APAGADA: "El envío real está apagado.",
+  OBLIGADO_NO_ACTIVADO: "Este negocio no está activado para producción.",
+  NIF_CAMBIADO: "El NIF de la entidad fiscal ha cambiado desde que se activó. Vuelve a activarlo escribiendo el NIF correcto.",
+  NIF_NO_COINCIDE: "El NIF escrito no coincide con el de la entidad fiscal de este local.",
+  ENTIDAD_SIN_NIF: "La entidad fiscal de este local no tiene un NIF válido.",
+  ENTIDAD_NO_ENCONTRADA: "No se encontró la entidad fiscal de este local.",
+  ENTIDAD_SIMULADA: "La entidad fiscal de este local es simulada (de pruebas): nunca puede enviar a producción.",
+  CERTIFICADO_REF_INVALIDA: "La referencia del certificado solo admite letras, cifras y _ (hasta 40).",
+  SIN_CERTIFICADO: "El servidor no tiene el certificado de este negocio. Guárdalo como secreto con su referencia y vuelve a intentarlo.",
+  SIN_ENTIDAD_FISCAL: "Este local no tiene una entidad fiscal activa."
+};
+var VERIFACTU_PROD_EVENTO = { ENCENDER: "Envío real encendido", APAGAR: "Envío real apagado", ACTIVAR_OBLIGADO: "Negocio activado", DESACTIVAR_OBLIGADO: "Negocio desactivado" };
+var VERIFACTU_PROD_FRASE = "ACTIVAR PRODUCCION";
+function verifactuProdOperacion(prefijo) {
+  return `${prefijo}-${globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2)}`;
+}
+function VerifactuProduccionAdmin({ empresaId, localId }) {
+  const h = import_react4.default.createElement;
+  const [datos, setDatos] = (0, import_react4.useState)(null);
+  const [error, setError] = (0, import_react4.useState)("");
+  const [aviso, setAviso] = (0, import_react4.useState)("");
+  const [accion, setAccion] = (0, import_react4.useState)(null);
+  const [guardando, setGuardando] = (0, import_react4.useState)(false);
+  const solicitud = (0, import_react4.useRef)(0);
+  const cargar = async () => {
+    if (!empresaId || !localId) return;
+    const n = ++solicitud.current;
+    try {
+      const r2 = await verifactuProdRpc("abc_verifactu_prod_estado_local", { p_empresa_id: empresaId, p_local_id: localId });
+      if (n === solicitud.current) setDatos(r2 || null);
+    } catch (_) {
+      // Sin la función (o sin conexión) la sección no se muestra: nunca se ofrece producción a medias.
+      if (n === solicitud.current) setDatos(null);
+    }
+  };
+  (0, import_react4.useEffect)(() => { setDatos(null); setAccion(null); setError(""); setAviso(""); cargar(); }, [empresaId, localId]);
+  if (!datos) return null;
+  if (datos.ok === false) {
+    return datos.motivo === "SIN_ENTIDAD_FISCAL" ? h(Card, { className: "mb-3", "data-verifactu-produccion": "sin-entidad" },
+      h("div", { className: "font-semibold mb-1" }, "VERI*FACTU · producción (AEAT real)"),
+      h("div", { className: "text-[12px]", style: { color: C2.inkSoft } }, VERIFACTU_PROD_MOTIVO.SIN_ENTIDAD_FISCAL)) : null;
+  }
+  const entidad = datos.entidad || {};
+  const obligado = datos.obligado || null;
+  const listo = datos.listo || {};
+  const resumen = datos.resumen || {};
+  const eventos = Array.isArray(datos.eventos) ? datos.eventos : [];
+  const auto = datos.auto || {};
+  const activo = datos.activo === true;
+  const negocioActivo = obligado?.estado === "ACTIVO";
+  const pendientes = Number(resumen.pendientes || 0);
+  const fechaCorta = (iso) => iso ? new Date(iso).toLocaleString("es-ES", { timeZone: "Europe/Madrid", dateStyle: "short", timeStyle: "short" }) : "—";
+  const abrir = (tipo) => { setError(""); setAviso(""); setAccion({ tipo, op: verifactuProdOperacion(`vfp-${tipo.toLowerCase()}`), motivo: "", frase: "", nif: "", referencia: obligado?.certificado_ref || "", entiendo: false }); };
+  const cambiar = (clave) => (e2) => { const v = e2.target.type === "checkbox" ? e2.target.checked : e2.target.value; setAccion((a) => ({ ...a, [clave]: v })); };
+  const motivo = (accion?.motivo || "").trim();
+  const motivoValido = motivo.length >= 3 && motivo.length <= 300;
+  const nifEscrito = (accion?.nif || "").trim().toUpperCase();
+  const referencia = (accion?.referencia || "").trim().toUpperCase();
+  const accionValida = !!accion && (
+    accion.tipo === "ENCENDER" ? motivoValido && accion.frase === VERIFACTU_PROD_FRASE
+    : accion.tipo === "ACTIVAR" ? motivoValido && /^[A-Z0-9]{9}$/.test(nifEscrito) && /^[A-Z0-9_]{1,40}$/.test(referencia)
+    : accion.tipo === "ENVIAR" ? accion.entiendo === true
+    : motivoValido);
+  const enviarReal = async () => {
+    const supabase = await verifactuProdCliente();
+    const { data, error: e2 } = await supabase.functions.invoke("verifactu-worker", { body: { modo: "MANUAL", empresaId, entidadFiscalId: entidad.entidad_fiscal_id } });
+    if (e2) {
+      let detalle = null;
+      try { detalle = await e2.context?.json?.(); } catch (_) { detalle = null; }
+      throw new Error(VERIFACTU_PROD_MOTIVO[detalle?.motivo] || detalle?.error || "No se pudo enviar a la AEAT.");
+    }
+    if (!data?.ok) throw new Error(VERIFACTU_PROD_MOTIVO[data?.motivo] || data?.error || "La AEAT no confirmó el envío.");
+    const ciclos = Array.isArray(data.ciclos) ? data.ciclos : [];
+    const enviados = ciclos.filter((c) => c?.enviado);
+    if (!enviados.length) return ciclos[0]?.motivo === "SIN_PENDIENTES" ? "No hay registros pendientes de enviar." : ciclos[0]?.motivo === "ESPERA" ? "La AEAT pide esperar antes del siguiente envío." : "No se envió nada.";
+    const total = enviados.reduce((a, c) => a + Number(c.registros || 0), 0);
+    const ultimo = enviados[enviados.length - 1];
+    return `Enviado a la AEAT (producción): ${total} registro${total === 1 ? "" : "s"}. Resultado: ${VERIFACTU_QA_OUTCOME[ultimo.outcome] || ultimo.outcome || "—"}.`;
+  };
+  const confirmar = async () => {
+    if (!accionValida || guardando) return;
+    setError(""); setAviso(""); setGuardando(true);
+    try {
+      let r2 = null, texto = "";
+      if (accion.tipo === "ENCENDER" || accion.tipo === "APAGAR") {
+        const encender = accion.tipo === "ENCENDER";
+        r2 = await verifactuProdRpc("abc_verifactu_prod_interruptor", { p_activo: encender, p_confirmacion: encender ? accion.frase : null, p_motivo: motivo, p_operation_id: accion.op });
+        texto = encender ? "Envío real encendido. Solo enviarán los negocios activados." : "Envío real apagado. Ningún negocio envía a la AEAT de producción.";
+      } else if (accion.tipo === "ACTIVAR") {
+        r2 = await verifactuProdRpc("abc_verifactu_prod_activar_obligado", { p_empresa_id: empresaId, p_entidad_fiscal_id: entidad.entidad_fiscal_id, p_nif_escrito: nifEscrito, p_certificado_ref: referencia, p_motivo: motivo, p_operation_id: accion.op });
+        texto = `Negocio activado con el certificado ${r2?.certificado_ref || referencia}.`;
+      } else if (accion.tipo === "DESACTIVAR") {
+        r2 = await verifactuProdRpc("abc_verifactu_prod_desactivar_obligado", { p_empresa_id: empresaId, p_entidad_fiscal_id: entidad.entidad_fiscal_id, p_motivo: motivo, p_operation_id: accion.op });
+        texto = "Negocio desactivado: ya no envía a la AEAT de producción.";
+      } else {
+        texto = await enviarReal();
+        r2 = { ok: true };
+      }
+      if (!r2?.ok) throw new Error(VERIFACTU_PROD_MOTIVO[r2?.motivo] || "No se pudo guardar el cambio.");
+      setAviso(texto);
+      setAccion(null);
+    } catch (e2) {
+      setError(e2?.message || configMensajeError(e2));
+    } finally {
+      setGuardando(false);
+      await cargar();
+    }
+  };
+  const fila = (clave, etiqueta, valor, bien) => h("div", { key: clave, className: "flex flex-wrap items-center justify-between gap-2 py-1 text-[12px]", style: { borderTop: `1px dotted ${C2.line}` }, "data-verifactu-produccion-paso": clave },
+    h("span", null, etiqueta),
+    h("span", { className: "text-[11.5px] px-2 py-0.5 rounded-full", style: bien ? { background: C2.accentSoft, color: C2.ink } : { background: C2.amberSoft, color: C2.ink } }, valor));
+  const entrada = (etiqueta, clave, props = {}) => h(Field, { label: etiqueta }, h("input", {
+    value: accion[clave], onChange: cambiar(clave), disabled: guardando, maxLength: props.max, autoComplete: "off", spellCheck: false,
+    "data-vfp-campo": clave, className: "w-full rounded-lg px-3 py-2 text-[12.5px]", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink }
+  }));
+  const tituloAccion = { ENCENDER: "Encender el envío real a la AEAT", APAGAR: "Apagar el envío real", ACTIVAR: "Activar este negocio para producción", DESACTIVAR: "Desactivar este negocio", ENVIAR: "Enviar a la AEAT (producción)" };
+  return h(Card, { className: "mb-3", "data-verifactu-produccion": activo ? "encendido" : "apagado", style: { border: `1px solid ${activo ? C2.red : C2.line}` } },
+    h("div", { className: "flex flex-wrap items-start justify-between gap-2 mb-1" },
+      h("div", { className: "font-semibold" }, "VERI*FACTU · producción (AEAT real)"),
+      h("span", { className: "text-[11px] px-2 py-0.5 rounded-full", style: activo ? { background: C2.redSoft, color: C2.red } : { background: C2.amberSoft, color: C2.ink }, "data-verifactu-produccion-interruptor": activo ? "on" : "off" },
+        activo ? "Envío real ENCENDIDO" : "Envío real apagado")),
+    h("div", { className: "text-[11px] mb-3", style: { color: C2.inkSoft } }, "Solo lo ve el administrador de la plataforma. Aquí se enciende el envío real a la AEAT, con validez fiscal, y se activa cada negocio con su propio certificado. El certificado está guardado en el servidor como secreto; esta pantalla nunca lo ve."),
+    h(ConfigAviso, { error, confirmacion: aviso }),
+    h("div", { className: "mb-3", "data-verifactu-produccion-pasos": "1" },
+      fila("declaracion", "1. Declaración responsable de producción", datos.identidad_lista ? "Firmada" : "Falta firmarla", datos.identidad_lista === true),
+      fila("interruptor", "2. Envío real (para toda la plataforma)", activo ? `Encendido · ${fechaCorta(datos.cambiado_at)}` : "Apagado", activo),
+      fila("entidad", `3. Entidad fiscal: ${entidad.nombre || "—"}${entidad.nif_final ? ` · NIF ···${entidad.nif_final}` : ""}`,
+        entidad.simulada ? "Simulada (de pruebas)" : !entidad.tiene_nif ? "Sin NIF válido" : "Real", !entidad.simulada && entidad.tiene_nif === true),
+      fila("negocio", "4. Este negocio", negocioActivo ? `Activado · certificado ${obligado.certificado_ref}${obligado.nif_coincide ? "" : " · el NIF ha cambiado"}` : obligado ? "Desactivado" : "Sin activar", negocioActivo && obligado.nif_coincide === true),
+      fila("listo", "5. ¿Puede enviar ya?", listo.ok ? "Sí" : (VERIFACTU_PROD_MOTIVO[listo.motivo] || "No"), listo.ok === true),
+      fila("auto", "6. Envío automático (tras cada venta y cada minuto)", !auto.configurado ? "Sin configurar en este servidor" : auto.ultimo_aviso_at ? `Configurado · último aviso ${fechaCorta(auto.ultimo_aviso_at)}${auto.ultimo_aviso_origen === "BARRIDO" ? " (barrido)" : ""}` : "Configurado", auto.configurado === true)),
+    negocioActivo ? h("div", { className: "text-[11.5px] mb-2", style: { color: C2.inkSoft }, "data-verifactu-produccion-qr": "1" },
+      "Los tickets de este negocio llevan el QR de cotejo de la AEAT real, y sus registros ya no se envían a la AEAT de pruebas.") : null,
+    h("div", { className: "text-[11.5px] mb-3", style: { color: C2.inkSoft }, "data-verifactu-produccion-resumen": "1" },
+      `Registros de esta entidad: ${pendientes} pendiente${pendientes === 1 ? "" : "s"} · ${Number(resumen.aceptados || 0)} aceptado${Number(resumen.aceptados || 0) === 1 ? "" : "s"} · ${Number(resumen.rechazados || 0)} rechazado${Number(resumen.rechazados || 0) === 1 ? "" : "s"}.`),
+    !accion ? h("div", { className: "flex flex-wrap gap-2 mb-2" },
+      activo ? h(Btn, { small: true, variant: "ghost", onClick: () => abrir("APAGAR") }, "Apagar el envío real")
+        : h(Btn, { small: true, variant: "danger", onClick: () => abrir("ENCENDER"), disabled: datos.identidad_lista !== true }, "Encender el envío real…"),
+      negocioActivo ? h(Btn, { small: true, variant: "ghost", onClick: () => abrir("DESACTIVAR") }, "Desactivar este negocio")
+        : h(Btn, { small: true, variant: "ghost", onClick: () => abrir("ACTIVAR"), disabled: entidad.simulada === true || entidad.tiene_nif !== true }, "Activar este negocio…"),
+      listo.ok ? h(Btn, { small: true, variant: "danger", onClick: () => abrir("ENVIAR"), disabled: pendientes < 1 }, "Enviar a la AEAT (producción)…") : null
+    ) : h("div", { className: "rounded-lg p-3 mb-2", "data-verifactu-produccion-accion": accion.tipo.toLowerCase(), style: { border: `1px solid ${C2.line}` } },
+      h("div", { className: "font-semibold text-[12.5px] mb-2" }, tituloAccion[accion.tipo]),
+      accion.tipo === "ENCENDER" ? h("div", { className: "text-[11.5px] mb-2 p-2 rounded", style: { background: C2.redSoft, color: C2.red } },
+        "Al encenderlo, los negocios activados enviarán sus registros a la AEAT real, con validez fiscal. Los que no estén activados no envían nada.") : null,
+      accion.tipo === "ACTIVAR" ? h("div", { className: "text-[11.5px] mb-2", style: { color: C2.inkSoft } },
+        `Escribe a mano el NIF del negocio: tiene que ser el de su entidad fiscal (termina en ${entidad.nif_final || "—"}). La referencia es el nombre con el que se guardaron sus secretos VERIFACTU_PROD_CERT_PEM_<referencia> y VERIFACTU_PROD_KEY_PEM_<referencia>.`) : null,
+      accion.tipo === "ENVIAR" ? h("label", { className: "flex items-start gap-2 text-[12px] mb-2" },
+        h("input", { type: "checkbox", checked: accion.entiendo, onChange: cambiar("entiendo"), disabled: guardando, "data-vfp-campo": "entiendo" }),
+        `Entiendo que se enviarán ${pendientes} registro${pendientes === 1 ? "" : "s"} de ${entidad.nombre || "este negocio"} a la AEAT real, con validez fiscal.`) : null,
+      accion.tipo === "ENCENDER" ? entrada(`Escribe ${VERIFACTU_PROD_FRASE} para confirmar`, "frase", { max: 40 }) : null,
+      accion.tipo === "ACTIVAR" ? entrada("NIF del negocio", "nif", { max: 12 }) : null,
+      accion.tipo === "ACTIVAR" ? entrada("Referencia del certificado", "referencia", { max: 40 }) : null,
+      accion.tipo !== "ENVIAR" ? entrada("Motivo (queda registrado)", "motivo", { max: 300 }) : null,
+      h("div", { className: "flex flex-wrap gap-2" },
+        h(Btn, { small: true, variant: accion.tipo === "APAGAR" || accion.tipo === "DESACTIVAR" ? "primary" : "danger", onClick: confirmar, disabled: guardando || !accionValida },
+          guardando ? "Guardando…" : tituloAccion[accion.tipo]),
+        h(Btn, { small: true, variant: "ghost", onClick: () => setAccion(null), disabled: guardando }, "Cancelar"))),
+    eventos.length ? h("div", { className: "mt-2", "data-verifactu-produccion-eventos": eventos.length },
+      h("div", { className: "text-[11.5px] font-medium mb-1" }, "Últimos cambios"),
+      eventos.map((ev, i) => h("div", { key: i, className: "text-[11px] py-0.5", style: { color: C2.inkSoft } },
+        `${fechaCorta(ev.creado_at)} · ${VERIFACTU_PROD_EVENTO[ev.tipo] || ev.tipo}${ev.motivo ? ` · ${ev.motivo}` : ""}`))) : null,
+    h(DeclaracionResponsableVerifactu, { empresaId, localId, entorno: "PRODUCCION", alCambiar: cargar })
+  );
+}
+// D6 6d-6: la consola de la plataforma monta esta misma sección. El administrador no pertenece a ningún negocio y no
+// puede abrir «Configuración del local». Devuelve la función para desmontarla. Sin empresa o local no monta nada.
+function montarVerifactuProduccionConsola(nodo, opciones) {
+  const empresaId = opciones && opciones.empresaId;
+  const localId = opciones && opciones.localId;
+  if (!nodo || !empresaId || !localId) return () => {};
+  const h = import_react4.default.createElement;
+  verifactuProdClienteConsola = opciones.cliente || null;
+  const raiz = import_client.createRoot(nodo);
+  raiz.render(h("div", { "data-verifactu-produccion-consola": "1" },
+    h(VerifactuProduccionAdmin, { empresaId, localId }),
+    h(VerifactuExportarProduccion, { empresaId, localId })));
+  return () => {
+    try { raiz.unmount(); } catch (_) {}
+    if (verifactuProdClienteConsola === (opciones.cliente || null)) verifactuProdClienteConsola = null;
+  };
+}
+if (typeof window !== "undefined") window.__laVerifactuProduccionMontar = montarVerifactuProduccionConsola;
+function VerifactuPanelQa({ empresaId, localId }) {
+  const h = import_react4.default.createElement;
+  const [datos, setDatos] = (0, import_react4.useState)(null);
+  const [cargando, setCargando] = (0, import_react4.useState)(false);
+  const [enviando, setEnviando] = (0, import_react4.useState)(false);
+  const [error, setError] = (0, import_react4.useState)("");
+  const [aviso, setAviso] = (0, import_react4.useState)("");
+  const [ahora, setAhora] = (0, import_react4.useState)(() => Date.now());
+  const [auto, setAuto] = (0, import_react4.useState)(null);
+  const [cambiandoAuto, setCambiandoAuto] = (0, import_react4.useState)(false);
+  const [accion, setAccion] = (0, import_react4.useState)(null);
+  const [guardandoAccion, setGuardandoAccion] = (0, import_react4.useState)(false);
+  const [exportDesde, setExportDesde] = (0, import_react4.useState)(() => verifactuQaHoy().slice(0, 8) + "01");
+  const [exportHasta, setExportHasta] = (0, import_react4.useState)(() => verifactuQaHoy());
+  const [exportando, setExportando] = (0, import_react4.useState)(false);
+  const solicitud = (0, import_react4.useRef)(0);
+  const cargar = async (silencioso = false) => {
+    if (!empresaId || !localId) return;
+    const n = ++solicitud.current;
+    if (!silencioso) setCargando(true);
+    try {
+      const [r2, a2] = await Promise.all([
+        configRpc("abc_verifactu_qa_estado_local", { p_empresa_id: empresaId, p_local_id: localId, p_limite: 20 }),
+        configRpc("abc_verifactu_qa_auto_estado", { p_empresa_id: empresaId, p_local_id: localId }).catch(() => null)
+      ]);
+      if (n !== solicitud.current) return;
+      setDatos(r2 || null);
+      setAuto(a2?.ok ? a2 : null);
+      setAhora(Date.now());
+    } catch (e2) {
+      if (n === solicitud.current && !silencioso) setError(configMensajeError(e2));
+    } finally {
+      if (n === solicitud.current && !silencioso) setCargando(false);
+    }
+  };
+  (0, import_react4.useEffect)(() => { setDatos(null); setAuto(null); setAccion(null); setError(""); setAviso(""); cargar(); }, [empresaId, localId]);
+  const noAntesDe = datos?.flujo?.no_antes_de ? Date.parse(datos.flujo.no_antes_de) : NaN;
+  const segundosEspera = Number.isFinite(noAntesDe) ? Math.ceil((noAntesDe - ahora) / 1000) : 0;
+  (0, import_react4.useEffect)(() => {
+    if (!(segundosEspera > 0)) return void 0;
+    const t2 = setInterval(() => setAhora(Date.now()), 1000);
+    return () => clearInterval(t2);
+  }, [segundosEspera > 0]);
+  const cambiarAuto = async (activo) => {
+    setError(""); setAviso(""); setCambiandoAuto(true);
+    try {
+      const r2 = await configRpc("abc_verifactu_qa_configurar_auto", { p_empresa_id: empresaId, p_local_id: localId, p_activo: activo });
+      if (!r2?.ok) throw new Error(VERIFACTU_QA_AUTO_MOTIVO[r2?.motivo] || "No se pudo cambiar el envío automático.");
+      setAviso(activo ? "Envío automático activado: cada venta se enviará sola al entorno de pruebas de la AEAT." : "Envío automático desactivado: los registros esperarán a que pulses «Enviar a la AEAT (pruebas)».");
+    } catch (e2) {
+      setError(e2?.message || configMensajeError(e2));
+    } finally {
+      setCambiandoAuto(false);
+      await cargar();
+    }
+  };
+  const motivoAccion = (accion?.motivo || "").trim();
+  const motivoAccionValido = motivoAccion.length >= 3 && motivoAccion.length <= 200;
+  const confirmarAccion = async () => {
+    if (!accion || !motivoAccionValido) return;
+    setError(""); setAviso(""); setGuardandoAccion(true);
+    try {
+      const rpc = accion.tipo === "ANULAR" ? "abc_verifactu_qa_anular" : "abc_verifactu_qa_subsanar";
+      const r2 = await configRpc(rpc, { p_empresa_id: empresaId, p_local_id: localId, p_registro_id: accion.id, p_motivo: motivoAccion });
+      if (!r2?.ok) throw new Error(VERIFACTU_QA_OPERATIVA_MOTIVO[r2?.motivo] || "No se pudo crear el registro.");
+      const que = accion.tipo === "ANULAR" ? "Anulación" : "Subsanación";
+      setAviso(`${que} de ${r2.num_serie_factura} creada (registro n.º ${r2.secuencia}). ${autoActivo ? "Se enviará sola en unos segundos." : "Pulsa «Enviar a la AEAT (pruebas)» para enviarla."}`);
+      setAccion(null);
+    } catch (e2) {
+      setError(e2?.message || configMensajeError(e2));
+    } finally {
+      setGuardandoAccion(false);
+      await cargar();
+    }
+  };
+  const enviar = async () => {
+    setError(""); setAviso(""); setEnviando(true);
+    try {
+      const supabase = await configCliente();
+      const { data, error: e2 } = await supabase.functions.invoke("verifactu-worker-qa", { body: { empresaId, localId, modo: "AEAT_PRUEBAS" } });
+      if (e2) {
+        let detalle = "";
+        try { detalle = (await e2.context?.json?.())?.error || ""; } catch (_) { detalle = ""; }
+        throw new Error(detalle || e2.message || "No se pudo enviar a la AEAT.");
+      }
+      if (!data?.ok) throw new Error(data?.error || "La AEAT no confirmó el envío.");
+      const ciclos = Array.isArray(data.ciclos) ? data.ciclos : [];
+      const enviados = ciclos.filter((c) => c?.enviado);
+      if (enviados.length) {
+        const total = enviados.reduce((a, c) => a + Number(c.registros || 0), 0);
+        const ultimo = enviados[enviados.length - 1];
+        setAviso(`Enviado a la AEAT (pruebas): ${total} registro${total === 1 ? "" : "s"}. Resultado: ${VERIFACTU_QA_OUTCOME[ultimo.outcome] || ultimo.outcome || "—"}.`);
+      } else {
+        const motivo = ciclos[0]?.motivo;
+        setAviso(motivo === "SIN_PENDIENTES" ? "No hay registros pendientes de enviar." : motivo === "ESPERA" ? "La AEAT pide esperar antes del siguiente envío." : motivo === "DETENIDO" ? "Los envíos de este emisor están detenidos. Revisa el motivo." : motivo === "ENTIDAD_EN_PRODUCCION" ? "Este negocio está activado para producción: sus registros van solo a la AEAT real, nunca a la de pruebas." : motivo === "SOLO_PRODUCCION" ? "Esta instalación solo envía a la AEAT real." : "No se envió nada.");
+      }
+    } catch (e2) {
+      setError(e2?.message || "No se pudo enviar a la AEAT.");
+    } finally {
+      setEnviando(false);
+      await cargar();
+    }
+  };
+  // Fase 5b: exportación del XML oficial (uno por cada 1.000 registros) y de un resumen en CSV.
+  const exportar = async () => {
+    setError(""); setAviso(""); setExportando(true);
+    try {
+      const supabase = await configCliente();
+      const resumenCsv = [];
+      let partes = 1, total = 0, ficheros = 0;
+      for (let parte = 1; parte <= partes; parte++) {
+        const { data, error: e2 } = await supabase.functions.invoke("verifactu-worker-qa", { body: { empresaId, localId, modo: "EXPORTAR", desde: exportDesde, hasta: exportHasta, parte } });
+        if (e2) {
+          let detalle = null;
+          try { detalle = await e2.context?.json?.(); } catch (_) { detalle = null; }
+          throw new Error(VERIFACTU_QA_EXPORTAR_MOTIVO[detalle?.motivo] || detalle?.error || "No se pudo exportar.");
+        }
+        if (!data?.ok) throw new Error(VERIFACTU_QA_EXPORTAR_MOTIVO[data?.motivo] || data?.error || "No se pudo exportar.");
+        partes = Number(data.partes) || 1; total = Number(data.total) || 0;
+        const sufijo = partes > 1 ? `-parte${parte}de${partes}` : "";
+        verifactuQaDescargar(`verifactu-pruebas-${exportDesde}-a-${exportHasta}${sufijo}.xml`, data.xml, "application/xml");
+        ficheros++;
+        resumenCsv.push(...(Array.isArray(data.resumen) ? data.resumen : []));
+      }
+      verifactuQaDescargar(`verifactu-pruebas-${exportDesde}-a-${exportHasta}-resumen.csv`, verifactuQaCsv(resumenCsv), "text/csv");
+      setAviso(`Exportados ${total} registro${total === 1 ? "" : "s"} (${ficheros} fichero${ficheros === 1 ? "" : "s"} XML y un resumen CSV). Guárdalos: son la copia de tus registros de facturación.`);
+    } catch (e2) {
+      setError(e2?.message || "No se pudo exportar.");
+    } finally {
+      setExportando(false);
+    }
+  };
+  const color = (tono) => tono === "green" ? { background: C2.accentSoft, color: C2.ink } : tono === "red" ? { background: C2.redSoft, color: C2.red } : { background: C2.amberSoft, color: C2.ink };
+  const sinPermiso = datos && datos.ok === false;
+  const resumen = datos?.resumen || {};
+  const registros = Array.isArray(datos?.registros) ? datos.registros : [];
+  const envios = Array.isArray(datos?.envios) ? datos.envios : [];
+  const detenido = datos?.flujo?.detenido_motivo || "";
+  const pendientes = Number(resumen.pendientes || 0);
+  const puedeEnviar = !!datos?.ok && !enviando && !cargando && !detenido && pendientes > 0 && !(segundosEspera > 0 && pendientes < 1000);
+  const autoActivo = auto?.activo === true;
+  // Con el envío automático activo, la pantalla se refresca sola cada 10 s mientras haya algo por enviar.
+  const refrescar = !!datos?.ok && autoActivo && (pendientes > 0 || datos?.flujo?.envio_en_curso === true);
+  (0, import_react4.useEffect)(() => {
+    if (!refrescar) return void 0;
+    const t2 = setInterval(() => { cargar(true); }, 1e4);
+    return () => clearInterval(t2);
+  }, [refrescar, empresaId, localId]);
+  return h(Card, { className: "mb-3", "data-verifactu-panel-qa": "pruebas" },
+    h("div", { className: "flex flex-wrap items-start justify-between gap-2 mb-1" },
+      h("div", { className: "font-semibold" }, "VERI*FACTU · entorno de pruebas de la AEAT"),
+      h("span", { className: "text-[11px] px-2 py-0.5 rounded-full", style: { background: C2.amberSoft, color: C2.ink } }, "Sin validez fiscal")),
+    h("div", { className: "text-[11px] mb-3", style: { color: C2.inkSoft } }, "Cada venta de este local genera su registro VERI*FACTU con la huella oficial. Aquí ves en qué estado está y puedes enviarlo al entorno de pruebas de la AEAT. El certificado está guardado en el servidor; esta pantalla nunca lo ve."),
+    h(ConfigAviso, { error, confirmacion: aviso }),
+    sinPermiso ? h("div", { className: "text-[12px]", style: { color: C2.inkSoft } }, datos.motivo === "SIN_ENTIDAD_FISCAL" ? "Este local no tiene una entidad fiscal activa." : "Necesitas el permiso para cambiar el emisor fiscal de este local.") : null,
+    datos?.ok ? h(import_react4.default.Fragment, null,
+      h("div", { className: "text-[12px] mb-2" },
+        h("span", { className: "font-medium" }, "Obligado: "), datos.emisor?.nombre || "—",
+        datos.emisor?.nif_final ? h("span", { style: { color: C2.inkSoft } }, ` · NIF ···${datos.emisor.nif_final}`) : null),
+      h("div", { className: "flex flex-wrap gap-2 mb-3", "data-verifactu-resumen": "contadores" },
+        h("span", { className: "text-[12px] px-2 py-1 rounded-lg", style: color("amber") }, `${pendientes} pendiente${pendientes === 1 ? "" : "s"}`),
+        h("span", { className: "text-[12px] px-2 py-1 rounded-lg", style: color("green") }, `${Number(resumen.aceptados || 0)} aceptado${Number(resumen.aceptados || 0) === 1 ? "" : "s"}`),
+        h("span", { className: "text-[12px] px-2 py-1 rounded-lg", style: color("red") }, `${Number(resumen.rechazados || 0)} rechazado${Number(resumen.rechazados || 0) === 1 ? "" : "s"}`),
+        segundosEspera > 0 ? h("span", { className: "text-[12px] px-2 py-1 rounded-lg", style: { border: `1px solid ${C2.line}` } }, `La AEAT pide esperar: próximo envío en ${segundosEspera} s`) : null),
+      detenido ? h("div", { role: "alert", className: "mb-3 p-2 rounded-lg text-[12px]", style: color("red") }, `Envíos detenidos: ${detenido}`) : null,
+      Number(resumen.con_incidencia || 0) > 0 ? h("div", { role: "alert", className: "mb-3 p-2 rounded-lg text-[12px]", style: color("amber"), "data-verifactu-incidencia": String(pendientes) },
+        h("div", { className: "font-medium" }, `Incidencia: faltan ${pendientes} registro${pendientes === 1 ? "" : "s"} por enviar a la AEAT`),
+        h("div", null, `Hay registros que no se pudieron enviar${resumen.incidencia_desde ? ` desde ${verifactuQaFecha(resumen.incidencia_desde)}` : ""}. Se reintenta solo, como mínimo una vez por hora, y saldrán con la marca de incidencia. Puedes seguir vendiendo.`)) : null,
+      auto ? h("div", { className: "flex flex-wrap items-center gap-2 mb-3 p-2 rounded-lg text-[12px]", style: { border: `1px solid ${C2.line}` }, "data-verifactu-auto": autoActivo ? "activo" : "inactivo" },
+        h("span", { className: "font-medium" }, "Envío automático: "),
+        h("span", { className: "text-[11px] px-2 py-0.5 rounded-full", style: autoActivo ? color("green") : { border: `1px solid ${C2.line}` } }, autoActivo ? "Activado" : "Desactivado"),
+        h("span", { style: { color: C2.inkSoft } }, autoActivo
+          ? (auto.ultimo_aviso_at ? `Último aviso al servidor: ${verifactuQaFecha(auto.ultimo_aviso_at)} (${VERIFACTU_QA_AUTO_ORIGEN[auto.ultimo_aviso_origen] || "—"})` : "Se enviará en cuanto haya una venta.")
+          : "Las ventas quedan pendientes hasta que las envíes a mano."),
+        h(Btn, { small: true, variant: "ghost", onClick: () => cambiarAuto(!autoActivo), disabled: cambiandoAuto || cargando || enviando || (!autoActivo && auto.configurado !== true) },
+          cambiandoAuto ? "Guardando…" : autoActivo ? "Desactivar envío automático" : "Activar envío automático")) : null,
+      h("div", { className: "flex flex-wrap items-center gap-2 mb-3" },
+        h(Btn, { small: true, onClick: enviar, disabled: !puedeEnviar }, enviando ? "Enviando a la AEAT…" : "Enviar a la AEAT (pruebas)"),
+        h(Btn, { small: true, variant: "ghost", onClick: () => { setError(""); setAviso(""); cargar(); }, disabled: cargando || enviando }, cargando ? "Actualizando…" : "Actualizar")),
+      registros.length === 0 ? h("div", { className: "text-[12px]", style: { color: C2.inkSoft } }, "Todavía no hay registros VERI*FACTU. Haz una venta en este local y vuelve aquí.") :
+      h("div", { className: "space-y-2", "data-verifactu-registros": registros.length },
+        registros.map((r2) => {
+          const [texto, tono] = r2.registro_estado === "BLOQUEADO" ? ["No encadenado", "red"] : VERIFACTU_QA_ESTADOS[r2.estado] || [r2.estado || "—", "amber"];
+          const tipo = r2.tipo_registro === "ANULACION" ? "ANULACION" : r2.subsanacion === "S" ? "SUBSANACION" : "ALTA";
+          const marcas = [r2.subsanacion === "S" ? "Subsanacion S" : "", r2.rechazo_previo ? `RechazoPrevio ${r2.rechazo_previo}` : "", r2.sin_registro_previo === "S" ? "SinRegistroPrevio S" : ""].filter(Boolean).join(" · ");
+          const op = r2.operativa || {};
+          const abierta = accion?.id === r2.id ? accion : null;
+          return h("div", { key: r2.id, className: "rounded-lg p-2 text-[12px]", style: { background: C2.surface, border: `1px solid ${C2.line}` }, "data-verifactu-registro": r2.num_serie_factura || r2.id },
+            h("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+              h("div", { className: "font-medium" }, r2.num_serie_factura || "Sin número",
+                h("span", { className: "ml-1 text-[11px] px-1.5 py-0.5 rounded", style: tipo === "ANULACION" ? color("red") : { border: `1px solid ${C2.line}` }, "data-verifactu-tipo": tipo }, VERIFACTU_QA_TIPO[tipo]),
+                h("span", { className: "font-normal", style: { color: C2.inkSoft } }, ` · ${r2.fecha_expedicion || "—"}${tipo === "ANULACION" ? "" : ` · ${verifactuQaImporte(r2.importe_total)}`}`)),
+              h("span", { className: "flex flex-wrap items-center gap-1" },
+                r2.incidencia ? h("span", { className: "text-[11px] px-2 py-0.5 rounded-full", style: { border: `1px solid ${C2.line}` }, "data-verifactu-incidencia-registro": "S" }, "Con incidencia") : null,
+                h("span", { className: "text-[11px] px-2 py-0.5 rounded-full", style: color(tono), "data-verifactu-estado": r2.estado || r2.registro_estado }, texto))),
+            r2.csv ? h("div", { className: "mt-1" }, "CSV de la AEAT: ", h("span", { className: "font-mono" }, r2.csv)) : null,
+            r2.codigo_error ? h("div", { className: "mt-1", style: { color: tono === "red" ? C2.red : C2.ink } }, `Aviso ${r2.codigo_error}: ${r2.descripcion_error || ""}`) : null,
+            r2.motivo_bloqueo ? h("div", { className: "mt-1", style: { color: C2.red } }, `Motivo: ${r2.motivo_bloqueo}`) : null,
+            r2.corrige ? h("div", { className: "mt-1" }, `Motivo indicado: ${r2.motivo_usuario || "—"}${marcas ? ` · ${marcas}` : ""}`) : null,
+            !abierta && (op.puede_subsanar || op.puede_anular) ? h("div", { className: "flex flex-wrap gap-2 mt-2", "data-verifactu-acciones": r2.num_serie_factura || r2.id },
+              op.puede_subsanar ? h(Btn, { small: true, variant: "ghost", onClick: () => { setError(""); setAviso(""); setAccion({ id: r2.id, tipo: "SUBSANAR", motivo: "", num: r2.num_serie_factura, rechazo: op.existe_en_aeat === false }); }, disabled: guardandoAccion || enviando }, "Subsanar") : null,
+              op.puede_anular ? h(Btn, { small: true, variant: "ghost", onClick: () => { setError(""); setAviso(""); setAccion({ id: r2.id, tipo: "ANULAR", motivo: "", num: r2.num_serie_factura, rechazo: op.existe_en_aeat === false }); }, disabled: guardandoAccion || enviando }, "Anular") : null) : null,
+            abierta ? h("div", { className: "mt-2 p-2 rounded-lg", style: { border: `1px solid ${abierta.tipo === "ANULAR" ? C2.red : C2.line}` }, "data-verifactu-confirmar": abierta.tipo },
+              h("div", { className: "font-medium mb-1" }, abierta.tipo === "ANULAR" ? `¿Anular la factura ${abierta.num} ante la AEAT?` : `¿Subsanar el registro de ${abierta.num}?`),
+              h("div", { className: "mb-2", style: { color: C2.inkSoft } }, abierta.tipo === "ANULAR"
+                ? `Se añadirá a la cadena un registro de anulación${abierta.rechazo ? " (la AEAT no tiene esta factura, irá como «sin registro previo»)" : ""}. La AEAT dará la factura por anulada y ya no se podrá subsanar. No devuelve el dinero ni cambia el cobro: para una devolución se usa una factura rectificativa.`
+                : `Se añadirá a la cadena un registro nuevo de esta factura con los mismos importes${abierta.rechazo ? " (la AEAT la rechazó, irá como «alta por rechazo»)" : ""}. Sirve para corregir datos sin cambiar importes; para cambiar importes hace falta una factura rectificativa.`),
+              h("label", { className: "block text-[11px] mb-1", htmlFor: `vf-motivo-${r2.id}` }, "Motivo (obligatorio, queda guardado con el registro)"),
+              h("input", { id: `vf-motivo-${r2.id}`, className: "w-full rounded-lg px-2 py-1 mb-2 text-[12px]", style: { border: `1px solid ${C2.line}`, background: C2.surface }, maxLength: 200, value: abierta.motivo, autoFocus: true,
+                onChange: (ev) => setAccion({ ...abierta, motivo: ev.target.value }), "aria-invalid": abierta.motivo.trim().length > 0 && !motivoAccionValido }),
+              h("div", { className: "flex flex-wrap gap-2" },
+                h(Btn, { small: true, variant: abierta.tipo === "ANULAR" ? "danger" : "primary", onClick: confirmarAccion, disabled: !motivoAccionValido || guardandoAccion },
+                  guardandoAccion ? "Guardando…" : abierta.tipo === "ANULAR" ? "Sí, anular factura" : "Sí, subsanar"),
+                h(Btn, { small: true, variant: "ghost", onClick: () => setAccion(null), disabled: guardandoAccion }, "Cancelar"))) : null,
+            h("div", { className: "mt-1 text-[11px]", style: { color: C2.inkSoft } }, `Registro n.º ${r2.secuencia ?? "—"} · huella ${r2.huella_inicio ? r2.huella_inicio + "…" : "—"} · creado ${verifactuQaFecha(r2.creado_at)}${r2.intentos ? ` · ${r2.intentos} envío${r2.intentos === 1 ? "" : "s"}` : ""}`));
+        })),
+      envios.length ? h("div", { className: "mt-3" },
+        h("div", { className: "font-medium text-[12px] mb-1" }, "Últimos envíos a la AEAT"),
+        h("div", { className: "space-y-1" }, envios.map((e2) => h("div", { key: e2.id, className: "text-[11.5px]", style: { color: C2.inkSoft } },
+          `${verifactuQaFecha(e2.creado_at)} · ${e2.registros} registro${e2.registros === 1 ? "" : "s"} · ${VERIFACTU_QA_OUTCOME[e2.outcome] || (e2.estado === "EN_CURSO" ? "En curso" : e2.outcome || "—")}${e2.estado_envio_aeat ? ` (${e2.estado_envio_aeat})` : ""}${e2.csv ? ` · CSV ${e2.csv}` : ""}${e2.respondido_at ? ` · respuesta en ${((Date.parse(e2.respondido_at) - Date.parse(e2.creado_at)) / 1000).toFixed(1).replace(".", ",")} s` : ""}`)))) : null,
+      h("div", { className: "mt-3 pt-3", style: { borderTop: `1px solid ${C2.line}` }, "data-verifactu-exportar": "periodo" },
+        h("div", { className: "font-medium text-[12px] mb-1" }, "Exportar registros"),
+        h("div", { className: "text-[11px] mb-2", style: { color: C2.inkSoft } }, "Descarga los registros del periodo en el formato XML oficial de la AEAT, con sus huellas, y un resumen en CSV con lo que respondió la AEAT. Sirve para conservar tus registros de facturación."),
+        h("div", { className: "flex flex-wrap items-end gap-2" },
+          h("label", { className: "text-[11px]" }, "Desde", h("input", { type: "date", className: "block rounded-lg px-2 py-1 text-[12px] min-h-[36px]", style: { border: `1px solid ${C2.line}`, background: C2.surface }, value: exportDesde, max: exportHasta, onChange: (ev) => setExportDesde(ev.target.value), "data-verifactu-exportar-desde": "1" })),
+          h("label", { className: "text-[11px]" }, "Hasta", h("input", { type: "date", className: "block rounded-lg px-2 py-1 text-[12px] min-h-[36px]", style: { border: `1px solid ${C2.line}`, background: C2.surface }, value: exportHasta, min: exportDesde, onChange: (ev) => setExportHasta(ev.target.value), "data-verifactu-exportar-hasta": "1" })),
+          h(Btn, { small: true, variant: "ghost", onClick: exportar, disabled: exportando || !exportDesde || !exportHasta || exportDesde > exportHasta }, exportando ? "Preparando…" : "Descargar XML y resumen")))
+    ) : !sinPermiso && !error ? h("div", { className: "text-[12px]", style: { color: C2.inkSoft } }, "Cargando…") : null
+  );
+}
 var FISCAL_CONFIG_INICIAL = {
   jurisdiccion: "PENDIENTE", sujecion: "PENDIENTE", modalidad: "PENDIENTE",
   canal: "PENDIENTE", representacion: "PENDIENTE", tipo_factura: "PENDIENTE",
@@ -104293,6 +105094,10 @@ function ConfigFiscalidad({ empresaId, localId, localNombre = "", procesarColaFi
         resultadoColaQa ? h("span", { className: "text-[11px]", style: { color: C2.inkSoft } }, `Última ejecución: ${Number(resultadoColaQa.reclamadas || 0)} reclamadas · ${Number(resultadoColaQa.resueltas || 0)} resueltas · ${Number(resultadoColaQa.fallidas || 0)} fallidas`) : null
       )
     ) : null,
+    modoFiscalQa && !modoFiscalLocal && empresaId && localId ? h(VerifactuPanelQa, { empresaId, localId }) : null,
+    modoFiscalQa && !modoFiscalLocal && empresaId && localId ? h(DeclaracionResponsableVerifactu, { empresaId, localId }) : null,
+    !modoFiscalLocal && empresaId && localId ? h(VerifactuProduccionAdmin, { empresaId, localId }) : null,
+    !modoFiscalLocal && empresaId && localId ? h(VerifactuExportarProduccion, { empresaId, localId }) : null,
     h(Card, { className: "mb-3", style: { background: C2.amberSoft } },
       h("div", { className: "font-semibold text-[13px]" }, "Configuración fiscal en borrador"),
       h("div", { className: "text-[12px] mt-1", style: { color: C2.inkSoft } }, "Prepara la situación de cada empresa y emisor. No convierte el TPV en sistema fiscal, no envía a la AEAT y no admite certificados, claves privadas ni contraseñas.")),
@@ -107941,6 +108746,8 @@ function GestionAlmacen() {
         .mono { font-family: 'IBM Plex Mono', ui-monospace, monospace; }
         input, select { font-family: inherit; }
         ::placeholder { color: #9AA5A0; }
+        [data-verifactu-qr-matriz] svg { width: 35mm !important; height: 35mm !important; max-width: none !important; }
+        .zona-impresion:has([data-verifactu-qr-ticket]) [data-qr-fiscal-preview] { display: none !important; }
         html.ticket-printing .modal-ticket-impresion [data-qr-fiscal-preview] svg {
           width: 220px !important;
           height: 220px !important;
@@ -129976,6 +130783,80 @@ function guardarTerminalNavegadorQA(clave, terminalId) {
     throw new Error("persistencia_terminal_no_disponible");
   }
 }
+// D6 · fase 5b (Orden HAC/1177/2024, art. 16.4): aviso en el TPV mientras queden registros VERI*FACTU
+// sin poder remitirse por una incidencia, con cuántos faltan. Solo cuenta registros; si el servidor no
+// tiene la función (producción hasta la fase 6) no muestra nada.
+// D6 · fase 6a: QR tributario del ticket a partir del alta VERI*FACTU de la venta (Orden HAC/1177/2024,
+// arts. 20 y 21; especificación AEAT del QR v0.5.0). Va al principio del ticket, con «QR tributario:»
+// encima y «VERI*FACTU» debajo, y mide 35 mm al imprimir. Los datos (NIF, serie y número, fecha e
+// importe) son los del registro remitido; el navegador solo construye la URL y dibuja la matriz.
+function QrVerifactuTicket({ empresaId, localId, ventaFiscalId }) {
+  const h = import_react4.default.createElement;
+  const [qr, setQr] = (0, import_react4.useState)(null);
+  const [cargando, setCargando] = (0, import_react4.useState)(Boolean(empresaId && localId && ventaFiscalId));
+  (0, import_react4.useEffect)(() => {
+    let vigente = true;
+    setQr(null);
+    if (!empresaId || !localId || !ventaFiscalId) {
+      setCargando(false);
+      return () => { vigente = false; };
+    }
+    setCargando(true);
+    (async () => {
+      try {
+        const supabase = await window.getSupabaseClient();
+        const { data, error } = await supabase.rpc("abc_verifactu_qa_qr_ticket", { p_empresa_id: empresaId, p_local_id: localId, p_venta_fiscal_id: ventaFiscalId });
+        if (error || !data?.ok) return;
+        const [moduloQr, moduloMatriz] = await Promise.all([import("./fiscal/qr/aeat-qr.mjs"), import("./fiscal/qr/qr-matrix.mjs")]);
+        const datos = moduloQr.buildVerifactuTicketQr({ entorno: data.entorno, nif: data.nif, numserie: data.numserie, fecha: data.fecha, importe: data.importe });
+        const svg = moduloMatriz.renderQrSvg(datos.url, { quietZone: 4 });
+        if (vigente) setQr({ url: datos.url, textLabel: datos.textLabel, modalityLabel: datos.modalityLabel, entorno: datos.entorno, svg, anulada: data.anulada === true });
+      } catch (_) {
+      } finally {
+        if (vigente) setCargando(false);
+      }
+    })();
+    return () => { vigente = false; };
+  }, [empresaId, localId, ventaFiscalId]);
+  if (cargando) return h("div", { className: "text-center text-[10px] mb-2", "data-verifactu-qr-cargando": "1" }, "Preparando el QR tributario…");
+  if (!qr) return null;
+  return h("div", { className: "text-center mb-3 pb-3", style: { borderBottom: `1px dashed ${C2.line}` }, "data-verifactu-qr-ticket": qr.entorno, "data-verifactu-qr-url": qr.url },
+    h("div", { className: "text-[12px] font-bold" }, qr.textLabel),
+    h("div", { className: "flex justify-center mt-1", "data-verifactu-qr-matriz": "1", dangerouslySetInnerHTML: { __html: qr.svg } }),
+    h("div", { className: "text-[12px] font-bold mt-1", "data-verifactu-qr-leyenda": "1" }, qr.modalityLabel),
+    qr.entorno === "PRUEBAS" ? h("div", { className: "text-[9px] mt-1", style: { color: C2.inkSoft } }, "Entorno de pruebas de la AEAT · sin validez fiscal") : null,
+    qr.anulada ? h("div", { className: "text-[10px] font-semibold mt-1" }, "Factura anulada después de su emisión") : null);
+}
+function AvisoVerifactuTpv({ empresaId, localId }) {
+  const h = import_react4.default.createElement;
+  const [aviso, setAviso] = (0, import_react4.useState)(null);
+  (0, import_react4.useEffect)(() => {
+    let vigente = true;
+    let disponible = true;
+    async function consultar() {
+      if (!disponible) return;
+      try {
+        const supabase = await window.getSupabaseClient();
+        const { data, error } = await supabase.rpc("abc_verifactu_qa_aviso_incidencia", { p_empresa_id: empresaId, p_local_id: localId });
+        if (error) {
+          if (/PGRST202|Could not find the function|does not exist/i.test(String(error.code || "") + " " + String(error.message || ""))) disponible = false;
+          return;
+        }
+        if (vigente) setAviso(data?.ok ? data : null);
+      } catch (_) {
+      }
+    }
+    consultar();
+    const t2 = setInterval(consultar, 6e4);
+    return () => { vigente = false; clearInterval(t2); };
+  }, [empresaId, localId]);
+  if (!aviso?.incidencia) return null;
+  const n = Number(aviso.pendientes || 0);
+  return h("div", { role: "alert", className: "mb-3 p-2 rounded-lg text-[12px]", style: { background: C2.amberSoft, color: C2.ink }, "data-verifactu-aviso-tpv": String(n) },
+    h("strong", null, "VERI*FACTU: incidencia en el envío a la AEAT. "),
+    `Faltan ${n} registro${n === 1 ? "" : "s"} por enviar. Se reintenta automáticamente; puedes seguir cobrando.`,
+    aviso.detenido ? " Los envíos están detenidos: avisa a quien gestiona la fiscalidad del local." : "");
+}
 function TerminalNavegadorTpv({ empresaId, localId }) {
   const h = import_react4.default.createElement;
   const clave = `la_suite_abc_terminal_id_v1:${empresaId}:${localId}`;
@@ -130377,12 +131258,19 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
     };
     window.addEventListener("afterprint", limpiarAlturaImpresion, { once: true });
     root.classList.add("ticket-printing");
-    window.requestAnimationFrame(() => {
+    // D6 · fase 6a: el QR tributario se pide al servidor; no se imprime sin él (espera como mucho 4 s).
+    const limite = Date.now() + 4e3;
+    const imprimirCuandoEsteListo = () => {
       const zona = document.querySelector(".modal-ticket-impresion .zona-impresion");
+      if (zona?.querySelector("[data-verifactu-qr-cargando]") && Date.now() < limite) {
+        window.setTimeout(imprimirCuandoEsteListo, 100);
+        return;
+      }
       const altura = Math.ceil(zona?.scrollHeight || zona?.getBoundingClientRect().height || 0);
       if (altura > 0) root.style.setProperty("--ticket-print-height", `${altura}px`);
       window.print();
-    });
+    };
+    window.requestAnimationFrame(imprimirCuandoEsteListo);
   }
   function renderTicketVenta() {
     if (!ticketVenta) return null;
@@ -130417,6 +131305,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
       h3(
         "div",
         { className: "rounded-xl p-4 mono zona-impresion", style: { background: C2.surface, border: `1px solid ${C2.line}` } },
+        h3(QrVerifactuTicket, { key: `vfqr:${v22.ventaFiscalId || ""}`, empresaId: configEmpresa?.id || null, localId: local?.id || null, ventaFiscalId: v22.ventaFiscalId || null }),
         h3(
           "div",
           { className: "text-center mb-3" },
@@ -130578,6 +131467,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
             ticket = {
               ...ticket,
               ventaId: documento.venta_fiscal_id || ticket.ventaId,
+              ventaFiscalId: documento.venta_fiscal_id || ticket.ventaFiscalId || null,
               numeroFiscal: `${documento.codigo_serie || "TPV"}-${numero}`,
               qrFiscal: qr?.ok && typeof qr.qr_url === "string" && /^https:\/\//u.test(qr.qr_url) ? {
                 url: qr.qr_url,
@@ -134080,6 +134970,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
         mesa: "",
         zona: "",
         numeroFiscal: numeroFiscalRapida,
+        ventaFiscalId: documentoFiscalRapida?.venta_fiscal_id || null,
         qrFiscal: qrFiscalRapida,
         entregado: pagoRapida === "EFECTIVO" ? recibido : importe,
         cambio: pagoRapida === "EFECTIVO" ? Math.max(0, recibido - importe) : 0
@@ -134148,6 +135039,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
   const botonCaja = (id, texto, extra = {}) => import_react4.default.createElement("button", { type: "button", className: "tpv-caja-boton", "aria-pressed": capaCajaOrbita === id, onClick: () => setCapaCajaOrbita(capaCajaOrbita === id ? null : id), ...extra }, texto);
   return /* @__PURE__ */ import_react4.default.createElement("div", { className: "tpv-raiz" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between mb-3 tpv-cabecera" }, /* @__PURE__ */ import_react4.default.createElement("h2", { className: "text-[16px] font-semibold" }, "TPV"), carrito.length > 0 && /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: vaciarCarrito }, "Vaciar carrito"), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", claseExtra: modoCajaTpv ? "tpv-caja-salir" : void 0, onClick: () => setModoCajaTpv(!modoCajaTpv) }, modoCajaTpv ? "Salir del modo caja" : "Modo caja"), typeof setTemaOscuro === "function" && !cajaOrbita ? /* @__PURE__ */ import_react4.default.createElement(BotonTema, { temaOscuro, setTemaOscuro }) : null, cajaOrbita ? renderSelectorModoTPV() : null, cajaOrbita ? import_react4.default.createElement("div", { className: "tpv-caja-herramientas" }, bloqueSalaCaja ? botonCaja("mesas", "Mesas") : null, botonCaja("ventas", "Ventas del d\xEDa"), local?.id && configEmpresa?.id && typeof window.getSupabaseClient === "function" ? botonCaja("terminal", "Terminal") : null) : null), cajaOrbita ? null : renderSelectorModoTPV(),
   capaCaja("terminal", "Terminal de este navegador", local?.id && configEmpresa?.id && typeof window.getSupabaseClient === "function" ? import_react4.default.createElement(TerminalNavegadorTpv, { key: `${configEmpresa.id}:${local.id}`, empresaId: configEmpresa.id, localId: local.id }) : null),
+  local?.id && configEmpresa?.id && typeof window.getSupabaseClient === "function" ? import_react4.default.createElement(AvisoVerifactuTpv, { key: `vf:${configEmpresa.id}:${local.id}`, empresaId: configEmpresa.id, localId: local.id }) : null,
   estadoMesaDestino && (mesaDestinoId || cuentaDestinoId) ? /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4" },
     /* @__PURE__ */ import_react4.default.createElement("div", { role: "status" },
       estadoMesaDestino.mesa && /* @__PURE__ */ import_react4.default.createElement("strong", { className: "block" },

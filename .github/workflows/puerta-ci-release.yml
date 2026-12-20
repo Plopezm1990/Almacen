@@ -3,7 +3,7 @@ name: "Puerta de CI general -- candidato a release (manifiesto de contratos acti
 # Punto 3: generaliza la puerta validada en el Punto 2
 # (cierre-proyecto-a/punto2/) a infraestructura reutilizable del
 # repositorio, basada en el manifiesto versionado
-# (tests/ci/manifiesto_clasificacion.json, 453 entradas: 436 activas)
+# (tests/ci/manifiesto_clasificacion.json, 469 entradas: 452 activas)
 # exacto evaluado, en 5 jobs:
 #   - node-y-postgres: ejecuta tests/ci/ejecutar_bateria_no_db.sh (conteo Node del manifiesto
 #     activos Node), ejecutar_pglite_local.sh (4 activos más su bootstrap)
@@ -132,6 +132,18 @@ jobs:
             echo "CFG_SCOPE_DEPS=$deps"
           } >> "$GITHUB_ENV"
           echo "CFG_DEPS_INSTALADAS=$deps"
+
+      - name: Instalar xmllint para validar XML VERI*FACTU contra los esquemas oficiales de la AEAT
+        shell: bash
+        run: |
+          set -euo pipefail
+          # tests/fiscal/verifactu-{esquemas,registro-xml,respuesta,trabajador}-contract.mjs validan los XML
+          # con xmllint (fiscal/verifactu/esquemas.mjs), sin red. El runner no siempre lo trae instalado.
+          if ! command -v xmllint >/dev/null 2>&1; then
+            sudo apt-get update -y
+            sudo apt-get install -y --no-install-recommends libxml2-utils
+          fi
+          xmllint --version 2>&1 | head -1
 
       - name: Contratos activos Node según manifiesto (incluye build de Netlify previo)
         id: node_run
@@ -461,7 +473,9 @@ jobs:
           expected_node=$(node -e "const m=require('./tests/ci/manifiesto_clasificacion.json'); console.log(m.expected_environment_counts.node.active_contract)")
           expected_total=$(node -e "const m=require('./tests/ci/manifiesto_clasificacion.json'); console.log(Object.values(m.expected_environment_counts).reduce((sum, counts) => sum + counts.active_contract, 0))")
           echo "EXPECTED_NODE_ACTIVE=$expected_node"
+          expected_pglite=$(node -e "const m=require('./tests/ci/manifiesto_clasificacion.json'); console.log(m.expected_environment_counts.pglite.active_contract)")
           echo "EXPECTED_TOTAL_ACTIVE=$expected_total"
+          echo "EXPECTED_PGLITE_ACTIVE=$expected_pglite"
 
           fallo=0
           [ "$NODE_ACTIVE_TOTAL" = "$expected_node" ] || { echo "NODE_ACTIVE_TOTAL != $expected_node" >&2; fallo=1; }
@@ -472,8 +486,9 @@ jobs:
           [ "$POSTGRES_ACTIVE_PASS" = "31" ] || { echo "POSTGRES_ACTIVE_PASS != 31" >&2; fallo=1; }
           [ "$POSTGRES_ACTIVE_FAIL" = "0" ] || { echo "POSTGRES_ACTIVE_FAIL != 0" >&2; fallo=1; }
           [ "$HISTORICAL_EXPECTED_FAIL" = "1" ] || { echo "HISTORICAL_EXPECTED_FAIL != 1" >&2; fallo=1; }
-          [ "$PGLITE_ACTIVE_TOTAL" = "26" ] || { echo "PGLITE_ACTIVE_TOTAL != 26" >&2; fallo=1; }
-          [ "$PGLITE_ACTIVE_PASS" = "26" ] || { echo "PGLITE_ACTIVE_PASS != 26" >&2; fallo=1; }
+          # El número de contratos PGlite sale del manifiesto, como el de Node (D6 añadió 3: de 26 a 29).
+          [ "$PGLITE_ACTIVE_TOTAL" = "$expected_pglite" ] || { echo "PGLITE_ACTIVE_TOTAL != $expected_pglite" >&2; fallo=1; }
+          [ "$PGLITE_ACTIVE_PASS" = "$expected_pglite" ] || { echo "PGLITE_ACTIVE_PASS != $expected_pglite" >&2; fallo=1; }
           [ "$PGLITE_ACTIVE_FAIL" = "0" ] || { echo "PGLITE_ACTIVE_FAIL != 0" >&2; fallo=1; }
           [ "$PGLITE_UTILITY_RUN" = "1" ] || { echo "PGLITE_UTILITY_RUN != 1" >&2; fallo=1; }
           [ "$PGLITE_INFRA_FAIL" = "0" ] || { echo "PGLITE_INFRA_FAIL != 0" >&2; fallo=1; }

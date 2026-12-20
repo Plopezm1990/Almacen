@@ -131,6 +131,8 @@ jobs:
             # La puerta sigue ejecutando todos los contratos P2; aquí solo se
             # reconoce el perímetro para no abortar antes de ejecutarlos.
             scope='M04_PASSWORD_HARDENING'
+          # D6 VERI*FACTU registra los trabajadores verifactu-worker-qa y verifactu-worker en el manifiesto y en
+          # contract.mjs; su perímetro es este mismo registro (contrato + manifiesto + esta puerta).
           elif [ "$actual" = "$manifest_registry" ]; then
             scope='MANIFEST_REGISTRY'
           else
