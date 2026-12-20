@@ -12,7 +12,7 @@ Cada punto dice quién lo tiene que hacer:
 
 | # | Qué | Quién | Estado |
 |---|---|---|---|
-| A1 | Datos fiscales reales de la entidad: razón social y NIF, y marcarla como real (paso 6d, parte 7) | Claude | Hecho en la rama y aplicado en QA el 20/12. **Falta llevarlo a producción** (migración y publicación), con autorización |
+| A1 | Datos fiscales reales de la entidad: razón social y NIF, y marcarla como real (paso 6d, parte 7) | Claude | Hecho en la rama y aplicado en QA el 20/12. Migración aplicada en producción el 20/12. **Falta publicarlo**, con autorización |
 | A2 | Ensayo completo en QA con una entidad marcada como real con datos ficticios: ticket con la razón social y el NIF nuevos, QR y envío a la AEAT de pruebas | Claude, y Codex lo revisa | Pendiente |
 | A3 | Permiso del titular del negocio por escrito | Propietario | Pendiente (decisión 3) |
 | A4 | Certificado del negocio guardado como secreto en producción (opción A) o apoderamiento ante la AEAT | Propietario, con el titular | Pendiente |

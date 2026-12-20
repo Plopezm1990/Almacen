@@ -228,3 +228,13 @@ Las huellas se calculan con la consulta que llevan los candados del paquete.
   - firmar la declaración de producción;
   - el certificado del negocio;
   - activar el negocio y encender el interruptor.
+
+### Datos fiscales reales (20/12, parte 7)
+
+- Con autorización («Autorizo migración y PR»), se aplicó en producción la migración `abc_verifactu_f6d7_entidad_real`.
+  - Antes, solo leyendo: la función no existía, el registro de cambios solo admitía cuatro tipos, había 0 eventos y 0 entidades reales.
+  - Después:
+    - los cuerpos de `abc_verifactu_nif_valido` (`0e6aebc5…`) y `abc_verifactu_prod_entidad_fiscal` (`0103b2af…`) son idénticos a QA y al repositorio;
+    - `anon` no puede ejecutarlas y sin sesión responden SIN_PERMISO;
+    - siguen 0 eventos y 0 entidades reales, con el interruptor apagado.
+- Abierta la PR de la rama a `main`, sin fusionar.
