@@ -31,6 +31,7 @@ limitada a los archivos cuyo nombre contiene `espacios_locales`.
 | 16 | `20261218260000_espacios_locales_pm12_permisos_cargos.sql` | Permisos | Bloqueada hasta revisión | Cambia el catálogo común de cargos y permisos; su cabecera limita la ventana a QA y exige revisión/autorización. |
 | 17 | `20261220100000_espacios_locales_produccion_compatibilidad.sql` | Corrección hacia delante | En validación controlada | Corrige convivencia heredado/espacial, eliminación segura y diagnóstico; no activa locales ni carga saldos. |
 | 18 | `20261220110000_espacios_locales_eliminar_planta_segura.sql` | Corrección hacia delante | En validación controlada | Permite eliminar solo plantas nuevas, inactivas y nunca utilizadas; protege plantas históricas, espacios asociados y deja auditoría. |
+| 19 | `20261220120000_espacios_locales_eliminar_planta_auth_guard.sql` | Endurecimiento de seguridad | En validación controlada | Rechaza explícitamente sesiones anónimas o inactivas antes de consultar la planta y exige el permiso con semántica `IS NOT TRUE`. |
 
 ## Hallazgos de la comparación con producción
 
@@ -78,8 +79,9 @@ Resultado relevante:
   abiertas y deberán revisarse por `operation_id` durante la ventana real;
 - no se hicieron escrituras, no se aplicaron migraciones y no se activó ningún
   local;
-- el inventario del paquete ya incluye las 18 migraciones, incluida
-  `20261220100000` y la corrección `20261220110000`.
+- el inventario del paquete ya incluye las 19 migraciones, incluida
+  `20261220100000`, la eliminación segura `20261220110000` y su guardia
+  autenticada `20261220120000`.
 
 La ausencia de la tabla espacial es el estado esperado antes de la ventana de
 estructura; no constituye autorización para instalarla.

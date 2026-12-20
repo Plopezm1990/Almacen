@@ -17,6 +17,7 @@ const appSource = fs.readFileSync(path.join(root, "fuente.js"), "utf8");
 const preflight = fs.readFileSync(path.join(root, "docs/plan-abc/ESPACIOS_LOCAL_QA_PREFLIGHT_IGUALDAD_2026-12-17.sql"), "utf8");
 const qaSeed = fs.readFileSync(path.join(root, "supabase/qa-only/espacios-locales/01_cargar_compatibilidad_qa_a2.sql"), "utf8");
 const safePlantDeletion = fs.readFileSync(path.join(root, "supabase/migrations/20261220110000_espacios_locales_eliminar_planta_segura.sql"), "utf8");
+const safePlantDeletionAuthGuard = fs.readFileSync(path.join(root, "supabase/migrations/20261220120000_espacios_locales_eliminar_planta_auth_guard.sql"), "utf8");
 
 for (const token of [
   "create table if not exists public.local_plantas",
@@ -152,6 +153,13 @@ for (const token of [
   "PM12_ESPACIOS_ELIMINAR",
   "private.pm11_registrar_auditoria"
 ]) assert.ok(safePlantDeletion.includes(token), `Falta en la eliminación segura de plantas: ${token}`);
+for (const token of [
+  "auth.uid() is null",
+  "private.la_usuario_activo()",
+  "is not true",
+  "using errcode = '42501'",
+  "revoke all on function public.eliminar_planta_local(text) from anon"
+]) assert.ok(safePlantDeletionAuthGuard.includes(token), `Falta en la guardia autenticada de eliminación de plantas: ${token}`);
 for (const token of [
   "eliminarPlantaLocal",
 ]) assert.ok(source.includes(token), `Falta en la UI de eliminación de plantas: ${token}`);

@@ -50,6 +50,15 @@ activa con un espacio asociado produjo `planta_activa_debe_desactivarse` y el
 conservan `tuvo_espacios=true` por compatibilidad y no son eliminables por este
 recorrido. La planta de prueba no se reutilizó ni se borraron datos históricos.
 
+Como endurecimiento posterior se aplicó en QA-A2 la migración
+`20261220120000_espacios_locales_eliminar_planta_auth_guard.sql`. Su contrato
+rechaza explícitamente `auth.uid() is null` o un usuario no activo antes de
+consultar la planta y valida el permiso con `is not true`. Queda incluida en el
+paquete del PR. La prueba de sesión sin identidad devolvió
+`espacios_no_autorizado`; la ACL quedó verificada como `anon=false`,
+`authenticated=true` y `public=false`. No se aplicó a producción durante esta
+fase.
+
 Comprobación posterior:
 
 | Ámbito | Plantas | Espacios | Saldos | Movimientos |

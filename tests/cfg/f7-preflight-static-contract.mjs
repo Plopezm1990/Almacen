@@ -357,6 +357,9 @@ const EXCLUIDAS = new Set([
   // Eliminación segura de plantas nunca utilizadas; ventana de espacios con
   // contrato de estructura propio, fuera de la foto histórica F7.
   '20261220110000_espacios_locales_eliminar_planta_segura.sql',
+  // Guardia explícita de autenticación de la RPC de eliminación; misma ventana
+  // controlada y mismo contrato de estructura.
+  '20261220120000_espacios_locales_eliminar_planta_auth_guard.sql',
   // VERI*FACTU propio, fase 2 (17/12, D6): tabla abc_verifactu_registros y disparador con la huella oficial de la
   // AEAT encadenada por obligado. Se promueve con su propia puerta (fase 6), no con la foto F7. Lo prueba:
   //   tests/rediseno/verifactu-f2-cadena-pglite-contract.mjs
@@ -680,6 +683,9 @@ const JUSTIFICACION = {
     'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
   ],
   '20261220110000_espacios_locales_eliminar_planta_segura.sql': [
+    'tests/espacios/estructura-contract.mjs',
+  ],
+  '20261220120000_espacios_locales_eliminar_planta_auth_guard.sql': [
     'tests/espacios/estructura-contract.mjs',
   ],
 };
