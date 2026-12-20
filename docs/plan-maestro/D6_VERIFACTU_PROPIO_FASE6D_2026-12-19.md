@@ -279,6 +279,46 @@ Falta, con autorización expresa:
 2. Publicar: PR a `main` y después de `main` a `release`.
 3. Que el propietario lo compruebe con el administrador real.
 
+## 8c. Parte 7: datos fiscales reales de la entidad (hecha en la rama y en QA, 20/12)
+
+Por qué: toda entidad fiscal nace «simulada (de pruebas)» y el programa no tenía forma de escribir su NIF y su razón social ni de marcarla como real. Una entidad simulada nunca va a producción, así que ningún negocio real podía activarse. El borrador de Fiscalidad del dueño guarda la modalidad y el canal, pero no la razón social ni el NIF.
+
+Qué cambia:
+
+- **Migración** `20261220110000_abc_verifactu_f6d7_entidad_real.sql`:
+  - `private.abc_verifactu_nif_valido`: NIF, NIE o CIF con su letra o dígito de control.
+  - `public.abc_verifactu_prod_entidad_fiscal(empresa, entidad, real, razón social, NIF, motivo, operación)`: solo el administrador, con motivo y operación única. Con `real` escribe la razón social y el NIF y marca la entidad como real; sin `real` la vuelve a simulada y conserva los datos.
+  - Se niega en estos casos:
+    - con el negocio activado para producción (OBLIGADO_ACTIVO);
+    - con un NIF sin control válido (NIF_INVALIDO) o una razón social vacía (NOMBRE_INVALIDO);
+    - si la entidad ya tiene registros encadenados con otro NIF o razón social (ENTIDAD_CON_REGISTROS).
+  - Queda en el registro de cambios: ENTIDAD_REAL o ENTIDAD_SIMULADA, con el motivo y sin el NIF completo.
+- **Pantalla** (la misma sección, también en la consola):
+  - «Datos fiscales reales…», que pasa a «Corregir datos fiscales…» si ya es real, y «Volver a simulada…»; solo con el negocio sin activar.
+  - El formulario pide la razón social y el NIF dos veces, y lo comprueba al escribir.
+  - Pide también la casilla «El titular del negocio me ha autorizado a facturar en su nombre con este programa» y un motivo.
+  - Guardar no activa el negocio ni envía nada.
+
+Pruebas:
+
+- PGlite, sección 22 (17 comprobaciones): NIF buenos y malos; solo el administrador; rechazos; repetición idempotente; cadena protegida; negocio activado; volver a simulada; registro de cambios; permisos.
+- Estática de la sección: la comprobación del NIF del navegador da lo mismo que la del servidor.
+- `p04`, `f7` y `cfg6`.
+
+En QA (20/12):
+
+- Migración aplicada. El cuerpo de las dos funciones es idéntico al del repositorio (md5 `0e6aebc5…` y `0103b2af…`).
+- Sin sesión, SIN_PERMISO. `anon` no puede ejecutarla, y la comprobación del NIF es interna.
+
+En el navegador, simulado:
+
+- Con un NIF con el control mal sale el aviso y no se puede guardar. Sin la casilla de autorización, tampoco.
+- Al guardar, la fila 3 pasa a «Real» y «Activar este negocio…» se habilita.
+
+Falta, con autorización: aplicarlo en producción y publicarlo.
+
+Lista general de lo que falta: [PENDIENTE_PARA_EL_100_2026-12-20.md](PENDIENTE_PARA_EL_100_2026-12-20.md).
+
 ## 9. Lo que falta del paso 6d
 
 | Parte | Qué | Necesita |
@@ -288,4 +328,5 @@ Falta, con autorización expresa:
 | ~~4. Envío automático de producción~~ | Hecho (apartado 5). | — |
 | **5. Llevar el motor a producción** | **Paquete aplicado en producción el 19/12** con autorización, apagado y comprobado (migraciones `verifactu_motor_produccion_preparar` y `verifactu_motor_produccion`; detalle en el LEEME de `d6-produccion`). `verifactu-worker` desplegado en producción el 19/12 (versión 1, código idéntico al del repositorio). Secretos de Vault (dirección y clave pública) guardados el 19/12; envío automático configurado, interruptor apagado. Programa publicado en producción el 20/12 (`release` `220a4246`), con el interruptor apagado. Falta: comprobación con el administrador real. Preparado y ensayado (apartado 8). Versión de producción de las migraciones 2 a 6d-5 (sin la dirección del trabajador de QA), ensayada en una copia local de producción. Activar pg_net y pg_cron. Poner `solo_produccion` a verdadero. Guardar en Vault la dirección de `verifactu-worker` y la clave pública. Desplegar `verifactu-worker`. Todo con el interruptor apagado. | **Autorización expresa del propietario** para cada cosa que se haga en producción |
 | **5b. Sección en la consola** | Hecha en la rama y aplicada en QA el 20/12 (apartado 8b). Migración aplicada en producción el 20/12 con autorización (huellas idénticas a QA). Publicada el 20/12 (`release` `8669c971`) y comprobada por el propietario con el administrador real: todo apagado. | **Autorización expresa** |
+| **5c. Datos fiscales reales** | Hecho en la rama y aplicado en QA el 20/12 (apartado 8c). Falta llevarlo a producción. | **Autorización expresa** |
 | **6. Antes del primer negocio** | El propietario firma la declaración de producción. El negocio da el poder al propietario (apoderamiento) o el propietario guarda el certificado del negocio como secreto (opción A). Después enciende el interruptor. | Decisión 3 y autorización |
