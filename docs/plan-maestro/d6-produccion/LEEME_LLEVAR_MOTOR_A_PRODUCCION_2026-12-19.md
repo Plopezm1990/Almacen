@@ -112,6 +112,17 @@ Comprobado después:
 
 Faltan los pasos 5 y 6, cada uno con su autorización. Para el paso 5 se abrió el 19/12 la solicitud de fusión Plopezm1990/Almacen#261 hacia `main`, sin fusionar, para que Codex la revise.
 
+### Comprobación antes del paso 5 (20/12, solo lectura)
+
+Se comparó lo que llama el programa de la rama (los ficheros que carga `index.html`) con lo que hay en producción:
+
+- **Funciones de la base de datos:** las 311 funciones públicas que existen en los dos proyectos tienen la misma firma en QA y en producción (huella de firmas idéntica). Producción no tiene 29 funciones que solo existen en QA. El programa llama a 5 de ellas, y siempre detrás de la comprobación de modo QA (`c07dActivoEnEntornoQa` o el dominio de la vista previa con QA-A2): simulador de tarjeta y Bizum, QR fiscal de QA y reembolso simulado. En producción esas pantallas no se muestran.
+- **Tablas:** todas las tablas que lee el programa existen en producción. Los nombres sueltos que aparecen (`users`, `profiles`, `avatars`…) son ejemplos de la documentación de la biblioteca de Supabase dentro de comentarios, igual que en `main`.
+- **Funciones de servidor (Edge):** `crear-cuenta-empleado`, `importar-factura` y `verifactu-worker` existen en producción. `qa-crear-empleado`, `c07d-worker-qa` y `verifactu-worker-qa` solo se llaman en modo QA (`hello` y `hello-world` son comentarios de la biblioteca).
+- **Revisión en el navegador (19/12):** la rama, servida como vista previa contra QA con la cuenta de pruebas, carga inicio, TPV y Fiscalidad sin llamadas fallidas; la sección de producción no aparece para quien no es administrador.
+
+Conclusión: publicar el programa no deja ninguna pantalla de producción sin su función de servidor.
+
 ## 6. Después (no forma parte de este paso)
 
 Lo hace el propietario cuando decida el primer negocio (decisión 3):
