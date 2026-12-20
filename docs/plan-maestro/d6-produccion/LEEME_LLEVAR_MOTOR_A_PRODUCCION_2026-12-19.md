@@ -179,3 +179,12 @@ Las huellas se calculan con la consulta que llevan los candados del paquete.
   - 0 eventos, 0 obligados, 0 registros, 0 envíos y 0 declaraciones;
   - cola y respuestas de pg_net vacías.
 - Falta la segunda parte: entrar con la cuenta de **administrador de la plataforma** (hay una sola) y ver la tarjeta con «Envío real apagado». Después, el TPV.
+
+### Paso 6 (20/12, segunda parte): hallazgo
+
+- Con la cuenta de administrador de la plataforma, producción abre la **consola de la plataforma**: lista de empresas, «Dar de alta una empresa», «Desactivar» y «Añadir dueño». No aparece «Abrir mi aplicación».
+- Motivo, comprobado solo leyendo: esa cuenta tiene perfil de Propietario activo, pero **ninguna membresía de empresa** (0). `plataforma-panel.js` solo ofrece «Abrir mi aplicación» si el administrador tiene empresas propias.
+- Consecuencia: la tarjeta «VERI*FACTU · producción (AEAT real)» vive en Configuración → Fiscalidad y AEAT **de un local**. El único que puede verla (el administrador) no tiene ningún local al que entrar. Hoy no hay forma de manejar el interruptor de producción desde la pantalla. No hay riesgo, porque todo está apagado, pero sí falta una pieza antes del primer negocio real.
+- En QA no se vio porque allí la cuenta de pruebas era a la vez administradora y dueña de una empresa.
+- Arreglo recomendado, pendiente de decisión: llevar la sección VERI*FACTU de producción a la consola de la plataforma, dentro de cada empresa. No tocaría datos de negocios reales ni daría al administrador acceso a la operativa de ningún negocio. La alternativa, hacer al administrador miembro de un negocio, mezcla los papeles y no se recomienda.
+- Producción sigue igual que en la foto inicial: interruptor apagado, sin negocios activados, sin registros y sin envíos.
