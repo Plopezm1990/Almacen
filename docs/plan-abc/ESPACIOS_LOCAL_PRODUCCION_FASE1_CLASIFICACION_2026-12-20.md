@@ -5,7 +5,7 @@ activar ningún local en producción.
 
 ## Alcance comprobado
 
-El PR #260 incorpora dieciséis migraciones de espacios/locales. La lista se
+El PR #260 incorpora diecisiete migraciones de espacios/locales. La lista se
 compara contra el commit base de `release` integrado en `2c35175b` y queda
 limitada a los archivos cuyo nombre contiene `espacios_locales`.
 
@@ -29,6 +29,7 @@ limitada a los archivos cuyo nombre contiene `espacios_locales`.
 | 14 | `20261218240000_espacios_locales_pm12_documento_coordination.sql` | Coordinación PM12 | QA / no promover aún | Instala triggers sobre `stock_operaciones`; falta demostrar aislamiento del recorrido heredado. |
 | 15 | `20261218250000_espacios_locales_pm12_p0_incremental.sql` | Incremental PM12 | Bloqueada hasta revisión | Su cabecera dice expresamente “No aplicar a ningún entorno hasta completar la revisión y autorización”. |
 | 16 | `20261218260000_espacios_locales_pm12_permisos_cargos.sql` | Permisos | Bloqueada hasta revisión | Cambia el catálogo común de cargos y permisos; su cabecera limita la ventana a QA y exige revisión/autorización. |
+| 17 | `20261220100000_espacios_locales_produccion_compatibilidad.sql` | Corrección hacia delante | En validación controlada | Corrige convivencia heredado/espacial, eliminación segura y diagnóstico; no activa locales ni carga saldos. |
 
 ## Hallazgos de la comparación con producción
 
@@ -46,7 +47,7 @@ El preflight de solo lectura sobre el proyecto de producción
 
 ## Regla de promoción
 
-Ninguna de las dieciséis migraciones se considera todavía apta para aplicarse
+Ninguna de las diecisiete migraciones se considera todavía apta para aplicarse
 directamente en producción. Para avanzar hay que convertir esta clasificación
 en dos paquetes verificables:
 

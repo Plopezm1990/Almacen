@@ -11,6 +11,7 @@ const cancelSpatial = readFileSync(join(process.cwd(), 'supabase/migrations/2026
 const genericReverse = readFileSync(join(process.cwd(), 'supabase/migrations/20261217230000_espacios_locales_stock_nucleo.sql'), 'utf8');
 const incremental = readFileSync(join(process.cwd(), 'supabase/migrations/20261218250000_espacios_locales_pm12_p0_incremental.sql'), 'utf8');
 const permissions = readFileSync(join(process.cwd(), 'supabase/migrations/20261218260000_espacios_locales_pm12_permisos_cargos.sql'), 'utf8');
+const productionCompatibility = readFileSync(join(process.cwd(), 'supabase/migrations/20261220100000_espacios_locales_produccion_compatibilidad.sql'), 'utf8');
 assert.match(sql, /create or replace function public\.abc_consultar_estado_stock_cierre/);
 assert.match(sql, /STOCK_CIERRE_DIAGNOSTICO_V1/);
 assert.match(sql, /alcance/);
@@ -110,4 +111,13 @@ assert.ok(transferReplay >= 0 && transferProjection > transferReplay, 'el replay
 assert.match(permissions, /'proyeccion',jsonb_build_object\(/);
 assert.match(permissions, /select d\.asignacion_confirmada into v_asignacion/);
 assert.match(permissions, /movimiento_legacy\.delta_almacen is distinct from v_delta_almacen/);
+assert.match(productionCompatibility, /ESPACIOS_PRODUCCION_COMPATIBILIDAD_PREFLIGHT_FALLO/);
+assert.match(productionCompatibility, /a\.estado in \('ACTIVO','PAUSADO'\)/);
+assert.match(productionCompatibility, /modeloStock[\s\S]*ESPACIOS/);
+assert.match(productionCompatibility, /espacio_con_historial/);
+assert.match(productionCompatibility, /espacio_en_uso/);
+assert.match(productionCompatibility, /full outer join espacial/);
+assert.match(productionCompatibility, /STOCK_CIERRE_DIAGNOSTICO_V2/);
+assert.match(productionCompatibility, /SIN_CUBETA/);
+assert.match(productionCompatibility, /stock_espacio_cubeta_compatibilidad/);
 console.log('ESPACIOS_CIERRES_DIAGNOSTICO_CONTRACT=PASS');

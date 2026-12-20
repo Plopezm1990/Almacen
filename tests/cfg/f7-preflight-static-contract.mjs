@@ -351,6 +351,9 @@ const EXCLUIDAS = new Set([
   // Catálogo PM13 de acciones PM12 y resolver privado preparatorio; ventana QA
   // posterior a F7, con wiring transaccional y contrato de permisos propios.
   '20261218260000_espacios_locales_pm12_permisos_cargos.sql',
+  // Correcciones hacia delante de compatibilidad heredado/espacial; se validan
+  // en la ventana específica de promoción de espacios, no en la foto histórica F7.
+  '20261220100000_espacios_locales_produccion_compatibilidad.sql',
   // VERI*FACTU propio, fase 2 (17/12, D6): tabla abc_verifactu_registros y disparador con la huella oficial de la
   // AEAT encadenada por obligado. Se promueve con su propia puerta (fase 6), no con la foto F7. Lo prueba:
   //   tests/rediseno/verifactu-f2-cadena-pglite-contract.mjs
@@ -622,6 +625,9 @@ const JUSTIFICACION = {
     'tests/espacios/cierres-diagnostico-contract.mjs',
   ],
   '20261218260000_espacios_locales_pm12_permisos_cargos.sql': [
+    'tests/espacios/cierres-diagnostico-contract.mjs',
+  ],
+  '20261220100000_espacios_locales_produccion_compatibilidad.sql': [
     'tests/espacios/cierres-diagnostico-contract.mjs',
   ],
   '20261219110000_abc_verifactu_f2_cadena_oficial_qa.sql': [
