@@ -2965,6 +2965,18 @@ var VERIFACTU_PROD_EXPORTAR_MOTIVO = {
   PARTE_INEXISTENTE: "El periodo ha cambiado mientras se descargaba. Vuelve a intentarlo.",
   EXPORTACION_INVALIDA: "Un registro no coincide con su huella: no se ha exportado nada. Avisa al soporte."
 };
+// D6 6d-6: estas secciones de producción usan el cliente de la consola de la plataforma cuando se montan desde ella
+// (allí la barrera del arranque no deja salir las llamadas normales). Dentro de la aplicación, el de siempre.
+let verifactuProdClienteConsola = null;
+async function verifactuProdCliente() {
+  return verifactuProdClienteConsola || configCliente();
+}
+async function verifactuProdRpc(nombre, parametros) {
+  const supabase = await verifactuProdCliente();
+  const { data, error } = await supabase.rpc(nombre, parametros);
+  if (error) throw error;
+  return data;
+}
 function VerifactuExportarProduccion({ empresaId, localId }) {
   const h = import_react4.default.createElement;
   const [negocio, setNegocio] = (0, import_react4.useState)(null);
@@ -2977,7 +2989,7 @@ function VerifactuExportarProduccion({ empresaId, localId }) {
     let vigente = true;
     setNegocio(null); setError(""); setAviso("");
     if (empresaId && localId) {
-      configRpc("abc_verifactu_prod_negocio", { p_empresa_id: empresaId, p_local_id: localId })
+      verifactuProdRpc("abc_verifactu_prod_negocio", { p_empresa_id: empresaId, p_local_id: localId })
         .then((r2) => { if (vigente) setNegocio(r2 || null); })
         .catch(() => { if (vigente) setNegocio(null); });
     }
@@ -2988,7 +3000,7 @@ function VerifactuExportarProduccion({ empresaId, localId }) {
   const exportar = async () => {
     setError(""); setAviso(""); setExportando(true);
     try {
-      const supabase = await configCliente();
+      const supabase = await verifactuProdCliente();
       const resumenCsv = [];
       let partes = 1, total = 0, ficheros = 0;
       for (let parte = 1; parte <= partes; parte++) {
@@ -3098,7 +3110,7 @@ function DeclaracionResponsableVerifactu({ empresaId, localId, entorno = "PRUEBA
     setCargando(true);
     try {
       const [r2, m2] = await Promise.all([
-        configRpc("abc_verifactu_declaracion_leer", { p_empresa_id: empresaId, p_local_id: localId }),
+        verifactuProdRpc("abc_verifactu_declaracion_leer", { p_empresa_id: empresaId, p_local_id: localId }),
         import("./fiscal/verifactu/declaracion-responsable.mjs")
       ]);
       if (n !== solicitud.current) return;
@@ -3167,7 +3179,7 @@ function DeclaracionResponsableVerifactu({ empresaId, localId, entorno = "PRUEBA
     setError(""); setAviso(""); setFirmando(true);
     try {
       const op = `dr-${globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2)}`;
-      const r2 = await configRpc("abc_verifactu_declaracion_firmar", { p_empresa_id: empresaId, p_local_id: localId, p_entorno: entorno, p_datos: datosForm, p_operation_id: op });
+      const r2 = await verifactuProdRpc("abc_verifactu_declaracion_firmar", { p_empresa_id: empresaId, p_local_id: localId, p_entorno: entorno, p_datos: datosForm, p_operation_id: op });
       if (!r2?.ok) throw new Error(r2?.motivo === "DATOS_INVALIDOS" ? (VERIFACTU_DR_CAMPO[r2?.campo] || "Revisa los datos.") : (VERIFACTU_DR_MOTIVO[r2?.motivo] || "No se pudo firmar la declaración."));
       setAviso(`Declaración de ${entornoTexto} firmada: versión ${r2.version}, revisión ${r2.revision}.${r2.revision > 1 ? " La revisión anterior queda sustituida y se conserva en el historial." : ""}`);
       setForm(null);
@@ -3311,7 +3323,7 @@ function VerifactuProduccionAdmin({ empresaId, localId }) {
     if (!empresaId || !localId) return;
     const n = ++solicitud.current;
     try {
-      const r2 = await configRpc("abc_verifactu_prod_estado_local", { p_empresa_id: empresaId, p_local_id: localId });
+      const r2 = await verifactuProdRpc("abc_verifactu_prod_estado_local", { p_empresa_id: empresaId, p_local_id: localId });
       if (n === solicitud.current) setDatos(r2 || null);
     } catch (_) {
       // Sin la función (o sin conexión) la sección no se muestra: nunca se ofrece producción a medias.
@@ -3347,7 +3359,7 @@ function VerifactuProduccionAdmin({ empresaId, localId }) {
     : accion.tipo === "ENVIAR" ? accion.entiendo === true
     : motivoValido);
   const enviarReal = async () => {
-    const supabase = await configCliente();
+    const supabase = await verifactuProdCliente();
     const { data, error: e2 } = await supabase.functions.invoke("verifactu-worker", { body: { modo: "MANUAL", empresaId, entidadFiscalId: entidad.entidad_fiscal_id } });
     if (e2) {
       let detalle = null;
@@ -3369,13 +3381,13 @@ function VerifactuProduccionAdmin({ empresaId, localId }) {
       let r2 = null, texto = "";
       if (accion.tipo === "ENCENDER" || accion.tipo === "APAGAR") {
         const encender = accion.tipo === "ENCENDER";
-        r2 = await configRpc("abc_verifactu_prod_interruptor", { p_activo: encender, p_confirmacion: encender ? accion.frase : null, p_motivo: motivo, p_operation_id: accion.op });
+        r2 = await verifactuProdRpc("abc_verifactu_prod_interruptor", { p_activo: encender, p_confirmacion: encender ? accion.frase : null, p_motivo: motivo, p_operation_id: accion.op });
         texto = encender ? "Envío real encendido. Solo enviarán los negocios activados." : "Envío real apagado. Ningún negocio envía a la AEAT de producción.";
       } else if (accion.tipo === "ACTIVAR") {
-        r2 = await configRpc("abc_verifactu_prod_activar_obligado", { p_empresa_id: empresaId, p_entidad_fiscal_id: entidad.entidad_fiscal_id, p_nif_escrito: nifEscrito, p_certificado_ref: referencia, p_motivo: motivo, p_operation_id: accion.op });
+        r2 = await verifactuProdRpc("abc_verifactu_prod_activar_obligado", { p_empresa_id: empresaId, p_entidad_fiscal_id: entidad.entidad_fiscal_id, p_nif_escrito: nifEscrito, p_certificado_ref: referencia, p_motivo: motivo, p_operation_id: accion.op });
         texto = `Negocio activado con el certificado ${r2?.certificado_ref || referencia}.`;
       } else if (accion.tipo === "DESACTIVAR") {
-        r2 = await configRpc("abc_verifactu_prod_desactivar_obligado", { p_empresa_id: empresaId, p_entidad_fiscal_id: entidad.entidad_fiscal_id, p_motivo: motivo, p_operation_id: accion.op });
+        r2 = await verifactuProdRpc("abc_verifactu_prod_desactivar_obligado", { p_empresa_id: empresaId, p_entidad_fiscal_id: entidad.entidad_fiscal_id, p_motivo: motivo, p_operation_id: accion.op });
         texto = "Negocio desactivado: ya no envía a la AEAT de producción.";
       } else {
         texto = await enviarReal();
@@ -3448,6 +3460,24 @@ function VerifactuProduccionAdmin({ empresaId, localId }) {
     h(DeclaracionResponsableVerifactu, { empresaId, localId, entorno: "PRODUCCION", alCambiar: cargar })
   );
 }
+// D6 6d-6: la consola de la plataforma monta esta misma sección. El administrador no pertenece a ningún negocio y no
+// puede abrir «Configuración del local». Devuelve la función para desmontarla. Sin empresa o local no monta nada.
+function montarVerifactuProduccionConsola(nodo, opciones) {
+  const empresaId = opciones && opciones.empresaId;
+  const localId = opciones && opciones.localId;
+  if (!nodo || !empresaId || !localId) return () => {};
+  const h = import_react4.default.createElement;
+  verifactuProdClienteConsola = opciones.cliente || null;
+  const raiz = import_client.createRoot(nodo);
+  raiz.render(h("div", { "data-verifactu-produccion-consola": "1" },
+    h(VerifactuProduccionAdmin, { empresaId, localId }),
+    h(VerifactuExportarProduccion, { empresaId, localId })));
+  return () => {
+    try { raiz.unmount(); } catch (_) {}
+    if (verifactuProdClienteConsola === (opciones.cliente || null)) verifactuProdClienteConsola = null;
+  };
+}
+if (typeof window !== "undefined") window.__laVerifactuProduccionMontar = montarVerifactuProduccionConsola;
 function VerifactuPanelQa({ empresaId, localId }) {
   const h = import_react4.default.createElement;
   const [datos, setDatos] = (0, import_react4.useState)(null);

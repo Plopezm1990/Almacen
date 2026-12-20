@@ -149,8 +149,9 @@ async function abrirPanel(e, opts) {
 
   const a = e.tarjeta('empresa-a'), b = e.tarjeta('empresa-b'), c = e.tarjeta('empresa-c'), dd = e.tarjeta('empresa-d');
   const nombresBotones = (t) => e.qa('button', t).map((x) => x.textContent.trim());
-  ok('1d. activa con dueño: Desactivar y Añadir dueño, nada de borrar',
-    JSON.stringify(nombresBotones(a)) === JSON.stringify(['Desactivar', 'Añadir dueño']), JSON.stringify(nombresBotones(a)));
+  ok('1d. activa con dueño: Desactivar, Añadir dueño y VERI*FACTU de producción, nada de borrar',
+    JSON.stringify(nombresBotones(a)) === JSON.stringify(['Desactivar', 'Añadir dueño', 'VERI*FACTU · producción']), JSON.stringify(nombresBotones(a)));
+  ok('1d2. las empresas desactivadas no ofrecen VERI*FACTU de producción', !nombresBotones(c).some((x) => /VERI\*FACTU/.test(x)) && !nombresBotones(dd).some((x) => /VERI\*FACTU/.test(x)));
   ok('1e. muestra el correo del dueño y los contadores', /ana@esquina\.com/.test(e.texto(a)) && /Locales: 1 activos de 1/.test(e.texto(a)) && /Usuarios: 2 activos de 2/.test(e.texto(a)), e.texto(a));
   ok('1f. sin dueño: aviso y botón para crearlo', /Sin dueño todavía/.test(e.texto(b)) && nombresBotones(b).includes('Añadir dueño'));
   ok('1g. el nombre con HTML se pinta como texto y no ejecuta nada',
@@ -608,6 +609,81 @@ async function abrirPanel(e, opts) {
   const rep = entorno({ rpc: servidorBase() });
   await abrirPanel(rep);
   ok('10j. panelAbierto distingue usuarios', rep.P.panelAbierto('admin-1') === true && rep.P.panelAbierto('otro') === false);
+}
+
+// ---- 11. VERI*FACTU de producción desde la consola (D6 6d-6) ----
+{
+  const montajes = [];
+  let desmontados = 0;
+  const e = entorno({
+    rpc: servidorBase({
+      plataforma_listar_locales: (c) => c.p_empresa_id === 'empresa-b'
+        ? { ok: true, empresa_id: 'empresa-b', locales: [{ id: 'loc-b1', nombre: 'Centro', activo: true }, { id: 'loc-b2', nombre: '<b>Viejo</b>', activo: false }] }
+        : { ok: true, empresa_id: c.p_empresa_id, locales: [{ id: 'loc-a1', nombre: 'Único', activo: true }] },
+      abc_verifactu_prod_estado_local: (c) => ({ ok: true, activo: false, eco: c })
+    }),
+    funcion: async (nombre, cuerpo) => {
+      if (nombre === 'verifactu-worker') { const err = new Error('El servidor no tiene el certificado'); err.status = 409; err.datos = { ok: false, motivo: 'SIN_CERTIFICADO' }; throw err; }
+      throw new Error('función no prevista');
+    }
+  });
+  e.w.__laVerifactuProduccionMontar = (nodo, op) => { montajes.push({ nodo, op }); return () => { desmontados++; }; };
+  await abrirPanel(e);
+  e.clic(e.boton('VERI*FACTU · producción', e.tarjeta('empresa-a')));
+  await esperar(() => montajes.length === 1, 'monta la sección del único local');
+  const dlg = e.dialogo();
+  ok('11a. pide los locales de esa empresa por el canal de la consola', e.llamadas('plataforma_listar_locales').length === 1
+    && e.llamadas('plataforma_listar_locales')[0].cuerpo.p_empresa_id === 'empresa-a' && e.llamadas('plataforma_listar_locales')[0].token === SESION.access_token);
+  ok('11b. con un solo local no hay selector; monta la sección de ese local dentro del diálogo', !e.q('[data-verifactu-consola-local]', dlg)
+    && montajes[0].op.empresaId === 'empresa-a' && montajes[0].op.localId === 'loc-a1' && dlg.contains(montajes[0].nodo) && /Único/.test(e.texto(dlg)));
+  const cli = montajes[0].op.cliente;
+  const r1 = await cli.rpc('abc_verifactu_prod_estado_local', { p_empresa_id: 'empresa-a', p_local_id: 'loc-a1' });
+  ok('11c. el cliente de la sección llama por el canal estrecho y devuelve {data, error}', r1.error === null && r1.data.ok === true
+    && e.llamadas('abc_verifactu_prod_estado_local').length === 1);
+  const antes = e.log.rpc.length;
+  const r2 = await cli.rpc('plataforma_eliminar_empresa', { p_empresa_id: 'empresa-a' });
+  const r3 = await cli.rpc('abc_verifactu_qa_estado_local', {});
+  ok('11d. el cliente no deja salir nada que no sea de VERI*FACTU de producción', r2.error && r3.error && e.log.rpc.length === antes);
+  const r4 = await cli.functions.invoke('plataforma-crear-propietario', { body: {} });
+  ok('11e. solo puede llamar al trabajador de producción', r4.error && e.log.funcion.length === 0);
+  const r5 = await cli.functions.invoke('verifactu-worker', { body: { modo: 'MANUAL', empresaId: 'empresa-a' } });
+  const det = r5.error ? await r5.error.context.json() : null;
+  ok('11f. si el trabajador responde con error, la sección recibe el motivo', e.log.funcion.length === 1 && e.log.funcion[0].nombre === 'verifactu-worker'
+    && e.log.funcion[0].cuerpo.modo === 'MANUAL' && det && det.motivo === 'SIN_CERTIFICADO', JSON.stringify(det));
+  e.clic(e.boton('Cerrar', dlg));
+  ok('11g. al cerrar se desmonta la sección y se cierra el diálogo', desmontados === 1 && !e.dialogo());
+
+  e.clic(e.boton('VERI*FACTU · producción', e.tarjeta('empresa-b')));
+  await esperar(() => montajes.length === 2, 'monta la sección del primer local');
+  const dlg2 = e.dialogo();
+  const sel = e.q('[data-verifactu-consola-local]', dlg2);
+  ok('11h. con varios locales hay selector (activos primero) y los nombres son texto', sel && sel.options.length === 2 && sel.options[0].value === 'loc-b1'
+    && /\(desactivado\)/.test(sel.options[1].textContent) && e.qa('b', dlg2).length === 0 && montajes[1].op.localId === 'loc-b1');
+  sel.value = 'loc-b2';
+  sel.dispatchEvent(new e.w.Event('change', { bubbles: true }));
+  ok('11i. al cambiar de local se desmonta la anterior y se monta la del nuevo', montajes.length === 3 && montajes[2].op.localId === 'loc-b2' && desmontados === 2);
+  e.d.dispatchEvent(new e.w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  ok('11j. Escape también desmonta la sección', desmontados === 3 && !e.dialogo());
+
+  const sinApp = entorno({ rpc: servidorBase({ plataforma_listar_locales: () => ({ ok: true, locales: [{ id: 'l1', nombre: 'L', activo: true }] }) }) });
+  await abrirPanel(sinApp);
+  sinApp.clic(sinApp.boton('VERI*FACTU · producción', sinApp.tarjeta('empresa-a')));
+  await esperar(() => /todavía no ha terminado de cargar/.test(sinApp.texto(sinApp.dialogo())), 'aviso sin la aplicación cargada');
+  ok('11k. si la aplicación aún no ha cargado, lo dice y no rompe', !!sinApp.dialogo());
+
+  const noAdmin = entorno({ rpc: servidorBase({ plataforma_listar_locales: () => ({ ok: false, motivo: 'SIN_PERMISO' }) }) });
+  noAdmin.w.__laVerifactuProduccionMontar = () => { throw new Error('no debería montarse'); };
+  await abrirPanel(noAdmin);
+  noAdmin.clic(noAdmin.boton('VERI*FACTU · producción', noAdmin.tarjeta('empresa-a')));
+  await esperar(() => /Solo el administrador de la plataforma/.test(noAdmin.texto(noAdmin.dialogo())), 'aviso sin permiso');
+  ok('11l. si el servidor dice que no es el administrador, no monta nada', !!noAdmin.dialogo());
+
+  const vacia = entorno({ rpc: servidorBase({ plataforma_listar_locales: () => ({ ok: true, locales: [] }) }) });
+  vacia.w.__laVerifactuProduccionMontar = () => { throw new Error('no debería montarse'); };
+  await abrirPanel(vacia);
+  vacia.clic(vacia.boton('VERI*FACTU · producción', vacia.tarjeta('empresa-a')));
+  await esperar(() => /no tiene ningún local/.test(vacia.texto(vacia.dialogo())), 'aviso sin locales');
+  ok('11m. una empresa sin locales lo dice', true);
 }
 
 // ---- Resultado ----

@@ -19,7 +19,7 @@ test("fuente.js y la copia recuperada siguen iguales", () => {
 test("la sección se monta en Fiscalidad sin depender del modo QA y solo aparece si el servidor lo permite", () => {
   assert.ok(inicio > 0 && fin > inicio);
   assert.ok(fuente.includes("    !modoFiscalLocal && empresaId && localId ? h(VerifactuProduccionAdmin, { empresaId, localId }) : null,\n"));
-  assert.ok(comp.includes('configRpc("abc_verifactu_prod_estado_local", { p_empresa_id: empresaId, p_local_id: localId })'));
+  assert.ok(comp.includes('verifactuProdRpc("abc_verifactu_prod_estado_local", { p_empresa_id: empresaId, p_local_id: localId })'));
   assert.ok(comp.includes("if (!datos) return null;"));
   // Si la función no existe o falla, no se muestra nada (nunca producción a medias).
   assert.ok(/catch \(_\) \{[\s\S]{0,200}setDatos\(null\)/.test(comp));
@@ -30,14 +30,14 @@ test("la sección se monta en Fiscalidad sin depender del modo QA y solo aparece
 test("encender exige la frase y un motivo; apagar y desactivar solo el motivo", () => {
   assert.ok(comp.includes('var VERIFACTU_PROD_FRASE = "ACTIVAR PRODUCCION";'));
   assert.ok(comp.includes('accion.tipo === "ENCENDER" ? motivoValido && accion.frase === VERIFACTU_PROD_FRASE'));
-  assert.ok(comp.includes('configRpc("abc_verifactu_prod_interruptor", { p_activo: encender, p_confirmacion: encender ? accion.frase : null, p_motivo: motivo, p_operation_id: accion.op })'));
+  assert.ok(comp.includes('verifactuProdRpc("abc_verifactu_prod_interruptor", { p_activo: encender, p_confirmacion: encender ? accion.frase : null, p_motivo: motivo, p_operation_id: accion.op })'));
   assert.ok(comp.includes(": motivoValido);"));
   assert.ok(comp.includes("disabled: datos.identidad_lista !== true"));
 });
 
 test("activar un negocio: NIF escrito a mano y referencia del certificado, nunca el certificado", () => {
   assert.ok(comp.includes("/^[A-Z0-9]{9}$/.test(nifEscrito) && /^[A-Z0-9_]{1,40}$/.test(referencia)"));
-  assert.ok(comp.includes('configRpc("abc_verifactu_prod_activar_obligado", { p_empresa_id: empresaId, p_entidad_fiscal_id: entidad.entidad_fiscal_id, p_nif_escrito: nifEscrito, p_certificado_ref: referencia, p_motivo: motivo, p_operation_id: accion.op })'));
+  assert.ok(comp.includes('verifactuProdRpc("abc_verifactu_prod_activar_obligado", { p_empresa_id: empresaId, p_entidad_fiscal_id: entidad.entidad_fiscal_id, p_nif_escrito: nifEscrito, p_certificado_ref: referencia, p_motivo: motivo, p_operation_id: accion.op })'));
   assert.ok(comp.includes("disabled: entidad.simulada === true || entidad.tiene_nif !== true"));
   assert.equal(/BEGIN CERTIFICATE|PRIVATE KEY|type: "file"|FileReader/.test(comp), false);
   assert.equal(/"[A-Z0-9]{8}[A-Z]"/.test(comp), false);
@@ -81,7 +81,7 @@ test("paso 6d-5: el negocio activado descarga la copia oficial de sus registros 
   const i = fuente.indexOf("function VerifactuExportarProduccion(");
   assert.ok(i > 0, "falta VerifactuExportarProduccion");
   const exp = fuente.slice(i, fuente.indexOf("function verifactuQaDescargar(", i));
-  assert.match(exp, /configRpc\("abc_verifactu_prod_negocio", \{ p_empresa_id: empresaId, p_local_id: localId \}\)/);
+  assert.match(exp, /verifactuProdRpc\("abc_verifactu_prod_negocio", \{ p_empresa_id: empresaId, p_local_id: localId \}\)/);
   // Solo aparece si el negocio está o estuvo activado para producción.
   assert.match(exp, /if \(!negocio\?\.ok \|\| !negocio\.alguna_vez\) return null;/);
   // Solo exporta: ni envía, ni activa, ni toca certificados.
@@ -99,4 +99,28 @@ test("paso 6d-5: el negocio activado descarga la copia oficial de sus registros 
 test("paso 6d-5: la sección de exportación va justo después de la del administrador, fuera del modo de pruebas", () => {
   assert.ok(fuente.includes("    !modoFiscalLocal && empresaId && localId ? h(VerifactuProduccionAdmin, { empresaId, localId }) : null,\n    !modoFiscalLocal && empresaId && localId ? h(VerifactuExportarProduccion, { empresaId, localId }) : null,\n"));
   assert.equal(desde(fuente).includes("function VerifactuExportarProduccion("), desde(recuperado).includes("function VerifactuExportarProduccion("));
+});
+
+test("paso 6d-6: la consola de la plataforma monta la misma sección con su propio cliente, sin tocar el resto de la aplicación", () => {
+  const ini = fuente.indexOf("let verifactuProdClienteConsola = null;");
+  assert.ok(ini > 0 && ini < fuente.indexOf("function VerifactuExportarProduccion("), "el cliente de la consola se declara antes de las secciones");
+  assert.ok(fuente.includes("return verifactuProdClienteConsola || configCliente();"), "dentro de la aplicación sigue el cliente de siempre");
+  // Las tres secciones de producción ya no llaman al cliente general directamente.
+  for (const [desdeTxt, hastaTxt] of [
+    ["function VerifactuExportarProduccion(", "function verifactuQaDescargar("],
+    ["function DeclaracionResponsableVerifactu(", "function verifactuProdOperacion("],
+    ["function VerifactuProduccionAdmin(", "function montarVerifactuProduccionConsola("],
+  ]) {
+    const trozo = fuente.slice(fuente.indexOf(desdeTxt), fuente.indexOf(hastaTxt, fuente.indexOf(desdeTxt)));
+    assert.ok(trozo.length > 100 && !/configRpc\(|configCliente\(\)/.test(trozo), `${desdeTxt} usa verifactuProdRpc/verifactuProdCliente`);
+  }
+  const montar = fuente.slice(fuente.indexOf("function montarVerifactuProduccionConsola("), fuente.indexOf("window.__laVerifactuProduccionMontar = montarVerifactuProduccionConsola;"));
+  assert.ok(montar.includes("if (!nodo || !empresaId || !localId) return () => {};"));
+  assert.ok(montar.includes("verifactuProdClienteConsola = opciones.cliente || null;"));
+  assert.ok(montar.includes("h(VerifactuProduccionAdmin, { empresaId, localId })") && montar.includes("h(VerifactuExportarProduccion, { empresaId, localId })"));
+  assert.ok(montar.includes("raiz.unmount()") && montar.includes("verifactuProdClienteConsola = null;"), "al desmontar se olvida el cliente de la consola");
+  assert.ok(fuente.includes('if (typeof window !== "undefined") window.__laVerifactuProduccionMontar = montarVerifactuProduccionConsola;'));
+  // Nada de esto cambia en el modo de pruebas: la sección de pruebas sigue con el cliente de la aplicación.
+  const qa = fuente.slice(fuente.indexOf("function VerifactuPanelQa("), fuente.indexOf("function ConfigFiscalSelect("));
+  assert.ok(/configRpc\("abc_verifactu_qa_estado_local"/.test(qa) && !qa.includes("verifactuProdClienteConsola"));
 });

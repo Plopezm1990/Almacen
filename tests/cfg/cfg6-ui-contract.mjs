@@ -107,7 +107,7 @@ for (const l of llamadas) {
   }
 }
 assert.equal(llamadas.filter((l) => l.nombre.startsWith("abc_configurar_")).length, 9, "nueve llamadas que cambian algo, incluyendo terminales y cajas físicas");
-assert.ok(!/\.supabase|supabase\.rpc\(/.test(comp.replace(/const \{ data, error \} = await supabase\.rpc\(nombre, parametros\);/, "")), "el componente solo llama al servidor a través de configRpc");
+assert.ok(!/\.supabase|supabase\.rpc\(/.test(comp.replace(/const \{ data, error \} = await supabase\.rpc\(nombre, parametros\);/g, "")), "el componente solo llama al servidor a través de configRpc (o verifactuProdRpc, su copia para la consola)");
 const tablas = [...comp.matchAll(/\.from\("([a-z_]+)"\)/g)].map((m) => m[1]);
 // 20/11/2026. Esta comprobación estuvo en rojo a propósito durante dos días y
 // ya no lo está. Queda escrito por qué, porque la lista de abajo no se puede

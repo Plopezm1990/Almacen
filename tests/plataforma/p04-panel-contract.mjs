@@ -130,7 +130,8 @@ const J = (x) => JSON.parse(JSON.stringify(x));
 
 // ---- 5. Botones por estado, textos y errores ----
 {
-  assert.deepEqual(J(puro.accionesDe({ activa: true })), ['desactivar', 'anadir_dueno']);
+  // D6 6d-6: las empresas activas también ofrecen la sección VERI*FACTU de producción.
+  assert.deepEqual(J(puro.accionesDe({ activa: true })), ['desactivar', 'anadir_dueno', 'verifactu']);
   assert.deepEqual(J(puro.accionesDe({ activa: false, baja_en: '2026-10-01T10:00:00Z' })), ['reactivar', 'copia', 'eliminar']);
   assert.deepEqual(J(puro.accionesDe({ activa: false, baja_en: null })), ['reactivar', 'registrar_baja'], 'sin baja registrada no se ofrece borrar');
   assert.deepEqual(J(puro.accionesDe(null)), []);
@@ -182,12 +183,18 @@ const J = (x) => JSON.parse(JSON.stringify(x));
     'bootstrap_owner_instalacion', 'mfa_politica_leer', 'obtener_contexto_instalacion_ui', 'obtener_estado_instalacion',
     'plataforma_crear_empresa', 'plataforma_desactivar_empresa', 'plataforma_eliminar_empresa', 'plataforma_estado',
     'plataforma_exportar_empresa', 'plataforma_listar_empresas', 'plataforma_mi_estado_password', 'plataforma_preparar_eliminacion',
-    'plataforma_reactivar_empresa', 'plataforma_resumen_eliminacion'
-  ]);
+    'plataforma_reactivar_empresa', 'plataforma_resumen_eliminacion',
+    // 20/12/2026 (D6 6d-6): sección VERI*FACTU de producción en la consola. El administrador no pertenece a ningún negocio y
+    // la barrera no se abre para él. Todas comprueban en el servidor que quien llama es el administrador de la plataforma
+    // (la declaración de pruebas sigue pidiendo permisos en el local).
+    'abc_verifactu_declaracion_firmar', 'abc_verifactu_declaracion_leer', 'abc_verifactu_prod_activar_obligado',
+    'abc_verifactu_prod_desactivar_obligado', 'abc_verifactu_prod_estado_local', 'abc_verifactu_prod_interruptor',
+    'abc_verifactu_prod_negocio', 'plataforma_listar_locales'
+  ].sort());
   assert.ok(!permitidos.includes('plataforma_asignar_propietario'), 'asignar dueño solo lo llama la función de servidor, nunca el navegador');
 
   const fun = prelock.match(/var FUNCIONES_PERMITIDAS = \{([\s\S]*?)\n  \};/)[1];
-  assert.deepEqual([...fun.matchAll(/"([a-z0-9-]+)":\s*true/g)].map((m) => m[1]), ['plataforma-crear-propietario']);
+  assert.deepEqual([...fun.matchAll(/"([a-z0-9-]+)":\s*true/g)].map((m) => m[1]), ['plataforma-crear-propietario', 'verifactu-worker']);
   // La lista blanca se comprueba antes de cualquier fetch y la URL solo se arma con el nombre ya validado.
   const cuerpo = prelock.slice(prelock.indexOf('window.__laOwnerBootstrapFunction'));
   assert.ok(cuerpo.indexOf('FUNCIONES_PERMITIDAS[nombre]') < cuerpo.indexOf('fetchNativo('));
@@ -199,11 +206,21 @@ const J = (x) => JSON.parse(JSON.stringify(x));
   for (const n of llamadasRpc) assert.ok(permitidos.includes(n), `${n} no está en la lista blanca`);
   assert.deepEqual([...llamadasRpc].sort(), [
     'plataforma_crear_empresa', 'plataforma_desactivar_empresa', 'plataforma_eliminar_empresa', 'plataforma_exportar_empresa',
-    'plataforma_listar_empresas', 'plataforma_preparar_eliminacion', 'plataforma_reactivar_empresa', 'plataforma_resumen_eliminacion'
+    'plataforma_listar_empresas', 'plataforma_listar_locales', 'plataforma_preparar_eliminacion', 'plataforma_reactivar_empresa',
+    'plataforma_resumen_eliminacion'
   ]);
+  // La sección de producción montada en la consola solo deja salir sus propias llamadas, todas en la lista blanca.
+  const rpcConsola = panelSrc.match(/var VERIFACTU_RPC_CONSOLA = \{([\s\S]*?)\n  \};/)[1];
+  const nombresConsola = [...rpcConsola.matchAll(/^\s*([a-z_0-9]+):\s*true/gm)].map((m) => m[1]);
+  assert.equal(nombresConsola.length, 7);
+  for (const n of nombresConsola) assert.ok(permitidos.includes(n) && n.startsWith('abc_verifactu_'), `${n} no debería salir desde la consola`);
+  assert.match(panelSrc, /if \(VERIFACTU_RPC_CONSOLA\[nombre\] !== true\) return/);
+  assert.match(panelSrc, /if \(nombre !== VERIFACTU_FUNCION_CONSOLA\) return/);
+  assert.match(panelSrc, /var VERIFACTU_FUNCION_CONSOLA = "verifactu-worker";/);
   assert.match(panelSrc, /var FUNCION_PROPIETARIO = "plataforma-crear-propietario";/);
   const llamadasFuncion = [...panelSrc.matchAll(/await funcion\(([A-Za-z_"-]+)/g)].map((m) => m[1]);
-  assert.deepEqual(llamadasFuncion, ['FUNCION_PROPIETARIO', 'FUNCION_PROPIETARIO'], 'solo se llama a la función de crear dueño');
+  assert.deepEqual(llamadasFuncion, ['FUNCION_PROPIETARIO', 'VERIFACTU_FUNCION_CONSOLA', 'FUNCION_PROPIETARIO'],
+    'solo se llama a la función de crear dueño y, desde la sección de producción, al trabajador de producción');
   console.log('P04_CANALES_SOLO_LO_PREVISTO=PASS');
 }
 
