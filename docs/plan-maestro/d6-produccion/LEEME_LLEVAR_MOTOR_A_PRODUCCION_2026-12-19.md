@@ -123,6 +123,18 @@ Se comparó lo que llama el programa de la rama (los ficheros que carga `index.h
 
 Conclusión: publicar el programa no deja ninguna pantalla de producción sin su función de servidor.
 
+### Paso 5 (20/12, en curso)
+
+- Plopezm1990/Almacen#261 fusionada en `main` (commit `b7aa6998`) con la autorización del paso 5.
+- La web de producción (Netlify) se publica desde la rama `release`, no desde `main`. Para publicar se abrió Plopezm1990/Almacen#262 (`main` → `release`).
+- La puerta obligatoria `gate-final` de `release` falló en tres comprobaciones que solo corren hacia `release`. Ninguna es un fallo de la aplicación:
+  - faltaba `xmllint` en el runner;
+  - el build de comprobación no encontraba los módulos `./fiscal/*`, que se cargan en tiempo de ejecución;
+  - el registro D6 de trabajadores no encajaba en el perímetro P2.
+- El arreglo, que solo toca CI, está en Plopezm1990/Almacen#263 hacia `main`, con todas las comprobaciones en verde. Falta fusionarla; después la #262 vuelve a pasar la puerta y se fusiona para publicar.
+- Mientras tanto la web de producción sigue con la versión anterior (`75fd97b6`) y el interruptor VERI*FACTU sigue apagado.
+
+
 ## 6. Después (no forma parte de este paso)
 
 Lo hace el propietario cuando decida el primer negocio (decisión 3):
