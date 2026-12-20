@@ -643,6 +643,16 @@ function notificarFalloCargaPM16(key, motivo, error) {
   if (typeof window === "undefined" || typeof window.dispatchEvent !== "function") return;
   window.dispatchEvent(new CustomEvent("fallo-carga", { detail: { key, motivo, mensaje: error && error.message } }));
 }
+// E2 (20/12/2026): mientras la consola de la plataforma (o la pantalla «Elige tu contraseña») tapa la aplicación del negocio,
+// esa aplicación sigue montada por detrás con la barrera cerrada: el administrador no pertenece a ningún negocio. Sus lecturas
+// no pueden llegar a ningún sitio y antes acababan, al rato, en «No se pudo cargar … El almacenamiento no respondió a tiempo» en la
+// consola. Con la aplicación tapada no se lee ni se avisa: se devuelve el valor por defecto. Al pasar del panel a la aplicación la
+// página siempre se recarga (plataforma-panel.js), así que la aplicación vuelve a cargar de verdad con la barrera ya validada.
+function aplicacionTapadaPorPlataformaE2() {
+  if (typeof document === "undefined" || !document.documentElement) return false;
+  return document.documentElement.classList.contains("la-plataforma-abierta")
+    || !!(typeof document.getElementById === "function" && (document.getElementById("la-plataforma-root") || document.getElementById("la-plataforma-cambio-root")));
+}
 async function loadKey(key, fallback, retries = 2) {
   // Una lectura del adaptador puede quedar pendiente indefinidamente si una
   // pestaña conserva una conexión de IndexedDB o si una capa de sincronización
@@ -667,6 +677,7 @@ async function loadKey(key, fallback, retries = 2) {
   }
   const limiteLectura = typeof window !== "undefined" && window.__nubeActiva === true ? 7500 : 1500;
   for (let attempt = 0; attempt <= retries; attempt++) {
+    if (aplicacionTapadaPorPlataformaE2()) return fallback;
     let res;
     try {
       const lectura = window.storage.get(key, false);
@@ -678,6 +689,8 @@ async function loadKey(key, fallback, retries = 2) {
         ])
         : await lectura;
     } catch (e2) {
+      // E2: la consola de la plataforma se abrió mientras esta lectura esperaba: no es un fallo de carga.
+      if (aplicacionTapadaPorPlataformaE2()) return fallback;
       if (attempt === retries) {
         const motivo = motivoFalloCargaPM16(e2);
         console.error("No se pudo cargar", key, "tras varios intentos:", e2);

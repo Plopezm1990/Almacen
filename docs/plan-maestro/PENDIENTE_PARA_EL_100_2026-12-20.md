@@ -52,7 +52,7 @@ Decididas el 20/12: el propietario acepta todas las recomendaciones (columna «D
 | # | Qué | Quién |
 |---|---|---|
 | E1 | H-15: el aviso «Piso por reponer» no se apaga al reponer | Claude. **Hecho en el programa** (20/12): ahora descuenta los traspasos al piso. Sin migración: [E1_PISO_POR_REPONER_SE_APAGA_2026-12-20.md](E1_PISO_POR_REPONER_SE_APAGA_2026-12-20.md). Falta la prueba visual de Codex |
-| E2 | En la consola del administrador, el navegador muestra avisos «El almacenamiento no respondió a tiempo». Vienen de la aplicación del negocio, que intenta cargar en segundo plano. No afectan a nada, pero ensucian la consola | Claude |
+| E2 | En la consola del administrador, el navegador muestra avisos «El almacenamiento no respondió a tiempo». Vienen de la aplicación del negocio, que intenta cargar en segundo plano. No afectan a nada, pero ensucian la consola | Claude. **Hecho en el programa** (20/12): con el panel o la pantalla de contraseña abiertos, la aplicación de detrás ya no lee ni avisa. Sin migración: [E2_CONSOLA_PLATAFORMA_SIN_AVISOS_2026-12-20.md](E2_CONSOLA_PLATAFORMA_SIN_AVISOS_2026-12-20.md). Falta mirarlo con la cuenta real del administrador |
 | E3 | Limpieza de QA: cuentas de prueba, cuentas abiertas, ventas sin documento y stock del agua. No se toca QA-A1 sin autorización | Propietario decide qué se limpia |
 | E4 | F1-02: el terminal sembrado de QA-A2 no tiene un identificador estándar (solo datos de QA) | Claude, con E3 |
 | E5 | H-07: la maqueta externa (fuera de este repositorio) sigue con la disposición antigua. Solo afecta a la documentación | — |
