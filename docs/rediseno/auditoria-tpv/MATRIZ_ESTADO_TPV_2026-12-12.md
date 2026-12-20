@@ -21,7 +21,7 @@
 | PR #244 (selector de caja física) | **Publicado con el PR #250** (13/12); cerrado sin fusionar porque su contenido ya estaba en `release`. Probado con varias cajas en 1440/1024/390 px ([Fase 2](FASE_2_SELECTOR_CAJAS_QA_A2_2026-12-13.md)) |
 | PR #245 (tarjeta simulada QA-A2) | **Publicado con el PR #250** (13/12; GitHub lo marca como fusionado). Contiene #244 ([Fase A](FASE_A_REVISION_PR244_PR245_2026-12-13.md)) |
 | Migraciones de las correcciones | Las 14 de la auditoría (`20261126120000` … `20261128160000`) están en `supabase/migrations` de `release` |
-| `20261130190000_abc_f5_c04_final_hardening` | Excluida de `release` a propósito: sus permisos se tienen que corregir antes ([promoción F5][promo]) |
+| `20261130190000_abc_f5_c04_final_hardening` | Excluida de `release` a propósito ([promoción F5][promo]). **Resuelto el 20/12:** su contenido entró en producción el 12/12 dentro de B1 con el permiso corregido, y la prueba `tests/rediseno/b3-lectura-caja-rls-pglite-contract.mjs` comprueba la lectura de caja como `authenticated` (punto B3 de la lista del 100 %) |
 
 **Producción: comprobada en la Fase 0 (solo lectura, 12/12/2026; ver [cierre de la Fase 0][fase0]).** Las frases «producción no se ha tocado» de los documentos de noviembre **ya no describen el estado actual**:
 

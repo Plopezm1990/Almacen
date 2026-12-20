@@ -26,7 +26,7 @@ Cada punto dice quién lo tiene que hacer:
 |---|---|---|---|
 | B1 | Política de segundo factor en producción (P-03 / D3). Hoy producción no tiene ninguna y el único Propietario no tiene factor inscrito | Propietario decide; Claude la aplica con autorización | **Decisión pendiente** |
 | B2 | Contraseña inicial de las cuentas existentes (D5): adoptada el 28/11, falta ejecutarla o confirmarla | Propietario confirma; Claude la aplica | Pendiente |
-| B3 | Migración `20261130190000_abc_f5_c04_final_hardening`: excluida de `release` porque hay que corregir sus permisos | Claude | Pendiente |
+| B3 | Migración `20261130190000_abc_f5_c04_final_hardening`: excluida de `release` porque hay que corregir sus permisos | Claude | **Hecho** (20/12). Su contenido ya llegó a producción el 12/12 dentro de B1 (`20261212140000_b1_tpv_y_caja_igualar_produccion`), con el permiso corregido. Comprobado en producción y QA (solo lectura): función, permisos y las cinco políticas idénticos. Añadida la prueba RLS como `authenticated` que pidió Astra: `tests/rediseno/b3-lectura-caja-rls-pglite-contract.mjs` (35 comprobaciones). No hace falta ninguna migración nueva |
 
 ## C. Pruebas que faltan con aparatos reales
 
