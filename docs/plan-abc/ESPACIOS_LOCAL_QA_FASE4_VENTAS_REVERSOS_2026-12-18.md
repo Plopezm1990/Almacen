@@ -1,6 +1,6 @@
 # Espacios por local — Fase 4: ventas y reversos
 
-Estado: implementado y endurecido en QA, pendiente de pruebas funcionales autenticadas y revisión antes de pasar a producción.
+Estado: cerrado en QA; pruebas autenticadas, limpieza, CI y revisión del PR completados. Producción fuera de alcance.
 
 ## Objetivo
 
@@ -44,6 +44,14 @@ Conectar el ledger espacial con las dos RPC base de consumo (`registrar_venta_st
 8. Repetir todos los contratos CI y registrar la evidencia en la matriz.
 
 La revisión Astra del primer corte encontró y se corrigió antes de activar QA: colisión de claves de carrito, falta de conciliación entre modelos, fallback incorrecto en `PAUSADO`, reverso ABC incompleto, payload de reverso unitario, orden de bloqueos y detalle durable incompleto. La revisión no sustituye las pruebas autenticadas.
+
+## Cierre posterior de QA
+
+La prueba autenticada de QA-A2, la cancelación/reversión controlada, el cierre
+de sesión y la limpieza se documentan en `ESPACIOS_LOCAL_QA_FASE5_INVENTARIOS_CIERRES_2026-12-18.md`.
+La comprobación final deja QA-A2 en `PREPARADO`, QA-A1 sin filas nuevas y
+producción sin cambios. El CI del PR #260 terminó con 35/35 comprobaciones sin
+fallos.
 
 ## Criterio de aceptación
 

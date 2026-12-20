@@ -1,6 +1,6 @@
 # Espacios por local — Fase 5: inventarios, cierres y trazabilidad
 
-Estado: en curso. El diagnóstico de solo lectura está implementado en QA y conectado a la consulta de estado del cierre; el inicio y el cierre documental del inventario espacial ya están cableados en la interfaz con fallback seguro, pero siguen pendientes la unificación completa tras recarga, el orden global de bloqueos y las pruebas aisladas/autenticadas en la pantalla.
+Estado: cerrado en QA. El diagnóstico de solo lectura, la persistencia, la prueba autenticada, la limpieza, el CI y la documentación final están completados. Producción permanece fuera de alcance.
 
 ## Decisión funcional
 
@@ -545,3 +545,36 @@ La regeneración del CI sobre `722b72b3` terminó correctamente: `node-y-postgre
 los bloques PostgreSQL/PGlite, `gate-final` y el resto de comprobaciones
 obligatorias quedaron en verde. Netlify dejó el preview listo y no hay fallos
 pendientes en la revisión automática.
+
+## Cierre definitivo del objetivo — PR #260
+
+La integración final con `release` quedó publicada en el commit `2c35175b`
+mediante un merge commit, sin reescribir la historia de la rama. El PR [#260](https://github.com/Plopezm1990/Almacen/pull/260)
+permanece abierto, en borrador, sin fusionar y con base `release`.
+
+### Evidencia final del servidor QA
+
+La comprobación posterior en `qjqorixtkilwsndqayyx` confirmó:
+
+- migraciones de espacios, coordinación PM12 y permisos PM12 aplicadas en QA;
+- `QA-EMP-A / QA-A2` en `PREPARADO`, versión 3, sin apertura activa;
+- 32 saldos espaciales compatibles en QA-A2;
+- 0 movimientos espaciales de ensayo;
+- 0 sesiones de caja de ensayo abiertas;
+- planta y espacio temporales desactivados;
+- QA-A1 con 0 plantas, 0 espacios y 0 saldos nuevos;
+- producción sin escrituras ni migraciones.
+
+### Evidencia final del repositorio y CI
+
+- manifiesto CI: 469 entradas únicas, 452 contratos activos y 389 activos Node;
+- contratos de estructura, ventas/reversos y cierres/diagnóstico: `PASS`;
+- validador del manifiesto y autopruebas: `PASS`;
+- contrato F7: `OK`;
+- paridad exacta de `fuente.js` y `source-recovery/fuente-recuperado.js`: `PASS`;
+- GitHub CI: 35/35 comprobaciones terminadas sin fallos;
+- Netlify preview: listo.
+
+Con esta evidencia se cierra el objetivo de implementación y validación en QA.
+No se declara producción lista para recibir estas migraciones: cualquier
+promoción requerirá un PR/ventana posterior y autorización específica.
