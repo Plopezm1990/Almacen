@@ -83,3 +83,20 @@ Resultado relevante:
 
 La ausencia de la tabla espacial es el estado esperado antes de la ventana de
 estructura; no constituye autorización para instalarla.
+
+## Reejecución independiente del preflight — 2026-12-20
+
+Se volvió a ejecutar una consulta de solo lectura contra producción
+(`flqercbgpgmmfaakrwkc`) después de actualizar el PR. El resultado actual es:
+
+- `local_plantas`, `local_espacios`, `stock_espacio_saldo` y
+  `stock_espacio_activacion`: no instaladas;
+- `crear_planta_local(text,text,text,text)` y
+  `eliminar_planta_local(text)`: no existen en producción;
+- migraciones registradas cuyo nombre contiene `espacios_locales`: `0`;
+- filas de stock heredado en `stock_ubicacion`: `11`;
+- operaciones registradas en `stock_operaciones`: `9`.
+
+La consulta no realizó escrituras. Confirma que el PR aún no ha sido promovido
+a producción y que la base productiva contiene datos heredados que obligan a
+mantener la barrera de compatibilidad y el rollback documentado.
