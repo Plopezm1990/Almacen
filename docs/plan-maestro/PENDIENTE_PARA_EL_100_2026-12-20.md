@@ -36,13 +36,16 @@ Cada punto dice quién lo tiene que hacer:
 
 ## D. Decisiones de producto abiertas
 
-| # | Pregunta | Recomendación escrita |
-|---|---|---|
-| D-47 | ¿Exigir también en el servidor el permiso para deshacer un reparto? | Sí, si deshacer debe estar más restringido que repartir |
-| D-05 | Devolución parcial del anticipo; señales en efectivo en el arqueo | Primero llevar al arqueo la señal y su reverso |
-| D-06 | Vale regalo, ticket por correo y tipo de negocio: ¿a migraciones reales? | Solo si van a producción |
-| D-19 | Datos del «modo local» al entrar con sesión | Pedir confirmación antes de subirlos |
-| D-28 | Pantalla para resolver una a una las cuentas con pedido sin cobrar | Sí: cobrar o anular desde una lista |
+Decididas el 20/12: el propietario acepta todas las recomendaciones (columna «Decisión»).
+
+| # | Pregunta | Recomendación escrita | Decisión |
+|---|---|---|---|
+| D-47 | ¿Exigir también en el servidor el permiso para deshacer un reparto? | Sí, si deshacer debe estar más restringido que repartir | Se queda como está (mismo permiso que repartir). Sin trabajo |
+| D-05 | Devolución parcial del anticipo; señales en efectivo en el arqueo | Primero llevar al arqueo la señal y su reverso | Aceptada: primero la señal y su reverso en el arqueo; la devolución parcial, después |
+| D-06 | Vale regalo, ticket por correo y tipo de negocio: ¿a migraciones reales? | Solo si van a producción | Aceptada: siguen solo en QA (`qa-only`). Sin trabajo |
+| D-19 | Datos del «modo local» al entrar con sesión | Pedir confirmación antes de subirlos | Aceptada: preguntar antes de subir los datos del modo local |
+| D-28 | Pantalla para resolver una a una las cuentas con pedido sin cobrar | Sí: cobrar o anular desde una lista | Aceptada: lista para cobrar o anular, sin cierre automático |
+| D-cocina | ¿Cómo confirma la cocina que ha recibido una comanda? (sale de C1) | Tablet con botón «Recibida»; impresora de cocina cuando haya un local real | Aceptada: botón «Recibida» en «Cocina y comandas» |
 
 ## E. Detalles menores
 
