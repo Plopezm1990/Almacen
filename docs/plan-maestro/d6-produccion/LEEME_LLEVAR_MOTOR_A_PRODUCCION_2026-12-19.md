@@ -197,3 +197,7 @@ Las huellas se calculan con la consulta que llevan los candados del paquete.
   2. PR de la rama a `main`.
   3. PR de `main` a `release`, que es lo que publica Netlify.
 - Después, el propietario entra con el administrador, pulsa «VERI*FACTU · producción» en una empresa y comprueba que todo sale apagado.
+- 20/12, con autorización («Autorizo migración y PR»), se aplicó la migración en producción como `abc_verifactu_f6d6_consola_plataforma`.
+  - Antes, solo leyendo: existían `private.es_admin_plataforma()` y `public.locales`, y `plataforma_listar_locales` no existía. La lectura de la declaración tenía la misma huella que QA antes del cambio (`8683ebe4…`).
+  - Después: las huellas son idénticas a QA (`plataforma_listar_locales` `415d7db7…`, `abc_verifactu_declaracion_leer` `361ff13c…`). Las dos son `security definer` con `search_path` vacío. `anon` no puede ejecutarlas. Sin sesión responden SIN_PERMISO. La cola de pg_net está vacía.
+  - Abierta la PR de la rama a `main`, sin fusionar.
