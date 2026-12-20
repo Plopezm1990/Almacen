@@ -188,3 +188,12 @@ Las huellas se calculan con la consulta que llevan los candados del paquete.
 - En QA no se vio porque allí la cuenta de pruebas era a la vez administradora y dueña de una empresa.
 - Arreglo recomendado, pendiente de decisión: llevar la sección VERI*FACTU de producción a la consola de la plataforma, dentro de cada empresa. No tocaría datos de negocios reales ni daría al administrador acceso a la operativa de ningún negocio. La alternativa, hacer al administrador miembro de un negocio, mezcla los papeles y no se recomienda.
 - Producción sigue igual que en la foto inicial: interruptor apagado, sin negocios activados, sin registros y sin envíos.
+
+### Paso 6 (20/12, tercera parte): sección en la consola
+
+- El propietario eligió la consola («Sí, en la consola»). Hecho en la rama y aplicado en QA. Detalle en el apartado 8b de [D6_VERIFACTU_PROPIO_FASE6D_2026-12-19.md](../D6_VERIFACTU_PROPIO_FASE6D_2026-12-19.md).
+- Para producción hacen falta, cada uno con autorización expresa:
+  1. Aplicar la migración `20261220100000_abc_verifactu_f6d6_consola_plataforma.sql`. Solo crea `plataforma_listar_locales` y amplía la lectura de la declaración al administrador. No toca datos.
+  2. PR de la rama a `main`.
+  3. PR de `main` a `release`, que es lo que publica Netlify.
+- Después, el propietario entra con el administrador, pulsa «VERI*FACTU · producción» en una empresa y comprueba que todo sale apagado.

@@ -231,6 +231,54 @@ Está en [d6-produccion/LEEME_LLEVAR_MOTOR_A_PRODUCCION_2026-12-19.md](d6-produc
 - el ensayo en una copia local idéntica a producción;
 - los pasos, en orden, que necesitan autorización.
 
+## 8b. Parte 6: la sección de producción en la consola de la plataforma (hecha en la rama y en QA, 20/12)
+
+Por qué: en producción, el administrador de la plataforma no pertenece a ningún negocio. Entra en la consola de la plataforma y no puede abrir «Configuración del local», que es donde estaba la tarjeta de producción. Se decidió el 20/12 («Sí, en la consola»).
+
+Qué cambia:
+
+- **Consola** (`plataforma-panel.js`): cada empresa activa tiene el botón «VERI*FACTU · producción». Abre un diálogo ancho con la lista de locales de la empresa (un selector si hay más de uno). Dentro monta **la misma sección** de la aplicación: «VERI*FACTU · producción (AEAT real)», la declaración responsable de producción y la exportación. Las empresas desactivadas no tienen el botón.
+- **Aplicación** (`fuente.js` y su copia recuperada): las tres secciones de producción llaman al servidor por `verifactuProdRpc` / `verifactuProdCliente`. Dentro de la aplicación siguen usando el cliente de siempre. Desde la consola usan un cliente propio, que se pasa al montar (`window.__laVerifactuProduccionMontar`) y se olvida al cerrar.
+- **Canal estrecho** (`owner-bootstrap-prelock.js`): la consola no pasa por la barrera de arranque de los negocios. Sus llamadas salen por una lista cerrada, que ahora incluye `plataforma_listar_locales`, las cinco funciones `abc_verifactu_prod_*`, `abc_verifactu_declaracion_leer` / `_firmar` y la función `verifactu-worker`. La consola vuelve a filtrar con su propia lista.
+- **Migración** `20261220100000_abc_verifactu_f6d6_consola_plataforma.sql`:
+  - `plataforma_listar_locales(empresa)` devuelve identificador, nombre y si está activo, solo al administrador. No devuelve datos de la operativa del negocio.
+  - `abc_verifactu_declaracion_leer` también deja leer al administrador. Para los demás, igual que antes.
+  - Las funciones que encienden, activan, firman y envían ya exigían ser administrador y no cambian.
+
+Pruebas:
+
+- PGlite, sección 21:
+  - sin la tabla de locales la migración falla;
+  - lista y aislamiento entre empresas;
+  - SIN_PERMISO para quien no es administrador y sin sesión;
+  - el administrador lee las declaraciones (puede firmar producción, no pruebas);
+  - privilegios, idempotencia y cadena válida.
+- `p04` y `p05`: la consola en un navegador simulado, 113 comprobaciones, incluidos el montaje, el cierre y el rechazo de llamadas fuera de la lista.
+- Estáticas de la sección de producción, mapa de llamadas de arranque (`h55`), `cfg6` y `f7`.
+
+En QA (20/12):
+
+- Migración aplicada. Huellas: `plataforma_listar_locales` `415d7db755427ae54fed952afc4cd726`, `abc_verifactu_declaracion_leer` `361ff13ceed37f9719e74b73890511fc`.
+- Las dos son `security definer` con `search_path` vacío. No las puede ejecutar `anon`. Sin sesión responden SIN_PERMISO.
+
+En el navegador, de forma simulada:
+
+- Se sirvió la rama local con la sesión de pruebas de QA. Las respuestas del administrador se simularon: empresas, locales y producción ficticios. No se escribió nada en QA.
+- Resultado:
+  - dos botones en dos empresas activas;
+  - la sección montada con el local elegido;
+  - al cambiar de local se recarga;
+  - «Encender» deshabilitado sin la declaración firmada;
+  - Escape desmonta;
+  - la empresa sin locales muestra el aviso.
+- Los avisos «El almacenamiento no respondió a tiempo» que salen en la consola del navegador al rato también salen en `main` sin este cambio. La aplicación del negocio intenta cargar en segundo plano y la barrera lo impide, porque el administrador no tiene negocio. No vienen de esta parte.
+
+Falta, con autorización expresa:
+
+1. Aplicar la migración en producción.
+2. Publicar: PR a `main` y después de `main` a `release`.
+3. Que el propietario lo compruebe con el administrador real.
+
 ## 9. Lo que falta del paso 6d
 
 | Parte | Qué | Necesita |
@@ -239,4 +287,5 @@ Está en [d6-produccion/LEEME_LLEVAR_MOTOR_A_PRODUCCION_2026-12-19.md](d6-produc
 | ~~3. QR de producción~~ | Hecho (apartado 5). | — |
 | ~~4. Envío automático de producción~~ | Hecho (apartado 5). | — |
 | **5. Llevar el motor a producción** | **Paquete aplicado en producción el 19/12** con autorización, apagado y comprobado (migraciones `verifactu_motor_produccion_preparar` y `verifactu_motor_produccion`; detalle en el LEEME de `d6-produccion`). `verifactu-worker` desplegado en producción el 19/12 (versión 1, código idéntico al del repositorio). Secretos de Vault (dirección y clave pública) guardados el 19/12; envío automático configurado, interruptor apagado. Programa publicado en producción el 20/12 (`release` `220a4246`), con el interruptor apagado. Falta: comprobación con el administrador real. Preparado y ensayado (apartado 8). Versión de producción de las migraciones 2 a 6d-5 (sin la dirección del trabajador de QA), ensayada en una copia local de producción. Activar pg_net y pg_cron. Poner `solo_produccion` a verdadero. Guardar en Vault la dirección de `verifactu-worker` y la clave pública. Desplegar `verifactu-worker`. Todo con el interruptor apagado. | **Autorización expresa del propietario** para cada cosa que se haga en producción |
+| **5b. Sección en la consola** | Hecha en la rama y aplicada en QA el 20/12 (apartado 8b). Falta aplicarla en producción y publicarla. | **Autorización expresa** |
 | **6. Antes del primer negocio** | El propietario firma la declaración de producción. El negocio da el poder al propietario (apoderamiento) o el propietario guarda el certificado del negocio como secreto (opción A). Después enciende el interruptor. | Decisión 3 y autorización |
