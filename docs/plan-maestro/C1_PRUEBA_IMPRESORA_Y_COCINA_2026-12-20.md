@@ -18,7 +18,7 @@ Necesita: la impresora térmica instalada en el ordenador o tablet del mostrador
 
 1. Entra en QA con tu cuenta de pruebas, en QA-A2, abre caja y haz una venta pequeña (por ejemplo, Agua).
 2. En el historial, abre la venta y pulsa «Ver ticket / reimprimir» → «Imprimir».
-3. En la ventana de impresión elige la impresora térmica. Anota lo que sale en «Tamaño del papel».
+3. Comprueba que el selector «Papel» dice «Rollo 80 mm». En la ventana de impresión elige la impresora térmica y márgenes «Ninguno».
 4. Imprime y comprueba:
    - el ticket ocupa el ancho del papel y no sale diminuto;
    - no hay un trozo de papel en blanco largo al final;
@@ -26,7 +26,9 @@ Necesita: la impresora térmica instalada en el ordenador o tablet del mostrador
    - el texto (razón social, NIF, líneas, total, IVA) se lee bien.
 5. Hazle una foto al ticket y guárdala tú. Para mí basta con que me digas qué ha fallado de esa lista y el modelo de la impresora. **No hace falta que me mandes la foto si sale algún dato personal.**
 
-Si sale reducido o con márgenes, el arreglo es pequeño: un estilo de impresión para rollo de 80 mm (y otro para 58 mm) que Claude prepara, prueba en QA y pasa por PR.
+**Preparado el 20/12 (rama, sin publicar):** junto al botón «Imprimir» hay un selector «Papel» con «Rollo 80 mm» (por defecto) y «Hoja A4». Se guarda en cada aparato. En rollo de 80 mm el ticket se maqueta a 80 mm de ancho, se mide y la hoja mide 80 mm de ancho y justo lo que mide el ticket de alto, sin márgenes; así no sale reducido ni deja papel en blanco. La hoja A4 queda como antes. Prueba en Chrome sin aparato (PDF generado con el mismo estilo): una sola hoja de 80 × 137 mm para un ticket de 6 líneas con QR de 35 mm. Contrato: `tests/fiscal/c1-ticket-papel-80-static-contract.mjs` (6/6). Si una impresora de 58 mm hiciera falta, se añade otra opción.
+
+En la ventana de impresión de Chrome elige la impresora térmica; si el controlador ofrece «Tamaño del papel», pon el rollo de 80 mm y márgenes «Ninguno».
 
 ## Prueba 2 · Pantalla de cocina (se puede hacer ya, en QA)
 

@@ -108668,6 +108668,15 @@ function GestionAlmacen() {
         ::placeholder { color: #9AA5A0; }
         [data-verifactu-qr-matriz] svg { width: 35mm !important; height: 35mm !important; max-width: none !important; }
         .zona-impresion:has([data-verifactu-qr-ticket]) [data-qr-fiscal-preview] { display: none !important; }
+        /* C1 (20/12/2026): rollo térmico de 80 mm (72 mm imprimibles). Se aplica también en pantalla mientras se imprime para medir la altura real. */
+        html.ticket-printing.ticket-papel-80 .modal-ticket-impresion .zona-impresion {
+          width: 80mm !important;
+          max-width: 80mm !important;
+          padding: 2mm 4mm !important;
+          border: 0 !important;
+          border-radius: 0 !important;
+          box-sizing: border-box !important;
+        }
         html.ticket-printing .modal-ticket-impresion [data-qr-fiscal-preview] svg {
           width: 220px !important;
           height: 220px !important;
@@ -130487,6 +130496,15 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
   const [ventaDetalle, setVentaDetalle] = (0, import_react4.useState)(null);
   const [ticketVenta, setTicketVenta] = (0, import_react4.useState)(() => ticketQrQaFixtureInicial(productos));
   const [emisorFiscalTicket, setEmisorFiscalTicket] = (0, import_react4.useState)(null);
+  // C1 (20/12/2026): papel del ticket por dispositivo. Rollo térmico de 80 mm por defecto; «A4» conserva la hoja normal.
+  const [papelTicket, setPapelTicketEstado] = (0, import_react4.useState)(() => {
+    try { return window.localStorage.getItem("la.ticketPapel") === "A4" ? "A4" : "80mm"; } catch { return "80mm"; }
+  });
+  const setPapelTicket = (valor) => {
+    const papel = valor === "A4" ? "A4" : "80mm";
+    setPapelTicketEstado(papel);
+    try { window.localStorage.setItem("la.ticketPapel", papel); } catch {}
+  };
   // Ticket de la última venta rápida: se guarda sin abrirse; el operador decide si lo ve o lo imprime.
   const [ticketUltimaVentaRapida, setTicketUltimaVentaRapida] = (0, import_react4.useState)(null);
   const [imprimirTicketPendiente, setImprimirTicketPendiente] = (0, import_react4.useState)(false);
@@ -130722,13 +130740,18 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
   }
   function imprimirTicketVenta() {
     const root = document.documentElement;
+    const rollo80 = papelTicket !== "A4";
     const limpiarAlturaImpresion = () => {
       root.classList.remove("ticket-printing");
+      root.classList.remove("ticket-papel-80");
       root.style.removeProperty("--ticket-print-height");
+      document.getElementById("la-ticket-pagina-80")?.remove();
       window.removeEventListener("afterprint", limpiarAlturaImpresion);
     };
     window.addEventListener("afterprint", limpiarAlturaImpresion, { once: true });
     root.classList.add("ticket-printing");
+    // C1: en rollo de 80 mm el ticket se maqueta a 80 mm antes de medirlo, y la hoja mide 80 mm de ancho y lo que mida el ticket de alto.
+    if (rollo80) root.classList.add("ticket-papel-80");
     // D6 · fase 6a: el QR tributario se pide al servidor; no se imprime sin él (espera como mucho 4 s).
     const limite = Date.now() + 4e3;
     const imprimirCuandoEsteListo = () => {
@@ -130739,6 +130762,15 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
       }
       const altura = Math.ceil(zona?.scrollHeight || zona?.getBoundingClientRect().height || 0);
       if (altura > 0) root.style.setProperty("--ticket-print-height", `${altura}px`);
+      if (rollo80) {
+        // Va al final de <body> para quedar después de la regla A4 general (gana la última @page).
+        document.getElementById("la-ticket-pagina-80")?.remove();
+        const pagina = document.createElement("style");
+        pagina.id = "la-ticket-pagina-80";
+        const altoMm = Math.max(40, Math.ceil(altura * 25.4 / 96) + 4);
+        pagina.textContent = `@media print { @page { size: 80mm ${altoMm}mm; margin: 0; } }`;
+        document.body.appendChild(pagina);
+      }
       window.print();
     };
     window.requestAnimationFrame(imprimirCuandoEsteListo);
@@ -130873,7 +130905,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
           !tieneNumeroFiscal ? h3("div", { className: "text-[8.5px] mt-1", style: { color: C2.inkSoft } }, "Documento interno del TPV \xB7 pendiente de numeraci\xF3n fiscal") : null
         )
       ),
-      h3("div", { className: "mt-3 flex gap-2 flex-wrap no-imprimir" }, h3(Btn, { onClick: imprimirTicketVenta }, "Imprimir / Guardar PDF"), h3(Btn, { variant: "ghost", onClick: () => setTicketVenta(null) }, "Cerrar ticket"))
+      h3("div", { className: "mt-3 flex gap-2 flex-wrap items-center no-imprimir" }, h3("label", { className: "flex items-center gap-2 text-[12px]", style: { color: C2.inkSoft } }, "Papel", h3("select", { value: papelTicket, "data-ticket-papel": papelTicket, onChange: (e2) => setPapelTicket(e2.target.value), className: "rounded-lg px-2 py-2 text-[12.5px]", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } }, h3("option", { value: "80mm" }, "Rollo 80 mm"), h3("option", { value: "A4" }, "Hoja A4"))), h3(Btn, { onClick: imprimirTicketVenta }, "Imprimir / Guardar PDF"), h3(Btn, { variant: "ghost", onClick: () => setTicketVenta(null) }, "Cerrar ticket"))
     );
   }
   function renderHistorialVentasDetalle() {

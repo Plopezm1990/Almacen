@@ -1,15 +1,15 @@
 {
   "schema": "la-suite-puerta-ci-inventario-v1",
-  "total_inventory": 467,
+  "total_inventory": 468,
   "expected_counts": {
-    "active_contract": 450,
+    "active_contract": 451,
     "historical_expected_fail": 1,
     "utility": 11,
     "diagnostic": 5
   },
   "expected_environment_counts": {
     "node": {
-      "active_contract": 386,
+      "active_contract": 387,
       "historical_expected_fail": 0,
       "utility": 10,
       "diagnostic": 5
@@ -751,6 +751,11 @@
     },
     {
       "path": "tests/f5/pm09/pm09-service-role-caller-inventory.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/fiscal/c1-ticket-papel-80-static-contract.mjs",
       "classification": "active_contract",
       "environment": "node"
     },
