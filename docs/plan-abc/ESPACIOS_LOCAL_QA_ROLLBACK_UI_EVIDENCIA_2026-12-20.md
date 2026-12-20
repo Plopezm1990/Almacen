@@ -32,10 +32,23 @@ La RPC `public.eliminar_espacio_local(text)` se ejecutó primero dentro de una
 transacción con la identidad autenticada de QA-A2 y `ROLLBACK`; devolvió `true`
 para un espacio con saldo 0, 0 movimientos y 0 productos asociados. La misma
 RPC se ejecutó después con `COMMIT` para retirar únicamente ese espacio
-temporal. La planta temporal se dejó desactivada mediante
-`public.actualizar_planta_local`, porque el contrato actual ofrece
-desactivación/reactivación de plantas, pero no una RPC de eliminación de
-plantas.
+temporal.
+
+Después de aplicar en QA-A2 la migración
+`20261220110000_espacios_locales_eliminar_planta_segura.sql`, se verificó la
+eliminación segura de una planta nueva que nunca había tenido espacios:
+
+1. `crear_planta_local(...)` creó la planta temporal con `tuvo_espacios=false`.
+2. `actualizar_planta_local(..., false)` la dejó inactiva.
+3. `eliminar_planta_local(...)` devolvió `true` y eliminó únicamente esa fila.
+4. La auditoría registró `Espacios · eliminar planta` con el motivo
+   `planta_nunca_utilizada`.
+
+También se probó el rechazo de seguridad dentro de una transacción: una planta
+activa con un espacio asociado produjo `planta_activa_debe_desactivarse` y el
+`ROLLBACK` dejó `temp_plants=0` y `temp_spaces=0`. Las plantas históricas
+conservan `tuvo_espacios=true` por compatibilidad y no son eliminables por este
+recorrido. La planta de prueba no se reutilizó ni se borraron datos históricos.
 
 Comprobación posterior:
 
@@ -45,15 +58,41 @@ Comprobación posterior:
 | QA-A2 | 2 | 3 | 32 | 0 |
 
 QA-A2 conserva únicamente sus filas de compatibilidad y las filas de ensayo
-históricas ya existentes; la nueva fila de espacio se eliminó y la nueva planta
-quedó inactiva. Producción no fue consultada para escrituras ni QA-A1 fue
-modificada.
+históricas ya existentes; las filas temporales se eliminaron o se revirtieron.
+Producción no fue modificada y QA-A1 no fue modificada.
 
-## Limitación detectada
+## Contrato de eliminación de plantas
 
-La UI no ofrece “Eliminar planta” y el servidor tampoco expone
-`eliminar_planta_local`. Antes de declarar completo el punto de eliminación de
-plantas hay que decidir e implementar el contrato seguro: bloquear si conserva
-espacios, saldos o historial; permitir solo una planta vacía; exigir el permiso
-`PM12_ESPACIOS_ELIMINAR`; y registrar la auditoría. Este punto queda pendiente
-de la revisión técnica del PR y no se oculta como si estuviera probado.
+El contrato ya queda implementado y documentado en el PR:
+
+- solo se ofrece para plantas inactivas;
+- se bloquea si tiene espacios actuales;
+- se bloquea si la planta ha tenido espacios, saldos o historial
+  (`tuvo_espacios`);
+- exige `PM12_ESPACIOS_ELIMINAR` en el servidor;
+- la operación se ejecuta mediante RPC controlada, no mediante `DELETE` directo
+  desde el navegador;
+- cada eliminación válida deja un registro de auditoría;
+- la UI solo muestra “Eliminar” cuando la planta está inactiva y el permiso está
+  disponible, y solicita confirmación.
+
+## Auditoría responsive del preview
+
+El preview se comprobó autenticado en las tres vistas indicadas en el plan:
+
+- ordenador: `1440×900`;
+- tablet: `1024×768`;
+- móvil: `390×844`.
+
+En móvil el lateral desaparece y el contenido ocupa el viewport. La medición
+final registró `bodyScrollWidth=390` y `docScrollWidth=390`, sin desplazamiento
+horizontal. No hubo errores ni advertencias en consola durante la revisión.
+
+## Estado y límites
+
+La estructura de eliminación está verificada en QA-A2, con datos temporales
+limpios y sin tocar QA-A1 ni producción. Falta únicamente la promoción
+controlada a producción, que requiere ejecutar antes el preflight de solo
+lectura, aplicar la estructura sin activar locales y recibir la autorización
+final específica para cualquier cambio productivo. Este documento no declara
+que producción haya sido modificada.
