@@ -59,5 +59,5 @@ Después del ensayo:
 ## Estado
 
 - QA: migración aplicada.
-- Producción: **no aplicada**. Necesita autorización, como el resto del PR 271.
+- Producción: **migración aplicada el 21/12** con autorización (versión `20261221212256`; cuerpo idéntico a QA; `EXECUTE` solo para `authenticated`). La pantalla se publica con el PR 272 (`main` → `release`).
 - Falta la prueba visual de Codex en QA: en «Cocina y comandas», con la caja abierta, pulsar «Recibida» en una comanda pendiente.
