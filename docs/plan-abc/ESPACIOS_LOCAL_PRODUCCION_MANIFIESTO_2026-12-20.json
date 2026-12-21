@@ -1,0 +1,93 @@
+{
+  "schema": "la-suite-espacios-promocion-v1",
+  "pr": 260,
+  "source_branch": "codex/espacios-locales-qa-20261217-v2",
+  "base_branch": "release",
+  "migration_count": 23,
+  "production_write_authorized": false,
+  "qa_project": "qjqorixtkilwsndqayyx",
+  "production_project": "flqercbgpgmmfaakrwkc",
+  "packages": [
+    {
+      "id": "S",
+      "name": "estructura",
+      "activation_allowed": false,
+      "migrations": [
+        "20261217065626_espacios_locales_estructura.sql",
+        "20261217180000_espacios_locales_admin_hardening.sql",
+        "20261217230000_espacios_locales_stock_nucleo.sql"
+      ],
+      "gate": "preflight_read_only_and_schema_rls_grants_verified"
+    },
+    {
+      "id": "C",
+      "name": "compatibilidad",
+      "activation_allowed": false,
+      "migrations": [
+        "20261218130000_espacios_locales_cubeta_compatibilidad.sql",
+        "20261218200000_espacios_locales_pm12_legacy_guard.sql",
+        "20261218201000_espacios_locales_pm12_inventario_hardening.sql",
+        "20261218220000_espacios_locales_cierres_diagnostico.sql",
+        "20261221100000_espacios_locales_produccion_compatibilidad.sql",
+        "20261221110000_espacios_locales_eliminar_planta_segura.sql",
+        "20261221120000_espacios_locales_eliminar_planta_auth_guard.sql"
+      ],
+      "gate": "legacy_preparado_paused_and_trigger_model_isolation_verified"
+    },
+    {
+      "id": "O",
+      "name": "operacion",
+      "activation_allowed": false,
+      "migrations": [
+        "20261218100000_espacios_locales_writer_adapters.sql",
+        "20261218150000_espacios_locales_traspaso_proyeccion.sql",
+        "20261218170000_espacios_locales_inventario_pm12.sql",
+        "20261218180000_espacios_locales_cancelacion_pm12.sql",
+        "20261218210000_espacios_locales_ventas_reversos.sql",
+        "20261218230000_espacios_locales_pm12_documento_hardening.sql",
+        "20261218240000_espacios_locales_pm12_documento_coordination.sql",
+        "20261218250000_espacios_locales_pm12_p0_incremental.sql",
+        "20261221130000_espacios_locales_revertir_venta_refuerzo_b3.sql",
+        "20261221140000_espacios_locales_venta_espacial_saldo_sin_id.sql",
+        "20261221150000_espacios_locales_pm12_cierre_hora_utc.sql",
+        "20261221160000_espacios_locales_traspaso_resultado_confirmado.sql"
+      ],
+      "gate": "authenticated_single_local_regression_and_rollback_rehearsal"
+    },
+    {
+      "id": "P",
+      "name": "permisos",
+      "activation_allowed": false,
+      "migrations": [
+        "20261218260000_espacios_locales_pm12_permisos_cargos.sql"
+      ],
+      "gate": "production_roles_and_grants_diff_approved"
+    }
+  ],
+  "forbidden_in_this_window": [
+    "QA-A1",
+    "production_local_activation",
+    "destructive_rollback",
+    "deleting_stock_movements",
+    "merging_without_final_authorization"
+  ],
+  "preflight": "docs/plan-abc/ESPACIOS_LOCAL_PRODUCCION_PREFLIGHT_2026-12-20.sql",
+  "rollback": "docs/plan-abc/ESPACIOS_LOCAL_PRODUCCION_ROLLBACK_2026-12-20.md",
+  "production_package": {
+    "dir": "supabase/production-migrations/espacios-locales",
+    "order": [
+      "T01_estructura.sql",
+      "T02_operacion_permisos.sql",
+      "T03_correcciones_produccion.sql"
+    ],
+    "rollback_order": [
+      "R03_rollback_correcciones_produccion.sql",
+      "R02_rollback_operacion_permisos.sql",
+      "R01_rollback_estructura.sql"
+    ],
+    "prepare_local": "P01_preparar_local.sql",
+    "contract": "tests/espacios/paquete-produccion-contract.mjs",
+    "evidence": "docs/plan-abc/ESPACIOS_LOCAL_PRODUCCION_PAQUETE_ENSAYO_2026-12-21.md",
+    "note": "Los paquetes S/C/O/P son criterio de revisión; el orden ejecutable es el de los tramos (cronológico)."
+  }
+}

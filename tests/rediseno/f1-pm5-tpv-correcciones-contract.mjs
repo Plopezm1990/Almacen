@@ -444,6 +444,36 @@ for (const marca of [
   for (const texto of [ctxAud.nombre(lineas[0]), ctxAud.linea('linea-uno')]) assert.doesNotMatch(texto, /QA-CAT|linea-uno/);
 }
 
+// ------------------------------------------------------- ronda 7 (Codex, recuperación tras puntero local corrupto)
+// Un puntero local de la última cuenta no es evidencia de la cuenta ni protege
+// contra duplicados. Si queda roto, el TPV debe retirarlo y permitir que la
+// recuperación explícita lea el estado real del servidor.
+{
+  for (const [nombre, texto] of [['fuente.js', fuente], ['fuente-recuperado.js', recuperado]]) {
+    const lector = trozo(texto, 'function leerContextoCuentaA02(', 'function guardarContextoCuentaA02(');
+    assert.match(lector, /const clave = claveUltimaCuentaA02\(empresaId, localId\);/, `${nombre}: la lectura debe fijar la clave del puntero`);
+    assert.match(lector, /localStorage\.removeItem\(clave\)/, `${nombre}: el puntero inválido debe eliminarse`);
+    assert.match(lector, /catch \(e2\) \{[\s\S]*?removeItem\(clave\)[\s\S]*?return null;/, `${nombre}: JSON corrupto no debe bloquear la recuperación`);
+    assert.match(lector, /validarContextoCuentaA02\(contexto, empresaId, localId\)[\s\S]*?catch \(e2\) \{[\s\S]*?removeItem\(clave\)[\s\S]*?return null;/, `${nombre}: contexto obsoleto no debe bloquear la recuperación`);
+    assert.doesNotMatch(lector, /throw new Error\("contexto_cuenta_persistido_invalido"\)/, `${nombre}: no debe relanzar el error del puntero local`);
+  }
+  for (const [nombre, texto] of [['fuente.js', fuente], ['fuente-recuperado.js', recuperado]]) {
+    assert.match(texto, /function uuidCanonicoServidorA02\(valor\)/, `${nombre}: debe aceptar UUID canónico server-side`);
+    assert.match(texto, /uuidCanonicoServidorA02\(contexto\.terminalId\) \|\| !uuidCanonicoServidorA02\(contexto\.sessionId\)/, `${nombre}: terminal y sesión usan la validación server-side`);
+  }
+  const lector = trozo(fuente, 'function leerContextoCuentaA02(', 'function guardarContextoCuentaA02(');
+  const estado = new Map([['la_suite_a02_1_ultima_cuenta_v1:E:L', '{roto']]);
+  const localStorage = {
+    getItem: (clave) => estado.get(clave) ?? null,
+    removeItem: (clave) => estado.delete(clave),
+  };
+  const claveUltimaCuentaA02 = (empresaId, localId) => `la_suite_a02_1_ultima_cuenta_v1:${empresaId}:${localId}`;
+  const contexto = vm.createContext({ localStorage, claveUltimaCuentaA02, JSON, Error, String, Number, Array, Date, RegExp });
+  vm.runInContext(`${lector}; this.leer = leerContextoCuentaA02;`, contexto);
+  assert.equal(contexto.leer('E', 'L'), null, 'JSON corrupto se trata como puntero ausente');
+  assert.equal(estado.size, 0, 'JSON corrupto se limpia sin tocar otras claves');
+}
+
 // ------------------------------------------------------- ronda 6 (Codex, H-44 en pantalla: historial del descuento)
 // F1-04b: la Cajero/a veía «PERCENT», «ESCALADO», «CUENTA_DESCUENTO_APLICADO», fechas ISO y «Stack aplicado».
 for (const [nombre, texto] of [['fuente.js', fuente], ['fuente-recuperado.js', recuperado]]) {
