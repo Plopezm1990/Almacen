@@ -93,6 +93,8 @@ La promoción se detiene si ocurre cualquiera de estas condiciones:
 - Clasificación de las 23 migraciones: [fase 1](ESPACIOS_LOCAL_PRODUCCION_FASE1_CLASIFICACION_2026-12-20.md).
 - Compatibilidad instalada y verificada solo en QA: [fase 2](ESPACIOS_LOCAL_PRODUCCION_FASE2_COMPATIBILIDAD_QA_2026-12-20.md).
 - Rollback y recuperación: [procedimiento](ESPACIOS_LOCAL_PRODUCCION_ROLLBACK_2026-12-20.md).
+- Prueba autenticada con QA-A2 en ACTIVO y sus cuatro correcciones: [prueba](ESPACIOS_LOCAL_QA_ACTIVO_PRUEBA_AUTENTICADA_2026-12-21.md).
+- Revisión de producción solo lectura y estado de la promoción: [revisión](ESPACIOS_LOCAL_PRODUCCION_REVISION_SOLO_LECTURA_2026-12-21.md).
 - QA-A2 quedó PREPARADO, con planta/espacio de ensayo desactivados, 0
   movimientos de ensayo y QA-A1 sin filas nuevas.
 - Producción no ha recibido migraciones ni escrituras de este objetivo.
