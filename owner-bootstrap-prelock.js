@@ -391,6 +391,36 @@
     }
   }
 
+  // D-19 (2.ª parte, 21/12/2026): lo apuntado en «modo local» (almacen__modo_local_cambios) no debe perderse en el
+  // primer inicio de sesión de un equipo que nunca fue de nadie. Ese inicio borra la copia local (no conoce la
+  // generación) y, si quedara algo, lo apartaría «sin dueño». Por eso el apunte se toma ANTES del borrado y se
+  // devuelve DESPUÉS de separar la copia, cuando ya es de la cuenta que entra; así el programa puede preguntar si se
+  // sube. Solo en un equipo sin generación, sin marca de dueño y sin contexto autenticado guardado: si alguna vez
+  // entró una cuenta, el apunte sigue el camino de siempre (se borra con la generación o viaja con su cuenta).
+  // Usa las primitivas nativas porque la barrera temprana oculta estas claves hasta validar la sesión.
+  var CLAVE_APUNTE_MODO_LOCAL = "almacen__modo_local_cambios";
+  function apunteModoLocalValido(valor) {
+    try {
+      var lista = JSON.parse(valor);
+      return Array.isArray(lista) && lista.length > 0 && lista.every(function (e) {
+        return e && typeof e === "object" && typeof e.key === "string" && e.key;
+      });
+    } catch (e) { return false; }
+  }
+  window.__laOwnerBootstrapTomarApunteModoLocal = function () {
+    if (!storageGetNativo || !window.localStorage) return null;
+    if (leerNativo(CLAVE_GENERACION_COPIA) || leerNativo(CLAVE_DUENO_COPIA) || leerNativo(CLAVE_CONTEXTO_SEGURO_COPIA)) return null;
+    var valor = leerNativo(CLAVE_APUNTE_MODO_LOCAL);
+    return typeof valor === "string" && apunteModoLocalValido(valor) ? valor : null;
+  };
+  window.__laOwnerBootstrapDevolverApunteModoLocal = function (valor, userId) {
+    if (!storageGetNativo || !storageSetNativo || !window.localStorage) return false;
+    if (typeof valor !== "string" || !apunteModoLocalValido(valor)) return false;
+    if (typeof userId !== "string" || !userId || leerNativo(CLAVE_DUENO_COPIA) !== userId) return false;
+    if (leerNativo(CLAVE_APUNTE_MODO_LOCAL) !== null) return false;
+    try { escribirNativo(CLAVE_APUNTE_MODO_LOCAL, valor); return true; } catch (e) { return false; }
+  };
+
   window.__laOwnerBootstrapSepararCopiaLocal = function (userId) {
     if (!storageGetNativo || !storageSetNativo || !storageRemoveNativo || !window.localStorage) {
       throw new Error("Almacenamiento local no disponible para separar la copia local");

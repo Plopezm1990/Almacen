@@ -200,6 +200,97 @@
   }
 
   /* ----------------------------------------------------------
+     D-19 · CAMBIOS HECHOS EN «MODO LOCAL» (20/12/2026)
+     ------------------------------------------------------------
+     «Trabajar solo en este equipo, sin sincronizar» no tiene
+     sesión ni empresa. Lo que se cambia ahí no se sube solo a
+     ninguna empresa y tampoco se pierde en silencio: se apunta
+     aparte (con una copia del valor) y, al entrar con sesión, la
+     pantalla pregunta si se sube a la empresa, se descarta o se
+     decide más tarde. Mientras no se decida, si la empresa no
+     tiene esa lista en la nube no se adopta la del equipo (esa
+     era la vía por la que acababa subiéndose sin preguntar).
+     ---------------------------------------------------------- */
+  var CLAVE_CAMBIOS_MODO_LOCAL = "almacen__modo_local_cambios";
+  function cambiosModoLocal() {
+    try {
+      var lista = JSON.parse(localStorage.getItem(CLAVE_CAMBIOS_MODO_LOCAL) || "[]");
+      return Array.isArray(lista) ? lista.filter(function (e) { return e && typeof e.key === "string" && e.key; }) : [];
+    } catch (e) { return []; }
+  }
+  function avisarCambiosModoLocal() {
+    try {
+      if (typeof window.dispatchEvent === "function" && typeof CustomEvent === "function") {
+        window.dispatchEvent(new CustomEvent("cambios-modo-local", { detail: { total: cambiosModoLocal().length } }));
+      }
+    } catch (e) {}
+  }
+  function guardarCambiosModoLocal(lista) {
+    if (!lista.length) localStorage.removeItem(CLAVE_CAMBIOS_MODO_LOCAL);
+    else localStorage.setItem(CLAVE_CAMBIOS_MODO_LOCAL, JSON.stringify(lista));
+    avisarCambiosModoLocal();
+  }
+  function hayCambioModoLocal(key) {
+    return cambiosModoLocal().some(function (e) { return e.key === key; });
+  }
+  function valorVacioModoLocal(valor) {
+    var t = String(valor == null ? "" : valor).trim();
+    return t === "" || t === "[]" || t === "{}" || t === "null" || t === "\"\"";
+  }
+  function anotarCambioModoLocal(key, valor, anterior) {
+    if (valor === anterior) return;
+    // Un primer arranque en modo local escribe listas vacías por defecto: eso no es un cambio de nadie.
+    if ((anterior === null || anterior === undefined) && valorVacioModoLocal(valor)) return;
+    var fecha = new Date(Date.now()).toISOString();
+    var resto = cambiosModoLocal().filter(function (e) { return e.key !== key; });
+    try {
+      guardarCambiosModoLocal(resto.concat([{ key: key, fecha: fecha, valor: valor }]));
+    } catch (e) {
+      // Sin espacio para la copia: se apunta igual, para que la pantalla avise, pero no se podrá subir.
+      try { guardarCambiosModoLocal(resto.concat([{ key: key, fecha: fecha, valor: null, sinCopia: true }])); } catch (e2) {}
+    }
+  }
+  function quitarCambioModoLocal(key) {
+    guardarCambiosModoLocal(cambiosModoLocal().filter(function (e) { return e.key !== key; }));
+  }
+  window.__cambiosModoLocal = function () {
+    return cambiosModoLocal().map(function (e) {
+      return { key: e.key, fecha: e.fecha || null, sinCopia: e.sinCopia === true || e.valor === null || e.valor === undefined };
+    });
+  };
+  window.__descartarCambiosModoLocal = function () {
+    guardarCambiosModoLocal([]);
+    return { ok: true };
+  };
+  window.__subirCambiosModoLocal = async function () {
+    if (window.__modoPruebasLocal === true) return { ok: false, error: "modo_local_activo", subidas: [], fallidas: [] };
+    if (window.__instalacionSyncPermitida !== true || !window.__nubeActiva || !window.__nubeCliente) {
+      return { ok: false, error: "sin_conexion", subidas: [], fallidas: [] };
+    }
+    var contexto = contextoKvActual();
+    if (!contexto.empresaId || !contexto.localId) return { ok: false, error: "sin_empresa", subidas: [], fallidas: [] };
+    var subidas = [];
+    var fallidas = [];
+    var lista = cambiosModoLocal();
+    for (var i = 0; i < lista.length; i++) {
+      var entrada = lista[i];
+      if (entrada.valor === null || entrada.valor === undefined) { fallidas.push({ key: entrada.key, error: "sin_copia" }); continue; }
+      try {
+        var r = await window.storage.set(entrada.key, entrada.valor, false);
+        if (r && (r.confirmadoServidor === true || r.pendienteSincronizacion === true)) {
+          subidas.push(entrada.key);
+          quitarCambioModoLocal(entrada.key);
+        } else {
+          fallidas.push({ key: entrada.key, error: "rechazado" });
+        }
+      } catch (e) {
+        fallidas.push({ key: entrada.key, error: e && e.message ? e.message : String(e) });
+      }
+    }
+    return { ok: fallidas.length === 0, subidas: subidas, fallidas: fallidas };
+  };
+
+  /* ----------------------------------------------------------
      CLAVES QUE EL SERVIDOR RECHAZA POR PERMISOS
      ------------------------------------------------------------
      Un fallo de red o de tiempo se arregla reintentando, así que
@@ -341,7 +432,16 @@
       return;
     }
     el.style.display = "block";
-    if (!window.__nubeActiva) {
+    var equipoReclamado = false;
+    try {
+      equipoReclamado = window.__modoPruebasLocal === true && typeof window.__modoLocalEquipoReclamado === "function" && window.__modoLocalEquipoReclamado() === true;
+    } catch (e) {}
+    if (!window.__nubeActiva && equipoReclamado) {
+      // D-19 (21/12/2026): en un equipo donde ya entró una cuenta, el modo local no guarda los datos de la empresa.
+      el.style.background = "#B08228";
+      el.style.color = "#fff";
+      el.textContent = "Sin sesión · los datos de la empresa no se guardan";
+    } else if (!window.__nubeActiva) {
       el.style.background = "#4B5A54";
       el.style.color = "#fff";
       el.textContent = sinSubir > 0
@@ -1489,6 +1589,8 @@
           // La ausencia remota es normal en un first-run. Cualquier otro error
           // se conserva: si tampoco existe caché local, loadKey debe avisarlo.
           if (!(e && e.code === "NUBE_SIN_DATOS")) falloNube = e;
+          // D-19: la empresa no tiene esta lista y la del equipo salió del «modo local»: no se adopta sin preguntar.
+          else if (hayCambioModoLocal(key)) return { key: key, value: null, shared: false, cambioModoLocalPendiente: true };
         }
       }
       var valorLocal = leerLocalOpcional(cacheKey);
@@ -1560,6 +1662,13 @@
         quitarPendiente(key);
         if (falloLocal) throw falloLocal;
         return { key: key, value: value, shared: false, confirmadoServidor: false, pendienteSincronizacion: false };
+      }
+
+      // D-19: en «modo local» nada va a la nube ni a la cola; se apunta aparte para preguntar al entrar con sesión.
+      if (window.__modoPruebasLocal === true) {
+        if (!falloLocal) anotarCambioModoLocal(key, value, anterior);
+        if (falloLocal) throw falloLocal;
+        return { key: key, value: value, shared: false, confirmadoServidor: false, pendienteSincronizacion: false, cambioModoLocal: true };
       }
 
       if (key === "productos" && opcionesP3c && opcionesP3c.forzarReintento) quitarDenegado(key);

@@ -67,7 +67,7 @@ console.log('ABC_F5_C01_UI_CONTRACT=PASS');
 const { default: vm } = await import('node:vm');
 const fixtures = {
   cajas: [{ id: 'A', nombre: 'Caja A', activo: true, empresa_id: 'EMP', local_id: 'LOCAL' }, { id: 'B', nombre: 'Caja B', activo: true, empresa_id: 'EMP', local_id: 'LOCAL' }],
-  sesiones: [], queryError: null, rpcError: null, calls: []
+  sesiones: [], queryError: null, rpcError: null, calls: [], diaPedidos: 0
 };
 const client = {
   from(table) {
@@ -81,7 +81,11 @@ const client = {
     };
     return query;
   },
-  async rpc(name, payload) { fixtures.calls.push({name, payload}); return {data: {session_id:'new-session'}, error:fixtures.rpcError}; }
+  async rpc(name, payload) {
+    // Día de trabajo (21/12/2026): antes de abrir, la pantalla pide el día al servidor.
+    if (name === 'abc_obtener_dia_operativo_local') { fixtures.diaPedidos += 1; return {data: {operating_day: '2026-12-09'}, error: null}; }
+    fixtures.calls.push({name, payload}); return {data: {session_id:'new-session'}, error:fixtures.rpcError};
+  }
 };
 const sandbox = {
   empresaDelLocalActivo:{id:'EMP'}, localActivoId:'LOCAL',
@@ -103,6 +107,8 @@ assert.equal((await open({fondoInicial:0,cajaId:'B'})).ok,true);
 assert.equal(fixtures.calls[0].payload.p_caja_id,'B');
 assert.equal(fixtures.calls[0].payload.p_fondo_inicial,0);
 assert.equal(fixtures.calls[0].payload.p_terminal_id,'terminal-B');
+assert.equal(fixtures.calls[0].payload.p_operating_day,'2026-12-09','manda el día del servidor, no el reloj del equipo');
+assert.ok(fixtures.diaPedidos>=1,'pide el día al servidor antes de abrir');
 fixtures.calls=[];
 assert.equal((await open({cajaId:'OTRA'})).ok,false);
 fixtures.cajas[1].local_id='OTRO-LOCAL';

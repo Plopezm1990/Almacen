@@ -101810,6 +101810,16 @@ function notificarFalloCargaPM16(key, motivo, error) {
   if (typeof window === "undefined" || typeof window.dispatchEvent !== "function") return;
   window.dispatchEvent(new CustomEvent("fallo-carga", { detail: { key, motivo, mensaje: error && error.message } }));
 }
+// E2 (20/12/2026): mientras la consola de la plataforma (o la pantalla «Elige tu contraseña») tapa la aplicación del negocio,
+// esa aplicación sigue montada por detrás con la barrera cerrada: el administrador no pertenece a ningún negocio. Sus lecturas
+// no pueden llegar a ningún sitio y antes acababan, al rato, en «No se pudo cargar … El almacenamiento no respondió a tiempo» en la
+// consola. Con la aplicación tapada no se lee ni se avisa: se devuelve el valor por defecto. Al pasar del panel a la aplicación la
+// página siempre se recarga (plataforma-panel.js), así que la aplicación vuelve a cargar de verdad con la barrera ya validada.
+function aplicacionTapadaPorPlataformaE2() {
+  if (typeof document === "undefined" || !document.documentElement) return false;
+  return document.documentElement.classList.contains("la-plataforma-abierta")
+    || !!(typeof document.getElementById === "function" && (document.getElementById("la-plataforma-root") || document.getElementById("la-plataforma-cambio-root")));
+}
 async function loadKey(key, fallback, retries = 2) {
   // Una lectura del adaptador puede quedar pendiente indefinidamente si una
   // pestaña conserva una conexión de IndexedDB o si una capa de sincronización
@@ -101834,6 +101844,7 @@ async function loadKey(key, fallback, retries = 2) {
   }
   const limiteLectura = typeof window !== "undefined" && window.__nubeActiva === true ? 7500 : 1500;
   for (let attempt = 0; attempt <= retries; attempt++) {
+    if (aplicacionTapadaPorPlataformaE2()) return fallback;
     let res;
     try {
       const lectura = window.storage.get(key, false);
@@ -101845,6 +101856,8 @@ async function loadKey(key, fallback, retries = 2) {
         ])
         : await lectura;
     } catch (e2) {
+      // E2: la consola de la plataforma se abrió mientras esta lectura esperaba: no es un fallo de carga.
+      if (aplicacionTapadaPorPlataformaE2()) return fallback;
       if (attempt === retries) {
         const motivo = motivoFalloCargaPM16(e2);
         console.error("No se pudo cargar", key, "tras varios intentos:", e2);
@@ -107295,7 +107308,7 @@ function GestionAlmacen() {
   const { addEmpleado, updateEmpleado, deleteEmpleado, reactivarEmpleado, anonimizarEmpleado, registrarAusencia, eliminarAusencia, registrarEpi, eliminarEpi, crearCuentaEmpleado } = crearLogicaPersonal({ empleados, setEmpleados, registrarAuditoria, setNominas, setEstadoCuentasPM11, localActivoId, locales, empresaId: empresaDelLocalActivo?.id || null });
   const { addTurno, updateTurno, deleteTurno, copiarSemana } = crearLogicaTurnos({ turnos, setTurnos, empleados, localActivoId });
   const { producir, anularProduccion } = crearLogicaProduccion({ fichasCosto, productos, setProductos, movimientos, setMovimientos, setOrdenesProduccion, registrarAuditoria, localActivoId, locales });
-  const { listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, venderCarrito, venderLocal, anularVenta, cerrarCuentasSinActividadA06, venderLineas, venderLote, devolverLote, venderCarritoA02, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, cargarMapaConfiguracionSalaA07, asignarMesaCuentaA07, listarResponsablesCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, listarEstacionesA10, listarComandasA10, crearEstacionA10, actualizarEstacionA10, asignarProductoEstacionA10, enviarCambioComandaA10, reimprimirComandaA10, resolverMermaComandaA10, iniciarCobroCuentaF4, reintentarCobroF4, reanudarEmisionesPendientesF4, venderRapidoEfectivoA02, leerEstadoCobroF4, emitirCheckoutFiscalC07D, cerrarCuentaPagadaF4, resolverTarjetaSimuladaQa, prepararTicketFiscalQa, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, procesarColaFiscalQaC07D, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCategoriasTpv, configurarCategoriasTpv, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, listarCuentasAparcadasA06, unirCuentasA08 } = crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos, arqueos, localActivoId, empresaDelLocalActivo, registrarAuditoria });
+  const { listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, venderCarrito, venderLocal, anularVenta, cerrarCuentasSinActividadA06, venderLineas, venderLote, devolverLote, venderCarritoA02, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, cargarMapaConfiguracionSalaA07, asignarMesaCuentaA07, listarResponsablesCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, listarEstacionesA10, listarComandasA10, crearEstacionA10, actualizarEstacionA10, asignarProductoEstacionA10, enviarCambioComandaA10, reimprimirComandaA10, confirmarRecepcionComandaA10, resolverMermaComandaA10, iniciarCobroCuentaF4, reintentarCobroF4, reanudarEmisionesPendientesF4, venderRapidoEfectivoA02, leerEstadoCobroF4, emitirCheckoutFiscalC07D, cerrarCuentaPagadaF4, resolverTarjetaSimuladaQa, prepararTicketFiscalQa, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, procesarColaFiscalQaC07D, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCategoriasTpv, configurarCategoriasTpv, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, listarCuentasAparcadasA06, unirCuentasA08 } = crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos, arqueos, localActivoId, empresaDelLocalActivo, registrarAuditoria });
   const { abrirSesionCajaA10, consultarEsperadoCajaA24, iniciarCierreSesionCajaA10, confirmarCierreProvisionalA10, finalizarCierreSesionCajaA10, reabrirCierreProvisionalA10, consultarCierreCajaA10: consultarCierreCajaA10Directo, listarEstacionesA10: estacionesCierreCajaPM5, registrarDiferenciaCajaA10, decidirDiferenciaCajaA10 } = crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos, arqueos, localActivoId, empresaDelLocalActivo, registrarAuditoria });
   // PM-5 (ronda 3): crearLogicaVenta no devuelve consultarCierreCajaA10 en su objeto: lo cuelga de
   // listarEstacionesA10 (como al resto de acciones de cierre). Al desestructurarlo aquí llegaba undefined, así que el
@@ -107527,7 +107540,7 @@ function GestionAlmacen() {
         const data = [];
         const tamanoPagina = 1e3;
         for (let desde = 0; desde < 5e4; desde += tamanoPagina) {
-          const pagina = await supabase.from("movimientos_stock").select("id,producto_id,tipo,delta_almacen,movimiento_original_id").eq("empresa_id", empresaId).eq("local_id", localActivoId).in("tipo", ["VENTA", "REVERSO"]).gte("created_at", inicio.toISOString()).order("id", { ascending: true }).range(desde, desde + tamanoPagina - 1);
+          const pagina = await supabase.from("movimientos_stock").select("id,producto_id,tipo,delta_almacen,delta_piso,movimiento_original_id").eq("empresa_id", empresaId).eq("local_id", localActivoId).in("tipo", ["VENTA", "REVERSO", "TRASLADO_INTERNO"]).gte("created_at", inicio.toISOString()).order("id", { ascending: true }).range(desde, desde + tamanoPagina - 1);
           if (pagina.error) throw pagina.error;
           const filas = Array.isArray(pagina.data) ? pagina.data : [];
           data.push(...filas);
@@ -108458,7 +108471,7 @@ function GestionAlmacen() {
       movimientos: movimientosDelLocalActivo,
       setTab: cambiarTabPM15
     }
-  ), tab === "venta" && (localInformeId && localActivoId === localInformeId ? /* @__PURE__ */ import_react4.default.createElement(VentaRapida, { productos: productosDelLocalActivo, venderCarrito: venderCarritoA02, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, asignarMesaCuentaA07, listarResponsablesCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, nombreResponsableActualA07: miPerfil?.nombre || nombreActivoEmpleado || "", anularVenta, puedeAnularVenta: !(typeof window !== "undefined" && window.__nubeActiva === true) || ["Propietario", "Encargado"].includes(String(miPerfil?.rol || "")), rolPerfil: miPerfil?.rol || "", movimientos: movimientosDelLocalActivo, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, registrarAuditoria, iniciarCobroCuentaF4, reintentarCobroF4, reanudarEmisionesPendientesF4, venderRapidoEfectivoA02, leerEstadoCobroF4, emitirCheckoutFiscalC07D, resolverTarjetaSimuladaQa, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, abrirSesionCajaA10, irACaja: () => setTab("caja"), aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCategoriasTpv, configurarCategoriasTpv, temaOscuro, setTemaOscuro, local: locales.find((l22) => l22.id === localActivoId) || null, configEmpresa: empresaDelLocalActivo, listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, mesaDestino: mesaDestinoTpv, cerrarCuentasSinActividadA06, puedeLimpiarCuentasA06: typeof window !== "undefined" && window.__nubeActiva === true && ["Propietario", "Encargado"].includes(String(miPerfil?.rol || "")), cargarSalaDestino: () => cargarMapaSalaA07({ paraPanel: true }), listarCuentasAparcadasA06, unirCuentasA08 }) : /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement(Card, { className: "p-5 mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[16px] font-semibold mb-2" }, "TPV"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]", style: { color: C2.inkSoft } }, "El TPV no puede abrirse en Todos los locales. Selecciona un local concreto: cada venta, stock y caja pertenecen a un único local.")), /* @__PURE__ */ import_react4.default.createElement(SelectorLocalInformes, { locales: localesEmpresaActiva, empresas, empresaActivaId: empresaDelLocalActivo?.id || "", onCambiarEmpresa: seleccionarContextoEmpresaPM32, valor: localInformeId, onChange: seleccionarContextoLocal }))), tab === "cocina" && /* @__PURE__ */ import_react4.default.createElement(CocinaA10, { productos: productosDelLocalActivo, local: localActivoId ? locales.find((l22) => l22.id === localActivoId) || null : null, configEmpresa: empresaDelLocalActivo, listarEstacionesA10, listarComandasA10, crearEstacionA10, actualizarEstacionA10, asignarProductoEstacionA10, enviarCambioComandaA10, reimprimirComandaA10, resolverMermaComandaA10, rolPerfil: miPerfil?.rol || "", pedidoDestino: pedidoDestinoCocina, limpiarPedidoDestino: () => setPedidoDestinoCocina(null) }), tab === "encargos" && /* @__PURE__ */ import_react4.default.createElement(
+  ), /* @__PURE__ */ import_react4.default.createElement(AvisoModoLocalNoGuardaD19, null), /* @__PURE__ */ import_react4.default.createElement(AvisoCambiosModoLocalD19, { empresaId: empresaDelLocalActivo?.id || "", empresaNombre: empresaDelLocalActivo?.nombre || "", localId: localActivoId || "" }), tab === "venta" && (localInformeId && localActivoId === localInformeId ? /* @__PURE__ */ import_react4.default.createElement(VentaRapida, { productos: productosDelLocalActivo, venderCarrito: venderCarritoA02, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, asignarMesaCuentaA07, listarResponsablesCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, nombreResponsableActualA07: miPerfil?.nombre || nombreActivoEmpleado || "", anularVenta, puedeAnularVenta: !(typeof window !== "undefined" && window.__nubeActiva === true) || ["Propietario", "Encargado"].includes(String(miPerfil?.rol || "")), rolPerfil: miPerfil?.rol || "", movimientos: movimientosDelLocalActivo, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, registrarAuditoria, iniciarCobroCuentaF4, reintentarCobroF4, reanudarEmisionesPendientesF4, venderRapidoEfectivoA02, leerEstadoCobroF4, emitirCheckoutFiscalC07D, resolverTarjetaSimuladaQa, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, abrirSesionCajaA10, irACaja: () => setTab("caja"), aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCategoriasTpv, configurarCategoriasTpv, temaOscuro, setTemaOscuro, local: locales.find((l22) => l22.id === localActivoId) || null, configEmpresa: empresaDelLocalActivo, listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, mesaDestino: mesaDestinoTpv, cerrarCuentasSinActividadA06, puedeLimpiarCuentasA06: typeof window !== "undefined" && window.__nubeActiva === true && ["Propietario", "Encargado"].includes(String(miPerfil?.rol || "")), cargarSalaDestino: () => cargarMapaSalaA07({ paraPanel: true }), listarCuentasAparcadasA06, unirCuentasA08 }) : /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement(Card, { className: "p-5 mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[16px] font-semibold mb-2" }, "TPV"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]", style: { color: C2.inkSoft } }, "El TPV no puede abrirse en Todos los locales. Selecciona un local concreto: cada venta, stock y caja pertenecen a un único local.")), /* @__PURE__ */ import_react4.default.createElement(SelectorLocalInformes, { locales: localesEmpresaActiva, empresas, empresaActivaId: empresaDelLocalActivo?.id || "", onCambiarEmpresa: seleccionarContextoEmpresaPM32, valor: localInformeId, onChange: seleccionarContextoLocal }))), tab === "cocina" && /* @__PURE__ */ import_react4.default.createElement(CocinaA10, { productos: productosDelLocalActivo, local: localActivoId ? locales.find((l22) => l22.id === localActivoId) || null : null, configEmpresa: empresaDelLocalActivo, listarEstacionesA10, listarComandasA10, crearEstacionA10, actualizarEstacionA10, asignarProductoEstacionA10, enviarCambioComandaA10, reimprimirComandaA10, confirmarRecepcionComandaA10, resolverMermaComandaA10, rolPerfil: miPerfil?.rol || "", pedidoDestino: pedidoDestinoCocina, limpiarPedidoDestino: () => setPedidoDestinoCocina(null) }), tab === "encargos" && /* @__PURE__ */ import_react4.default.createElement(
     Encargos,
     {
       encargosPendientes: encargosPendientesDelLocalActivo,
@@ -108793,6 +108806,15 @@ function GestionAlmacen() {
         ::placeholder { color: #9AA5A0; }
         [data-verifactu-qr-matriz] svg { width: 35mm !important; height: 35mm !important; max-width: none !important; }
         .zona-impresion:has([data-verifactu-qr-ticket]) [data-qr-fiscal-preview] { display: none !important; }
+        /* C1 (20/12/2026): rollo térmico de 80 mm (72 mm imprimibles). Se aplica también en pantalla mientras se imprime para medir la altura real. */
+        html.ticket-printing.ticket-papel-80 .modal-ticket-impresion .zona-impresion {
+          width: 80mm !important;
+          max-width: 80mm !important;
+          padding: 2mm 4mm !important;
+          border: 0 !important;
+          border-radius: 0 !important;
+          box-sizing: border-box !important;
+        }
         html.ticket-printing .modal-ticket-impresion [data-qr-fiscal-preview] svg {
           width: 220px !important;
           height: 220px !important;
@@ -113527,6 +113549,14 @@ function crearLogicaEncargos({ encargos, setEncargos, registrarAuditoria, produc
       return { ok: false, error: error?.message || "No se pudo sincronizar el encargo con el servidor." };
     }
   }
+  // D-05: terminal de caja de este navegador (el mismo que usa el TPV). Sin terminal, el servidor rechaza el efectivo.
+  function terminalCajaEncargos() {
+    try {
+      return leerTerminalNavegadorQA(`la_suite_abc_terminal_id_v1:${empresaId}:${localActivoId}`) || null;
+    } catch {
+      return null;
+    }
+  }
   async function registrarAnticipoEncargo(encargoOrId, { concepto, importe, medioPago = "Efectivo", fecha } = {}) {
     const id = typeof encargoOrId === "string" ? encargoOrId : encargoOrId && encargoOrId.id;
     const encontrado = encargos.find((e2) => e2.id === id);
@@ -113546,11 +113576,13 @@ function crearLogicaEncargos({ encargos, setEncargos, registrarAuditoria, produc
     const pagoId = `pago-encargo:${actual.id}:${sufijo}`;
     const operationId = `anticipo-encargo:${actual.id}:${sufijo}`;
     const fechaCobro = fecha || todayISO();
+    // D-05: en efectivo, el servidor apunta el cobro en la caja abierta de este terminal (si no hay, lo rechaza).
+    const terminalCaja = terminalCajaEncargos();
     await sincronizarEncargoNube(actual);
     async function intentarRpc(msTimeout) {
       const supabase = await window.getSupabaseClient();
       const r2 = await Promise.race([
-        supabase.rpc("registrar_pago_encargo", {
+        supabase.rpc("abc_cobrar_pago_encargo_caja", {
           p_id: pagoId,
           p_operation_id: operationId,
           p_encargo_id: actual.id,
@@ -113560,7 +113592,8 @@ function crearLogicaEncargos({ encargos, setEncargos, registrarAuditoria, produc
           p_importe: importeNum,
           p_fecha: fechaCobro,
           p_medio_pago: medioPago,
-          p_datos: {}
+          p_datos: {},
+          p_terminal_id: terminalCaja
         }),
         new Promise((_22, reject) => setTimeout(() => reject(new Error("El servidor tard\xF3 demasiado en responder")), msTimeout))
       ]);
@@ -113569,6 +113602,7 @@ function crearLogicaEncargos({ encargos, setEncargos, registrarAuditoria, produc
     }
     function errorVisible(error) {
       const msg = String(error?.message || error || "");
+      if (msg.includes("sesion_caja_no_abierta")) return { codigo: "sesion_caja_no_abierta", error: "Para cobrar en efectivo abre la caja en este terminal, o cobra con tarjeta o transferencia. No se ha registrado ning\xFAn importe." };
       if (msg.includes("pago_supera_saldo")) return { error: "El importe supera el saldo pendiente del encargo." };
       if (msg.includes("encargo_ya_liquidado")) return { error: "Este encargo ya est\xE1 completamente cobrado." };
       if (msg.includes("encargo_no_encontrado_o_no_autorizado")) return { error: "No se pudo confirmar el encargo con el servidor antes de cobrar. Reintenta." };
@@ -113583,7 +113617,7 @@ function crearLogicaEncargos({ encargos, setEncargos, registrarAuditoria, produc
       } catch (e1) {
         r2 = await intentarRpc(4e3);
       }
-      return { ok: true, replayed: !!r2.data?.replayed, pago: r2.data?.pago, pendiente: r2.data?.pendiente, pagado: r2.data?.pagado };
+      return { ok: true, replayed: !!r2.data?.replayed, pago: r2.data?.pago, pendiente: r2.data?.pendiente, pagado: r2.data?.pagado, cajaOperationId: r2.data?.caja_operation_id || null };
     } catch (error) {
       return { ok: false, ...errorVisible(error) };
     }
@@ -113596,16 +113630,19 @@ function crearLogicaEncargos({ encargos, setEncargos, registrarAuditoria, produc
     const reversoId = `reverso-encargo:${pagoId}`;
     try {
       const supabase = await window.getSupabaseClient();
-      const r2 = await supabase.rpc("revertir_pago_encargo", {
+      // D-05: si el cobro fue en efectivo, la devolución sale de la caja abierta de este terminal.
+      const r2 = await supabase.rpc("abc_revertir_pago_encargo_caja", {
         p_id: reversoId,
         p_operation_id: reversoId,
         p_pago_id: pagoId,
-        p_motivo: motivoTexto
+        p_motivo: motivoTexto,
+        p_terminal_id: terminalCajaEncargos()
       });
       if (r2.error) throw r2.error;
-      return { ok: true, replayed: !!r2.data?.replayed, pago: r2.data?.pago };
+      return { ok: true, replayed: !!r2.data?.replayed, pago: r2.data?.pago, cajaOperationId: r2.data?.caja_operation_id || null };
     } catch (error) {
       const msg = String(error?.message || "");
+      if (msg.includes("sesion_caja_no_abierta")) return { ok: false, codigo: "sesion_caja_no_abierta", error: "Ese cobro fue en efectivo: para devolverlo abre la caja en este terminal. No se ha devuelto nada." };
       if (msg.includes("pago_ya_revertido")) return { ok: false, codigo: "pago_ya_revertido", error: "Ese cobro ya estaba anulado." };
       if (msg.includes("reverso_pago_encargo_no_autorizado")) return { ok: false, codigo: "no_autorizado", error: "No tienes permiso para anular este cobro." };
       return { ok: false, codigo: "error_reverso", error: "No se pudo confirmar la anulaci\xF3n con el servidor." };
@@ -113797,16 +113834,25 @@ function textoAvisoStockVentaTpv(nombre, reparto) {
 }
 // H-15: lo vendido HOY que salio del almacen porque el piso no alcanzaba (VENTA con delta_almacen < 0, menos los reversos de esas ventas),
 // por producto. Es el «deficit del piso» que el Encargado ve en pendientes para reponerlo con un traspaso.
+// E1 (20/12/2026): antes el aviso no se apagaba al reponer, porque no se miraban los traspasos. Ahora se recorren los movimientos en orden
+// (por id) y un traspaso interno que entra en el piso (TRASLADO_INTERNO con delta_piso > 0) descuenta lo que haya por reponer en ese momento;
+// lo que sobre no se guarda para ventas posteriores (si se repuso antes de vender, esa venta ya salio del piso y no genera deficit).
+// Un traspaso del piso al almacen no cambia nada: el deficit solo nace de ventas. Los traspasos no se pueden revertir (solo las ventas).
 function pisoPorReponerDeMovimientosTpv(movimientos, productos) {
-  const lista = Array.isArray(movimientos) ? movimientos : [];
-  const idsVenta = new Set(lista.filter((m22) => m22 && m22.tipo === "VENTA").map((m22) => String(m22.id)));
+  const lista = (Array.isArray(movimientos) ? movimientos : []).filter(Boolean).slice()
+    .sort((a22, b2) => Number(a22.id) - Number(b2.id));
+  const idsVenta = new Set(lista.filter((m22) => m22.tipo === "VENTA").map((m22) => String(m22.id)));
   const neto = new Map();
+  const r6 = (v) => Math.round(v * 1e6) / 1e6;
   for (const m22 of lista) {
-    if (!m22) continue;
-    const esVenta = m22.tipo === "VENTA";
-    const esReversoDeVenta = m22.tipo === "REVERSO" && m22.movimiento_original_id != null && idsVenta.has(String(m22.movimiento_original_id));
-    if (!esVenta && !esReversoDeVenta) continue;
-    neto.set(m22.producto_id, (neto.get(m22.producto_id) || 0) - (Number(m22.delta_almacen) || 0));
+    const actual = neto.get(m22.producto_id) || 0;
+    const original = m22.movimiento_original_id != null ? String(m22.movimiento_original_id) : null;
+    if (m22.tipo === "VENTA" || (m22.tipo === "REVERSO" && original && idsVenta.has(original))) {
+      neto.set(m22.producto_id, r6(Math.max(0, actual - (Number(m22.delta_almacen) || 0))));
+    } else if (m22.tipo === "TRASLADO_INTERNO") {
+      const alPiso = Number(m22.delta_piso) || 0;
+      if (alPiso > 0) neto.set(m22.producto_id, r6(Math.max(0, actual - alPiso)));
+    }
   }
   const resultado = [];
   neto.forEach((cantidad, id) => {
@@ -114453,11 +114499,12 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
     if (msg.includes("operating_day_configuracion_ambigua")) return "La configuración del día operativo del local es ambigua; se ha bloqueado la operación.";
     if (msg.includes("operating_day_timezone_invalida")) return "La zona horaria configurada para el local no es válida.";
     if (msg.includes("operating_day_cliente_no_autoritativo")) return "El día operativo lo determina el servidor; recarga el TPV antes de continuar.";
-    if (msg.includes("operating_day_servidor_ausente")) return "El servidor no devolvió un día operativo válido; no se ha guardado el pedido.";
+    if (msg.includes("operating_day_servidor_ausente")) return "El servidor no devolvió un día operativo válido; no se ha guardado la operación.";
     if (msg.includes("producto_tpv_no_disponible")) return "Uno de los productos no está disponible en el catálogo TPV del servidor.";
     if (msg.includes("cuenta_version_conflict") || msg.includes("pedido_version_conflict") || msg.includes("linea_version_conflict")) return "La cuenta, el pedido o una línea cambió en otro terminal. Recarga antes de continuar.";
     if (msg.includes("cuenta_recuperar_no_autorizada")) return "Tu perfil no tiene permiso para recuperar esta cuenta.";
     if (msg.includes("cuenta_no_encontrada")) return "La cuenta guardada ya no existe en el servidor.";
+    if (msg.includes("cuenta_dia_cerrado_solo_resolver")) return "Esta cuenta es de un d\u00eda ya cerrado: solo se puede cobrar o anular su pedido. Los productos nuevos van en una cuenta nueva.";
     if (msg.includes("cuenta_recuperacion_otro_dia")) return "La cuenta pertenece a otro día operativo y requiere resolución antes de continuar.";
     if (msg.includes("cuenta_recuperacion_pedidos_ambigua")) return "La cuenta tiene más de un pedido operativo y no se reanudará automáticamente.";
     if (msg.includes("cuenta_recuperacion_sin_lineas")) return "La cuenta recuperada no contiene líneas operativas.";
@@ -115851,6 +115898,8 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
     try {
       const contexto = leerContextoCuentaA02(empresaId, localActivoId);
       if (!contexto) throw new Error("contexto_cuenta_persistido_invalido");
+      // D-28: una cuenta de un dia ya cerrado solo se cobra o se anula; no se le envian productos nuevos.
+      if (contexto.diaCerrado === true && contexto.pedidoEstado !== "ENVIADO") throw new Error("cuenta_dia_cerrado_solo_resolver");
       if (contexto.pedidoEstado === "ENVIADO") {
         // H-22: el resultado sustituye al pedido operativo de la pantalla, así que lleva el contexto completo (con la cuenta).
         return { ok: true, ...contexto };
@@ -116140,7 +116189,10 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
     }
   }
 
-  async function recuperarCuentaA06({ cuentaIdDestino, diaDestino, mesaIdDestino, sigueVigente } = {}) {
+  // D-28: permitirDiaCerrado deja traer una cuenta ABIERTA de un dia operativo ya cerrado solo para cobrarla o anular su
+  // pedido. El servidor ya acepta las dos cosas con el dia de la propia cuenta; el contexto guarda diaCerrado para que el
+  // cobro y la recarga de la pantalla no la vuelvan a rechazar.
+  async function recuperarCuentaA06({ cuentaIdDestino, diaDestino, mesaIdDestino, sigueVigente, permitirDiaCerrado } = {}) {
     if (!localActivoId) return { ok: false, recuperable: false, error: "Selecciona un local antes de recuperar la cuenta." };
     const empresaId = empresaDelLocalActivo?.id || null;
     if (!empresaId) return { ok: false, recuperable: false, error: "No se pudo determinar la empresa activa para recuperar la cuenta." };
@@ -116161,6 +116213,8 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
       }
       if (contextoLocal?.cuentaId !== cuentaIdDestino) contextoLocal = { cuentaId: cuentaIdDestino, operatingDay: diaDestino };
     }
+    const aceptaDiaCerradoD28 = permitirDiaCerrado === true || (!cuentaIdDestino && contextoLocal?.diaCerrado === true)
+      || (!!cuentaIdDestino && contextoLocal?.cuentaId === cuentaIdDestino && contextoLocal?.diaCerrado === true);
     if (!contextoLocal) return { ok: false, recuperable: false, error: null };
 
     const hayConexion = typeof window !== "undefined" && window.__nubeActiva && typeof window.getSupabaseClient === "function";
@@ -116187,7 +116241,9 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
       }
       if (cuentaIdDestino && data.cuenta.estado !== "ABIERTA") return { ok: false, recuperable: false, error: "La cuenta seleccionada ya no está abierta." };
       if (mesaIdDestino && data.ubicacion?.mesa_id !== mesaIdDestino) return { ok: false, recuperable: false, error: "La cuenta ya se trasladó a otra mesa. Actualiza la sala." };
-      if (data.requires_operating_day_resolution || (data.reanudable === false && data.cuenta.estado !== "CERRADA")) {
+      const diaCerradoD28 = aceptaDiaCerradoD28 && data.cuenta.estado === "ABIERTA" && data.requires_operating_day_resolution === true
+        && /^\d{4}-\d{2}-\d{2}$/.test(String(data.cuenta.opened_operating_day || ""));
+      if (!diaCerradoD28 && (data.requires_operating_day_resolution || (data.reanudable === false && data.cuenta.estado !== "CERRADA"))) {
         limpiarContextoCuentaA02(empresaId, localActivoId);
         throw new Error("cuenta_recuperacion_otro_dia");
       }
@@ -116257,7 +116313,8 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
         lineas,
         terminalId: terminal.terminalId,
         sessionId: terminal.sessionId,
-        operatingDay: contextoLocal.operatingDay,
+        operatingDay: diaCerradoD28 ? String(data.cuenta.opened_operating_day) : contextoLocal.operatingDay,
+        diaCerrado: diaCerradoD28 || undefined,
         currencyCode: String(data.cuenta.currency_code || contextoLocal.currencyCode || "EUR"),
         modalidad: String(data.cuenta.modalidad || contextoLocal.modalidad || "BARRA"),
         responsableActual: data.cuenta.responsable_actual || contextoLocal.responsableActual || null,
@@ -116737,6 +116794,11 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
       const caja = cajaId ? cajas.find((fila) => fila.id === cajaId) : cajas[0];
       if (!caja) throw new Error("caja_fisica_no_disponible");
       if (caja.estado !== "DISPONIBLE") throw new Error("caja_seleccionada_ocupada");
+      // Día de trabajo (21/12/2026): lo da el servidor con la regla del local, no el reloj de este equipo.
+      const { data: diaServidor, error: diaError } = await supabase.rpc("abc_obtener_dia_operativo_local", { p_empresa_id: empresaId, p_local_id: localId });
+      if (diaError) throw diaError;
+      const operatingDay = /^\d{4}-\d{2}-\d{2}$/.test(String(diaServidor?.operating_day || "")) ? String(diaServidor.operating_day) : null;
+      if (!operatingDay) throw new Error("operating_day_servidor_ausente");
       const operationId = `a10.ui.cash.open.${uuidA02()}`;
       const sessionId = uuidA02();
       globalThis.__laSuiteMemoriaTerminalA02?.clear();
@@ -116750,7 +116812,7 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
         p_terminal_id: contexto.terminalId,
         p_currency_code: "EUR",
         p_fondo_inicial: fondo,
-        p_operating_day: todayISO()
+        p_operating_day: operatingDay
       });
       if (error) throw error;
       return { ok: true, ...(data || {}), caja_nombre: caja.nombre };
@@ -117161,6 +117223,39 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
     return ejecutarOperacionA10("abc_reimprimir_comanda", `a10.ui.reprint.${id}.${Date.now()}`, {
       p_comanda_id: id
     });
+  }
+
+  // D-cocina (20/12/2026): la cocina confirma en la tablet que ha recibido la comanda. La tablet de cocina no suele
+  // tener una cuenta abierta en este navegador, así que el día operativo se pide al servidor si no hay contexto.
+  async function confirmarRecepcionComandaA10(comandaId) {
+    const id = String(comandaId || "").trim();
+    if (!id) return { ok: false, error: "Selecciona una comanda antes de marcarla como recibida." };
+    const operationId = `a10.ui.recibida.${id}.${Date.now()}`;
+    try {
+      const contexto = await contextoA10(false);
+      let operatingDay = contexto.operatingDay;
+      if (!operatingDay) {
+        const { data: dia, error: diaError } = await contexto.supabase.rpc("abc_obtener_dia_operativo_local", { p_empresa_id: contexto.empresaId, p_local_id: contexto.localId });
+        if (diaError) throw diaError;
+        operatingDay = /^\d{4}-\d{2}-\d{2}$/.test(String(dia?.operating_day || "")) ? String(dia.operating_day) : null;
+        if (!operatingDay) throw new Error("operating_day_servidor_ausente");
+      }
+      const resultado = await rpcA02ConRecuperacion(contexto.supabase, "abc_confirmar_recepcion_comanda", {
+        p_operation_id: operationId,
+        p_empresa_id: contexto.empresaId,
+        p_local_id: contexto.localId,
+        p_comanda_id: id,
+        p_terminal_id: contexto.terminalId,
+        p_session_id: contexto.sessionId,
+        p_operating_day: operatingDay
+      }, contexto.empresaId, contexto.localId, operationId);
+      return { ok: true, ...resultado };
+    } catch (error) {
+      const msg = String(error?.message || error || "");
+      if (msg.includes("comanda_recibir_no_autorizado")) return { ok: false, error: "Tu rol no puede marcar comandas como recibidas en este local." };
+      if (msg.includes("comanda_sin_estacion")) return { ok: false, error: "Esta comanda no tiene estación de preparación; asígnale una ruta antes de marcarla como recibida." };
+      return respuestaErrorA06(error);
+    }
   }
 
   async function resolverMermaComandaA10({ comandaLineaId, decision } = {}) {
@@ -118130,7 +118225,7 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
   listarEstacionesA10.listarPedidosTurno = listarPedidosTurnoRediseno;
   listarEstacionesA10.registrarDiferenciaCajaA10 = registrarDiferenciaCajaA10;
   listarEstacionesA10.decidirDiferenciaCajaA10 = decidirDiferenciaCajaA10;
-  return { venderCarrito, venderLocal, anularVenta, venderLineas, venderLote, devolverLote, venderCarritoA02, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, cargarMapaConfiguracionSalaA07, listarResponsablesCuentaA07, asignarMesaCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, listarEstacionesA10, abrirSesionCajaA10, consultarEsperadoCajaA24, consultarSesionCajaC01, vincularTerminalCajaC01, desvincularTerminalCajaC01, listarComandasA10, crearEstacionA10, actualizarEstacionA10, asignarProductoEstacionA10, enviarCambioComandaA10, reimprimirComandaA10, resolverMermaComandaA10, iniciarCobroCuentaF4, reintentarCobroF4, reanudarEmisionesPendientesF4, venderRapidoEfectivoA02, leerEstadoCobroF4, emitirCheckoutFiscalC07D, cerrarCuentaPagadaF4, resolverTarjetaSimuladaQa, cerrarCuentasSinActividadA06, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, procesarColaFiscalQaC07D, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCategoriasTpv, configurarCategoriasTpv, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, listarCuentasAparcadasA06, unirCuentasA08, ensayarCierreSesionCajaC12 };
+  return { venderCarrito, venderLocal, anularVenta, venderLineas, venderLote, devolverLote, venderCarritoA02, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, cargarMapaConfiguracionSalaA07, listarResponsablesCuentaA07, asignarMesaCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, listarEstacionesA10, abrirSesionCajaA10, consultarEsperadoCajaA24, consultarSesionCajaC01, vincularTerminalCajaC01, desvincularTerminalCajaC01, listarComandasA10, crearEstacionA10, actualizarEstacionA10, asignarProductoEstacionA10, enviarCambioComandaA10, reimprimirComandaA10, confirmarRecepcionComandaA10, resolverMermaComandaA10, iniciarCobroCuentaF4, reintentarCobroF4, reanudarEmisionesPendientesF4, venderRapidoEfectivoA02, leerEstadoCobroF4, emitirCheckoutFiscalC07D, cerrarCuentaPagadaF4, resolverTarjetaSimuladaQa, cerrarCuentasSinActividadA06, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, procesarColaFiscalQaC07D, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCategoriasTpv, configurarCategoriasTpv, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, listarCuentasAparcadasA06, unirCuentasA08, ensayarCierreSesionCajaC12 };
 }
 function crearLogicaTraspasos({ productos, setProductos, movimientos, setMovimientos, setTraspasos, registrarAuditoria, localActivoId, locales = [] }) {
   function productoEsDelLocalActivoTraspaso(prod) {
@@ -123904,6 +123999,160 @@ function DiagnosticoSincronizacion() {
     if (abierto) leerPendientes();
   }, [abierto]);
   return /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] font-medium" }, "Diagn\xF3stico de sincronizaci\xF3n"), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => setAbierto(!abierto) }, abierto ? "Ocultar" : "Ver")), abierto && /* @__PURE__ */ import_react4.default.createElement("div", { className: "mt-3" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2", style: { color: C2.inkSoft } }, pendientes.length === 0 ? "Nada pendiente de subir en este dispositivo ahora mismo." : `${pendientes.length} cosa(s) sin subir todav\xEDa: ${pendientes.join(", ")}`), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, onClick: reintentarConDetalle, disabled: reintentando }, reintentando ? "Reintentando\u2026" : "Reintentar ahora y ver el error real"), resultados && /* @__PURE__ */ import_react4.default.createElement("div", { className: "mt-3 space-y-1.5" }, resultados.map((r2) => /* @__PURE__ */ import_react4.default.createElement("div", { key: r2.key, className: "text-[12px]", style: { color: r2.ok ? C2.accent : C2.red } }, r2.ok ? /* @__PURE__ */ import_react4.default.createElement(CircleCheck, { size: 12, style: { verticalAlign: "middle" } }) : /* @__PURE__ */ import_react4.default.createElement(X2, { size: 12, style: { verticalAlign: "middle" } }), " ", r2.key, !r2.ok && r2.error ? `: ${r2.error}` : r2.ok ? ": subido con \xE9xito" : "")))));
+}
+// D-19 (20/12/2026): lo que se cambio en «modo local» (sin sesion) no se sube solo a ninguna empresa. Al entrar con
+// sesion se pregunta: subirlo a la empresa activa, descartarlo o decidir mas tarde. Subir sustituye las listas de la
+// empresa por las del equipo, asi que se confirma antes; el servidor sigue decidiendo los permisos.
+var ETIQUETAS_CLAVE_MODO_LOCAL_D19 = {
+  productos: "Productos y stock", movimientos: "Movimientos de stock", proveedores: "Proveedores", clientes: "Clientes",
+  pedidos: "Pedidos a proveedores", albaranes: "Albaranes", facturasDirectas: "Facturas directas", gastosGenerales: "Gastos generales",
+  locales: "Locales", empresas: "Empresas", configEmpresa: "Configuraci\u00f3n de la empresa", empleados: "Personal",
+  encargos: "Encargos", auditoria: "Auditor\u00eda", turnos: "Turnos", fichajes: "Fichajes", nominas: "N\u00f3minas",
+  entrevistas: "Entrevistas", traspasos: "Traspasos", conteos: "Conteos de inventario", catalogoProv: "Cat\u00e1logo de proveedores",
+  fichasCosto: "Fichas de coste", ordenesProduccion: "\u00d3rdenes de producci\u00f3n", registrosAppcc: "Registros APPCC",
+  registrosAceite: "Registros de aceite", puntosControl: "Puntos de control", freidoras: "Freidoras",
+  localActivoId: "Local activo", temaOscuro: "Tema oscuro", pinPropietario: "PIN del propietario"
+};
+function textoErrorCambiosModoLocalD19(codigo) {
+  const c2 = String(codigo || "");
+  if (c2 === "sin_copia") return "no cupo una copia en este equipo y no se puede subir";
+  if (c2 === "rechazado") return "el servidor no lo ha aceptado con tu cargo";
+  if (c2 === "sin_conexion") return "no hay conexi\u00f3n con el servidor";
+  if (c2 === "sin_empresa") return "elige primero un local de la empresa";
+  if (c2 === "modo_local_activo") return "sigues en modo local; entra con tu cuenta";
+  return c2 || "error desconocido";
+}
+// D-19 (21/12/2026): en un equipo donde ya entró una cuenta, el «modo local» no guarda los datos de la empresa (cerrar
+// sesión no puede saltarse los permisos del rol). Antes no se avisaba y parecía guardado; ahora se dice siempre y se
+// lista lo que no se ha guardado.
+function AvisoModoLocalNoGuardaD19() {
+  const leerClaves = () => {
+    try {
+      // Solo los datos que la persona reconoce (con nombre); las claves internas que el programa escribe solo no se listan.
+      const lista = typeof window !== "undefined" && typeof window.__clavesNoGuardadasModoLocal === "function" ? window.__clavesNoGuardadasModoLocal() : [];
+      return lista.filter((k2) => Object.prototype.hasOwnProperty.call(ETIQUETAS_CLAVE_MODO_LOCAL_D19, k2));
+    } catch (e2) {
+      return [];
+    }
+  };
+  const [claves, setClaves] = import_react4.default.useState(leerClaves);
+  import_react4.default.useEffect(() => {
+    if (typeof window === "undefined" || typeof window.addEventListener !== "function") return void 0;
+    const leer = () => setClaves(leerClaves());
+    window.addEventListener("modo-local-no-guarda", leer);
+    return () => window.removeEventListener("modo-local-no-guarda", leer);
+  }, []);
+  const modoLocal = typeof window !== "undefined" && window.__modoPruebasLocal === true && window.__nubeActiva === false;
+  let reclamado = false;
+  try {
+    reclamado = modoLocal && typeof window.__modoLocalEquipoReclamado === "function" && window.__modoLocalEquipoReclamado() === true;
+  } catch (e2) {
+    reclamado = false;
+  }
+  if (!modoLocal || !reclamado && claves.length === 0) return null;
+  return /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4" },
+    /* @__PURE__ */ import_react4.default.createElement("div", { role: claves.length ? "alert" : "status", "data-d19-modo-local-no-guarda": String(claves.length), className: "text-[12px] p-3 rounded-lg", style: { background: C2.amberSoft, color: C2.ink } },
+      /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] font-semibold mb-1" }, "Sin sesi\u00f3n no se guardan los datos de la empresa"),
+      /* @__PURE__ */ import_react4.default.createElement("div", null, "En este equipo ya ha entrado una cuenta. Sin sesi\u00f3n, los datos de la empresa (proveedores, personal, productos\u2026) no se guardan. Inicia sesi\u00f3n para trabajar con ellos."),
+      claves.length ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "mt-1 font-semibold" }, "No se ha guardado: ", claves.map((k2) => ETIQUETAS_CLAVE_MODO_LOCAL_D19[k2]).join(", "), ".") : null
+    )
+  );
+}
+function AvisoCambiosModoLocalD19({ empresaId = "", empresaNombre = "", localId = "" }) {
+  const [cambios, setCambios] = import_react4.default.useState([]);
+  const [oculto, setOculto] = import_react4.default.useState(false);
+  const [confirmar, setConfirmar] = import_react4.default.useState("");
+  const [procesando, setProcesando] = import_react4.default.useState(false);
+  const [error, setError] = import_react4.default.useState("");
+  const [mensaje, setMensaje] = import_react4.default.useState("");
+  import_react4.default.useEffect(() => {
+    const leer = () => {
+      try {
+        setCambios(typeof window !== "undefined" && typeof window.__cambiosModoLocal === "function" ? window.__cambiosModoLocal() : []);
+      } catch (e2) {
+        setCambios([]);
+      }
+    };
+    leer();
+    if (typeof window === "undefined" || typeof window.addEventListener !== "function") return void 0;
+    window.addEventListener("cambios-modo-local", leer);
+    return () => window.removeEventListener("cambios-modo-local", leer);
+  }, [empresaId, localId]);
+  const conSesion = typeof window !== "undefined" && window.__nubeActiva === true && window.__modoPruebasLocal !== true;
+  const nombreEmpresa = String(empresaNombre || "").trim() || "esta empresa";
+  async function subir() {
+    if (procesando || typeof window.__subirCambiosModoLocal !== "function") return;
+    setProcesando(true);
+    setError("");
+    setMensaje("");
+    let resultado = null;
+    try {
+      resultado = await window.__subirCambiosModoLocal();
+    } catch (e2) {
+      resultado = { ok: false, error: e2 && e2.message ? e2.message : String(e2), subidas: [], fallidas: [] };
+    }
+    setProcesando(false);
+    setConfirmar("");
+    const subidas = Array.isArray(resultado?.subidas) ? resultado.subidas : [];
+    const fallidas = Array.isArray(resultado?.fallidas) ? resultado.fallidas : [];
+    if (resultado?.error) {
+      setError("No se ha subido nada: " + textoErrorCambiosModoLocalD19(resultado.error) + ". Los cambios siguen guardados en este equipo.");
+      return;
+    }
+    if (fallidas.length > 0) {
+      setError("No se pudo subir: " + fallidas.map((f22) => (ETIQUETAS_CLAVE_MODO_LOCAL_D19[f22.key] || f22.key) + " (" + textoErrorCambiosModoLocalD19(f22.error) + ")").join(", ") + ". Siguen guardados en este equipo.");
+    }
+    if (subidas.length > 0) setMensaje("Subido a " + nombreEmpresa + ": " + subidas.map((k2) => ETIQUETAS_CLAVE_MODO_LOCAL_D19[k2] || k2).join(", ") + ".");
+  }
+  function descartar() {
+    if (procesando || typeof window.__descartarCambiosModoLocal !== "function") return;
+    window.__descartarCambiosModoLocal();
+    setConfirmar("");
+    setError("");
+    setMensaje("Descartados. " + nombreEmpresa + " se queda como estaba.");
+  }
+  if (!conSesion || !empresaId || !localId) return null;
+  if (cambios.length === 0 || oculto) {
+    if (!mensaje) return null;
+    return /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4" },
+      /* @__PURE__ */ import_react4.default.createElement("div", { role: "status", "data-d19-resultado": "1", className: "flex items-center justify-between gap-2 text-[12px]" },
+        mensaje,
+        /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => setMensaje("") }, "Cerrar")
+      )
+    );
+  }
+  return /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4" },
+    /* @__PURE__ */ import_react4.default.createElement("div", { role: "alertdialog", "aria-label": "Cambios hechos sin sesi\u00f3n en este equipo", "data-d19-cambios-modo-local": String(cambios.length), className: "text-[12px] p-3 rounded-lg", style: { background: C2.amberSoft, color: C2.ink } },
+      /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] font-semibold mb-1" }, "Cambios hechos sin sesi\u00f3n en este equipo"),
+      /* @__PURE__ */ import_react4.default.createElement("div", { className: "mb-2" }, "Mientras se trabaj\u00f3 en \u00abmodo local\u00bb se cambiaron estas listas. No se han subido a ninguna empresa. Decide qu\u00e9 hacer con ellas:"),
+      /* @__PURE__ */ import_react4.default.createElement("ul", { className: "mb-2 pl-4", style: { listStyle: "disc" } }, cambios.map((c2) => /* @__PURE__ */ import_react4.default.createElement("li", { key: c2.key },
+        ETIQUETAS_CLAVE_MODO_LOCAL_D19[c2.key] || c2.key,
+        c2.fecha ? " \u00b7 " + new Date(c2.fecha).toLocaleString("es-ES") : "",
+        c2.sinCopia ? " \u00b7 no se puede subir (no cupo una copia)" : ""
+      ))),
+      confirmar === "subir" ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "mb-2 p-2 rounded-lg", style: { background: C2.bg } },
+        /* @__PURE__ */ import_react4.default.createElement("div", { className: "font-semibold mb-1" }, "\u00bfSubirlas a ", nombreEmpresa, "?"),
+        /* @__PURE__ */ import_react4.default.createElement("div", { className: "mb-2" }, "Cada lista de ", nombreEmpresa, " se sustituye por la de este equipo. Lo que se haya cambiado en la empresa desde otro equipo en esas listas se perder\u00e1."),
+        /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" },
+          /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "danger", onClick: subir, disabled: procesando }, procesando ? "Subiendo\u2026" : "S\u00ed, subir"),
+          /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => setConfirmar(""), disabled: procesando }, "Volver")
+        )
+      ) : confirmar === "descartar" ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "mb-2 p-2 rounded-lg", style: { background: C2.bg } },
+        /* @__PURE__ */ import_react4.default.createElement("div", { className: "font-semibold mb-1" }, "\u00bfDescartar los cambios?"),
+        /* @__PURE__ */ import_react4.default.createElement("div", { className: "mb-2" }, "Se borran de este equipo y ", nombreEmpresa, " se queda como est\u00e1. No se puede deshacer."),
+        /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" },
+          /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "danger", onClick: descartar }, "S\u00ed, descartar"),
+          /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => setConfirmar("") }, "Volver")
+        )
+      ) : /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2 flex-wrap" },
+        /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, "data-d19-subir": "1", onClick: () => setConfirmar("subir") }, "Subir a ", nombreEmpresa),
+        /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", "data-d19-descartar": "1", onClick: () => setConfirmar("descartar") }, "Descartar"),
+        /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", "data-d19-mas-tarde": "1", onClick: () => setOculto(true) }, "Decidir m\u00e1s tarde")
+      ),
+      error ? /* @__PURE__ */ import_react4.default.createElement("div", { role: "alert", className: "mt-2 p-2 rounded-lg", style: { background: C2.redSoft, color: C2.red } }, "\u26A0 ", error) : null,
+      mensaje ? /* @__PURE__ */ import_react4.default.createElement("div", { role: "status", className: "mt-2" }, mensaje) : null
+    )
+  );
 }
 function FichaDatosLocal({ local, actualizarLocal }) {
   const [abierto, setAbierto] = import_react4.default.useState(false);
@@ -131093,6 +131342,15 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
   const [ventaDetalle, setVentaDetalle] = (0, import_react4.useState)(null);
   const [ticketVenta, setTicketVenta] = (0, import_react4.useState)(() => ticketQrQaFixtureInicial(productos));
   const [emisorFiscalTicket, setEmisorFiscalTicket] = (0, import_react4.useState)(null);
+  // C1 (20/12/2026): papel del ticket por dispositivo. Rollo térmico de 80 mm por defecto; «A4» conserva la hoja normal.
+  const [papelTicket, setPapelTicketEstado] = (0, import_react4.useState)(() => {
+    try { return window.localStorage.getItem("la.ticketPapel") === "A4" ? "A4" : "80mm"; } catch { return "80mm"; }
+  });
+  const setPapelTicket = (valor) => {
+    const papel = valor === "A4" ? "A4" : "80mm";
+    setPapelTicketEstado(papel);
+    try { window.localStorage.setItem("la.ticketPapel", papel); } catch {}
+  };
   // Ticket de la última venta rápida: se guarda sin abrirse; el operador decide si lo ve o lo imprime.
   const [ticketUltimaVentaRapida, setTicketUltimaVentaRapida] = (0, import_react4.useState)(null);
   const [imprimirTicketPendiente, setImprimirTicketPendiente] = (0, import_react4.useState)(false);
@@ -131328,13 +131586,18 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
   }
   function imprimirTicketVenta() {
     const root = document.documentElement;
+    const rollo80 = papelTicket !== "A4";
     const limpiarAlturaImpresion = () => {
       root.classList.remove("ticket-printing");
+      root.classList.remove("ticket-papel-80");
       root.style.removeProperty("--ticket-print-height");
+      document.getElementById("la-ticket-pagina-80")?.remove();
       window.removeEventListener("afterprint", limpiarAlturaImpresion);
     };
     window.addEventListener("afterprint", limpiarAlturaImpresion, { once: true });
     root.classList.add("ticket-printing");
+    // C1: en rollo de 80 mm el ticket se maqueta a 80 mm antes de medirlo, y la hoja mide 80 mm de ancho y lo que mida el ticket de alto.
+    if (rollo80) root.classList.add("ticket-papel-80");
     // D6 · fase 6a: el QR tributario se pide al servidor; no se imprime sin él (espera como mucho 4 s).
     const limite = Date.now() + 4e3;
     const imprimirCuandoEsteListo = () => {
@@ -131345,6 +131608,15 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
       }
       const altura = Math.ceil(zona?.scrollHeight || zona?.getBoundingClientRect().height || 0);
       if (altura > 0) root.style.setProperty("--ticket-print-height", `${altura}px`);
+      if (rollo80) {
+        // Va al final de <body> para quedar después de la regla A4 general (gana la última @page).
+        document.getElementById("la-ticket-pagina-80")?.remove();
+        const pagina = document.createElement("style");
+        pagina.id = "la-ticket-pagina-80";
+        const altoMm = Math.max(40, Math.ceil(altura * 25.4 / 96) + 4);
+        pagina.textContent = `@media print { @page { size: 80mm ${altoMm}mm; margin: 0; } }`;
+        document.body.appendChild(pagina);
+      }
       window.print();
     };
     window.requestAnimationFrame(imprimirCuandoEsteListo);
@@ -131479,7 +131751,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
           !tieneNumeroFiscal ? h3("div", { className: "text-[8.5px] mt-1", style: { color: C2.inkSoft } }, "Documento interno del TPV \xB7 pendiente de numeraci\xF3n fiscal") : null
         )
       ),
-      h3("div", { className: "mt-3 flex gap-2 flex-wrap no-imprimir" }, h3(Btn, { onClick: imprimirTicketVenta }, "Imprimir / Guardar PDF"), h3(Btn, { variant: "ghost", onClick: () => setTicketVenta(null) }, "Cerrar ticket"))
+      h3("div", { className: "mt-3 flex gap-2 flex-wrap items-center no-imprimir" }, h3("label", { className: "flex items-center gap-2 text-[12px]", style: { color: C2.inkSoft } }, "Papel", h3("select", { value: papelTicket, "data-ticket-papel": papelTicket, onChange: (e2) => setPapelTicket(e2.target.value), className: "rounded-lg px-2 py-2 text-[12.5px]", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } }, h3("option", { value: "80mm" }, "Rollo 80 mm"), h3("option", { value: "A4" }, "Hoja A4"))), h3(Btn, { onClick: imprimirTicketVenta }, "Imprimir / Guardar PDF"), h3(Btn, { variant: "ghost", onClick: () => setTicketVenta(null) }, "Cerrar ticket"))
     );
   }
   function renderHistorialVentasDetalle() {
@@ -134516,7 +134788,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
     setCuentasAparcadasA06(resultado);
   }
 
-  async function retomarCuentaAparcadaA06(cuenta) {
+  async function retomarCuentaAparcadaA06(cuenta, { diaCerrado = false } = {}) {
     if (typeof recuperarCuentaA06 !== "function" || !cuenta?.cuenta_id) return;
     setRetomandoCuentaA06(String(cuenta.cuenta_id));
     setErrorAparcadasA06("");
@@ -134524,7 +134796,8 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
     const resultado = await recuperarCuentaA06({
       cuentaIdDestino: cuenta.cuenta_id,
       diaDestino: cuenta.opened_operating_day,
-      mesaIdDestino: cuenta.ubicacion?.mesa_id || undefined
+      mesaIdDestino: cuenta.ubicacion?.mesa_id || undefined,
+      permitirDiaCerrado: diaCerrado === true
     });
     setRetomandoCuentaA06("");
     if (!resultado?.ok) {
@@ -134536,7 +134809,10 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
     // El refresco empieza limpiando mensajes, asi que va ANTES del aviso: al
     // reves, el aviso de que ha salido bien se borraba solo.
     await cargarCuentasAparcadasA06();
-    setMensajeAparcadasA06("Cuenta retomada. El TPV ha pasado a Sala y la cuenta est\xE1 abajo, en el pedido operativo.");
+    // D-28: la de un dia cerrado se trae solo para cobrarla o anular su pedido; no se cierra nada sola.
+    setMensajeAparcadasA06(resultado.diaCerrado === true
+      ? "Cuenta de un d\u00eda ya cerrado abierta abajo, en el pedido operativo. Solo se puede cobrar (el dinero entra en la caja abierta hoy) o anular su pedido con un motivo; no admite productos nuevos."
+      : "Cuenta retomada. El TPV ha pasado a Sala y la cuenta est\xE1 abajo, en el pedido operativo.");
   }
 
   function dondeEstaCuentaA06(cuenta) {
@@ -134580,7 +134856,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
       mensajeAparcadasA06 ? /* @__PURE__ */ import_react4.default.createElement("div", { role: "status", className: "text-[12px] mt-2 p-2 rounded-lg", style: { background: C2.bg, color: C2.ink } }, mensajeAparcadasA06) : null,
       !cargado ? null : cuentas.length === 0 ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mt-3", style: { color: C2.inkSoft } }, "No hay ninguna cuenta abierta en este local.") : /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null,
         /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mt-3 mb-2" }, /* @__PURE__ */ import_react4.default.createElement("b", null, cuentas.length, " cuenta(s) abierta(s)"), " \xB7 \u20AC", fmt(suma(cuentas)), " en total"),
-        paradas.length > 0 ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mb-3 p-2 rounded-lg", style: { background: C2.amberSoft, color: C2.ink } }, /* @__PURE__ */ import_react4.default.createElement("b", null, paradas.length, " son de d\xEDas operativos ya cerrados"), ", por \u20AC", fmt(suma(paradas)), ". Desde aqu\xED no se retoman y tampoco se cierran solas: esa resoluci\xF3n la hace el servidor. Las que no tienen pedido sin cobrar ni dinero pendiente las puede cerrar el Propietario o el Encargado con \u00abCerrar cuentas sin actividad\u00bb; las que tienen un pedido sin cobrar hay que resolverlas una a una.") : null,
+        paradas.length > 0 ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mb-3 p-2 rounded-lg", style: { background: C2.amberSoft, color: C2.ink } }, /* @__PURE__ */ import_react4.default.createElement("b", null, paradas.length, " son de d\xEDas operativos ya cerrados"), ", por \u20AC", fmt(suma(paradas)), ". No se cierran solas. Las que no tienen pedido sin cobrar ni dinero pendiente las puede cerrar el Propietario o el Encargado con \u00abCerrar cuentas sin actividad\u00bb. Las que tienen un pedido sin cobrar se resuelven una a una con \u00abD\xEDa cerrado \u00b7 Cobrar o anular\u00bb: se cobran (el dinero entra en la caja abierta hoy) o se anula su pedido con un motivo.") : null,
         /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-1.5 max-h-72 overflow-y-auto" }, cuentas.map((cuenta) => /* @__PURE__ */ import_react4.default.createElement("div", { key: String(cuenta.cuenta_id), className: "flex items-start justify-between gap-2 py-1.5 border-b last:border-0", style: { borderColor: C2.divider } },
           /* @__PURE__ */ import_react4.default.createElement("div", { className: "pr-2" },
             /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]" }, dondeEstaCuentaA06(cuenta)),
@@ -134590,7 +134866,9 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
             /* @__PURE__ */ import_react4.default.createElement("span", { className: "text-[11.5px] mono font-semibold" }, "\u20AC", fmt(Number(cuenta.total_comercial) || 0)),
             cuenta.retomable
               ? /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => retomarCuentaAparcadaA06(cuenta), disabled: !!retomandoCuentaA06 || cargandoAparcadasA06 }, String(retomandoCuentaA06) === String(cuenta.cuenta_id) ? "Retomando\u2026" : "Retomar")
-              : /* @__PURE__ */ import_react4.default.createElement("span", { className: "text-[10.5px] text-right", style: { color: C2.inkSoft } }, "D\xEDa cerrado")
+              : String(cuenta.estado || "") === "ABIERTA"
+                ? /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", "data-d28-resolver": String(cuenta.cuenta_id), title: "Cuenta de un d\u00eda ya cerrado: tr\u00e1ela para cobrarla o anular su pedido", onClick: () => retomarCuentaAparcadaA06(cuenta, { diaCerrado: true }), disabled: !!retomandoCuentaA06 || cargandoAparcadasA06 }, String(retomandoCuentaA06) === String(cuenta.cuenta_id) ? "Abriendo\u2026" : "D\xEDa cerrado \u00b7 Cobrar o anular")
+                : /* @__PURE__ */ import_react4.default.createElement("span", { className: "text-[10.5px] text-right", style: { color: C2.inkSoft } }, "D\xEDa cerrado")
           )
         )))
       ),
@@ -134757,7 +135035,8 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
     const cancelarPedidoPosible = !terminal && !tieneServidas;
     const puedeCancelarPedido = cancelarPedidoPosible && puedeCancelarPedidoF105 === true;
     const cancelarPedidoSinPermiso = cancelarPedidoPosible && puedeCancelarPedidoF105 === false;
-    const puedeEnviarPedido = pedido.pedidoEstado === "ABIERTO" && (pedido.lineas || []).some((l22) => !["CANCELADA", "ENVIADA", "EN_PREPARACION", "PREPARADA", "SERVIDA"].includes(l22.estado));
+    const diaCerradoD28 = pedido.diaCerrado === true;
+    const puedeEnviarPedido = !diaCerradoD28 && pedido.pedidoEstado === "ABIERTO" && (pedido.lineas || []).some((l22) => !["CANCELADA", "ENVIADA", "EN_PREPARACION", "PREPARADA", "SERVIDA"].includes(l22.estado));
     return /* @__PURE__ */ import_react4.default.createElement(
       Card,
       { className: "mb-4" },
@@ -134766,6 +135045,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
         /* @__PURE__ */ import_react4.default.createElement("span", { className: "text-[11px] font-semibold", style: { color: pedido.pedidoEstado === "CANCELADO" ? C2.red : C2.accent } }, etiquetaEstadoTpv(ETIQUETA_ESTADO_PEDIDO_TPV, pedido.pedidoEstado || "ABIERTO"))
       ),
       /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] mb-3", style: { color: C2.inkSoft } }, "Los permisos se validan siempre en el servidor. Preparación, servido y cancelaciones no registran cobro ni documento fiscal."),
+      diaCerradoD28 && !terminal ? /* @__PURE__ */ import_react4.default.createElement("div", { role: "status", "data-d28-dia-cerrado": "1", className: "text-[11.5px] mb-3 p-2 rounded-lg", style: { background: C2.amberSoft, color: C2.ink } }, "Cuenta del ", fechaCortaPM19(pedido.operatingDay), ", un día ya cerrado. Solo se puede cobrar (el dinero entra en la caja abierta hoy) o cancelar el pedido con un motivo. No admite productos nuevos.") : null,
       puedeEnviarPedido ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "p-2 rounded-lg mb-2", style: { background: C2.accentSoft, border: "1px solid " + C2.line } },
         /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mb-2" }, "Este pedido está guardado y todavía no se ha enviado a preparación."),
         /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: enviarPedidoOperativoA05, disabled: procesandoA05 }, procesandoA05 ? "Enviando…" : "Enviar pedido a preparación")
@@ -135270,7 +135550,7 @@ function etiquetaBloqueoCierre(bloqueo) {
   const clave = String(bloqueo?.codigo || bloqueo?.tipo || "");
   return String(bloqueo?.detalle || ETIQUETAS_BLOQUEO_CIERRE[clave] || clave || "Pendiente operativo");
 }
-function CocinaA10({ productos = [], local = null, configEmpresa = null, listarEstacionesA10, listarComandasA10, crearEstacionA10, actualizarEstacionA10, asignarProductoEstacionA10, enviarCambioComandaA10, reimprimirComandaA10, resolverMermaComandaA10, rolPerfil = "", pedidoDestino, limpiarPedidoDestino }) {
+function CocinaA10({ productos = [], local = null, configEmpresa = null, listarEstacionesA10, listarComandasA10, crearEstacionA10, actualizarEstacionA10, asignarProductoEstacionA10, enviarCambioComandaA10, reimprimirComandaA10, confirmarRecepcionComandaA10, resolverMermaComandaA10, rolPerfil = "", pedidoDestino, limpiarPedidoDestino }) {
   const h3 = import_react4.default.createElement;
   const abrirSesionCajaA10 = typeof listarEstacionesA10?.abrirSesionCajaA10 === "function" ? listarEstacionesA10.abrirSesionCajaA10 : null;
   const consultarSesionCajaC01 = typeof listarEstacionesA10?.consultarSesionCajaC01 === "function" ? listarEstacionesA10.consultarSesionCajaC01 : null;
@@ -135865,8 +136145,15 @@ function CocinaA10({ productos = [], local = null, configEmpresa = null, listarE
     return h3(Card, { key: comanda.id, className: "mb-2" },
       h3("div", { className: "flex items-center justify-between gap-2 mb-2" },
         h3("div", { className: "text-[12.5px] font-semibold" }, String(comanda.tipo || "COMANDA"), " · ", nombreEstacion(comanda.estacion_id)),
-        h3("span", { className: "text-[10.5px] font-semibold", style: { color: comanda.estado === "BLOQUEADA" ? C2.red : C2.accent } }, String(comanda.estado || "PENDIENTE"))
+        h3("div", { className: "flex items-center gap-2" },
+          h3("span", { className: "text-[10.5px] font-semibold", style: { color: comanda.estado === "BLOQUEADA" ? C2.red : C2.accent } }, String(comanda.estado || "PENDIENTE")),
+          // D-cocina: la cocina confirma en la tablet que tiene la comanda.
+          String(comanda?.estado || "") === "PENDIENTE" && comanda?.estacion_id && typeof confirmarRecepcionComandaA10 === "function"
+            ? h3(Btn, { small: true, "data-dcocina-recibida": comanda.id, disabled: !!procesando, onClick: () => ejecutarA10("recibida:" + comanda.id, () => confirmarRecepcionComandaA10(comanda.id)) }, procesando === "recibida:" + comanda.id ? "Marcando…" : "Recibida")
+            : null
+        )
       ),
+      String(comanda?.estado || "") === "RECIBIDA" && comanda?.received_at ? h3("div", { className: "text-[10.5px] mb-2", "data-dcocina-recibida-hora": comanda.id, style: { color: C2.inkSoft } }, "Recibida en cocina a las ", (() => { const f = new Date(comanda.received_at); return Number.isNaN(f.getTime()) ? String(comanda.received_at) : f.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }); })()) : null,
       bloqueadaSinRuta ? h3("div", { role: "alert", className: "mb-2 p-2 rounded-lg text-[11.5px]", style: { background: C2.redSoft || "#FCE8E6", color: C2.red } }, "Sin ruta de preparación: esta comanda está bloqueada y no se imprimirá. Asigna cada producto a una estación activa en «Estaciones y rutas». Esta asignación no reenvía automáticamente la comanda existente.") : null,
       h3("div", { className: "text-[10.5px] mb-2", style: { color: C2.inkSoft } }, "Pedido ", String(comanda.pedido_id || "").slice(-12), " · ", comanda.created_at || "sin fecha"),
       lineas.map((linea) => {
@@ -135900,7 +136187,7 @@ function CocinaA10({ productos = [], local = null, configEmpresa = null, listarE
   const terminalesVinculadosC01 = Array.isArray(sesionCajaC01?.terminalesVinculados) ? sesionCajaC01.terminalesVinculados : [];
   const idsTerminalesVinculadosC01 = new Set(terminalesVinculadosC01.map((terminal) => String(terminal.terminal_id)));
   const terminalesDisponiblesC01 = (sesionCajaC01?.terminales || []).filter((terminal) => !idsTerminalesVinculadosC01.has(String(terminal.id)));
-  const comandasVisibles = mostrarTodasComandas ? comandas : comandas.slice(0, 8);
+  const comandasVisibles = mostrarTodasComandas ? comandas : comandas.slice(-8);
 
   if (!local?.id || !configEmpresa?.id) {
     return h3(Card, { className: "p-5" }, h3("div", { className: "text-[16px] font-semibold mb-2" }, "Cocina y comandas"), h3("div", { className: "text-[12.5px]", style: { color: C2.inkSoft } }, "Selecciona un local concreto para consultar estaciones y comandas."));
@@ -137352,6 +137639,7 @@ function AppConSesion() {
             /* @__PURE__ */ import_react4.default.createElement("a", { href: "./restablecer-contrasena.html" }, "\xBFOlvidaste tu contrase\xF1a?"),
             /* @__PURE__ */ import_react4.default.createElement("button", { type: "button", onClick: entrarSinNube }, "Trabajar solo en este equipo, sin sincronizar")
           ),
+          typeof window !== "undefined" && typeof window.__modoLocalEquipoReclamado === "function" && window.__modoLocalEquipoReclamado() === true ? /* @__PURE__ */ import_react4.default.createElement("p", { className: "la-acceso-nota", "data-d19-acceso-equipo-reclamado": "1" }, "En este equipo ya ha entrado una cuenta: sin sesi\xF3n no se guardan los datos de la empresa.") : null,
           /* @__PURE__ */ import_react4.default.createElement(
             "p",
             { className: "la-acceso-nota" },

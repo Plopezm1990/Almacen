@@ -202,7 +202,7 @@ async function base(conMigracion = true) {
   check(`E1 ninguno de los ${archivos.length} archivos entregados escribe encargos_empresa/pagos_encargo con .from(...)`, infractores.length === 0, infractores.join(', '));
   const fuente = await readFile(path.join(raiz, 'fuente.js'), 'utf8');
   check('E2 la interfaz escribe encargos solo con las funciones de servidor',
-    /rpc\("registrar_encargo"/.test(fuente) && /rpc\("registrar_pago_encargo"/.test(fuente) && /rpc\("revertir_pago_encargo"/.test(fuente));
+    /rpc\("registrar_encargo"/.test(fuente) && /rpc\("abc_cobrar_pago_encargo_caja"/.test(fuente) && /rpc\("abc_revertir_pago_encargo_caja"/.test(fuente)); // D-05: envuelven a registrar/revertir_pago_encargo
 }
 
 console.log(fallos === 0 ? 'H04_H18_ENCARGOS_SOLO_FUNCIONES_CONTRACT=PASS' : `H04_H18_ENCARGOS_SOLO_FUNCIONES_CONTRACT=FAIL (${fallos})`);

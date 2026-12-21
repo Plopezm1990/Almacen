@@ -80,6 +80,23 @@ if (fReparto && fTexto && fPendiente) {
   check('C4 sin movimientos: nada', pendiente([], []).length === 0 && pendiente(null, null).length === 0);
   const orden = pendiente([{ id: 1, producto_id: 'A', tipo: 'VENTA', delta_almacen: -1 }, { id: 2, producto_id: 'B', tipo: 'VENTA', delta_almacen: -5 }], []);
   check('C5 ordenado de más a menos; sin ficha usa el identificador como nombre', orden[0].id === 'B' && orden[0].nombre === 'B' && orden[1].id === 'A');
+
+  // E1 (20/12/2026): el aviso no se apagaba al reponer. Un traspaso del almacén al piso (TRASLADO_INTERNO, delta_piso > 0) lo descuenta.
+  const venta = (id, prod, q) => ({ id, producto_id: prod, tipo: 'VENTA', delta_almacen: -q, delta_piso: 0 });
+  const traspaso = (id, prod, q) => ({ id, producto_id: prod, tipo: 'TRASLADO_INTERNO', delta_almacen: -q, delta_piso: q });
+  check('C6 vendo 2 desde el almacén y repongo 2 en el piso: el aviso se apaga', pendiente([venta(1, 'AGUA', 2), traspaso(2, 'AGUA', 2)], []).length === 0);
+  const c7 = pendiente([venta(1, 'AGUA', 3), traspaso(2, 'AGUA', 1)], []);
+  check('C7 repongo solo 1 de 3: quedan 2 por reponer', c7.length === 1 && c7[0].cantidad === 2, JSON.stringify(c7));
+  const c8 = pendiente([traspaso(1, 'AGUA', 5), venta(2, 'AGUA', 2)], []);
+  check('C8 un traspaso hecho ANTES de una venta que aun así salió del almacén no la tapa (2 por reponer)', c8.length === 1 && c8[0].cantidad === 2, JSON.stringify(c8));
+  const c9 = pendiente([venta(1, 'AGUA', 2), traspaso(2, 'AGUA', 5), venta(3, 'AGUA', 1)], []);
+  check('C9 lo que sobra de una reposición no se guarda para ventas posteriores (1 por reponer)', c9.length === 1 && c9[0].cantidad === 1, JSON.stringify(c9));
+  check('C10 un traspaso del piso al almacén no crea ni quita pendiente', pendiente([venta(1, 'AGUA', 2), { id: 2, producto_id: 'AGUA', tipo: 'TRASLADO_INTERNO', delta_almacen: 3, delta_piso: -3 }], [])[0]?.cantidad === 2);
+  check('C11 el traspaso de otro producto no apaga este', pendiente([venta(1, 'AGUA', 2), traspaso(2, 'COLA', 2)], [])[0]?.id === 'AGUA');
+  check('C12 el orden lo da el id aunque lleguen desordenados', pendiente([traspaso(2, 'AGUA', 2), venta(1, 'AGUA', 2)], []).length === 0);
+  check('C13 revertir hoy una venta ya repuesta no deja un pendiente negativo ni lo reabre', pendiente([venta(1, 'AGUA', 2), traspaso(2, 'AGUA', 2),
+    { id: 3, producto_id: 'AGUA', tipo: 'REVERSO', delta_almacen: 2, delta_piso: 0, movimiento_original_id: 1 }, venta(4, 'AGUA', 1)], [])[0]?.cantidad === 1);
+  check('C14 cantidades fraccionadas: vendo 1,5 kg y repongo 1 kg, queda 0,5', pendiente([venta(1, 'Q', 1.5), traspaso(2, 'Q', 1)], [])[0]?.cantidad === 0.5);
 }
 
 // D. cableado (fuente.js y su espejo)
@@ -90,7 +107,7 @@ for (const [nombre, t] of [['fuente.js', src], ['source-recovery/fuente-recupera
   tiene('D3 el aviso del ticket es un estado accesible y rojo solo si falta stock total', '"data-aviso-stock-piso": "1", className: "text-[11px] mb-2" }, avisosStockServidorTpv.map((l22) => /* @__PURE__ */ import_react4.default.createElement("div", { key: l22.producto.id, style: { color: l22.reparto.sinStock > 0 ? C2.red : C2.amber } }, textoAvisoStockVentaTpv(l22.producto.nombre, l22.reparto)))');
   tiene('D4 la tarjeta dice «sin piso · sale del almacén» si hay en el almacén y «sin stock» si no', 'p22._pm07Servidor && (Number(p22.stock) || 0) > 0 ? "sin piso · sale del almac\\u00e9n" : "sin stock"');
   tiene('D5 el padre carga lo vendido hoy desde el almacén solo para Propietario y Encargado, con la sesión del servidor', '!["Propietario", "Encargado"].includes(String(rolServidor || ""))');
-  tiene('D6 se lee de movimientos_stock (VENTA y REVERSO de hoy)', '.from("movimientos_stock").select("id,producto_id,tipo,delta_almacen,movimiento_original_id")');
+  tiene('D6 se lee de movimientos_stock (VENTA, REVERSO y, desde E1, TRASLADO_INTERNO de hoy, con delta_piso)', '.from("movimientos_stock").select("id,producto_id,tipo,delta_almacen,delta_piso,movimiento_original_id").eq("empresa_id", empresaId).eq("local_id", localActivoId).in("tipo", ["VENTA", "REVERSO", "TRASLADO_INTERNO"])');
   tiene('D6b la consulta se pagina ordenada por id hasta agotar los movimientos (revisión de código de #226)', '.order("id", { ascending: true }).range(desde, desde + tamanoPagina - 1);');
   tiene('D6c y para solo cuando una página viene incompleta', 'if (filas.length < tamanoPagina) break;');
   check(`D6d ya no hay un límite fijo de 2000 filas sin orden [${nombre}]`, !t.includes('.gte("created_at", inicio.toISOString()).limit(2e3)'));
