@@ -3,7 +3,7 @@
   "pr": 260,
   "qa_project": "qjqorixtkilwsndqayyx",
   "production_project": "flqercbgpgmmfaakrwkc",
-  "status": "production_package_extracted_and_rehearsed_pending_owner_authorization",
+  "status": "production_t01_applied_t02_t03_pending_owner_authorization",
   "rule": "No usar migration repair para marcar equivalencia; cada sustitución debe demostrar objetos y efectos equivalentes.",
   "repository_migrations": [
     {
@@ -401,5 +401,27 @@
       "verification_2026_12_21": "Verificado por SQL: el estado final del paquete coincide con QA en los 86 objetos que cambia. Única diferencia: QA conserva una sobrecarga antigua de 7 argumentos de private.pm12_registrar_venta_espacial que nadie llama y solo puede ejecutar postgres; el paquete no la crea."
     }
   ],
-  "next_gate": "autorización expresa del propietario para aplicar T01 → T02 → T03 en producción, tramo a tramo, con el preflight de solo lectura repetido antes de cada uno"
+  "next_gate": "autorización expresa del propietario para aplicar T02 en producción (después T03, con su propia autorización), con el preflight de solo lectura repetido antes de cada uno",
+  "production_applied": [
+    {
+      "tramo": "T01",
+      "file": "supabase/production-migrations/espacios-locales/T01_estructura.sql",
+      "production_version": "20261221081323",
+      "production_name": "espacios_locales_prod_t01_estructura",
+      "applied_on": "2026-12-21",
+      "authorized_by": "propietario (autorización expresa por tramo)",
+      "verification": {
+        "postflight_in_transaction": "ok",
+        "md5_prosrc_funciones_nuevas": "11/11",
+        "tablas_con_rls": "7/7",
+        "politicas": 7,
+        "anon_tablas": 0,
+        "anon_exec": 0,
+        "filas_espaciales": 0,
+        "funciones_preexistentes": 593,
+        "huella_funciones_preexistentes": "29306dbdf72b451762ee570510350f1c (idéntica a la captura previa)",
+        "datos_sin_cambios": "stock_ubicacion 11, stock_operaciones 9, movimientos_stock 9, catálogo pm13 11"
+      }
+    }
+  ]
 }

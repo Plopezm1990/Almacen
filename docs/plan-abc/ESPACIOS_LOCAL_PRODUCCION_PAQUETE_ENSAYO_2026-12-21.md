@@ -117,3 +117,27 @@ contrato CI impide que el paquete y los originales se separen.
 - Revisión de Codex del paquete y del criterio de no mover los originales.
 - La activación (`PREPARADO → ACTIVO`) de un local de producción no tiene script en
   este paquete: es una decisión aparte.
+
+## Aplicación en producción
+
+### T01 · aplicado el 21/12 (autorización expresa del propietario)
+
+- Preflight de solo lectura justo antes: ninguna tabla ni función de T01 existía, todo
+  lo requerido existía, sin huellas de QA, y la huella de las 593 funciones era idéntica
+  a la captura usada en el ensayo (`29306dbd…`).
+- Aplicado con `apply_migration`, nombre `espacios_locales_prod_t01_estructura`,
+  versión de producción `20261221081323`. El postflight dentro de la transacción pasó.
+- Verificación posterior (solo lectura):
+  - las 11 funciones nuevas tienen el `md5(prosrc)` ensayado (11/11);
+  - 7/7 tablas con RLS, 7 políticas, la vista `stock_estado_espacio` existe;
+  - `anon` no tiene acceso a ninguna tabla ni puede ejecutar ninguna función nueva;
+  - 0 filas en las tablas espaciales (ningún local preparado ni activado);
+  - las 593 funciones que ya existían siguen con la misma huella (`29306dbd…`);
+  - los datos no cambian: stock_ubicacion 11, stock_operaciones 9,
+    movimientos_stock 9, catálogo pm13 11.
+- Asesor de seguridad: ninguna alerta nueva de RLS. Las RPC públicas nuevas aparecen
+  en el aviso genérico «SECURITY DEFINER ejecutable por authenticated», igual que el
+  resto de RPC de la aplicación; es lo esperado y cada una comprueba permisos dentro.
+- Rollback disponible: `R01_rollback_estructura.sql` (se niega si hay datos espaciales).
+
+T02 y T03 siguen pendientes, cada uno con su propia autorización.
