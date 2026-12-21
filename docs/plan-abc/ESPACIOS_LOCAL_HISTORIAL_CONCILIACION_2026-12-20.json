@@ -1,0 +1,481 @@
+{
+  "schema": "la-suite-espacios-historial-conciliacion-v1",
+  "pr": 260,
+  "qa_project": "qjqorixtkilwsndqayyx",
+  "production_project": "flqercbgpgmmfaakrwkc",
+  "status": "production_t01_t02_t03_applied_no_local_activated",
+  "rule": "No usar migration repair para marcar equivalencia; cada sustitución debe demostrar objetos y efectos equivalentes.",
+  "repository_migrations": [
+    {
+      "file": "20261217065626_espacios_locales_estructura.sql",
+      "sha256": "f6b409705f7f635ae4a0988354e9be3f31b28397c451da1b67e302d0fbd57d75",
+      "qa_versions": [
+        "20261217160001"
+      ],
+      "qa_names": [
+        "20261217065626_espacios_locales_estructura"
+      ],
+      "production_replacement": {
+        "tramo": "T01",
+        "file": "supabase/production-migrations/espacios-locales/T01_estructura.sql",
+        "rollback": "supabase/production-migrations/espacios-locales/R01_rollback_estructura.sql",
+        "evidence": "ensayo 2026-12-21 en copia local fiel de producción: estado final idéntico a las 23 migraciones originales y a QA"
+      }
+    },
+    {
+      "file": "20261217180000_espacios_locales_admin_hardening.sql",
+      "sha256": "2905a33c6752632efaa9cb46e507fb111fe22a3e6cc021b7420f2f7efe8112aa",
+      "qa_versions": [
+        "20261217212326"
+      ],
+      "qa_names": [
+        "espacios_locales_admin_hardening"
+      ],
+      "production_replacement": {
+        "tramo": "T01",
+        "file": "supabase/production-migrations/espacios-locales/T01_estructura.sql",
+        "rollback": "supabase/production-migrations/espacios-locales/R01_rollback_estructura.sql",
+        "evidence": "ensayo 2026-12-21 en copia local fiel de producción: estado final idéntico a las 23 migraciones originales y a QA"
+      }
+    },
+    {
+      "file": "20261217230000_espacios_locales_stock_nucleo.sql",
+      "sha256": "c2eb2329c600e29ce676d210ac5c0924ada56f5676d108fb46bf2b672f6307fc",
+      "qa_versions": [
+        "20261217215226"
+      ],
+      "qa_names": [
+        "espacios_locales_stock_nucleo"
+      ],
+      "production_replacement": {
+        "tramo": "T01",
+        "file": "supabase/production-migrations/espacios-locales/T01_estructura.sql",
+        "rollback": "supabase/production-migrations/espacios-locales/R01_rollback_estructura.sql",
+        "evidence": "ensayo 2026-12-21 en copia local fiel de producción: estado final idéntico a las 23 migraciones originales y a QA"
+      }
+    },
+    {
+      "file": "20261218100000_espacios_locales_writer_adapters.sql",
+      "sha256": "082f9c726f4494d994024b488a9d66e4e5110d05ae34757ed6a8971425d859ba",
+      "qa_versions": [
+        "20261217221147"
+      ],
+      "qa_names": [
+        "espacios_locales_writer_adapters"
+      ],
+      "production_replacement": {
+        "tramo": "T02",
+        "file": "supabase/production-migrations/espacios-locales/T02_operacion_permisos.sql",
+        "rollback": "supabase/production-migrations/espacios-locales/R02_rollback_operacion_permisos.sql",
+        "evidence": "ensayo 2026-12-21 en copia local fiel de producción: estado final idéntico a las 23 migraciones originales y a QA"
+      }
+    },
+    {
+      "file": "20261218130000_espacios_locales_cubeta_compatibilidad.sql",
+      "sha256": "7be24e6726f12d98be3204084229eb99bf970f62ab2e7b4f1a4e9d6d95e3dab6",
+      "qa_versions": [
+        "20261217224451"
+      ],
+      "qa_names": [
+        "espacios_locales_cubeta_compatibilidad"
+      ],
+      "production_replacement": {
+        "tramo": "T02",
+        "file": "supabase/production-migrations/espacios-locales/T02_operacion_permisos.sql",
+        "rollback": "supabase/production-migrations/espacios-locales/R02_rollback_operacion_permisos.sql",
+        "evidence": "ensayo 2026-12-21 en copia local fiel de producción: estado final idéntico a las 23 migraciones originales y a QA"
+      }
+    },
+    {
+      "file": "20261218150000_espacios_locales_traspaso_proyeccion.sql",
+      "sha256": "6e943c98b1e812a3b55d1657088d0dcc30abd318fa37efb254dc9d5e983b12c9",
+      "qa_versions": [
+        "20261217225633"
+      ],
+      "qa_names": [
+        "espacios_locales_traspaso_proyeccion"
+      ],
+      "production_replacement": {
+        "tramo": "T02",
+        "file": "supabase/production-migrations/espacios-locales/T02_operacion_permisos.sql",
+        "rollback": "supabase/production-migrations/espacios-locales/R02_rollback_operacion_permisos.sql",
+        "evidence": "ensayo 2026-12-21 en copia local fiel de producción: estado final idéntico a las 23 migraciones originales y a QA"
+      }
+    },
+    {
+      "file": "20261218170000_espacios_locales_inventario_pm12.sql",
+      "sha256": "143090f2a7e556d48524ad086f8ba1c055b7ca004fa3842269c76f0220fc68ac",
+      "qa_versions": [
+        "20261217230544"
+      ],
+      "qa_names": [
+        "espacios_locales_inventario_pm12"
+      ],
+      "production_replacement": {
+        "tramo": "T02",
+        "file": "supabase/production-migrations/espacios-locales/T02_operacion_permisos.sql",
+        "rollback": "supabase/production-migrations/espacios-locales/R02_rollback_operacion_permisos.sql",
+        "evidence": "ensayo 2026-12-21 en copia local fiel de producción: estado final idéntico a las 23 migraciones originales y a QA"
+      }
+    },
+    {
+      "file": "20261218180000_espacios_locales_cancelacion_pm12.sql",
+      "sha256": "aaf934f6880ef37f7f36670fd2882e7c2164757ceac013ff41c0bab168d4a7a5",
+      "qa_versions": [
+        "20261217231008"
+      ],
+      "qa_names": [
+        "espacios_locales_cancelacion_pm12"
+      ],
+      "production_replacement": {
+        "tramo": "T02",
+        "file": "supabase/production-migrations/espacios-locales/T02_operacion_permisos.sql",
+        "rollback": "supabase/production-migrations/espacios-locales/R02_rollback_operacion_permisos.sql",
+        "evidence": "ensayo 2026-12-21 en copia local fiel de producción: estado final idéntico a las 23 migraciones originales y a QA"
+      }
+    },
+    {
+      "file": "20261218200000_espacios_locales_pm12_legacy_guard.sql",
+      "sha256": "3bbca28d4622a73afa5fda717843ecc5ba54b899b5c81b793b7da2abc171e2a9",
+      "qa_versions": [
+        "20261217234017"
+      ],
+      "qa_names": [
+        "espacios_locales_pm12_legacy_guard"
+      ],
+      "production_replacement": {
+        "tramo": "T02",
+        "file": "supabase/production-migrations/espacios-locales/T02_operacion_permisos.sql",
+        "rollback": "supabase/production-migrations/espacios-locales/R02_rollback_operacion_permisos.sql",
+        "evidence": "ensayo 2026-12-21 en copia local fiel de producción: estado final idéntico a las 23 migraciones originales y a QA"
+      }
+    },
+    {
+      "file": "20261218201000_espacios_locales_pm12_inventario_hardening.sql",
+      "sha256": "0f7da0433d131e6156d5d1938c92c44606aa5a0c4f178bf30c730ae8cbacd925",
+      "qa_versions": [
+        "20261217234156"
+      ],
+      "qa_names": [
+        "espacios_locales_pm12_inventario_hardening"
+      ],
+      "production_replacement": {
+        "tramo": "T02",
+        "file": "supabase/production-migrations/espacios-locales/T02_operacion_permisos.sql",
+        "rollback": "supabase/production-migrations/espacios-locales/R02_rollback_operacion_permisos.sql",
+        "evidence": "ensayo 2026-12-21 en copia local fiel de producción: estado final idéntico a las 23 migraciones originales y a QA"
+      }
+    },
+    {
+      "file": "20261218210000_espacios_locales_ventas_reversos.sql",
+      "sha256": "087d33e1980a4fa1c27a6e82d042b9abc5cf67dbe4627e31945fa013f857e69e",
+      "qa_versions": [
+        "20261217235533",
+        "20261217235936",
+        "20261218054915",
+        "20261218055056"
+      ],
+      "qa_names": [
+        "espacios_locales_ventas_reversos",
+        "espacios_locales_ventas_reversos_hardening",
+        "espacios_locales_ventas_reversos_hardening_v2_retry",
+        "espacios_locales_ventas_reversos_hardening_v3"
+      ],
+      "production_replacement": {
+        "tramo": "T02",
+        "file": "supabase/production-migrations/espacios-locales/T02_operacion_permisos.sql",
+        "rollback": "supabase/production-migrations/espacios-locales/R02_rollback_operacion_permisos.sql",
+        "evidence": "ensayo 2026-12-21 en copia local fiel de producción: estado final idéntico a las 23 migraciones originales y a QA"
+      }
+    },
+    {
+      "file": "20261218220000_espacios_locales_cierres_diagnostico.sql",
+      "sha256": "18f141a3c489256c26808ee5a02dd761f43123d700cbb5fa97904215c7c6a015",
+      "qa_versions": [
+        "20261218055715"
+      ],
+      "qa_names": [
+        "espacios_locales_cierres_diagnostico"
+      ],
+      "production_replacement": {
+        "tramo": "T02",
+        "file": "supabase/production-migrations/espacios-locales/T02_operacion_permisos.sql",
+        "rollback": "supabase/production-migrations/espacios-locales/R02_rollback_operacion_permisos.sql",
+        "evidence": "ensayo 2026-12-21 en copia local fiel de producción: estado final idéntico a las 23 migraciones originales y a QA"
+      }
+    },
+    {
+      "file": "20261218230000_espacios_locales_pm12_documento_hardening.sql",
+      "sha256": "e93e3010becfcc2a01fc6fe0435892242069d6b931283e416b6ec2c44739a745",
+      "qa_versions": [
+        "20261218125419"
+      ],
+      "qa_names": [
+        "espacios_locales_pm12_documento_hardening"
+      ],
+      "production_replacement": {
+        "tramo": "T02",
+        "file": "supabase/production-migrations/espacios-locales/T02_operacion_permisos.sql",
+        "rollback": "supabase/production-migrations/espacios-locales/R02_rollback_operacion_permisos.sql",
+        "evidence": "ensayo 2026-12-21 en copia local fiel de producción: estado final idéntico a las 23 migraciones originales y a QA"
+      }
+    },
+    {
+      "file": "20261218240000_espacios_locales_pm12_documento_coordination.sql",
+      "sha256": "2d07a42d9f36a78fbd5fbe3e0feafb0e7ad55a72146343f7bfd7cb4e8985ea53",
+      "qa_versions": [
+        "20261218125451"
+      ],
+      "qa_names": [
+        "espacios_locales_pm12_documento_coordination"
+      ],
+      "production_replacement": {
+        "tramo": "T02",
+        "file": "supabase/production-migrations/espacios-locales/T02_operacion_permisos.sql",
+        "rollback": "supabase/production-migrations/espacios-locales/R02_rollback_operacion_permisos.sql",
+        "evidence": "ensayo 2026-12-21 en copia local fiel de producción: estado final idéntico a las 23 migraciones originales y a QA"
+      }
+    },
+    {
+      "file": "20261218250000_espacios_locales_pm12_p0_incremental.sql",
+      "sha256": "fb23a165254920720c0febe91ef614341a66142c28c466934a14c6ed4554749b",
+      "qa_versions": [
+        "20261218125619"
+      ],
+      "qa_names": [
+        "espacios_locales_pm12_p0_incremental"
+      ],
+      "production_replacement": {
+        "tramo": "T02",
+        "file": "supabase/production-migrations/espacios-locales/T02_operacion_permisos.sql",
+        "rollback": "supabase/production-migrations/espacios-locales/R02_rollback_operacion_permisos.sql",
+        "evidence": "ensayo 2026-12-21 en copia local fiel de producción: estado final idéntico a las 23 migraciones originales y a QA"
+      }
+    },
+    {
+      "file": "20261218260000_espacios_locales_pm12_permisos_cargos.sql",
+      "sha256": "1d9250a6dc3d82085ede3ced68aee5529b114f0928846d4c793b7f0108be6d8b",
+      "qa_versions": [
+        "20261218125632"
+      ],
+      "qa_names": [
+        "espacios_locales_pm12_permisos_cargos"
+      ],
+      "production_replacement": {
+        "tramo": "T02",
+        "file": "supabase/production-migrations/espacios-locales/T02_operacion_permisos.sql",
+        "rollback": "supabase/production-migrations/espacios-locales/R02_rollback_operacion_permisos.sql",
+        "evidence": "ensayo 2026-12-21 en copia local fiel de producción: estado final idéntico a las 23 migraciones originales y a QA"
+      }
+    },
+    {
+      "file": "20261221100000_espacios_locales_produccion_compatibilidad.sql",
+      "sha256": "f9da9ed0d9a34ced8a1f0abe750c6169cf755f3c0f24dd8801c5e3d9bebc1390",
+      "qa_versions": [
+        "20261220180007"
+      ],
+      "qa_names": [
+        "20261221100000_espacios_locales_produccion_compatibilidad"
+      ],
+      "production_replacement": {
+        "tramo": "T03",
+        "file": "supabase/production-migrations/espacios-locales/T03_correcciones_produccion.sql",
+        "rollback": "supabase/production-migrations/espacios-locales/R03_rollback_correcciones_produccion.sql",
+        "evidence": "ensayo 2026-12-21 en copia local fiel de producción: estado final idéntico a las 23 migraciones originales y a QA"
+      }
+    },
+    {
+      "file": "20261221110000_espacios_locales_eliminar_planta_segura.sql",
+      "sha256": "02aa18e3fa018b1306e2f334d6cac807dc6f3bc77463616509dc9b0aeeb508e5",
+      "qa_versions": [
+        "20261220185344"
+      ],
+      "qa_names": [
+        "espacios_locales_eliminar_planta_segura"
+      ],
+      "production_replacement": {
+        "tramo": "T03",
+        "file": "supabase/production-migrations/espacios-locales/T03_correcciones_produccion.sql",
+        "rollback": "supabase/production-migrations/espacios-locales/R03_rollback_correcciones_produccion.sql",
+        "evidence": "ensayo 2026-12-21 en copia local fiel de producción: estado final idéntico a las 23 migraciones originales y a QA"
+      }
+    },
+    {
+      "file": "20261221120000_espacios_locales_eliminar_planta_auth_guard.sql",
+      "sha256": "e9a729aa78e893a66985a2e7a3106b8dfeed58cd7214239aed1c0ff032e60b5f",
+      "qa_versions": [
+        "20261220190936"
+      ],
+      "qa_names": [
+        "espacios_locales_eliminar_planta_auth_guard"
+      ],
+      "production_replacement": {
+        "tramo": "T03",
+        "file": "supabase/production-migrations/espacios-locales/T03_correcciones_produccion.sql",
+        "rollback": "supabase/production-migrations/espacios-locales/R03_rollback_correcciones_produccion.sql",
+        "evidence": "ensayo 2026-12-21 en copia local fiel de producción: estado final idéntico a las 23 migraciones originales y a QA"
+      }
+    },
+    {
+      "file": "20261221130000_espacios_locales_revertir_venta_refuerzo_b3.sql",
+      "sha256": "e2a928b16f465db035467aeac55dd82e2de7453b156dd02c15a2d00d7fa6eaa6",
+      "qa_versions": [
+        "20261221014835"
+      ],
+      "qa_names": [
+        "espacios_locales_revertir_venta_refuerzo_b3"
+      ],
+      "production_replacement": {
+        "tramo": "T03",
+        "file": "supabase/production-migrations/espacios-locales/T03_correcciones_produccion.sql",
+        "rollback": "supabase/production-migrations/espacios-locales/R03_rollback_correcciones_produccion.sql",
+        "evidence": "ensayo 2026-12-21 en copia local fiel de producción: estado final idéntico a las 23 migraciones originales y a QA"
+      }
+    },
+    {
+      "file": "20261221140000_espacios_locales_venta_espacial_saldo_sin_id.sql",
+      "sha256": "d8b1f62deede591cfb9a5163a792dbd50c58210a075c70f63abb4735ed1c1086",
+      "qa_versions": [
+        "20261221015947"
+      ],
+      "qa_names": [
+        "espacios_locales_venta_espacial_saldo_sin_id"
+      ],
+      "production_replacement": {
+        "tramo": "T03",
+        "file": "supabase/production-migrations/espacios-locales/T03_correcciones_produccion.sql",
+        "rollback": "supabase/production-migrations/espacios-locales/R03_rollback_correcciones_produccion.sql",
+        "evidence": "ensayo 2026-12-21 en copia local fiel de producción: estado final idéntico a las 23 migraciones originales y a QA"
+      }
+    },
+    {
+      "file": "20261221150000_espacios_locales_pm12_cierre_hora_utc.sql",
+      "sha256": "de22d921d02dc21cc8202c1948002e39a32ae9b58bd14a7822c5fa9e83a26921",
+      "qa_versions": [
+        "20261221021558"
+      ],
+      "qa_names": [
+        "espacios_locales_pm12_cierre_hora_utc"
+      ],
+      "production_replacement": {
+        "tramo": "T03",
+        "file": "supabase/production-migrations/espacios-locales/T03_correcciones_produccion.sql",
+        "rollback": "supabase/production-migrations/espacios-locales/R03_rollback_correcciones_produccion.sql",
+        "evidence": "ensayo 2026-12-21 en copia local fiel de producción: estado final idéntico a las 23 migraciones originales y a QA"
+      }
+    },
+    {
+      "file": "20261221160000_espacios_locales_traspaso_resultado_confirmado.sql",
+      "sha256": "f7f052281f6a6bbe93cfd0f351e27bda0757a9ea0ca8b2164ad5f9bad25efaf1",
+      "qa_versions": [
+        "20261221022620"
+      ],
+      "qa_names": [
+        "espacios_locales_traspaso_resultado_confirmado"
+      ],
+      "production_replacement": {
+        "tramo": "T03",
+        "file": "supabase/production-migrations/espacios-locales/T03_correcciones_produccion.sql",
+        "rollback": "supabase/production-migrations/espacios-locales/R03_rollback_correcciones_produccion.sql",
+        "evidence": "ensayo 2026-12-21 en copia local fiel de producción: estado final idéntico a las 23 migraciones originales y a QA"
+      }
+    }
+  ],
+  "unmapped_qa_history": [
+    {
+      "version": "20261217235936",
+      "name": "espacios_locales_ventas_reversos_hardening",
+      "reason": "folded into the final repository writer/reverses definition; equivalence still requires SQL verification",
+      "verification_2026_12_21": "Verificado por SQL: el estado final del paquete coincide con QA en los 86 objetos que cambia. Única diferencia: QA conserva una sobrecarga antigua de 7 argumentos de private.pm12_registrar_venta_espacial que nadie llama y solo puede ejecutar postgres; el paquete no la crea."
+    },
+    {
+      "version": "20261218054915",
+      "name": "espacios_locales_ventas_reversos_hardening_v2_retry",
+      "reason": "folded into the final repository writer/reverses definition; equivalence still requires SQL verification",
+      "verification_2026_12_21": "Verificado por SQL: el estado final del paquete coincide con QA en los 86 objetos que cambia. Única diferencia: QA conserva una sobrecarga antigua de 7 argumentos de private.pm12_registrar_venta_espacial que nadie llama y solo puede ejecutar postgres; el paquete no la crea."
+    },
+    {
+      "version": "20261218055056",
+      "name": "espacios_locales_ventas_reversos_hardening_v3",
+      "reason": "folded into the final repository writer/reverses definition; equivalence still requires SQL verification",
+      "verification_2026_12_21": "Verificado por SQL: el estado final del paquete coincide con QA en los 86 objetos que cambia. Única diferencia: QA conserva una sobrecarga antigua de 7 argumentos de private.pm12_registrar_venta_espacial que nadie llama y solo puede ejecutar postgres; el paquete no la crea."
+    }
+  ],
+  "next_gate": "paquete completo en producción, sin ningún local preparado ni activado. Siguiente: revisión y fusión del PR 260 (autorización expresa del propietario); activar un local real es un paso aparte con su propia autorización",
+  "production_applied": [
+    {
+      "tramo": "T01",
+      "file": "supabase/production-migrations/espacios-locales/T01_estructura.sql",
+      "production_version": "20261221081323",
+      "production_name": "espacios_locales_prod_t01_estructura",
+      "applied_on": "2026-12-21",
+      "authorized_by": "propietario (autorización expresa por tramo)",
+      "verification": {
+        "postflight_in_transaction": "ok",
+        "md5_prosrc_funciones_nuevas": "11/11",
+        "tablas_con_rls": "7/7",
+        "politicas": 7,
+        "anon_tablas": 0,
+        "anon_exec": 0,
+        "filas_espaciales": 0,
+        "funciones_preexistentes": 593,
+        "huella_funciones_preexistentes": "29306dbdf72b451762ee570510350f1c (idéntica a la captura previa)",
+        "datos_sin_cambios": "stock_ubicacion 11, stock_operaciones 9, movimientos_stock 9, catálogo pm13 11"
+      }
+    },
+    {
+      "tramo": "T02",
+      "file": "supabase/production-migrations/espacios-locales/T02_operacion_permisos.sql",
+      "production_version": "20261221085041",
+      "production_name": "espacios_locales_prod_t02_operacion_permisos",
+      "applied_on": "2026-12-21",
+      "authorized_by": "propietario (autorización expresa por tramo y por el método de carga por trozos)",
+      "method": {
+        "motivo": "el texto de T02 (261145 bytes) no cabe en una sola llamada",
+        "carga": "6 trozos en private.espacios_t02_staging (migración 20261221083542 espacios_locales_prod_t02_staging_crear), md5 de cada trozo comprobado",
+        "aplicacion": "una sola transacción: comprueba bytes y md5 del texto completo (c61f02ecf6730f3544d6cfea3d397e44), neutraliza solo las líneas begin;/commit; del envoltorio, ejecuta el texto y borra la tabla temporal",
+        "ensayo": "mismo método ensayado en la copia local de producción: resultado idéntico al ensayo s2 y prueba de manipulación rechazada sin aplicar nada"
+      },
+      "verification": {
+        "postflight_in_transaction": "ok (md5 de prosrc de 33 funciones, RLS y anon)",
+        "tabla_temporal": "borrada",
+        "stock_espacio_cubeta_compatibilidad": "RLS activo, 1 política, anon sin acceso, 0 filas",
+        "disparadores": "2 (pm12_rechazar_aplicacion_conteo_cancelado, pm12_rechazar_devolucion_espacial)",
+        "catalogo_pm13": "28 (11 + 17 PM12)",
+        "anon_exec_rpc_espacios": 0,
+        "funciones_total": 619,
+        "funciones_t02_contra_ensayo": "33/33 iguales a la copia ensayada (md5 de pg_get_functiondef)",
+        "funciones_no_tocadas": "586; las únicas diferencias con la copia local son las ya registradas antes del paquete (texto_exacto_distinto de la comparación inicial)",
+        "filas_espaciales": 0,
+        "datos_sin_cambios": "stock_ubicacion 11, stock_operaciones 9, movimientos_stock 9",
+        "asesor_seguridad": "sin alertas nuevas de RLS; 8 RPC públicas nuevas en el aviso genérico SECURITY DEFINER ejecutable por authenticated (esperado)"
+      }
+    },
+    {
+      "tramo": "T03",
+      "file": "supabase/production-migrations/espacios-locales/T03_correcciones_produccion.sql",
+      "production_version": "20261221085946",
+      "production_name": "espacios_locales_prod_t03_correcciones_produccion",
+      "applied_on": "2026-12-21",
+      "authorized_by": "propietario (autorización expresa por tramo)",
+      "method": {
+        "carga": "2 trozos en private.espacios_t03_staging (migración 20261221085616 espacios_locales_prod_t03_staging_crear), md5 de cada trozo comprobado",
+        "aplicacion": "una sola transacción: comprueba bytes (60538) y md5 del texto completo (fb6d37103cfc48a3a3f7966594c34f5c), neutraliza solo las líneas begin;/commit; del envoltorio, ejecuta el texto y borra la tabla temporal",
+        "ensayo": "mismo método en la copia local de producción: estructura y datos idénticos al ensayo s3"
+      },
+      "preflight": "lo requerido existía, nada de T03 existía, 619 funciones con la huella posterior a T02, 0 filas espaciales",
+      "verification": {
+        "postflight_in_transaction": "ok (md5 de prosrc de 11 funciones y anon)",
+        "tabla_temporal": "borrada",
+        "funciones_t03_contra_ensayo": "11/11 iguales a la copia ensayada (md5 de pg_get_functiondef)",
+        "funciones_total": 621,
+        "local_plantas.tuvo_espacios": "existe",
+        "disparadores": "pm12_marcar_planta_usada y pm12_rechazar_aplicacion_conteo_cancelado existen",
+        "anon_exec_rpc": 0,
+        "filas_espaciales": 0,
+        "datos_sin_cambios": "stock_ubicacion 11, stock_operaciones 9, movimientos_stock 9",
+        "asesor_seguridad": "sin alertas nuevas de RLS; 1 RPC pública nueva (eliminar_planta_local) en el aviso genérico SECURITY DEFINER ejecutable por authenticated (esperado)"
+      }
+    }
+  ]
+}

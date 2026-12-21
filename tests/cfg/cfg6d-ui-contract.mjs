@@ -94,7 +94,7 @@ const clavesDe = (texto, rpc) => {
 for (const rpc of ["abc_registrar_diferencia_caja", "abc_decidir_diferencia_caja", "abc_obtener_diferencia_caja", "abc_obtener_dia_operativo_local", "abc_previsualizar_arqueo_caja"])
   assert.deepEqual(clavesDe(R.logica, rpc), firmas.get(rpc), `${rpc}: la llamada envía exactamente los parámetros de la función del servidor, en su orden`);
 assert.deepEqual(clavesDe(R.cierre4, "abc_ensayar_cierre_sesion_caja"), firmas.get("abc_ensayar_cierre_sesion_caja"), "C12 envía exactamente los parámetros de la función del servidor, en su orden");
-assert.equal((R.logica.match(/\.rpc\(/g) || []).length, 6, "seis lecturas directas (día, vista previa del cierre, diferencia, conteo del cierre, el esperado del arqueo H-24 y las ventas sin documento H-38b); el resto va por rpcA02ConRecuperacion");
+assert.equal((R.logica.match(/\.rpc\(/g) || []).length, 7, "siete lecturas directas (día, vista previa del cierre, diferencia, conteo del cierre, diagnóstico informativo de stock, el esperado del arqueo H-24 y las ventas sin documento H-38b); el resto va por rpcA02ConRecuperacion");
 assert.equal((R.logica.match(/\.rpc\("abc_previsualizar_arqueo_caja"/g) || []).length, 2, "la vista previa se lee en dos sitios: el cierre y el esperado del arqueo; ambos de solo lectura");
 for (const rpc of ["abc_registrar_diferencia_caja", "abc_decidir_diferencia_caja"])
   assert.match(R.logica, new RegExp(`rpcA02ConRecuperacion\\(contexto\\.supabase, "${rpc}", \\{`), `${rpc} se envía con idempotencia y recuperación`);
@@ -108,8 +108,8 @@ assert.match(R.logica, /p_decision: decisionLimpia,/);
 assert.match(R.logica, /const decisionLimpia = String\(decision \|\| ""\)\.trim\(\)\.toUpperCase\(\);/, "la decisión se normaliza a mayúsculas");
 assert.match(R.logica, /const motivoLimpio = String\(motivo \|\| ""\)\.trim\(\);/);
 // consultar: la diferencia se pide en el cierre provisional o en el estado histórico cerrado
-assert.match(R.logica, /if \(!\["CIERRE_PROVISIONAL", "CERRADA_FINAL"\]\.includes\(contexto\.sessionEstado\)\) return base;/);
-assert.match(R.logica, /if \(error\) return \{ \.\.\.base, diferenciaError: errorRpcA02\(error\) \};/, "si no se puede leer la diferencia, se sigue y decide el servidor");
+assert.match(R.logica, /if \(!\["CIERRE_PROVISIONAL", "CERRADA_FINAL"\]\.includes\(contexto\.sessionEstado\)\) return \{ \.\.\.base, stockDiagnostico, stockDiagnosticoError \};/);
+assert.match(R.logica, /if \(error\) return \{ \.\.\.base, diferenciaError: errorRpcA02\(error\), stockDiagnostico, stockDiagnosticoError \};/, "si no se puede leer la diferencia, se sigue y decide el servidor");
 // sin escribir en tablas
 for (const [nombre, t] of [["fuente recuperado", recuperado], ["bundle", bundle]]) {
   assert.doesNotMatch(t, /from\("caja_[a-z_]+"\)\s*\.(insert|update|upsert|delete)/, nombre + ": ninguna escritura directa en tablas de caja");
@@ -119,7 +119,7 @@ for (const [nombre, t] of [["fuente recuperado", recuperado], ["bundle", bundle]
 
 // 4b. Detalles que la prueba de ejecución ya cubre y aquí se fijan también
 assert.match(ctx, /if \(!Array\.isArray\(vinculos\) \|\| vinculos\.length !== 1\) throw/, "exactamente una sesión vinculada");
-assert.match(R.logica, /return \{ \.\.\.base, \.\.\.cierre, ok: true, sessionEstado: contexto\.sessionEstado, conteo, conteoError \};/, "la consulta devuelve la diferencia y el conteo del servidor");
+assert.match(R.logica, /return \{ \.\.\.base, \.\.\.cierre, ok: true, sessionEstado: contexto\.sessionEstado, conteo, conteoError, stockDiagnostico, stockDiagnosticoError \};/, "la consulta devuelve la diferencia, el conteo y el diagnóstico informativo del servidor");
 assert.equal((R.logica.match(/p_motivo: motivoLimpio/g) || []).length, 2, "el motivo se envía recortado en el registro y en la decisión");
 assert.equal((R.logica.match(/contextoCierreA10\(\{ conDia: false \}\)/g) || []).length, 3, "registrar, decidir y las ventas sin documento (H-38b) no piden el día operativo; las consultas de estado y arqueo usan sus opciones expresas");
 assert.match(R.modulo, /umbral: r2\?\.umbral \?\? 0,/);

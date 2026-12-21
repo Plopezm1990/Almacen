@@ -303,6 +303,72 @@ const EXCLUIDAS = new Set([
   // siempre en una transacción idempotente; aplicada en QA. Lo prueba:
   //   tests/rediseno/pm2-venta-rapida-efectivo-pglite-contract.mjs
   '20261213130000_pm2_venta_rapida_efectivo_una_operacion.sql',
+  // Espacios, plantas y saldos por local (17/12): estructura inicial preparada para QA.
+  // No forma parte de la foto histórica F7 ni se ha aplicado a QA o producción en esta fase.
+  // La integración autoritativa con movimientos de stock tendrá su propia ventana y contrato.
+  '20261217065626_espacios_locales_estructura.sql',
+  // Endurecimiento administrativo y núcleo transaccional de espacios (17/12):
+  // ventana QA separada; ambos se validan con el contrato estático de espacios
+  // y no forman parte de la foto histórica F7.
+  '20261217180000_espacios_locales_admin_hardening.sql',
+  '20261217230000_espacios_locales_stock_nucleo.sql',
+  // Adaptadores de recepción y salida manual: ventana QA posterior a la foto F7;
+  // se validan con el contrato estático de espacios antes de activar escritores.
+  '20261218100000_espacios_locales_writer_adapters.sql',
+  // Compatibilidad explícita de cubetas heredadas: ventana QA posterior a F7;
+  // permite mapear almacén, venta, preparación, cocina y producción sin copiar saldos.
+  '20261218130000_espacios_locales_cubeta_compatibilidad.sql',
+  // Proyección de los traspasos espaciales en stock_ubicacion y movimientos_stock:
+  // ventana QA posterior a F7; se valida con el contrato estático de espacios.
+  '20261218150000_espacios_locales_traspaso_proyeccion.sql',
+  // Confirmación de inventario por (producto, espacio): ventana QA posterior a F7;
+  // el servidor calcula los deltas y se valida con el contrato estático de espacios.
+  '20261218170000_espacios_locales_inventario_pm12.sql',
+  // Cancelación atómica del inventario espacial y su proyección heredada:
+  // ventana QA posterior a F7; se valida con el contrato estático de espacios.
+  '20261218180000_espacios_locales_cancelacion_pm12.sql',
+  // Guarda de compatibilidad que bloquea el ajuste agregado cuando el local
+  // ya está ACTIVO por espacios; ventana QA posterior a F7.
+  '20261218200000_espacios_locales_pm12_legacy_guard.sql',
+  // Endurecimiento de revisión y cero del RPC PM12 espacial; ventana QA.
+  '20261218201000_espacios_locales_pm12_inventario_hardening.sql',
+  // Integración de ventas y reversos con el ledger espacial; ventana QA
+  // posterior a F7, cubierta por el contrato estático específico.
+  '20261218210000_espacios_locales_ventas_reversos.sql',
+  // Diagnóstico informativo de stock para cierres; ventana QA posterior a
+  // F7, cubierta por el contrato estático específico.
+  '20261218220000_espacios_locales_cierres_diagnostico.sql',
+  // Endurecimiento documental PM12: replay con contenido distinto entra en
+  // conflicto y la cancelación previa no crea stock; ventana QA posterior a
+  // F7, cubierta por el contrato estático de cierres.
+  '20261218230000_espacios_locales_pm12_documento_hardening.sql',
+  // Coordinación transaccional entre aplicación espacial y cancelación
+  // documental; ventana QA posterior a F7, cubierta por el contrato de cierres.
+  '20261218240000_espacios_locales_pm12_documento_coordination.sql',
+  // Reinstalación incremental de los P0 documentales para servidores QA que
+  // ya tienen un historial anterior; ventana QA posterior a F7.
+  '20261218250000_espacios_locales_pm12_p0_incremental.sql',
+  // Catálogo PM13 de acciones PM12 y resolver privado preparatorio; ventana QA
+  // posterior a F7, con wiring transaccional y contrato de permisos propios.
+  '20261218260000_espacios_locales_pm12_permisos_cargos.sql',
+  // Correcciones hacia delante de compatibilidad heredado/espacial; se validan
+  // en la ventana específica de promoción de espacios, no en la foto histórica F7.
+  '20261221100000_espacios_locales_produccion_compatibilidad.sql',
+  // Eliminación segura de plantas nunca utilizadas; ventana de espacios con
+  // contrato de estructura propio, fuera de la foto histórica F7.
+  '20261221110000_espacios_locales_eliminar_planta_segura.sql',
+  // Guardia explícita de autenticación de la RPC de eliminación; misma ventana
+  // controlada y mismo contrato de estructura.
+  '20261221120000_espacios_locales_eliminar_planta_auth_guard.sql',
+  // Refuerzo B3 de producción recuperado en revertir_venta_stock; misma ventana de espacios y
+  // contrato propio de ventas/reversos.
+  '20261221130000_espacios_locales_revertir_venta_refuerzo_b3.sql',
+  // Correcciones halladas en la prueba autenticada de QA-A2 con el local en ACTIVO (21/12): la venta
+  // espacial sin columna id, la hora de cierre del conteo en UTC con «Z» y el resultado del traspaso
+  // interno. Misma ventana de espacios; contratos propios.
+  '20261221140000_espacios_locales_venta_espacial_saldo_sin_id.sql',
+  '20261221150000_espacios_locales_pm12_cierre_hora_utc.sql',
+  '20261221160000_espacios_locales_traspaso_resultado_confirmado.sql',
   // VERI*FACTU propio, fase 2 (17/12, D6): tabla abc_verifactu_registros y disparador con la huella oficial de la
   // AEAT encadenada por obligado. Se promueve con su propia puerta (fase 6), no con la foto F7. Lo prueba:
   //   tests/rediseno/verifactu-f2-cadena-pglite-contract.mjs
@@ -536,6 +602,57 @@ const JUSTIFICACION = {
   '20261213130000_pm2_venta_rapida_efectivo_una_operacion.sql': [
     'tests/rediseno/pm2-venta-rapida-efectivo-pglite-contract.mjs',
   ],
+  '20261217065626_espacios_locales_estructura.sql': [
+    'tests/espacios/estructura-contract.mjs',
+  ],
+  '20261217180000_espacios_locales_admin_hardening.sql': [
+    'tests/espacios/estructura-contract.mjs',
+  ],
+  '20261217230000_espacios_locales_stock_nucleo.sql': [
+    'tests/espacios/estructura-contract.mjs',
+  ],
+  '20261218100000_espacios_locales_writer_adapters.sql': [
+    'tests/espacios/estructura-contract.mjs',
+  ],
+  '20261218130000_espacios_locales_cubeta_compatibilidad.sql': [
+    'tests/espacios/estructura-contract.mjs',
+  ],
+  '20261218150000_espacios_locales_traspaso_proyeccion.sql': [
+    'tests/espacios/estructura-contract.mjs',
+  ],
+  '20261218170000_espacios_locales_inventario_pm12.sql': [
+    'tests/espacios/estructura-contract.mjs',
+  ],
+  '20261218180000_espacios_locales_cancelacion_pm12.sql': [
+    'tests/espacios/estructura-contract.mjs',
+  ],
+  '20261218200000_espacios_locales_pm12_legacy_guard.sql': [
+    'tests/espacios/estructura-contract.mjs',
+  ],
+  '20261218201000_espacios_locales_pm12_inventario_hardening.sql': [
+    'tests/espacios/estructura-contract.mjs',
+  ],
+  '20261218210000_espacios_locales_ventas_reversos.sql': [
+    'tests/espacios/ventas-reversos-contract.mjs',
+  ],
+  '20261218220000_espacios_locales_cierres_diagnostico.sql': [
+    'tests/espacios/cierres-diagnostico-contract.mjs',
+  ],
+  '20261218230000_espacios_locales_pm12_documento_hardening.sql': [
+    'tests/espacios/cierres-diagnostico-contract.mjs',
+  ],
+  '20261218240000_espacios_locales_pm12_documento_coordination.sql': [
+    'tests/espacios/cierres-diagnostico-contract.mjs',
+  ],
+  '20261218250000_espacios_locales_pm12_p0_incremental.sql': [
+    'tests/espacios/cierres-diagnostico-contract.mjs',
+  ],
+  '20261218260000_espacios_locales_pm12_permisos_cargos.sql': [
+    'tests/espacios/cierres-diagnostico-contract.mjs',
+  ],
+  '20261221100000_espacios_locales_produccion_compatibilidad.sql': [
+    'tests/espacios/cierres-diagnostico-contract.mjs',
+  ],
   '20261219110000_abc_verifactu_f2_cadena_oficial_qa.sql': [
     'tests/rediseno/verifactu-f2-cadena-pglite-contract.mjs',
   ],
@@ -581,6 +698,24 @@ const JUSTIFICACION = {
   ],
   '20261220100000_abc_verifactu_f6d6_consola_plataforma.sql': [
     'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
+  ],
+  '20261221110000_espacios_locales_eliminar_planta_segura.sql': [
+    'tests/espacios/estructura-contract.mjs',
+  ],
+  '20261221120000_espacios_locales_eliminar_planta_auth_guard.sql': [
+    'tests/espacios/estructura-contract.mjs',
+  ],
+  '20261221130000_espacios_locales_revertir_venta_refuerzo_b3.sql': [
+    'tests/espacios/ventas-reversos-contract.mjs',
+  ],
+  '20261221140000_espacios_locales_venta_espacial_saldo_sin_id.sql': [
+    'tests/espacios/venta-espacial-saldo-sin-id-pglite-contract.mjs',
+  ],
+  '20261221150000_espacios_locales_pm12_cierre_hora_utc.sql': [
+    'tests/espacios/qa-activo-correcciones-contract.mjs',
+  ],
+  '20261221160000_espacios_locales_traspaso_resultado_confirmado.sql': [
+    'tests/espacios/qa-activo-correcciones-contract.mjs',
   ],
   '20261220110000_abc_verifactu_f6d7_entidad_real.sql': [
     'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',

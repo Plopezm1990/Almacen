@@ -14,6 +14,7 @@ assert.match(fuente, /crearModeloEspaciosOrbita\(grupos, \{ mostrarEnlaceDevoluc
 assert.match(fuente, /aria-pressed.*espacioActual/, 'fuente: el selector refleja el espacio visible autorizado');
 assert.match(fuente, /Todos los módulos/, 'fuente: existe el directorio virtual');
 assert.match(fuente, /function PestanasAreaOrbita[\s\S]*?return null;/, 'fuente: la fila de pestañas duplicada no se monta en la opción 3');
+assert.match(fuente, /\["plantasLocales", "espaciosLocales"\][\s\S]*?cacheLocalOmitida[\s\S]*?estructuraServidor/, 'fuente: las plantas y espacios no vuelven a escribirse en el almacén KV cuando ya tienen fuente servidor');
 
 assert.match(shell, /var menuEspacios = marco\.querySelector\(':scope > \[data-la-navegacion="espacios-v1"\]'/, 'shell: detecta el menú nuevo explícito');
 assert.match(shell, /var sidebar = menuEspacios \|\| prepararSidebar\(\)/, 'shell: conserva el camino legacy para otros modos');

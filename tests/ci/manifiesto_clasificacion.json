@@ -1,15 +1,15 @@
 {
   "schema": "la-suite-puerta-ci-inventario-v1",
-  "total_inventory": 466,
+  "total_inventory": 472,
   "expected_counts": {
-    "active_contract": 449,
+    "active_contract": 455,
     "historical_expected_fail": 1,
     "utility": 11,
     "diagnostic": 5
   },
   "expected_environment_counts": {
     "node": {
-      "active_contract": 386,
+      "active_contract": 390,
       "historical_expected_fail": 0,
       "utility": 10,
       "diagnostic": 5
@@ -21,7 +21,7 @@
       "diagnostic": 0
     },
     "pglite": {
-      "active_contract": 29,
+      "active_contract": 31,
       "historical_expected_fail": 0,
       "utility": 1,
       "diagnostic": 0
@@ -2359,6 +2359,36 @@
       "path": "tests/rediseno/verifactu-f6b-declaracion-pglite-contract.mjs",
       "classification": "active_contract",
       "environment": "pglite"
+    },
+    {
+      "path": "tests/espacios/estructura-contract.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/espacios/ventas-reversos-contract.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/espacios/cierres-diagnostico-contract.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/espacios/venta-espacial-saldo-sin-id-pglite-contract.mjs",
+      "classification": "active_contract",
+      "environment": "pglite"
+    },
+    {
+      "path": "tests/espacios/qa-activo-correcciones-contract.mjs",
+      "classification": "active_contract",
+      "environment": "pglite"
+    },
+    {
+      "path": "tests/espacios/paquete-produccion-contract.mjs",
+      "classification": "active_contract",
+      "environment": "node"
     },
     {
       "path": "tests/ui-context-bridge.mjs",
