@@ -33,6 +33,9 @@ limitada a los archivos cuyo nombre contiene `espacios_locales`.
 | 18 | `20261221110000_espacios_locales_eliminar_planta_segura.sql` | Corrección hacia delante | En validación controlada | Permite eliminar solo plantas nuevas, inactivas y nunca utilizadas; protege plantas históricas, espacios asociados y deja auditoría. |
 | 19 | `20261221120000_espacios_locales_eliminar_planta_auth_guard.sql` | Endurecimiento de seguridad | En validación controlada | Rechaza explícitamente sesiones anónimas o inactivas antes de consultar la planta y exige el permiso con semántica `IS NOT TRUE`. |
 | 20 | `20261221130000_espacios_locales_revertir_venta_refuerzo_b3.sql` | Corrección hacia delante | En validación controlada | Recupera en `revertir_venta_stock` el refuerzo «B3» que ya tiene producción: repetir una anulación exige la misma venta y su movimiento (`reverso_incompleto`), y un `ingresoUnitario` no numérico ya no hace fallar la anulación. No toca la parte espacial. |
+| 21 | `20261221140000_espacios_locales_venta_espacial_saldo_sin_id.sql` | Corrección hacia delante | En validación controlada | Prueba autenticada en QA-A2 en ACTIVO: toda venta fallaba con `record "v_venta" has no field "id"` porque `private.pm12_registrar_venta_espacial` comprobaba una columna `id` que `stock_espacio_saldo` no tiene. Cambia solo esa línea (comprueba `producto_id`). |
+| 22 | `20261221150000_espacios_locales_pm12_cierre_hora_utc.sql` | Corrección hacia delante | En validación controlada | `pm12_cerrar_conteo` guardaba `cerradoEn` como «…+00:00»; el identificador del ajuste llevaba «+» y `pm08_validar_operation_id` lo rechazaba, así que aplicar ajustes de un conteo cerrado fallaba siempre con `operation_id_invalido`. Guarda la hora en UTC con «Z». |
+| 23 | `20261221160000_espacios_locales_traspaso_resultado_confirmado.sql` | Corrección hacia delante | En validación controlada | `trasladar_stock_espacio` no rellenaba `resultado_confirmado` y el diagnóstico del cierre de caja contaba cada traspaso interno como «operación espacial incompleta» (falsa alarma). Añade solo esa anotación. |
 
 ## Hallazgos de la comparación con producción
 
@@ -80,7 +83,7 @@ Resultado relevante:
   abiertas y deberán revisarse por `operation_id` durante la ventana real;
 - no se hicieron escrituras, no se aplicaron migraciones y no se activó ningún
   local;
-- el inventario del paquete ya incluye las 19 migraciones, incluida
+- el inventario del paquete ya incluye las 23 migraciones, incluida
   `20261221100000`, la eliminación segura `20261221110000` y su guardia
   autenticada `20261221120000`.
 

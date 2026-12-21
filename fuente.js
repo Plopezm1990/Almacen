@@ -118173,7 +118173,7 @@ function crearLogicaTraspasos({ productos, setProductos, movimientos, setMovimie
           const origen = (compatibilidad.data || []).find((espacio) => espacio.cubeta === origenCubeta);
           const destino = (compatibilidad.data || []).find((espacio) => espacio.cubeta === destinoCubeta);
           if (!origen || !destino) throw new Error("espacio_compatibilidad_requerida");
-          r3 = await supabase.rpc("trasladar_stock_espacio", { p_operation_id: operationId, p_empresa_id: empresaId, p_local_id: localActivoId, p_producto_id: productoId, p_espacio_origen_id: origen.id, p_espacio_destino_id: destino.id, p_cantidad: cant, p_datos: { direccion, referencia: "L&A Suite" } });
+          r3 = await supabase.rpc("trasladar_stock_espacio", { p_operation_id: operationId, p_empresa_id: empresaId, p_local_id: localActivoId, p_producto_id: productoId, p_espacio_origen_id: origen.espacio_id, p_espacio_destino_id: destino.espacio_id, p_cantidad: cant, p_datos: { direccion, referencia: "L&A Suite" } });
         } else {
           r3 = await supabase.rpc("trasladar_stock_interno", { p_operation_id: operationId, p_empresa_id: empresaId, p_local_id: localActivoId, p_producto_id: productoId, p_origen: direccion === "a_piso" ? "almacen" : "piso", p_destino: direccion === "a_piso" ? "piso" : "almacen", p_cantidad: cant, p_datos: { direccion, referencia: "L&A Suite" } });
         }

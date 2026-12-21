@@ -363,6 +363,12 @@ const EXCLUIDAS = new Set([
   // Refuerzo B3 de producción recuperado en revertir_venta_stock; misma ventana de espacios y
   // contrato propio de ventas/reversos.
   '20261221130000_espacios_locales_revertir_venta_refuerzo_b3.sql',
+  // Correcciones halladas en la prueba autenticada de QA-A2 con el local en ACTIVO (21/12): la venta
+  // espacial sin columna id, la hora de cierre del conteo en UTC con «Z» y el resultado del traspaso
+  // interno. Misma ventana de espacios; contratos propios.
+  '20261221140000_espacios_locales_venta_espacial_saldo_sin_id.sql',
+  '20261221150000_espacios_locales_pm12_cierre_hora_utc.sql',
+  '20261221160000_espacios_locales_traspaso_resultado_confirmado.sql',
   // VERI*FACTU propio, fase 2 (17/12, D6): tabla abc_verifactu_registros y disparador con la huella oficial de la
   // AEAT encadenada por obligado. Se promueve con su propia puerta (fase 6), no con la foto F7. Lo prueba:
   //   tests/rediseno/verifactu-f2-cadena-pglite-contract.mjs
@@ -701,6 +707,15 @@ const JUSTIFICACION = {
   ],
   '20261221130000_espacios_locales_revertir_venta_refuerzo_b3.sql': [
     'tests/espacios/ventas-reversos-contract.mjs',
+  ],
+  '20261221140000_espacios_locales_venta_espacial_saldo_sin_id.sql': [
+    'tests/espacios/venta-espacial-saldo-sin-id-pglite-contract.mjs',
+  ],
+  '20261221150000_espacios_locales_pm12_cierre_hora_utc.sql': [
+    'tests/espacios/qa-activo-correcciones-contract.mjs',
+  ],
+  '20261221160000_espacios_locales_traspaso_resultado_confirmado.sql': [
+    'tests/espacios/qa-activo-correcciones-contract.mjs',
   ],
   '20261220110000_abc_verifactu_f6d7_entidad_real.sql': [
     'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',

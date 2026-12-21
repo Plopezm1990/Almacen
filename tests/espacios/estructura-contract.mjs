@@ -143,6 +143,11 @@ for (const token of [
   "local_espacios",
   "stock_espacio_activacion"
 ]) assert.ok(source.includes(token), `Falta en la fuente: ${token}`);
+// 21/12/2026 · prueba en QA-A2 con el local en ACTIVO: la consulta de cubetas solo trae
+// espacio_id y cubeta; usar .id enviaba null a trasladar_stock_espacio y el traspaso fallaba.
+assert.ok(source.includes("p_espacio_origen_id: origen.espacio_id, p_espacio_destino_id: destino.espacio_id"),
+  "El traspaso espacial debe enviar el espacio_id de cada cubeta");
+assert.ok(!source.includes("p_espacio_origen_id: origen.id"), "El traspaso espacial no puede enviar origen.id");
 
 for (const token of [
   "tuvo_espacios boolean not null default true",
@@ -205,7 +210,7 @@ for (const token of [
 assert.ok(!/on conflict[\s\S]*do update/i.test(qaSeed), "La carga QA no puede sobrescribir saldos existentes");
 
 assert.equal(historyReconciliation.schema, "la-suite-espacios-historial-conciliacion-v1");
-assert.equal(historyReconciliation.repository_migrations.length, 20, "La conciliación debe cubrir las 20 migraciones del paquete espacial");
+assert.equal(historyReconciliation.repository_migrations.length, 23, "La conciliación debe cubrir las 23 migraciones del paquete espacial");
 for (const entry of historyReconciliation.repository_migrations) {
   const migrationPath = path.join(root, "supabase/migrations", entry.file);
   assert.ok(fs.existsSync(migrationPath), `Falta la migración registrada en la conciliación: ${entry.file}`);
