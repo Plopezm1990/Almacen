@@ -45,6 +45,22 @@ Arreglo posible: conservar el apunte del modo local durante ese borrado y esa se
 - **A investigar:** el servidor aceptó el día de trabajo calculado por el navegador. Con el navegador en UTC justo después de medianoche en Madrid, la caja se abrió con el día anterior. Un equipo con la hora o la zona mal puede abrir la caja en el día equivocado. Esa sesión estaba vacía y se cerró.
 - Una vez, el primer inicio de sesión en un navegador nuevo mostró «Instalación bloqueada de forma segura · Sincronización no validada». Al recargar se arregló, y no se repitió en 3 intentos más.
 
+## Segunda ronda (21/12, mañana)
+
+La cuenta de pruebas se reactivó solo para esta ronda, con una contraseña aleatoria nueva que no se guardó en el repositorio. Mismas precauciones: 0 peticiones a producción, QA-A1 sin tocar (huella de pagos igual antes y después) y sin usar la caja de Codex.
+
+| Punto | Resultado | Qué se vio |
+|---|---|---|
+| D-19, navegador nuevo | **Correcto** | En un navegador nunca usado, «Trabajar solo en este equipo» guarda un proveedor de prueba y lo apunta. Al iniciar sesión por primera vez sale «Cambios hechos sin sesión en este equipo» con «Proveedores · 21/12/2026, 10:16:37» y los tres botones. «Descartar» pide confirmación («¿Descartar los cambios?»). Al confirmar, el aviso y el apunte desaparecen y no vuelven al recargar. El proveedor no llegó a la base de datos de QA |
+| Día de trabajo | **Fallo confirmado y arreglado en el programa** | Con el navegador 12 horas por detrás, la caja se abrió con el día 20/12 a las 10:18 del 21/12 en Madrid, y los pedidos de esa caja con el 21/12. Arreglo: [DIA_APERTURA_CAJA_SERVIDOR_2026-12-21.md](DIA_APERTURA_CAJA_SERVIDOR_2026-12-21.md). Esa caja se cerró cuadrada y sin ventas |
+| D-28, cobro | **Preparado, se prueba después de medianoche** | El cobro necesita una cuenta de un día ya cerrado con el pedido enviado, y no se puede fabricar sin trucos. Se creó una cuenta de mesa con un agua y su pedido se envió a cocina. La caja del día se cerró cuadrada y la cuenta sigue abierta. Pasada la medianoche, el 21/12 será un día cerrado y se podrá cobrar desde «Día cerrado · Cobrar o anular» |
+
+Detalles vistos de paso:
+
+- El flan de QA-A2 no tiene ruta a cocina: al enviarlo sale «Hay un producto que requiere preparación pero no tiene una ruta activa a cocina». Es un dato de QA. Ese pedido se anuló con motivo y su cuenta se cerró sola.
+- Después de anular el pedido de una cuenta, el TPV sigue mostrando ese pedido anulado como «Pedido operativo» al volver a entrar, hasta que se retoma otra cuenta. No bloquea nada, pero confunde.
+- Las dos cuentas de ejemplo de septiembre ahora sí muestran «Día cerrado · Cobrar o anular». No se tocaron.
+
 ## Estado final de QA-A2
 
 - Ninguna sesión de caja abierta: las 4 sesiones de las pruebas están en CERRADA_FINAL.

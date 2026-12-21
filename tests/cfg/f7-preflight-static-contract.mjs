@@ -378,6 +378,10 @@ const EXCLUIDAS = new Set([
   // D-cocina (20/12, decisión del propietario): botón «Recibida» en la pantalla de cocina. Lo prueba:
   //   tests/rediseno/dcocina-recibida-pglite-contract.mjs
   '20261220150000_dcocina_confirmar_recepcion_comanda.sql',
+  // Día de trabajo (21/12): la apertura de caja usa el día del servidor y rechaza el del navegador si no
+  // coincide. Lo prueba:
+  //   tests/rediseno/dia-apertura-caja-servidor-pglite-contract.mjs
+  '20261221100000_abc_apertura_caja_dia_servidor.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -600,6 +604,9 @@ const JUSTIFICACION = {
   ],
   '20261220150000_dcocina_confirmar_recepcion_comanda.sql': [
     'tests/rediseno/dcocina-recibida-pglite-contract.mjs',
+  ],
+  '20261221100000_abc_apertura_caja_dia_servidor.sql': [
+    'tests/rediseno/dia-apertura-caja-servidor-pglite-contract.mjs',
   ],
 };
 

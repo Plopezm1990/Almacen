@@ -13091,7 +13091,7 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
     if (msg.includes("operating_day_configuracion_ambigua")) return "La configuración del día operativo del local es ambigua; se ha bloqueado la operación.";
     if (msg.includes("operating_day_timezone_invalida")) return "La zona horaria configurada para el local no es válida.";
     if (msg.includes("operating_day_cliente_no_autoritativo")) return "El día operativo lo determina el servidor; recarga el TPV antes de continuar.";
-    if (msg.includes("operating_day_servidor_ausente")) return "El servidor no devolvió un día operativo válido; no se ha guardado el pedido.";
+    if (msg.includes("operating_day_servidor_ausente")) return "El servidor no devolvió un día operativo válido; no se ha guardado la operación.";
     if (msg.includes("producto_tpv_no_disponible")) return "Uno de los productos no está disponible en el catálogo TPV del servidor.";
     if (msg.includes("cuenta_version_conflict") || msg.includes("pedido_version_conflict") || msg.includes("linea_version_conflict")) return "La cuenta, el pedido o una línea cambió en otro terminal. Recarga antes de continuar.";
     if (msg.includes("cuenta_recuperar_no_autorizada")) return "Tu perfil no tiene permiso para recuperar esta cuenta.";
@@ -15377,6 +15377,11 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
       const caja = cajaId ? cajas.find((fila) => fila.id === cajaId) : cajas[0];
       if (!caja) throw new Error("caja_fisica_no_disponible");
       if (caja.estado !== "DISPONIBLE") throw new Error("caja_seleccionada_ocupada");
+      // Día de trabajo (21/12/2026): lo da el servidor con la regla del local, no el reloj de este equipo.
+      const { data: diaServidor, error: diaError } = await supabase.rpc("abc_obtener_dia_operativo_local", { p_empresa_id: empresaId, p_local_id: localId });
+      if (diaError) throw diaError;
+      const operatingDay = /^\d{4}-\d{2}-\d{2}$/.test(String(diaServidor?.operating_day || "")) ? String(diaServidor.operating_day) : null;
+      if (!operatingDay) throw new Error("operating_day_servidor_ausente");
       const operationId = `a10.ui.cash.open.${uuidA02()}`;
       const sessionId = uuidA02();
       globalThis.__laSuiteMemoriaTerminalA02?.clear();
@@ -15390,7 +15395,7 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
         p_terminal_id: contexto.terminalId,
         p_currency_code: "EUR",
         p_fondo_inicial: fondo,
-        p_operating_day: todayISO()
+        p_operating_day: operatingDay
       });
       if (error) throw error;
       return { ok: true, ...(data || {}), caja_nombre: caja.nombre };
