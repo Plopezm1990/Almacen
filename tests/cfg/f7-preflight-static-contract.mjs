@@ -448,6 +448,9 @@ const EXCLUIDAS = new Set([
   // coincide. Lo prueba:
   //   tests/rediseno/dia-apertura-caja-servidor-pglite-contract.mjs
   '20261221100000_abc_apertura_caja_dia_servidor.sql',
+  // Tarjeta con datáfono independiente (21/12, decisiones D20 y D23): cobro y devolución declarados. Lo prueba:
+  //   tests/rediseno/datafono-independiente-pglite-contract.mjs
+  '20261221180000_abc_datafono_independiente.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -742,6 +745,9 @@ const JUSTIFICACION = {
   ],
   '20261221100000_abc_apertura_caja_dia_servidor.sql': [
     'tests/rediseno/dia-apertura-caja-servidor-pglite-contract.mjs',
+  ],
+  '20261221180000_abc_datafono_independiente.sql': [
+    'tests/rediseno/datafono-independiente-pglite-contract.mjs',
   ],
 };
 
