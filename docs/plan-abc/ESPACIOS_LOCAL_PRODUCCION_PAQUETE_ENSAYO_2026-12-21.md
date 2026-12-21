@@ -1,6 +1,6 @@
 # Espacios por local — paquete productivo y ensayo en copia de producción
 
-Fecha: 21/12/2026. Estado: **paquete ensayado; T01 y T02 aplicados en producción; T03 pendiente de autorización**.
+Fecha: 21/12/2026. Estado: **paquete completo aplicado en producción (T01, T02 y T03); ningún local preparado ni activado**.
 Aplicarlo en producción requiere la autorización expresa del propietario, tramo a
 tramo.
 
@@ -169,4 +169,31 @@ contrato CI impide que el paquete y los originales se separen.
   genérico «SECURITY DEFINER ejecutable por authenticated», como estaba previsto.
 - Rollback disponible: `R02_rollback_operacion_permisos.sql` (exige deshacer antes T03).
 
-T03 sigue pendiente de su propia autorización.
+### T03 · aplicado el 21/12 (autorización expresa del propietario)
+
+- Mismo método que T02, ensayado antes en la copia local (estructura y datos idénticos
+  al ensayo de T03):
+  1. migración `espacios_locales_prod_t03_staging_crear` (versión `20261221085616`);
+  2. carga del texto (60538 bytes) en 2 trozos, con el md5 de cada uno comprobado;
+  3. migración `espacios_locales_prod_t03_correcciones_produccion` (versión
+     `20261221085946`), una sola transacción que comprueba la huella completa
+     (`fb6d3710…`), ejecuta el texto y borra la tabla temporal.
+- Preflight de solo lectura justo antes: lo requerido existía, nada de T03 existía,
+  619 funciones con la huella posterior a T02 y 0 filas espaciales.
+- El postflight dentro de la transacción pasó (md5 de las 11 funciones y anon).
+- Verificación posterior (solo lectura):
+  - la tabla temporal ya no existe;
+  - las 11 funciones de T03 son iguales a las de la copia ensayada; 621 funciones en total;
+  - existe la columna `local_plantas.tuvo_espacios` y los disparadores
+    `pm12_marcar_planta_usada` y `pm12_rechazar_aplicacion_conteo_cancelado`;
+  - `anon` no puede ejecutar ninguna RPC del tramo;
+  - 0 filas espaciales y datos sin cambios (stock_ubicacion 11, stock_operaciones 9,
+    movimientos_stock 9).
+- Asesor de seguridad: ninguna alerta nueva de RLS; solo `eliminar_planta_local` se
+  añade al aviso genérico «SECURITY DEFINER ejecutable por authenticated», como estaba
+  previsto.
+- Rollback disponible: `R03_rollback_correcciones_produccion.sql`.
+
+El paquete está completo en producción. Ningún local está preparado ni activado: el
+comportamiento de los locales actuales no cambia hasta que se prepare y active uno, que
+es un paso aparte con su propia autorización.

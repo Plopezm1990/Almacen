@@ -3,7 +3,7 @@
   "pr": 260,
   "qa_project": "qjqorixtkilwsndqayyx",
   "production_project": "flqercbgpgmmfaakrwkc",
-  "status": "production_t01_t02_applied_t03_pending_owner_authorization",
+  "status": "production_t01_t02_t03_applied_no_local_activated",
   "rule": "No usar migration repair para marcar equivalencia; cada sustitución debe demostrar objetos y efectos equivalentes.",
   "repository_migrations": [
     {
@@ -401,7 +401,7 @@
       "verification_2026_12_21": "Verificado por SQL: el estado final del paquete coincide con QA en los 86 objetos que cambia. Única diferencia: QA conserva una sobrecarga antigua de 7 argumentos de private.pm12_registrar_venta_espacial que nadie llama y solo puede ejecutar postgres; el paquete no la crea."
     }
   ],
-  "next_gate": "autorización expresa del propietario para aplicar T03 en producción, con el preflight de solo lectura repetido antes",
+  "next_gate": "paquete completo en producción, sin ningún local preparado ni activado. Siguiente: revisión y fusión del PR 260 (autorización expresa del propietario); activar un local real es un paso aparte con su propia autorización",
   "production_applied": [
     {
       "tramo": "T01",
@@ -449,6 +449,32 @@
         "filas_espaciales": 0,
         "datos_sin_cambios": "stock_ubicacion 11, stock_operaciones 9, movimientos_stock 9",
         "asesor_seguridad": "sin alertas nuevas de RLS; 8 RPC públicas nuevas en el aviso genérico SECURITY DEFINER ejecutable por authenticated (esperado)"
+      }
+    },
+    {
+      "tramo": "T03",
+      "file": "supabase/production-migrations/espacios-locales/T03_correcciones_produccion.sql",
+      "production_version": "20261221085946",
+      "production_name": "espacios_locales_prod_t03_correcciones_produccion",
+      "applied_on": "2026-12-21",
+      "authorized_by": "propietario (autorización expresa por tramo)",
+      "method": {
+        "carga": "2 trozos en private.espacios_t03_staging (migración 20261221085616 espacios_locales_prod_t03_staging_crear), md5 de cada trozo comprobado",
+        "aplicacion": "una sola transacción: comprueba bytes (60538) y md5 del texto completo (fb6d37103cfc48a3a3f7966594c34f5c), neutraliza solo las líneas begin;/commit; del envoltorio, ejecuta el texto y borra la tabla temporal",
+        "ensayo": "mismo método en la copia local de producción: estructura y datos idénticos al ensayo s3"
+      },
+      "preflight": "lo requerido existía, nada de T03 existía, 619 funciones con la huella posterior a T02, 0 filas espaciales",
+      "verification": {
+        "postflight_in_transaction": "ok (md5 de prosrc de 11 funciones y anon)",
+        "tabla_temporal": "borrada",
+        "funciones_t03_contra_ensayo": "11/11 iguales a la copia ensayada (md5 de pg_get_functiondef)",
+        "funciones_total": 621,
+        "local_plantas.tuvo_espacios": "existe",
+        "disparadores": "pm12_marcar_planta_usada y pm12_rechazar_aplicacion_conteo_cancelado existen",
+        "anon_exec_rpc": 0,
+        "filas_espaciales": 0,
+        "datos_sin_cambios": "stock_ubicacion 11, stock_operaciones 9, movimientos_stock 9",
+        "asesor_seguridad": "sin alertas nuevas de RLS; 1 RPC pública nueva (eliminar_planta_local) en el aviso genérico SECURITY DEFINER ejecutable por authenticated (esperado)"
       }
     }
   ]
