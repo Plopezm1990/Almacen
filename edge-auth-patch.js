@@ -206,6 +206,10 @@
     }
 
     var generacionCambiada = leerGeneracionLocal() !== valor;
+    // D-19: en un equipo que nunca fue de nadie, lo apuntado en «modo local» se guarda antes del borrado y se
+    // devuelve cuando la copia ya es de esta cuenta (ver owner-bootstrap-prelock.js).
+    var apunteModoLocal = generacionCambiada && typeof window.__laOwnerBootstrapTomarApunteModoLocal === "function"
+      ? window.__laOwnerBootstrapTomarApunteModoLocal() : null;
     if (generacionCambiada) {
       borrarDatosNegocioLocales();
       guardarGeneracionLocal(valor);
@@ -218,6 +222,9 @@
     var copiaCambiada = false;
     if (typeof window.__laOwnerBootstrapSepararCopiaLocal === "function") {
       copiaCambiada = (await separarCopiaLocalConReintento(sesion.user.id)).cambio === true;
+    }
+    if (apunteModoLocal !== null && typeof window.__laOwnerBootstrapDevolverApunteModoLocal === "function") {
+      window.__laOwnerBootstrapDevolverApunteModoLocal(apunteModoLocal, sesion.user.id);
     }
 
     // Este punto solo decide si la copia local pertenece a la instalación

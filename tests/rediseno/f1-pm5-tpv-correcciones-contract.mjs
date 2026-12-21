@@ -268,7 +268,8 @@ for (const marca of [
   assert.doesNotMatch(fuente, /no se ha podido guardar \(", fallosGuardado\[0\]\.key/);
   assert.match(fuente, /productos: "catálogo de productos"/);
   // Las capas cambiadas llevan marca nueva para que el CDN no sirva la anterior.
-  assert.match(index, /edge-auth-patch\.js\?v=f101-catalogo-arranque-20261214/);
+  // La versión de carga del parche cambia con cada arreglo suyo (F1-01 el 14/12; D-19, 2.ª parte, el 21/12).
+  assert.match(index, /edge-auth-patch\.js\?v=d19b-apunte-modo-local-20261221/);
 }
 
 // ------------------------------------------------------------------ F1-04

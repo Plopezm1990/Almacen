@@ -34,7 +34,7 @@ Las cuentas creadas para la prueba no tenían el pedido enviado. Por eso el cobr
 1. **Navegador nuevo, nunca usado.** «Trabajar solo en este equipo» apunta bien el cambio (por ejemplo, un proveedor). Pero al entrar por primera vez con sesión, el programa no conoce la «generación» del equipo y borra todos los datos locales del negocio, apunte incluido. Además aparta la copia local porque no tiene dueño. No queda nada que preguntar.
 2. **Navegador que ya tuvo sesión.** Después de cerrar sesión, las escrituras en los datos controlados (proveedores, por ejemplo) se descartan sin guardarse ni apuntarse. Tampoco hay aviso.
 
-Arreglo posible: conservar el apunte del modo local durante ese borrado y esa separación, solo cuando el equipo nunca fue de nadie (sin marca de dueño ni generación). Toca barreras de seguridad de la instalación, así que **espera la decisión del propietario**.
+Arreglo posible: conservar el apunte del modo local durante ese borrado y esa separación, solo cuando el equipo nunca fue de nadie (sin marca de dueño ni generación). El propietario lo autorizó y el primer caso quedó arreglado el 21/12: [D19B_APUNTE_MODO_LOCAL_SOBREVIVE_2026-12-21.md](D19B_APUNTE_MODO_LOCAL_SOBREVIVE_2026-12-21.md).
 
 ## Detalles menores vistos (sin arreglar)
 
@@ -52,4 +52,4 @@ Arreglo posible: conservar el apunte del modo local durante ese borrado y esa se
 - Stock del agua: 104 en el almacén y 5 en el piso.
 - Cuentas abiertas: solo las 2 de ejemplo de septiembre (ver D-28).
 - QA-A1: huella de pagos igual que al empezar.
-- Cuenta de pruebas: los ficheros de acceso están borrados. **Falta desactivarla en la base de datos** (bloquearla, cambiarle la contraseña por una aleatoria que no se guarda y marcar su perfil y su membresía como inactivos). La orden quedó esperando confirmación en Supabase.
+- Cuenta de pruebas: desactivada el 21/12. Está bloqueada, no tiene sesiones, su contraseña es una aleatoria que no se guardó y su perfil y su membresía están inactivos. Los ficheros de acceso se borraron.
