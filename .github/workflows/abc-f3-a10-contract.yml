@@ -128,6 +128,18 @@ jobs:
       - name: Regresión A08 tras A10
         run: psql -v ON_ERROR_STOP=1 -f tests/f3/a08/a08-contract.sql
 
+      - name: Instalar xmllint para validar XML VERI*FACTU contra los esquemas oficiales de la AEAT
+        shell: bash
+        run: |
+          set -euo pipefail
+          # La batería PGlite de abajo incluye pruebas VERI*FACTU que validan XML con xmllint
+          # (fiscal/verifactu/esquemas.mjs), igual que en puerta-ci-release.yml. El runner no siempre lo trae.
+          if ! command -v xmllint >/dev/null 2>&1; then
+            sudo apt-get update -y
+            sudo apt-get install -y --no-install-recommends libxml2-utils
+          fi
+          xmllint --version 2>&1 | head -1
+
       - name: Regresión A09 lógica
         shell: bash
         run: |
