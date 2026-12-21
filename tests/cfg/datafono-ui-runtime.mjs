@@ -124,6 +124,8 @@ for (const ruta of COPIAS) {
   ok(`D5 [${ruta}] al continuar en Sala desaparece el aviso de la venta rápida`, /onClick: \(\) => \{ setErrorVenta\(""\); setModoTPV\("SALA"\); \} \}, "Continuar en Sala"/.test(t));
   const espera = t.slice(t.indexOf('if (intentoDatafono) {'), t.indexOf('esperaDatafonoRef.current = { intentoId'));
   ok(`D6 [${ruta}] el carrito se vacía antes de esperar al datáfono: la venta ya está en el servidor`, espera.length > 0 && espera.includes('setCarrito([])'));
+  const iPanel = t.indexOf('devolucion: true, alDeclarar'), iSim = t.indexOf('"Aprobar reembolso simulado (QA)"');
+  ok(`D7 [${ruta}] en la devolución el datáfono va primero y el simulador de QA queda plegado`, iPanel > 0 && iPanel < iSim && t.slice(iPanel, iSim).includes('h3("details"'));
 }
 console.log(fallos === 0 ? 'DATAFONO_UI_RUNTIME=PASS' : `DATAFONO_UI_RUNTIME=FAIL (${fallos})`);
 process.exit(fallos === 0 ? 0 : 1);

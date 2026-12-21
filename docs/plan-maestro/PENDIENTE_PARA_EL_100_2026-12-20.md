@@ -58,6 +58,15 @@ Decididas el 20/12: el propietario acepta todas las recomendaciones (columna «D
 | E5 | H-07: la maqueta externa (fuera de este repositorio) sigue con la disposición antigua. Solo afecta a la documentación | — |
 | E6 | La caja se abría con el día de trabajo del reloj del navegador, sin que el servidor lo comprobara (visto en QA-A2 el 21/12) | Claude. **Hecho y aplicado en QA** (21/12): el navegador pide el día al servidor y el servidor rechaza otro día. Comprobado en el navegador con el reloj desfasado: [DIA_APERTURA_CAJA_SERVIDOR_2026-12-21.md](DIA_APERTURA_CAJA_SERVIDOR_2026-12-21.md). Con autorización, **publicado en producción el 21/12** (`release` `3ccb1023`), y después la migración, idéntica a QA. **Hecho** |
 
+## F. Revisión de lo que falta (21/12)
+
+| # | Qué | Quién | Estado |
+|---|---|---|---|
+| F1 | Cobro con tarjeta con el datáfono del negocio (D20) | Claude | **Hecho y aplicado en QA** (21/12): [TARJETA_DATAFONO_INDEPENDIENTE_2026-12-21.md](TARJETA_DATAFONO_INDEPENDIENTE_2026-12-21.md). Falta la revisión de Codex y la autorización para producción |
+| F2 | Copias de seguridad automáticas de producción: el plan actual no las tiene | Propietario decide; Claude lo prepara | Pendiente |
+| F3 | Funciones antiguas o de prueba que siguen en producción (unas 8) y protección de contraseñas filtradas apagada | Claude revisa; Propietario autoriza | Pendiente |
+| F4 | Ensayo completo en QA de un día de trabajo, con tarjeta, antes del primer negocio | Claude y Codex | Pendiente |
+
 ## Orden recomendado
 
 1. **A1 y A2**: llevar a producción los datos fiscales reales y hacer el ensayo completo en QA.
