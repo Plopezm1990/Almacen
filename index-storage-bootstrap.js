@@ -432,7 +432,16 @@
       return;
     }
     el.style.display = "block";
-    if (!window.__nubeActiva) {
+    var equipoReclamado = false;
+    try {
+      equipoReclamado = window.__modoPruebasLocal === true && typeof window.__modoLocalEquipoReclamado === "function" && window.__modoLocalEquipoReclamado() === true;
+    } catch (e) {}
+    if (!window.__nubeActiva && equipoReclamado) {
+      // D-19 (21/12/2026): en un equipo donde ya entró una cuenta, el modo local no guarda los datos de la empresa.
+      el.style.background = "#B08228";
+      el.style.color = "#fff";
+      el.textContent = "Sin sesión · los datos de la empresa no se guardan";
+    } else if (!window.__nubeActiva) {
       el.style.background = "#4B5A54";
       el.style.color = "#fff";
       el.textContent = sinSubir > 0

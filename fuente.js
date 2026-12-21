@@ -108346,7 +108346,7 @@ function GestionAlmacen() {
       movimientos: movimientosDelLocalActivo,
       setTab: cambiarTabPM15
     }
-  ), /* @__PURE__ */ import_react4.default.createElement(AvisoCambiosModoLocalD19, { empresaId: empresaDelLocalActivo?.id || "", empresaNombre: empresaDelLocalActivo?.nombre || "", localId: localActivoId || "" }), tab === "venta" && (localInformeId && localActivoId === localInformeId ? /* @__PURE__ */ import_react4.default.createElement(VentaRapida, { productos: productosDelLocalActivo, venderCarrito: venderCarritoA02, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, asignarMesaCuentaA07, listarResponsablesCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, nombreResponsableActualA07: miPerfil?.nombre || nombreActivoEmpleado || "", anularVenta, puedeAnularVenta: !(typeof window !== "undefined" && window.__nubeActiva === true) || ["Propietario", "Encargado"].includes(String(miPerfil?.rol || "")), rolPerfil: miPerfil?.rol || "", movimientos: movimientosDelLocalActivo, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, registrarAuditoria, iniciarCobroCuentaF4, reintentarCobroF4, reanudarEmisionesPendientesF4, venderRapidoEfectivoA02, leerEstadoCobroF4, emitirCheckoutFiscalC07D, resolverTarjetaSimuladaQa, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, abrirSesionCajaA10, irACaja: () => setTab("caja"), aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCategoriasTpv, configurarCategoriasTpv, temaOscuro, setTemaOscuro, local: locales.find((l22) => l22.id === localActivoId) || null, configEmpresa: empresaDelLocalActivo, listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, mesaDestino: mesaDestinoTpv, cerrarCuentasSinActividadA06, puedeLimpiarCuentasA06: typeof window !== "undefined" && window.__nubeActiva === true && ["Propietario", "Encargado"].includes(String(miPerfil?.rol || "")), cargarSalaDestino: () => cargarMapaSalaA07({ paraPanel: true }), listarCuentasAparcadasA06, unirCuentasA08 }) : /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement(Card, { className: "p-5 mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[16px] font-semibold mb-2" }, "TPV"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]", style: { color: C2.inkSoft } }, "El TPV no puede abrirse en Todos los locales. Selecciona un local concreto: cada venta, stock y caja pertenecen a un único local.")), /* @__PURE__ */ import_react4.default.createElement(SelectorLocalInformes, { locales: localesEmpresaActiva, empresas, empresaActivaId: empresaDelLocalActivo?.id || "", onCambiarEmpresa: seleccionarContextoEmpresaPM32, valor: localInformeId, onChange: seleccionarContextoLocal }))), tab === "cocina" && /* @__PURE__ */ import_react4.default.createElement(CocinaA10, { productos: productosDelLocalActivo, local: localActivoId ? locales.find((l22) => l22.id === localActivoId) || null : null, configEmpresa: empresaDelLocalActivo, listarEstacionesA10, listarComandasA10, crearEstacionA10, actualizarEstacionA10, asignarProductoEstacionA10, enviarCambioComandaA10, reimprimirComandaA10, confirmarRecepcionComandaA10, resolverMermaComandaA10, rolPerfil: miPerfil?.rol || "", pedidoDestino: pedidoDestinoCocina, limpiarPedidoDestino: () => setPedidoDestinoCocina(null) }), tab === "encargos" && /* @__PURE__ */ import_react4.default.createElement(
+  ), /* @__PURE__ */ import_react4.default.createElement(AvisoModoLocalNoGuardaD19, null), /* @__PURE__ */ import_react4.default.createElement(AvisoCambiosModoLocalD19, { empresaId: empresaDelLocalActivo?.id || "", empresaNombre: empresaDelLocalActivo?.nombre || "", localId: localActivoId || "" }), tab === "venta" && (localInformeId && localActivoId === localInformeId ? /* @__PURE__ */ import_react4.default.createElement(VentaRapida, { productos: productosDelLocalActivo, venderCarrito: venderCarritoA02, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, asignarMesaCuentaA07, listarResponsablesCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, nombreResponsableActualA07: miPerfil?.nombre || nombreActivoEmpleado || "", anularVenta, puedeAnularVenta: !(typeof window !== "undefined" && window.__nubeActiva === true) || ["Propietario", "Encargado"].includes(String(miPerfil?.rol || "")), rolPerfil: miPerfil?.rol || "", movimientos: movimientosDelLocalActivo, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, registrarAuditoria, iniciarCobroCuentaF4, reintentarCobroF4, reanudarEmisionesPendientesF4, venderRapidoEfectivoA02, leerEstadoCobroF4, emitirCheckoutFiscalC07D, resolverTarjetaSimuladaQa, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, abrirSesionCajaA10, irACaja: () => setTab("caja"), aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCategoriasTpv, configurarCategoriasTpv, temaOscuro, setTemaOscuro, local: locales.find((l22) => l22.id === localActivoId) || null, configEmpresa: empresaDelLocalActivo, listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, mesaDestino: mesaDestinoTpv, cerrarCuentasSinActividadA06, puedeLimpiarCuentasA06: typeof window !== "undefined" && window.__nubeActiva === true && ["Propietario", "Encargado"].includes(String(miPerfil?.rol || "")), cargarSalaDestino: () => cargarMapaSalaA07({ paraPanel: true }), listarCuentasAparcadasA06, unirCuentasA08 }) : /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement(Card, { className: "p-5 mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[16px] font-semibold mb-2" }, "TPV"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]", style: { color: C2.inkSoft } }, "El TPV no puede abrirse en Todos los locales. Selecciona un local concreto: cada venta, stock y caja pertenecen a un único local.")), /* @__PURE__ */ import_react4.default.createElement(SelectorLocalInformes, { locales: localesEmpresaActiva, empresas, empresaActivaId: empresaDelLocalActivo?.id || "", onCambiarEmpresa: seleccionarContextoEmpresaPM32, valor: localInformeId, onChange: seleccionarContextoLocal }))), tab === "cocina" && /* @__PURE__ */ import_react4.default.createElement(CocinaA10, { productos: productosDelLocalActivo, local: localActivoId ? locales.find((l22) => l22.id === localActivoId) || null : null, configEmpresa: empresaDelLocalActivo, listarEstacionesA10, listarComandasA10, crearEstacionA10, actualizarEstacionA10, asignarProductoEstacionA10, enviarCambioComandaA10, reimprimirComandaA10, confirmarRecepcionComandaA10, resolverMermaComandaA10, rolPerfil: miPerfil?.rol || "", pedidoDestino: pedidoDestinoCocina, limpiarPedidoDestino: () => setPedidoDestinoCocina(null) }), tab === "encargos" && /* @__PURE__ */ import_react4.default.createElement(
     Encargos,
     {
       encargosPendientes: encargosPendientesDelLocalActivo,
@@ -123712,6 +123712,42 @@ function textoErrorCambiosModoLocalD19(codigo) {
   if (c2 === "modo_local_activo") return "sigues en modo local; entra con tu cuenta";
   return c2 || "error desconocido";
 }
+// D-19 (21/12/2026): en un equipo donde ya entró una cuenta, el «modo local» no guarda los datos de la empresa (cerrar
+// sesión no puede saltarse los permisos del rol). Antes no se avisaba y parecía guardado; ahora se dice siempre y se
+// lista lo que no se ha guardado.
+function AvisoModoLocalNoGuardaD19() {
+  const leerClaves = () => {
+    try {
+      // Solo los datos que la persona reconoce (con nombre); las claves internas que el programa escribe solo no se listan.
+      const lista = typeof window !== "undefined" && typeof window.__clavesNoGuardadasModoLocal === "function" ? window.__clavesNoGuardadasModoLocal() : [];
+      return lista.filter((k2) => Object.prototype.hasOwnProperty.call(ETIQUETAS_CLAVE_MODO_LOCAL_D19, k2));
+    } catch (e2) {
+      return [];
+    }
+  };
+  const [claves, setClaves] = import_react4.default.useState(leerClaves);
+  import_react4.default.useEffect(() => {
+    if (typeof window === "undefined" || typeof window.addEventListener !== "function") return void 0;
+    const leer = () => setClaves(leerClaves());
+    window.addEventListener("modo-local-no-guarda", leer);
+    return () => window.removeEventListener("modo-local-no-guarda", leer);
+  }, []);
+  const modoLocal = typeof window !== "undefined" && window.__modoPruebasLocal === true && window.__nubeActiva === false;
+  let reclamado = false;
+  try {
+    reclamado = modoLocal && typeof window.__modoLocalEquipoReclamado === "function" && window.__modoLocalEquipoReclamado() === true;
+  } catch (e2) {
+    reclamado = false;
+  }
+  if (!modoLocal || !reclamado && claves.length === 0) return null;
+  return /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4" },
+    /* @__PURE__ */ import_react4.default.createElement("div", { role: claves.length ? "alert" : "status", "data-d19-modo-local-no-guarda": String(claves.length), className: "text-[12px] p-3 rounded-lg", style: { background: C2.amberSoft, color: C2.ink } },
+      /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] font-semibold mb-1" }, "Sin sesi\u00f3n no se guardan los datos de la empresa"),
+      /* @__PURE__ */ import_react4.default.createElement("div", null, "En este equipo ya ha entrado una cuenta. Sin sesi\u00f3n, los datos de la empresa (proveedores, personal, productos\u2026) no se guardan. Inicia sesi\u00f3n para trabajar con ellos."),
+      claves.length ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "mt-1 font-semibold" }, "No se ha guardado: ", claves.map((k2) => ETIQUETAS_CLAVE_MODO_LOCAL_D19[k2]).join(", "), ".") : null
+    )
+  );
+}
 function AvisoCambiosModoLocalD19({ empresaId = "", empresaNombre = "", localId = "" }) {
   const [cambios, setCambios] = import_react4.default.useState([]);
   const [oculto, setOculto] = import_react4.default.useState(false);
@@ -136992,6 +137028,7 @@ function AppConSesion() {
             /* @__PURE__ */ import_react4.default.createElement("a", { href: "./restablecer-contrasena.html" }, "\xBFOlvidaste tu contrase\xF1a?"),
             /* @__PURE__ */ import_react4.default.createElement("button", { type: "button", onClick: entrarSinNube }, "Trabajar solo en este equipo, sin sincronizar")
           ),
+          typeof window !== "undefined" && typeof window.__modoLocalEquipoReclamado === "function" && window.__modoLocalEquipoReclamado() === true ? /* @__PURE__ */ import_react4.default.createElement("p", { className: "la-acceso-nota", "data-d19-acceso-equipo-reclamado": "1" }, "En este equipo ya ha entrado una cuenta: sin sesi\xF3n no se guardan los datos de la empresa.") : null,
           /* @__PURE__ */ import_react4.default.createElement(
             "p",
             { className: "la-acceso-nota" },

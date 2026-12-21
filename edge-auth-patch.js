@@ -613,6 +613,22 @@ function modoLocalNoReclamado() {
     && !hayContextoAutenticadoGuardado();
 }
 
+// D-19 (21/12/2026): la pantalla pregunta si este equipo ya fue de una cuenta (para avisar de que el «modo local» no
+// guardará los datos de la empresa) y se entera de cada dato que no se ha guardado. Solo lectura: no abre nada.
+window.__modoLocalEquipoReclamado = function () {
+  return !!window.__instalacionSesionConNube || hayContextoAutenticadoGuardado();
+};
+var clavesNoGuardadasModoLocal = [];
+window.__clavesNoGuardadasModoLocal = function () { return clavesNoGuardadasModoLocal.slice(); };
+function avisarModoLocalNoGuarda(key) {
+  if (clavesNoGuardadasModoLocal.indexOf(key) === -1) clavesNoGuardadasModoLocal.push(key);
+  try {
+    if (typeof window.dispatchEvent === "function" && typeof CustomEvent === "function") {
+      window.dispatchEvent(new CustomEvent("modo-local-no-guarda", { detail: { key: key } }));
+    }
+  } catch (e) {}
+}
+
   async function sesionActual(supabase) {
     try {
       var resultado = await supabase.auth.getSession();
@@ -1009,7 +1025,10 @@ function modoLocalNoReclamado() {
     var rol = contexto && contexto.rol;
     if (!rol) {
     if (modoLocalNoReclamado()) return key === "empleados" ? setOriginal(key, sanitizarEmpleadosLegacy(value), shared, opcionesP3c) : setOriginal(key, value, shared, opcionesP3c);
-    return { key: key, value: value, shared: false };
+    // D-19 (21/12/2026): en «modo local» de un equipo donde ya entró una cuenta, este dato no se guarda (cerrar
+    // sesión no puede saltarse los permisos del rol). Se sigue sin guardar, pero se avisa en pantalla.
+    if (window.__modoPruebasLocal === true && window.__nubeActiva === false) avisarModoLocalNoGuarda(key);
+    return { key: key, value: value, shared: false, noGuardadoModoLocal: window.__modoPruebasLocal === true };
   }
 
     if (rol !== "Propietario") {

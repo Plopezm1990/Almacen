@@ -28,6 +28,20 @@ La versión de carga del parche pasa a `edge-auth-patch.js?v=d19b-apunte-modo-lo
 - Siguen pasando: p08 (copia por cuenta), p08c, p06, la barrera post-reset, M03, el contrato de D-19, F1/PM-5 (con la versión nueva), P2-P06, M01, PM13 P22 y el límite de publicación de Netlify.
 - **Falta la prueba visual con una sesión real.** La cuenta de pruebas de QA ya está desactivada. Puede hacerla Codex, o Claude con permiso para reactivar la cuenta un rato.
 
-## Pendiente aparte (caso 2)
+## Caso 2: aviso en pantalla (21/12, «haz lo más recomendado»)
 
-En un navegador que ya tuvo sesión, «Trabajar solo en este equipo» deja editar, pero los datos controlados no se guardan y no se avisa. Lo correcto sería avisar en pantalla de que en ese equipo el modo local no guarda esos datos. Queda anotado y espera la decisión del propietario.
+En un equipo donde ya entró una cuenta, el «modo local» sigue **sin guardar** los datos de la empresa, porque es una barrera de seguridad. Lo que cambia es que ahora se avisa:
+
+- **Pantalla de acceso:** bajo «Trabajar solo en este equipo» aparece «En este equipo ya ha entrado una cuenta: sin sesión no se guardan los datos de la empresa.».
+- **Dentro:** un aviso fijo dice «Sin sesión no se guardan los datos de la empresa», explica que hay que iniciar sesión y lista lo que no se ha guardado (por ejemplo, «No se ha guardado: Proveedores.»). Solo se listan los datos con nombre, no las claves internas que el programa escribe solo.
+- **Indicador de abajo:** ya no dice «Guardado en este equipo». Dice «Sin sesión · los datos de la empresa no se guardan».
+- **Equipo nuevo:** nada cambia. Se guarda, se apunta y se pregunta al entrar, como en D-19.
+
+Archivos tocados: `edge-auth-patch.js` (aviso del dato no guardado y consulta de si el equipo ya fue de una cuenta), `index-storage-bootstrap.js` (indicador, versión `d19c-aviso-no-guarda-20261221`), `fuente.js` y su copia de recuperación (aviso y nota). Prueba nueva: `tests/rediseno/d19c-aviso-modo-local-no-guarda-contract.mjs`.
+
+**Comprobado en un navegador real** (Chromium, vista previa local, 0 peticiones a producción y sin cuenta real: se simuló un equipo que ya tuvo una cuenta):
+
+- En el equipo que ya tuvo cuenta salen la nota, el aviso y el indicador nuevo, y al intentar guardar proveedores aparece «No se ha guardado: Proveedores.».
+- En el equipo nuevo no sale nada de eso y los proveedores se guardan.
+
+También siguen pasando las pruebas relacionadas con el parche (sesión, segundo factor, arranque, copia por cuenta y publicación).
