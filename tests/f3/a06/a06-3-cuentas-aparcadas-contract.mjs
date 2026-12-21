@@ -64,7 +64,9 @@ for (const [nombre, src] of [["bundle", bundle], ["fuente recuperado", recuperad
   assert.match(pintura, /cuenta\.retomable\s*\n?\s*\? .*"Retomar"/s, `${nombre}: el botón solo sale si el servidor dice que se puede`);
   assert.match(pintura, /: CE?.*"D\\xEDa cerrado"/s, `${nombre}: y si no, se dice por qué en vez de dejar un hueco`);
   assert.match(pintura, /son de d\\xEDas operativos ya cerrados/, `${nombre}: el resumen cuenta cuántas son`);
-  assert.match(pintura, /tampoco se cierran solas: esa resoluci\\xF3n la hace el servidor/, `${nombre}: y no promete que se arreglen desde aquí`);
+  // D-28 (20/12/2026): las de un día cerrado no se cierran solas; se resuelven una a una (cobrar o anular el pedido).
+  assert.match(pintura, /No se cierran solas\./, `${nombre}: y no se cierran solas`);
+  assert.match(pintura, /se resuelven una a una con \\u00abD\\xEDa cerrado \\u00b7 Cobrar o anular\\u00bb/, `${nombre}: y se dice cómo se resuelven`);
   assert.doesNotMatch(pintura, /Recuperar todas|Cerrar todas/, `${nombre}: nada de acciones masivas que el servidor no ofrece`);
 
   // ---- 5. Retomar no se da por hecho. ----
@@ -77,11 +79,12 @@ for (const [nombre, src] of [["bundle", bundle], ["fuente recuperado", recuperad
   // refresco empieza limpiando mensajes, asi que se borraba solo y la pantalla
   // no decia nada despues de una operacion que si habia funcionado.
   assert.ok(
-    retomar.indexOf("await cargarCuentasAparcadasA06()") < retomar.indexOf('setMensajeAparcadasA06("Cuenta retomada'),
+    retomar.indexOf("await cargarCuentasAparcadasA06()") < retomar.indexOf("setMensajeAparcadasA06(resultado.diaCerrado === true"),
     `${nombre}: el aviso va después del refresco, o el refresco lo borra`
   );
   const antesDelFallo = retomar.slice(0, retomar.indexOf("if (!resultado?.ok)"));
-  assert.doesNotMatch(antesDelFallo, /setPedidoOperativoA05|setMensajeAparcadasA06\("Cuenta retomada/, `${nombre}: no se celebra antes de saber si salió bien`);
+  assert.match(retomar, /: "Cuenta retomada\. El TPV ha pasado a Sala/, `${nombre}: la cuenta de hoy sigue diciendo que se ha retomado`);
+  assert.doesNotMatch(antesDelFallo, /setPedidoOperativoA05|setMensajeAparcadasA06\(resultado\.diaCerrado/, `${nombre}: no se celebra antes de saber si salió bien`);
 
   // ---- 6. Cableado completo, de la lógica a la pantalla. ----
   assert.ok(src.includes("respuestaErrorA06, listarCuentasAparcadasA06, unirCuentasA08, ensayarCierreSesionCajaC12 };"), `${nombre}: la lógica la entrega`);

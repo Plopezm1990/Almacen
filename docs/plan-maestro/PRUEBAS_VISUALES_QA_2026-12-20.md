@@ -1,0 +1,71 @@
+# Pruebas visuales en QA-A2 (20 y 21/12/2026)
+
+Hechas por Claude en un navegador real (Chromium) contra QA, con el código del PR 271 y una **cuenta de pruebas de QA** de rol Propietario en QA-EMP-A, creada solo para esto. Su contraseña no se guardó en ningún fichero del repositorio ni en documentos. Al terminar se borraron los ficheros de acceso del equipo de trabajo y la cuenta queda para desactivar (ver «Estado final»).
+
+Cuidados:
+
+- El navegador bloqueaba cualquier petición a producción: 0 peticiones en todas las pruebas.
+- No se tocó QA-A1. Su huella de pagos (98 pagos) se comprobó igual antes y después.
+- No se usó la sesión de caja de Codex.
+- Zona horaria del navegador: Europe/Madrid.
+
+## Resultados
+
+| Punto | Resultado | Qué se vio |
+|---|---|---|
+| D-cocina | **Correcto** (con un fallo arreglado) | «Recibida» pasa a «Marcando…» y luego a «Recibida en cocina a las HH:MM». En la base de datos la comanda queda RECIBIDA, con versión 2 y su evento de la pantalla de cocina. Se marcaron así las 18 comandas pendientes de QA-A2 y no queda ninguna |
+| E1 | **Correcto** | Al vender 2 aguas con 1 en el piso, Inicio avisa «Piso por reponer». Con un traspaso de 5 del almacén al piso, el aviso desaparece |
+| D-05 | **Correcto** | Encargo con señal de 10 € en efectivo: el arqueo espera fondo + 10 € y cierra sin diferencia. Al día siguiente, «Devolver anticipo» resta 10 € en la caja de ese día, que cierra cuadrada (40 € esperados, 40 € contados). Después se canceló el encargo |
+| D-28 | **Correcto en lo probado** | Dos cuentas aparcadas del 20/12 aparecen el 21/12 con «Día cerrado · Cobrar o anular». El aviso explica que solo se puede cobrar o cancelar con motivo, y no deja enviar ni añadir productos. Se anularon las dos con motivo y se cerraron solas |
+| D-19 | **Fallo de diseño encontrado** | El aviso de «modo local» no llega a salir (ver abajo) |
+
+### Fallo arreglado en D-cocina
+
+La lista corta de Cocina decía «Mostrando las 8 más recientes de N», pero enseñaba las 8 **más antiguas**: el servidor manda la lista de la más antigua a la más nueva. Ahora se muestran las últimas 8 (`fuente.js` y su copia de recuperación). La prueba `tests/f3/a10/dcocina-recibida-ui-contract.mjs` lo comprueba: pasa con el código nuevo y falla con el antiguo.
+
+### Lo que no se pudo probar en D-28
+
+Las dos cuentas de ejemplo antiguas de QA-A2 (creadas en septiembre) no se abren: su identificador no tiene el formato estándar y la pantalla lo rechaza («No se ha podido identificar la cuenta de la mesa.»). Las 82 cuentas abiertas de QA-A1 tienen identificadores estándar, así que es un problema de esos datos de ejemplo y no del programa. Siguen abiertas.
+
+Las cuentas creadas para la prueba no tenían el pedido enviado. Por eso el cobro pedía «Envía el pedido antes de cobrar» y solo se pudo anular, que es lo correcto. **El cobro de un pedido ya enviado de un día cerrado no se probó en pantalla.** Solo se ensayó antes en SQL.
+
+### D-19: el aviso no sale
+
+1. **Navegador nuevo, nunca usado.** «Trabajar solo en este equipo» apunta bien el cambio (por ejemplo, un proveedor). Pero al entrar por primera vez con sesión, el programa no conoce la «generación» del equipo y borra todos los datos locales del negocio, apunte incluido. Además aparta la copia local porque no tiene dueño. No queda nada que preguntar.
+2. **Navegador que ya tuvo sesión.** Después de cerrar sesión, las escrituras en los datos controlados (proveedores, por ejemplo) se descartan sin guardarse ni apuntarse. Tampoco hay aviso.
+
+Arreglo posible: conservar el apunte del modo local durante ese borrado y esa separación, solo cuando el equipo nunca fue de nadie (sin marca de dueño ni generación). El propietario lo autorizó y el primer caso quedó arreglado el 21/12: [D19B_APUNTE_MODO_LOCAL_SOBREVIVE_2026-12-21.md](D19B_APUNTE_MODO_LOCAL_SOBREVIVE_2026-12-21.md).
+
+## Detalles menores vistos (sin arreglar)
+
+- Cocina muestra las fechas de los pedidos en formato técnico (ISO).
+- Encargos dice «No hay encargos pendientes» mientras todavía está cargando.
+- Sin caja abierta, Cocina dice «No hay estaciones configuradas todavía», lo que confunde.
+- El TPV oculta «Caja del TPV» mientras hay una venta rápida en curso. Se puede abrir la caja desde el arqueo.
+- **A investigar:** el servidor aceptó el día de trabajo calculado por el navegador. Con el navegador en UTC justo después de medianoche en Madrid, la caja se abrió con el día anterior. Un equipo con la hora o la zona mal puede abrir la caja en el día equivocado. Esa sesión estaba vacía y se cerró.
+- Una vez, el primer inicio de sesión en un navegador nuevo mostró «Instalación bloqueada de forma segura · Sincronización no validada». Al recargar se arregló, y no se repitió en 3 intentos más.
+
+## Segunda ronda (21/12, mañana)
+
+La cuenta de pruebas se reactivó solo para esta ronda, con una contraseña aleatoria nueva que no se guardó en el repositorio. Mismas precauciones: 0 peticiones a producción, QA-A1 sin tocar (huella de pagos igual antes y después) y sin usar la caja de Codex.
+
+| Punto | Resultado | Qué se vio |
+|---|---|---|
+| D-19, navegador nuevo | **Correcto** | En un navegador nunca usado, «Trabajar solo en este equipo» guarda un proveedor de prueba y lo apunta. Al iniciar sesión por primera vez sale «Cambios hechos sin sesión en este equipo» con «Proveedores · 21/12/2026, 10:16:37» y los tres botones. «Descartar» pide confirmación («¿Descartar los cambios?»). Al confirmar, el aviso y el apunte desaparecen y no vuelven al recargar. El proveedor no llegó a la base de datos de QA |
+| Día de trabajo | **Fallo confirmado y arreglado en el programa** | Con el navegador 12 horas por detrás, la caja se abrió con el día 20/12 a las 10:18 del 21/12 en Madrid, y los pedidos de esa caja con el 21/12. Arreglo: [DIA_APERTURA_CAJA_SERVIDOR_2026-12-21.md](DIA_APERTURA_CAJA_SERVIDOR_2026-12-21.md). Esa caja se cerró cuadrada y sin ventas |
+| D-28, cobro | **Preparado, se prueba después de medianoche** | El cobro necesita una cuenta de un día ya cerrado con el pedido enviado, y no se puede fabricar sin trucos. Se creó una cuenta de mesa con un agua y su pedido se envió a cocina. La caja del día se cerró cuadrada y la cuenta sigue abierta. Pasada la medianoche, el 21/12 será un día cerrado y se podrá cobrar desde «Día cerrado · Cobrar o anular» |
+
+Detalles vistos de paso:
+
+- El flan de QA-A2 no tiene ruta a cocina: al enviarlo sale «Hay un producto que requiere preparación pero no tiene una ruta activa a cocina». Es un dato de QA. Ese pedido se anuló con motivo y su cuenta se cerró sola.
+- Después de anular el pedido de una cuenta, el TPV sigue mostrando ese pedido anulado como «Pedido operativo» al volver a entrar, hasta que se retoma otra cuenta. No bloquea nada, pero confunde.
+- Las dos cuentas de ejemplo de septiembre ahora sí muestran «Día cerrado · Cobrar o anular». No se tocaron.
+
+## Estado final de QA-A2
+
+- Ninguna sesión de caja abierta: las 4 sesiones de las pruebas están en CERRADA_FINAL.
+- 0 comandas pendientes y 0 efectos de cocina pendientes.
+- Stock del agua: 104 en el almacén y 5 en el piso.
+- Cuentas abiertas: solo las 2 de ejemplo de septiembre (ver D-28).
+- QA-A1: huella de pagos igual que al empezar.
+- Cuenta de pruebas: desactivada el 21/12. Está bloqueada, no tiene sesiones, su contraseña es una aleatoria que no se guardó y su perfil y su membresía están inactivos. Los ficheros de acceso se borraron.

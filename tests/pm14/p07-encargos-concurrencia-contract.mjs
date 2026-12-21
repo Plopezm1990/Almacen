@@ -76,7 +76,7 @@ function harness(iniciales) {
   ]);
   assert.equal(r1.ok, true, JSON.stringify(r1));
   assert.equal(r2.ok, true, JSON.stringify(r2));
-  const idsPago = llamadas.filter((l) => l.nombre === 'registrar_pago_encargo').map((l) => l.args.p_id);
+  const idsPago = llamadas.filter((l) => l.nombre === 'abc_cobrar_pago_encargo_caja').map((l) => l.args.p_id);
   assert.equal(idsPago.length, 2, 'ambas llamadas concurrentes llegan a intentar la RPC');
   assert.equal(idsPago[0], idsPago[1], 'la carrera real no produce dos identidades distintas: el servidor decide con un lock real cuál es el replay');
   console.log('P07_CONCURRENCIA_MISMO_ID_BAJO_PROMISE_ALL=PASS');
