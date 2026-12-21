@@ -1,12 +1,22 @@
 # Espacios por local — paquete de promoción controlada
 
-Estado: **preparado para revisión, no autorizado para producción**.
+Estado: **paquete productivo extraído y ensayado en una copia de producción (21/12/2026); no autorizado para producción**.
 
 Este documento convierte la clasificación de las migraciones del PR #260 en
 un orden de promoción verificable. No se debe ejecutar `supabase db push`, una
 fusión ni un despliegue de producción basándose solo en este documento.
 
-## Puerta crítica aún no cerrada: separación ejecutable
+## Puerta crítica: separación ejecutable
+
+**Actualización 21/12/2026 — cerrada a falta de revisión y autorización.** Existe la
+ruta productiva separada en `supabase/production-migrations/espacios-locales/`
+(tramos T01–T03, rollback R01–R03, preparación P01), con contrato CI, historial con
+`production_replacement` y ensayo completo de instalación, rollback y reinstalación
+sobre una copia fiel de producción. Detalle y resultados:
+[paquete y ensayo](ESPACIOS_LOCAL_PRODUCCION_PAQUETE_ENSAYO_2026-12-21.md). Los
+originales se mantienen como historial de QA, igual que en C07-D (ver ese documento).
+
+Texto original de la puerta (17–20/12):
 
 La tabla de clasificación S/C/O/P es documentación y no cambia la selección que
 haría un `supabase db push`: las migraciones siguen físicamente bajo
@@ -59,6 +69,12 @@ puede ejecutar antes de S porque su preflight exige las tablas espaciales.
 
 ## Orden de la ventana futura
 
+**Corrección 21/12/2026:** el orden ejecutable es el de los tramos `T01 → T02 → T03`
+(cronológico, el mismo de QA). Aplicar P al final, como sugería el orden S→C→O→P de
+abajo, revertiría las correcciones `20261221150000`/`160000`. Los pasos de verificación
+siguen valiendo, ahora después de cada tramo.
+
+
 1. Congelar el commit y obtener el preflight de producción en solo lectura.
 2. Capturar funciones, triggers, RLS, grants, historial y conteos de la hoja
    de rollback.
@@ -97,6 +113,7 @@ La promoción se detiene si ocurre cualquiera de estas condiciones:
 - Revisión de producción solo lectura y estado de la promoción: [revisión](ESPACIOS_LOCAL_PRODUCCION_REVISION_SOLO_LECTURA_2026-12-21.md).
 - QA-A2 quedó PREPARADO, con planta/espacio de ensayo desactivados, 0
   movimientos de ensayo y QA-A1 sin filas nuevas.
+- Paquete productivo separado y ensayo en copia de producción: [paquete y ensayo](ESPACIOS_LOCAL_PRODUCCION_PAQUETE_ENSAYO_2026-12-21.md).
 - Producción no ha recibido migraciones ni escrituras de este objetivo.
 
 ## Estado de preparación

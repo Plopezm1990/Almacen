@@ -1,0 +1,119 @@
+# Espacios por local — paquete productivo y ensayo en copia de producción
+
+Fecha: 21/12/2026. Estado: **paquete extraído y ensayado; producción sin tocar**.
+Aplicarlo en producción requiere la autorización expresa del propietario, tramo a
+tramo.
+
+## Qué se ha construido
+
+Carpeta `supabase/production-migrations/espacios-locales/` (ver su `README.md`):
+
+- **3 tramos atómicos** (`T01`, `T02`, `T03`) generados desde las 23 migraciones del
+  repositorio, sin reescribirlas: solo se retiran sus `begin;`/`commit;` sueltos para
+  que cada tramo sea una única transacción, con preflight y postflight propios.
+- **3 rollback** (`R03`, `R02`, `R01`) generados comparando el estado antes y después
+  de cada tramo en la copia.
+- **`P01_preparar_local.sql`**: preparación parametrizada de un local en PREPARADO.
+- **Contrato CI** `tests/espacios/paquete-produccion-contract.mjs`: falla si un original
+  cambia sin regenerar el paquete, si falta o sobra una migración, si se rompe el orden,
+  si el SQL ejecutable nombra QA o si el rollback pierde sus guardas.
+- **Historial**: cada original tiene ahora `production_replacement` (tramo, archivo y
+  rollback) en `ESPACIOS_LOCAL_HISTORIAL_CONCILIACION_2026-12-20.json`.
+
+## Orden: cronológico, no S→C→O→P literal
+
+La clasificación S/C/O/P sigue siendo válida como criterio de revisión, pero no como
+orden de ejecución. `20261218260000` (P) redefine `pm12_cerrar_conteo` y
+`trasladar_stock_espacio`, y `20261221150000`/`160000` (O) las corrigen después.
+Aplicar P al final revertiría las correcciones de la prueba en ACTIVO. Los tramos
+siguen el orden cronológico real, que es además el que se aplicó en QA:
+
+| Tramo | Originales | Crea | Cambia funciones existentes |
+|---|---|---|---|
+| T01 | 3 (estructura, admin, núcleo) | 7 tablas, 1 vista, 1 secuencia, 11 funciones | 0 |
+| T02 | 13 (adaptadores … permisos) | 1 tabla, 15 funciones, 2 disparadores, 17 acciones del catálogo PM12 | 18 |
+| T03 | 7 (compatibilidad producción … traspaso) | 2 funciones, 1 disparador | 9 |
+
+## Copia local de producción
+
+- Esquema de producción extraído en solo lectura el 21/12 y reconstruido en un
+  PostgreSQL 17 local. Comparación contra producción: tablas, columnas, políticas,
+  permisos de funciones, disparadores y vistas idénticos; funciones idénticas salvo
+  comentarios; `pg_cron`/`pg_net` sustituidos por esquemas mínimos.
+- Se copiaron las 11 acciones del catálogo de permisos de producción (configuración,
+  no datos de negocio). Producción no tiene ninguna acción `PM12_*` ni permisos
+  asignados con ellas.
+
+## Resultados del ensayo
+
+| Comprobación | Resultado |
+|---|---|
+| Los 3 tramos sobre la copia de producción | aplicados, rc=0 |
+| Estado tras los tramos vs. las 23 migraciones originales | `pg_dump` de estructura y huella de datos **idénticos** |
+| Estado tras el paquete vs. QA (86 objetos que cambia el paquete) | **86/86 iguales** |
+| R03 → R02 → R01 | cada paso deja la base **idéntica** al estado anterior (`pg_dump` + datos) |
+| Instalar → deshacer → reinstalar | idéntico en cada vuelta |
+| Repetir T01/T02/T03 ya aplicados | rechazado `PREFLIGHT_YA_APLICADO`, sin cambios |
+| T02 o T03 sin el tramo anterior | rechazado `PREFLIGHT_FALTA`, sin cambios |
+| R01 con T02 instalado / R02 con T03 instalado | rechazado `DESHACER_ANTES_…` |
+| Rollback con datos espaciales | rechazado `HAY_DATOS` |
+| Batería completa | 19/19 comprobaciones correctas |
+
+Única diferencia con QA fuera del paquete: QA conserva una sobrecarga antigua de 7
+argumentos de `private.pm12_registrar_venta_espacial`, resto de su historial de
+endurecimiento (v1–v3, no mapeado). Nadie la llama y solo la puede ejecutar
+`postgres`; el paquete no la crea. Queda así cerrada la verificación pendiente de
+`unmapped_qa_history`.
+
+## Recorrido heredado (sin activar ningún local)
+
+El paquete modifica 10 funciones que producción ya usa. Se ejecutó el mismo recorrido,
+como Propietario autenticado sintético, en la copia sin paquete y en la copia con
+paquete:
+
+- venta, repetición idempotente, conflicto de `operation_id`, stock insuficiente,
+  carrito de 2 productos, reverso, reverso repetido y reverso de carrito;
+- consumo de una línea de pedido, consumo repetido, reverso y reverso repetido.
+
+Resultado: **stock, movimientos y operaciones idénticos**. La única diferencia en las
+respuestas es un campo informativo nuevo, `"spatial": {"activo": false, …}`.
+`abc_consultar_estado_stock_cierre` es nueva en producción (antes no existía).
+
+`pm12_cerrar_conteo` cambia a propósito: producción guarda hoy `cerradoEn` con un `+`
+que el identificador de ajuste rechaza (fallo latente; 0 cierres en producción). T03
+incluye la corrección.
+
+## P01: preparar un local
+
+En la copia, con un local sintético: rechaza ejecutarse sin parámetros, sin el paquete
+o dos veces; prepara 2 espacios, copia 4 saldos, 2 cubetas, PREPARADO y 0 descuadres.
+Después, la venta sigue por la ruta heredada con resultados idénticos (`activo: false`)
+y los rollback se niegan (`HAY_DATOS`).
+
+Mientras el local está en PREPARADO y sigue vendiendo, el saldo por espacios no se
+mueve (lo mismo que se vio en QA-A2). Por eso P01 debe ejecutarse en la misma ventana
+que la activación, justo antes, y no días antes.
+
+## Sobre «archivar los originales»
+
+Los 23 originales se quedan en `supabase/migrations/` como historial de QA, con su
+huella intacta, igual que se hizo con la variante productiva de C07-D. Moverlos
+rompería los contratos que los leen y no cambiaría nada en producción, cuyo historial
+ya usa versiones propias. La barrera es doble: `db push` sigue prohibido, y el
+contrato CI impide que el paquete y los originales se separen.
+
+## Cómo se aplicaría en producción (requiere autorización)
+
+1. Preflight de solo lectura y capturas de la hoja de rollback.
+2. `T01` → verificación → `T02` → verificación → `T03` → verificación, cada uno con
+   `apply_migration` y un nombre propio (`espacios_locales_prod_t01_estructura`, …).
+   Nunca `db push` ni `migration repair`.
+3. Recorrido heredado autenticado en producción, sin activar ningún local.
+4. Cualquier local: `P01` y activación, cada uno con su propia autorización.
+
+## Pendiente
+
+- Autorización del propietario para cada tramo.
+- Revisión de Codex del paquete y del criterio de no mover los originales.
+- La activación (`PREPARADO → ACTIVO`) de un local de producción no tiene script en
+  este paquete: es una decisión aparte.

@@ -3,7 +3,7 @@
   "pr": 260,
   "source_branch": "codex/espacios-locales-qa-20261217-v2",
   "base_branch": "release",
-  "migration_count": 19,
+  "migration_count": 23,
   "production_write_authorized": false,
   "qa_project": "qjqorixtkilwsndqayyx",
   "production_project": "flqercbgpgmmfaakrwkc",
@@ -72,5 +72,22 @@
     "merging_without_final_authorization"
   ],
   "preflight": "docs/plan-abc/ESPACIOS_LOCAL_PRODUCCION_PREFLIGHT_2026-12-20.sql",
-  "rollback": "docs/plan-abc/ESPACIOS_LOCAL_PRODUCCION_ROLLBACK_2026-12-20.md"
+  "rollback": "docs/plan-abc/ESPACIOS_LOCAL_PRODUCCION_ROLLBACK_2026-12-20.md",
+  "production_package": {
+    "dir": "supabase/production-migrations/espacios-locales",
+    "order": [
+      "T01_estructura.sql",
+      "T02_operacion_permisos.sql",
+      "T03_correcciones_produccion.sql"
+    ],
+    "rollback_order": [
+      "R03_rollback_correcciones_produccion.sql",
+      "R02_rollback_operacion_permisos.sql",
+      "R01_rollback_estructura.sql"
+    ],
+    "prepare_local": "P01_preparar_local.sql",
+    "contract": "tests/espacios/paquete-produccion-contract.mjs",
+    "evidence": "docs/plan-abc/ESPACIOS_LOCAL_PRODUCCION_PAQUETE_ENSAYO_2026-12-21.md",
+    "note": "Los paquetes S/C/O/P son criterio de revisión; el orden ejecutable es el de los tramos (cronológico)."
+  }
 }
