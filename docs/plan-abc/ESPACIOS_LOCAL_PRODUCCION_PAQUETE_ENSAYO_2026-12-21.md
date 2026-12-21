@@ -140,4 +140,33 @@ contrato CI impide que el paquete y los originales se separen.
   resto de RPC de la aplicación; es lo esperado y cada una comprueba permisos dentro.
 - Rollback disponible: `R01_rollback_estructura.sql` (se niega si hay datos espaciales).
 
-T02 y T03 siguen pendientes, cada uno con su propia autorización.
+### T02 · aplicado el 21/12 (autorización expresa del propietario)
+
+- El texto de T02 ocupa 261145 bytes y no cabe en una sola llamada. Con autorización
+  expresa del propietario para este método:
+  1. migración `espacios_locales_prod_t02_staging_crear` (versión `20261221083542`):
+     tabla temporal `private.espacios_t02_staging` con RLS y sin permisos para nadie;
+  2. carga del texto en 6 trozos, comprobando el md5 de cada uno contra el fichero;
+  3. migración `espacios_locales_prod_t02_operacion_permisos` (versión `20261221085041`),
+     una sola transacción que comprueba bytes y md5 del texto completo
+     (`c61f02ec…`), anula solo las líneas `begin;`/`commit;` del envoltorio (la
+     migración ya es una transacción), ejecuta el texto y borra la tabla temporal.
+  El método se ensayó antes en la copia local: resultado idéntico al ensayo de T02, y un
+  trozo manipulado hace fallar la migración sin aplicar nada.
+- Preflight de solo lectura justo antes: lo requerido existía, nada de T02 existía,
+  604 funciones con la huella posterior a T01, 0 filas espaciales, ninguna caja abierta.
+- El postflight dentro de la transacción pasó (md5 de las 33 funciones, RLS, anon).
+- Verificación posterior (solo lectura):
+  - la tabla temporal ya no existe;
+  - `stock_espacio_cubeta_compatibilidad` con RLS, 1 política, sin acceso para `anon`;
+  - los 2 disparadores existen; el catálogo pm13 tiene 28 filas (11 + 17 PM12);
+  - las 33 funciones de T02 son iguales a las de la copia ensayada;
+  - de las 586 funciones que T02 no toca, las únicas diferencias con la copia local son
+    las que ya estaban registradas antes del paquete (texto distinto de origen);
+  - 0 filas espaciales y datos sin cambios (stock_ubicacion 11, stock_operaciones 9,
+    movimientos_stock 9).
+- Asesor de seguridad: ninguna alerta nueva de RLS; 8 RPC públicas nuevas en el aviso
+  genérico «SECURITY DEFINER ejecutable por authenticated», como estaba previsto.
+- Rollback disponible: `R02_rollback_operacion_permisos.sql` (exige deshacer antes T03).
+
+T03 sigue pendiente de su propia autorización.
