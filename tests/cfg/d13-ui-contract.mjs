@@ -61,7 +61,9 @@ for (const n of ["abc_solicitar_reembolso", "abc_aprobar_reembolso", "abc_cancel
   assert.deepEqual(clavesDe(R.componente, n), sigs.get(n), `${n}: parámetros exactos y en su orden`);
 // H-27b (13/12/2026): la quinta es el simulador de reembolso exclusivo de QA-A2 (vive solo en el proyecto QA; su
 // contrato es tests/rediseno/qa-a2-tarjeta-simulada-contract.mjs). Fuera de él siguen siendo cuatro.
-assert.equal((R.componente.match(/supabase\.rpc\(/g) || []).length, 5, "cuatro llamadas a funciones del servidor más el simulador de QA-A2, ni una más");
+assert.equal((R.componente.match(/supabase\.rpc\(/g) || []).length, 6, "cuatro llamadas a funciones del servidor, la devolución declarada en el datáfono y el simulador de QA-A2, ni una más");
+// 21/12/2026 (D20, D23): devolución por el datáfono independiente; contrato en tests/cfg/datafono-ui-runtime.mjs.
+assert.equal((R.componente.match(/supabase\.rpc\("abc_datafono_resolver_reembolso"/g) || []).length, 1, "una sola llamada para declarar la devolución");
 assert.equal((R.componente.match(/supabase\.rpc\("abc_qa_a2_resolver_reembolso"/g) || []).length, 1, "la quinta es el simulador de reembolso de QA-A2");
 assert.match(R.componente, /p_operation_id: `b08\.ui\.approve\.\$\{row\.id\}`,\s+p_empresa_id: empresaId,\s+p_local_id: localId,\s+p_reembolso_id: row\.id,\s+p_terminal_id: terminal\.terminalId,\s+p_operating_day: operatingDay/, "la aprobación: operación idempotente por reembolso, terminal y día");
 assert.match(R.componente, /await configRpc\("abc_obtener_capacidades_rol", \{ p_empresa_id: empresaId, p_local_id: localId \}\)/, "los permisos se leen con la función de la pieza 5");
@@ -70,7 +72,7 @@ assert.doesNotMatch(R.componente, /\.(insert|update|upsert|delete)\(/, "la panta
 assert.match(R.componente, /\.from\("reembolsos"\)\s+\.select\("id,pago_id,estado,payment_currency_code,importe_solicitado,provider_code,provider_reference,motivo,created_at,resolved_at,created_by,aprobado_por,aprobado_at"\)/, "se piden las columnas de aprobación");
 assert.match(R.componente, /const sesionUsuario = await supabase\.auth\.getSession\(\);\s+setUsuarioId\(String\(sesionUsuario\?\.data\?\.session\?\.user\?\.id \|\| ""\)\);/, "se sabe quién es el usuario (solo lectura)");
 // lo que ya comprobaba el contrato B08 sigue estando
-assert.match(R.componente, /El simulador no envía dinero a un proveedor real/);
+assert.match(R.componente, /haz la devolución en el datáfono y confírmala aquí/);
 assert.match(R.componente, /p_operating_day: operatingDay/);
 assert.match(R.componente, /p_motivo: String\(motivo\)\.trim\(\)/);
 
@@ -97,8 +99,8 @@ assert.match(R.componente, /pendienteAprobacion \? "Rechazar solicitud" : "Cance
 assert.match(R.componente, /async function aprobar\(row\) \{\s+if \(procesando\) return;\s+setProcesando\(`aprobar:\$\{row\.id\}`\);/, "aprobar no se vuelve a lanzar mientras otra operación sigue en curso");
 assert.match(R.componente, /String\(row\.estado\) === "PENDIENTE" && row\.aprobado_at && h3\("div", \{ className: "text-\[11px\] mt-1", style: \{ color: C2\.inkSoft \} \}, `Aprobada el \$\{String\(row\.aprobado_at\)\.slice\(0, 16\)\.replace\("T", " "\)\}`\)/, "se ve cuándo se aprobó");
 assert.match(R.componente, /setMensaje\(row\.aprobado_at \? "Solicitud cancelada y saldo liberado\." : "Solicitud rechazada y saldo liberado\."\);/, "mensaje de cancelar o de rechazar");
-assert.match(R.componente, /setMensaje\(data\?\.requiere_aprobacion === true \? "Solicitud creada y pendiente de aprobación: no sale dinero hasta que un Encargado o el Propietario la apruebe\." : `Solicitud creada como \$\{data\?\.estado \|\| "PENDIENTE"\}\. El simulador no envía dinero a un proveedor real\.`\);/, "mensaje al solicitar");
-assert.match(R.componente, /setMensaje\(String\(pago\?\.medio \|\| ""\) === "EFECTIVO" \? "Solicitud aprobada\. Ahora se puede confirmar el efectivo\." : "Solicitud aprobada\. El simulador no envía dinero a un proveedor real\."\);\s+await cargar\(\);/, "mensaje al aprobar y recarga");
+assert.match(R.componente, /setMensaje\(data\?\.requiere_aprobacion === true \? "Solicitud creada y pendiente de aprobación: no sale dinero hasta que un Encargado o el Propietario la apruebe\." : `Solicitud creada como \$\{data\?\.estado \|\| "PENDIENTE"\}\. Si es con tarjeta, haz la devolución en el datáfono y confírmala aquí\.`\);/, "mensaje al solicitar");
+assert.match(R.componente, /setMensaje\(String\(pago\?\.medio \|\| ""\) === "EFECTIVO" \? "Solicitud aprobada\. Ahora se puede confirmar el efectivo\." : "Solicitud aprobada\. Si es con tarjeta, haz la devolución en el datáfono y confírmala aquí\."\);\s+await cargar\(\);/, "mensaje al aprobar y recarga");
 
 // 5. Errores en español.
 for (const [codigo, texto] of [

@@ -6141,7 +6141,7 @@ function GestionAlmacen() {
   const { addEmpleado, updateEmpleado, deleteEmpleado, reactivarEmpleado, anonimizarEmpleado, registrarAusencia, eliminarAusencia, registrarEpi, eliminarEpi, crearCuentaEmpleado } = crearLogicaPersonal({ empleados, setEmpleados, registrarAuditoria, setNominas, setEstadoCuentasPM11, localActivoId, locales, empresaId: empresaDelLocalActivo?.id || null });
   const { addTurno, updateTurno, deleteTurno, copiarSemana } = crearLogicaTurnos({ turnos, setTurnos, empleados, localActivoId });
   const { producir, anularProduccion } = crearLogicaProduccion({ fichasCosto, productos, setProductos, movimientos, setMovimientos, setOrdenesProduccion, registrarAuditoria, localActivoId, locales });
-  const { listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, venderCarrito, venderLocal, anularVenta, cerrarCuentasSinActividadA06, venderLineas, venderLote, devolverLote, venderCarritoA02, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, cargarMapaConfiguracionSalaA07, asignarMesaCuentaA07, listarResponsablesCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, listarEstacionesA10, listarComandasA10, crearEstacionA10, actualizarEstacionA10, asignarProductoEstacionA10, enviarCambioComandaA10, reimprimirComandaA10, confirmarRecepcionComandaA10, resolverMermaComandaA10, iniciarCobroCuentaF4, reintentarCobroF4, reanudarEmisionesPendientesF4, venderRapidoEfectivoA02, leerEstadoCobroF4, emitirCheckoutFiscalC07D, cerrarCuentaPagadaF4, resolverTarjetaSimuladaQa, prepararTicketFiscalQa, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, procesarColaFiscalQaC07D, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCategoriasTpv, configurarCategoriasTpv, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, listarCuentasAparcadasA06, unirCuentasA08 } = crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos, arqueos, localActivoId, empresaDelLocalActivo, registrarAuditoria });
+  const { listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, venderCarrito, venderLocal, anularVenta, cerrarCuentasSinActividadA06, venderLineas, venderLote, devolverLote, venderCarritoA02, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, cargarMapaConfiguracionSalaA07, asignarMesaCuentaA07, listarResponsablesCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, listarEstacionesA10, listarComandasA10, crearEstacionA10, actualizarEstacionA10, asignarProductoEstacionA10, enviarCambioComandaA10, reimprimirComandaA10, confirmarRecepcionComandaA10, resolverMermaComandaA10, iniciarCobroCuentaF4, reintentarCobroF4, reanudarEmisionesPendientesF4, venderRapidoEfectivoA02, leerEstadoCobroF4, emitirCheckoutFiscalC07D, cerrarCuentaPagadaF4, resolverTarjetaSimuladaQa, prepararTicketFiscalQa, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, declararDatafonoF4, procesarColaFiscalQaC07D, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCategoriasTpv, configurarCategoriasTpv, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, listarCuentasAparcadasA06, unirCuentasA08 } = crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos, arqueos, localActivoId, empresaDelLocalActivo, registrarAuditoria });
   const { abrirSesionCajaA10, consultarEsperadoCajaA24, iniciarCierreSesionCajaA10, confirmarCierreProvisionalA10, finalizarCierreSesionCajaA10, reabrirCierreProvisionalA10, consultarCierreCajaA10: consultarCierreCajaA10Directo, listarEstacionesA10: estacionesCierreCajaPM5, registrarDiferenciaCajaA10, decidirDiferenciaCajaA10 } = crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos, arqueos, localActivoId, empresaDelLocalActivo, registrarAuditoria });
   // PM-5 (ronda 3): crearLogicaVenta no devuelve consultarCierreCajaA10 en su objeto: lo cuelga de
   // listarEstacionesA10 (como al resto de acciones de cierre). Al desestructurarlo aquí llegaba undefined, así que el
@@ -7304,7 +7304,7 @@ function GestionAlmacen() {
       movimientos: movimientosDelLocalActivo,
       setTab: cambiarTabPM15
     }
-  ), /* @__PURE__ */ import_react4.default.createElement(AvisoModoLocalNoGuardaD19, null), /* @__PURE__ */ import_react4.default.createElement(AvisoCambiosModoLocalD19, { empresaId: empresaDelLocalActivo?.id || "", empresaNombre: empresaDelLocalActivo?.nombre || "", localId: localActivoId || "" }), tab === "venta" && (localInformeId && localActivoId === localInformeId ? /* @__PURE__ */ import_react4.default.createElement(VentaRapida, { productos: productosDelLocalActivo, venderCarrito: venderCarritoA02, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, asignarMesaCuentaA07, listarResponsablesCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, nombreResponsableActualA07: miPerfil?.nombre || nombreActivoEmpleado || "", anularVenta, puedeAnularVenta: !(typeof window !== "undefined" && window.__nubeActiva === true) || ["Propietario", "Encargado"].includes(String(miPerfil?.rol || "")), rolPerfil: miPerfil?.rol || "", movimientos: movimientosDelLocalActivo, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, registrarAuditoria, iniciarCobroCuentaF4, reintentarCobroF4, reanudarEmisionesPendientesF4, venderRapidoEfectivoA02, leerEstadoCobroF4, emitirCheckoutFiscalC07D, resolverTarjetaSimuladaQa, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, abrirSesionCajaA10, irACaja: () => setTab("caja"), aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCategoriasTpv, configurarCategoriasTpv, temaOscuro, setTemaOscuro, local: locales.find((l22) => l22.id === localActivoId) || null, configEmpresa: empresaDelLocalActivo, listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, mesaDestino: mesaDestinoTpv, cerrarCuentasSinActividadA06, puedeLimpiarCuentasA06: typeof window !== "undefined" && window.__nubeActiva === true && ["Propietario", "Encargado"].includes(String(miPerfil?.rol || "")), cargarSalaDestino: () => cargarMapaSalaA07({ paraPanel: true }), listarCuentasAparcadasA06, unirCuentasA08 }) : /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement(Card, { className: "p-5 mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[16px] font-semibold mb-2" }, "TPV"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]", style: { color: C2.inkSoft } }, "El TPV no puede abrirse en Todos los locales. Selecciona un local concreto: cada venta, stock y caja pertenecen a un único local.")), /* @__PURE__ */ import_react4.default.createElement(SelectorLocalInformes, { locales: localesEmpresaActiva, empresas, empresaActivaId: empresaDelLocalActivo?.id || "", onCambiarEmpresa: seleccionarContextoEmpresaPM32, valor: localInformeId, onChange: seleccionarContextoLocal }))), tab === "cocina" && /* @__PURE__ */ import_react4.default.createElement(CocinaA10, { productos: productosDelLocalActivo, local: localActivoId ? locales.find((l22) => l22.id === localActivoId) || null : null, configEmpresa: empresaDelLocalActivo, listarEstacionesA10, listarComandasA10, crearEstacionA10, actualizarEstacionA10, asignarProductoEstacionA10, enviarCambioComandaA10, reimprimirComandaA10, confirmarRecepcionComandaA10, resolverMermaComandaA10, rolPerfil: miPerfil?.rol || "", pedidoDestino: pedidoDestinoCocina, limpiarPedidoDestino: () => setPedidoDestinoCocina(null) }), tab === "encargos" && /* @__PURE__ */ import_react4.default.createElement(
+  ), /* @__PURE__ */ import_react4.default.createElement(AvisoModoLocalNoGuardaD19, null), /* @__PURE__ */ import_react4.default.createElement(AvisoCambiosModoLocalD19, { empresaId: empresaDelLocalActivo?.id || "", empresaNombre: empresaDelLocalActivo?.nombre || "", localId: localActivoId || "" }), tab === "venta" && (localInformeId && localActivoId === localInformeId ? /* @__PURE__ */ import_react4.default.createElement(VentaRapida, { productos: productosDelLocalActivo, venderCarrito: venderCarritoA02, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, asignarMesaCuentaA07, listarResponsablesCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, nombreResponsableActualA07: miPerfil?.nombre || nombreActivoEmpleado || "", anularVenta, puedeAnularVenta: !(typeof window !== "undefined" && window.__nubeActiva === true) || ["Propietario", "Encargado"].includes(String(miPerfil?.rol || "")), rolPerfil: miPerfil?.rol || "", movimientos: movimientosDelLocalActivo, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, registrarAuditoria, iniciarCobroCuentaF4, reintentarCobroF4, reanudarEmisionesPendientesF4, venderRapidoEfectivoA02, leerEstadoCobroF4, emitirCheckoutFiscalC07D, resolverTarjetaSimuladaQa, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, declararDatafonoF4, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, abrirSesionCajaA10, irACaja: () => setTab("caja"), aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCategoriasTpv, configurarCategoriasTpv, temaOscuro, setTemaOscuro, local: locales.find((l22) => l22.id === localActivoId) || null, configEmpresa: empresaDelLocalActivo, listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, mesaDestino: mesaDestinoTpv, cerrarCuentasSinActividadA06, puedeLimpiarCuentasA06: typeof window !== "undefined" && window.__nubeActiva === true && ["Propietario", "Encargado"].includes(String(miPerfil?.rol || "")), cargarSalaDestino: () => cargarMapaSalaA07({ paraPanel: true }), listarCuentasAparcadasA06, unirCuentasA08 }) : /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement(Card, { className: "p-5 mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[16px] font-semibold mb-2" }, "TPV"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]", style: { color: C2.inkSoft } }, "El TPV no puede abrirse en Todos los locales. Selecciona un local concreto: cada venta, stock y caja pertenecen a un único local.")), /* @__PURE__ */ import_react4.default.createElement(SelectorLocalInformes, { locales: localesEmpresaActiva, empresas, empresaActivaId: empresaDelLocalActivo?.id || "", onCambiarEmpresa: seleccionarContextoEmpresaPM32, valor: localInformeId, onChange: seleccionarContextoLocal }))), tab === "cocina" && /* @__PURE__ */ import_react4.default.createElement(CocinaA10, { productos: productosDelLocalActivo, local: localActivoId ? locales.find((l22) => l22.id === localActivoId) || null : null, configEmpresa: empresaDelLocalActivo, listarEstacionesA10, listarComandasA10, crearEstacionA10, actualizarEstacionA10, asignarProductoEstacionA10, enviarCambioComandaA10, reimprimirComandaA10, confirmarRecepcionComandaA10, resolverMermaComandaA10, rolPerfil: miPerfil?.rol || "", pedidoDestino: pedidoDestinoCocina, limpiarPedidoDestino: () => setPedidoDestinoCocina(null) }), tab === "encargos" && /* @__PURE__ */ import_react4.default.createElement(
     Encargos,
     {
       encargosPendientes: encargosPendientesDelLocalActivo,
@@ -7372,7 +7372,7 @@ function GestionAlmacen() {
         setTab("pagos");
       }
     }
-  ), tab === "libroiva" && /* @__PURE__ */ import_react4.default.createElement(LibroIva, { movimientos: movimientosInforme, productos: productosInforme, albaranes: albaranesInforme, proveedorPorId, facturasDirectas: facturasDirectasInforme }), tab === "caja" && /* @__PURE__ */ import_react4.default.createElement(ArqueoCaja, { key: localActivoId || "todos", movimientos: movimientosDelLocalActivo, arqueos: arqueosDelLocalActivo, addArqueo, deleteArqueo, encargos: encargosDelLocalActivo, movimientosCaja: movimientosCajaDelLocalActivo, registrarMovimientoCaja, eliminarMovimientoCaja, leerBorradorArqueo, leerBorradorMovimientoCaja, abrirSesionCajaA10, consultarEsperadoServidor: modoSincronizadoPM08() ? consultarEsperadoCajaA24 : null, iniciarCierreSesionCajaA10, confirmarCierreProvisionalA10, finalizarCierreSesionCajaA10, reabrirCierreProvisionalA10, consultarCierreCajaA10, registrarDiferenciaCajaA10, decidirDiferenciaCajaA10, localId: localActivoId || "", localNombre: (locales.find((l22) => l22.id === localActivoId) || {}).nombre || "", irACierreCaja: () => {
+  ), tab === "libroiva" && /* @__PURE__ */ import_react4.default.createElement(LibroIva, { movimientos: movimientosInforme, productos: productosInforme, albaranes: albaranesInforme, proveedorPorId, facturasDirectas: facturasDirectasInforme }), tab === "caja" && /* @__PURE__ */ import_react4.default.createElement(ArqueoCaja, { key: localActivoId || "todos", movimientos: movimientosDelLocalActivo, arqueos: arqueosDelLocalActivo, addArqueo, deleteArqueo, encargos: encargosDelLocalActivo, movimientosCaja: movimientosCajaDelLocalActivo, registrarMovimientoCaja, eliminarMovimientoCaja, leerBorradorArqueo, leerBorradorMovimientoCaja, abrirSesionCajaA10, consultarEsperadoServidor: modoSincronizadoPM08() ? consultarEsperadoCajaA24 : null, iniciarCierreSesionCajaA10, confirmarCierreProvisionalA10, finalizarCierreSesionCajaA10, reabrirCierreProvisionalA10, consultarCierreCajaA10, registrarDiferenciaCajaA10, decidirDiferenciaCajaA10, empresaId: empresaDelLocalActivo?.id || "", localId: localActivoId || "", localNombre: (locales.find((l22) => l22.id === localActivoId) || {}).nombre || "", irACierreCaja: () => {
       try {
         window.sessionStorage.setItem("la_suite_abrir_gestion_cocina_v1", "1");
       } catch (error) {
@@ -12757,6 +12757,98 @@ function etiquetaReembolsoVentaTpv(venta) {
   if (importe <= 0) return "";
   return (venta?.reembolsadaTotal ? "Reembolsada " : "Reembolso parcial ") + fmt(importe) + " \u20AC";
 }
+// Tarjeta con datáfono independiente (21/12/2026, decisiones D20 y D23): el datáfono del negocio no está conectado al
+// programa. Se cobra (o se devuelve) en él y aquí se declara el resultado. «No» pide confirmación: marcarlo por error
+// después de haber cobrado haría pagar dos veces al cliente.
+function PanelDatafonoTpv({ importe, devolucion = false, alDeclarar }) {
+  const h3 = import_react4.default.createElement;
+  const [referencia, setReferencia] = (0, import_react4.useState)("");
+  const [preguntaNo, setPreguntaNo] = (0, import_react4.useState)(false);
+  const [enviando, setEnviando] = (0, import_react4.useState)(false);
+  const [error, setError] = (0, import_react4.useState)("");
+  const enCurso = (0, import_react4.useRef)(false);
+  const montado = (0, import_react4.useRef)(true);
+  (0, import_react4.useEffect)(() => {
+    montado.current = true;
+    return () => {
+      montado.current = false;
+    };
+  }, []);
+  const declarar = async (hecho) => {
+    if (enCurso.current) return;
+    enCurso.current = true;
+    setEnviando(true);
+    setError("");
+    let resultado;
+    try {
+      resultado = await alDeclarar({ hecho, referencia: hecho ? referencia.trim() : "" });
+    } catch (e2) {
+      resultado = { ok: false, error: String(e2?.message || "No se pudo guardar el resultado.") };
+    }
+    enCurso.current = false;
+    if (!montado.current) return;
+    setEnviando(false);
+    if (!resultado?.ok) setError(resultado?.error || "No se pudo guardar el resultado. Vuelve a pulsar: no se duplica.");
+  };
+  const textoNo = devolucion ? "No se ha devuelto" : "No se ha cobrado";
+  return h3("div", { className: "p-3 rounded-lg mb-2", "data-datafono-panel": devolucion ? "devolucion" : "cobro", style: { background: C2.amberSoft, color: C2.ink } },
+    h3("div", { className: "text-[13px] font-semibold mb-1" }, `${devolucion ? "Devuelve" : "Cobra"} €${fmt(importe)} en el datáfono`),
+    h3("div", { className: "text-[11.5px] mb-2" }, "Cuando el datáfono termine, marca aquí lo que ha pasado."),
+    preguntaNo
+      ? h3("div", null,
+          h3("div", { className: "text-[11.5px] mb-2" }, devolucion ? "¿Seguro que el datáfono no ha hecho la devolución?" : "¿Seguro que el datáfono no ha cobrado? Compruébalo en su comprobante antes de volver a cobrar."),
+          h3("div", { className: "flex gap-2 flex-wrap" },
+            h3(Btn, { variant: "danger", disabled: enviando, onClick: () => declarar(false) }, enviando ? "Guardando…" : `Sí, ${textoNo.charAt(0).toLowerCase()}${textoNo.slice(1)}`),
+            h3(Btn, { variant: "ghost", disabled: enviando, onClick: () => setPreguntaNo(false) }, "Volver")))
+      : h3("div", null,
+          h3(Field, { label: "Número de operación del comprobante (opcional, nunca el de la tarjeta)" }, h3(Input, { value: referencia, maxLength: 40, disabled: enviando, onChange: (e2) => setReferencia(e2.target.value) })),
+          h3("div", { className: "flex gap-2 flex-wrap" },
+            h3(Btn, { disabled: enviando, onClick: () => declarar(true) }, enviando ? "Guardando…" : devolucion ? "Devuelto en el datáfono" : "Cobrado en el datáfono"),
+            h3(Btn, { variant: "ghost", disabled: enviando, onClick: () => { setError(""); setPreguntaNo(true); } }, textoNo))),
+    error ? h3("div", { role: "alert", className: "text-[11.5px] mt-2", style: { color: C2.red } }, error) : null
+  );
+}
+// Cuadre manual: lo declarado en el TPV frente al total que imprime el datáfono al cerrar el día.
+function CuadreDatafonoArqueo({ empresaId, localId, fecha, refresco = 0 }) {
+  const h3 = import_react4.default.createElement;
+  const [datos, setDatos] = (0, import_react4.useState)(null);
+  const [error, setError] = (0, import_react4.useState)(false);
+  const [total, setTotal] = (0, import_react4.useState)("");
+  (0, import_react4.useEffect)(() => {
+    let activo = true;
+    setDatos(null);
+    setError(false);
+    if (!empresaId || !localId || !fecha || !window.__nubeActiva) return void 0;
+    (async () => {
+      try {
+        const supabase = await window.getSupabaseClient();
+        const { data, error: rpcError } = await supabase.rpc("abc_datafono_resumen_dia", { p_empresa_id: empresaId, p_local_id: localId, p_operating_day: fecha });
+        if (rpcError) throw rpcError;
+        if (activo) setDatos(data);
+      } catch (e2) {
+        // Un servidor que todavía no tiene esta función no debe ensuciar el arqueo.
+        if (activo && e2?.code !== "PGRST202") setError(true);
+      }
+    })();
+    return () => {
+      activo = false;
+    };
+  }, [empresaId, localId, fecha, refresco]);
+  if (error) return h3("div", { role: "alert", className: "text-[11px] mb-3", style: { color: C2.red } }, "No se ha podido consultar el total del datáfono.");
+  const pendientes = Number(datos?.pendientes) || 0;
+  if (!datos?.ok || (Number(datos.cobros) || 0) + (Number(datos.devoluciones) || 0) + pendientes === 0) return null;
+  const neto = Number(datos.neto) || 0;
+  const escrito = String(total).trim() === "" ? NaN : Number(String(total).replace(",", "."));
+  const diferencia = Number.isFinite(escrito) ? Math.round(escrito * 100) - Math.round(neto * 100) : null;
+  return h3("div", { className: "p-3 rounded-lg mb-3", "data-cuadre-datafono": "1", style: { border: `1px solid ${C2.line}` } },
+    h3("div", { className: "text-[12px] font-semibold mb-1" }, "Tarjeta: cuadre con el datáfono"),
+    h3("div", { className: "text-[11.5px] mb-2" }, "El datáfono debe marcar ", h3("b", { className: "mono" }, `€${fmt(neto)}`), `: cobrado €${fmt(datos.cobrado)} (${datos.cobros}) menos devuelto €${fmt(datos.devuelto)} (${datos.devoluciones}).`),
+    pendientes > 0 ? h3("div", { role: "status", className: "text-[11.5px] mb-2", style: { color: C2.amber } }, `Hay ${pendientes} ${pendientes === 1 ? "cobro" : "cobros"} con tarjeta sin confirmar. Confírmalo en el TPV antes de cerrar la caja.`) : null,
+    h3(Field, { label: "Total del cierre del datáfono (€)" }, h3(Input, { type: "number", step: "0.01", value: total, onChange: (e2) => setTotal(e2.target.value), placeholder: "Cópialo del comprobante" })),
+    diferencia === null ? null : h3("div", { role: "status", className: "text-[12px] font-semibold", style: { color: diferencia === 0 ? C2.accent : C2.red } }, diferencia === 0 ? "Cuadra con el datáfono." : `Diferencia: el datáfono marca €${fmt(Math.abs(diferencia) / 100)} ${diferencia > 0 ? "más" : "menos"} que el TPV.`),
+    h3("div", { className: "text-[10.5px] mt-1", style: { color: C2.inkSoft } }, "Es una comprobación en pantalla: no se guarda ni cambia el arqueo de efectivo.")
+  );
+}
 // H-51 (verificacion en QA, 28/11/2026): en la venta rapida con tarjeta el pago queda PENDIENTE hasta que se resuelve, pero la pantalla decia «El cobro esta confirmado» y el aviso se quedaba aunque
 // luego se aprobara y se cerrara la cuenta. El texto existia ya en `release`. Ahora el aviso sigue el estado real del pago (`cobroIncierto` o saldo pendiente) y se limpia al completarse el cobro.
 function avisoVentaRapidaSinCierreTpv(medio, cobro) {
@@ -13702,6 +13794,11 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
     if (msg.includes("abc_propina_sin_cambio")) return "Este pago no tiene cambio que convertir en propina.";
     if (msg.includes("abc_propina_importe_no_coincide")) return "El importe de la propina no coincide con el cambio de este pago.";
     if (msg.includes("abc_propina_ya_registrada")) return "Ya se registró una propina para este pago.";
+    if (msg.includes("datafono_estado_incompatible") || msg.includes("intento_ya_resuelto")) return "Ese cobro con tarjeta ya se resolvió. Pulsa «Actualizar» para ver cómo quedó.";
+    if (msg.includes("datafono_referencia_invalida") || msg.includes("datafono_motivo_invalido")) return "Escribe solo el número de operación del comprobante (máximo 40 caracteres), nunca el número de tarjeta.";
+    if (msg.includes("datafono_incidencia_abierta")) return "Este cobro tiene una incidencia abierta: hay que resolverlo desde la incidencia.";
+    if (msg.includes("datafono_cobro_en_proveedor")) return "Este cobro lo está gestionando un proveedor conectado y no se puede confirmar a mano.";
+    if (msg.includes("datafono_importe_distinto") || msg.includes("datafono_intento_no_encontrado")) return "El cobro ha cambiado. Pulsa «Actualizar» antes de confirmarlo.";
     if (msg.includes("evidencia_datos_tarjeta_prohibidos")) return "La evidencia no puede contener PAN, CVV ni datos completos de tarjeta.";
     if (msg.includes("abc_f4_b04") || msg.includes("abc_abrir_incidencia_cobro") || msg.includes("abc_resolver_incidencia_cobro")) return "La gestión de incidencias de cobro todavía no está disponible en este servidor.";
     if (msg.includes("cobro_incidencia_ya_abierta")) return "Este cobro ya tiene una incidencia abierta.";
@@ -13882,6 +13979,29 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
       if (msg.includes("abc_qa_simulador_solo_qa")) return { ok: false, error: "El simulador de tarjeta solo funciona en el local de pruebas de QA." };
       if (msg.includes("abc_qa_simulador_pago_no_pendiente")) return { ok: false, error: "Ese pago ya no está pendiente." };
       if (msg.includes("abc_qa_simulador_importe_distinto")) return { ok: false, error: "El importe no coincide con el del intento." };
+      return { ok: false, error: mensajeErrorCobroF4(error) };
+    }
+  }
+  // Tarjeta con datáfono independiente: declara en el servidor si el datáfono ha cobrado o no. Repetir es seguro.
+  async function declararDatafonoF4({ intentoId, importe, hecho, referencia = "", motivo = "" } = {}) {
+    const empresaId = empresaDelLocalActivo?.id || null;
+    if (!localActivoId || !empresaId || !intentoId) return { ok: false, error: "Falta el cobro que se quiere confirmar." };
+    const hayConexion = typeof window !== "undefined" && window.__nubeActiva && typeof window.getSupabaseClient === "function";
+    if (!hayConexion) return { ok: false, error: "Confirmar el cobro necesita conexión con el servidor." };
+    try {
+      const supabase = await window.getSupabaseClient();
+      const { data, error } = await supabase.rpc("abc_datafono_resolver_cobro", {
+        p_empresa_id: empresaId,
+        p_local_id: localActivoId,
+        p_intento_id: intentoId,
+        p_importe: Number(importe),
+        p_resultado: hecho ? "COBRADO" : "NO_COBRADO",
+        p_referencia: String(referencia || "").trim() || null,
+        p_motivo: String(motivo || "").trim() || null
+      });
+      if (error) throw error;
+      return data?.ok ? data : { ok: false, error: "El servidor no confirmó el resultado. Vuelve a pulsar: no se duplica." };
+    } catch (error) {
       return { ok: false, error: mensajeErrorCobroF4(error) };
     }
   }
@@ -14328,7 +14448,7 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
             : mensajeBase;
       }
       if (medio === "TARJETA" && estadoFinal.ok) {
-        estadoFinal.mensaje = "Tarjeta iniciada en modo simulado: el intento queda pendiente hasta que el adaptador de proveedor lo resuelva.";
+        estadoFinal.mensaje = "Cobra el importe en el datáfono y confirma aquí el resultado.";
       }
       return estadoFinal;
     } catch (error) {
@@ -17058,7 +17178,7 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
   listarEstacionesA10.listarPedidosTurno = listarPedidosTurnoRediseno;
   listarEstacionesA10.registrarDiferenciaCajaA10 = registrarDiferenciaCajaA10;
   listarEstacionesA10.decidirDiferenciaCajaA10 = decidirDiferenciaCajaA10;
-  return { venderCarrito, venderLocal, anularVenta, venderLineas, venderLote, devolverLote, venderCarritoA02, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, cargarMapaConfiguracionSalaA07, listarResponsablesCuentaA07, asignarMesaCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, listarEstacionesA10, abrirSesionCajaA10, consultarEsperadoCajaA24, consultarSesionCajaC01, vincularTerminalCajaC01, desvincularTerminalCajaC01, listarComandasA10, crearEstacionA10, actualizarEstacionA10, asignarProductoEstacionA10, enviarCambioComandaA10, reimprimirComandaA10, confirmarRecepcionComandaA10, resolverMermaComandaA10, iniciarCobroCuentaF4, reintentarCobroF4, reanudarEmisionesPendientesF4, venderRapidoEfectivoA02, leerEstadoCobroF4, emitirCheckoutFiscalC07D, cerrarCuentaPagadaF4, resolverTarjetaSimuladaQa, cerrarCuentasSinActividadA06, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, procesarColaFiscalQaC07D, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCategoriasTpv, configurarCategoriasTpv, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, listarCuentasAparcadasA06, unirCuentasA08, ensayarCierreSesionCajaC12 };
+  return { venderCarrito, venderLocal, anularVenta, venderLineas, venderLote, devolverLote, venderCarritoA02, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, cargarMapaConfiguracionSalaA07, listarResponsablesCuentaA07, asignarMesaCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, listarEstacionesA10, abrirSesionCajaA10, consultarEsperadoCajaA24, consultarSesionCajaC01, vincularTerminalCajaC01, desvincularTerminalCajaC01, listarComandasA10, crearEstacionA10, actualizarEstacionA10, asignarProductoEstacionA10, enviarCambioComandaA10, reimprimirComandaA10, confirmarRecepcionComandaA10, resolverMermaComandaA10, iniciarCobroCuentaF4, reintentarCobroF4, reanudarEmisionesPendientesF4, venderRapidoEfectivoA02, leerEstadoCobroF4, emitirCheckoutFiscalC07D, cerrarCuentaPagadaF4, resolverTarjetaSimuladaQa, cerrarCuentasSinActividadA06, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, declararDatafonoF4, procesarColaFiscalQaC07D, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCategoriasTpv, configurarCategoriasTpv, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, listarCuentasAparcadasA06, unirCuentasA08, ensayarCierreSesionCajaC12 };
 }
 function crearLogicaTraspasos({ productos, setProductos, movimientos, setMovimientos, setTraspasos, registrarAuditoria, localActivoId, locales = [] }) {
   function productoEsDelLocalActivoTraspaso(prod) {
@@ -27548,6 +27668,13 @@ function mensajeErrorReembolsoB08(error, fallback = "No se ha podido completar e
     ["abc_reembolso_no_autorizado", "Tu usuario no tiene permiso para solicitar reembolsos en este local."],
     ["abc_cancelar_reembolso_no_autorizado", "Tu usuario no tiene permiso para cancelar reembolsos."],
     ["abc_confirmar_reembolso_no_autorizado", "Tu usuario no tiene permiso para confirmar reembolsos en efectivo."],
+    ["datafono_cobro_no_declarado", "Este pago no se cobró con el datáfono desde esta pantalla: su devolución no se puede confirmar aquí."],
+    ["datafono_reembolso_sin_aprobar", "La devolución todavía no está aprobada."],
+    ["datafono_estado_incompatible", "Esa devolución ya se resolvió. Recarga para ver cómo quedó."],
+    ["datafono_referencia_invalida", "Escribe solo el número de operación del comprobante (máximo 40 caracteres), nunca el número de tarjeta."],
+    ["datafono_importe_distinto", "El importe de la devolución ha cambiado. Recarga antes de confirmarla."],
+    ["datafono_cobro_en_proveedor", "Esta devolución la está gestionando un proveedor conectado y no se puede confirmar a mano."],
+    ["datafono_sin_confirmacion", "El servidor no confirmó la devolución. Vuelve a pulsar: no se duplica."],
     ["terminal_no_configurado", "No hay ningún terminal TPV activo configurado para este local."],
     ["terminal_configurado_no_disponible", "El terminal asignado a este dispositivo ya no está disponible."],
     ["terminal_contexto_ambiguo", "Este dispositivo tiene más de un terminal activo y necesita una asignación inequívoca."],
@@ -27640,7 +27767,6 @@ function ReembolsosEconomicosB08({ empresaId = "", localId = "", rolPerfil = "" 
   const [pagoId, setPagoId] = import_react4.default.useState("");
   const [importe, setImporte] = import_react4.default.useState("");
   const [motivo, setMotivo] = import_react4.default.useState("");
-  const [perfilProveedor, setPerfilProveedor] = import_react4.default.useState("SIMULADOR_B08");
   const [cargando, setCargando] = import_react4.default.useState(false);
   const [procesando, setProcesando] = import_react4.default.useState("");
   const [error, setError] = import_react4.default.useState("");
@@ -27799,7 +27925,7 @@ function ReembolsosEconomicosB08({ empresaId = "", localId = "", rolPerfil = "" 
         p_operating_day: operatingDay
       });
       if (rpcError) throw rpcError;
-      setMensaje(data?.requiere_aprobacion === true ? "Solicitud creada y pendiente de aprobación: no sale dinero hasta que un Encargado o el Propietario la apruebe." : `Solicitud creada como ${data?.estado || "PENDIENTE"}. El simulador no envía dinero a un proveedor real.`);
+      setMensaje(data?.requiere_aprobacion === true ? "Solicitud creada y pendiente de aprobación: no sale dinero hasta que un Encargado o el Propietario la apruebe." : `Solicitud creada como ${data?.estado || "PENDIENTE"}. Si es con tarjeta, haz la devolución en el datáfono y confírmala aquí.`);
       limpiarFormulario();
       await cargar();
     } catch (e2) {
@@ -27862,7 +27988,7 @@ function ReembolsosEconomicosB08({ empresaId = "", localId = "", rolPerfil = "" 
         p_operating_day: operatingDay
       });
       if (rpcError) throw rpcError;
-      setMensaje(String(pago?.medio || "") === "EFECTIVO" ? "Solicitud aprobada. Ahora se puede confirmar el efectivo." : "Solicitud aprobada. El simulador no envía dinero a un proveedor real.");
+      setMensaje(String(pago?.medio || "") === "EFECTIVO" ? "Solicitud aprobada. Ahora se puede confirmar el efectivo." : "Solicitud aprobada. Si es con tarjeta, haz la devolución en el datáfono y confírmala aquí.");
       await cargar();
     } catch (e2) {
       setError(mensajeErrorReembolsoB08(e2));
@@ -27914,6 +28040,30 @@ function ReembolsosEconomicosB08({ empresaId = "", localId = "", rolPerfil = "" 
     }
   }
 
+  // Devolución por el datáfono independiente: se hace en el datáfono y aquí se declara el resultado.
+  async function declararDevolucionDatafono(row, { hecho, referencia }) {
+    try {
+      const supabase = await window.getSupabaseClient();
+      const { data, error: rpcError } = await supabase.rpc("abc_datafono_resolver_reembolso", {
+        p_empresa_id: empresaId,
+        p_local_id: localId,
+        p_reembolso_id: row.id,
+        p_importe: Number(row.importe_solicitado),
+        p_resultado: hecho ? "DEVUELTO" : "NO_DEVUELTO",
+        p_referencia: String(referencia || "").trim() || null,
+        p_motivo: null
+      });
+      if (rpcError) throw rpcError;
+      if (!data?.ok) throw new Error("datafono_sin_confirmacion");
+      setError("");
+      setMensaje(hecho ? "Devolución con tarjeta confirmada." : "La devolución no se ha hecho. El saldo vuelve a estar disponible.");
+      await cargar();
+      return data;
+    } catch (e2) {
+      return { ok: false, error: mensajeErrorReembolsoB08(e2) };
+    }
+  }
+
   async function confirmarEfectivo(row) {
     if (procesando) return;
     setProcesando(`efectivo:${row.id}`);
@@ -27954,9 +28104,8 @@ function ReembolsosEconomicosB08({ empresaId = "", localId = "", rolPerfil = "" 
     "div",
     null,
     h3(SectionTitle, null, "Reembolso económico"),
-    h3(Card, { className: "mb-4", style: { background: C2.accentSoft, border: "none" } }, h3("div", { className: "text-[12px]" }, "Este flujo se relaciona con el pago original, reserva el importe en el servidor y no modifica stock ni devoluciones físicas. El perfil actual es un simulador configurable: no conecta con ningún proveedor real.")),
+    h3(Card, { className: "mb-4", style: { background: C2.accentSoft, border: "none" } }, h3("div", { className: "text-[12px]" }, "Este flujo se relaciona con el pago original, reserva el importe en el servidor y no modifica stock ni devoluciones físicas. Si se pagó con tarjeta, haz la devolución en el datáfono del negocio y confirma aquí el resultado: el programa no conecta con ningún proveedor real.")),
     h3(Card, { className: "mb-4" },
-      h3(Field, { label: "Perfil de proveedor" }, h3("select", { value: perfilProveedor, onChange: (e2) => setPerfilProveedor(e2.target.value), className: "w-full rounded-lg px-3 py-2 text-[13px]", style: estiloSelectorB08 }, h3("option", { value: "SIMULADOR_B08" }, "Simulador configurable (QA)"))),
       h3(Field, { label: "Pago original" }, h3("select", { value: pagoId, disabled: cargando || !!procesando, onChange: (e2) => { setPagoId(e2.target.value); setImporte(""); setError(""); }, className: "w-full rounded-lg px-3 py-2 text-[13px]", style: estiloSelectorB08 }, h3("option", { value: "" }, cargando ? "Cargando pagos…" : pagosVista.length ? "Selecciona un pago confirmado" : "No hay pagos confirmados disponibles"), pagosVista.filter((row) => row.importeDisponible > 0).map((row) => h3("option", { key: row.id, value: row.id }, `${String(row.created_at || "").slice(0, 16).replace("T", " ")} · ${row.medio} · €${fmt(row.importe_objetivo)} · disponible €${fmt(row.importeDisponible)}`)))),
       pagoSeleccionado && h3("div", { className: "text-[11px] mb-2", style: { color: C2.inkSoft } }, `Día operativo del pago: ${pagoSeleccionado.checkout?.operating_day || "—"} · saldo disponible: €${fmt(maximo)}`),
       h3(Field, { label: "Importe a reembolsar (€)" }, h3(Input, { type: "number", min: "0.01", max: maximo || undefined, step: "0.01", value: importe, disabled: !pagoSeleccionado || !!procesando, onChange: (e2) => setImporte(e2.target.value), placeholder: "Puede ser parcial o total" })),
@@ -27984,6 +28133,7 @@ function ReembolsosEconomicosB08({ empresaId = "", localId = "", rolPerfil = "" 
           pendienteAprobacion && !esMia && h3(Btn, { small: true, disabled: !!procesando, onClick: () => aprobar(row) }, procesando === `aprobar:${row.id}` ? "Aprobando…" : "Aprobar"),
           !pendienteAprobacion && !esEfectivo && reembolsoSimuladoQaA2 && String(row.estado) === "PENDIENTE" && String(pago?.medio || "") === "TARJETA" && h3(Btn, { small: true, disabled: !!procesando, onClick: () => resolverReembolsoSimuladoQaA2(row, true) }, procesando === `qa-a2-reembolso:${row.id}` ? "Resolviendo…" : "Aprobar reembolso simulado (QA)"),
           !pendienteAprobacion && !esEfectivo && reembolsoSimuladoQaA2 && String(row.estado) === "PENDIENTE" && String(pago?.medio || "") === "TARJETA" && h3(Btn, { small: true, variant: "ghost", disabled: !!procesando, onClick: () => resolverReembolsoSimuladoQaA2(row, false) }, "Rechazar reembolso simulado (QA)"),
+          !pendienteAprobacion && String(row.estado) === "PENDIENTE" && String(pago?.medio || "") === "TARJETA" && h3("div", { className: "w-full" }, h3(PanelDatafonoTpv, { importe: row.importe_solicitado, devolucion: true, alDeclarar: (datos) => declararDevolucionDatafono(row, datos) })),
           !pendienteAprobacion && esEfectivo && h3(Btn, { small: true, disabled: !!procesando, onClick: () => confirmarEfectivo(row) }, procesando === `efectivo:${row.id}` ? "Confirmando…" : "Confirmar efectivo"),
           cancelandoId !== row.id && h3(Btn, { small: true, variant: "ghost", disabled: !!procesando, onClick: () => { setCancelandoId(row.id); setMotivoCancelacion(""); setError(""); } }, pendienteAprobacion ? "Rechazar solicitud" : "Cancelar solicitud")
         ),
@@ -28546,7 +28696,7 @@ function useCajaAperturaC01(abrir) {
   return { cajaId, render, refrescar };
 }
 
-function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, encargos = [], movimientosCaja = [], registrarMovimientoCaja, eliminarMovimientoCaja, leerBorradorArqueo, leerBorradorMovimientoCaja, abrirSesionCajaA10, consultarEsperadoServidor, iniciarCierreSesionCajaA10, confirmarCierreProvisionalA10, finalizarCierreSesionCajaA10, reabrirCierreProvisionalA10, consultarCierreCajaA10, registrarDiferenciaCajaA10, decidirDiferenciaCajaA10, irACierreCaja = null, localId = "", localNombre = "" }) {
+function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, encargos = [], movimientosCaja = [], registrarMovimientoCaja, eliminarMovimientoCaja, leerBorradorArqueo, leerBorradorMovimientoCaja, abrirSesionCajaA10, consultarEsperadoServidor, iniciarCierreSesionCajaA10, confirmarCierreProvisionalA10, finalizarCierreSesionCajaA10, reabrirCierreProvisionalA10, consultarCierreCajaA10, registrarDiferenciaCajaA10, decidirDiferenciaCajaA10, irACierreCaja = null, empresaId = "", localId = "", localNombre = "" }) {
   const h3 = import_react4.default.createElement;
   const valoresDenominacionCompleta = [500, 200, 100, 50, 20, 10, 5, 2, 1, 0.5, 0.2, 0.1, 0.05, 0.02, 0.01];
   const imagenDenominacion = (valor) => valor >= 5 ? `./assets/euro/banknotes/banknote-${valor}.jpg` : `./assets/euro/coins/coin-${valor < 1 ? valor.toFixed(2) : valor}.png`;
@@ -29074,6 +29224,7 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
         h3("div", null, h3("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, "Otras ventas"), h3("div", { className: "text-xl font-semibold mono", style: { color: C2.inkSoft } }, "\u20AC", fmt((porMedio.Tarjeta || 0) + (porMedio.Transferencia || 0) + (porMedio.Otro || 0))))
       ),
       h3("div", { className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 mb-3", "data-arqueo-medios": "1" }, Object.entries(porMedio).map(([medio, importe]) => h3("div", { key: medio, className: "p-2 rounded-lg", style: { background: C2.bg }, "data-arqueo-medio": medio.toLowerCase().replace(/\\s+/g, "-") }, h3("div", { className: "text-[10.5px] font-semibold", style: { color: C2.inkSoft } }, medio === "Otro" ? "Vales / otros" : medio), h3("div", { className: "mono font-semibold" }, "\u20AC", fmt(importe)), h3("div", { className: "text-[10px] mt-1", style: { color: C2.inkSoft } }, "Registrado"), h3("div", { className: "text-[10px]", style: { color: C2.inkSoft } }, medio === "Efectivo" ? "Comprobado: en arqueo" : "Comprobado: —"), h3("div", { className: "text-[10px]", style: { color: C2.inkSoft } }, medio === "Efectivo" ? "Diferencia: ver arqueo" : "Diferencia: —"), h3("div", { className: "text-[10px]", style: { color: C2.inkSoft } }, `Estado: ${alcanceMedios === "sesion" ? "Sesión" : "Informativo"}`)))),
+      h3(CuadreDatafonoArqueo, { empresaId, localId, fecha, refresco: refrescoEsperado }),
       h3("div", { className: "text-[10.5px] mb-3 p-2 rounded-lg", style: { background: C2.accentSoft, color: C2.inkSoft }, "data-arqueo-conciliacion-alcance": alcanceMedios }, mediosVentaReconciliables ? "El efectivo esperado del servidor se compara con el dinero f\xEDsico. Los dem\xE1s medios quedan identificados dentro de la sesi\xF3n, sin presentarse como conciliaci\xF3n bancaria." : "Resumen informativo de los datos cargados del d\xEDa/local: hay cobros sin sesi\xF3n, de otra sesi\xF3n o sin comprobaci\xF3n exhaustiva. No se utiliza para aprobar el cierre."),
       esperadoDelServidor ? h3(
         "div",
@@ -30073,7 +30224,7 @@ function TerminalNavegadorTpv({ empresaId, localId }) {
     error ? h("p", { role: "alert" }, error) : null
   );
 }
-function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, asignarMesaCuentaA07, listarResponsablesCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, nombreResponsableActualA07 = "", anularVenta, puedeAnularVenta = true, movimientos = [], aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, registrarAuditoria, iniciarCobroCuentaF4, reintentarCobroF4, reanudarEmisionesPendientesF4 = null, venderRapidoEfectivoA02 = null, leerEstadoCobroF4, emitirCheckoutFiscalC07D, cerrarCuentaPagadaF4, resolverTarjetaSimuladaQa, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, abrirSesionCajaA10, irACaja = null, listarCategoriasTpv = null, configurarCategoriasTpv = null, temaOscuro = false, setTemaOscuro = null, cerrarCuentasSinActividadA06 = null, puedeLimpiarCuentasA06 = false, rolPerfil = "", local = null, configEmpresa, listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, mesaDestino, cargarSalaDestino, listarCuentasAparcadasA06 = null, unirCuentasA08 = null }) {
+function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, asignarMesaCuentaA07, listarResponsablesCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, nombreResponsableActualA07 = "", anularVenta, puedeAnularVenta = true, movimientos = [], aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, registrarAuditoria, iniciarCobroCuentaF4, reintentarCobroF4, reanudarEmisionesPendientesF4 = null, venderRapidoEfectivoA02 = null, leerEstadoCobroF4, emitirCheckoutFiscalC07D, cerrarCuentaPagadaF4, resolverTarjetaSimuladaQa, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, declararDatafonoF4, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, abrirSesionCajaA10, irACaja = null, listarCategoriasTpv = null, configurarCategoriasTpv = null, temaOscuro = false, setTemaOscuro = null, cerrarCuentasSinActividadA06 = null, puedeLimpiarCuentasA06 = false, rolPerfil = "", local = null, configEmpresa, listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, mesaDestino, cargarSalaDestino, listarCuentasAparcadasA06 = null, unirCuentasA08 = null }) {
   function ticketQrQaFixtureInicial(listaProductos) {
     try {
       const host = window.location.hostname;
@@ -30970,7 +31121,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
         h4("button", { type: "button", "aria-pressed": pagoRapida === "EFECTIVO", onClick: () => setPagoRapida("EFECTIVO"), className: "rounded-lg px-3 py-2 text-[12px] font-semibold", style: { minHeight: 44, background: pagoRapida === "EFECTIVO" ? C2.accentFill : "transparent", color: pagoRapida === "EFECTIVO" ? C2.onAccent : C2.ink, border: `1px solid ${pagoRapida === "EFECTIVO" ? C2.accentFill : C2.line}` } }, "Efectivo"),
         h4("button", { type: "button", "aria-pressed": pagoRapida === "TARJETA", onClick: () => setPagoRapida("TARJETA"), className: "rounded-lg px-3 py-2 text-[12px] font-semibold", style: { minHeight: 44, background: pagoRapida === "TARJETA" ? C2.accentFill : "transparent", color: pagoRapida === "TARJETA" ? C2.onAccent : C2.ink, border: `1px solid ${pagoRapida === "TARJETA" ? C2.accentFill : C2.line}` } }, "Tarjeta")
       ),
-      pagoRapida === "EFECTIVO" ? h4(Field, { label: "Efectivo recibido (€)" }, h4(Input, { type: "number", min: total, step: "0.01", value: efectivoRecibidoRapida, placeholder: fmt(total), onChange: (e2) => setEfectivoRecibidoRapida(e2.target.value) })) : h4("div", { className: "text-[11px] mb-2", style: { color: C2.inkSoft } }, "El pago con tarjeta se inicia en modo simulado hasta conectar el terminal físico."),
+      pagoRapida === "EFECTIVO" ? h4(Field, { label: "Efectivo recibido (€)" }, h4(Input, { type: "number", min: total, step: "0.01", value: efectivoRecibidoRapida, placeholder: fmt(total), onChange: (e2) => setEfectivoRecibidoRapida(e2.target.value) })) : h4("div", { className: "text-[11px] mb-2", style: { color: C2.inkSoft } }, "Pulsa «Cobrar ahora», cobra en el datáfono y confirma aquí el resultado."),
       h4(Btn, { onClick: confirmarVentaRapida, disabled: procesandoVentaRapida || cargandoA04 }, procesandoVentaRapida ? "Procesando venta…" : `Cobrar ahora · €${fmt(total)}`),
       h4("style", null, `[data-tpv-quick="1"] + button { display: none !important; }`)
     );
@@ -32791,6 +32942,42 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
       setResultadoVentaRapida(null);
     }
   }
+  // Tarjeta con datáfono independiente. Durante una venta rápida, la propia venta espera aquí el resultado para cerrar la
+  // cuenta y preparar el ticket; en Sala (o tras recargar la página) la cuenta se cierra desde este mismo paso.
+  const esperaDatafonoRef = (0, import_react4.useRef)(null);
+  function intentoDatafonoPendiente(estado) {
+    if (typeof declararDatafonoF4 !== "function") return null;
+    const pagos = Array.isArray(estado?.pagos) ? estado.pagos : [];
+    return (Array.isArray(estado?.intentos) ? estado.intentos : []).find((intento) => String(intento.estado || "") === "PENDIENTE" && !intento.provider_code
+      && String(pagos.find((pago) => String(pago.id) === String(intento.pago_id))?.medio || "") === "TARJETA") || null;
+  }
+  async function declararDatafonoUI(intento, { hecho, referencia }) {
+    const r2 = await declararDatafonoF4({ intentoId: intento.id, importe: intento.requested_amount, hecho, referencia });
+    if (!r2?.ok) return r2;
+    setErrorCobroF4("");
+    setErrorVenta("");
+    const espera = esperaDatafonoRef.current;
+    if (espera && String(espera.intentoId) === String(intento.id)) {
+      esperaDatafonoRef.current = null;
+      espera.responder(hecho);
+      return r2;
+    }
+    const refrescado = await leerEstadoCobroF4();
+    if (refrescado?.ok) {
+      setEstadoCobroF4(refrescado);
+      sincronizarImporteCobroF4(refrescado);
+    }
+    if (hecho && refrescado?.ok && Number(refrescado.saldo) <= 0) {
+      await ejecutarCobroF4("EFECTIVO", { importeObjetivo: 0, importeRecibido: 0, cambioEntregado: 0 });
+    } else {
+      setMensajeCobroF4(hecho ? "Tarjeta confirmada. Queda saldo pendiente en la cuenta." : "No se ha cobrado con tarjeta. Puedes volver a cobrar.");
+    }
+    return r2;
+  }
+  function renderPanelDatafono(estado) {
+    const intento = intentoDatafonoPendiente(estado);
+    return intento ? import_react4.default.createElement(PanelDatafonoTpv, { key: intento.id, importe: intento.requested_amount, alDeclarar: (datos) => declararDatafonoUI(intento, datos) }) : null;
+  }
   // H-27: resolver el intento de tarjeta simulado desde la pantalla (solo en QA).
   async function resolverTarjetaQaUI(intento, resultado) {
     if (procesandoCobroF4 || typeof resolverTarjetaSimuladaQa !== "function") return;
@@ -32970,6 +33157,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
       ? recibidoVisible - importeVisible : null;
     const incidencias = Array.isArray(estado?.incidencias) ? estado.incidencias : [];
     const incidenciaActiva = incidencias.find((incidencia) => incidencia.estado === "ABIERTA") || null;
+    const panelDatafono = incidenciaActiva ? null : renderPanelDatafono(estado);
     const fiscal = estado?.fiscal || null;
     const estadoConfigFiscalC07D = String(configFiscalC07D?.configuracion?.estado || configFiscalC07D?.estado || "").toUpperCase();
     const configFiscalLista = configFiscalC07D?.configurada === true && ["VALIDADA", "ACTIVA"].includes(estadoConfigFiscalC07D);
@@ -33026,8 +33214,9 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
           /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => { setErrorRectificacionP1(""); setRectificacionAbiertaP1(true); }, disabled: procesandoRectificacionP1 || !!resultadoRectificacionP1 }, resultadoRectificacionP1 ? "Rectificación registrada" : "Registrar rectificación")
         )
       ) : fiscal?.ok === false ? /* @__PURE__ */ import_react4.default.createElement("div", { role: "status", className: "p-2 rounded-lg mb-2", "data-c07d-qa-status": "pending", style: { background: C2.amberSoft, color: C2.ink } }, "Cobro confirmado. Documento fiscal pendiente: ", fiscal.error || "actualiza para reintentar.") : null,
-      bloqueado ? /* @__PURE__ */ import_react4.default.createElement("div", { role: "alert", className: "text-[11.5px] p-2 rounded-lg mb-2", style: { background: C2.amberSoft, color: C2.ink } }, "Existe un intento pendiente, autorizado o desconocido. No se permite iniciar otro cobro sobre ese saldo.") : null,
-      bloqueado && !incidenciaActiva ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "p-2 rounded-lg mb-2", style: { border: `1px solid ${C2.line}`, background: C2.surface } },
+      panelDatafono,
+      bloqueado && !panelDatafono ? /* @__PURE__ */ import_react4.default.createElement("div", { role: "alert", className: "text-[11.5px] p-2 rounded-lg mb-2", style: { background: C2.amberSoft, color: C2.ink } }, "Existe un intento pendiente, autorizado o desconocido. No se permite iniciar otro cobro sobre ese saldo.") : null,
+      bloqueado && !incidenciaActiva && !panelDatafono ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "p-2 rounded-lg mb-2", style: { border: `1px solid ${C2.line}`, background: C2.surface } },
         /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] font-semibold mb-1" }, "Abrir incidencia de cobro"),
         /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] mb-2", style: { color: C2.inkSoft } }, "Registra el corte de respuesta y conserva la referencia del proveedor. La autorización se valida en el servidor."),
         /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Motivo" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: form.motivo, onChange: (e2) => cambiarFormularioIncidenciaB04("motivo", e2.target.value), placeholder: "Respuesta del proveedor perdida" })),
@@ -33067,7 +33256,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
         cambioVisible !== null && cambioVisible > 0 ? /* @__PURE__ */ import_react4.default.createElement("label", { className: "flex items-center gap-2 text-[11.5px] mb-2 cursor-pointer" }, /* @__PURE__ */ import_react4.default.createElement("input", { type: "checkbox", checked: propinaCambioF4, onChange: (e2) => setPropinaCambioF4(e2.target.checked) }), "El cambio es propina") : null,
         /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2 flex-wrap" },
           /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: () => ejecutarCobroF4("EFECTIVO", { importeObjetivo: importeVisible, importeRecibido: recibidoVisible == null ? importeVisible : recibidoVisible, cambioEntregado: cambioVisible == null ? 0 : cambioVisible, propina: propinaCambioF4 && cambioVisible > 0, codigoSerie: configEmpresa?.fiscal?.serieVenta || configEmpresa?.serieFiscal || "TPV" }), disabled: fixtureSoloLectura || procesandoCobroF4 || !Number.isFinite(importeVisible) || importeVisible <= 0 || cambioVisible !== null && cambioVisible < 0 }, procesandoCobroF4 ? "Procesando…" : "Cobrar efectivo"),
-          /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => ejecutarCobroF4("TARJETA", { importeObjetivo: importeVisible, codigoSerie: configEmpresa?.fiscal?.serieVenta || configEmpresa?.serieFiscal || "TPV" }), disabled: fixtureSoloLectura || procesandoCobroF4 || !Number.isFinite(importeVisible) || importeVisible <= 0 }, "Iniciar tarjeta simulada"),
+          /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => ejecutarCobroF4("TARJETA", { importeObjetivo: importeVisible, codigoSerie: configEmpresa?.fiscal?.serieVenta || configEmpresa?.serieFiscal || "TPV" }), disabled: fixtureSoloLectura || procesandoCobroF4 || !Number.isFinite(importeVisible) || importeVisible <= 0 }, "Cobrar con tarjeta"),
           confirmadoVisible > 0 && saldoVisible > 0 ? /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => ejecutarCobroF4("TARJETA", { importeObjetivo: saldoVisible, codigoSerie: configEmpresa?.fiscal?.serieVenta || configEmpresa?.serieFiscal || "TPV" }), disabled: fixtureSoloLectura || procesandoCobroF4 }, "Completar pago mixto con tarjeta") : null
         ),
         /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] mt-2", style: { color: C2.inkSoft } }, "El botón de completar mixto usa el saldo que devuelve el servidor, no el cálculo local del navegador.")
@@ -33098,8 +33287,8 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
           /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setRectificacionAbiertaP1(false), disabled: procesandoRectificacionP1 }, "Cancelar")
         )
       ) : null,
-      tarjetaSimuladaQaDisponible && intentosSimuladosPendientes.length > 0 ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "mt-2 p-2 rounded-lg", "data-h27-tarjeta-simulada": String(intentosSimuladosPendientes.length), style: { background: C2.amberSoft } },
-        /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] font-semibold mb-1" }, "Tarjeta simulada pendiente (solo QA)"),
+      tarjetaSimuladaQaDisponible && intentosSimuladosPendientes.length > 0 ? /* @__PURE__ */ import_react4.default.createElement("details", { className: "mt-2 p-2 rounded-lg", "data-h27-tarjeta-simulada": String(intentosSimuladosPendientes.length), style: { background: C2.bg } },
+        /* @__PURE__ */ import_react4.default.createElement("summary", { className: "text-[11px] cursor-pointer" }, "Simulador de tarjeta (solo pruebas)"),
         /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] mb-2", style: { color: C2.inkSoft } }, "No hay terminal de tarjeta real en QA: el Propietario resuelve aquí el intento. El servidor solo lo permite en el local de pruebas."),
         intentosSimuladosPendientes.map((intento2) => /* @__PURE__ */ import_react4.default.createElement("div", { key: String(intento2.id), className: "flex items-center gap-2 flex-wrap mb-1" },
           /* @__PURE__ */ import_react4.default.createElement("span", { className: "text-[11px]" }, `€${fmt(intento2.requested_amount || 0)}`),
@@ -33107,7 +33296,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
           /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => resolverTarjetaQaUI(intento2, "RECHAZAR"), disabled: procesandoCobroF4 }, "Rechazar tarjeta simulada")
         ))
       ) : null,
-      estado?.pendienteLocal ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "mt-2" },
+      estado?.pendienteLocal && !panelDatafono ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "mt-2" },
         /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: recuperarCobroF4UI, disabled: procesandoCobroF4 }, "Recuperar/reintentar mismo intento")
       ) : null
     );
@@ -34062,6 +34251,23 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
           setErrorVenta(cobro?.error || "La venta quedó preparada, pero no se pudo completar el cobro.");
           return;
         }
+        const intentoDatafono = pagoRapida === "TARJETA" ? intentoDatafonoPendiente(cobro) : null;
+        if (intentoDatafono) {
+          setEstadoCobroF4(cobro);
+          const cobrado = await new Promise((responder) => {
+            esperaDatafonoRef.current = { intentoId: intentoDatafono.id, responder };
+          });
+          if (!cobrado) {
+            setEstadoCobroF4(await leerEstadoCobroF4());
+            setErrorVenta("El datáfono no ha cobrado. La venta sigue abierta: pulsa «Continuar en Sala» para cobrarla de otra forma o cancelarla.");
+            return;
+          }
+          cobro = await iniciarCobroCuentaF4("EFECTIVO", { importeObjetivo: 0, importeRecibido: 0, cambioEntregado: 0 });
+          if (!cobro || cobro.ok === false) {
+            setErrorVenta(`El cobro con tarjeta está confirmado, pero la cuenta no se ha cerrado. No vuelvas a cobrar: continúa en Sala. ${cobro?.error || ""}`.trim());
+            return;
+          }
+        }
       }
       const importe = Number(guardada.totalServidor ?? totalEsperado);
       const fiscalRapida = cobro.fiscal && typeof cobro.fiscal === "object" ? cobro.fiscal : null;
@@ -34168,7 +34374,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
         cambio: pagoRapida === "EFECTIVO" ? Math.max(0, recibido - importe) : 0
       });
       setEstadoCobroF4(cobro);
-      setMensajeCobroF4(cobro.mensaje || (pagoRapida === "EFECTIVO" ? "Pago confirmado y cuenta cerrada." : "Pago iniciado en modo simulado."));
+      setMensajeCobroF4(cobro.mensaje || (pagoRapida === "EFECTIVO" ? "Pago confirmado y cuenta cerrada." : "Cobro con tarjeta confirmado y cuenta cerrada."));
       setResultadoVentaRapida({
         ok: true,
         total: importe,
@@ -34194,6 +34400,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
     const cuentaCerradaServidor = String(estadoCobroF4?.cuentaEstado || "").toUpperCase() === "CERRADA";
     const cuentaAbierta = pedidoOperativoA05?.cuentaId && !cuentaCerradaServidor && !["CERRADA", "CANCELADO"].includes(String(pedidoOperativoA05.pedidoEstado || ""));
     if (!resultado && !cuentaAbierta) return null;
+    const panelDatafono = cuentaAbierta ? renderPanelDatafono(estadoCobroF4) : null;
     return h3(
       Card,
       { className: "mb-4", style: { background: resultado?.ok ? C2.accentSoft : C2.amberSoft, border: "none" } },
@@ -34207,7 +34414,8 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
         h3(Btn, { small: true, variant: "ghost", "data-ticket-quick": "1", onClick: () => setTicketVenta(ticketUltimaVentaRapida) }, "Ver ticket"),
         h3(Btn, { small: true, variant: "ghost", "data-ticket-quick-imprimir": "1", onClick: () => imprimirTicketDirecto(ticketUltimaVentaRapida) }, "Imprimir ticket")) : null,
       resultado?.ok && ticketUltimaVentaRapida ? h3("div", { className: "text-[10.5px] mt-1", style: { color: C2.inkSoft } }, "El ticket queda guardado en el historial de ventas.") : null,
-      cuentaAbierta ? h3("div", { className: "flex gap-2 mt-2" }, h3(Btn, { small: true, variant: "ghost", onClick: () => setModoTPV("SALA") }, "Continuar en Sala")) : null
+      panelDatafono ? h3("div", { className: "mt-2" }, panelDatafono) : null,
+      cuentaAbierta && !panelDatafono ? h3("div", { className: "flex gap-2 mt-2" }, h3(Btn, { small: true, variant: "ghost", onClick: () => setModoTPV("SALA") }, "Continuar en Sala")) : null
     );
   }
 
