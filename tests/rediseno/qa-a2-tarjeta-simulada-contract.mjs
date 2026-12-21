@@ -60,7 +60,7 @@ function contratoReembolso(nombre, src) {
   // 21/12/2026: los dos botones van plegados dentro de un único bloque que lleva la condición (el datáfono va primero).
   assert.equal(c.split(cond + ' && h3("details"').length - 1, 1, `${nombre}: aprobar y rechazar bajo la misma condición`);
   const bloque = c.slice(c.indexOf(cond), c.indexOf('"Confirmar efectivo"'));
-  assert.equal(c.split('resolverReembolsoSimuladoQaA2(row, ').length - 1, 2, `${nombre}: solo dos botones llaman al simulador`);
+  assert.equal((c.match(/resolverReembolsoSimuladoQaA2\(row, (true|false)\)/g) || []).length, 2, `${nombre}: solo dos botones llaman al simulador`);
   assert.equal(bloque.split('resolverReembolsoSimuladoQaA2(row, ').length - 1, 2, `${nombre}: y los dos están dentro del bloque`);
   assert.ok(c.includes('"Aprobar reembolso simulado (QA)"') && c.includes('"Rechazar reembolso simulado (QA)"'), `${nombre}: textos de los botones`);
 }
