@@ -56,6 +56,14 @@ QA-A1 no se ha tocado (huella igual antes y después).
 
 Corregido durante la prueba: el carrito conservaba los productos tras empezar el cobro (podían venderse dos veces), el aviso «no ha cobrado» seguía visible en Sala y el simulador de QA salía antes que el datáfono en las devoluciones (este último cambio se ha comprobado con pruebas automáticas, no en el navegador).
 
+## Revisión de experto (21/12)
+
+Revisado el cambio entero (servidor, pantalla y pruebas) en lugar de Codex, a petición del propietario.
+
+- **Corregido:** si otro equipo resolvía el mismo cobro mientras esta pantalla esperaba, o se perdía la respuesta, la venta rápida se quedaba esperando. Ahora, si la declaración falla, se lee el estado real del servidor y se sigue con él.
+- **Comprobado sin cambios:** permisos (solo `authenticated`; Cajero/a cobra pero no devuelve), funciones con `search_path` vacío, bloqueo contra dos pulsaciones, nada de datos de tarjeta y ninguna función existente modificada.
+- **Aceptado:** «pendientes» del cuadre cuenta todos los cobros con tarjeta sin confirmar del local, no solo los del día. Es lo prudente: cualquiera de ellos impide cerrar la caja.
+
 ## Límites
 
 - Si alguien marca «Cobrado» sin haber cobrado, el programa no lo detecta: se ve en el cuadre con el datáfono.

@@ -113927,6 +113927,11 @@ function etiquetaReembolsoVentaTpv(venta) {
 // Tarjeta con datáfono independiente (21/12/2026, decisiones D20 y D23): el datáfono del negocio no está conectado al
 // programa. Se cobra (o se devuelve) en él y aquí se declara el resultado. «No» pide confirmación: marcarlo por error
 // después de haber cobrado haría pagar dos veces al cliente.
+function resultadoIntentoDatafono(estado, intentoId) {
+  if (!estado?.ok) return null;
+  const real = String((Array.isArray(estado.intentos) ? estado.intentos : []).find((intento) => String(intento.id) === String(intentoId))?.estado || "");
+  return real === "CONFIRMADO" ? true : real === "RECHAZADO" || real === "CANCELADO" ? false : null;
+}
 function PanelDatafonoTpv({ importe, devolucion = false, alDeclarar }) {
   const h3 = import_react4.default.createElement;
   const [referencia, setReferencia] = (0, import_react4.useState)("");
@@ -134120,8 +134125,14 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
       && String(pagos.find((pago) => String(pago.id) === String(intento.pago_id))?.medio || "") === "TARJETA") || null;
   }
   async function declararDatafonoUI(intento, { hecho, referencia }) {
-    const r2 = await declararDatafonoF4({ intentoId: intento.id, importe: intento.requested_amount, hecho, referencia });
-    if (!r2?.ok) return r2;
+    let r2 = await declararDatafonoF4({ intentoId: intento.id, importe: intento.requested_amount, hecho, referencia });
+    if (!r2?.ok) {
+      // Puede que otro equipo ya lo resolviera (o que se perdiera la respuesta): manda lo que diga el servidor.
+      const real = resultadoIntentoDatafono(await leerEstadoCobroF4(), intento.id);
+      if (real === null) return r2;
+      hecho = real;
+      r2 = { ok: true };
+    }
     setErrorCobroF4("");
     setErrorVenta("");
     const espera = esperaDatafonoRef.current;
@@ -135428,7 +135439,8 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
             esperaDatafonoRef.current = { intentoId: intentoDatafono.id, responder };
           });
           if (!cobrado) {
-            setEstadoCobroF4(await leerEstadoCobroF4());
+            const trasNo = await leerEstadoCobroF4();
+            if (trasNo?.ok) setEstadoCobroF4(trasNo);
             setErrorVenta("El datáfono no ha cobrado. La venta sigue abierta: pulsa «Continuar en Sala» para cobrarla de otra forma o cancelarla.");
             return;
           }

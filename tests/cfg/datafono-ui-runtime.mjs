@@ -32,7 +32,7 @@ const iconos = lineas.slice(ini, fin + 1).find((l) => l.includes('lucide-react')
 const stubs = { React, ReactNS: React, import_client2: { createRoot: () => ({ render() {}, unmount() {} }) }, createRoot: () => ({ render() {}, unmount() {} }), createClient: () => ({}), E: function () {}, autoTable: () => {}, XLSX: { utils: {}, writeFile() {}, writeFileSync() {} } };
 const mod = new Function(...Object.keys(stubs), ...iconos, lineas.slice(fin + 1).join('\n')
   + '\nconst dd = (n) => { try { return eval(n); } catch { return null; } };'
-  + '\nreturn { crearLogicaVenta, PanelDatafonoTpv: dd("PanelDatafonoTpv"), CuadreDatafonoArqueo: dd("CuadreDatafonoArqueo"), mensajeErrorReembolsoB08 };')(...Object.values(stubs), ...iconos.map(() => () => null));
+  + '\nreturn { crearLogicaVenta, PanelDatafonoTpv: dd("PanelDatafonoTpv"), CuadreDatafonoArqueo: dd("CuadreDatafonoArqueo"), mensajeErrorReembolsoB08, resultadoIntentoDatafono: dd("resultadoIntentoDatafono") };')(...Object.values(stubs), ...iconos.map(() => () => null));
 
 let fallos = 0;
 const ok = (n, c, d) => { if (!c) fallos++; console.log(`${c ? '[OK]  ' : '[FAIL]'} ${n}${!c && d !== undefined ? ' — ' + JSON.stringify(d) : ''}`); };
@@ -111,6 +111,10 @@ if (mod.PanelDatafonoTpv && mod.CuadreDatafonoArqueo) {
   ok('C3 los errores se explican en claro', /número de tarjeta/.test(await m('datafono_referencia_invalida')) && /ya se resolvió/.test(await m('datafono_estado_incompatible')) && /permiso/.test(await m('abc_cobro_no_autorizado')) && /incidencia/.test(await m('datafono_incidencia_abierta')));
   ok('C4 sin intento no llama', (await probar({ data: { ok: true } }, { importe: 1, hecho: true })).ok === false && rpc.length === 0);
   ok('C5 los errores de la devolución también', /cobró con el datáfono/.test(mod.mensajeErrorReembolsoB08(new Error('datafono_cobro_no_declarado'))));
+  // E. Otro equipo resolvió el mismo cobro mientras esta pantalla esperaba: manda lo que diga el servidor.
+  const res = (estado) => mod.resultadoIntentoDatafono?.({ ok: true, intentos: [{ id: 'otro', estado: 'CONFIRMADO' }, { id: 'i1', estado }] }, 'i1');
+  ok('E1 traduce el estado del servidor: cobrado, no cobrado o todavía sin saber', res('CONFIRMADO') === true && res('RECHAZADO') === false && res('CANCELADO') === false && res('PENDIENTE') === null && res('DESCONOCIDO') === null);
+  ok('E2 sin lectura o sin ese cobro no inventa un resultado', mod.resultadoIntentoDatafono?.({ ok: false, intentos: [{ id: 'i1', estado: 'CONFIRMADO' }] }, 'i1') === null && mod.resultadoIntentoDatafono?.(null, 'i1') === null && mod.resultadoIntentoDatafono?.({ ok: true, intentos: [] }, 'i1') === null);
 }
 if (raiz) await act(async () => raiz.unmount());
 
@@ -126,6 +130,8 @@ for (const ruta of COPIAS) {
   ok(`D6 [${ruta}] el carrito se vacía antes de esperar al datáfono: la venta ya está en el servidor`, espera.length > 0 && espera.includes('setCarrito([])'));
   const iPanel = t.indexOf('devolucion: true, alDeclarar'), iSim = t.indexOf('"Aprobar reembolso simulado (QA)"');
   ok(`D7 [${ruta}] en la devolución el datáfono va primero y el simulador de QA queda plegado`, iPanel > 0 && iPanel < iSim && t.slice(iPanel, iSim).includes('h3("details"'));
+  const ui = t.slice(t.indexOf('async function declararDatafonoUI('), t.indexOf('function renderPanelDatafono('));
+  ok(`D8 [${ruta}] si la declaración falla, se consulta el resultado real antes de dejar la venta esperando`, /if \(!r2\?\.ok\) \{[\s\S]*resultadoIntentoDatafono\(/.test(ui));
 }
 console.log(fallos === 0 ? 'DATAFONO_UI_RUNTIME=PASS' : `DATAFONO_UI_RUNTIME=FAIL (${fallos})`);
 process.exit(fallos === 0 ? 0 : 1);
