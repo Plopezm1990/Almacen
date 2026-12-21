@@ -35,7 +35,7 @@ RPC se ejecutó después con `COMMIT` para retirar únicamente ese espacio
 temporal.
 
 Después de aplicar en QA-A2 la migración
-`20261220110000_espacios_locales_eliminar_planta_segura.sql`, se verificó la
+`20261221110000_espacios_locales_eliminar_planta_segura.sql`, se verificó la
 eliminación segura de una planta nueva que nunca había tenido espacios:
 
 1. `crear_planta_local(...)` creó la planta temporal con `tuvo_espacios=false`.
@@ -51,7 +51,7 @@ conservan `tuvo_espacios=true` por compatibilidad y no son eliminables por este
 recorrido. La planta de prueba no se reutilizó ni se borraron datos históricos.
 
 Como endurecimiento posterior se aplicó en QA-A2 la migración
-`20261220120000_espacios_locales_eliminar_planta_auth_guard.sql`. Su contrato
+`20261221120000_espacios_locales_eliminar_planta_auth_guard.sql`. Su contrato
 rechaza explícitamente `auth.uid() is null` o un usuario no activo antes de
 consultar la planta y valida el permiso con `is not true`. Queda incluida en el
 paquete del PR. La prueba de sesión sin identidad devolvió

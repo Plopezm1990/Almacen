@@ -6,7 +6,7 @@ Estado: cerrada en QA; no es autorización de producción.
 
 Se aplicó en el proyecto QA `qjqorixtkilwsndqayyx` la migración lógica:
 
-`20261220100000_espacios_locales_produccion_compatibilidad`
+`20261221100000_espacios_locales_produccion_compatibilidad`
 
 Supabase la registró con la versión interna `20261220180007`. La migración no
 crea datos de negocio, no activa locales y no carga saldos. Corrige hacia

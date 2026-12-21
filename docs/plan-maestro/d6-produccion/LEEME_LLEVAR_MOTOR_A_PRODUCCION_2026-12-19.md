@@ -201,3 +201,45 @@ Las huellas se calculan con la consulta que llevan los candados del paquete.
   - Antes, solo leyendo: existían `private.es_admin_plataforma()` y `public.locales`, y `plataforma_listar_locales` no existía. La lectura de la declaración tenía la misma huella que QA antes del cambio (`8683ebe4…`).
   - Después: las huellas son idénticas a QA (`plataforma_listar_locales` `415d7db7…`, `abc_verifactu_declaracion_leer` `361ff13c…`). Las dos son `security definer` con `search_path` vacío. `anon` no puede ejecutarlas. Sin sesión responden SIN_PERMISO. La cola de pg_net está vacía.
   - Abierta la PR de la rama a `main`, sin fusionar.
+- 20/12, con autorización, se fusionaron la PR 265 (rama → `main`) y la PR 266 (`main` → `release`, commit `8669c971`). Todas sus comprobaciones pasaron, también `gate-final`.
+  - Producción sirve `fuente.js`, `plataforma-panel.js` y `owner-bootstrap-prelock.js` idénticos a `release`.
+  - La página de entrada carga sin errores de red. Solo sale el aviso de CSP del script que inyecta Netlify, ya conocido e inofensivo.
+  - Base de datos de producción, solo leyendo:
+    - interruptor apagado, con `solo_produccion` activo;
+    - 0 negocios activados, 0 registros, 0 envíos, 0 declaraciones y 0 eventos;
+    - cola de pg_net vacía.
+  - Vuelta atrás: volver a publicar desde Netlify el despliegue del commit `220a4246`.
+  - Falta: que el propietario entre con el administrador, pulse «VERI*FACTU · producción» en una empresa y compruebe que todo sale apagado.
+
+### Paso 6 (20/12, cierre): comprobado con el administrador real
+
+- El propietario entró en producción con la cuenta de administrador y abrió «VERI*FACTU · producción» en una empresa activa con un solo local. La sección cargó dentro de la consola y mostró:
+  - envío real apagado;
+  - declaración responsable de producción sin firmar;
+  - entidad fiscal marcada como «Simulada (de pruebas)»;
+  - negocio sin activar;
+  - «¿Puede enviar ya?»: el envío real está apagado;
+  - envío automático configurado;
+  - 0 registros;
+  - «Encender el envío real…» deshabilitado.
+- La entidad de esa empresa es simulada, así que no se podría activar para producción. Es lo esperado: todavía no hay ningún negocio real (decisión 3).
+- Base de datos de producción, solo leyendo, después de abrirla: interruptor apagado, 0 negocios activados, 0 registros, 0 envíos, 0 declaraciones, 0 eventos y cola de pg_net vacía. Abrir la sección no escribió nada.
+- **Paso 6 terminado.** Lo siguiente, antes del primer negocio real, depende de la decisión 3:
+  - firmar la declaración de producción;
+  - el certificado del negocio;
+  - activar el negocio y encender el interruptor.
+
+### Datos fiscales reales (20/12, parte 7)
+
+- Con autorización («Autorizo migración y PR»), se aplicó en producción la migración `abc_verifactu_f6d7_entidad_real`.
+  - Antes, solo leyendo: la función no existía, el registro de cambios solo admitía cuatro tipos, había 0 eventos y 0 entidades reales.
+  - Después:
+    - los cuerpos de `abc_verifactu_nif_valido` (`0e6aebc5…`) y `abc_verifactu_prod_entidad_fiscal` (`0103b2af…`) son idénticos a QA y al repositorio;
+    - `anon` no puede ejecutarlas y sin sesión responden SIN_PERMISO;
+    - siguen 0 eventos y 0 entidades reales, con el interruptor apagado.
+- Abierta la PR de la rama a `main`, sin fusionar.
+- 20/12, con autorización, se fusionaron la PR 267 (rama → `main`) y la PR 268 (`main` → `release`, commit `c861ee0e`). Todas sus comprobaciones pasaron, también `gate-final`.
+  - Producción sirve `fuente.js`, `plataforma-panel.js` y `owner-bootstrap-prelock.js` idénticos a `release`, y `fuente.js` ya incluye la función nueva.
+  - La página de entrada carga sin errores de red. Solo sale el aviso de CSP de Netlify, ya conocido.
+  - Base de datos de producción, solo leyendo: interruptor apagado; 0 entidades reales, 0 negocios activados, 0 registros, 0 envíos, 0 declaraciones y 0 eventos; cola de pg_net vacía.
+  - Vuelta atrás: volver a publicar desde Netlify el despliegue del commit `8669c971`.

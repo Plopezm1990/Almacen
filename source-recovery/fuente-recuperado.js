@@ -3338,10 +3338,32 @@ var VERIFACTU_PROD_MOTIVO = {
   ENTIDAD_SIMULADA: "La entidad fiscal de este local es simulada (de pruebas): nunca puede enviar a producción.",
   CERTIFICADO_REF_INVALIDA: "La referencia del certificado solo admite letras, cifras y _ (hasta 40).",
   SIN_CERTIFICADO: "El servidor no tiene el certificado de este negocio. Guárdalo como secreto con su referencia y vuelve a intentarlo.",
-  SIN_ENTIDAD_FISCAL: "Este local no tiene una entidad fiscal activa."
+  SIN_ENTIDAD_FISCAL: "Este local no tiene una entidad fiscal activa.",
+  OBLIGADO_ACTIVO: "El negocio está activado para producción: desactívalo antes de cambiar su entidad fiscal.",
+  NOMBRE_INVALIDO: "Escribe la razón social (entre 2 y 120 caracteres).",
+  NIF_INVALIDO: "El NIF no es válido: revisa la letra o el dígito final.",
+  ENTIDAD_CON_REGISTROS: "Esta entidad ya tiene facturas encadenadas con otro NIF o razón social: no se pueden cambiar."
 };
-var VERIFACTU_PROD_EVENTO = { ENCENDER: "Envío real encendido", APAGAR: "Envío real apagado", ACTIVAR_OBLIGADO: "Negocio activado", DESACTIVAR_OBLIGADO: "Negocio desactivado" };
+var VERIFACTU_PROD_EVENTO = { ENCENDER: "Envío real encendido", APAGAR: "Envío real apagado", ACTIVAR_OBLIGADO: "Negocio activado", DESACTIVAR_OBLIGADO: "Negocio desactivado", ENTIDAD_REAL: "Entidad fiscal marcada como real", ENTIDAD_SIMULADA: "Entidad fiscal vuelta a simulada" };
 var VERIFACTU_PROD_FRASE = "ACTIVAR PRODUCCION";
+// 6d-7: NIF, NIE o CIF español con su letra o dígito de control (la misma regla que comprueba el servidor).
+function verifactuNifValido(valor) {
+  const v3 = String(valor || "").toUpperCase().replace(/[\s-]/g, "");
+  const letras = "TRWAGMYFPDXBNJZSQVHLCKE";
+  if (/^[0-9]{8}[A-Z]$/.test(v3)) return v3[8] === letras[parseInt(v3.slice(0, 8), 10) % 23];
+  if (/^[XYZ][0-9]{7}[A-Z]$/.test(v3)) return v3[8] === letras[parseInt("XYZ".indexOf(v3[0]) + v3.slice(1, 8), 10) % 23];
+  if (!/^[A-HJNPQRSUVW][0-9]{7}[0-9A-J]$/.test(v3)) return false;
+  let suma = 0;
+  for (let i = 0; i < 7; i++) {
+    const d = parseInt(v3[i + 1], 10);
+    suma += i % 2 === 1 ? d : (d * 2 > 9 ? d * 2 - 9 : d * 2);
+  }
+  const control = (10 - suma % 10) % 10;
+  const letra = "JABCDEFGHI"[control];
+  if ("ABEH".includes(v3[0])) return v3[8] === String(control);
+  if ("KPQS".includes(v3[0])) return v3[8] === letra;
+  return v3[8] === String(control) || v3[8] === letra;
+}
 function verifactuProdOperacion(prefijo) {
   return `${prefijo}-${globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2)}`;
 }
@@ -3381,16 +3403,22 @@ function VerifactuProduccionAdmin({ empresaId, localId }) {
   const negocioActivo = obligado?.estado === "ACTIVO";
   const pendientes = Number(resumen.pendientes || 0);
   const fechaCorta = (iso) => iso ? new Date(iso).toLocaleString("es-ES", { timeZone: "Europe/Madrid", dateStyle: "short", timeStyle: "short" }) : "—";
-  const abrir = (tipo) => { setError(""); setAviso(""); setAccion({ tipo, op: verifactuProdOperacion(`vfp-${tipo.toLowerCase()}`), motivo: "", frase: "", nif: "", referencia: obligado?.certificado_ref || "", entiendo: false }); };
+  const abrir = (tipo) => { setError(""); setAviso(""); setAccion({ tipo, op: verifactuProdOperacion(`vfp-${tipo.toLowerCase()}`), motivo: "", frase: "", nif: "", nif2: "", nombre: "", referencia: obligado?.certificado_ref || "", entiendo: false, autorizado: false }); };
   const cambiar = (clave) => (e2) => { const v = e2.target.type === "checkbox" ? e2.target.checked : e2.target.value; setAccion((a) => ({ ...a, [clave]: v })); };
   const motivo = (accion?.motivo || "").trim();
   const motivoValido = motivo.length >= 3 && motivo.length <= 300;
   const nifEscrito = (accion?.nif || "").trim().toUpperCase();
   const referencia = (accion?.referencia || "").trim().toUpperCase();
+  // 6d-7: datos fiscales reales de la entidad. El NIF se escribe dos veces y se comprueba su letra o dígito de control.
+  const nifLimpio = nifEscrito.replace(/[\s-]/g, "");
+  const nombreLegal = (accion?.nombre || "").trim().replace(/\s+/g, " ");
+  const nifEntidadValido = verifactuNifValido(nifLimpio);
   const accionValida = !!accion && (
     accion.tipo === "ENCENDER" ? motivoValido && accion.frase === VERIFACTU_PROD_FRASE
     : accion.tipo === "ACTIVAR" ? motivoValido && /^[A-Z0-9]{9}$/.test(nifEscrito) && /^[A-Z0-9_]{1,40}$/.test(referencia)
     : accion.tipo === "ENVIAR" ? accion.entiendo === true
+    : accion.tipo === "ENTIDAD" ? motivoValido && nombreLegal.length >= 2 && nombreLegal.length <= 120 && nifEntidadValido
+      && (accion.nif2 || "").trim().toUpperCase().replace(/[\s-]/g, "") === nifLimpio && accion.autorizado === true
     : motivoValido);
   const enviarReal = async () => {
     const supabase = await verifactuProdCliente();
@@ -3423,6 +3451,10 @@ function VerifactuProduccionAdmin({ empresaId, localId }) {
       } else if (accion.tipo === "DESACTIVAR") {
         r2 = await verifactuProdRpc("abc_verifactu_prod_desactivar_obligado", { p_empresa_id: empresaId, p_entidad_fiscal_id: entidad.entidad_fiscal_id, p_motivo: motivo, p_operation_id: accion.op });
         texto = "Negocio desactivado: ya no envía a la AEAT de producción.";
+      } else if (accion.tipo === "ENTIDAD" || accion.tipo === "SIMULAR") {
+        const real = accion.tipo === "ENTIDAD";
+        r2 = await verifactuProdRpc("abc_verifactu_prod_entidad_fiscal", { p_empresa_id: empresaId, p_entidad_fiscal_id: entidad.entidad_fiscal_id, p_real: real, p_nombre_legal: real ? nombreLegal : null, p_nif: real ? nifLimpio : null, p_motivo: motivo, p_operation_id: accion.op });
+        texto = real ? `Datos fiscales guardados: la entidad es real (NIF ···${r2?.nif_final || nifLimpio.slice(-3)}).` : "La entidad vuelve a ser simulada: no puede ir a producción.";
       } else {
         texto = await enviarReal();
         r2 = { ok: true };
@@ -3444,7 +3476,7 @@ function VerifactuProduccionAdmin({ empresaId, localId }) {
     value: accion[clave], onChange: cambiar(clave), disabled: guardando, maxLength: props.max, autoComplete: "off", spellCheck: false,
     "data-vfp-campo": clave, className: "w-full rounded-lg px-3 py-2 text-[12.5px]", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink }
   }));
-  const tituloAccion = { ENCENDER: "Encender el envío real a la AEAT", APAGAR: "Apagar el envío real", ACTIVAR: "Activar este negocio para producción", DESACTIVAR: "Desactivar este negocio", ENVIAR: "Enviar a la AEAT (producción)" };
+  const tituloAccion = { ENCENDER: "Encender el envío real a la AEAT", APAGAR: "Apagar el envío real", ACTIVAR: "Activar este negocio para producción", DESACTIVAR: "Desactivar este negocio", ENVIAR: "Enviar a la AEAT (producción)", ENTIDAD: "Guardar los datos fiscales reales", SIMULAR: "Volver a simulada" };
   return h(Card, { className: "mb-3", "data-verifactu-produccion": activo ? "encendido" : "apagado", style: { border: `1px solid ${activo ? C2.red : C2.line}` } },
     h("div", { className: "flex flex-wrap items-start justify-between gap-2 mb-1" },
       h("div", { className: "font-semibold" }, "VERI*FACTU · producción (AEAT real)"),
@@ -3469,13 +3501,26 @@ function VerifactuProduccionAdmin({ empresaId, localId }) {
         : h(Btn, { small: true, variant: "danger", onClick: () => abrir("ENCENDER"), disabled: datos.identidad_lista !== true }, "Encender el envío real…"),
       negocioActivo ? h(Btn, { small: true, variant: "ghost", onClick: () => abrir("DESACTIVAR") }, "Desactivar este negocio")
         : h(Btn, { small: true, variant: "ghost", onClick: () => abrir("ACTIVAR"), disabled: entidad.simulada === true || entidad.tiene_nif !== true }, "Activar este negocio…"),
-      listo.ok ? h(Btn, { small: true, variant: "danger", onClick: () => abrir("ENVIAR"), disabled: pendientes < 1 }, "Enviar a la AEAT (producción)…") : null
+      listo.ok ? h(Btn, { small: true, variant: "danger", onClick: () => abrir("ENVIAR"), disabled: pendientes < 1 }, "Enviar a la AEAT (producción)…") : null,
+      !negocioActivo ? h(Btn, { small: true, variant: "ghost", onClick: () => abrir("ENTIDAD") }, entidad.simulada === false ? "Corregir datos fiscales…" : "Datos fiscales reales…") : null,
+      !negocioActivo && entidad.simulada === false ? h(Btn, { small: true, variant: "ghost", onClick: () => abrir("SIMULAR") }, "Volver a simulada…") : null
     ) : h("div", { className: "rounded-lg p-3 mb-2", "data-verifactu-produccion-accion": accion.tipo.toLowerCase(), style: { border: `1px solid ${C2.line}` } },
       h("div", { className: "font-semibold text-[12.5px] mb-2" }, tituloAccion[accion.tipo]),
       accion.tipo === "ENCENDER" ? h("div", { className: "text-[11.5px] mb-2 p-2 rounded", style: { background: C2.redSoft, color: C2.red } },
         "Al encenderlo, los negocios activados enviarán sus registros a la AEAT real, con validez fiscal. Los que no estén activados no envían nada.") : null,
       accion.tipo === "ACTIVAR" ? h("div", { className: "text-[11.5px] mb-2", style: { color: C2.inkSoft } },
         `Escribe a mano el NIF del negocio: tiene que ser el de su entidad fiscal (termina en ${entidad.nif_final || "—"}). La referencia es el nombre con el que se guardaron sus secretos VERIFACTU_PROD_CERT_PEM_<referencia> y VERIFACTU_PROD_KEY_PEM_<referencia>.`) : null,
+      accion.tipo === "ENTIDAD" ? h("div", { className: "text-[11.5px] mb-2 p-2 rounded", style: { background: C2.amberSoft, color: C2.ink } },
+        "Escribe la razón social y el NIF exactamente como figuran en el certificado del negocio: saldrán en cada factura que se envíe a la AEAT. Hazlo solo con la autorización del titular. Guardarlos no activa el negocio ni envía nada.") : null,
+      accion.tipo === "SIMULAR" ? h("div", { className: "text-[11.5px] mb-2", style: { color: C2.inkSoft } },
+        "La entidad vuelve a ser de pruebas: no podrá activarse ni enviar a la AEAT de producción. Sus datos se conservan.") : null,
+      accion.tipo === "ENTIDAD" ? entrada("Razón social (como en el certificado)", "nombre", { max: 120 }) : null,
+      accion.tipo === "ENTIDAD" ? entrada("NIF del negocio", "nif", { max: 12 }) : null,
+      accion.tipo === "ENTIDAD" ? entrada("Repite el NIF", "nif2", { max: 12 }) : null,
+      accion.tipo === "ENTIDAD" && nifLimpio.length >= 9 && !nifEntidadValido ? h("div", { role: "alert", className: "text-[11.5px] mb-2", style: { color: C2.red }, "data-vfp-error": "nif" }, VERIFACTU_PROD_MOTIVO.NIF_INVALIDO) : null,
+      accion.tipo === "ENTIDAD" ? h("label", { className: "flex items-start gap-2 text-[12px] mb-2" },
+        h("input", { type: "checkbox", checked: accion.autorizado, onChange: cambiar("autorizado"), disabled: guardando, "data-vfp-campo": "autorizado" }),
+        "El titular del negocio me ha autorizado a facturar en su nombre con este programa.") : null,
       accion.tipo === "ENVIAR" ? h("label", { className: "flex items-start gap-2 text-[12px] mb-2" },
         h("input", { type: "checkbox", checked: accion.entiendo, onChange: cambiar("entiendo"), disabled: guardando, "data-vfp-campo": "entiendo" }),
         `Entiendo que se enviarán ${pendientes} registro${pendientes === 1 ? "" : "s"} de ${entidad.nombre || "este negocio"} a la AEAT real, con validez fiscal.`) : null,
@@ -3484,7 +3529,7 @@ function VerifactuProduccionAdmin({ empresaId, localId }) {
       accion.tipo === "ACTIVAR" ? entrada("Referencia del certificado", "referencia", { max: 40 }) : null,
       accion.tipo !== "ENVIAR" ? entrada("Motivo (queda registrado)", "motivo", { max: 300 }) : null,
       h("div", { className: "flex flex-wrap gap-2" },
-        h(Btn, { small: true, variant: accion.tipo === "APAGAR" || accion.tipo === "DESACTIVAR" ? "primary" : "danger", onClick: confirmar, disabled: guardando || !accionValida },
+        h(Btn, { small: true, variant: ["APAGAR", "DESACTIVAR", "ENTIDAD", "SIMULAR"].includes(accion.tipo) ? "primary" : "danger", onClick: confirmar, disabled: guardando || !accionValida },
           guardando ? "Guardando…" : tituloAccion[accion.tipo]),
         h(Btn, { small: true, variant: "ghost", onClick: () => setAccion(null), disabled: guardando }, "Cancelar"))),
     eventos.length ? h("div", { className: "mt-2", "data-verifactu-produccion-eventos": eventos.length },
@@ -29652,7 +29697,7 @@ function guardarTerminalNavegadorQA(clave, terminalId) {
 // arts. 20 y 21; especificación AEAT del QR v0.5.0). Va al principio del ticket, con «QR tributario:»
 // encima y «VERI*FACTU» debajo, y mide 35 mm al imprimir. Los datos (NIF, serie y número, fecha e
 // importe) son los del registro remitido; el navegador solo construye la URL y dibuja la matriz.
-function QrVerifactuTicket({ empresaId, localId, ventaFiscalId }) {
+function QrVerifactuTicket({ empresaId, localId, ventaFiscalId, onEmisor }) {
   const h = import_react4.default.createElement;
   const [qr, setQr] = (0, import_react4.useState)(null);
   const [cargando, setCargando] = (0, import_react4.useState)(Boolean(empresaId && localId && ventaFiscalId));
@@ -29673,6 +29718,8 @@ function QrVerifactuTicket({ empresaId, localId, ventaFiscalId }) {
         const datos = moduloQr.buildVerifactuTicketQr({ entorno: data.entorno, nif: data.nif, numserie: data.numserie, fecha: data.fecha, importe: data.importe });
         const svg = moduloMatriz.renderQrSvg(datos.url, { quietZone: 4 });
         if (vigente) setQr({ url: datos.url, textLabel: datos.textLabel, modalityLabel: datos.modalityLabel, entorno: datos.entorno, svg, anulada: data.anulada === true });
+        // 6d-8: la cabecera del ticket imprime el mismo emisor que el QR y que el registro enviado a la AEAT.
+        if (vigente && typeof onEmisor === "function" && data.nif) onEmisor({ ventaFiscalId, nif: String(data.nif), nombre: String(data.nombre || "") });
       } catch (_) {
       } finally {
         if (vigente) setCargando(false);
@@ -29878,6 +29925,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
   const [procesandoAnulacion, setProcesandoAnulacion] = (0, import_react4.useState)(false);
   const [ventaDetalle, setVentaDetalle] = (0, import_react4.useState)(null);
   const [ticketVenta, setTicketVenta] = (0, import_react4.useState)(() => ticketQrQaFixtureInicial(productos));
+  const [emisorFiscalTicket, setEmisorFiscalTicket] = (0, import_react4.useState)(null);
   // Ticket de la última venta rápida: se guarda sin abrirse; el operador decide si lo ve o lo imprime.
   const [ticketUltimaVentaRapida, setTicketUltimaVentaRapida] = (0, import_react4.useState)(null);
   const [imprimirTicketPendiente, setImprimirTicketPendiente] = (0, import_react4.useState)(false);
@@ -30151,7 +30199,9 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
     const razonSocialEmpresa = empresa.razonSocial || "";
     const nifOriginalEmpresa = empresa.nif || "";
     const estadoNifEmpresa = estadoIdentidadFiscalPM18(nifOriginalEmpresa);
-    const nifEmpresa = estadoNifEmpresa === "sin_verificar" ? nifOriginalEmpresa : "";
+    const emisorRegistro = emisorFiscalTicket && v22.ventaFiscalId && emisorFiscalTicket.ventaFiscalId === v22.ventaFiscalId ? emisorFiscalTicket : null;
+    const razonSocialTicket = emisorRegistro?.nombre || razonSocialEmpresa;
+    const nifEmpresa = emisorRegistro ? emisorRegistro.nif : estadoNifEmpresa === "sin_verificar" ? nifOriginalEmpresa : "";
     const redSocialEmpresa = empresa.redSocial || "";
     const webEmpresa = empresa.web || "";
     const pieEmpresa = empresa.pieDocumentos || "GRACIAS POR SU VISITA";
@@ -30167,7 +30217,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
       h3(
         "div",
         { className: "rounded-xl p-4 mono zona-impresion", style: { background: C2.surface, border: `1px solid ${C2.line}` } },
-        h3(QrVerifactuTicket, { key: `vfqr:${v22.ventaFiscalId || ""}`, empresaId: configEmpresa?.id || null, localId: local?.id || null, ventaFiscalId: v22.ventaFiscalId || null }),
+        h3(QrVerifactuTicket, { key: `vfqr:${v22.ventaFiscalId || ""}`, empresaId: configEmpresa?.id || null, localId: local?.id || null, ventaFiscalId: v22.ventaFiscalId || null, onEmisor: setEmisorFiscalTicket }),
         h3(
           "div",
           { className: "text-center mb-3" },
@@ -30178,14 +30228,14 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
         h3(
           "div",
           { className: "text-center text-[10.5px] leading-5 mb-3" },
-          razonSocialEmpresa ? h3("div", { className: "font-bold" }, razonSocialEmpresa) : h3("div", { className: "font-bold" }, "Raz\xF3n social no configurada"),
-          nifEmpresa ? h3("div", null, `N.I.F.: ${nifEmpresa}`) : h3("div", null, identidadTicket),
+          razonSocialTicket ? h3("div", { className: "font-bold", "data-ticket-razon-social": emisorRegistro ? "registro" : "configuracion" }, razonSocialTicket) : h3("div", { className: "font-bold" }, "Raz\xF3n social no configurada"),
+          nifEmpresa ? h3("div", { "data-ticket-nif": emisorRegistro ? "registro" : "configuracion" }, `N.I.F.: ${nifEmpresa}`) : h3("div", null, identidadTicket),
           direccionLocal ? h3("div", null, direccionLocal) : null,
           telefonoLocal ? h3("div", null, `Tfno.: ${telefonoLocal}`) : null,
           emailLocal ? h3("div", null, emailLocal) : null,
           h3("div", { className: "mt-1 font-semibold" }, `LOCAL: ${nombreLocal}`)
         ),
-        h3("div", { className: "text-center text-[12px] font-bold my-3" }, tieneNumeroFiscal && estadoNifEmpresa === "sin_verificar" ? "FACTURA SIMPLIFICADA" : "TICKET / RECIBO INTERNO"),
+        h3("div", { className: "text-center text-[12px] font-bold my-3" }, tieneNumeroFiscal && (emisorRegistro || estadoNifEmpresa === "sin_verificar") ? "FACTURA SIMPLIFICADA" : "TICKET / RECIBO INTERNO"),
         v22.reembolsadoEconomico > 0 ? h3("div", { className: "text-center text-[11px] font-bold rounded-lg py-2 mb-3", "data-ticket-reembolsada": "1", style: { background: C2.amberSoft || C2.surface2, color: C2.amber || C2.ink } }, etiquetaReembolsoVentaTpv(v22)) : null,
         v22.estado !== "ACTIVA" ? h3("div", { className: "text-center text-[11px] font-bold rounded-lg py-2 mb-3", style: { background: v22.estado === "ANULADA" ? C2.redSoft || "#FCE8E6" : C2.amberSoft || C2.surface2, color: colorEstadoVentaHistorialPM09(v22.estado) } }, etiquetaEstadoVentaHistorialPM09(v22.estado)) : null,
         h3(

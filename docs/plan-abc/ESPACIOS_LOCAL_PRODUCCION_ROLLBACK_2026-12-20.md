@@ -72,7 +72,7 @@ recuperación y cancelación de la cuenta de ensayo, el cierre `CERRADA_FINAL`,
 la desactivación de la planta y el espacio temporales, la ausencia de
 movimientos de ensayo y la conservación de QA-A1 y producción.
 
-La migración correctiva `20261220100000` se volvió a aplicar en QA-A2 sin
+La migración correctiva `20261221100000` se volvió a aplicar en QA-A2 sin
 activar el local y se verificó que el estado seguía `PREPARADO`, con los mismos
 32 saldos compatibles y 0 movimientos de ensayo. Esto cubre la repetición
 idempotente de la corrección; no es una restauración destructiva.

@@ -29,9 +29,9 @@ limitada a los archivos cuyo nombre contiene `espacios_locales`.
 | 14 | `20261218240000_espacios_locales_pm12_documento_coordination.sql` | Coordinación PM12 | QA / no promover aún | Instala triggers sobre `stock_operaciones`; falta demostrar aislamiento del recorrido heredado. |
 | 15 | `20261218250000_espacios_locales_pm12_p0_incremental.sql` | Incremental PM12 | Bloqueada hasta revisión | Su cabecera dice expresamente “No aplicar a ningún entorno hasta completar la revisión y autorización”. |
 | 16 | `20261218260000_espacios_locales_pm12_permisos_cargos.sql` | Permisos | Bloqueada hasta revisión | Cambia el catálogo común de cargos y permisos; su cabecera limita la ventana a QA y exige revisión/autorización. |
-| 17 | `20261220100000_espacios_locales_produccion_compatibilidad.sql` | Corrección hacia delante | En validación controlada | Corrige convivencia heredado/espacial, eliminación segura y diagnóstico; no activa locales ni carga saldos. |
-| 18 | `20261220110000_espacios_locales_eliminar_planta_segura.sql` | Corrección hacia delante | En validación controlada | Permite eliminar solo plantas nuevas, inactivas y nunca utilizadas; protege plantas históricas, espacios asociados y deja auditoría. |
-| 19 | `20261220120000_espacios_locales_eliminar_planta_auth_guard.sql` | Endurecimiento de seguridad | En validación controlada | Rechaza explícitamente sesiones anónimas o inactivas antes de consultar la planta y exige el permiso con semántica `IS NOT TRUE`. |
+| 17 | `20261221100000_espacios_locales_produccion_compatibilidad.sql` | Corrección hacia delante | En validación controlada | Corrige convivencia heredado/espacial, eliminación segura y diagnóstico; no activa locales ni carga saldos. |
+| 18 | `20261221110000_espacios_locales_eliminar_planta_segura.sql` | Corrección hacia delante | En validación controlada | Permite eliminar solo plantas nuevas, inactivas y nunca utilizadas; protege plantas históricas, espacios asociados y deja auditoría. |
+| 19 | `20261221120000_espacios_locales_eliminar_planta_auth_guard.sql` | Endurecimiento de seguridad | En validación controlada | Rechaza explícitamente sesiones anónimas o inactivas antes de consultar la planta y exige el permiso con semántica `IS NOT TRUE`. |
 
 ## Hallazgos de la comparación con producción
 
@@ -80,8 +80,8 @@ Resultado relevante:
 - no se hicieron escrituras, no se aplicaron migraciones y no se activó ningún
   local;
 - el inventario del paquete ya incluye las 19 migraciones, incluida
-  `20261220100000`, la eliminación segura `20261220110000` y su guardia
-  autenticada `20261220120000`.
+  `20261221100000`, la eliminación segura `20261221110000` y su guardia
+  autenticada `20261221120000`.
 
 La ausencia de la tabla espacial es el estado esperado antes de la ventana de
 estructura; no constituye autorización para instalarla.

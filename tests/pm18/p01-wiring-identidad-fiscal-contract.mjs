@@ -33,10 +33,12 @@ const src = fs.readFileSync('fuente.js', 'utf8');
   const bloque = src.slice(ini, fin);
 
   assert.match(bloque, /const estadoNifEmpresa = estadoIdentidadFiscalPM18\(nifOriginalEmpresa\);/, 'el ticket debe clasificar el NIF real de la empresa');
-  assert.match(bloque, /nifEmpresa = estadoNifEmpresa === "sin_verificar" \? nifOriginalEmpresa : ""/, 'solo debe mostrarse el NIF tal cual cuando el formato es válido');
+  // 6d-8: con registro VERI*FACTU se imprime el NIF del registro (el servidor solo encadena NIF válidos); sin él, el de la
+  // configuración solo si su formato es válido.
+  assert.match(bloque, /nifEmpresa = emisorRegistro \? emisorRegistro\.nif : estadoNifEmpresa === "sin_verificar" \? nifOriginalEmpresa : ""/, 'solo debe mostrarse el NIF tal cual cuando el formato es válido');
   assert.match(bloque, /etiquetaEstadoIdentidadFiscalPM18\(estadoNifEmpresa\)/, 'debe mostrar el estado real cuando no hay NIF válido, no ocultarlo sin más');
   assert.match(bloque, /Raz\\xF3n social no configurada/, 'una razón social ausente debe decirlo, no inventar una');
-  assert.match(bloque, /tieneNumeroFiscal && estadoNifEmpresa === "sin_verificar" \? "FACTURA SIMPLIFICADA"/, 'nunca debe etiquetarse como factura simplificada sin un NIF con formato válido detrás');
+  assert.match(bloque, /tieneNumeroFiscal && \(emisorRegistro \|\| estadoNifEmpresa === "sin_verificar"\) \? "FACTURA SIMPLIFICADA"/, 'nunca debe etiquetarse como factura simplificada sin un NIF con formato válido detrás');
   console.log('P01_PM18_TICKET_USA_CLASIFICACION_REAL=PASS');
 }
 

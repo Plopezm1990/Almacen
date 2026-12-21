@@ -11,7 +11,7 @@ const cancelSpatial = readFileSync(join(process.cwd(), 'supabase/migrations/2026
 const genericReverse = readFileSync(join(process.cwd(), 'supabase/migrations/20261217230000_espacios_locales_stock_nucleo.sql'), 'utf8');
 const incremental = readFileSync(join(process.cwd(), 'supabase/migrations/20261218250000_espacios_locales_pm12_p0_incremental.sql'), 'utf8');
 const permissions = readFileSync(join(process.cwd(), 'supabase/migrations/20261218260000_espacios_locales_pm12_permisos_cargos.sql'), 'utf8');
-const productionCompatibility = readFileSync(join(process.cwd(), 'supabase/migrations/20261220100000_espacios_locales_produccion_compatibilidad.sql'), 'utf8');
+const productionCompatibility = readFileSync(join(process.cwd(), 'supabase/migrations/20261221100000_espacios_locales_produccion_compatibilidad.sql'), 'utf8');
 assert.match(sql, /create or replace function public\.abc_consultar_estado_stock_cierre/);
 assert.match(sql, /STOCK_CIERRE_DIAGNOSTICO_V1/);
 assert.match(sql, /alcance/);

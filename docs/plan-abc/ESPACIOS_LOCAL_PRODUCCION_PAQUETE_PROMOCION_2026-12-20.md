@@ -49,11 +49,11 @@ promoción se trata como cuatro paquetes con puertas independientes:
 | Paquete | Contenido | Se puede ejecutar en producción ahora |
 |---|---|---|
 | S — estructura | `20261217065626_espacios_locales_estructura`, `20261217180000_espacios_locales_admin_hardening`, `20261217230000_espacios_locales_stock_nucleo` | No; requiere revisión de nombres, RLS, grants y colisiones con el esquema productivo. |
-| C — compatibilidad | `20261218130000_espacios_locales_cubeta_compatibilidad`, `20261218200000_espacios_locales_pm12_legacy_guard`, `20261218201000_espacios_locales_pm12_inventario_hardening`, `20261218220000_espacios_locales_cierres_diagnostico`, `20261220100000_espacios_locales_produccion_compatibilidad`, `20261220110000_espacios_locales_eliminar_planta_segura`, `20261220120000_espacios_locales_eliminar_planta_auth_guard` | Solo después de que S esté instalada y el preflight confirme las firmas que reemplaza. |
+| C — compatibilidad | `20261218130000_espacios_locales_cubeta_compatibilidad`, `20261218200000_espacios_locales_pm12_legacy_guard`, `20261218201000_espacios_locales_pm12_inventario_hardening`, `20261218220000_espacios_locales_cierres_diagnostico`, `20261221100000_espacios_locales_produccion_compatibilidad`, `20261221110000_espacios_locales_eliminar_planta_segura`, `20261221120000_espacios_locales_eliminar_planta_auth_guard` | Solo después de que S esté instalada y el preflight confirme las firmas que reemplaza. |
 | O — operación | `20261218100000_espacios_locales_writer_adapters`, `20261218150000_espacios_locales_traspaso_proyeccion`, `20261218170000_espacios_locales_inventario_pm12`, `20261218180000_espacios_locales_cancelacion_pm12`, `20261218210000_espacios_locales_ventas_reversos`, `20261218230000_espacios_locales_pm12_documento_hardening`, `20261218240000_espacios_locales_pm12_documento_coordination`, `20261218250000_espacios_locales_pm12_p0_incremental` | No; necesita regresión autenticada del legado, ventas, reversos, inventario y cierres. |
 | P — permisos | `20261218260000_espacios_locales_pm12_permisos_cargos` | No; se aplica por separado y solo tras comparar el catálogo real de cargos/permisos de producción. |
 
-La compatibilidad `20261220100000` es una migración correctiva hacia delante.
+La compatibilidad `20261221100000` es una migración correctiva hacia delante.
 No activa ningún local, no crea saldos ni elimina movimientos. Aun así, no se
 puede ejecutar antes de S porque su preflight exige las tablas espaciales.
 

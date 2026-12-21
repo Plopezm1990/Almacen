@@ -28,9 +28,9 @@
         "20261218200000_espacios_locales_pm12_legacy_guard.sql",
         "20261218201000_espacios_locales_pm12_inventario_hardening.sql",
         "20261218220000_espacios_locales_cierres_diagnostico.sql",
-        "20261220100000_espacios_locales_produccion_compatibilidad.sql",
-        "20261220110000_espacios_locales_eliminar_planta_segura.sql",
-        "20261220120000_espacios_locales_eliminar_planta_auth_guard.sql"
+        "20261221100000_espacios_locales_produccion_compatibilidad.sql",
+        "20261221110000_espacios_locales_eliminar_planta_segura.sql",
+        "20261221120000_espacios_locales_eliminar_planta_auth_guard.sql"
       ],
       "gate": "legacy_preparado_paused_and_trigger_model_isolation_verified"
     },

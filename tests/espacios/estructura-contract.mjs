@@ -16,8 +16,8 @@ const source = fs.readFileSync(path.join(root, "source-recovery/fuente-recuperad
 const appSource = fs.readFileSync(path.join(root, "fuente.js"), "utf8");
 const preflight = fs.readFileSync(path.join(root, "docs/plan-abc/ESPACIOS_LOCAL_QA_PREFLIGHT_IGUALDAD_2026-12-17.sql"), "utf8");
 const qaSeed = fs.readFileSync(path.join(root, "supabase/qa-only/espacios-locales/01_cargar_compatibilidad_qa_a2.sql"), "utf8");
-const safePlantDeletion = fs.readFileSync(path.join(root, "supabase/migrations/20261220110000_espacios_locales_eliminar_planta_segura.sql"), "utf8");
-const safePlantDeletionAuthGuard = fs.readFileSync(path.join(root, "supabase/migrations/20261220120000_espacios_locales_eliminar_planta_auth_guard.sql"), "utf8");
+const safePlantDeletion = fs.readFileSync(path.join(root, "supabase/migrations/20261221110000_espacios_locales_eliminar_planta_segura.sql"), "utf8");
+const safePlantDeletionAuthGuard = fs.readFileSync(path.join(root, "supabase/migrations/20261221120000_espacios_locales_eliminar_planta_auth_guard.sql"), "utf8");
 const historyReconciliation = JSON.parse(fs.readFileSync(path.join(root, "docs/plan-abc/ESPACIOS_LOCAL_HISTORIAL_CONCILIACION_2026-12-20.json"), "utf8"));
 
 for (const token of [

@@ -353,13 +353,13 @@ const EXCLUIDAS = new Set([
   '20261218260000_espacios_locales_pm12_permisos_cargos.sql',
   // Correcciones hacia delante de compatibilidad heredado/espacial; se validan
   // en la ventana específica de promoción de espacios, no en la foto histórica F7.
-  '20261220100000_espacios_locales_produccion_compatibilidad.sql',
+  '20261221100000_espacios_locales_produccion_compatibilidad.sql',
   // Eliminación segura de plantas nunca utilizadas; ventana de espacios con
   // contrato de estructura propio, fuera de la foto histórica F7.
-  '20261220110000_espacios_locales_eliminar_planta_segura.sql',
+  '20261221110000_espacios_locales_eliminar_planta_segura.sql',
   // Guardia explícita de autenticación de la RPC de eliminación; misma ventana
   // controlada y mismo contrato de estructura.
-  '20261220120000_espacios_locales_eliminar_planta_auth_guard.sql',
+  '20261221120000_espacios_locales_eliminar_planta_auth_guard.sql',
   // VERI*FACTU propio, fase 2 (17/12, D6): tabla abc_verifactu_registros y disparador con la huella oficial de la
   // AEAT encadenada por obligado. Se promueve con su propia puerta (fase 6), no con la foto F7. Lo prueba:
   //   tests/rediseno/verifactu-f2-cadena-pglite-contract.mjs
@@ -420,6 +420,14 @@ const EXCLUIDAS = new Set([
   // empresa y el administrador puede leer la declaración responsable. Lo prueba:
   //   tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs
   '20261220100000_abc_verifactu_f6d6_consola_plataforma.sql',
+  // VERI*FACTU propio, paso 6d parte 7 (20/12, D6): datos fiscales reales de la entidad, desde la sección de
+  // producción (solo el administrador). Lo prueba:
+  //   tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs
+  '20261220110000_abc_verifactu_f6d7_entidad_real.sql',
+  // VERI*FACTU propio, paso 6d parte 8 (20/12, D6): el QR del ticket da también el nombre del emisor, para que la
+  // cabecera imprima el mismo emisor que el registro. Lo prueba:
+  //   tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs
+  '20261220120000_abc_verifactu_f6d8_ticket_emisor.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -633,7 +641,7 @@ const JUSTIFICACION = {
   '20261218260000_espacios_locales_pm12_permisos_cargos.sql': [
     'tests/espacios/cierres-diagnostico-contract.mjs',
   ],
-  '20261220100000_espacios_locales_produccion_compatibilidad.sql': [
+  '20261221100000_espacios_locales_produccion_compatibilidad.sql': [
     'tests/espacios/cierres-diagnostico-contract.mjs',
   ],
   '20261219110000_abc_verifactu_f2_cadena_oficial_qa.sql': [
@@ -682,11 +690,17 @@ const JUSTIFICACION = {
   '20261220100000_abc_verifactu_f6d6_consola_plataforma.sql': [
     'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
   ],
-  '20261220110000_espacios_locales_eliminar_planta_segura.sql': [
+  '20261221110000_espacios_locales_eliminar_planta_segura.sql': [
     'tests/espacios/estructura-contract.mjs',
   ],
-  '20261220120000_espacios_locales_eliminar_planta_auth_guard.sql': [
+  '20261221120000_espacios_locales_eliminar_planta_auth_guard.sql': [
     'tests/espacios/estructura-contract.mjs',
+  ],
+  '20261220110000_abc_verifactu_f6d7_entidad_real.sql': [
+    'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
+  ],
+  '20261220120000_abc_verifactu_f6d8_ticket_emisor.sql': [
+    'tests/rediseno/verifactu-f3-cola-envio-pglite-contract.mjs',
   ],
 };
 
