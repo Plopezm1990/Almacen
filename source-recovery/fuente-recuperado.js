@@ -34373,7 +34373,7 @@ function CocinaA10({ productos = [], local = null, configEmpresa = null, listarE
   const terminalesVinculadosC01 = Array.isArray(sesionCajaC01?.terminalesVinculados) ? sesionCajaC01.terminalesVinculados : [];
   const idsTerminalesVinculadosC01 = new Set(terminalesVinculadosC01.map((terminal) => String(terminal.terminal_id)));
   const terminalesDisponiblesC01 = (sesionCajaC01?.terminales || []).filter((terminal) => !idsTerminalesVinculadosC01.has(String(terminal.id)));
-  const comandasVisibles = mostrarTodasComandas ? comandas : comandas.slice(0, 8);
+  const comandasVisibles = mostrarTodasComandas ? comandas : comandas.slice(-8);
 
   if (!local?.id || !configEmpresa?.id) {
     return h3(Card, { className: "p-5" }, h3("div", { className: "text-[16px] font-semibold mb-2" }, "Cocina y comandas"), h3("div", { className: "text-[12.5px]", style: { color: C2.inkSoft } }, "Selecciona un local concreto para consultar estaciones y comandas."));

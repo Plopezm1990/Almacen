@@ -104,6 +104,11 @@ for (const [nombre, src] of Object.entries(fuentes)) {
   assert.match(pantalla, /=== "RECIBIDA" && comanda\?\.received_at \? h3\("div", \{ className: "text-\[10\.5px\] mb-2", "data-dcocina-recibida-hora"/);
   assert.match(pantalla, /"Recibida en cocina a las "/);
 
+  // Lista corta: las 8 comandas más recientes (la lista llega de la más antigua a la más nueva), como dice el texto.
+  assert.match(src, /const comandasVisibles = mostrarTodasComandas \? comandas : comandas\.slice\(-8\);/);
+  assert.doesNotMatch(src, /comandas\.slice\(0, 8\)/);
+  assert.match(src, /`Mostrando las 8 más recientes de \$\{comandas\.length\}\.`/);
+
   // La función llega a la pantalla.
   assert.match(src, /function CocinaA10\(\{[^}]*reimprimirComandaA10, confirmarRecepcionComandaA10, resolverMermaComandaA10,/);
   assert.match(src, /createElement\(CocinaA10, \{[^}]*reimprimirComandaA10, confirmarRecepcionComandaA10, resolverMermaComandaA10,/);
