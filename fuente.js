@@ -135421,6 +135421,8 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
         const intentoDatafono = pagoRapida === "TARJETA" ? intentoDatafonoPendiente(cobro) : null;
         if (intentoDatafono) {
           setEstadoCobroF4(cobro);
+          // La venta ya está guardada en su cuenta: si el carrito la conservara, podría venderse dos veces.
+          setCarrito([]);
           const cobrado = await new Promise((responder) => {
             esperaDatafonoRef.current = { intentoId: intentoDatafono.id, responder };
           });
@@ -135582,7 +135584,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
         h3(Btn, { small: true, variant: "ghost", "data-ticket-quick-imprimir": "1", onClick: () => imprimirTicketDirecto(ticketUltimaVentaRapida) }, "Imprimir ticket")) : null,
       resultado?.ok && ticketUltimaVentaRapida ? h3("div", { className: "text-[10.5px] mt-1", style: { color: C2.inkSoft } }, "El ticket queda guardado en el historial de ventas.") : null,
       panelDatafono ? h3("div", { className: "mt-2" }, panelDatafono) : null,
-      cuentaAbierta && !panelDatafono ? h3("div", { className: "flex gap-2 mt-2" }, h3(Btn, { small: true, variant: "ghost", onClick: () => setModoTPV("SALA") }, "Continuar en Sala")) : null
+      cuentaAbierta && !panelDatafono ? h3("div", { className: "flex gap-2 mt-2" }, h3(Btn, { small: true, variant: "ghost", onClick: () => { setErrorVenta(""); setModoTPV("SALA"); } }, "Continuar en Sala")) : null
     );
   }
 
