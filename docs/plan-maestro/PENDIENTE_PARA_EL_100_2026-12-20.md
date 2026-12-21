@@ -56,7 +56,7 @@ Decididas el 20/12: el propietario acepta todas las recomendaciones (columna «D
 | E3 | Limpieza de QA: cuentas de prueba, cuentas abiertas, ventas sin documento y stock del agua. No se toca QA-A1 sin autorización | Propietario decide qué se limpia. **Lista preparada** (20/12, solo lectura): [E3_LISTA_LIMPIEZA_QA_2026-12-20.md](E3_LISTA_LIMPIEZA_QA_2026-12-20.md) |
 | E4 | F1-02: el terminal sembrado de QA-A2 no tiene un identificador estándar (solo datos de QA) | Claude, con E3. Recomendación en la lista de E3: renombrarlo, no cambiar el identificador |
 | E5 | H-07: la maqueta externa (fuera de este repositorio) sigue con la disposición antigua. Solo afecta a la documentación | — |
-| E6 | La caja se abría con el día de trabajo del reloj del navegador, sin que el servidor lo comprobara (visto en QA-A2 el 21/12) | Claude. **Hecho en el programa y en una migración sin aplicar** (21/12): el navegador pide el día al servidor y el servidor rechaza otro día: [DIA_APERTURA_CAJA_SERVIDOR_2026-12-21.md](DIA_APERTURA_CAJA_SERVIDOR_2026-12-21.md). Aplicarla en QA y publicarla esperan autorización |
+| E6 | La caja se abría con el día de trabajo del reloj del navegador, sin que el servidor lo comprobara (visto en QA-A2 el 21/12) | Claude. **Hecho y aplicado en QA** (21/12): el navegador pide el día al servidor y el servidor rechaza otro día. Comprobado en el navegador con el reloj desfasado: [DIA_APERTURA_CAJA_SERVIDOR_2026-12-21.md](DIA_APERTURA_CAJA_SERVIDOR_2026-12-21.md). Publicarlo en producción espera autorización |
 
 ## Orden recomendado
 

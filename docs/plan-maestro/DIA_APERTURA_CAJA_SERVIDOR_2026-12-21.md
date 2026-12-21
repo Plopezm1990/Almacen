@@ -1,6 +1,6 @@
 # Día de trabajo al abrir la caja: lo decide el servidor (21/12/2026)
 
-Estado: **hecho en el programa y en una migración sin aplicar**. Aplicarla en QA y publicarla espera autorización.
+Estado: **aplicado en QA el 21/12** (con autorización del propietario) **y comprobado en el navegador**. Publicarlo en producción espera su propia autorización.
 
 ## El fallo (comprobado en QA-A2 el 21/12)
 
@@ -49,7 +49,22 @@ Orden seguro: el cambio del navegador funciona con el servidor de ahora y con el
   - el navegador pide el día al servidor antes de abrir.
 - Siguen pasando: P06 (propina), CFG1, CFG2, el preflight F7 (con la migración nueva en su lista) y el límite de publicación de Netlify.
 
+## Aplicado en QA (21/12)
+
+- Migración `abc_apertura_caja_dia_servidor`, versión registrada en QA `20261221100855` (el fichero del repositorio es `20261221100000`; la herramienta pone su propia hora, como en las anteriores).
+- La función de QA queda idéntica a la del repositorio (md5 `ade31df750b908e3d8dbc5b950639c32`) y conserva sus permisos (solo `authenticated` y `postgres`).
+- Producción no se ha tocado: sigue con la versión anterior (md5 `c3d3fffb…`).
+
+Prueba en el navegador, con la cuenta de pruebas de QA y el reloj del navegador 12 horas por detrás (a las 11:13 del 21/12 en Madrid, en el navegador todavía era 20/12):
+
+| Prueba | Resultado |
+|---|---|
+| Lo que haría un navegador antiguo: abrir mandando el día de su reloj (20/12) | **Rechazado**: `operating_day_cliente_no_autoritativo`, «enviado=2026-12-20 servidor=2026-12-21». No se abrió nada |
+| El programa nuevo, desde «Abrir arqueo y cierre» | **Abre con el 21/12**: el fondo de 50 € quedó con el día del servidor |
+| Cierre de esa caja | Cuadrado: 50 € esperados, 50 € contados |
+
+Detalle menor que queda: justo después de abrir, el recuadro «Contexto del arqueo» enseña como «Día operativo» la fecha del reloj del navegador, hasta que hay conteo. Es solo lo que se ve: lo guardado lleva el día del servidor. No se cambia porque una prueba existente (CFG6d, regla A4.1b) fija a propósito que consultar el cierre no pide el día al servidor.
+
 ## Pendiente
 
-1. Autorización para aplicar la migración en QA y repetir la prueba del navegador con la zona horaria cambiada. Debe salir el mensaje y no abrirse la caja.
-2. Después, publicarla en producción con su propia autorización.
+- Publicarlo en producción, con su propia autorización. Primero va el programa del navegador y después la migración, en ese orden.
