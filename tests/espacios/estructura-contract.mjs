@@ -205,7 +205,7 @@ for (const token of [
 assert.ok(!/on conflict[\s\S]*do update/i.test(qaSeed), "La carga QA no puede sobrescribir saldos existentes");
 
 assert.equal(historyReconciliation.schema, "la-suite-espacios-historial-conciliacion-v1");
-assert.equal(historyReconciliation.repository_migrations.length, 19, "La conciliación debe cubrir las 19 migraciones del paquete espacial");
+assert.equal(historyReconciliation.repository_migrations.length, 20, "La conciliación debe cubrir las 20 migraciones del paquete espacial");
 for (const entry of historyReconciliation.repository_migrations) {
   const migrationPath = path.join(root, "supabase/migrations", entry.file);
   assert.ok(fs.existsSync(migrationPath), `Falta la migración registrada en la conciliación: ${entry.file}`);

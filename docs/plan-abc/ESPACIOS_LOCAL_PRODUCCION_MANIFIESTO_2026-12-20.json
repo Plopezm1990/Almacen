@@ -46,7 +46,8 @@
         "20261218210000_espacios_locales_ventas_reversos.sql",
         "20261218230000_espacios_locales_pm12_documento_hardening.sql",
         "20261218240000_espacios_locales_pm12_documento_coordination.sql",
-        "20261218250000_espacios_locales_pm12_p0_incremental.sql"
+        "20261218250000_espacios_locales_pm12_p0_incremental.sql",
+        "20261221130000_espacios_locales_revertir_venta_refuerzo_b3.sql"
       ],
       "gate": "authenticated_single_local_regression_and_rollback_rehearsal"
     },

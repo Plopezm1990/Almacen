@@ -35,4 +35,17 @@ assert.match(migration, /hashtextextended\(format\('%s:%s:%s'/);
 assert.match(migration, /revoke all on function public\.registrar_venta_stock/);
 assert.match(migration, /grant execute on function public\.registrar_venta_stock/);
 
+const refuerzo = readFileSync(
+  join(repo, 'supabase/migrations/20261221130000_espacios_locales_revertir_venta_refuerzo_b3.sql'),
+  'utf8',
+);
+assert.match(refuerzo, /create or replace function public\.revertir_venta_stock\(/);
+assert.match(refuerzo, /op\.ref_operation_id=p_venta_operation_id/);
+assert.match(refuerzo, /raise exception 'reverso_incompleto'/);
+assert.match(refuerzo, /\^-\?\[0-9\]\+\(\[\.\]\[0-9\]\+\)\?\$/);
+assert.match(refuerzo, /pm12_revertir_venta_espacial/);
+assert.match(refuerzo, /stock_espacio|movimiento_original_id/);
+assert.match(refuerzo, /revoke all on function public\.revertir_venta_stock\(text,text,text\) from public,anon/);
+assert.match(refuerzo, /grant execute on function public\.revertir_venta_stock\(text,text,text\) to authenticated/);
+
 console.log('ESPACIOS_VENTAS_REVERSOS_CONTRACT=PASS');

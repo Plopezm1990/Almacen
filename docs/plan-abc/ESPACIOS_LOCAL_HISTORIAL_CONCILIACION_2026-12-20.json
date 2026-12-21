@@ -24,7 +24,8 @@
     {"file":"20261218260000_espacios_locales_pm12_permisos_cargos.sql","sha256":"1d9250a6dc3d82085ede3ced68aee5529b114f0928846d4c793b7f0108be6d8b","qa_versions":["20261218125632"],"qa_names":["espacios_locales_pm12_permisos_cargos"],"production_replacement":null},
     {"file":"20261221100000_espacios_locales_produccion_compatibilidad.sql","sha256":"f9da9ed0d9a34ced8a1f0abe750c6169cf755f3c0f24dd8801c5e3d9bebc1390","qa_versions":["20261220180007"],"qa_names":["20261221100000_espacios_locales_produccion_compatibilidad"],"production_replacement":null},
     {"file":"20261221110000_espacios_locales_eliminar_planta_segura.sql","sha256":"02aa18e3fa018b1306e2f334d6cac807dc6f3bc77463616509dc9b0aeeb508e5","qa_versions":["20261220185344"],"qa_names":["espacios_locales_eliminar_planta_segura"],"production_replacement":null},
-    {"file":"20261221120000_espacios_locales_eliminar_planta_auth_guard.sql","sha256":"e9a729aa78e893a66985a2e7a3106b8dfeed58cd7214239aed1c0ff032e60b5f","qa_versions":["20261220190936"],"qa_names":["espacios_locales_eliminar_planta_auth_guard"],"production_replacement":null}
+    {"file":"20261221120000_espacios_locales_eliminar_planta_auth_guard.sql","sha256":"e9a729aa78e893a66985a2e7a3106b8dfeed58cd7214239aed1c0ff032e60b5f","qa_versions":["20261220190936"],"qa_names":["espacios_locales_eliminar_planta_auth_guard"],"production_replacement":null},
+    {"file":"20261221130000_espacios_locales_revertir_venta_refuerzo_b3.sql","sha256":"e2a928b16f465db035467aeac55dd82e2de7453b156dd02c15a2d00d7fa6eaa6","qa_versions":["20261221014835"],"qa_names":["espacios_locales_revertir_venta_refuerzo_b3"],"production_replacement":null}
   ],
   "unmapped_qa_history": [
     {"version":"20261217235936","name":"espacios_locales_ventas_reversos_hardening","reason":"folded into the final repository writer/reverses definition; equivalence still requires SQL verification"},

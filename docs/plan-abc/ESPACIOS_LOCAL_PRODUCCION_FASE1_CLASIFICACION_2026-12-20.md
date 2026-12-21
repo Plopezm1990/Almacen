@@ -32,6 +32,7 @@ limitada a los archivos cuyo nombre contiene `espacios_locales`.
 | 17 | `20261221100000_espacios_locales_produccion_compatibilidad.sql` | Corrección hacia delante | En validación controlada | Corrige convivencia heredado/espacial, eliminación segura y diagnóstico; no activa locales ni carga saldos. |
 | 18 | `20261221110000_espacios_locales_eliminar_planta_segura.sql` | Corrección hacia delante | En validación controlada | Permite eliminar solo plantas nuevas, inactivas y nunca utilizadas; protege plantas históricas, espacios asociados y deja auditoría. |
 | 19 | `20261221120000_espacios_locales_eliminar_planta_auth_guard.sql` | Endurecimiento de seguridad | En validación controlada | Rechaza explícitamente sesiones anónimas o inactivas antes de consultar la planta y exige el permiso con semántica `IS NOT TRUE`. |
+| 20 | `20261221130000_espacios_locales_revertir_venta_refuerzo_b3.sql` | Corrección hacia delante | En validación controlada | Recupera en `revertir_venta_stock` el refuerzo «B3» que ya tiene producción: repetir una anulación exige la misma venta y su movimiento (`reverso_incompleto`), y un `ingresoUnitario` no numérico ya no hace fallar la anulación. No toca la parte espacial. |
 
 ## Hallazgos de la comparación con producción
 
