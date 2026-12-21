@@ -162,7 +162,7 @@ try {
     ok('C4 «Aprobar» llama a abc_aprobar_reembolso con los parámetros exactos', a && Object.keys(a.params).join() === 'p_operation_id,p_empresa_id,p_local_id,p_reembolso_id,p_terminal_id,p_operating_day'
       && a.params.p_operation_id === 'b08.ui.approve.r-caj-1' && a.params.p_empresa_id === 'D13-EMP' && a.params.p_local_id === 'D13-L1' && a.params.p_reembolso_id === 'r-caj-1'
       && a.params.p_terminal_id === srv.estado.ids.TERMINAL && a.params.p_operating_day === '2026-10-03', a);
-    ok('C5 mensaje de aprobación (pago con tarjeta: el simulador no envía dinero)', texto().includes('Solicitud aprobada. El simulador no envía dinero a un proveedor real.'), texto().slice(0, 700));
+    ok('C5 mensaje de aprobación (pago con tarjeta: se devuelve en el datáfono)', texto().includes('Solicitud aprobada. Si es con tarjeta, haz la devolución en el datáfono y confírmala aquí.'), texto().slice(0, 700));
     ok('C6 la fila ya no está «Pendiente de aprobación»: dice «Aprobada el 2026-10-03 09:00»', !texto().includes('Pendiente de aprobación') && texto().includes('Aprobada el 2026-10-03 09:00'), texto().slice(0, 900));
     ok('C7 se recargó la lista y desaparecen «Aprobar» y «Rechazar solicitud» (queda «Cancelar solicitud», como antes)', srv.estado.consultas.filter((q) => q.tabla === 'reembolsos').length > antes && !boton('Aprobar') && !boton('Rechazar solicitud') && !!boton('Cancelar solicitud'), botonesTexto());
   }
@@ -205,7 +205,7 @@ try {
     const srv = entorno('encargado');
     await montar(srv);
     await solicitar(srv, srv.estado.ids.PAGO_TARJETA, 5, 'cobro duplicado');
-    ok('C16 su solicitud se aprueba en el acto: mensaje de siempre y no «pendiente de aprobación»', texto().includes('Solicitud creada como PENDIENTE. El simulador no envía dinero a un proveedor real.') && !texto().includes('Pendiente de aprobación'), texto().slice(0, 900));
+    ok('C16 su solicitud se aprueba en el acto: mensaje de siempre y no «pendiente de aprobación»', texto().includes('Solicitud creada como PENDIENTE. Si es con tarjeta, haz la devolución en el datáfono y confírmala aquí.') && !texto().includes('Pendiente de aprobación'), texto().slice(0, 900));
     ok('C17 la fila muestra «Aprobada el …» y «Cancelar solicitud», sin «Aprobar»', /Aprobada el 2026-10-03 08:0\d/.test(texto()) && !!boton('Cancelar solicitud') && !boton('Aprobar'), botonesTexto());
   }
   {

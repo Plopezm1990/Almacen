@@ -426,7 +426,7 @@ try {
     ok('G9 solo se ofrecen los intentos PENDIENTES de tarjeta o Bizum (no efectivo ni los ya resueltos)', filtrar(estadoCobro, true).map((i) => i.id).join() === 'i1,i3', JSON.stringify(filtrar(estadoCobro, true)));
     ok('G10 fuera de QA la lista queda vacía', filtrar(estadoCobro, false).length === 0);
     ok('G10A en QA-A2 solo se ofrece la tarjeta pendiente', filtrar(estadoCobro, true, true).map((i) => i.id).join() === 'i1');
-    ok('G11 el bloque de la pantalla y su texto existen y piden al Propietario', fuenteTexto.includes('"data-h27-tarjeta-simulada"') && fuenteTexto.includes('"Aprobar tarjeta simulada"') && fuenteTexto.includes('"Rechazar tarjeta simulada"') && fuenteTexto.includes('Tarjeta simulada pendiente (solo QA)'));
+    ok('G11 el bloque de la pantalla y su texto existen y piden al Propietario', fuenteTexto.includes('"data-h27-tarjeta-simulada"') && fuenteTexto.includes('"Aprobar tarjeta simulada"') && fuenteTexto.includes('"Rechazar tarjeta simulada"') && fuenteTexto.includes('Simulador de tarjeta (solo pruebas)'));
     ok('G12 tras aprobar se vuelve a leer el estado del cobro y se indica cerrar la cuenta pagada', fuenteTexto.includes('Cierra la cuenta pagada para emitir el documento.') && /resolverTarjetaQaUI[\s\S]{0,900}leerEstadoCobroF4\(\)/.test(fuenteTexto));
   }
 
