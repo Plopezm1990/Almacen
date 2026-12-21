@@ -1,6 +1,6 @@
 # Espacios por local — paquete productivo y ensayo en copia de producción
 
-Fecha: 21/12/2026. Estado: **paquete extraído y ensayado; producción sin tocar**.
+Fecha: 21/12/2026. Estado: **paquete ensayado; T01 y T02 aplicados en producción; T03 pendiente de autorización**.
 Aplicarlo en producción requiere la autorización expresa del propietario, tramo a
 tramo.
 
