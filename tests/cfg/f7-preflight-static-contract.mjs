@@ -459,6 +459,7 @@ const EXCLUIDAS = new Set([
   '20261222220000_producto_fotos.sql',
   // INV-15: proveedores solo los gestiona Propietario o Encargado (22/12).
   '20261222230000_inv15_proveedores_permisos.sql',
+  '20261222231000_inv02_cantidades_producto.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -768,6 +769,9 @@ const JUSTIFICACION = {
   ],
   '20261222230000_inv15_proveedores_permisos.sql': [
     'tests/inventario/inv15-proveedores-permisos-pglite-contract.mjs',
+  ],
+  '20261222231000_inv02_cantidades_producto.sql': [
+    'tests/inventario/inv02-cantidades-producto-pglite-contract.mjs',
   ],
 };
 
