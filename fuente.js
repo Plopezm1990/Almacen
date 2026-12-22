@@ -101992,7 +101992,7 @@ function textoRechazoProductosS4(rechazo, nombre) {
   else if (r.tipo === "ausente") motivo = "ese producto ya no est\xE1 en el servidor";
   else if (r.tipo === "contexto") motivo = "no se puede pasar a otra empresa u otro local un producto ya creado";
   else if (r.tipo === "borrado") motivo = "los productos no se borran: se archivan";
-  return `El servidor no ha aceptado tu cambio en ${quien}: ${motivo}. Tu cambio sigue solo en este equipo; desc\xE1rtalo para ver lo guardado y vuelve a hacerlo.`;
+  return `El servidor no ha aceptado tu cambio en ${quien}: ${motivo}. Tu cambio solo est\xE1 en este equipo: desc\xE1rtalo para ver lo guardado.`;
 }
 // ==== FIN AVISO RECHAZO PRODUCTOS ====
 async function saveKey(key, value) {
@@ -108840,11 +108840,11 @@ function GestionAlmacen() {
   return /* @__PURE__ */ import_react4.default.createElement("div", { "data-tema": temaOscuro ? "oscuro" : "claro", "data-la-contenedor": disenoNavegacion || undefined, style: { background: C2.bg, color: C2.ink, fontFamily: "'IBM Plex Sans', ui-sans-serif, system-ui" }, className: "w-full min-h-[700px] flex flex-col md:flex-row text-[14px]" }, fallosGuardado.length > 0 && /* @__PURE__ */ import_react4.default.createElement(
     "div",
     {
-      className: "text-[12.5px] px-3 py-2 flex items-center justify-between gap-2",
+      className: "text-[12.5px] px-3 py-2 flex flex-wrap items-center justify-between gap-2",
       style: { background: C2.red, color: "#fff", position: "sticky", top: 0, zIndex: 40 }
     },
     fallosGuardado[0].rechazo
-      ? /* @__PURE__ */ import_react4.default.createElement("span", { role: "alert" }, "\u26A0 ", fallosGuardado[0].mensaje, fallosGuardado[0].errorDescartar ? " No se ha podido descartar ahora: no hay conexi\xF3n con el servidor." : "")
+      ? /* @__PURE__ */ import_react4.default.createElement("span", { "aria-live": "assertive", style: { minWidth: 0, flex: "1 1 260px" } }, "\u26A0 ", fallosGuardado[0].mensaje, fallosGuardado[0].errorDescartar ? " No se ha podido descartar ahora: no hay conexi\xF3n con el servidor." : "")
       : /* @__PURE__ */ import_react4.default.createElement("span", null, "\u26A0 Un cambio no se ha podido guardar (", nombreColeccionAvisoF101(fallosGuardado[0].key), "). Comprueba tu conexi\xF3n o reintenta ahora; mientras tanto queda guardado en este equipo."),
     /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2 items-center" },
       fallosGuardado[0].rechazo && /* @__PURE__ */ import_react4.default.createElement("button", { onClick: async () => {
