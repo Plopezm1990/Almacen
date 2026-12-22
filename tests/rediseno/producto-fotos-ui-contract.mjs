@@ -12,6 +12,7 @@
  *      al momento con updateProducto (fotoRuta y fotoVersion).
  *   4. La lista enseña una miniatura junto al nombre cuando el producto tiene foto.
  *   5. GestionAlmacen pasa a Productos las acciones con la empresa y el local activos.
+ *   6. El botón del producto en el TPV (VentaRapida) enseña una miniatura de 40 px si tiene foto.
  */
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -78,6 +79,14 @@ for (const [nombre, src] of [['fuente.js', bundle], ['fuente-recuperado.js', rec
   caso(`4. ${nombre}: miniatura en la lista`, () => {
     assert.match(src, /function MiniaturaFotoS4\(/);
     assert.match(src, /p22\.fotoRuta && \/\* @__PURE__ \*\/ import_react4\.default\.createElement\(MiniaturaFotoS4, \{ ruta: p22\.fotoRuta, version: p22\.fotoVersion, nombre: p22\.nombre \}\), p22\.nombre,/);
+  });
+
+  caso(`6. ${nombre}: el botón del producto en el TPV lleva la miniatura`, () => {
+    const i = src.indexOf('onClick: () => agregar(p22),');
+    assert.ok(i > 0, 'falta el botón del TPV');
+    const boton = src.slice(i, i + 1400);
+    assert.match(boton, /p22\.fotoRuta \? \/\* @__PURE__ \*\/ import_react4\.default\.createElement\("div", \{ className: "flex items-center gap-2 mb-1", "data-tpv-foto": "1" \}, \/\* @__PURE__ \*\/ import_react4\.default\.createElement\(MiniaturaFotoS4, \{ ruta: p22\.fotoRuta, version: p22\.fotoVersion, nombre: p22\.nombre, tam: 40 \}\)/);
+    assert.ok(boton.includes('"text-[12.5px] font-medium leading-tight mb-1" }, p22.nombre)'), 'sin foto el nombre sigue igual');
   });
 
   caso(`5. ${nombre}: GestionAlmacen pasa las acciones con empresa y local`, () => {

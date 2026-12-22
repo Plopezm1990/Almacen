@@ -136138,7 +136138,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
         className: "rounded-xl p-3 text-left relative",
         style: { background: C2.surface, border: `1px solid ${cantidadEnCarrito > 0 ? C2.accent : C2.line}`, borderLeft: `4px solid ${colorCategoriaTpv(p22.categoria, colorPorCategoriaTpv)}`, minHeight: 104, opacity: cargandoA04 ? 0.7 : 1 }
       },
-      /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] font-medium leading-tight mb-1" }, p22.nombre),
+      p22.fotoRuta ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center gap-2 mb-1", "data-tpv-foto": "1" }, /* @__PURE__ */ import_react4.default.createElement(MiniaturaFotoS4, { ruta: p22.fotoRuta, version: p22.fotoVersion, nombre: p22.nombre, tam: 40 }), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] font-medium leading-tight", style: { minWidth: 0 } }, p22.nombre)) : /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] font-medium leading-tight mb-1" }, p22.nombre),
       /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[14px] font-bold mono", style: { color: C2.accent } }, "\u20AC", fmt(precioConIva)),
       sinStock && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10px] mt-0.5", style: { color: p22._pm07Servidor && (Number(p22.stock) || 0) > 0 ? C2.amber : C2.red } }, p22._pm07Servidor && (Number(p22.stock) || 0) > 0 ? "sin piso · sale del almac\u00e9n" : "sin stock"),
       cantidadEnCarrito > 0 && /* @__PURE__ */ import_react4.default.createElement(
