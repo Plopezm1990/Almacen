@@ -460,6 +460,8 @@ const EXCLUIDAS = new Set([
   // INV-15: proveedores solo los gestiona Propietario o Encargado (22/12).
   '20261222230000_inv15_proveedores_permisos.sql',
   '20261222231000_inv02_cantidades_producto.sql',
+  // INV-03: anular la entrada de un albarán en el servidor (22/12).
+  '20261222232000_inv03_revertir_recepcion.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -772,6 +774,9 @@ const JUSTIFICACION = {
   ],
   '20261222231000_inv02_cantidades_producto.sql': [
     'tests/inventario/inv02-cantidades-producto-pglite-contract.mjs',
+  ],
+  '20261222232000_inv03_revertir_recepcion.sql': [
+    'tests/inventario/inv03-revertir-recepcion-pglite-contract.mjs',
   ],
 };
 
