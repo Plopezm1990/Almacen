@@ -80,6 +80,7 @@ Pasada la medianoche, con la cuenta de pruebas reactivada solo para esta ronda:
 4. Cobro de €0,99 en efectivo: pago confirmado y ticket emitido. El dinero entró en la sesión de caja del 22/12: el arqueo esperaba €50,99.
 5. Caja cerrada con €50,99 contados: diferencia €0,00, apta para cierre y finalizada.
 6. Al final solo quedan abiertas las 2 cuentas de septiembre, que no se tocaron. QA-A1 sin cambios (huella de pagos igual).
+7. Cuenta de pruebas desactivada otra vez al terminar (bloqueada, sin sesiones, membresía y perfil inactivos). Caja del 22/12 en CERRADA_FINAL.
 
 **Punto que mejorar (D-28b).** Después de cobrar, la cuenta **no se cerró sola**. El servidor respondió `cuenta_pedido_no_cerrable` porque el pedido seguía «Enviado a cocina», y la pantalla no lo explicó: la cuenta se quedó abierta, pagada y sin aviso. Para cerrarla hubo que pulsar «Iniciar preparación», «Marcar preparada», «Servir» y «Cerrar cuenta pagada». En una cuenta de un día ya cerrado eso no tiene sentido: el producto ya se entregó ese día. Propuesta: al cobrar una cuenta de día cerrado, dar el pedido por servido y cerrar la cuenta en el mismo paso, o al menos decir qué falta.
 
