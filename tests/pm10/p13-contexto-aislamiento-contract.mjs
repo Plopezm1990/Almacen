@@ -195,7 +195,7 @@ assert.ok(
 assert.match(src, /crearLogicaProductos\(\{[^\n]*localActivoId, locales, empresaId:/);
 assert.match(src, /crearLogicaPedidos\(\{[^\n]*localActivoId, locales, empresaId: empresaDelLocalActivo\?\.id \|\| null \}\)/);
 assert.match(src, /crearLogicaPersonal\(\{[^\n]*localActivoId, locales, empresaId: empresaDelLocalActivo\?\.id \|\| null \}\)/);
-assert.match(src, /crearLogicaEncargos\(\{[^\n]*empresaId: empresaDelLocalActivo\?\.id \|\| null, locales \}\)/);
+assert.match(src, /crearLogicaEncargos\(\{[^\n]*empresaId: empresaDelLocalActivo\?\.id \|\| null, locales(?:, confirmarVentaEncargoServidor: \(datos\) => confirmarVentaEncargoServidorINV05\(\{[^}]*\}\))? \}\)/);
 assert.match(src, /crearLogicaAlbaranes\(\{[\s\S]{0,900}localActivoId,[\s\S]{0,80}locales,[\s\S]{0,80}empresaId:/);
 
 console.log('PM10 P13 aislamiento/contexto A1-A2-B1-Todos-inactivo: contrato OK');
