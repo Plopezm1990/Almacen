@@ -13,9 +13,10 @@ const i = norm.indexOf("@media (max-width: 760px) { /* V6 Kardex */");
 assert.ok(i > 0, "V6 bloque móvil del Kardex");
 const b = norm.slice(i, norm.indexOf("} }", i) + 3);
 for (const r of [
+  "td { display: block; width: auto; min-height: 0 !important; height: auto !important;",
   "#root table.la-kardex-tabla.la-tabla-fichas > tbody > tr { display: grid; grid-template-columns: minmax(0, 1fr) auto;",
   '#root table.la-kardex-tabla.la-tabla-fichas > tbody > tr > td:nth-child(2) { grid-area: 1 / 1; font-weight: 600; }',
-  '#root table.la-kardex-tabla.la-tabla-fichas > tbody > tr > td:nth-child(4)[data-etiqueta]:not([data-etiqueta=\"\"])::before { content: \"Saldo \"; }',
+  '#root table.la-kardex-tabla.la-tabla-fichas > tbody > tr > td:nth-child(4)[data-etiqueta]:not([data-etiqueta=\"\"])::before { content: \"Saldo \"; display: inline; font-weight: 400; }',
   "#root table.la-kardex-tabla.la-tabla-fichas > tbody > tr > td[data-etiqueta]:not([data-etiqueta=\"\"])::before { content: none; }",
 ]) assert.ok(b.includes(r), `V6 falta: ${r}`);
 console.log("PRODUCTOS_VISUAL_V6_KARDEX_MOVIL=PASS");

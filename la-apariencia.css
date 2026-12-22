@@ -4916,12 +4916,12 @@ html[data-la-diseno] #root .relative:has(> svg.lucide-search) > input { padding-
    motivo y cantidad arriba; fecha y saldo abajo. */
 @media (max-width: 760px) { /* V6 Kardex */
   #root table.la-kardex-tabla.la-tabla-fichas > tbody > tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; row-gap: 2px; padding: 8px 10px; margin-bottom: 6px; }
-  #root table.la-kardex-tabla.la-tabla-fichas > tbody > tr > td { display: block; width: auto; padding: 0 !important; border: 0 !important; background: transparent; }
+  #root table.la-kardex-tabla.la-tabla-fichas > tbody > tr > td { display: block; width: auto; min-height: 0 !important; height: auto !important; padding: 0 !important; border: 0 !important; background: transparent; }
   #root table.la-kardex-tabla.la-tabla-fichas > tbody > tr > td + td { border-top: 0 !important; }
   #root table.la-kardex-tabla.la-tabla-fichas > tbody > tr > td[data-etiqueta]:not([data-etiqueta=""])::before { content: none; }
   #root table.la-kardex-tabla.la-tabla-fichas > tbody > tr > td:nth-child(2) { grid-area: 1 / 1; font-weight: 600; }
   #root table.la-kardex-tabla.la-tabla-fichas > tbody > tr > td:nth-child(3) { grid-area: 1 / 2; text-align: right; font-weight: 600; }
   #root table.la-kardex-tabla.la-tabla-fichas > tbody > tr > td:nth-child(1) { grid-area: 2 / 1; font-size: 11.5px; color: var(--c-ink-soft); }
   #root table.la-kardex-tabla.la-tabla-fichas > tbody > tr > td:nth-child(4) { grid-area: 2 / 2; text-align: right; font-size: 11.5px; color: var(--c-ink-soft); }
-  #root table.la-kardex-tabla.la-tabla-fichas > tbody > tr > td:nth-child(4)[data-etiqueta]:not([data-etiqueta=""])::before { content: "Saldo "; }
+  #root table.la-kardex-tabla.la-tabla-fichas > tbody > tr > td:nth-child(4)[data-etiqueta]:not([data-etiqueta=""])::before { content: "Saldo "; display: inline; font-weight: 400; }
 }
