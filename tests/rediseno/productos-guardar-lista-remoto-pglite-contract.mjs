@@ -153,6 +153,19 @@ check('aplicarla otra vez falla en la comprobación previa', !otra.ok && /la_fun
 await exec(db, 'rollback');
 console.log('huella nueva', await huella6());
 
+// ---- 3c. Deshacer en producción (docs/plan-maestro/productos-produccion/DESHACER_P1_GUARDADO.sql) ----
+const DESHACER = await readFile(path.join(raiz, 'docs/plan-maestro/productos-produccion/DESHACER_P1_GUARDADO.sql'), 'utf8');
+const dh1 = await exec(db, DESHACER);
+check('deshacer vuelve a la función anterior (huella 2ffe5a02…)', dh1.ok && (await huella6()) === '2ffe5a0244ed39881c66ab1bc8825d33', dh1.error);
+const acl2 = (await db.query(`select has_function_privilege('authenticated','public.abc_productos_guardar_lista(text,jsonb,jsonb,jsonb,text,text)','execute') a,
+  has_function_privilege('anon','public.abc_productos_guardar_lista(text,jsonb,jsonb,jsonb,text,text)','execute') b`)).rows[0];
+check('tras deshacer, mismos permisos', acl2.a === true && acl2.b === false, JSON.stringify(acl2));
+const dh2 = await exec(db, DESHACER);
+check('deshacer dos veces se niega', !dh2.ok && /DESHACER_P1_PREFLIGHT/.test(dh2.error), dh2.error);
+await exec(db, 'rollback');
+const rh1 = await exec(db, MIG);
+check('tras deshacer se puede volver a aplicar', rh1.ok && (await huella6()) === '0a74d9abbd33269801732da9abc6c801', rh1.error);
+
 await db.close();
 if (fallos) { console.log(`PRODUCTOS_GUARDAR_LISTA_REMOTO_PGLITE=FAIL (${fallos})`); process.exit(1); }
 console.log('PRODUCTOS_GUARDAR_LISTA_REMOTO_PGLITE=PASS');

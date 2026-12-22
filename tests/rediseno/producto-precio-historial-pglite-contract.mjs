@@ -135,6 +135,22 @@ check('permisos: authenticated ejecuta, anon no, sin SELECT directo, RLS activa'
 // 5. No se reaplica
 const otraVez = await db.exec(MIG).then(() => ({ ok: true }), (e) => ({ ok: false, error: String(e && (e.message || e)) }));
 check('aplicarla dos veces falla en la comprobación previa', !otraVez.ok && /PRECIO_HISTORIAL_PREFLIGHT_FALLO/.test(otraVez.error), otraVez.error);
+try { await db.exec('rollback'); } catch (e) {}
+
+// 6. Deshacer en producción (docs/plan-maestro/productos-produccion/DESHACER_P2_HISTORIAL.sql)
+const DESHACER = await readFile(path.join(raiz, 'docs/plan-maestro/productos-produccion/DESHACER_P2_HISTORIAL.sql'), 'utf8');
+const intentaDeshacer = (sql) => db.exec(sql).then(() => ({ ok: true }), async (e) => { try { await db.exec('rollback'); } catch (e2) {} return { ok: false, error: String(e && (e.message || e)) }; });
+const d1 = await intentaDeshacer(DESHACER);
+const quedan = (await db.query(`select to_regclass('public.producto_precio_historial') t,
+  to_regprocedure('public.abc_producto_precio_historial(text,text,integer)') f,
+  to_regprocedure('private.precio_historial_registrar()') g,
+  to_regprocedure('private.precio_historial_numero(jsonb)') h,
+  (select count(*)::int from pg_trigger where tgname='producto_precio_historial_trg') d`)).rows[0];
+check('deshacer quita tabla, funciones y disparador', d1.ok && !quedan.t && !quedan.f && !quedan.g && !quedan.h && quedan.d === 0, d1.error || JSON.stringify(quedan));
+const d2 = await intentaDeshacer(DESHACER);
+check('deshacer dos veces se niega', !d2.ok && /DESHACER_P2_PREFLIGHT:no_esta_aplicado/.test(d2.error), d2.error);
+const re1 = await intentaDeshacer(MIG);
+check('tras deshacer se puede volver a aplicar', re1.ok, re1.error);
 
 await db.close();
 if (fallos) { console.log(`PRODUCTO_PRECIO_HISTORIAL_PGLITE=FAIL (${fallos})`); process.exit(1); }

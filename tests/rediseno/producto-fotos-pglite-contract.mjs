@@ -146,6 +146,24 @@ check('anon no ejecuta la comprobación; authenticated sí', acl.a === false && 
 const otra = await exec(db, MIG);
 check('7. aplicarla otra vez falla en la comprobación previa', !otra.ok && /PRODUCTO_FOTOS_PREFLIGHT_FALLO:ya_existe_el_espacio/.test(otra.error), otra.error);
 
+// 8. Deshacer en producción (docs/plan-maestro/productos-produccion/DESHACER_P3_FOTOS.sql)
+const DESHACER = await readFile(path.join(raiz, 'docs/plan-maestro/productos-produccion/DESHACER_P3_FOTOS.sql'), 'utf8');
+const d0 = await exec(db, DESHACER);
+check('8. deshacer se niega si hay fotos guardadas', !d0.ok && /DESHACER_P3_PREFLIGHT:hay_fotos_guardadas/.test(d0.error), d0.error);
+await db.exec(`delete from storage.objects where bucket_id='productos-fotos'`);
+const d1 = await exec(db, DESHACER);
+const quedan = (await db.query(`select (select count(*)::int from pg_policies where schemaname='storage' and tablename='objects' and policyname like 'productos_fotos_%') reglas,
+  to_regprocedure('private.producto_foto_ruta_permitida(text,text)') f,
+  (select count(*)::int from storage.objects where bucket_id='qa-pruebas') qa`)).rows[0];
+check('8. sin fotos, deshacer quita las 4 reglas y la función, y no toca qa-pruebas', d1.ok && quedan.reglas === 0 && !quedan.f && quedan.qa === 1, d1.error || JSON.stringify(quedan));
+const d2 = await exec(db, DESHACER);
+check('8. deshacer dos veces se niega', !d2.ok && /DESHACER_P3_PREFLIGHT:no_esta_aplicado/.test(d2.error), d2.error);
+const re0 = await exec(db, MIG);
+check('8. con el espacio aún creado, volver a aplicar se niega (hay que borrarlo antes desde el panel)', !re0.ok && /ya_existe_el_espacio/.test(re0.error), re0.error);
+await db.exec(`delete from storage.buckets where id='productos-fotos'`);
+const re1 = await exec(db, MIG);
+check('8. borrado el espacio, se puede volver a aplicar', re1.ok, re1.error);
+
 await db.close();
 if (fallos) { console.log(`PRODUCTO_FOTOS_PGLITE=FAIL (${fallos})`); process.exit(1); }
 console.log('PRODUCTO_FOTOS_PGLITE=PASS');
