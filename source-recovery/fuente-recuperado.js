@@ -12886,6 +12886,15 @@ var MODALIDADES_ETIQUETA_A02 = { BARRA: "Barra", MESA: "Mesa", TERRAZA: "Terraza
 // cuanto se empezaba a preparar la comanda. Una sola lista, para que la
 // pantalla no vuelva a prometer ni a negar algo distinto de lo que hace el
 // servidor.
+// D-28b: pasos que le faltan a cada línea enviada para quedar servida. Lo que no se envió no se toca.
+function pasosServirDiaCerradoD28(lineas) {
+  const PASOS = { ENVIADA: ["INICIAR_PREPARACION", "MARCAR_PREPARADA", "SERVIR"], EN_PREPARACION: ["MARCAR_PREPARADA", "SERVIR"], PREPARADA: ["SERVIR"] };
+  const pasos = [];
+  for (const linea of Array.isArray(lineas) ? lineas : []) {
+    for (const accion of PASOS[String(linea?.estado || "").toUpperCase()] || []) pasos.push([linea.lineaId, accion]);
+  }
+  return pasos;
+}
 var ESTADOS_PEDIDO_COBRABLE_F4 = ["ENVIADO", "EN_PREPARACION", "PARCIALMENTE_PREPARADO", "PREPARADO", "SERVIDO", "CERRADO"];
 // H-12 (auditoria del TPV, E4): ¿hay ahora una cuenta abierta, con el pedido en un estado cobrable y saldo por cobrar? Es lo que decide
 // si «Cobrar» es la accion principal del modo caja. Usa el mismo saldo que la capa de cobro (el del servidor si ya hay cobro iniciado).
@@ -14232,7 +14241,10 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
         if (!checkoutCompletado?.id) return estadoPrevio;
         marcarEmisionPendienteF4(empresaId, localActivoId, recuperada.cuentaId, checkoutCompletado.id, opciones);
         avisarAvanceF4(estadoPrevio, "Cerrando la cuenta y emitiendo el documento fiscal. No cierres esta pantalla.");
-        const cierreCuenta = await cerrarCuentaPagadaF4(recuperada.cuentaId, checkoutCompletado.id, recuperada.cuentaVersion, terminal);
+        const servidoD28 = await servirPedidoDiaCerradoD28();
+        const cierreCuenta = servidoD28.ok
+          ? await cerrarCuentaPagadaF4(recuperada.cuentaId, checkoutCompletado.id, recuperada.cuentaVersion, terminal)
+          : { ok: false, error: servidoD28.error };
         const estadoCerrado = { ...estadoPrevio, cuentaCierre: cierreCuenta };
         if (cierreCuenta?.ok) {
           estadoCerrado.cuentaEstado = "CERRADA";
@@ -14404,9 +14416,12 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
         // PM-2 (tercera ronda): la configuración fiscal no depende del cierre; se pide a la vez para no sumar otra espera.
         const configuracionFiscalAnticipada = Promise.resolve(leerConfiguracionEmisionC07D(String(opciones?.tipoDocumento || "FACTURA").trim().toUpperCase()))
           .catch((error) => ({ ok: false, error: mensajeErrorCobroF4(error) }));
-        const cierreCuenta = checkoutCompletado?.id
-          ? await cerrarCuentaPagadaF4(recuperada.cuentaId, checkoutCompletado.id, recuperada.cuentaVersion, terminal)
-          : { ok: false, error: "No se encontró el checkout completado para cerrar la cuenta." };
+        const servidoD28 = await servirPedidoDiaCerradoD28();
+        const cierreCuenta = !checkoutCompletado?.id
+          ? { ok: false, error: "No se encontró el checkout completado para cerrar la cuenta." }
+          : servidoD28.ok
+            ? await cerrarCuentaPagadaF4(recuperada.cuentaId, checkoutCompletado.id, recuperada.cuentaVersion, terminal)
+            : { ok: false, error: servidoD28.error };
         estadoFinal.cuentaCierre = cierreCuenta;
         if (cierreCuenta?.ok) {
           estadoFinal.cuentaEstado = "CERRADA";
@@ -15304,6 +15319,26 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
     }
   }
 
+  // D-28b: en una cuenta de un día ya cerrado el pedido ya no pasa por cocina. Con el dinero cobrado, se da por servido
+  // línea a línea con las mismas funciones del servidor (y sus permisos), para que la cuenta se pueda cerrar en el mismo paso.
+  async function servirPedidoDiaCerradoD28() {
+    const empresaId = empresaDelLocalActivo?.id || null;
+    let contexto = null;
+    try {
+      contexto = empresaId && localActivoId ? leerContextoCuentaA02(empresaId, localActivoId) : null;
+    } catch {
+      contexto = null;
+    }
+    if (!contexto?.diaCerrado) return { ok: true, servidas: 0 };
+    if (["SERVIDO", "CERRADO", "CANCELADO"].includes(String(contexto.pedidoEstado || "").toUpperCase())) return { ok: true, servidas: 0 };
+    let servidas = 0;
+    for (const [lineaId, accion] of pasosServirDiaCerradoD28(contexto.lineas)) {
+      const r = await accionPedidoA05(accion, lineaId);
+      if (!r?.ok) return { ok: false, error: `no se pudo dar el pedido por servido (${r?.error || "error del servidor"}). Márcalo como servido y pulsa «Cerrar cuenta pagada».` };
+      if (accion === "SERVIR") servidas += 1;
+    }
+    return { ok: true, servidas };
+  }
   async function accionPedidoA05(accion, lineaId = null, motivo = "") {
     if (!localActivoId) return { ok: false, error: "Selecciona un local antes de operar el pedido." };
     const empresaId = empresaDelLocalActivo?.id || null;
@@ -34079,7 +34114,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
         /* @__PURE__ */ import_react4.default.createElement("span", { className: "text-[11px] font-semibold", style: { color: pedido.pedidoEstado === "CANCELADO" ? C2.red : C2.accent } }, etiquetaEstadoTpv(ETIQUETA_ESTADO_PEDIDO_TPV, pedido.pedidoEstado || "ABIERTO"))
       ),
       /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] mb-3", style: { color: C2.inkSoft } }, "Los permisos se validan siempre en el servidor. Preparación, servido y cancelaciones no registran cobro ni documento fiscal."),
-      diaCerradoD28 && !terminal ? /* @__PURE__ */ import_react4.default.createElement("div", { role: "status", "data-d28-dia-cerrado": "1", className: "text-[11.5px] mb-3 p-2 rounded-lg", style: { background: C2.amberSoft, color: C2.ink } }, "Cuenta del ", fechaCortaPM19(pedido.operatingDay), ", un día ya cerrado. Solo se puede cobrar (el dinero entra en la caja abierta hoy) o cancelar el pedido con un motivo. No admite productos nuevos.") : null,
+      diaCerradoD28 && !terminal ? /* @__PURE__ */ import_react4.default.createElement("div", { role: "status", "data-d28-dia-cerrado": "1", className: "text-[11.5px] mb-3 p-2 rounded-lg", style: { background: C2.amberSoft, color: C2.ink } }, "Cuenta del ", fechaCortaPM19(pedido.operatingDay), ", un día ya cerrado. Solo se puede cobrar (el dinero entra en la caja abierta hoy) o cancelar el pedido con un motivo. No admite productos nuevos. Al cobrarla, el pedido se da por servido y la cuenta se cierra.") : null,
       puedeEnviarPedido ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "p-2 rounded-lg mb-2", style: { background: C2.accentSoft, border: "1px solid " + C2.line } },
         /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mb-2" }, "Este pedido está guardado y todavía no se ha enviado a preparación."),
         /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: enviarPedidoOperativoA05, disabled: procesandoA05 }, procesandoA05 ? "Enviando…" : "Enviar pedido a preparación")
