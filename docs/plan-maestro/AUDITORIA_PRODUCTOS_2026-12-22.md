@@ -19,7 +19,7 @@ Origen: capturas del propietario desde el móvil en las que el formulario «Edit
 
 | # | Qué pasa | Por qué importa | Propuesta |
 |---|---|---|---|
-| F6 | Las categorías del formulario (Cacao y chocolate, Bebidas y licores…) no coinciden con las que usa el TPV (Bebidas, Cafés, Bollería…): el producto sale como «Otra…» con el texto aparte | Dos listas de categorías para lo mismo | Una sola lista de categorías de la empresa, editable |
+| F6 | Las categorías del formulario (Cacao y chocolate, Bebidas y licores…) no coinciden con las que usa el TPV (Bebidas, Cafés, Bollería…): el producto sale como «Otra…» con el texto aparte | Dos listas de categorías para lo mismo | Una sola lista de categorías de la empresa, editable **Hecho (22/12):** el desplegable ofrece primero las categorías que ya usan los productos de la empresa (las mismas por las que agrupa el TPV) y después las sugeridas, sin repetidos; lo escrito a mano se ajusta a la que ya existe sin mirar mayúsculas, tildes ni espacios. Sin cambios en la base de datos. Las categorías de gastos no cambian. |
 
 ## 3. Visual y facilidad de uso
 
@@ -46,5 +46,5 @@ Origen: capturas del propietario desde el móvil en las que el formulario «Edit
 
 - P1 publicado en producción el 22/12 (PR 276 a main y PR 277 a release; antes, PR 278 sincronizó release en main sin cambiar archivos).
 - F1 y F3 hechos y probados; se publican tras la prueba de D-28b de la noche del 22 al 23/12 (commit 953ba178).
-- F2, F4, F5 y V1–V8 hechos en la rama, con pruebas (`productos-f2-stock`, `productos-f4-f5`, `productos-visual-v1-v8`, `productos-visual-v3-v5`, `productos-visual-v2-secciones`, `productos-visual-v4-tablet`, `productos-visual-v6-kardex-movil`) y batería en verde; falta publicarlos.
-- F6 y la sección 4 esperan a que el propietario decida qué se hace y en qué orden.
+- F2, F4, F5, F6 y V1–V8 hechos en la rama, con pruebas (`productos-f2-stock`, `productos-f4-f5`, `productos-visual-v1-v8`, `productos-visual-v3-v5`, `productos-visual-v2-secciones`, `productos-visual-v4-tablet`, `productos-visual-v6-kardex-movil`, `productos-f6-categorias`) y batería en verde; falta publicarlos.
+- La sección 4 espera a que el propietario decida qué se hace y en qué orden.
