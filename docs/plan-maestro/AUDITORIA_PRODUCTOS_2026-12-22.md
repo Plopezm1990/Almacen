@@ -13,12 +13,12 @@ Origen: capturas del propietario desde el móvil en las que el formulario «Edit
 | F3 | «Registrar salida» permitía el motivo «Venta» con precio y medio de pago: apuntaba un ingreso sin cobro en caja, sin ticket y sin registro VERI*FACTU | Se quita «Venta» de la lista; la ventana se abre con «Merma» y avisa de que las ventas se cobran en el TPV. Misma prueba. Visto en el navegador |
 | F4 | Con el coste en 0 €, el margen salía «100,00 %» en rojo, y así entraba en las medias de margen del Resumen, del Informe y del Panel | Sin coste no hay margen: la lista dice «Falta el coste» y las tres medias dejan fuera esos productos. Prueba: `tests/rediseno/productos-f4-f5-contract.mjs`. Visto en el navegador (15 productos de QA sin coste) |
 | F5 | En el Kardex del agua el saldo salía negativo (−48, −47) con 102 en stock. **Causa:** el saldo se sumaba desde 0, y en QA había 150 unidades cargadas sin movimiento (los 60 movimientos suman −48) | El saldo se calcula hacia atrás desde el stock actual; lo que los movimientos no explican sale como «Saldo inicial (sin movimiento registrado)». Visto en el navegador: último saldo 102 y saldo inicial 150. Misma prueba |
+| F2 | El «Stock actual» se podía cambiar dentro de «Editar producto»; al guardar se apuntaba la diferencia como «Corrección manual de stock», sin motivo ni permiso propio | Ahora se muestra en solo lectura, con cómo cambiarlo (salida con motivo, entrada de mercancía o recuento en Inventario ciego), y «Guardar cambios» nunca envía el stock. Decidido por el propietario el 22/12. Prueba: `tests/rediseno/productos-f2-stock-contract.mjs`. Visto en el navegador a 390 px |
 
 ## 2. Fallos de funcionamiento (propuestos, sin tocar)
 
 | # | Qué pasa | Por qué importa | Propuesta |
 |---|---|---|---|
-| F2 | El «Stock actual» se puede cambiar dentro de «Editar producto». Queda un movimiento «Corrección manual de stock», pero sin motivo y sin un permiso propio | Es la vía más fácil para descuadrar el inventario sin explicación | Quitarlo del formulario y usar recuento/ajuste con motivo obligatorio, o al menos pedir motivo y permiso |
 | F6 | Las categorías del formulario (Cacao y chocolate, Bebidas y licores…) no coinciden con las que usa el TPV (Bebidas, Cafés, Bollería…): el producto sale como «Otra…» con el texto aparte | Dos listas de categorías para lo mismo | Una sola lista de categorías de la empresa, editable |
 
 ## 3. Visual y facilidad de uso
@@ -46,5 +46,5 @@ Origen: capturas del propietario desde el móvil en las que el formulario «Edit
 
 - P1 publicado en producción el 22/12 (PR 276 a main y PR 277 a release; antes, PR 278 sincronizó release en main sin cambiar archivos).
 - F1 y F3 hechos y probados; se publican tras la prueba de D-28b de la noche del 22 al 23/12 (commit 953ba178).
-- F4 y F5 hechos en la rama, con pruebas y batería en verde; falta publicarlos.
-- F2, F6, V1–V8 y la sección 4 esperan a que el propietario decida qué se hace y en qué orden.
+- F2, F4 y F5 hechos en la rama, con pruebas y batería en verde; falta publicarlos.
+- F6, V1–V8 y la sección 4 esperan a que el propietario decida qué se hace y en qué orden.
