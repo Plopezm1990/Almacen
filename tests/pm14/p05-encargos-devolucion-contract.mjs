@@ -88,7 +88,7 @@ const productosBase = [{ id: 'p1', nombre: 'Tarta', localId: 'L1', empresaId: 'E
 
 // ---- Caso feliz: devuelve stock, marca Devuelto, calcula qué reembolsar. ----
 let m = mundo({ productos: productosBase, encargosIniciales: [encargoEntregado()] });
-let r = m.devolver('enc-1', { motivo: 'El cliente no quedó satisfecho' });
+let r = await m.devolver('enc-1', { motivo: 'El cliente no quedó satisfecho' });
 assert.equal(r.ok, true, JSON.stringify(r));
 assert.equal(m.productos()[0].stock, 10, 'las 2 unidades vuelven al stock');
 assert.equal(m.encargos()[0].estado, 'Devuelto');
@@ -102,10 +102,10 @@ console.log('P05_DEVOLUCION_FELIZ_OK=PASS');
 
 // ---- Replay/doble clic: devolver dos veces no duplica stock ni falla. ----
 m = mundo({ productos: productosBase, encargosIniciales: [encargoEntregado()] });
-r = m.devolver('enc-1', { motivo: 'Motivo' });
+r = await m.devolver('enc-1', { motivo: 'Motivo' });
 assert.equal(r.ok, true);
 const stockTrasPrimera = m.productos()[0].stock;
-r = m.devolver('enc-1', { motivo: 'Motivo repetido' });
+r = await m.devolver('enc-1', { motivo: 'Motivo repetido' });
 assert.equal(r.ok, true, JSON.stringify(r));
 assert.equal(r.yaDevuelto, true);
 assert.equal(m.productos()[0].stock, stockTrasPrimera, 'no debe volver a sumar stock');
@@ -114,20 +114,20 @@ console.log('P05_REPLAY_IDEMPOTENTE=PASS');
 
 // ---- No se puede devolver algo que no está entregado. ----
 m = mundo({ productos: productosBase, encargosIniciales: [encargoEntregado({ estado: 'Pendiente' })] });
-r = m.devolver('enc-1', { motivo: 'x' });
+r = await m.devolver('enc-1', { motivo: 'x' });
 assert.equal(r.ok, false);
 assert.equal(r.codigo, 'estado_no_permitido');
 assert.equal(m.productos()[0].stock, 8, 'no debe tocar stock');
 
 m = mundo({ productos: productosBase, encargosIniciales: [encargoEntregado({ estado: 'Cancelado' })] });
-r = m.devolver('enc-1', { motivo: 'x' });
+r = await m.devolver('enc-1', { motivo: 'x' });
 assert.equal(r.ok, false);
 assert.equal(r.codigo, 'estado_no_permitido');
 console.log('P05_SOLO_DEVUELVE_ENTREGADO=PASS');
 
 // ---- Motivo obligatorio. ----
 m = mundo({ productos: productosBase, encargosIniciales: [encargoEntregado()] });
-r = m.devolver('enc-1', { motivo: '   ' });
+r = await m.devolver('enc-1', { motivo: '   ' });
 assert.equal(r.ok, false);
 assert.equal(r.codigo, 'motivo_requerido');
 assert.equal(m.encargos()[0].estado, 'Entregado');
@@ -136,7 +136,7 @@ console.log('P05_MOTIVO_OBLIGATORIO=PASS');
 
 // ---- Cross-local: no se puede devolver un encargo de otro local. ----
 m = mundo({ productos: productosBase, encargosIniciales: [encargoEntregado({ localId: 'L2' })] });
-r = m.devolver('enc-1', { motivo: 'x' }, 'L1');
+r = await m.devolver('enc-1', { motivo: 'x' }, 'L1');
 assert.equal(r.ok, false);
 assert.equal(r.codigo, 'contexto_no_autorizado');
 assert.equal(m.productos()[0].stock, 8);
@@ -144,20 +144,20 @@ console.log('P05_OTRO_LOCAL_RECHAZADO=PASS');
 
 // ---- Inexistente. ----
 m = mundo({ productos: productosBase, encargosIniciales: [] });
-r = m.devolver('no-existe', { motivo: 'x' });
+r = await m.devolver('no-existe', { motivo: 'x' });
 assert.equal(r.ok, false);
 assert.equal(r.codigo, 'referencia_inexistente');
 console.log('P05_INEXISTENTE_RECHAZADO=PASS');
 
 // ---- Acepta el objeto completo, igual que entregarEncargo/cancelarEncargo. ----
 m = mundo({ productos: productosBase, encargosIniciales: [encargoEntregado()] });
-r = m.devolver(encargoEntregado(), { motivo: 'Objeto completo' });
+r = await m.devolver(encargoEntregado(), { motivo: 'Objeto completo' });
 assert.equal(r.ok, true, JSON.stringify(r));
 console.log('P05_ACEPTA_OBJETO_COMPLETO=PASS');
 
 // ---- Solo señal cobrada (sin resto pendiente de cobrar): solo un reembolso a resolver. ----
 m = mundo({ productos: productosBase, encargosIniciales: [encargoEntregado({ total: 5, señal: 5, cobros: [{ id: 'cobro-senal', concepto: 'Señal', importe: 5, medioPago: 'Tarjeta', fecha: '2026-09-01' }] })] });
-r = m.devolver('enc-1', { motivo: 'x' });
+r = await m.devolver('enc-1', { motivo: 'x' });
 assert.equal(r.ok, true, JSON.stringify(r));
 assert.equal(r.cobrosParaReembolsar.length, 1);
 assert.equal(r.cobrosParaReembolsar[0].sufijo, 'senal');
@@ -168,7 +168,7 @@ m = mundo({
   productos: productosBase,
   encargosIniciales: [encargoEntregado({ lineas: [{ productoId: '', descripcion: 'Tarta personalizada', cantidad: 1, precioUnitario: 20 }] })]
 });
-r = m.devolver('enc-1', { motivo: 'x' });
+r = await m.devolver('enc-1', { motivo: 'x' });
 assert.equal(r.ok, true, JSON.stringify(r));
 assert.equal(m.movimientos().length, 0, 'sin producto de catálogo no hay movimiento de stock que devolver');
 assert.equal(m.productos()[0].stock, 8);

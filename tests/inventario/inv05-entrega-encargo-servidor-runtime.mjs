@@ -12,6 +12,9 @@
 //   5. Con conexión pero sin la función del servidor: no se entrega.
 //   6. Encargo sin productos: se entrega sin llamar al servidor.
 //   7. La pantalla espera la respuesta y la app pasa la función del servidor.
+//   8. Devolver un encargo entregado revierte esa venta en el servidor (revertir_venta_stock_carrito_pm09);
+//      si la entrega es anterior a este cambio (sin venta en el servidor) se marca devuelto sin mover stock;
+//      si el servidor falla, el encargo sigue entregado; en modo local, motor local.
 //
 //   node tests/inventario/inv05-entrega-encargo-servidor-runtime.mjs
 // INV05_FUENTE (opcional) permite probar otro archivo (la versión anterior debe fallar).
@@ -40,7 +43,7 @@ globalThis.document = globalThis.document || { addEventListener() {}, getElement
 const stubs = { React: ReactFalso, ReactNS: ReactFalso, import_client2: { createRoot: () => ({ render() {}, unmount() {} }) }, createRoot: () => ({ render() {}, unmount() {} }), createClient: () => ({}), E: function () {}, autoTable: () => {}, XLSX: { utils: {}, writeFile() {}, writeFileSync() {} } };
 let mod;
 try {
-  const fabrica = new Function(...Object.keys(stubs), ...iconos, 'X2', lineas.slice(fin + 1).join('\n') + '\nreturn { crearLogicaEncargos, confirmarVentaEncargoServidorINV05: typeof confirmarVentaEncargoServidorINV05 === \'function\' ? confirmarVentaEncargoServidorINV05 : null };');
+  const fabrica = new Function(...Object.keys(stubs), ...iconos, 'X2', lineas.slice(fin + 1).join('\n') + '\nreturn { crearLogicaEncargos, confirmarVentaEncargoServidorINV05: typeof confirmarVentaEncargoServidorINV05 === \'function\' ? confirmarVentaEncargoServidorINV05 : null, revertirVentaEncargoServidorINV05: typeof revertirVentaEncargoServidorINV05 === \'function\' ? revertirVentaEncargoServidorINV05 : null };');
   mod = fabrica(...Object.values(stubs), ...iconos.map(() => () => null), () => null);
 } catch (e) {
   console.log('[FAIL] carga del módulo — ' + String(e && e.stack || e).slice(0, 400));
@@ -53,13 +56,14 @@ function estado(inicial) {
   s.set = (x) => { s.v = typeof x === 'function' ? x(s.v) : x; };
   return s;
 }
-function montar({ conectado = true, conServidor = true, lineas = [{ productoId: 'AGUA', cantidad: 8, precioUnitario: 1 }] } = {}) {
+function montar({ conectado = true, conServidor = true, lineas = [{ productoId: 'AGUA', cantidad: 8, precioUnitario: 1 }], estadoInicial = 'Pendiente' } = {}) {
   const srv = { llamadas: [], fallar: false, aplicadas: new Map() };
   const cliente = {
     from: () => { throw new Error('sin lectura en la prueba'); },
     rpc: async (nombre, args) => {
       srv.llamadas.push({ nombre, args: JSON.parse(JSON.stringify(args)) });
       if (srv.fallar) return { data: null, error: { message: 'sin red' } };
+      if (nombre === 'revertir_venta_stock_carrito_pm09' && !srv.aplicadas.has(args.p_venta_operation_id)) return { data: null, error: { message: 'venta_stock_no_encontrada' } };
       if (srv.aplicadas.has(args.p_operation_id)) return { data: { ok: true, replayed: true, movimientos: [] }, error: null };
       srv.aplicadas.set(args.p_operation_id, args);
       return { data: { ok: true, replayed: false, movimientos: [] }, error: null };
@@ -67,19 +71,24 @@ function montar({ conectado = true, conServidor = true, lineas = [{ productoId: 
   };
   window.__nubeActiva = conectado;
   window.getSupabaseClient = async () => cliente;
-  const encargos = estado([{ id: 'EN1', clienteId: 'CL', numero: '7', fechaEntrega: '2026-12-30', fechaCreacion: '2026-12-22', señal: 0, localId: 'L1', empresaId: 'E1', estado: 'Pendiente', total: 8, lineas, cobros: [] }]);
+  const encargos = estado([{ id: 'EN1', clienteId: 'CL', numero: '7', fechaEntrega: '2026-12-30', fechaCreacion: '2026-12-22', señal: 0, localId: 'L1', empresaId: 'E1', estado: estadoInicial, total: 8, lineas, cobros: [] }]);
   const productos = estado([{ id: 'AGUA', nombre: 'Agua', unidad: 'ud', stock: 157, costo: 0.25, precioVenta: 1, ivaVenta: 10, localId: 'L1', empresaId: 'E1', tipo: 'materia_prima', activo: true }]);
   const local = [];
   const venderLote = (l, o) => { local.push({ l, o }); return { ok: true, n: l.length, ventaId: o.operationId, movimientos: [] }; };
+  const devolverLote = (l, o) => { local.push({ l, o, devolucion: true }); return { ok: true, n: l.length, movimientos: [] }; };
+  const revertir = conServidor && mod.revertirVentaEncargoServidorINV05
+    ? (datos) => mod.revertirVentaEncargoServidorINV05({ ...datos, empresaId: 'E1', localId: 'L1', setProductos: productos.set, setMovimientos: () => {} })
+    : null;
   const confirmar = conServidor && mod.confirmarVentaEncargoServidorINV05
     ? (datos) => mod.confirmarVentaEncargoServidorINV05({ ...datos, empresaId: 'E1', localId: 'L1', setProductos: productos.set, setMovimientos: () => {} })
     : null;
   const logica = () => mod.crearLogicaEncargos({
     encargos: encargos.v, setEncargos: encargos.set, registrarAuditoria() {}, productos: productos.v,
     clientes: [{ id: 'CL', nombre: 'Cliente ficticio', empresaId: 'E1', activo: true }],
-    setProductos: productos.set, setMovimientos() {}, venderLote, devolverLote: () => ({ ok: true, n: 0, movimientos: [] }),
+    setProductos: productos.set, setMovimientos() {}, venderLote, devolverLote,
     localActivoId: 'L1', empresaId: 'E1', locales: [{ id: 'L1', empresaId: 'E1', activo: true }],
     confirmarVentaEncargoServidor: confirmar,
+    revertirVentaEncargoServidor: revertir,
   });
   return { srv, encargos, local, logica };
 }
@@ -124,7 +133,25 @@ ok('6. sin productos: se entrega sin venta en el servidor', r?.ok === true && !m
 
 // 7
 ok('7a. la pantalla espera la respuesta', /const resultado = await entregarEncargo\(e2\.id, medioPagoEntrega\);/.test(fuenteApp) && /const resultado = await entregarEncargo\(e2\.id, medioPagoEntrega\);/.test(fuente));
-ok('7b. la app pasa la función del servidor', /confirmarVentaEncargoServidor: \(datos\) => confirmarVentaEncargoServidorINV05\(/.test(fuenteApp));
+// 8
+m = montar();
+await m.logica().entregarEncargo('EN1', 'Efectivo');
+r = await m.logica().devolverEncargo('EN1', { motivo: 'El cliente lo devuelve' });
+const rev = m.srv.llamadas.filter((c) => c.nombre === 'revertir_venta_stock_carrito_pm09');
+ok('8a. devolver revierte la venta de la entrega en el servidor', rev.length === 1 && rev[0].args.p_venta_operation_id === 'entrega-encargo:EN1' && rev[0].args.p_operation_id === 'devolucion-encargo:EN1' && /devuelve/.test(rev[0].args.p_motivo || ''), JSON.stringify(rev.map((c) => c.args)));
+ok('8b. queda devuelto y sin devolución local', r?.ok === true && estadoDe(m) === 'Devuelto' && !m.local.some((x) => x.devolucion), JSON.stringify(r));
+m = montar({ estadoInicial: 'Entregado' });
+r = await m.logica().devolverEncargo('EN1', { motivo: 'Entrega antigua' });
+ok('8c. entrega anterior al cambio: devuelto sin mover stock en ningún sitio', r?.ok === true && estadoDe(m) === 'Devuelto' && !m.local.length, JSON.stringify(r));
+m = montar({ estadoInicial: 'Entregado' });
+m.srv.fallar = true;
+r = await m.logica().devolverEncargo('EN1', { motivo: 'Sin red' });
+ok('8d. servidor caído: error y sigue entregado', r?.ok === false && estadoDe(m) === 'Entregado' && !m.local.length, JSON.stringify(r));
+m = montar({ conectado: false, estadoInicial: 'Entregado' });
+r = await m.logica().devolverEncargo('EN1', { motivo: 'Modo local' });
+ok('8e. modo local: devolución con el motor local', r?.ok === true && m.local.some((x) => x.devolucion) && estadoDe(m) === 'Devuelto', JSON.stringify(r));
+ok('8f. la pantalla espera la devolución', /const resultado = await devolverEncargo\(devolverId, \{ motivo: motivoDevolver \}\);/.test(fuenteApp));
+ok('7b. la app pasa la función del servidor', /confirmarVentaEncargoServidor: \(datos\) => confirmarVentaEncargoServidorINV05\(/.test(fuenteApp) && /revertirVentaEncargoServidor: \(datos\) => revertirVentaEncargoServidorINV05\(/.test(fuenteApp));
 const bloque = (s) => { const a = s.indexOf('// INV-05 (22/12/2026)'); const b = s.indexOf('// FIN INV-05', a); return a < 0 || b < 0 ? null : s.slice(a, b); };
 ok('7c. fuente.js y la copia legible coinciden', bloque(fuenteApp) && bloque(fuenteApp) === bloque(fuente));
 

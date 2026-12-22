@@ -1,0 +1,61 @@
+# Fase 1 del inventario: avance
+
+22/12/2026. Autorizada por el propietario **solo en QA**. Nada se ha publicado ni aplicado en producción.
+QA-A1 sigue intacto (98 pagos, misma huella antes y después de cada migración).
+
+## Resumen
+
+| Hallazgo | Qué se ha hecho | Servidor QA | Pruebas |
+|---|---|---|---|
+| [INV-15](11_ERRORES_Y_RIESGOS.md#inv-15) | Solo Propietario o Encargado crean, cambian o borran proveedores. Los demás cargos pueden volver a guardar la lista sin cambios (la sincronización la reenvía entera). | Migración `20261222230000_inv15_proveedores_permisos` aplicada | PGlite, 15 comprobaciones |
+| [INV-04](11_ERRORES_Y_RIESGOS.md#inv-04) | «Recibir sin albarán» da entrada en el servidor (`registrar_entrada_stock`) y solo entonces marca el pedido. Si falla, el pedido no cambia; el reintento no cuenta dos veces. | Sin migración (función existente) | 12 comprobaciones con la lógica real |
+| [INV-02](11_ERRORES_Y_RIESGOS.md#inv-02) e [INV-12](11_ERRORES_Y_RIESGOS.md#inv-12) | Casilla «¿Se cuenta con decimales?» en la ficha (se propone sola para kg, g, L, ml). Al editar, los decimales y el mínimo se confirman en el servidor antes de guardar. No deja quitar decimales si el stock los tiene. | Migración `20261222231000_inv02_cantidades_producto` aplicada | PGlite (20) y ficha (22) |
+| [INV-05](11_ERRORES_Y_RIESGOS.md#inv-05) | Entregar un encargo descuenta el stock en el servidor en una sola operación (`registrar_venta_stock_carrito_pm09`, también con stock por espacios). Devolverlo revierte esa venta (`revertir_venta_stock_carrito_pm09`); si la entrega es anterior a este cambio, se marca devuelto sin mover stock, porque el del servidor nunca bajó. Si el servidor falla, el encargo no cambia. En modo local se mantiene el motor local. | Sin migración (funciones existentes) | 21 comprobaciones con la lógica real |
+
+Batería completa tras cada paso: 429 pruebas bien. Solo falla `tests/netlify-publish-boundary.mjs`, como antes de empezar (necesita la publicación real).
+PGlite: 42 de 42.
+
+## Simulación de un día de trabajo
+
+La simulación de la auditoría se ha vuelto a ejecutar con el programa actual
+([resultado](simulacion/resultado-jornada-fase1.txt); el original está en
+[resultado-jornada.txt](simulacion/resultado-jornada.txt)).
+
+**Antes: 7 de 25 bien. Ahora: 12 de 25.**
+
+Pasan a estar bien: S03 (12,5 kg de chocolate), S04 (merma de 0,25 kg), S10 (recibir sin albarán),
+S21 (stock mínimo) y S25 (entrega de encargo).
+
+La simulación se ha ajustado para conectar las piezas igual que la app (espera la respuesta del
+servidor, pasa las funciones del servidor y crea o edita el producto como la ficha). Sin ese ajuste
+seguía llamando a las funciones a la antigua y no medía los cambios.
+En S25 aparece un error de `registrar_encargo`: es la copia del documento del encargo, que la base de la simulación no incluye. No afecta al stock.
+
+## Pendiente de la fase 1
+
+| Hallazgo | Estado | Por qué |
+|---|---|---|
+| [INV-06](11_ERRORES_Y_RIESGOS.md#inv-06) Conteo y ventas simultáneas | Sin empezar | Hay que cambiar la función que aplica los conteos (`pm12_confirmar_ajuste_stock`, unos 10.000 caracteres) y su versión por espacios. Diseño previsto: guardar en cada línea cuándo se contó y que el servidor sume los movimientos posteriores. |
+| [INV-03](11_ERRORES_Y_RIESGOS.md#inv-03) Anular o corregir albaranes | Sin empezar | Necesita una función de servidor de anulación que revierta la entrada con su identidad. Existe `revertir_operacion_stock_espacio` para el modo por espacios; falta la del modo normal y conectar la pantalla. |
+| [INV-01](11_ERRORES_Y_RIESGOS.md#inv-01) Producción | En diseño | Necesita una función nueva que, en una sola operación, descuente ingredientes y sume el elaborado, y un nuevo tipo de movimiento `PRODUCCION` en las tablas de stock. También debe funcionar con stock por espacios. |
+
+Se ha adelantado INV-05 a INV-06 porque reutiliza funciones que ya existen; INV-06 e INV-01 tocan
+el núcleo del stock y se harán con calma, con su prueba PGlite primero.
+
+## Límites conocidos de lo hecho
+
+- **INV-04:** como en la confirmación de albaranes, la recepción necesita conexión con el servidor.
+  El cálculo de coste y stock en el equipo se sigue haciendo antes de llamar al servidor (es INV-11,
+  fase 2).
+- **INV-02:** si otro equipo con la ficha antigua guarda el catálogo, puede volver a escribir el valor
+  antiguo de «decimales» en la ficha; el stock del servidor no cambia. La carga desde el servidor ya
+  trae los decimales y la precisión, así que se corrige al recargar.
+- **INV-05:** devolver un encargo entregado exige Propietario o Encargado (lo pide la función del
+  servidor que revierte ventas).
+- No se ha probado todavía en QA con una sesión real de Cajero/a ni de Encargado; las pruebas usan
+  PGlite y la lógica real del programa con un servidor simulado.
+
+## Producción
+
+Nada. Para llevar estas dos migraciones y el código a producción hace falta una autorización
+expresa del propietario, paso a paso, como en las fases anteriores.

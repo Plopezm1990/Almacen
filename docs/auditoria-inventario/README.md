@@ -13,3 +13,4 @@ Empieza por el [resumen ejecutivo](01_RESUMEN_EJECUTIVO.md).
 | [09](09_AUTOMATIZACION_IA.md) · [10](10_ANALISIS_COMPETENCIA.md) | Automatización y competencia |
 | [11](11_ERRORES_Y_RIESGOS.md) · [15](15_BACKLOG_PRIORIZADO.md) | 36 hallazgos y orden de trabajo |
 | [12](12_PROPUESTA_DE_REDISENO.md) · [13](13_PLAN_DE_IMPLEMENTACION.md) · [14](14_PLAN_DE_PRUEBAS.md) | Rediseño, plan y pruebas |
+| [16](16_AVANCE_FASE_1.md) | Avance de la fase 1 (solo QA): qué está hecho y qué falta |

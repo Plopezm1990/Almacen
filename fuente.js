@@ -107633,7 +107633,7 @@ function GestionAlmacen() {
   // Solo se conecta la CONSULTA: las acciones de cierre siguen sin pasarse a esta pantalla, como hasta ahora.
   const consultarCierreCajaA10 = typeof consultarCierreCajaA10Directo === "function" ? consultarCierreCajaA10Directo : typeof estacionesCierreCajaPM5?.consultarCierreCajaA10 === "function" ? estacionesCierreCajaPM5.consultarCierreCajaA10 : null;
   const { addCliente, updateCliente, deleteCliente, anonimizarCliente } = crearLogicaClientes({ clientes, setClientes, registrarAuditoria, empresaId: empresaDelLocalActivo?.id || null, actorNombre: nombreActivoEmpleado || "Propietario/a" });
-  const { addEncargo, updateEncargo, deleteEncargo, cancelarEncargo, entregarEncargo, devolverEncargo, registrarAnticipoEncargo, revertirAnticipoEncargo, devolverAnticipoEncargo } = crearLogicaEncargos({ encargos, setEncargos, registrarAuditoria, productos, clientes, setProductos, setMovimientos, venderLote, devolverLote, localActivoId, empresaId: empresaDelLocalActivo?.id || null, locales, confirmarVentaEncargoServidor: (datos) => confirmarVentaEncargoServidorINV05({ ...datos, empresaId: empresaDelLocalActivo?.id || null, localId: localActivoId, setProductos, setMovimientos }) });
+  const { addEncargo, updateEncargo, deleteEncargo, cancelarEncargo, entregarEncargo, devolverEncargo, registrarAnticipoEncargo, revertirAnticipoEncargo, devolverAnticipoEncargo } = crearLogicaEncargos({ encargos, setEncargos, registrarAuditoria, productos, clientes, setProductos, setMovimientos, venderLote, devolverLote, localActivoId, empresaId: empresaDelLocalActivo?.id || null, locales, confirmarVentaEncargoServidor: (datos) => confirmarVentaEncargoServidorINV05({ ...datos, empresaId: empresaDelLocalActivo?.id || null, localId: localActivoId, setProductos, setMovimientos }), revertirVentaEncargoServidor: (datos) => revertirVentaEncargoServidorINV05({ ...datos, empresaId: empresaDelLocalActivo?.id || null, localId: localActivoId, setProductos, setMovimientos }) });
   const { traspasarStock, traspasarEntreLocales } = crearLogicaTraspasos({ productos, setProductos, movimientos, setMovimientos, setTraspasos, registrarAuditoria, localActivoId, locales });
   const { addArqueo, deleteArqueo, leerBorradorArqueo } = crearLogicaCaja({ arqueos, setArqueos, movimientosCaja, setMovimientosCaja, localActivoId, empresaId: empresaDelLocalActivo?.id || null });
   const { registrarMovimientoCaja, eliminarMovimientoCaja, leerBorradorMovimientoCaja } = crearLogicaMovimientosCaja({ movimientosCaja, setMovimientosCaja, arqueos, setArqueos, registrarAuditoria, localActivoId, empresaId: empresaDelLocalActivo?.id || null });
@@ -113792,8 +113792,45 @@ async function confirmarVentaEncargoServidorINV05({ empresaId, localId, encargo,
   }
   return { ok: true, replayed: !!resultado.replayed, ventaId: operationId, movimientos: Array.isArray(resultado.movimientos) ? resultado.movimientos : [], n: (lineas || []).length };
 }
+// Devolución de un encargo entregado: revierte en el servidor la venta de la entrega. Si la entrega
+// es anterior a INV-05 (el servidor no tiene esa venta), el stock del servidor nunca bajó y no se toca.
+const fechasDevolucionEncargoINV05 = /* @__PURE__ */ new Map();
+async function revertirVentaEncargoServidorINV05({ empresaId, localId, encargo, motivo, setProductos, setMovimientos, esContextoVigente = () => true }) {
+  if (typeof window === "undefined" || window.__nubeActiva !== true || typeof window.getSupabaseClient !== "function") {
+    return { ok: false, error: "Conéctate al servidor para devolver el encargo. No se ha marcado como devuelto." };
+  }
+  if (!empresaId || !localId || !encargo?.id) return { ok: false, error: "Elige un local antes de devolver el encargo." };
+  const operationId = `devolucion-encargo:${encargo.id}`;
+  if (!fechasDevolucionEncargoINV05.has(operationId)) fechasDevolucionEncargoINV05.set(operationId, todayISO());
+  let resultado;
+  try {
+    const cliente = await window.getSupabaseClient();
+    const respuesta = await cliente.rpc("revertir_venta_stock_carrito_pm09", {
+      p_operation_id: operationId,
+      p_venta_operation_id: `entrega-encargo:${encargo.id}`,
+      p_fecha: fechasDevolucionEncargoINV05.get(operationId),
+      p_motivo: String(motivo || "").trim()
+    });
+    if (respuesta.error) throw respuesta.error;
+    resultado = respuesta.data;
+    if (resultado?.ok !== true) throw new Error("reverso_respuesta_invalida");
+  } catch (error) {
+    const mensaje = String(error?.message || "");
+    if (mensaje.includes("venta_stock_no_encontrada")) return { ok: true, sinVentaServidor: true, movimientos: [] };
+    if (mensaje.includes("venta_stock_ya_revertida")) return { ok: true, replayed: true, movimientos: [] };
+    if (mensaje.includes("no_autorizad")) return { ok: false, codigo: "no_autorizado", error: "Solo el Propietario o el Encargado pueden devolver un encargo entregado." };
+    if (mensaje.includes("operation_id_conflict")) return { ok: false, codigo: "operation_id_conflict", error: "Esta devolución ya se registró con otros datos. Actualiza la pantalla y revisa el encargo." };
+    return { ok: false, codigo: "conflicto_persistencia", error: "No se pudo confirmar la devolución con el servidor. El encargo sigue entregado; vuelve a pulsar para reintentar." };
+  }
+  try {
+    await sincronizarStockPm07({ setProductos, setMovimientos, empresaId, localActivoId: localId, esContextoVigente });
+  } catch {
+    // El stock ya está confirmado en el servidor; se verá al recargar.
+  }
+  return { ok: true, replayed: !!resultado.replayed, movimientos: Array.isArray(resultado.movimientos) ? resultado.movimientos : [] };
+}
 // FIN INV-05
-function crearLogicaEncargos({ encargos, setEncargos, registrarAuditoria, productos, clientes = [], setProductos, setMovimientos, venderLote, devolverLote, localActivoId, empresaId = null, locales = [], confirmarVentaEncargoServidor = null }) {
+function crearLogicaEncargos({ encargos, setEncargos, registrarAuditoria, productos, clientes = [], setProductos, setMovimientos, venderLote, devolverLote, localActivoId, empresaId = null, locales = [], confirmarVentaEncargoServidor = null, revertirVentaEncargoServidor = null }) {
   function localDeEncargo(e2) {
     if (!e2) return null;
     if (e2.localId) return e2.localId;
@@ -113914,7 +113951,7 @@ function crearLogicaEncargos({ encargos, setEncargos, registrarAuditoria, produc
     }
     return { ok: true, replayed: !!resultadoVenta.replayed, ventaId: resultadoVenta.ventaId, movimientos: resultadoVenta.movimientos, n: resultadoVenta.n };
   }
-  function devolverEncargo(encargoOrId, { motivo } = {}) {
+  async function devolverEncargo(encargoOrId, { motivo } = {}) {
     const id = typeof encargoOrId === "string" ? encargoOrId : encargoOrId && encargoOrId.id;
     const actual = encargos.find((e2) => e2.id === id);
     if (!actual) return { ok: false, codigo: "referencia_inexistente", error: "El encargo no existe o ya no est\xE1 disponible." };
@@ -113928,7 +113965,14 @@ function crearLogicaEncargos({ encargos, setEncargos, registrarAuditoria, produc
     const operationId = `devolucion-encargo:${actual.id}`;
     const lineasConProducto = (actual.lineas || []).filter((ln2) => ln2.productoId);
     let resultadoStock = { ok: true, n: 0, movimientos: [] };
-    if (lineasConProducto.length > 0) {
+    const conServidorINV05 = typeof window !== "undefined" && window.__nubeActiva === true;
+    if (lineasConProducto.length > 0 && conServidorINV05) {
+      if (typeof revertirVentaEncargoServidor !== "function") {
+        return { ok: false, codigo: "conflicto_persistencia", error: "Conéctate al servidor para devolver el encargo. No se ha marcado como devuelto." };
+      }
+      resultadoStock = await revertirVentaEncargoServidor({ encargo: actual, motivo: motivoTexto });
+      if (!resultadoStock || !resultadoStock.ok) return resultadoStock || { ok: false, codigo: "conflicto_persistencia", error: "No se pudo confirmar la devolución con el servidor." };
+    } else if (lineasConProducto.length > 0) {
       resultadoStock = devolverLote(lineasConProducto.map((ln2) => ({
         productoId: ln2.productoId,
         cantidad: ln2.cantidad,
@@ -128505,7 +128549,7 @@ function Encargos({ encargosPendientes, encargos, clientes, productos, addEncarg
     const e2 = encargos.find((x3) => x3.id === devolverId);
     if (!e2) return null;
     return /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => setDevolverId(null), title: "Devolver encargo" }, contextoActivoPM15 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px] mb-2", style: { color: C2.inkSoft } }, "Local: ", contextoActivoPM15), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-3" }, "Se devuelve el stock de los productos del cat\xE1logo. El encargo no se borra: queda marcado como devuelto."), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Motivo de la devoluci\xF3n" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: motivoDevolver, onChange: (ev) => setMotivoDevolver(ev.target.value), placeholder: "Producto defectuoso, cliente insatisfecho…" })), errorDevolver && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2", role: "alert", style: { color: C2.red } }, errorDevolver), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2 mt-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "danger", onClick: async () => {
-      const resultado = devolverEncargo(devolverId, { motivo: motivoDevolver });
+      const resultado = await devolverEncargo(devolverId, { motivo: motivoDevolver });
       if (!resultado || resultado.ok === false) {
         setErrorDevolver(resultado?.error || "No se pudo devolver el encargo.");
         return;
