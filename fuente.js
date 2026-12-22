@@ -107633,7 +107633,7 @@ function GestionAlmacen() {
   // Solo se conecta la CONSULTA: las acciones de cierre siguen sin pasarse a esta pantalla, como hasta ahora.
   const consultarCierreCajaA10 = typeof consultarCierreCajaA10Directo === "function" ? consultarCierreCajaA10Directo : typeof estacionesCierreCajaPM5?.consultarCierreCajaA10 === "function" ? estacionesCierreCajaPM5.consultarCierreCajaA10 : null;
   const { addCliente, updateCliente, deleteCliente, anonimizarCliente } = crearLogicaClientes({ clientes, setClientes, registrarAuditoria, empresaId: empresaDelLocalActivo?.id || null, actorNombre: nombreActivoEmpleado || "Propietario/a" });
-  const { addEncargo, updateEncargo, deleteEncargo, cancelarEncargo, entregarEncargo, devolverEncargo, registrarAnticipoEncargo, revertirAnticipoEncargo, devolverAnticipoEncargo } = crearLogicaEncargos({ encargos, setEncargos, registrarAuditoria, productos, clientes, setProductos, setMovimientos, venderLote, devolverLote, localActivoId, empresaId: empresaDelLocalActivo?.id || null, locales });
+  const { addEncargo, updateEncargo, deleteEncargo, cancelarEncargo, entregarEncargo, devolverEncargo, registrarAnticipoEncargo, revertirAnticipoEncargo, devolverAnticipoEncargo } = crearLogicaEncargos({ encargos, setEncargos, registrarAuditoria, productos, clientes, setProductos, setMovimientos, venderLote, devolverLote, localActivoId, empresaId: empresaDelLocalActivo?.id || null, locales, confirmarVentaEncargoServidor: (datos) => confirmarVentaEncargoServidorINV05({ ...datos, empresaId: empresaDelLocalActivo?.id || null, localId: localActivoId, setProductos, setMovimientos }) });
   const { traspasarStock, traspasarEntreLocales } = crearLogicaTraspasos({ productos, setProductos, movimientos, setMovimientos, setTraspasos, registrarAuditoria, localActivoId, locales });
   const { addArqueo, deleteArqueo, leerBorradorArqueo } = crearLogicaCaja({ arqueos, setArqueos, movimientosCaja, setMovimientosCaja, localActivoId, empresaId: empresaDelLocalActivo?.id || null });
   const { registrarMovimientoCaja, eliminarMovimientoCaja, leerBorradorMovimientoCaja } = crearLogicaMovimientosCaja({ movimientosCaja, setMovimientosCaja, arqueos, setArqueos, registrarAuditoria, localActivoId, empresaId: empresaDelLocalActivo?.id || null });
@@ -113739,7 +113739,61 @@ function historialEncargosPM14(encargos) {
     return { ...e2, total, fechaHistorial, motivoHistorial };
   }).sort((a22, b2) => String(b2.fechaHistorial || "").localeCompare(String(a22.fechaHistorial || "")));
 }
-function crearLogicaEncargos({ encargos, setEncargos, registrarAuditoria, productos, clientes = [], setProductos, setMovimientos, venderLote, devolverLote, localActivoId, empresaId = null, locales = [] }) {
+// INV-05 (22/12/2026): la entrega de un encargo descuenta el stock en el servidor en una sola
+// operación (registrar_venta_stock_carrito_pm09, también con stock por espacios). La identidad es
+// «entrega-encargo:<id>» y la fecha del primer intento se conserva para que un reintento no cuente dos veces.
+const fechasEntregaEncargoINV05 = /* @__PURE__ */ new Map();
+async function confirmarVentaEncargoServidorINV05({ empresaId, localId, encargo, lineas, setProductos, setMovimientos, esContextoVigente = () => true }) {
+  if (typeof window === "undefined" || window.__nubeActiva !== true || typeof window.getSupabaseClient !== "function") {
+    return { ok: false, error: "Conéctate al servidor para entregar el encargo. No se ha marcado como entregado." };
+  }
+  if (!empresaId || !localId || !encargo?.id) return { ok: false, error: "Elige un local antes de entregar el encargo." };
+  const operationId = `entrega-encargo:${encargo.id}`;
+  if (!fechasEntregaEncargoINV05.has(operationId)) fechasEntregaEncargoINV05.set(operationId, todayISO());
+  const referencia = `Encargo ${encargo.numero || ""}`.trim();
+  let resultado;
+  try {
+    const cliente = await window.getSupabaseClient();
+    const respuesta = await cliente.rpc("registrar_venta_stock_carrito_pm09", {
+      p_operation_id: operationId,
+      p_empresa_id: empresaId,
+      p_local_id: localId,
+      p_lineas: (lineas || []).map((ln2) => ({
+        productoId: ln2.productoId,
+        localId,
+        cantidad: Number(ln2.cantidad),
+        motivo: "Venta",
+        referencia,
+        costoUnitario: Number(ln2.costoUnitario) || 0,
+        ingresoUnitario: Number(ln2.precioUnitario) || 0,
+        encargoId: encargo.id,
+        clienteId: encargo.clienteId || null,
+        ventaId: operationId
+      })),
+      p_fecha: fechasEntregaEncargoINV05.get(operationId),
+      p_datos: { origen: "entregarEncargo", encargoId: encargo.id }
+    });
+    if (respuesta.error) throw respuesta.error;
+    resultado = respuesta.data;
+    if (resultado?.ok !== true) throw new Error("venta_respuesta_invalida");
+  } catch (error) {
+    const mensaje = String(error?.message || "");
+    if (mensaje.includes("stock_insuficiente")) return { ok: false, codigo: "stock_insuficiente", error: "No hay stock suficiente para entregar el encargo. Revisa el stock antes de entregarlo." };
+    if (mensaje.includes("unidad_indivisible") || mensaje.includes("precision_cantidad_excedida")) return { ok: false, codigo: "cantidad_invalida", error: "Alguna cantidad del encargo no coincide con la unidad o los decimales del producto." };
+    if (mensaje.includes("no_autorizad")) return { ok: false, codigo: "no_autorizado", error: "Tu cargo no permite registrar esta venta en el local." };
+    if (mensaje.includes("stock_no_configurado") || mensaje.includes("local_inactivo")) return { ok: false, codigo: "stock_no_operativo", error: "El stock de algún producto del encargo no está operativo en el local." };
+    if (mensaje.includes("operation_id_conflict")) return { ok: false, codigo: "operation_id_conflict", error: "Esta entrega ya se registró con otros datos. Actualiza la pantalla y revisa el encargo." };
+    return { ok: false, codigo: "conflicto_persistencia", error: "No se pudo confirmar la entrega con el servidor. El encargo no se ha marcado como entregado; vuelve a pulsar para reintentar." };
+  }
+  try {
+    await sincronizarStockPm07({ setProductos, setMovimientos, empresaId, localActivoId: localId, esContextoVigente });
+  } catch {
+    // El stock ya está confirmado en el servidor; se verá al recargar.
+  }
+  return { ok: true, replayed: !!resultado.replayed, ventaId: operationId, movimientos: Array.isArray(resultado.movimientos) ? resultado.movimientos : [], n: (lineas || []).length };
+}
+// FIN INV-05
+function crearLogicaEncargos({ encargos, setEncargos, registrarAuditoria, productos, clientes = [], setProductos, setMovimientos, venderLote, devolverLote, localActivoId, empresaId = null, locales = [], confirmarVentaEncargoServidor = null }) {
   function localDeEncargo(e2) {
     if (!e2) return null;
     if (e2.localId) return e2.localId;
@@ -113812,7 +113866,7 @@ function crearLogicaEncargos({ encargos, setEncargos, registrarAuditoria, produc
     registrarAuditoria("Cancelar encargo", `${actual.numero || actual.id} \xB7 ${motivoTexto}`);
     return { ok: true, tieneCobrosPendientesDeResolver: cobrosConfirmados.length > 0, cobros: cobrosConfirmados };
   }
-  function entregarEncargo(encargoOrId, medioPago = "Efectivo") {
+  async function entregarEncargo(encargoOrId, medioPago = "Efectivo") {
     if (!localActivoId) return { ok: false, codigo: "contexto_no_autorizado", error: "Selecciona un local para gestionar la entrega de encargos." };
     const id = typeof encargoOrId === "string" ? encargoOrId : encargoOrId && encargoOrId.id;
     const actual = encargos.find((e2) => e2.id === id);
@@ -113829,7 +113883,14 @@ function crearLogicaEncargos({ encargos, setEncargos, registrarAuditoria, produc
       precioUnitario: ln2.precioUnitario
     }));
     let resultadoVenta = { ok: true, n: 0, ventaId: operationId, movimientos: [] };
-    if (lineasParaVender.length > 0) {
+    const conServidorINV05 = typeof window !== "undefined" && window.__nubeActiva === true;
+    if (lineasParaVender.length > 0 && conServidorINV05) {
+      if (typeof confirmarVentaEncargoServidor !== "function") {
+        return { ok: false, codigo: "conflicto_persistencia", error: "Conéctate al servidor para entregar el encargo. No se ha marcado como entregado." };
+      }
+      resultadoVenta = await confirmarVentaEncargoServidor({ encargo: actual, lineas: lineasParaVender.map((ln2) => ({ ...ln2, costoUnitario: Number((productos || []).find((p22) => p22.id === ln2.productoId)?.costo) || 0 })) });
+      if (!resultadoVenta || !resultadoVenta.ok) return resultadoVenta || { ok: false, codigo: "conflicto_persistencia", error: "No se pudo confirmar la entrega con el servidor." };
+    } else if (lineasParaVender.length > 0) {
       resultadoVenta = venderLote(lineasParaVender, {
         tipo: "VENTA_ENCARGO",
         medioPago,
@@ -128476,7 +128537,7 @@ function Encargos({ encargosPendientes, encargos, clientes, productos, addEncarg
     )), errorEntrega && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2", role: "alert", style: { color: C2.red } }, errorEntrega), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: async () => {
       if (entregaBloqueadaPM14.current) return;
       entregaBloqueadaPM14.current = true;
-      const resultado = entregarEncargo(e2.id, medioPagoEntrega);
+      const resultado = await entregarEncargo(e2.id, medioPagoEntrega);
       setTimeout(() => { entregaBloqueadaPM14.current = false; }, 750);
       if (!resultado || resultado.ok === false) {
         setErrorEntrega(resultado?.error || "No se pudo entregar el encargo.");
