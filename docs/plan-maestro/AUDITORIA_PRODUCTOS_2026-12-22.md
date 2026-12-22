@@ -80,6 +80,17 @@ Corrección en el servidor (22/12, **aplicada solo en QA**):
 
   Al deshacerse el bloque no quedó nada: el agua sigue a 0,99 €, el historial tiene 0 filas, la cuenta de pruebas sigue desactivada y la huella de QA-A1 no cambia.
 - Producción: no se ha tocado. Tiene la función con la huella anterior, así que esta misma migración vale allí; aplicarla necesita autorización expresa.
-- Pendiente en la pantalla: avisar cuando el servidor rechaza un guardado de productos (hoy se queda en cola sin aviso claro).
+- Aviso en la pantalla (22/12, hecho en la rama, sin publicar):
+  - Antes, cuando el servidor rechazaba un guardado de productos por conflicto, la franja roja decía «Comprueba tu conexión o reintenta», aunque reintentar no lo arregla.
+  - Ahora el puente de almacenamiento (`index-storage-bootstrap.js`) devuelve qué producto y qué dato rechazó el servidor. La franja lo dice con el nombre del producto, por ejemplo: «El servidor no ha aceptado tu cambio en «Agua 50 cl (QA)»: el precio de venta se cambió a la vez en otro equipo. Tu cambio solo está en este equipo: descártalo para ver lo guardado.»
+  - El botón «Descartar mi cambio» (`window.__descartarCambiosProductos`) vuelve a la lista del servidor: quita el cambio de la cola, la base y la intención de venta pendientes, y recarga la página. Si no puede leer el servidor, no toca nada y lo dice.
+  - Un corte de red o un rechazo por permisos siguen con su aviso de siempre.
+  - Prueba: `tests/rediseno/productos-rechazo-aviso-contract.mjs`. Marcas de caché: `index-storage-bootstrap.js?v=productos-rechazo-20261222` y `fuente.js?v=productos-rechazo-20261222`.
+  - Comprobado en el navegador con QA-A2 y la cuenta de pruebas, reactivada solo durante la prueba. El rechazo lo simuló el propio navegador, sin llegar a QA:
+    - el aviso sale en el ordenador y en el móvil (390 px, sin desbordarse de lado);
+    - al descartar, la cola queda vacía, el aviso desaparece y el agua vuelve a 0,99 €.
+
+    En QA no se escribió nada: el agua sigue a 0,99 €, el historial tiene 0 filas y la huella de QA-A1 no cambia. La cuenta quedó desactivada.
+  - Nota para la prueba: tras recargar, la aplicación vuelve a guardar la lista sin cambios; el servidor lo acepta por la vía rápida, sin escribir nada. Una simulación que rechace todos los guardados hace reaparecer el aviso, pero eso es efecto de la simulación.
 
 En el navegador de pruebas se quitó la cola local del guardado fallido (se guardó copia), para que no se reintente durante la prueba de D-28b. El agua sigue a 0,99 € en QA.
