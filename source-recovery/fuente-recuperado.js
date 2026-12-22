@@ -391,6 +391,162 @@ async function leerHistorialPreciosS4(empresaId, productoId) {
     return { ok: false, error: "No se pudo cargar el historial de precios." };
   }
 }
+// Sección 4 (22/12/2026): foto del producto en el espacio privado «productos-fotos»
+// (<empresa>/<local>/<producto>.jpg). En el producto solo se guarda la ruta (fotoRuta).
+const FOTOS_ESPACIO_S4 = "productos-fotos";
+const urlsFotoS4 = /* @__PURE__ */ new Map();
+function rutaFotoProductoS4(empresaId, localId, productoId) {
+  if (!empresaId || !localId || !productoId) return null;
+  const carpeta = (t) => String(t).replace(/\//g, "_");
+  return `${carpeta(empresaId)}/${carpeta(localId)}/${String(productoId).replace(/[^A-Za-z0-9._-]/g, "_")}.jpg`;
+}
+function hayNubeFotosS4() {
+  return typeof window !== "undefined" && window.__nubeActiva && typeof window.getSupabaseClient === "function";
+}
+async function reducirFotoS4(archivo, { lado = 800, maxBytes = 300 * 1024 } = {}) {
+  if (!archivo || !/^image\//.test(archivo.type || "")) throw new Error("El archivo no es una imagen.");
+  const url = URL.createObjectURL(archivo);
+  try {
+    const img = await new Promise((ok, mal) => {
+      const i = new Image();
+      i.onload = () => ok(i);
+      i.onerror = () => mal(new Error("No se pudo leer la imagen."));
+      i.src = url;
+    });
+    const anchoOriginal = img.naturalWidth || 1;
+    const altoOriginal = img.naturalHeight || 1;
+    const escala = Math.min(1, lado / Math.max(anchoOriginal, altoOriginal));
+    const lienzo = document.createElement("canvas");
+    lienzo.width = Math.max(1, Math.round(anchoOriginal * escala));
+    lienzo.height = Math.max(1, Math.round(altoOriginal * escala));
+    const ctx = lienzo.getContext("2d");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, lienzo.width, lienzo.height);
+    ctx.drawImage(img, 0, 0, lienzo.width, lienzo.height);
+    for (const calidad of [0.85, 0.75, 0.65, 0.55, 0.45]) {
+      const blob = await new Promise((ok) => lienzo.toBlob(ok, "image/jpeg", calidad));
+      if (blob && blob.size <= maxBytes) return blob;
+    }
+    throw new Error("La foto pesa demasiado incluso reducida.");
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+async function subirFotoProductoS4(empresaId, localId, productoId, archivo) {
+  const ruta = rutaFotoProductoS4(empresaId, localId, productoId);
+  if (!hayNubeFotosS4() || !ruta) return { ok: false, error: "Con\xE9ctate al servidor para guardar la foto." };
+  let foto;
+  try {
+    foto = await reducirFotoS4(archivo);
+  } catch (e) {
+    return { ok: false, error: e?.message || "No se pudo preparar la foto." };
+  }
+  try {
+    const supabase = await window.getSupabaseClient();
+    const { error } = await supabase.storage.from(FOTOS_ESPACIO_S4).upload(ruta, foto, { upsert: true, contentType: "image/jpeg", cacheControl: "3600" });
+    if (error) {
+      const sinPermiso = /row-level|policy|unauthori|403/i.test(String(error.message || "") + " " + String(error.statusCode || ""));
+      return { ok: false, error: sinPermiso ? "No tienes permiso para cambiar la foto de este producto." : "No se pudo subir la foto." };
+    }
+    urlsFotoS4.delete(ruta);
+    return { ok: true, ruta, version: Date.now() };
+  } catch (_e) {
+    return { ok: false, error: "No se pudo subir la foto." };
+  }
+}
+async function urlFotoProductoS4(ruta) {
+  if (!ruta) return null;
+  const guardada = urlsFotoS4.get(ruta);
+  if (guardada && guardada.caduca > Date.now()) return guardada.url;
+  if (!hayNubeFotosS4()) return null;
+  try {
+    const supabase = await window.getSupabaseClient();
+    const { data, error } = await supabase.storage.from(FOTOS_ESPACIO_S4).createSignedUrl(ruta, 3600);
+    if (error || !data?.signedUrl) return null;
+    urlsFotoS4.set(ruta, { url: data.signedUrl, caduca: Date.now() + 50 * 60 * 1e3 });
+    return data.signedUrl;
+  } catch (_e) {
+    return null;
+  }
+}
+async function quitarFotoProductoS4(ruta) {
+  if (!ruta) return { ok: true };
+  if (!hayNubeFotosS4()) return { ok: false, error: "Con\xE9ctate al servidor para quitar la foto." };
+  try {
+    const supabase = await window.getSupabaseClient();
+    const { error } = await supabase.storage.from(FOTOS_ESPACIO_S4).remove([ruta]);
+    if (error) return { ok: false, error: "No se pudo quitar la foto." };
+    urlsFotoS4.delete(ruta);
+    return { ok: true };
+  } catch (_e) {
+    return { ok: false, error: "No se pudo quitar la foto." };
+  }
+}
+function MiniaturaFotoS4({ ruta, version, nombre, tam = 32 }) {
+  const [url, setUrl] = (0, import_react4.useState)(null);
+  (0, import_react4.useEffect)(() => {
+    let vivo = true;
+    setUrl(null);
+    urlFotoProductoS4(ruta).then((u22) => {
+      if (vivo) setUrl(u22);
+    });
+    return () => {
+      vivo = false;
+    };
+  }, [ruta, version]);
+  const caja = { width: tam, height: tam, borderRadius: tam > 48 ? 12 : 6, flex: `0 0 ${tam}px`, background: C2.surface2 || C2.surface, border: `1px solid ${C2.line}`, objectFit: "cover", display: "inline-block" };
+  if (!url) return /* @__PURE__ */ import_react4.default.createElement("span", { "aria-hidden": "true", style: caja });
+  const src = version ? `${url}${url.includes("?") ? "&" : "?"}v=${encodeURIComponent(version)}` : url;
+  return /* @__PURE__ */ import_react4.default.createElement("img", { src, alt: tam > 48 ? `Foto de ${nombre || "el producto"}` : "", loading: "lazy", style: caja, onError: () => setUrl(null) });
+}
+function FotoProductoS4({ producto, acciones, onCambio }) {
+  const [ocupado, setOcupado] = (0, import_react4.useState)(false);
+  const [mensaje, setMensaje] = (0, import_react4.useState)("");
+  const [error, setError] = (0, import_react4.useState)("");
+  const entrada = (0, import_react4.useRef)(null);
+  if (!producto) return null;
+  const tieneFoto = !!producto.fotoRuta;
+  const elegir = async (e2) => {
+    const archivo = e2.target.files && e2.target.files[0];
+    e2.target.value = "";
+    if (!archivo || !acciones) return;
+    setOcupado(true);
+    setError("");
+    setMensaje("Subiendo la foto\u2026");
+    const r22 = await acciones.subir(producto.id, archivo);
+    if (!r22.ok) {
+      setOcupado(false);
+      setMensaje("");
+      setError(r22.error || "No se pudo subir la foto.");
+      return;
+    }
+    const g22 = onCambio({ fotoRuta: r22.ruta, fotoVersion: r22.version });
+    setOcupado(false);
+    if (g22 && g22.ok === false) {
+      setMensaje("");
+      setError(g22.error || "La foto se ha subido, pero no se ha podido guardar en el producto.");
+      return;
+    }
+    setMensaje("Foto guardada.");
+  };
+  const quitar = async () => {
+    if (!acciones || !tieneFoto) return;
+    setOcupado(true);
+    setError("");
+    setMensaje("Quitando la foto\u2026");
+    const r22 = await acciones.quitar(producto.fotoRuta);
+    if (!r22.ok) {
+      setOcupado(false);
+      setMensaje("");
+      setError(r22.error || "No se pudo quitar la foto.");
+      return;
+    }
+    onCambio({ fotoRuta: null, fotoVersion: null });
+    setOcupado(false);
+    setMensaje("Foto quitada.");
+  };
+  return /* @__PURE__ */ import_react4.default.createElement(Bloque, { titulo: "Foto" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex flex-wrap items-center gap-3" }, tieneFoto ? /* @__PURE__ */ import_react4.default.createElement(MiniaturaFotoS4, { ruta: producto.fotoRuta, version: producto.fotoVersion, nombre: producto.nombre, tam: 96 }) : /* @__PURE__ */ import_react4.default.createElement("span", { className: "text-[12px] flex items-center justify-center text-center", style: { width: 96, height: 96, borderRadius: 12, border: `1px dashed ${C2.line}`, color: C2.inkSoft } }, "Sin foto"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex flex-col gap-2", style: { minWidth: 0, flex: "1 1 200px" } }, acciones ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex flex-wrap gap-2" }, /* @__PURE__ */ import_react4.default.createElement("input", { ref: entrada, type: "file", accept: "image/*", style: { display: "none" }, tabIndex: -1, "aria-hidden": "true", onChange: elegir }), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", small: true, disabled: ocupado, onClick: () => entrada.current && entrada.current.click() }, tieneFoto ? "Cambiar foto" : "A\xF1adir foto"), tieneFoto && /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", small: true, disabled: ocupado, onClick: quitar }, "Quitar foto")) : /* @__PURE__ */ import_react4.default.createElement("p", { className: "text-[12px]", style: { color: C2.inkSoft } }, "Para a\xF1adir una foto, con\xE9ctate al servidor."), /* @__PURE__ */ import_react4.default.createElement("p", { className: "text-[11.5px]", style: { color: C2.inkSoft } }, "Se reduce antes de subirla y se guarda al momento."), /* @__PURE__ */ import_react4.default.createElement("p", { "aria-live": "polite", className: "text-[12px]", style: { color: error ? C2.red || C2.ink : C2.inkSoft } }, error || mensaje))));
+}
 function motivoKardexV6(m22) {
   const MAPA = {
     VENTA: "Venta",
@@ -7220,7 +7376,11 @@ function GestionAlmacen() {
       fichasCosto: fichasCostoDelLocalActivo,
       updateFichaCosto,
       ajustarProductoPorOtro,
-      leerHistorialPrecios: (productoId) => leerHistorialPreciosS4(empresaDelLocalActivo?.id || null, productoId)
+      leerHistorialPrecios: (productoId) => leerHistorialPreciosS4(empresaDelLocalActivo?.id || null, productoId),
+      fotosProducto: empresaDelLocalActivo?.id && localActivoId ? {
+        subir: (productoId, archivo) => subirFotoProductoS4(empresaDelLocalActivo.id, localActivoId, productoId, archivo),
+        quitar: (ruta) => quitarFotoProductoS4(ruta)
+      } : null
     }
   ), tab === "historial_producto" && /* @__PURE__ */ import_react4.default.createElement(
     HistorialProducto,
@@ -20943,7 +21103,7 @@ function Proveedores({ proveedores, addProveedor, updateProveedor, deleteProveed
     setConfirmDeleteId(null);
   } }, "S\xED, eliminar"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setConfirmDeleteId(null) }, "Cancelar"))));
 }
-function Productos({ productos, proveedores, proveedorPorId, addProducto, updateProducto, deleteProducto, reactivarProducto, registrarSalida, clasificacionABC, almacenCongelado, movimientos = [], fichasCosto = [], updateFichaCosto, ajustarProductoPorOtro, leerHistorialPrecios = null }) {
+function Productos({ productos, proveedores, proveedorPorId, addProducto, updateProducto, deleteProducto, reactivarProducto, registrarSalida, clasificacionABC, almacenCongelado, movimientos = [], fichasCosto = [], updateFichaCosto, ajustarProductoPorOtro, leerHistorialPrecios = null, fotosProducto = null }) {
   const submitBloqueadoProductoPM10 = import_react4.default.useRef(false);
   const [showForm, setShowForm] = (0, import_react4.useState)(false);
   const [showAjusteCruce, setShowAjusteCruce] = (0, import_react4.useState)(false);
@@ -21267,7 +21427,7 @@ function Productos({ productos, proveedores, proveedorPorId, addProducto, update
   ), productosFiltrados.length === 0 ? /* @__PURE__ */ import_react4.default.createElement(Empty, { text: soloStockBajo && !busqueda.trim() ? "Ning\xFAn producto est\xE1 por debajo de su stock m\xEDnimo." : `Ning\xFAn producto coincide con "${busqueda}".` }) : /* @__PURE__ */ import_react4.default.createElement(Card, { style: { padding: 0 } }, /* @__PURE__ */ import_react4.default.createElement("table", { className: "w-full text-[12.5px]" }, /* @__PURE__ */ import_react4.default.createElement("thead", null, /* @__PURE__ */ import_react4.default.createElement("tr", { style: { color: C2.inkSoft, borderBottom: `1px solid ${C2.line}` } }, /* @__PURE__ */ import_react4.default.createElement("th", { className: "text-left font-medium py-2.5 px-3" }, "Producto"), /* @__PURE__ */ import_react4.default.createElement("th", { className: "text-left font-medium py-2.5 px-3" }, "Stock"), /* @__PURE__ */ import_react4.default.createElement("th", { className: "text-left font-medium py-2.5 px-3" }, "Costo s/IVA"), /* @__PURE__ */ import_react4.default.createElement("th", { className: "text-left font-medium py-2.5 px-3" }, "PVP c/IVA"), /* @__PURE__ */ import_react4.default.createElement("th", { className: "text-left font-medium py-2.5 px-3" }, "Margen"), /* @__PURE__ */ import_react4.default.createElement("th", { className: "text-center font-medium py-2.5 px-3" }, "ABC"), /* @__PURE__ */ import_react4.default.createElement("th", { className: "text-left font-medium py-2.5 px-3" }))), /* @__PURE__ */ import_react4.default.createElement("tbody", null, productosFiltrados.map((p22) => {
     const margen = margenDe(p22);
     const bajo = p22._pm07Servidor ? p22._pm07BajoMinimo === true : Number(p22.stock) < Number(p22.stockMinimo || 0);
-    return /* @__PURE__ */ import_react4.default.createElement("tr", { key: p22.id, style: { borderBottom: `1px solid ${C2.line}`, opacity: p22.activo === false ? 0.55 : 1 } }, /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-2.5 px-3" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "font-medium flex items-center gap-1.5" }, p22.nombre, p22.activo === false && /* @__PURE__ */ import_react4.default.createElement(Pill2, { color: C2.inkSoft }, "Archivado"), esNoMercancia(p22) && /* @__PURE__ */ import_react4.default.createElement(Pill2, { color: C2.inkSoft }, p22.tipo), p22.tipo === "consumible" && /* @__PURE__ */ import_react4.default.createElement(Pill2, { color: C2.accent }, "consumible"), p22.tipo === "elaborado" && /* @__PURE__ */ import_react4.default.createElement(Pill2, { color: C2.amber }, "elaborado")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, [p22.codigo, p22.categoria, p22.ubicacion].filter(Boolean).join(" \xB7 "), p22.proveedorId && proveedorPorId(p22.proveedorId) ? ` \xB7 ${proveedorPorId(p22.proveedorId).nombre}` : "")), /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-2.5 px-3 mono" }, p22.stock, " ", p22.unidad, bajo && /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement(Pill2, { color: C2.amber }, "bajo m\xEDnimo")), (p22.tipo === "elaborado" || Number(p22.precioVenta) > 0) && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] mt-0.5", style: { color: C2.inkSoft } }, fmt(p22.stockPisoVenta || 0), " en piso \xB7 ", fmt((Number(p22.stock) || 0) - (Number(p22.stockPisoVenta) || 0)), " en almac\xE9n")), /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-2.5 px-3 mono" }, "\u20AC", fmt(p22.costo), Number(p22.costo) > 0 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px]", style: { color: C2.inkSoft } }, "c/IVA \u20AC", fmt(costoConIva(p22)), " \xB7 ", ivaCompraDe(p22), "%", udsPorCaja(p22) > 1 && /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, " \xB7 caja ", udsPorCaja(p22), " = \u20AC", fmt(costoCaja(p22))))), /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-2.5 px-3 mono" }, "\u20AC", fmt(p22.precioVenta), Number(p22.precioVenta) > 0 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px]", style: { color: C2.inkSoft } }, "neto \u20AC", fmt(precioNeto(p22)), " \xB7 IVA ", ivaDe(p22), "%")), /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-2.5 px-3 mono", style: { color: margen == null ? C2.inkSoft : margen < 15 ? C2.red : C2.accent } }, margen == null ? precioNeto(p22) > 0 ? "Falta el coste" : "\u2014" : margen < 15 ? [/* @__PURE__ */ import_react4.default.createElement(TriangleAlert, { key: "mg1", size: 12, style: { display: "inline", verticalAlign: "-2px", marginRight: 3 } }), `${fmt(margen)}%`] : `${fmt(margen)}%`), /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-2.5 px-3 text-center" }, esNoMercancia(p22) ? /* @__PURE__ */ import_react4.default.createElement(Pill2, { color: C2.inkSoft }, "\u2014") : /* @__PURE__ */ import_react4.default.createElement(Pill2, { color: (clasificacionABC[p22.id] || "C") === "A" ? C2.red : (clasificacionABC[p22.id] || "C") === "B" ? C2.amber : C2.inkSoft }, clasificacionABC[p22.id] || "C")), /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-2.5 px-3" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2 justify-end" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => setKardexId(p22.id) }, "Kardex"), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => openEdit(p22) }, "Editar"), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => duplicarProductoS4(p22) }, "Duplicar"), !almacenCongelado && /* @__PURE__ */ import_react4.default.createElement(
+    return /* @__PURE__ */ import_react4.default.createElement("tr", { key: p22.id, style: { borderBottom: `1px solid ${C2.line}`, opacity: p22.activo === false ? 0.55 : 1 } }, /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-2.5 px-3" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "font-medium flex items-center gap-1.5" }, p22.fotoRuta && /* @__PURE__ */ import_react4.default.createElement(MiniaturaFotoS4, { ruta: p22.fotoRuta, version: p22.fotoVersion, nombre: p22.nombre }), p22.nombre, p22.activo === false && /* @__PURE__ */ import_react4.default.createElement(Pill2, { color: C2.inkSoft }, "Archivado"), esNoMercancia(p22) && /* @__PURE__ */ import_react4.default.createElement(Pill2, { color: C2.inkSoft }, p22.tipo), p22.tipo === "consumible" && /* @__PURE__ */ import_react4.default.createElement(Pill2, { color: C2.accent }, "consumible"), p22.tipo === "elaborado" && /* @__PURE__ */ import_react4.default.createElement(Pill2, { color: C2.amber }, "elaborado")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, [p22.codigo, p22.categoria, p22.ubicacion].filter(Boolean).join(" \xB7 "), p22.proveedorId && proveedorPorId(p22.proveedorId) ? ` \xB7 ${proveedorPorId(p22.proveedorId).nombre}` : "")), /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-2.5 px-3 mono" }, p22.stock, " ", p22.unidad, bajo && /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement(Pill2, { color: C2.amber }, "bajo m\xEDnimo")), (p22.tipo === "elaborado" || Number(p22.precioVenta) > 0) && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] mt-0.5", style: { color: C2.inkSoft } }, fmt(p22.stockPisoVenta || 0), " en piso \xB7 ", fmt((Number(p22.stock) || 0) - (Number(p22.stockPisoVenta) || 0)), " en almac\xE9n")), /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-2.5 px-3 mono" }, "\u20AC", fmt(p22.costo), Number(p22.costo) > 0 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px]", style: { color: C2.inkSoft } }, "c/IVA \u20AC", fmt(costoConIva(p22)), " \xB7 ", ivaCompraDe(p22), "%", udsPorCaja(p22) > 1 && /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, " \xB7 caja ", udsPorCaja(p22), " = \u20AC", fmt(costoCaja(p22))))), /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-2.5 px-3 mono" }, "\u20AC", fmt(p22.precioVenta), Number(p22.precioVenta) > 0 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px]", style: { color: C2.inkSoft } }, "neto \u20AC", fmt(precioNeto(p22)), " \xB7 IVA ", ivaDe(p22), "%")), /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-2.5 px-3 mono", style: { color: margen == null ? C2.inkSoft : margen < 15 ? C2.red : C2.accent } }, margen == null ? precioNeto(p22) > 0 ? "Falta el coste" : "\u2014" : margen < 15 ? [/* @__PURE__ */ import_react4.default.createElement(TriangleAlert, { key: "mg1", size: 12, style: { display: "inline", verticalAlign: "-2px", marginRight: 3 } }), `${fmt(margen)}%`] : `${fmt(margen)}%`), /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-2.5 px-3 text-center" }, esNoMercancia(p22) ? /* @__PURE__ */ import_react4.default.createElement(Pill2, { color: C2.inkSoft }, "\u2014") : /* @__PURE__ */ import_react4.default.createElement(Pill2, { color: (clasificacionABC[p22.id] || "C") === "A" ? C2.red : (clasificacionABC[p22.id] || "C") === "B" ? C2.amber : C2.inkSoft }, clasificacionABC[p22.id] || "C")), /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-2.5 px-3" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2 justify-end" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => setKardexId(p22.id) }, "Kardex"), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => openEdit(p22) }, "Editar"), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => duplicarProductoS4(p22) }, "Duplicar"), !almacenCongelado && /* @__PURE__ */ import_react4.default.createElement(
       Btn,
       {
         small: true,
@@ -21323,7 +21483,7 @@ function Productos({ productos, proveedores, proveedorPorId, addProducto, update
       }
     },
     procesandoSalida ? "Registrando…" : "Confirmar salida"
-  ), errorSalida && import_react4.default.createElement("p", { role: "alert", className: "text-[12px] mt-2" }, errorSalida)), editFor && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => setEditFor(null), title: "Editar producto", ancho: "max-w-2xl" }, /* @__PURE__ */ import_react4.default.createElement(Bloque, { titulo: "1 \xB7 Identificaci\xF3n" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid md:grid-cols-2 gap-x-3" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Nombre" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: editForm.nombre, onChange: (e2) => setEditForm({ ...editForm, nombre: e2.target.value }) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "C\xF3digo / SKU" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: editForm.codigo, onChange: (e2) => setEditForm({ ...editForm, codigo: e2.target.value }) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Categor\xEDa" }, /* @__PURE__ */ import_react4.default.createElement(CampoCategoria, { value: editForm.categoria, onChange: (v22) => setEditForm({ ...editForm, categoria: v22 }), enUso: productos.map((p3) => p3.categoria) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Departamento" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: editForm.departamento, onChange: (e2) => setEditForm({ ...editForm, departamento: e2.target.value }), className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } }, DEPARTAMENTOS.map((d2) => /* @__PURE__ */ import_react4.default.createElement("option", { key: d2, value: d2 }, d2)))), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Unidad de medida" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: editForm.unidad, onChange: (e2) => setEditForm({ ...editForm, unidad: e2.target.value }) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Tipo de producto" }, /* @__PURE__ */ import_react4.default.createElement(
+  ), errorSalida && import_react4.default.createElement("p", { role: "alert", className: "text-[12px] mt-2" }, errorSalida)), editFor && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => setEditFor(null), title: "Editar producto", ancho: "max-w-2xl" }, /* @__PURE__ */ import_react4.default.createElement(FotoProductoS4, { producto: productos.find((p22) => p22.id === editFor), acciones: fotosProducto, onCambio: (datos) => updateProducto(editFor, datos) }), /* @__PURE__ */ import_react4.default.createElement(Bloque, { titulo: "1 \xB7 Identificaci\xF3n" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid md:grid-cols-2 gap-x-3" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Nombre" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: editForm.nombre, onChange: (e2) => setEditForm({ ...editForm, nombre: e2.target.value }) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "C\xF3digo / SKU" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: editForm.codigo, onChange: (e2) => setEditForm({ ...editForm, codigo: e2.target.value }) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Categor\xEDa" }, /* @__PURE__ */ import_react4.default.createElement(CampoCategoria, { value: editForm.categoria, onChange: (v22) => setEditForm({ ...editForm, categoria: v22 }), enUso: productos.map((p3) => p3.categoria) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Departamento" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: editForm.departamento, onChange: (e2) => setEditForm({ ...editForm, departamento: e2.target.value }), className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } }, DEPARTAMENTOS.map((d2) => /* @__PURE__ */ import_react4.default.createElement("option", { key: d2, value: d2 }, d2)))), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Unidad de medida" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: editForm.unidad, onChange: (e2) => setEditForm({ ...editForm, unidad: e2.target.value }) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Tipo de producto" }, /* @__PURE__ */ import_react4.default.createElement(
     "select",
     {
       value: editForm.tipo,
