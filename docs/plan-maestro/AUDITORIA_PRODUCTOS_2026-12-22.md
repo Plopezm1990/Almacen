@@ -51,6 +51,7 @@ Origen: capturas del propietario desde el móvil en las que el formulario «Edit
     - En el producto solo se guardan `fotoRuta` y `fotoVersion`; la función del servidor que mezcla los productos campo a campo los acepta sin cambios.
     - Se ve con un enlace firmado de una hora, guardado en memoria 50 minutos.
     - La lista enseña una miniatura de 32 px junto al nombre, también en las tarjetas del móvil.
+    - El botón del producto en el TPV («Venta rápida») enseña la foto en 40 px encima del nombre; sin foto, el botón queda como antes. Probado en QA-A2 en ordenador y móvil (los botones mantienen su altura y el móvil no desborda).
     - Sin conexión dice «Para añadir una foto, conéctate al servidor.».
   - Pruebas:
     - `tests/rediseno/producto-fotos-pglite-contract.mjs` (PGlite), 23 comprobaciones: editor, solo lectura, otra empresa, otro local, rutas mal formadas, `qa-pruebas` intacto, permisos de ejecución y reaplicación.
@@ -62,9 +63,9 @@ Origen: capturas del propietario desde el móvil en las que el formulario «Edit
     - Al terminar: espacio vacío, agua a 0,99 €, cuenta desactivada y QA-A1 sin cambios.
   - Límites:
     - La miniatura descarga la foto de 800 px; con muchos productos con foto convendrá una versión pequeña aparte (las transformaciones de imagen de Supabase dependen del plan).
-    - El TPV y las etiquetas aún no enseñan la foto.
+    - Las etiquetas aún no enseñan la foto.
     - Al quitar la foto, el producto conserva `fotoRuta: null` (el guardado mezcla campos, no los borra).
-  - Marca: `fuente.js?v=productos-fotos-20261222`. Producción: necesita autorización expresa para la migración.
+  - Marca: `fuente.js?v=productos-fotos-tpv-20261222`. Producción: necesita autorización expresa para la migración.
 - No enviar campos vacíos que el producto no tenía. **Hecho (22/12), sin publicar:** «Editar producto» carga como "" los campos que el producto no tiene (stock mínimo en piso, código de barras, zona…); al guardar ya no se añaden a la lista. Si se vacía un campo que sí tenía valor, se sigue guardando vacío. Prueba: `tests/rediseno/productos-campos-vacios-contract.mjs`. Marca: `fuente.js?v=productos-vacios-20261222`.
 
 ## 5. Estado
