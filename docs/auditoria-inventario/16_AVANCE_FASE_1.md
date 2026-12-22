@@ -1,6 +1,6 @@
 # Fase 1 del inventario: avance
 
-22/12/2026. Autorizada por el propietario **solo en QA**. Nada se ha publicado ni aplicado en producción.
+22/12/2026. Autorizada por el propietario **solo en QA**. El 23/12, con su autorización, se aplicaron en producción las cinco migraciones (ver «Producción», más abajo). El programa nuevo todavía no está publicado.
 QA-A1 sigue intacto (98 pagos, misma huella antes y después de cada migración).
 
 ## Resumen
@@ -44,7 +44,7 @@ aceite), S09 (ajuste entre productos), S13 y S15 (albarán rehecho o con la cone
 Para llevarlo a producción hace falta una autorización aparte. El paquete está preparado en
 [`supabase/production-migrations/inventario-fase1/`](../../supabase/production-migrations/inventario-fase1/README.md):
 orden, huellas, comprobaciones de solo lectura antes y después, y un «deshacer» ensayado para cada
-migración. La comprobación previa ya se ha pasado en producción (solo lectura): todo correcto.
+migración. **Aplicado en producción el 23/12** (ver «Producción»).
 
 ## Límites conocidos de lo hecho
 
@@ -71,5 +71,19 @@ migración. La comprobación previa ya se ha pasado en producción (solo lectura
 
 ## Producción
 
-Nada. Para llevar estas dos migraciones y el código a producción hace falta una autorización
-expresa del propietario, paso a paso, como en las fases anteriores.
+**Migraciones aplicadas el 23/12/2026** con la autorización expresa del propietario, una a una y
+en este orden, sin `db push` ni `migration repair`:
+
+1. Comprobación previa (solo lectura): todo correcto. Las seis dependencias coinciden con QA.
+   Producción tenía 9 operaciones y 9 movimientos de stock.
+2. INV-15 → guardia, regla de borrado y disparador con las huellas de QA.
+3. INV-02 → función con la huella y los permisos de QA.
+4. INV-03 → igual.
+5. INV-06 → `pm12_confirmar_ajuste_stock` pasa de `2723d312…` a `d3bf09e4…`, como en QA.
+6. INV-01 → las dos funciones y los dos tipos de movimiento, con las huellas de QA.
+7. Comprobación posterior (`POSTFLIGHT_solo_lectura.sql`): las 11 filas salen bien. Siguen 9
+   operaciones y 9 movimientos: no se tocó ningún dato.
+
+**Programa: sin publicar.** Las migraciones son compatibles con el programa que hay hoy en
+producción. Publicar el programa nuevo (que además lleva el trabajo de Productos P1–P3) necesita
+otra autorización.
