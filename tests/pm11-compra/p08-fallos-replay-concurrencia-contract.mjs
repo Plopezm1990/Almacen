@@ -59,6 +59,7 @@ const ctx = {
   uid: (() => { let n = 0; return () => `uid-${++n}`; })(),
   todayISO: () => '2026-09-07'
 };
+ctx.window = { __nubeActiva: true };
 vm.createContext(ctx);
 vm.runInContext(src.slice(pm10Ini, pm10Fin), ctx);
 vm.runInContext(src.slice(p05Ini, pedidosIni), ctx);
@@ -86,6 +87,8 @@ function procesador({ lineas, operationId, concurrencyKey }) {
 }
 function crear(snapshot = structuredClone(estado), procesarRecepcion = procesador) {
   return ctx.crearLogicaPedidos({
+    // INV-04 (22/12/2026): la recepción directa se confirma en el servidor antes de tocar el pedido.
+    confirmarRecepcionServidor: async () => ({ ok: true }),
     pedidos: snapshot,
     setPedidos: fn => { mutaciones += 1; estado = fn(estado); },
     productos, proveedores, setProductos: () => {}, setMovimientos: () => {},
@@ -95,7 +98,7 @@ function crear(snapshot = structuredClone(estado), procesarRecepcion = procesado
 
 // Primer intento real desde versión 0.
 let logica = crear();
-let r = logica.recibirPedido('ped-1', [{ productoId: 'p1', cantidad: 2, precioBruto: 2, ivaPct: 10 }], 'rx-a');
+let r = await logica.recibirPedido('ped-1', [{ productoId: 'p1', cantidad: 2, precioBruto: 2, ivaPct: 10 }], 'rx-a');
 assert.equal(r.ok, true, JSON.stringify(r));
 assert.equal(estado[0].items[0].cantidadRecibida, 2);
 assert.equal(estado[0].recepcionesPM11.length, 1);
@@ -103,7 +106,7 @@ const mutTrasPrimera = mutaciones;
 
 // Mismo closure/snapshot obsoleto + otro attemptId: el procesador detecta la misma
 // versión física. P08 debe fallar cerrado, no crear un segundo evento ni sumar pedido.
-r = logica.recibirPedido('ped-1', [{ productoId: 'p1', cantidad: 2, precioBruto: 2, ivaPct: 10 }], 'rx-b-stale');
+r = await logica.recibirPedido('ped-1', [{ productoId: 'p1', cantidad: 2, precioBruto: 2, ivaPct: 10 }], 'rx-b-stale');
 assert.equal(r.ok, false);
 assert.equal(r.codigo, 'conflicto_estado_previo');
 assert.equal(mutaciones, mutTrasPrimera, 'snapshot obsoleto no vuelve a mutar el pedido');
@@ -113,7 +116,7 @@ assert.equal(estado[0].recepcionesPM11.length, 1);
 // Tras reconstruir desde estado actualizado, la versión física cambia y una nueva
 // recepción real sí es aceptada.
 logica = crear();
-r = logica.recibirPedido('ped-1', [{ productoId: 'p1', cantidad: 2, precioBruto: 2, ivaPct: 10 }], 'rx-b');
+r = await logica.recibirPedido('ped-1', [{ productoId: 'p1', cantidad: 2, precioBruto: 2, ivaPct: 10 }], 'rx-b');
 assert.equal(r.ok, true, JSON.stringify(r));
 assert.equal(estado[0].items[0].cantidadRecibida, 4);
 assert.equal(estado[0].recepcionesPM11.length, 2);
@@ -123,7 +126,7 @@ assert.equal(efectos.size, 2, 'dos recepciones reales usan dos versiones física
 const antesFallo = structuredClone(estado);
 const mutAntesFallo = mutaciones;
 logica = crear(undefined, () => ({ ok: false, codigo: 'fallo_nube', campo: 'recepcion', error: 'sin confirmación remota' }));
-r = logica.recibirPedido('ped-1', [{ productoId: 'p1', cantidad: 1, precioBruto: 2, ivaPct: 10 }], 'rx-fallo');
+r = await logica.recibirPedido('ped-1', [{ productoId: 'p1', cantidad: 1, precioBruto: 2, ivaPct: 10 }], 'rx-fallo');
 assert.equal(r.ok, false);
 assert.equal(r.codigo, 'fallo_nube');
 assert.equal(mutaciones, mutAntesFallo);

@@ -31,6 +31,7 @@ const ctx = {
   uid: (() => { let n = 0; return () => `p09-uid-${++n}`; })(),
   todayISO: () => '2026-09-07'
 };
+ctx.window = { __nubeActiva: true };
 vm.createContext(ctx);
 vm.runInContext(src.slice(pm10Ini, pm10Fin), ctx);
 vm.runInContext(src.slice(validadoresPedidoIni, pedidosIni), ctx);
@@ -71,6 +72,8 @@ function procesadorFisico({ lineas, operationId, concurrencyKey }) {
 
 function crearLogica(snapshot = structuredClone(estado), localActivoId = 'L1') {
   return ctx.crearLogicaPedidos({
+    // INV-04 (22/12/2026): la recepción directa se confirma en el servidor antes de tocar el pedido.
+    confirmarRecepcionServidor: async () => ({ ok: true }),
     pedidos: snapshot,
     setPedidos: (fn) => { estado = fn(estado); },
     productos,
@@ -104,7 +107,7 @@ function conciliarPedido(pedido) {
 
 // Recepción 1: parcial de las dos líneas.
 let logica = crearLogica();
-let r = logica.recibirPedido('ped-p09', [
+let r = await logica.recibirPedido('ped-p09', [
   { productoId: 'p1', cantidad: 2, precioBruto: 10, ivaPct: 21 },
   { productoId: 'p2', cantidad: 1, precioBruto: 5, ivaPct: 10 }
 ], 'p09-rx-1');
@@ -118,7 +121,7 @@ const stockTrasPrimera = JSON.stringify([...stockFisico]);
 const eventosTrasPrimera = estado[0].recepcionesPM11.length;
 
 // Replay exacto: cero segundo efecto físico/numérico.
-r = logica.recibirPedido('ped-p09', [
+r = await logica.recibirPedido('ped-p09', [
   { productoId: 'p1', cantidad: 2, precioBruto: 10, ivaPct: 21 },
   { productoId: 'p2', cantidad: 1, precioBruto: 5, ivaPct: 10 }
 ], 'p09-rx-1');
@@ -130,7 +133,7 @@ conciliarPedido(estado[0]);
 
 // Recepción 2 desde el snapshot actualizado: completa exactamente el pedido.
 logica = crearLogica();
-r = logica.recibirPedido('ped-p09', [
+r = await logica.recibirPedido('ped-p09', [
   { productoId: 'p1', cantidad: 3, precioBruto: 10, ivaPct: 21 },
   { productoId: 'p2', cantidad: 2, precioBruto: 5, ivaPct: 10 }
 ], 'p09-rx-2');
@@ -150,7 +153,7 @@ assert.equal(efectosFisicos.size, 2, 'dos recepciones reales = dos efectos físi
 // Replay histórico después de completar: sigue siendo cero efecto.
 const stockCompleto = JSON.stringify([...stockFisico]);
 logica = crearLogica();
-r = logica.recibirPedido('ped-p09', [
+r = await logica.recibirPedido('ped-p09', [
   { productoId: 'p1', cantidad: 2, precioBruto: 10, ivaPct: 21 },
   { productoId: 'p2', cantidad: 1, precioBruto: 5, ivaPct: 10 }
 ], 'p09-rx-1');
@@ -283,12 +286,14 @@ let estadoA2 = [{
   items: [{ productoId: 'p1', cantidad: 1, costoUnitario: 10, cantidadRecibida: 0 }]
 }];
 const logicaA2 = ctx.crearLogicaPedidos({
+    // INV-04 (22/12/2026): la recepción directa se confirma en el servidor antes de tocar el pedido.
+    confirmarRecepcionServidor: async () => ({ ok: true }),
   pedidos: structuredClone(estadoA2),
   setPedidos: (fn) => { estadoA2 = fn(estadoA2); },
   productos, proveedores, setProductos: () => {}, setMovimientos: () => {},
   almacenCongelado: false, procesarRecepcion: procesadorFisico, localActivoId: 'L1'
 });
-r = logicaA2.recibirPedido('ped-a2', [{ productoId: 'p1', cantidad: 1, precioBruto: 10, ivaPct: 21 }], 'p09-a2-bloqueado');
+r = await logicaA2.recibirPedido('ped-a2', [{ productoId: 'p1', cantidad: 1, precioBruto: 10, ivaPct: 21 }], 'p09-a2-bloqueado');
 assert.equal(r.ok, false);
 assert.equal(estadoA2[0].items[0].cantidadRecibida, 0);
 estado = estadoSeguro;

@@ -107670,7 +107670,7 @@ function GestionAlmacen() {
   const almacenCongelado = !!conteoAbierto;
   const { addProducto, updateProducto, deleteProducto, reactivarProducto, registrarSalida, ajustarProductoPorOtro } = crearLogicaProductos({ productos, setProductos, movimientos, setMovimientos, registrarAuditoria, almacenCongelado, addGasto, localActivoId, locales, empresaId: empresaDelLocalActivo?.id || null, esContextoVigente: () => localActivoIdRefPm07.current === localActivoId });
   const { diagnosticarStock, corregirProducto, movimientosParaReconciliar } = crearLogicaReconciliacion({ productos, setProductos, movimientos, setMovimientos, registrarAuditoria, localActivoId });
-  const { buscarEnCatalogo, aprenderReferencia, guardarAlbaran, eliminarAlbaran, marcarPagada, confirmarAlbaran, anularAlbaran, recibirConAlbaran, recibirConFotoIA, duplicadosDe, desviacionesDePrecio, procesarRecepcion } = crearLogicaAlbaranes({
+  const { buscarEnCatalogo, aprenderReferencia, guardarAlbaran, eliminarAlbaran, marcarPagada, confirmarAlbaran, anularAlbaran, recibirConAlbaran, recibirConFotoIA, duplicadosDe, desviacionesDePrecio, procesarRecepcion, confirmarRecepcionServidorPM10 } = crearLogicaAlbaranes({
     catalogoProv,
     setCatalogoProv,
     albaranes,
@@ -107692,7 +107692,7 @@ function GestionAlmacen() {
     pagosFacturas,
     setPagosFacturas
   });
-  const { crearPedido, actualizarPedido, eliminarPedido, recibirPedido, cerrarPedido } = crearLogicaPedidos({ pedidos: pedidos2, setPedidos, productos, proveedores, setProductos, setMovimientos, almacenCongelado, procesarRecepcion, localActivoId, locales, empresaId: empresaDelLocalActivo?.id || null });
+  const { crearPedido, actualizarPedido, eliminarPedido, recibirPedido, cerrarPedido } = crearLogicaPedidos({ pedidos: pedidos2, setPedidos, productos, proveedores, setProductos, setMovimientos, almacenCongelado, procesarRecepcion, confirmarRecepcionServidor: confirmarRecepcionServidorPM10, localActivoId, locales, empresaId: empresaDelLocalActivo?.id || null });
   const { addFacturaDirecta, updateFacturaDirecta, deleteFacturaDirecta, marcarPagadaFacturaDirecta, confirmarFacturaConAlbaranes } = crearLogicaFacturasDirectas({ facturasDirectas, setFacturasDirectas, registrarAuditoria, proveedores, proveedorPorId, pagosFacturas, setPagosFacturas, albaranes, setAlbaranes, guardarAlbaran, confirmarAlbaran, almacenCongelado, localActivoId, empresaId: empresaDelLocalActivo?.id || null });
   const { addNomina, updateNomina, deleteNomina } = crearLogicaNominas({ nominas, setNominas, registrarAuditoria, empleados, localActivoId });
   const { crearEntrevista, actualizarEntrevista, finalizarEntrevista, eliminarEntrevista } = crearLogicaEntrevistas({ entrevistas, setEntrevistas, registrarAuditoria });
@@ -112650,6 +112650,22 @@ function snapshotRecepcionPedidoPM11(pedido) {
     Number(it2?.cantidadRecibida) || 0
   ]);
 }
+// INV-04: identidad de la recepción directa en el servidor. Depende solo del pedido (lo ya recibido)
+// y del contenido pedido ahora, así que tras recargar la página se repite igual y el servidor no la
+// cuenta dos veces aunque se hubiera perdido su respuesta.
+function huellaCortaINV04(texto) {
+  let h1 = 2166136261, h2 = 2246822519;
+  const t = String(texto || "");
+  for (let i = 0; i < t.length; i++) {
+    const c = t.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 16777619) >>> 0;
+    h2 = Math.imul(h2 ^ c, 3266489917) >>> 0;
+  }
+  return h1.toString(16).padStart(8, "0") + h2.toString(16).padStart(8, "0");
+}
+function operationIdServidorRecepcionPedidoINV04(pedido, firmaSolicitud) {
+  return `inv04-recepcion-pedido:${String(pedido?.id || "sin-id")}:${huellaCortaINV04(JSON.stringify(snapshotRecepcionPedidoPM11(pedido)) + "|" + String(firmaSolicitud || ""))}`;
+}
 function operationIdEfectoRecepcionPedidoPM11(pedido) {
   return `pm11-efecto-recepcion-pedido:${String(pedido?.id || "sin-id")}:${JSON.stringify(snapshotRecepcionPedidoPM11(pedido))}`;
 }
@@ -112670,7 +112686,7 @@ function firmaEfectoRecepcionPM11({ lineas, proveedorId, fecha, documentoTipo, d
     }))
   });
 }
-function crearLogicaPedidos({ pedidos: pedidos2, setPedidos, productos, proveedores, setProductos, setMovimientos, almacenCongelado, procesarRecepcion, localActivoId, locales = [], empresaId = null }) {
+function crearLogicaPedidos({ pedidos: pedidos2, setPedidos, productos, proveedores, setProductos, setMovimientos, almacenCongelado, procesarRecepcion, confirmarRecepcionServidor = null, localActivoId, locales = [], empresaId = null }) {
   function pedidoEsDelLocalActivo(pedido) {
     if (!pedido) return false;
     if (!localActivoId) return false;
@@ -112717,7 +112733,7 @@ function crearLogicaPedidos({ pedidos: pedidos2, setPedidos, productos, proveedo
     setPedidos((s22) => s22.map((pe2) => pe2.id === pedidoId ? { ...pe2, estado: "Recibido", cerradoManualmente: true } : pe2));
     return true;
   }
-  function recibirPedido(pedidoId, lineas, operationId = null) {
+  async function recibirPedido(pedidoId, lineas, operationId = null) {
     if (almacenCongelado) return errorValidacionPM10("conflicto_estado_previo", "almacen", "El almacén está congelado por un conteo en curso.");
     const pedido = pedidos2.find((pe2) => pe2.id === pedidoId);
     if (!pedidoEsDelLocalActivo(pedido)) return errorValidacionPM10("contexto_no_autorizado", "pedidoId", "Pedido fuera del local activo.");
@@ -112736,18 +112752,27 @@ function crearLogicaPedidos({ pedidos: pedidos2, setPedidos, productos, proveedo
     }
 
     const memoria = operacionesRecepcionPM11Memoria.get(opId);
+    let resultado = null;
     if (memoria) {
       if (memoria.pedidoId !== pedido.id || memoria.firmaSolicitud !== firmaSolicitud) {
         return errorValidacionPM10("operation_id_conflict", "operationId", "La identidad de recepción ya pertenece a otra operación.");
       }
-      return { ok: true, replayed: true, operationId: opId, lineasResueltas: memoria.lineasResueltas || [], avisos: memoria.avisos || [] };
+      // INV-04: la entrada ya se preparó, pero el servidor no la confirmó: solo se reintenta el servidor.
+      if (memoria.estado === "procesando") return errorValidacionPM10("conflicto_estado_previo", "recepcion", "Esta recepción se está confirmando. Espera un momento.");
+      if (memoria.estado === "pendiente_servidor" && memoria.resultado) resultado = memoria.resultado;
+      else return { ok: true, replayed: true, operationId: opId, lineasResueltas: memoria.lineasResueltas || [], avisos: memoria.avisos || [] };
     }
+    // INV-04: sin servidor no se da nada por recibido (antes el stock solo cambiaba en este dispositivo).
+    if (typeof confirmarRecepcionServidor !== "function" || typeof window === "undefined" || window.__nubeActiva !== true) {
+      return errorValidacionPM10("conflicto_persistencia", "recepcion", "Conéctate al servidor para dar entrada a la mercancía. El pedido no se ha marcado como recibido.");
+    }
+    const opServidor = operationIdServidorRecepcionPedidoINV04(pedido, firmaSolicitud);
 
+    if (!resultado) {
     const validacion = validarRecepcionPedidoPM10({ pedido, lineas, productos, localActivoId, modo: "directo" });
     if (!validacion.ok) return validacion;
 
     operacionesRecepcionPM11Memoria.set(opId, { pedidoId: pedido.id, firmaSolicitud, estado: "procesando" });
-    let resultado;
     try {
       resultado = procesarRecepcion({
         lineas: validacion.lineas,
@@ -112774,6 +112799,20 @@ function crearLogicaPedidos({ pedidos: pedidos2, setPedidos, productos, proveedo
     if (!resultado || !Array.isArray(resultado.lineasResueltas)) {
       operacionesRecepcionPM11Memoria.delete(opId);
       return errorValidacionPM10("conflicto_estado_previo", "recepcion", "No se pudo completar la recepción.");
+    }
+    }
+
+    const servidor = await confirmarRecepcionServidor({
+      lineasResueltas: resultado.lineasResueltas,
+      productosNuevos: resultado.productosNuevos || [],
+      operationId: opServidor,
+      documentoId: pedido.id,
+      documentoNumero: pedido.id.slice(-6),
+      origen: "pedido"
+    });
+    if (!servidor || servidor.ok !== true) {
+      operacionesRecepcionPM11Memoria.set(opId, { pedidoId: pedido.id, firmaSolicitud, estado: "pendiente_servidor", resultado });
+      return errorValidacionPM10("conflicto_persistencia", "recepcion", `${servidor?.error || "El servidor no confirmó la entrada de stock."} El pedido no se ha marcado como recibido; vuelve a pulsar para reintentar.`);
     }
 
     const fecha = todayISO();
@@ -119398,7 +119437,7 @@ function crearLogicaAlbaranes({
     procesarRecepcion._pm10Resultados.set(claveEfectoRecepcionPM11, resultadoRecepcionPM10);
     return resultadoRecepcionPM10;
   }
-  async function confirmarRecepcionServidorPM10({ lineasResueltas, productosNuevos = [], operationId, documentoId, documentoNumero }) {
+  async function confirmarRecepcionServidorPM10({ lineasResueltas, productosNuevos = [], operationId, documentoId, documentoNumero, origen = "albaran" }) {
     if (typeof window === "undefined" || !window.__nubeActiva || typeof window.getSupabaseClient !== "function") {
       return { ok: false, error: "La recepción necesita una sesión sincronizada para confirmar productos y stock en el servidor." };
     }
@@ -119431,7 +119470,7 @@ function crearLogicaAlbaranes({
         p_local_id: localActivoId,
         p_lineas: lineasStock,
         ...(usaStockEspacial ? { p_espacio_id: null } : {}),
-        p_datos: { origen: "albaran", documentoId, documentoNumero: documentoNumero || "", version: 1 }
+        p_datos: { origen: origen === "pedido" ? "pedido" : "albaran", documentoId, documentoNumero: documentoNumero || "", version: 1 }
       });
       if (respuesta.error) throw respuesta.error;
       if (!respuesta.data || respuesta.data.ok !== true) return { ok: false, error: "El servidor no confirmó la entrada de stock." };
@@ -119633,7 +119672,7 @@ function crearLogicaAlbaranes({
     setPedidoParaFotoIA(pedido);
     setTab("albaranes");
   }
-  return { buscarEnCatalogo, aprenderReferencia, guardarAlbaran, eliminarAlbaran, marcarPagada, confirmarAlbaran, anularAlbaran, recibirConAlbaran, recibirConFotoIA, duplicadosDe, desviacionesDePrecio, procesarRecepcion };
+  return { buscarEnCatalogo, aprenderReferencia, guardarAlbaran, eliminarAlbaran, marcarPagada, confirmarAlbaran, anularAlbaran, recibirConAlbaran, recibirConFotoIA, duplicadosDe, desviacionesDePrecio, procesarRecepcion, confirmarRecepcionServidorPM10 };
 }
 function crearLogicaRespaldos({
   // datos actuales, para leer y para meter en el respaldo
@@ -123182,7 +123221,7 @@ function Recepcion({ pedidos: pedidos2, proveedorPorId, productoPorId, recibirPe
           onChange: (e2) => setCampo(pe2.id, it2.productoId, "iva", e2.target.value)
         }
       )));
-    }), erroresRecepcion[pe2.id] && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mt-2", style: { color: C2.red } }, erroresRecepcion[pe2.id]), /* @__PURE__ */ import_react4.default.createElement("div", { className: "mt-3 flex flex-wrap gap-2" }, !almacenCongelado && /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: () => recibirConAlbaran(pe2) }, /* @__PURE__ */ import_react4.default.createElement(FileText, { size: 14 }), " Recibir con albar\xE1n"), /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: () => recibirConFotoIA(pe2) }, /* @__PURE__ */ import_react4.default.createElement(Camera, { size: 14 }), " Recibir con foto IA"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => {
+    }), erroresRecepcion[pe2.id] && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mt-2", style: { color: C2.red } }, erroresRecepcion[pe2.id]), /* @__PURE__ */ import_react4.default.createElement("div", { className: "mt-3 flex flex-wrap gap-2" }, !almacenCongelado && /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: () => recibirConAlbaran(pe2) }, /* @__PURE__ */ import_react4.default.createElement(FileText, { size: 14 }), " Recibir con albar\xE1n"), /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: () => recibirConFotoIA(pe2) }, /* @__PURE__ */ import_react4.default.createElement(Camera, { size: 14 }), " Recibir con foto IA"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: async () => {
       if (recepcionesEnCursoPM10.current.has(pe2.id)) return;
       recepcionesEnCursoPM10.current.add(pe2.id);
       setTimeout(() => recepcionesEnCursoPM10.current.delete(pe2.id), 900);
@@ -123210,7 +123249,7 @@ function Recepcion({ pedidos: pedidos2, proveedorPorId, productoPorId, recibirPe
         intento = { firma: firmaIntento, operationId: `rx-ui-${uid()}` };
         operacionesRecepcionRef.current.set(pe2.id, intento);
       }
-      const resultado = recibirPedido(pe2.id, lineasIntento, intento.operationId);
+      const resultado = await recibirPedido(pe2.id, lineasIntento, intento.operationId);
       if (!resultado || resultado.ok === false) {
         setErroresRecepcion((s22) => ({ ...s22, [pe2.id]: resultado?.error || "No se pudo registrar la recepción." }));
         return;
