@@ -4906,5 +4906,7 @@ html[data-la-diseno] #root .relative:has(> svg.lucide-search) > input { padding-
   .la-productos-vista table tbody td:nth-child(5)::before { content: "Margen"; }
   .la-productos-vista table tbody td:nth-child(6)::before { content: "ABC"; }
   .la-productos-vista table tbody td:nth-child(n+2):nth-child(-n+6)::before { display: block; font-family: var(--la-font); font-size: 13px; color: var(--c-ink-soft); margin-bottom: 3px; }
-  .la-productos-vista table tbody td button { white-space: normal; }
+  .la-productos-vista table tbody td { text-align: left !important; }
+  .la-productos-vista table tbody td div:has(> button) { flex-wrap: wrap; justify-content: flex-start; gap: 8px; }
+  .la-productos-vista table tbody td button { white-space: nowrap; }
 }

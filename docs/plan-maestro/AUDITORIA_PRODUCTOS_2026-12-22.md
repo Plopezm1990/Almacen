@@ -26,9 +26,9 @@ Origen: capturas del propietario desde el móvil en las que el formulario «Edit
 | # | Qué se ve | Propuesta |
 |---|---|---|
 | V1 | El formulario de edición es muy largo y «Guardar cambios» queda al final; en móvil hay que bajar mucho | Botones Guardar/Cancelar fijos abajo y cabecera fija **Hecho (22/12):** Guardar/Cancelar quedan fijos abajo; a 390 px se ven sin bajar. |
-| V2 | «Nuevo producto» tiene secciones numeradas y 3 columnas; «Editar» es otro formulario de 2 columnas sin secciones | Usar el mismo formulario con las mismas secciones para crear y editar |
+| V2 | «Nuevo producto» tiene secciones numeradas y 3 columnas; «Editar» es otro formulario de 2 columnas sin secciones | Usar el mismo formulario con las mismas secciones para crear y editar **Hecho (22/12):** «Editar» tiene ahora las mismas secciones numeradas que «Nuevo producto» (Identificación, Alérgenos, Compra, Venta, Almacén). Siguen siendo dos formularios en el código; unirlos en uno solo queda para más adelante. |
 | V3 | «Nuevo producto» se abre dentro de la página, encima de la lista, y la empuja hacia abajo | Abrirlo en una ventana o panel, como «Editar» **Hecho (22/12):** se abre en una ventana como «Editar»; en móvil cabe sin salirse. |
-| V4 | En tablet (820 px) la tabla va muy justa: el stock se parte en 5 líneas y cada fila lleva 3 botones más la papelera | En tablet, tarjetas como en móvil o un menú «⋯» con las acciones |
+| V4 | En tablet (820 px) la tabla va muy justa: el stock se parte en 5 líneas y cada fila lleva 3 botones más la papelera | En tablet, tarjetas como en móvil o un menú «⋯» con las acciones **Hecho (22/12):** entre 768 y 1199 px cada producto es una tarjeta, en dos columnas, con los botones enteros. |
 | V5 | En móvil, cada producto es una tarjeta dentro de otra tarjeta (doble borde), y la lupa del buscador pisa el texto «Buscar…» | Quitar el borde de fuera y dejar sitio a la lupa **Hecho (22/12):** la lupa ya no pisa el texto (sirve para todos los buscadores con lupa) y en móvil desaparece la tarjeta que envolvía las tarjetas de producto. |
 | V6 | El Kardex en móvil muestra cada movimiento como una tarjeta grande, con la fecha en formato técnico (2026-12-21), sin hora y con códigos internos (INICIO_PREPARACION, CONFIRMACION_VENTA) | Lista compacta, con fecha y hora en formato español y textos claros («Venta», «Preparación») **Hecho en parte (22/12):** fecha y hora en formato español y en hora de Madrid, y motivos legibles («Venta confirmada», «Preparación en cocina»…). Falta la lista compacta en móvil. |
 | V7 | «Registrar salida» no dice de qué producto es y escribe el precio con punto («0.90») | Título con el nombre del producto y coma decimal **Hecho (22/12):** el título dice el producto. El precio con punto desaparece con F3, porque ya no hay motivo «Venta». |
@@ -46,5 +46,5 @@ Origen: capturas del propietario desde el móvil en las que el formulario «Edit
 
 - P1 publicado en producción el 22/12 (PR 276 a main y PR 277 a release; antes, PR 278 sincronizó release en main sin cambiar archivos).
 - F1 y F3 hechos y probados; se publican tras la prueba de D-28b de la noche del 22 al 23/12 (commit 953ba178).
-- F2, F4, F5, V1, V3, V5, V7, V8 y parte de V6 hechos en la rama, con pruebas (`productos-f2-stock`, `productos-f4-f5`, `productos-visual-v1-v8`, `productos-visual-v3-v5`) y batería en verde; falta publicarlos.
-- F6, V2, V4, el resto de V6 y la sección 4 esperan a que el propietario decida qué se hace y en qué orden.
+- F2, F4, F5, V1–V5, V7, V8 y parte de V6 hechos en la rama, con pruebas (`productos-f2-stock`, `productos-f4-f5`, `productos-visual-v1-v8`, `productos-visual-v3-v5`, `productos-visual-v2-secciones`, `productos-visual-v4-tablet`) y batería en verde; falta publicarlos.
+- F6, el resto de V6 y la sección 4 esperan a que el propietario decida qué se hace y en qué orden.
