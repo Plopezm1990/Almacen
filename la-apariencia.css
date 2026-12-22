@@ -4860,3 +4860,19 @@ html[data-la-diseno="orbita"]:not([data-la-paleta]):not([data-la-personalizada])
   }
   .la-productos-vista table tbody td button { white-space: normal; }
 }
+
+/* Formularios en móvil (22/12/2026): estos módulos pasan sus rejillas a una sola
+   columna en móvil. Lo que ocupaba varias columnas (col-span-2…) seguía pidiéndolas,
+   el navegador creaba una columna oculta y la primera se quedaba en 0 px: los nombres
+   de los campos salían letra a letra (visto en «Editar producto»). Aquí ocupa la entera. */
+@media (max-width: 767px) {
+  html[data-la-diseno] #root main[data-la-orbita-module="caja"] .grid > [class*="col-span-"],
+  html[data-la-diseno] #root main[data-la-orbita-module="clientes"] .grid > [class*="col-span-"],
+  html[data-la-diseno] #root main[data-la-orbita-module="compras"] .grid > [class*="col-span-"],
+  html[data-la-diseno] #root main[data-la-orbita-module="configuracion"] .grid > [class*="col-span-"],
+  html[data-la-diseno] #root main[data-la-orbita-module="inventario"] .grid > [class*="col-span-"],
+  html[data-la-diseno] #root main[data-la-orbita-module="personal"] .grid > [class*="col-span-"],
+  html[data-la-diseno] #root main[data-la-orbita-module="plataforma"] .grid > [class*="col-span-"] {
+    grid-column: 1 / -1;
+  }
+}
