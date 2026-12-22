@@ -451,6 +451,8 @@ const EXCLUIDAS = new Set([
   // Tarjeta con datáfono independiente (21/12, decisiones D20 y D23): cobro y devolución declarados. Lo prueba:
   //   tests/rediseno/datafono-independiente-pglite-contract.mjs
   '20261221180000_abc_datafono_independiente.sql',
+  // Historial de cambios de precio y coste de Productos (auditoría 22/12); ventana QA posterior a F7.
+  '20261222200000_producto_precio_historial.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -748,6 +750,9 @@ const JUSTIFICACION = {
   ],
   '20261221180000_abc_datafono_independiente.sql': [
     'tests/rediseno/datafono-independiente-pglite-contract.mjs',
+  ],
+  '20261222200000_producto_precio_historial.sql': [
+    'tests/rediseno/producto-precio-historial-pglite-contract.mjs',
   ],
 };
 
