@@ -40,7 +40,7 @@ const cuerpo = src.slice(ini, fin);
 // ---- 3. margenPromedio: misma fórmula (promedio de margenDe sobre productos con
 // precio) en Dashboard (variante Informe) y en el cálculo base. ----
 {
-  assert.match(cuerpo, /const margenPromedio = \(0, import_react4\.useMemo\)\(\(\) => \{\s*const conPrecio = productos\.filter\(\(p22\) => Number\(p22\.precioVenta\) > 0\);\s*if \(!conPrecio\.length\) return 0;\s*const total = conPrecio\.reduce\(\(acc, p22\) => acc \+ \(margenDe\(p22\) \|\| 0\), 0\);\s*return total \/ conPrecio\.length;/, 'margenPromedio base debe usar la fórmula esperada');
+  assert.match(cuerpo, /const margenPromedio = \(0, import_react4\.useMemo\)\(\(\) => \{\s*const conPrecio = productos\.filter\(\(p22\) => Number\(p22\.precioVenta\) > 0 && margenDe\(p22\) !== null\);\s*if \(!conPrecio\.length\) return 0;\s*const total = conPrecio\.reduce\(\(acc, p22\) => acc \+ \(margenDe\(p22\) \|\| 0\), 0\);\s*return total \/ conPrecio\.length;/, 'margenPromedio base debe usar la fórmula esperada');
   assert.ok(cuerpo.includes('const margenPromedioInforme = productosConPrecioInforme.length ? productosConPrecioInforme.reduce((acc, p22) => acc + (margenDe(p22) || 0), 0) / productosConPrecioInforme.length : 0;'), 'margenPromedioInforme debe usar la misma fórmula que margenPromedio');
   console.log('P03_PM20_MARGENPROMEDIO_FORMULA_IDENTICA=PASS');
 }
