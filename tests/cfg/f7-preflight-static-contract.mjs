@@ -455,6 +455,8 @@ const EXCLUIDAS = new Set([
   '20261222200000_producto_precio_historial.sql',
   // Guardado de productos: la normalización de stock compara con el producto del servidor (22/12).
   '20261222210000_productos_guardar_lista_remoto_correcto.sql',
+  // Foto del producto: espacio privado productos-fotos y sus reglas (22/12).
+  '20261222220000_producto_fotos.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -758,6 +760,9 @@ const JUSTIFICACION = {
   ],
   '20261222210000_productos_guardar_lista_remoto_correcto.sql': [
     'tests/rediseno/productos-guardar-lista-remoto-pglite-contract.mjs',
+  ],
+  '20261222220000_producto_fotos.sql': [
+    'tests/rediseno/producto-fotos-pglite-contract.mjs',
   ],
 };
 
