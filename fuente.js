@@ -122032,7 +122032,7 @@ function Productos({ productos, proveedores, proveedorPorId, addProducto, update
       codigoBarras: p22.codigoBarras || "",
       nombre: p22.nombre || "",
       categoria: p22.categoria || "",
-      tipo: p22.tipo || "materia_prima",
+      tipo: p22.tipo || "",
       requierePreparacion: p22.requierePreparacion !== false,
       alergenos: p22.alergenos || [],
       unidad: p22.unidad || "unidad",
@@ -122049,7 +122049,7 @@ function Productos({ productos, proveedores, proveedorPorId, addProducto, update
       zona: p22.zona || "",
       ubicacion: p22.ubicacion || "",
       proveedorId: p22.proveedorId || "",
-      departamento: p22.departamento || "Obrador",
+      departamento: p22.departamento || "Sin asignar",
       contenido: p22.contenido ?? "",
       unidadContenido: p22.unidadContenido || ""
     });
@@ -122069,7 +122069,8 @@ function Productos({ productos, proveedores, proveedorPorId, addProducto, update
     const contenidoAhora = Number(editForm.contenido) || 0;
     const cambioContenido = contenidoAntes > 0 && contenidoAhora > 0 && contenidoAntes !== contenidoAhora;
     const afectadas = cambioContenido ? fichasQueUsan(editFor) : [];
-    const actualizado = updateProducto(editFor, editForm);
+    const datosEdicion = editForm.tipo === "" ? (({ tipo, ...resto }) => resto)(editForm) : editForm;
+    const actualizado = updateProducto(editFor, datosEdicion);
     if (!actualizado || actualizado.ok === false) {
       setEditError(actualizado?.error || "No se pudo actualizar el producto.");
       return;
@@ -122199,7 +122200,7 @@ function Productos({ productos, proveedores, proveedorPorId, addProducto, update
         onClick: () => {
           setErrorSalida("");
           setSalidaFor(p22.id);
-          setSalidaMotivo("Venta");
+          setSalidaMotivo("Merma");
           setSalidaPrecio(Number(p22.precioVenta) > 0 ? String(precioNeto(p22).toFixed(2)) : "");
         }
       },
@@ -122217,7 +122218,6 @@ function Productos({ productos, proveedores, proveedorPorId, addProducto, update
       className: "w-full rounded-lg px-3 py-2 text-[13px]",
       style: { border: `1px solid ${C2.line}`, background: C2.surface }
     },
-    /* @__PURE__ */ import_react4.default.createElement("option", { value: "Venta" }, "Venta"),
     /* @__PURE__ */ import_react4.default.createElement("option", { value: "Merma" }, "Merma / caducidad"),
     /* @__PURE__ */ import_react4.default.createElement("option", { value: "Autoconsumo" }, "Autoconsumo"),
     /* @__PURE__ */ import_react4.default.createElement("option", { value: "Rotura" }, "Rotura / rechazo"),
@@ -122231,7 +122231,7 @@ function Productos({ productos, proveedores, proveedorPorId, addProducto, update
     /* @__PURE__ */ import_react4.default.createElement("option", { value: "Degustaci\xF3n" }, "Degustaci\xF3n"),
     /* @__PURE__ */ import_react4.default.createElement("option", { value: "Producto defectuoso" }, "Producto defectuoso"),
     /* @__PURE__ */ import_react4.default.createElement("option", { value: "Otro" }, "Otro")
-  )), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Cantidad a retirar" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", value: salidaCant, onChange: (e2) => setSalidaCant(e2.target.value), autoFocus: true })), salidaMotivo === "Venta" && /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Precio de venta unitario, sin IVA (\u20AC)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", step: "0.01", value: salidaPrecio, onChange: (e2) => setSalidaPrecio(e2.target.value) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Medio de pago" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: salidaMedioPago, onChange: (e2) => setSalidaMedioPago(e2.target.value), className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: `1px solid ${C2.line}`, background: C2.surface } }, /* @__PURE__ */ import_react4.default.createElement("option", null, "Efectivo"), /* @__PURE__ */ import_react4.default.createElement("option", null, "Tarjeta"), /* @__PURE__ */ import_react4.default.createElement("option", null, "Transferencia"), /* @__PURE__ */ import_react4.default.createElement("option", null, "Otro")))), salidaMotivo !== "Venta" && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mb-3", style: { color: C2.inkSoft } }, "Esto se contar\xE1 como p\xE9rdida al coste, no como venta, cuando mires Resultados."), /* @__PURE__ */ import_react4.default.createElement(
+  ), /* @__PURE__ */ import_react4.default.createElement("p", { className: "text-[11px] mt-1", style: { color: C2.inkSoft } }, "Las ventas se cobran en el TPV (Caja): as\xED salen con ticket y quedan registradas.")), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Cantidad a retirar" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", value: salidaCant, onChange: (e2) => setSalidaCant(e2.target.value), autoFocus: true })), salidaMotivo === "Venta" && /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Precio de venta unitario, sin IVA (\u20AC)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", step: "0.01", value: salidaPrecio, onChange: (e2) => setSalidaPrecio(e2.target.value) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Medio de pago" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: salidaMedioPago, onChange: (e2) => setSalidaMedioPago(e2.target.value), className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: `1px solid ${C2.line}`, background: C2.surface } }, /* @__PURE__ */ import_react4.default.createElement("option", null, "Efectivo"), /* @__PURE__ */ import_react4.default.createElement("option", null, "Tarjeta"), /* @__PURE__ */ import_react4.default.createElement("option", null, "Transferencia"), /* @__PURE__ */ import_react4.default.createElement("option", null, "Otro")))), salidaMotivo !== "Venta" && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mb-3", style: { color: C2.inkSoft } }, "Esto se contar\xE1 como p\xE9rdida al coste, no como venta, cuando mires Resultados."), /* @__PURE__ */ import_react4.default.createElement(
     Btn,
     {
       disabled: procesandoSalida,
@@ -122251,11 +122251,12 @@ function Productos({ productos, proveedores, proveedorPorId, addProducto, update
   ), errorSalida && import_react4.default.createElement("p", { role: "alert", className: "text-[12px] mt-2" }, errorSalida)), editFor && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => setEditFor(null), title: "Editar producto", ancho: "max-w-2xl" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid grid-cols-2 gap-x-3" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Nombre" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: editForm.nombre, onChange: (e2) => setEditForm({ ...editForm, nombre: e2.target.value }) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "C\xF3digo / SKU" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: editForm.codigo, onChange: (e2) => setEditForm({ ...editForm, codigo: e2.target.value }) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Categor\xEDa" }, /* @__PURE__ */ import_react4.default.createElement(CampoCategoria, { value: editForm.categoria, onChange: (v22) => setEditForm({ ...editForm, categoria: v22 }) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Departamento" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: editForm.departamento, onChange: (e2) => setEditForm({ ...editForm, departamento: e2.target.value }), className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } }, DEPARTAMENTOS.map((d2) => /* @__PURE__ */ import_react4.default.createElement("option", { key: d2, value: d2 }, d2)))), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Unidad de medida" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: editForm.unidad, onChange: (e2) => setEditForm({ ...editForm, unidad: e2.target.value }) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Tipo de producto" }, /* @__PURE__ */ import_react4.default.createElement(
     "select",
     {
-      value: editForm.tipo || "materia_prima",
+      value: editForm.tipo,
       onChange: (e2) => setEditForm({ ...editForm, tipo: e2.target.value }),
       className: "w-full rounded-lg px-3 py-2 text-[13px]",
       style: { border: `1px solid ${C2.line}`, background: C2.surface }
     },
+    editForm.tipo === "" && /* @__PURE__ */ import_react4.default.createElement("option", { value: "" }, "Sin indicar (cuenta como materia prima)"),
     /* @__PURE__ */ import_react4.default.createElement("option", { value: "materia_prima" }, "Materia prima (se transforma)"),
     /* @__PURE__ */ import_react4.default.createElement("option", { value: "consumible" }, "Consumible / desechable"),
     /* @__PURE__ */ import_react4.default.createElement("option", { value: "utillaje" }, "Utillaje / menaje (no se consume)"),
