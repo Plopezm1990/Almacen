@@ -67,4 +67,19 @@ Pendiente de decisión del propietario:
 - Corregir la subconsulta (QA primero, con prueba PGlite; producción solo con autorización).
 - En la pantalla, avisar cuando el servidor rechaza un guardado y no enviar campos vacíos que el producto no tenía.
 
+Corrección en el servidor (22/12, **aplicada solo en QA**):
+- Migración `20261222210000_productos_guardar_lista_remoto_correcto.sql`. Solo reemplaza la función de 6 argumentos y antes comprueba la huella anterior `2ffe5a02…`. La huella nueva es `0a74d9ab…` (la misma en PGlite y en QA). Los permisos no cambian (solo `authenticated`).
+- La subconsulta usa el alias `r` y compara con el producto del servidor. `stockMinimoPisoVenta` deja de sustituirse por el valor del servidor: lo escribe una persona y solo vive en la lista, así que su cambio se guarda.
+- Prueba `tests/rediseno/productos-guardar-lista-remoto-pglite-contract.mjs`, con las funciones reales del repositorio:
+  - antes de la corrección, el caso del agua se rechaza y el stock del dispositivo se cuela en la lista;
+  - después, el guardado pasa con el stock del servidor, el mínimo en piso se guarda, la vía rápida sigue igual y los conflictos reales siguen saltando.
+- En QA se repitió el caso real del agua dentro de un bloque que siempre se deshace:
+  - el guardado devuelve ok y el precio pasa a 1 €;
+  - el stock sigue siendo el del servidor;
+  - el historial apunta `precioVenta 0,99 → 1`.
+
+  Al deshacerse el bloque no quedó nada: el agua sigue a 0,99 €, el historial tiene 0 filas, la cuenta de pruebas sigue desactivada y la huella de QA-A1 no cambia.
+- Producción: no se ha tocado. Tiene la función con la huella anterior, así que esta misma migración vale allí; aplicarla necesita autorización expresa.
+- Pendiente en la pantalla: avisar cuando el servidor rechaza un guardado de productos (hoy se queda en cola sin aviso claro).
+
 En el navegador de pruebas se quitó la cola local del guardado fallido (se guardó copia), para que no se reintente durante la prueba de D-28b. El agua sigue a 0,99 € en QA.
