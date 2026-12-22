@@ -807,6 +807,27 @@ const NOMBRES_COLECCION_AVISO_F101 = {
 function nombreColeccionAvisoF101(key) {
   return NOMBRES_COLECCION_AVISO_F101[key] || "datos de la aplicación";
 }
+// ==== AVISO RECHAZO PRODUCTOS (auditoría 22/12) ====
+// Cuando el servidor rechaza un guardado de productos por conflicto, se dice qué producto y qué
+// dato, y se ofrece descartar el cambio. Contrato: tests/rediseno/productos-rechazo-aviso-contract.mjs
+function textoRechazoProductosS4(rechazo, nombre) {
+  const CAMPOS = {
+    precioVenta: "el precio de venta", costo: "el coste", ivaVenta: "el IVA de venta", ivaCompra: "el IVA de compra",
+    nombre: "el nombre", categoria: "la categor\xEDa", unidad: "la unidad", proveedor: "el proveedor",
+    stockMinimo: "el stock m\xEDnimo", stockMinimoPisoVenta: "el stock m\xEDnimo en piso",
+    codigoBarras: "el c\xF3digo de barras", activo: "si est\xE1 activo", archivado: "si est\xE1 archivado"
+  };
+  const quien = nombre ? `\xAB${nombre}\xBB` : "un producto";
+  const r = rechazo || {};
+  let motivo = "el servidor no lo ha aceptado";
+  if (r.tipo === "campo") motivo = `${CAMPOS[r.campo] || "uno de sus datos"} se cambi\xF3 a la vez en otro equipo`;
+  else if (r.tipo === "alta") motivo = "otro equipo ya cre\xF3 un producto con el mismo c\xF3digo interno";
+  else if (r.tipo === "ausente") motivo = "ese producto ya no est\xE1 en el servidor";
+  else if (r.tipo === "contexto") motivo = "no se puede pasar a otra empresa u otro local un producto ya creado";
+  else if (r.tipo === "borrado") motivo = "los productos no se borran: se archivan";
+  return `El servidor no ha aceptado tu cambio en ${quien}: ${motivo}. Tu cambio sigue solo en este equipo; desc\xE1rtalo para ver lo guardado y vuelve a hacerlo.`;
+}
+// ==== FIN AVISO RECHAZO PRODUCTOS ====
 async function saveKey(key, value) {
   // PM12 espacios: plantas y espacios tienen una fuente de verdad propia en
   // Supabase y se modifican mediante RPC. No vuelvas a enviarlos a
@@ -834,7 +855,11 @@ async function saveKey(key, value) {
   }
   try {
     const resultado = await window.storage.set(key, JSON.stringify(value), false);
-    if (resultado?.pendienteSincronizacion && typeof window !== "undefined" && window.dispatchEvent) {
+    if (resultado?.rechazoProductos && typeof window !== "undefined" && window.dispatchEvent) {
+      const rechazo = resultado.rechazoProductos;
+      const producto = Array.isArray(value) ? value.find((p22) => p22 && String(p22.id) === String(rechazo.productoId)) : null;
+      window.dispatchEvent(new CustomEvent("fallo-guardado", { detail: { key, pendiente: true, rechazo, mensaje: textoRechazoProductosS4(rechazo, producto && producto.nombre || "") } }));
+    } else if (resultado?.pendienteSincronizacion && typeof window !== "undefined" && window.dispatchEvent) {
       window.dispatchEvent(new CustomEvent("fallo-guardado", { detail: { key, pendiente: true, mensaje: "Guardado en este equipo; pendiente de confirmación del servidor." } }));
     } else if (resultado?.confirmadoServidor && typeof window !== "undefined" && window.dispatchEvent) {
       window.dispatchEvent(new CustomEvent("guardado-confirmado", { detail: { key } }));
@@ -4968,7 +4993,7 @@ function GestionAlmacen() {
   (0, import_react4.useEffect)(() => {
     function onFalloGuardado(e2) {
       setFallosGuardado((s22) => [
-        { id: uid(), key: e2.detail.key, mensaje: e2.detail.mensaje || "", fecha: (/* @__PURE__ */ new Date()).toISOString() },
+        { id: uid(), key: e2.detail.key, mensaje: e2.detail.mensaje || "", rechazo: e2.detail.rechazo || null, fecha: (/* @__PURE__ */ new Date()).toISOString() },
         ...s22
       ].slice(0, 20));
     }
@@ -7651,8 +7676,16 @@ function GestionAlmacen() {
       className: "text-[12.5px] px-3 py-2 flex items-center justify-between gap-2",
       style: { background: C2.red, color: "#fff", position: "sticky", top: 0, zIndex: 40 }
     },
-    /* @__PURE__ */ import_react4.default.createElement("span", null, "\u26A0 Un cambio no se ha podido guardar (", nombreColeccionAvisoF101(fallosGuardado[0].key), "). Comprueba tu conexi\xF3n o reintenta ahora; mientras tanto queda guardado en este equipo."),
+    fallosGuardado[0].rechazo
+      ? /* @__PURE__ */ import_react4.default.createElement("span", { role: "alert" }, "\u26A0 ", fallosGuardado[0].mensaje, fallosGuardado[0].errorDescartar ? " No se ha podido descartar ahora: no hay conexi\xF3n con el servidor." : "")
+      : /* @__PURE__ */ import_react4.default.createElement("span", null, "\u26A0 Un cambio no se ha podido guardar (", nombreColeccionAvisoF101(fallosGuardado[0].key), "). Comprueba tu conexi\xF3n o reintenta ahora; mientras tanto queda guardado en este equipo."),
     /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2 items-center" },
+      fallosGuardado[0].rechazo && /* @__PURE__ */ import_react4.default.createElement("button", { onClick: async () => {
+        // Auditoría de Productos (22/12): vuelve a lo que guarda el servidor y recarga la lista.
+        const r = typeof window.__descartarCambiosProductos === "function" ? await window.__descartarCambiosProductos() : null;
+        if (r && r.ok) { window.location.reload(); return; }
+        setFallosGuardado((s22) => s22.map((f22, i22) => i22 === 0 ? { ...f22, errorDescartar: true } : f22));
+      }, style: { color: "#fff", fontWeight: 600, textDecoration: "underline" } }, "Descartar mi cambio"),
       /* @__PURE__ */ import_react4.default.createElement("button", { onClick: async () => {
         const key = fallosGuardado[0] && fallosGuardado[0].key;
         if (typeof window.reintentarSincronizacion === "function") await window.reintentarSincronizacion(key);

@@ -1227,6 +1227,47 @@
   function esConflictoBaseProductos(error) {
     return !!(error && typeof error.message === "string" && CONFLICTO_BASE_PRODUCTOS.test(error.message));
   }
+  // Auditoría de Productos (22/12): qué producto y qué campo rechazó el servidor, para que la
+  // pantalla lo diga claro en lugar de «comprueba tu conexión». Contrato:
+  // tests/rediseno/productos-rechazo-aviso-contract.mjs
+  var TIPOS_RECHAZO_PRODUCTOS = {
+    conflicto_alta: "alta", conflicto_ausente: "ausente", conflicto_campo: "campo",
+    cambio_contexto_no_admitido: "contexto", borrado_fisico_no_admitido: "borrado"
+  };
+  function describirRechazoProductos(error) {
+    if (!esConflictoBaseProductos(error)) return null;
+    var m = /^abc_productos_(conflicto_alta|conflicto_ausente|conflicto_campo|cambio_contexto_no_admitido|borrado_fisico_no_admitido)(?::([\s\S]*))?$/.exec(error.message);
+    if (!m) return null;
+    var resto = m[2] || "";
+    var productoId = resto || null;
+    var campo = null;
+    if (m[1] === "conflicto_campo" && resto.lastIndexOf(":") > 0) {
+      productoId = resto.slice(0, resto.lastIndexOf(":"));
+      campo = resto.slice(resto.lastIndexOf(":") + 1) || null;
+    }
+    return { tipo: TIPOS_RECHAZO_PRODUCTOS[m[1]], productoId: productoId, campo: campo };
+  }
+  // «Descartar mi cambio»: vuelve a la lista que guarda el servidor y retira de este equipo el
+  // cambio rechazado (cola, base e intención de venta). Si no se puede leer el servidor, no toca nada.
+  window.__descartarCambiosProductos = async function () {
+    if (!window.__nubeActiva || !window.__nubeCliente) return { ok: false, error: "sin_conexion" };
+    var r;
+    try { r = await consultaKvPorClave("productos", "value").maybeSingle(); }
+    catch (e) { return { ok: false, error: "sin_conexion" }; }
+    if (!r || r.error || !r.data || !Array.isArray(r.data.value)) return { ok: false, error: "sin_lista_servidor" };
+    var texto = JSON.stringify(r.data.value);
+    var cacheKey = await claveCacheLocal("productos");
+    try { LOCAL.set(cacheKey, texto); } catch (e) { return { ok: false, error: "sin_espacio" }; }
+    quitarPendiente("productos");
+    try { localStorage.removeItem(BASE_PRODUCTOS_PENDIENTE); } catch (e) {}
+    try { localStorage.removeItem(VENTA_PRODUCTOS_PENDIENTE); } catch (e) {}
+    try {
+      if (typeof window.dispatchEvent === "function" && typeof CustomEvent === "function") {
+        window.dispatchEvent(new CustomEvent("productos-descartados", { detail: { lista: r.data.value } }));
+      }
+    } catch (e) {}
+    return { ok: true, lista: r.data.value };
+  };
   // Campos que el servidor recalcula; nunca cuentan como conflicto del usuario.
   var CAMPOS_DERIVADOS_PRODUCTO = {
     stock: 1, stockPisoVenta: 1, stockMinimo: 1, stockMinimoPisoVenta: 1,
@@ -1675,6 +1716,7 @@
       if (window.__nubeActiva && window.__nubeCliente) {
         var resultadoProductos = null;
         var catalogoBloqueado = false;
+        var rechazoProductos = null;
         // Si el servidor rechazó esta clave por permisos hace poco no se insiste:
         // queda guardada en este equipo y se reintenta pasado el plazo.
         if (key === "productos" && denegadoVigente(key)) catalogoBloqueado = true;
@@ -1704,7 +1746,7 @@
             quitarDenegado(key);
             confirmadoServidor = true;
           } catch (e) {
-            if (key === "productos") catalogoBloqueado = true;
+            if (key === "productos") { catalogoBloqueado = true; rechazoProductos = describirRechazoProductos(e); }
             if (esRechazoPorPermisos(e)) marcarDenegado(key, e);
             else { marcarPendiente(key, value, cacheKey); pendienteSincronizacion = true; }
           }
@@ -1728,6 +1770,7 @@
         pendienteSincronizacion: pendienteSincronizacion || (pendientes().indexOf(key) !== -1 && pendienteEsDelContexto(key)),
         catalogoYaSincronizado: !!(resultadoProductos && resultadoProductos.catalogoYaSincronizado),
         catalogoBloqueado: !!catalogoBloqueado,
+        rechazoProductos: rechazoProductos || null,
         productosConfirmados: !!(resultadoProductos && resultadoProductos.productosConfirmados),
         listaConfirmada: resultadoProductos && resultadoProductos.listaConfirmada
       };
