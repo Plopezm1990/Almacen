@@ -4876,3 +4876,14 @@ html[data-la-diseno="orbita"]:not([data-la-paleta]):not([data-la-personalizada])
     grid-column: 1 / -1;
   }
 }
+
+/* V5 (22/12/2026): en los buscadores con la lupa dentro, el diseño dejaba el texto a
+   12 px y la lupa lo pisaba. Hueco fijo para la lupa. */
+html[data-la-diseno] #root .relative:has(> svg.lucide-search) > input { padding-left: 40px !important; }
+/* V5: en móvil cada producto ya es una tarjeta; la tarjeta que envuelve la tabla
+   sobra (se veía una tarjeta dentro de otra). */
+@media (max-width: 767px) {
+  html[data-la-diseno] #root .la-productos-vista .la-ui-card:has(> table) {
+    border: 0 !important; padding: 0 !important; background: transparent !important; box-shadow: none !important;
+  }
+}
