@@ -71,7 +71,7 @@ Origen: capturas del propietario desde el móvil en las que el formulario «Edit
 ## 5. Estado
 
 - P1 publicado en producción el 22/12 (PR 276 a main y PR 277 a release; antes, PR 278 sincronizó release en main sin cambiar archivos).
-- F1 y F3 hechos y probados; se publican tras la prueba de D-28b de la noche del 22 al 23/12 (commit 953ba178).
+- F1 y F3 **publicados en producción** el 23/12 junto con D-28b (commit 953ba178; PR 279 a `main`, PR 280 de sincronización sin cambios de archivos y PR 281 a `release`). La web sirve `fuente.js?v=productos-f1f3-20261222`. Sin migraciones.
 - F2, F4, F5, F6 y V1–V8 hechos en la rama, con pruebas (`productos-f2-stock`, `productos-f4-f5`, `productos-visual-v1-v8`, `productos-visual-v3-v5`, `productos-visual-v2-secciones`, `productos-visual-v4-tablet`, `productos-visual-v6-kardex-movil`, `productos-f6-categorias`, `productos-s4-lista`) y batería en verde; falta publicarlos.
 - Sección 4: hechos archivar, duplicar, stock bajo, ordenar e historial de precios (este último con migración aplicada solo en QA); la foto, hecha en la rama y en QA (migración solo en QA).
 - Guardado de productos: corregido el servidor (solo QA), aviso claro cuando el servidor rechaza un cambio, con «Descartar mi cambio», y el formulario ya no envía campos vacíos nuevos. Las partes de pantalla están en la rama, sin publicar.
