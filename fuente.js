@@ -101535,6 +101535,29 @@ function kardexFilasD5(movimientos, stockActual) {
   return [{ id: "kardex-saldo-inicial", inicial: true, fecha: conSaldo[0]?.fecha || "", delta: inicial, saldo: inicial }, ...conSaldo];
 }
 // V6 (22/12/2026): motivos del Kardex legibles en vez de códigos internos.
+// Sección 4 (22/12/2026): historial de cambios de precio y coste (public.abc_producto_precio_historial).
+function textoCambioPrecioS4(c22) {
+  const esIva = c22.campo === "ivaVenta" || c22.campo === "ivaCompra";
+  const valor = (v22) => v22 === null || v22 === void 0 || v22 === "" ? "\u2014" : esIva ? `${Number(v22)} %` : `\u20AC${fmt(Number(v22))}`;
+  const etiquetas = { precioVenta: "Precio de venta (con IVA)", costo: "Coste (sin IVA)", ivaVenta: "IVA de venta", ivaCompra: "IVA de compra" };
+  return { etiqueta: etiquetas[c22.campo] || c22.campo, antes: valor(c22.anterior), despues: valor(c22.nuevo) };
+}
+async function leerHistorialPreciosS4(empresaId, productoId) {
+  const hayConexion = typeof window !== "undefined" && window.__nubeActiva && typeof window.getSupabaseClient === "function";
+  if (!hayConexion || !empresaId || !productoId) return { ok: false, error: "Sin conexi\xF3n con el servidor." };
+  try {
+    const supabase = await window.getSupabaseClient();
+    const { data, error } = await supabase.rpc("abc_producto_precio_historial", { p_empresa_id: empresaId, p_producto_id: productoId, p_limite: 100 });
+    if (error) {
+      const msg = String(error.message || "") + " " + String(error.code || "");
+      if (/PGRST202|Could not find the function|does not exist/i.test(msg)) return { ok: false, noDisponible: true };
+      return { ok: false, error: "No se pudo cargar el historial de precios." };
+    }
+    return { ok: true, cambios: Array.isArray(data?.cambios) ? data.cambios : [] };
+  } catch (_e) {
+    return { ok: false, error: "No se pudo cargar el historial de precios." };
+  }
+}
 function motivoKardexV6(m22) {
   const MAPA = {
     VENTA: "Venta",
@@ -108325,7 +108348,8 @@ function GestionAlmacen() {
       movimientos: movimientosDelLocalActivo,
       fichasCosto: fichasCostoDelLocalActivo,
       updateFichaCosto,
-      ajustarProductoPorOtro
+      ajustarProductoPorOtro,
+      leerHistorialPrecios: (productoId) => leerHistorialPreciosS4(empresaDelLocalActivo?.id || null, productoId)
     }
   ), tab === "historial_producto" && /* @__PURE__ */ import_react4.default.createElement(
     HistorialProducto,
@@ -122040,7 +122064,7 @@ function Proveedores({ proveedores, addProveedor, updateProveedor, deleteProveed
     setConfirmDeleteId(null);
   } }, "S\xED, eliminar"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setConfirmDeleteId(null) }, "Cancelar"))));
 }
-function Productos({ productos, proveedores, proveedorPorId, addProducto, updateProducto, deleteProducto, reactivarProducto, registrarSalida, clasificacionABC, almacenCongelado, movimientos = [], fichasCosto = [], updateFichaCosto, ajustarProductoPorOtro }) {
+function Productos({ productos, proveedores, proveedorPorId, addProducto, updateProducto, deleteProducto, reactivarProducto, registrarSalida, clasificacionABC, almacenCongelado, movimientos = [], fichasCosto = [], updateFichaCosto, ajustarProductoPorOtro, leerHistorialPrecios = null }) {
   const submitBloqueadoProductoPM10 = import_react4.default.useRef(false);
   const [showForm, setShowForm] = (0, import_react4.useState)(false);
   const [showAjusteCruce, setShowAjusteCruce] = (0, import_react4.useState)(false);
@@ -122103,6 +122127,21 @@ function Productos({ productos, proveedores, proveedorPorId, addProducto, update
   const [filtroDepartamento, setFiltroDepartamento] = (0, import_react4.useState)("todos");
   const [showScanner, setShowScanner] = (0, import_react4.useState)(false);
   const [kardexId, setKardexId] = (0, import_react4.useState)(null);
+  const [historialPreciosS4, setHistorialPreciosS4] = (0, import_react4.useState)({ cargando: false, cambios: [] });
+  (0, import_react4.useEffect)(() => {
+    if (!kardexId || typeof leerHistorialPrecios !== "function") {
+      setHistorialPreciosS4({ cargando: false, cambios: [] });
+      return;
+    }
+    let vigente = true;
+    setHistorialPreciosS4({ cargando: true, cambios: [] });
+    leerHistorialPrecios(kardexId).then((r22) => {
+      if (vigente) setHistorialPreciosS4({ cargando: false, cambios: r22?.ok ? r22.cambios : [], noDisponible: !!r22?.noDisponible, error: r22?.ok ? "" : r22?.error || "" });
+    });
+    return () => {
+      vigente = false;
+    };
+  }, [kardexId]);
   const TIPOS_FILTRO = [
     { id: "todos", label: "Todos" },
     { id: "materia_prima", label: "Materias primas" },
@@ -122431,7 +122470,10 @@ function Productos({ productos, proveedores, proveedorPorId, addProducto, update
     if (!p22) return null;
     const suyos = [...movimientos.filter((m22) => m22.productoId === kardexId)].sort((a22, b2) => (a22.fecha + (a22.id || "")).localeCompare(b2.fecha + (b2.id || "")));
     const filas = kardexFilasD5(suyos, p22.stock);
-    return /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => setKardexId(null), title: `Kardex \u2014 ${p22.nombre}`, ancho: "max-w-2xl" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-3", style: { color: C2.inkSoft } }, "Stock actual: ", /* @__PURE__ */ import_react4.default.createElement("b", { className: "mono" }, p22.stock, " ", p22.unidad), " \xB7 Hist\xF3rico de ", filas.filter((f22) => !f22.inicial).length, " movimiento(s)"), filas.length === 0 ? /* @__PURE__ */ import_react4.default.createElement(Empty, { text: "Sin movimientos registrados todav\xEDa." }) : /* @__PURE__ */ import_react4.default.createElement("div", { style: { maxHeight: 400, overflowY: "auto" } }, /* @__PURE__ */ import_react4.default.createElement("table", { className: "la-kardex-tabla w-full text-[12px]" }, /* @__PURE__ */ import_react4.default.createElement("thead", null, /* @__PURE__ */ import_react4.default.createElement("tr", { style: { color: C2.inkSoft, borderBottom: `1px solid ${C2.line}` } }, /* @__PURE__ */ import_react4.default.createElement("th", { className: "text-left font-medium py-1.5 px-2" }, "Fecha"), /* @__PURE__ */ import_react4.default.createElement("th", { className: "text-left font-medium py-1.5 px-2" }, "Motivo"), /* @__PURE__ */ import_react4.default.createElement("th", { className: "text-right font-medium py-1.5 px-2" }, "Movimiento"), /* @__PURE__ */ import_react4.default.createElement("th", { className: "text-right font-medium py-1.5 px-2" }, "Saldo"))), /* @__PURE__ */ import_react4.default.createElement("tbody", null, [...filas].reverse().map((m22, i33) => /* @__PURE__ */ import_react4.default.createElement("tr", { key: m22.id, style: { background: i33 % 2 ? C2.bg : C2.surface } }, /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-1.5 px-2 mono", style: { border: `1px solid ${C2.line}` } }, fechaKardexV6(m22)), /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-1.5 px-2", style: { border: `1px solid ${C2.line}` } }, m22.inicial ? "Saldo inicial (sin movimiento registrado)" : motivoKardexV6(m22)), /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-1.5 px-2 text-right mono", style: { border: `1px solid ${C2.line}`, color: m22.delta >= 0 ? C2.accent : C2.red } }, m22.delta >= 0 ? "+" : "", fmt(m22.delta)), /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-1.5 px-2 text-right mono font-semibold", style: { border: `1px solid ${C2.line}` } }, fmt(m22.saldo))))))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "mt-3" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setKardexId(null) }, "Cerrar")));
+    return /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => setKardexId(null), title: `Kardex \u2014 ${p22.nombre}`, ancho: "max-w-2xl" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-3", style: { color: C2.inkSoft } }, "Stock actual: ", /* @__PURE__ */ import_react4.default.createElement("b", { className: "mono" }, p22.stock, " ", p22.unidad), " \xB7 Hist\xF3rico de ", filas.filter((f22) => !f22.inicial).length, " movimiento(s)"), filas.length === 0 ? /* @__PURE__ */ import_react4.default.createElement(Empty, { text: "Sin movimientos registrados todav\xEDa." }) : /* @__PURE__ */ import_react4.default.createElement("div", { style: { maxHeight: 400, overflowY: "auto" } }, /* @__PURE__ */ import_react4.default.createElement("table", { className: "la-kardex-tabla w-full text-[12px]" }, /* @__PURE__ */ import_react4.default.createElement("thead", null, /* @__PURE__ */ import_react4.default.createElement("tr", { style: { color: C2.inkSoft, borderBottom: `1px solid ${C2.line}` } }, /* @__PURE__ */ import_react4.default.createElement("th", { className: "text-left font-medium py-1.5 px-2" }, "Fecha"), /* @__PURE__ */ import_react4.default.createElement("th", { className: "text-left font-medium py-1.5 px-2" }, "Motivo"), /* @__PURE__ */ import_react4.default.createElement("th", { className: "text-right font-medium py-1.5 px-2" }, "Movimiento"), /* @__PURE__ */ import_react4.default.createElement("th", { className: "text-right font-medium py-1.5 px-2" }, "Saldo"))), /* @__PURE__ */ import_react4.default.createElement("tbody", null, [...filas].reverse().map((m22, i33) => /* @__PURE__ */ import_react4.default.createElement("tr", { key: m22.id, style: { background: i33 % 2 ? C2.bg : C2.surface } }, /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-1.5 px-2 mono", style: { border: `1px solid ${C2.line}` } }, fechaKardexV6(m22)), /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-1.5 px-2", style: { border: `1px solid ${C2.line}` } }, m22.inicial ? "Saldo inicial (sin movimiento registrado)" : motivoKardexV6(m22)), /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-1.5 px-2 text-right mono", style: { border: `1px solid ${C2.line}`, color: m22.delta >= 0 ? C2.accent : C2.red } }, m22.delta >= 0 ? "+" : "", fmt(m22.delta)), /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-1.5 px-2 text-right mono font-semibold", style: { border: `1px solid ${C2.line}` } }, fmt(m22.saldo))))))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "mt-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px] font-semibold uppercase tracking-wider mb-2 pb-1", style: { color: C2.accent, borderBottom: `1px solid ${C2.line}` } }, "Cambios de precio y coste"), historialPreciosS4.cargando ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px]", style: { color: C2.inkSoft } }, "Cargando\u2026") : historialPreciosS4.noDisponible ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px]", style: { color: C2.inkSoft } }, "El historial de precios a\xFAn no est\xE1 activado en este servidor.") : historialPreciosS4.error ? /* @__PURE__ */ import_react4.default.createElement("div", { role: "alert", className: "text-[12px]", style: { color: C2.red } }, historialPreciosS4.error) : historialPreciosS4.cambios.length === 0 ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px]", style: { color: C2.inkSoft } }, "Todav\xEDa no hay cambios de precio registrados. Se apuntan desde que se activ\xF3 el historial.") : /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid gap-1.5", style: { maxHeight: 220, overflowY: "auto" } }, historialPreciosS4.cambios.map((c22, i33) => {
+      const t22 = textoCambioPrecioS4(c22);
+      return /* @__PURE__ */ import_react4.default.createElement("div", { key: i33, className: "flex flex-wrap items-baseline justify-between gap-x-3 text-[12px] py-1", style: { borderBottom: `1px solid ${C2.line}` } }, /* @__PURE__ */ import_react4.default.createElement("span", { className: "font-medium" }, t22.etiqueta), /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono" }, t22.antes, " \u2192 ", /* @__PURE__ */ import_react4.default.createElement("b", null, t22.despues)), /* @__PURE__ */ import_react4.default.createElement("span", { className: "w-full text-[11px]", style: { color: C2.inkSoft } }, fechaKardexV6({ creadoEn: c22.en })));
+    }))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "mt-3" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setKardexId(null) }, "Cerrar")));
   })(), showAjusteCruce && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => setShowAjusteCruce(false), title: "Ajuste entre productos", ancho: "max-w-2xl" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-3", style: { color: C2.inkSoft } }, "Para cuando en el conteo sobra de uno y falta de otro porque se confundieron entre s\xED. Se descuenta de uno y se suma al otro en la misma operaci\xF3n."), /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid md:grid-cols-2 gap-x-3" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Sale de este producto" }, /* @__PURE__ */ import_react4.default.createElement(
     "select",
     {
