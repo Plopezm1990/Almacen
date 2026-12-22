@@ -63,6 +63,12 @@ Los archivos de esta carpeta los genera `armar_paquete.py`. Cada uno se niega si
 
 ## 6. Publicar la pantalla (P4)
 
+**Preparado el 23/12:** PR 282 (rama `claude/publicar-inventario-productos`) abierto hacia `main`,
+**sin fusionar**. Lleva también el programa de la fase 1 del inventario, cuyas migraciones ya están
+en producción. Comprobaciones del PR en verde, batería local con 432 bien (solo falla la de Netlify,
+como siempre) y PGlite 45 de 45. Producción comprobada el 23/12 (solo lectura): P1, P2 y P3 siguen
+sin aplicar y sus comprobaciones previas coinciden.
+
 Después de la publicación de esta noche, la rama de trabajo solo lleva, respecto a main, lo de Productos y la documentación.
 
 Pasos:
