@@ -25,14 +25,14 @@ Origen: capturas del propietario desde el móvil en las que el formulario «Edit
 
 | # | Qué se ve | Propuesta |
 |---|---|---|
-| V1 | El formulario de edición es muy largo y «Guardar cambios» queda al final; en móvil hay que bajar mucho | Botones Guardar/Cancelar fijos abajo y cabecera fija |
+| V1 | El formulario de edición es muy largo y «Guardar cambios» queda al final; en móvil hay que bajar mucho | Botones Guardar/Cancelar fijos abajo y cabecera fija **Hecho (22/12):** Guardar/Cancelar quedan fijos abajo; a 390 px se ven sin bajar. |
 | V2 | «Nuevo producto» tiene secciones numeradas y 3 columnas; «Editar» es otro formulario de 2 columnas sin secciones | Usar el mismo formulario con las mismas secciones para crear y editar |
 | V3 | «Nuevo producto» se abre dentro de la página, encima de la lista, y la empuja hacia abajo | Abrirlo en una ventana o panel, como «Editar» |
 | V4 | En tablet (820 px) la tabla va muy justa: el stock se parte en 5 líneas y cada fila lleva 3 botones más la papelera | En tablet, tarjetas como en móvil o un menú «⋯» con las acciones |
 | V5 | En móvil, cada producto es una tarjeta dentro de otra tarjeta (doble borde), y la lupa del buscador pisa el texto «Buscar…» | Quitar el borde de fuera y dejar sitio a la lupa |
-| V6 | El Kardex en móvil muestra cada movimiento como una tarjeta grande, con la fecha en formato técnico (2026-12-21), sin hora y con códigos internos (INICIO_PREPARACION, CONFIRMACION_VENTA) | Lista compacta, con fecha y hora en formato español y textos claros («Venta», «Preparación») |
-| V7 | «Registrar salida» no dice de qué producto es y escribe el precio con punto («0.90») | Título con el nombre del producto y coma decimal |
-| V8 | «Hacer el ajuste» desactivado parece un botón activo un poco apagado | Estado desactivado más claro y un texto de qué falta |
+| V6 | El Kardex en móvil muestra cada movimiento como una tarjeta grande, con la fecha en formato técnico (2026-12-21), sin hora y con códigos internos (INICIO_PREPARACION, CONFIRMACION_VENTA) | Lista compacta, con fecha y hora en formato español y textos claros («Venta», «Preparación») **Hecho en parte (22/12):** fecha y hora en formato español y en hora de Madrid, y motivos legibles («Venta confirmada», «Preparación en cocina»…). Falta la lista compacta en móvil. |
+| V7 | «Registrar salida» no dice de qué producto es y escribe el precio con punto («0.90») | Título con el nombre del producto y coma decimal **Hecho (22/12):** el título dice el producto. El precio con punto desaparece con F3, porque ya no hay motivo «Venta». |
+| V8 | «Hacer el ajuste» desactivado parece un botón activo un poco apagado | Estado desactivado más claro y un texto de qué falta **Hecho (22/12):** en toda la aplicación, un botón desactivado se ve gris. |
 
 ## 4. Para añadir
 
@@ -46,5 +46,5 @@ Origen: capturas del propietario desde el móvil en las que el formulario «Edit
 
 - P1 publicado en producción el 22/12 (PR 276 a main y PR 277 a release; antes, PR 278 sincronizó release en main sin cambiar archivos).
 - F1 y F3 hechos y probados; se publican tras la prueba de D-28b de la noche del 22 al 23/12 (commit 953ba178).
-- F2, F4 y F5 hechos en la rama, con pruebas y batería en verde; falta publicarlos.
-- F6, V1–V8 y la sección 4 esperan a que el propietario decida qué se hace y en qué orden.
+- F2, F4, F5, V1, V7, V8 y parte de V6 hechos en la rama, con pruebas (`productos-f2-stock`, `productos-f4-f5`, `productos-visual-v1-v8`) y batería en verde; falta publicarlos.
+- F6, V2–V5, el resto de V6 y la sección 4 esperan a que el propietario decida qué se hace y en qué orden.
