@@ -7,7 +7,8 @@ const source = readFileSync(new URL('../../../fuente.js', import.meta.url), 'utf
 assert.match(source, /function ReembolsosEconomicosB08\b/);
 assert.match(source, /Reembolso econ[oó]mico/);
 assert.doesNotMatch(source, /Reembolso econ[oó]mico B08/);
-assert.match(source, /SIMULADOR_B08/);
+// 21/12/2026 (D20, D23): sin perfil de simulador; la tarjeta se devuelve en el datáfono del negocio y se declara aquí.
+assert.doesNotMatch(source, /SIMULADOR_B08/);
 assert.match(source, /abc_solicitar_reembolso/);
 assert.match(source, /abc_cancelar_reembolso/);
 assert.match(source, /abc_confirmar_reembolso_efectivo/);
@@ -23,6 +24,7 @@ assert.ok(componentStart >= 0 && componentEnd > componentStart, 'No se delimitó
 const component = source.slice(componentStart, componentEnd);
 assert.doesNotMatch(component, /registrarDevolucionCliente|registrarDevolucionProveedor/);
 assert.doesNotMatch(component, /abc_resolver_reembolso/);
-assert.match(component, /El simulador no env[ií]a dinero a un proveedor real/);
+assert.match(component, /haz la devolución en el datáfono y confírmala aquí/);
+assert.match(component, /abc_datafono_resolver_reembolso/);
 
 console.log('ABC_F4_B08_UI=PASS');

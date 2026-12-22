@@ -1,7 +1,7 @@
 # D-05 · La señal de un encargo en efectivo entra en el arqueo
 
 Fecha: 20/12/2026. Decisión del propietario: aceptar la recomendación («primero la señal y su reverso en el arqueo; la
-devolución parcial, después»). Estado: **aplicado en QA y ensayado; en la rama y en el PR #271; migración aplicada en producción el 21/12; pantalla pendiente de publicar (PR 272).**
+devolución parcial, después»). Estado: **aplicado en QA y ensayado; en la rama y en el PR #271; migración aplicada en producción el 21/12; pantalla publicada el mismo día (PR 272).**
 
 ## El problema
 
@@ -36,5 +36,5 @@ ese aparato. Es lo que hace que cuadre el arqueo.
 | `cfg/f7-preflight` (migración registrada con su contrato) y validador del manifiesto de CI (469 / 452) | Pasan |
 | **Ensayo en QA-A2** con la cuenta de pruebas, todo en una transacción deshecha al final: abrir caja con 20 €, encargo de 30 €, señal de 10 € en efectivo, repetición, cobro desde otro terminal sin caja y devolución | Arqueo esperado **20 → 30 → 30 → 20**; el otro terminal, rechazado (`sesion_caja_no_abierta`). Después: 0 restos, 0 sesiones abiertas y QA-A1 intacto (`2693…/98`) |
 
-Producción: **migración aplicada el 21/12** con autorización (versión `20261221212229`; cuerpos idénticos a QA; `EXECUTE` solo para `authenticated`). La pantalla se publica con el PR 272 (`main` → `release`). Hasta entonces, la pantalla publicada sigue usando las funciones antiguas, que no han cambiado.
+Producción: **migración aplicada el 21/12** con autorización (versión `20261221212229`; cuerpos idénticos a QA; `EXECUTE` solo para `authenticated`). Pantalla publicada el 21/12 con el PR 272 (`release` `3ccb1023`).
 La devolución parcial de la señal es la segunda parte de D-05.
