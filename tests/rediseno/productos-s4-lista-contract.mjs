@@ -45,6 +45,7 @@ for (const archivo of ["fuente.js", "source-recovery/fuente-recuperado.js"]) {
   assert.ok(prod.includes("if (soloStockBajo && (p22.activo === false || !bajoMinimoS4(p22))) return false;"), `${archivo}: filtro stock bajo`);
   assert.ok(prod.includes("const productosFiltrados = ordenarProductosS4(productos.filter("), `${archivo}: lista ordenada`);
   assert.ok(prod.includes('"Solo stock bajo (", numStockBajo, ")"'), `${archivo}: botón stock bajo con el número`);
+  assert.ok(prod.includes('text: soloStockBajo && !busqueda.trim() ? "Ning\\xFAn producto est\\xE1 por debajo de su stock m\\xEDnimo." :'), `${archivo}: lista vacía con stock bajo`);
   assert.ok(prod.includes('"aria-label": "Ordenar productos por"'), `${archivo}: desplegable de orden`);
   assert.ok(prod.includes("onClick: () => duplicarProductoS4(p22) }, \"Duplicar\")"), `${archivo}: botón Duplicar`);
   const dup = extraer(prod, "function duplicarProductoS4(");

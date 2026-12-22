@@ -36,15 +36,15 @@ Origen: capturas del propietario desde el móvil en las que el formulario «Edit
 
 ## 4. Para añadir
 
-- Archivar un producto (dejar de usarlo sin borrarlo ni perder su historial), en vez de solo la papelera.
-- Duplicar un producto para crear variantes deprisa.
-- Filtro «Stock bajo» y ordenar por columnas en la lista.
-- Historial de cambios de precio y de coste.
-- Foto del producto (útil en el TPV y en las etiquetas).
+- Archivar un producto (dejar de usarlo sin borrarlo ni perder su historial), en vez de solo la papelera. **Hecho (22/12):** la papelera ya era un archivado (conserva el historial y se reactiva); ahora se llama «Archivar», el producto sale como «Archivado» y la lista «Ver archivados».
+- Duplicar un producto para crear variantes deprisa. **Hecho (22/12):** botón «Duplicar» que abre «Nuevo producto» con sus datos y el nombre «(copia)», sin código, EAN ni stock.
+- Filtro «Stock bajo» y ordenar por columnas en la lista. **Hecho (22/12):** botón «Solo stock bajo (N)» con la misma regla que los avisos y «Ordenar» por nombre, stock, precio o margen (también en móvil).
+- Historial de cambios de precio y de coste. *Pendiente: necesita guardar cada cambio en la base de datos (migración en QA y, después, autorización para producción).*
+- Foto del producto (útil en el TPV y en las etiquetas). *Pendiente: necesita almacenamiento de imágenes y migración (QA primero, producción con autorización).*
 
 ## 5. Estado
 
 - P1 publicado en producción el 22/12 (PR 276 a main y PR 277 a release; antes, PR 278 sincronizó release en main sin cambiar archivos).
 - F1 y F3 hechos y probados; se publican tras la prueba de D-28b de la noche del 22 al 23/12 (commit 953ba178).
-- F2, F4, F5, F6 y V1–V8 hechos en la rama, con pruebas (`productos-f2-stock`, `productos-f4-f5`, `productos-visual-v1-v8`, `productos-visual-v3-v5`, `productos-visual-v2-secciones`, `productos-visual-v4-tablet`, `productos-visual-v6-kardex-movil`, `productos-f6-categorias`) y batería en verde; falta publicarlos.
-- La sección 4 espera a que el propietario decida qué se hace y en qué orden.
+- F2, F4, F5, F6 y V1–V8 hechos en la rama, con pruebas (`productos-f2-stock`, `productos-f4-f5`, `productos-visual-v1-v8`, `productos-visual-v3-v5`, `productos-visual-v2-secciones`, `productos-visual-v4-tablet`, `productos-visual-v6-kardex-movil`, `productos-f6-categorias`, `productos-s4-lista`) y batería en verde; falta publicarlos.
+- Sección 4: hechos archivar, duplicar, stock bajo y ordenar; el historial de precios y la foto necesitan base de datos y esperan decisión.
