@@ -17967,8 +17967,18 @@ function firmaConfirmacionAlbaranPM11(alb, empresaIdEfectiva = null, localIdEfec
     }))
   });
 }
+// INV-03 (22/12/2026): cada vez que se anula la entrada de un albarán sube su revisión de recepción.
+// Al reconfirmarlo, el servidor lo trata como una recepción nueva y no como una repetición.
+function revisionRecepcionAlbaranINV03(alb) {
+  return Math.max(0, Math.trunc(Number(alb?.revisionRecepcion) || 0));
+}
+function operationIdRecepcionAlbaranINV03(alb) {
+  const revision = revisionRecepcionAlbaranINV03(alb);
+  return revision > 0 ? `pm10-recepcion-albaran:${alb.id}:r${revision}` : `pm10-recepcion-albaran:${alb.id}`;
+}
 function claveConfirmacionAlbaranPM11(alb, empresaIdEfectiva = null, localIdEfectivo = null) {
-  return `${String(alb?.empresaId || empresaIdEfectiva || "sin-empresa")}:${String(alb?.localId || localIdEfectivo || "sin-local")}:${String(alb?.id || "sin-id")}`;
+  const revisionINV03 = revisionRecepcionAlbaranINV03(alb);
+  return `${String(alb?.empresaId || empresaIdEfectiva || "sin-empresa")}:${String(alb?.localId || localIdEfectivo || "sin-local")}:${String(alb?.id || "sin-id")}${revisionINV03 > 0 ? `:r${revisionINV03}` : ""}`;
 }
 function resolverConfirmacionAlbaranPM11({ alb, existente = null, memoria = null, empresaId = null, localActivoId = null } = {}) {
   const id = String(alb?.id || "").trim();
@@ -18181,12 +18191,45 @@ function crearLogicaAlbaranes({
     });
     return avisos.sort((a22, b2) => Math.abs(b2.variacion) - Math.abs(a22.variacion));
   }
-  function eliminarAlbaran(id) {
+  // INV-03 (22/12/2026): con servidor, anular o eliminar un albarán confirmado revierte primero su
+  // recepción en el servidor; si el servidor no lo acepta, no se cambia nada en el dispositivo.
+  async function revertirRecepcionAlbaranServidorINV03(alb, motivo) {
+    if (typeof window === "undefined" || typeof window.getSupabaseClient !== "function") {
+      return { ok: false, error: "Conéctate al servidor para anular la entrada del albarán. No se ha cambiado nada." };
+    }
+    const recepcionOperationId = operationIdRecepcionAlbaranINV03(alb);
+    try {
+      const cliente = await window.getSupabaseClient();
+      const respuesta = await cliente.rpc("inv03_revertir_recepcion_stock", {
+        p_operation_id: `inv03-anular:${recepcionOperationId}`,
+        p_recepcion_operation_id: recepcionOperationId,
+        p_motivo: motivo
+      });
+      if (respuesta.error) throw respuesta.error;
+      if (respuesta.data?.ok !== true) throw new Error("reverso_respuesta_invalida");
+      return { ok: true, replayed: !!respuesta.data.replayed };
+    } catch (error) {
+      const mensaje = String(error?.message || "");
+      if (mensaje.includes("recepcion_no_encontrada")) return { ok: true, sinRecepcionServidor: true };
+      if (mensaje.includes("recepcion_ya_revertida")) return { ok: true, replayed: true };
+      if (mensaje.includes("stock_insuficiente")) return { ok: false, error: "Parte de lo que entró con este albarán ya se ha vendido o usado. No se puede anular la entrada; ajusta el stock con un conteo." };
+      if (mensaje.includes("recepcion_por_espacios")) return { ok: false, error: "Este albarán entró por espacios del almacén. Anula la entrada desde el stock por espacios." };
+      if (mensaje.includes("no_autorizad")) return { ok: false, error: "Solo el Propietario o el Encargado pueden anular la entrada de un albarán." };
+      return { ok: false, error: "No se pudo anular la entrada en el servidor. El albarán sigue confirmado; vuelve a intentarlo." };
+    }
+  }
+  async function eliminarAlbaran(id) {
     const a22 = albaranes.find((x3) => x3.id === id);
     if (!a22 || !albaranEsDelLocalActivo(a22)) return false;
+    let aplicarLocalINV03 = true;
+    if (a22.estado === "confirmado" && typeof window !== "undefined" && window.__nubeActiva === true) {
+      const reversoINV03 = await revertirRecepcionAlbaranServidorINV03(a22, `Eliminaci\xF3n del albar\xE1n ${a22.numero || "s/n"}`);
+      if (!reversoINV03.ok) return { ok: false, error: reversoINV03.error };
+      aplicarLocalINV03 = !reversoINV03.sinRecepcionServidor && !reversoINV03.replayed;
+    }
     registrarAuditoria("Eliminar albar\xE1n", `${proveedorPorId(a22.proveedorId)?.nombre || "\u2014"} \xB7 ${a22.numero || "s/n"}`);
     if (a22.estado === "confirmado") {
-      a22.lineas.forEach((ln2) => {
+      if (aplicarLocalINV03) a22.lineas.forEach((ln2) => {
         const restar = Number(ln2.unidadesEntradas) || 0;
         if (!ln2.productoId || restar <= 0) return;
         const original = movimientos.find(
@@ -18224,6 +18267,7 @@ function crearLogicaAlbaranes({
       }
     }
     setAlbaranes((s22) => s22.filter((x3) => x3.id !== id));
+    return { ok: true };
   }
   async function marcarPagada(id, pagada, importe) {
     const a22 = albaranes.find((x3) => x3.id === id);
@@ -18502,7 +18546,7 @@ function crearLogicaAlbaranes({
       documentoTipo: "albaran",
       documentoId: alb.id,
       documentoNumero: alb.numero,
-      operationId: `pm10-recepcion-albaran:${alb.id}`,
+      operationId: operationIdRecepcionAlbaranINV03(alb),
       concurrencyKey: pedidoLigado ? operationIdEfectoRecepcionPedidoPM11(pedidoLigado) : null
     });
     if (resultadoRecepcionPM11?.ok === false) {
@@ -18516,7 +18560,7 @@ function crearLogicaAlbaranes({
     const recepcionServidorPM10 = await confirmarRecepcionServidorPM10({
       lineasResueltas,
       productosNuevos,
-      operationId: `pm10-recepcion-albaran:${albaranId}`,
+      operationId: operationIdRecepcionAlbaranINV03(alb),
       documentoId: albaranId,
       documentoNumero: alb.numero
     });
@@ -18575,10 +18619,16 @@ function crearLogicaAlbaranes({
     salidaPM11.lineasResueltas = lineasResueltas;
     return salidaPM11;
   }
-  function anularAlbaran(alb) {
+  async function anularAlbaran(alb) {
     if (!albaranEsDelLocalActivo(alb)) return false;
+    let aplicarLocalINV03 = true;
+    if (typeof window !== "undefined" && window.__nubeActiva === true) {
+      const reversoINV03 = await revertirRecepcionAlbaranServidorINV03(alb, `Anulaci\xF3n del albar\xE1n ${alb.numero || "s/n"}`);
+      if (!reversoINV03.ok) return { ok: false, error: reversoINV03.error };
+      aplicarLocalINV03 = !reversoINV03.sinRecepcionServidor && !reversoINV03.replayed;
+    }
     registrarAuditoria("Anular entrada de albar\xE1n", `${proveedorPorId(alb.proveedorId)?.nombre || "\u2014"} \xB7 ${alb.numero || "s/n"}`);
-    alb.lineas.forEach((ln2) => {
+    if (aplicarLocalINV03) alb.lineas.forEach((ln2) => {
       const restar = Number(ln2.unidadesEntradas) || 0;
       if (!ln2.productoId || restar <= 0) return;
       const original = movimientos.find(
@@ -18598,7 +18648,9 @@ function crearLogicaAlbaranes({
         motivo: `Anulaci\xF3n del albar\xE1n ${alb.numero || "s/n"}`
       });
     });
-    guardarAlbaran({ ...alb, estado: "borrador", avisosPrecio: [] });
+    confirmacionesAlbaranPM11Memoria.delete(claveConfirmacionAlbaranPM11(alb, empresaId, localActivoId));
+    guardarAlbaran({ ...alb, estado: "borrador", avisosPrecio: [], confirmacionPM11: null, revisionRecepcion: revisionRecepcionAlbaranINV03(alb) + 1 });
+    return { ok: true };
   }
   function recibirConAlbaran(pedido) {
     if (!pedidoEsDelLocalActivoAlbaran(pedido)) return false;
@@ -24739,6 +24791,7 @@ function Albaranes({
   const [modo, setModo] = (0, import_react4.useState)("lista");
   const [alb, setAlb] = (0, import_react4.useState)(null);
   const [error, setError] = (0, import_react4.useState)("");
+  const [errorAnulacionINV03, setErrorAnulacionINV03] = (0, import_react4.useState)("");
   const [avisos, setAvisos] = (0, import_react4.useState)(null);
   const [entradaResumen, setEntradaResumen] = (0, import_react4.useState)(null);
   const [filtroMes, setFiltroMes] = (0, import_react4.useState)("");
@@ -25192,14 +25245,19 @@ function Albaranes({
       setProcesandoEntrada(false);
     }
   }
-  const modalAnular = anularId && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => setAnularId(null), title: "Anular entrada para poder editar" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-4" }, "Se restar\xE1 del stock lo que entr\xF3 con este albar\xE1n y se borrar\xE1n sus movimientos. El albar\xE1n volver\xE1 a estado borrador para que puedas corregirlo y darle entrada otra vez.", /* @__PURE__ */ import_react4.default.createElement("br", null), /* @__PURE__ */ import_react4.default.createElement("br", null), "Los costes de los productos ", /* @__PURE__ */ import_react4.default.createElement("b", null, "no se revierten"), ": quedar\xE1n con el \xFAltimo valor introducido hasta que vuelvas a confirmar el albar\xE1n corregido."), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: () => {
+  const modalAnular = anularId && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => { setErrorAnulacionINV03(""); setAnularId(null); }, title: "Anular entrada para poder editar" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-4" }, "Se restar\xE1 del stock lo que entr\xF3 con este albar\xE1n y se borrar\xE1n sus movimientos. El albar\xE1n volver\xE1 a estado borrador para que puedas corregirlo y darle entrada otra vez.", /* @__PURE__ */ import_react4.default.createElement("br", null), /* @__PURE__ */ import_react4.default.createElement("br", null), "Los costes de los productos ", /* @__PURE__ */ import_react4.default.createElement("b", null, "no se revierten"), ": quedar\xE1n con el \xFAltimo valor introducido hasta que vuelvas a confirmar el albar\xE1n corregido."), errorAnulacionINV03 && /* @__PURE__ */ import_react4.default.createElement("div", { role: "alert", className: "text-[12.5px] mb-3", style: { color: C2.red } }, errorAnulacionINV03), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: async () => {
       const a22 = albaranes.find((x3) => x3.id === anularId);
       if (a22) {
-        anularAlbaran(a22);
+        const resultadoINV03 = await anularAlbaran(a22);
+        if (resultadoINV03 && resultadoINV03.ok === false) {
+          setErrorAnulacionINV03(resultadoINV03.error || "No se pudo anular la entrada.");
+          return;
+        }
       }
-      setAlb((previo) => previo && previo.id === anularId ? { ...previo, estado: "borrador" } : previo);
+      setErrorAnulacionINV03("");
+      setAlb((previo) => previo && previo.id === anularId ? { ...previo, estado: "borrador", avisosPrecio: [], confirmacionPM11: null, revisionRecepcion: revisionRecepcionAlbaranINV03(previo) + 1 } : previo);
       setAnularId(null);
-    } }, "S\xED, anular y editar"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setAnularId(null) }, "Cancelar")));
+    } }, "S\xED, anular y editar"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => { setErrorAnulacionINV03(""); setAnularId(null); } }, "Cancelar")));
   if (modo === "lista") {
     return /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement(SectionTitle, { action: /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => {
       setMostrarPegar(true);
@@ -25307,10 +25365,15 @@ function Albaranes({
     })(), modalAnular, confirmarId && (() => {
       const a22 = albaranes.find((x3) => x3.id === confirmarId);
       const yaEntrado = a22 && a22.estado === "confirmado";
-      return /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => setConfirmarId(null), title: "Eliminar albar\xE1n" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-4" }, yaEntrado ? /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, "Este albar\xE1n ya dio entrada. Al eliminarlo se ", /* @__PURE__ */ import_react4.default.createElement("b", null, "restar\xE1 del stock"), " lo que trajo, se borrar\xE1n sus movimientos, y si ven\xEDa de un pedido, ese pedido volver\xE1 a quedar pendiente de lo que falte.") : /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, "Se borrar\xE1 este borrador. No lleg\xF3 a afectar al stock, as\xED que no hay nada que revertir.")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "danger", onClick: () => {
-        eliminarAlbaran(confirmarId);
+      return /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => { setErrorAnulacionINV03(""); setConfirmarId(null); }, title: "Eliminar albar\xE1n" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-4" }, yaEntrado ? /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, "Este albar\xE1n ya dio entrada. Al eliminarlo se ", /* @__PURE__ */ import_react4.default.createElement("b", null, "restar\xE1 del stock"), " lo que trajo, se borrar\xE1n sus movimientos, y si ven\xEDa de un pedido, ese pedido volver\xE1 a quedar pendiente de lo que falte.") : /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, "Se borrar\xE1 este borrador. No lleg\xF3 a afectar al stock, as\xED que no hay nada que revertir.")), errorAnulacionINV03 && /* @__PURE__ */ import_react4.default.createElement("div", { role: "alert", className: "text-[12.5px] mb-3", style: { color: C2.red } }, errorAnulacionINV03), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "danger", onClick: async () => {
+        const resultadoINV03 = await eliminarAlbaran(confirmarId);
+        if (resultadoINV03 && resultadoINV03.ok === false) {
+          setErrorAnulacionINV03(resultadoINV03.error || "No se pudo eliminar el albar\xE1n.");
+          return;
+        }
+        setErrorAnulacionINV03("");
         setConfirmarId(null);
-      } }, "S\xED, eliminar"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setConfirmarId(null) }, "Cancelar")));
+      } }, "S\xED, eliminar"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => { setErrorAnulacionINV03(""); setConfirmarId(null); } }, "Cancelar")));
     })());
   }
   const bloqueado = alb.estado === "confirmado";

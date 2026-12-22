@@ -50,7 +50,7 @@ assert.equal(localAccessBlock(source), localAccessBlock(recovery),
   'el acceso local debe conservar paridad entre fuente y recuperación');
 
 assert.match(index, /la-apariencia\.css\?v=productos-v6k-20261222/);
-assert.match(index, /fuente\.js\?v=inventario-f1-inv05b-20261222/, 'fuente.js debe invalidar la caché tras la entrega y devolución de encargos con stock en el servidor (INV-05)');
+assert.match(index, /fuente\.js\?v=inventario-f1-inv03-20261222/, 'fuente.js debe invalidar la caché tras anular albaranes en el servidor (INV-03)');
 // 25/11/2026: el menú Más del móvil ya no lleva una lista fija de Compras;
 // enseña «En <área>» con las pestañas de AREAS_ORBITA (tabla de
 // equivalencias aprobada). Albaranes sigue expuesto: está en la tabla y el

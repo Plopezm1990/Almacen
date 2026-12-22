@@ -36,7 +36,7 @@ assert.match(proc,/resultadoRecepcionPM10/);
 assert.match(proc,/_pm10Resultados\.set\(claveEfectoRecepcionPM11, resultadoRecepcionPM10\)/);
 
 const confirmar=albaranes.slice(procEnd, albaranes.indexOf('function anularAlbaran(',procEnd));
-assert.match(confirmar,/operationId: `pm10-recepcion-albaran:\$\{alb\.id\}`/);
+assert.match(confirmar,/operationId: (?:`pm10-recepcion-albaran:\$\{alb\.id\}`|operationIdRecepcionAlbaranINV03\(alb\))/);
 assert.match(confirmar,/concurrencyKey: pedidoLigado \? operationIdEfectoRecepcionPedidoPM11\(pedidoLigado\) : null/);
 assert.match(confirmar,/replayedRecepcionPM10/);
 assert.match(src,/(?:versión del pedido enlazado ya fue usada por otra recepción|versión del pedido usada por esta recepción ya fue procesada)/);

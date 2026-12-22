@@ -154,7 +154,7 @@ for (const patron of [
 // pedido como clave de concurrencia y rechaza un replay físico no documental.
 const confFin = src.indexOf('  function anularAlbaran(alb) {', confIni);
 const confirmar = src.slice(confIni, confFin);
-assert.match(confirmar, /operationId: `pm10-recepcion-albaran:\$\{alb\.id\}`/);
+assert.match(confirmar, /operationId: (?:`pm10-recepcion-albaran:\$\{alb\.id\}`|operationIdRecepcionAlbaranINV03\(alb\))/);
 assert.match(confirmar, /concurrencyKey: pedidoLigado \? operationIdEfectoRecepcionPedidoPM11\(pedidoLigado\) : null/);
 assert.match(confirmar, /!replayedRecepcionPM10/);
 assert.match(src, /(?:versión del pedido enlazado ya fue usada por otra recepción|versión del pedido usada por esta recepción ya fue procesada)/);
