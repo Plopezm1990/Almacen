@@ -2,7 +2,7 @@
 
 Decisiones D20 (datáfono independiente, resultado declarado y cuadre manual), D22 (solo con conexión) y D23 (proveedor conectado, más adelante).
 
-**Estado:** hecho y aplicado en QA. No está en producción ni en `main`.
+**Estado:** hecho y aplicado en QA. Con autorización del propietario (21/12): migración aplicada en producción y PR 274 fusionado en `main`. Publicado en producción el 22/12 (PR 275, `release` = `10d6d8d4`; Netlify lista a las 01:10 de Madrid).
 
 ## Qué pasaba
 
@@ -70,6 +70,9 @@ Revisado el cambio entero (servidor, pantalla y pruebas) en lugar de Codex, a pe
 - Los recuadros «Tarjeta» y «Efectivo» de «Otras ventas» del arqueo son informativos y no incluyen estas ventas; el dato bueno de tarjeta es el del cuadre.
 - No se ha probado con un datáfono físico ni, en el navegador, con el rol Cajero/a (sí en la prueba del servidor).
 
-## Para producción
+## Producción (21/12)
 
-Necesita autorización: aplicar la migración y publicar la pantalla, en ese orden.
+1. Comprobado antes, solo leyendo: producción tenía las mismas dependencias que QA y ninguna función del datáfono.
+2. Migración aplicada con `apply_migration`. Las cuatro funciones quedan idénticas a QA, con los mismos permisos.
+3. PR 274 fusionado en `main` (`a2a78afe`).
+4. PR 275 (`main → release`): 34 comprobaciones correctas y 4 neutras. Fusionado el 22/12 y publicado por Netlify sin errores.

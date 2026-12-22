@@ -53,7 +53,7 @@ La cuenta de pruebas se reactivó solo para esta ronda, con una contraseña alea
 |---|---|---|
 | D-19, navegador nuevo | **Correcto** | En un navegador nunca usado, «Trabajar solo en este equipo» guarda un proveedor de prueba y lo apunta. Al iniciar sesión por primera vez sale «Cambios hechos sin sesión en este equipo» con «Proveedores · 21/12/2026, 10:16:37» y los tres botones. «Descartar» pide confirmación («¿Descartar los cambios?»). Al confirmar, el aviso y el apunte desaparecen y no vuelven al recargar. El proveedor no llegó a la base de datos de QA |
 | Día de trabajo | **Fallo confirmado y arreglado en el programa** | Con el navegador 12 horas por detrás, la caja se abrió con el día 20/12 a las 10:18 del 21/12 en Madrid, y los pedidos de esa caja con el 21/12. Arreglo: [DIA_APERTURA_CAJA_SERVIDOR_2026-12-21.md](DIA_APERTURA_CAJA_SERVIDOR_2026-12-21.md). Esa caja se cerró cuadrada y sin ventas |
-| D-28, cobro | **Preparado, se prueba después de medianoche** | El cobro necesita una cuenta de un día ya cerrado con el pedido enviado, y no se puede fabricar sin trucos. Se creó una cuenta de mesa con un agua y su pedido se envió a cocina. La caja del día se cerró cuadrada y la cuenta sigue abierta. Pasada la medianoche, el 21/12 será un día cerrado y se podrá cobrar desde «Día cerrado · Cobrar o anular» |
+| D-28, cobro | **Correcto, con un punto que mejorar** | Probado el 22/12 (ver abajo) |
 
 Detalles vistos de paso:
 
@@ -66,6 +66,28 @@ Detalles vistos de paso:
 - Ninguna sesión de caja abierta: las 4 sesiones de las pruebas están en CERRADA_FINAL.
 - 0 comandas pendientes y 0 efectos de cocina pendientes.
 - Stock del agua: 104 en el almacén y 5 en el piso.
-- Cuentas abiertas: solo las 2 de ejemplo de septiembre (ver D-28).
+- Cuentas abiertas: solo las 2 de ejemplo de septiembre (ver D-28). La mesa del 21/12 se cobró el 22/12.
 - QA-A1: huella de pagos igual que al empezar.
 - Cuenta de pruebas: desactivada el 21/12. Está bloqueada, no tiene sesiones, su contraseña es una aleatoria que no se guardó y su perfil y su membresía están inactivos. Los ficheros de acceso se borraron.
+
+## D-28: cobro de una cuenta de un día cerrado (22/12)
+
+Pasada la medianoche, con la cuenta de pruebas reactivada solo para esta ronda:
+
+1. Se abrió la caja de QA-A2 con €50 de fondo. El servidor le puso el día 22/12.
+2. En «Cuentas abiertas y aparcadas» salían 3 cuentas de días cerrados: la mesa del 21/12 con un agua (€0,99) y las 2 de septiembre.
+3. «Día cerrado · Cobrar o anular» en la mesa del 21/12 la abrió en el pedido operativo, con el aviso «Solo se puede cobrar (el dinero entra en la caja abierta hoy) o cancelar el pedido con un motivo. No admite productos nuevos».
+4. Cobro de €0,99 en efectivo: pago confirmado y ticket emitido. El dinero entró en la sesión de caja del 22/12: el arqueo esperaba €50,99.
+5. Caja cerrada con €50,99 contados: diferencia €0,00, apta para cierre y finalizada.
+6. Al final solo quedan abiertas las 2 cuentas de septiembre, que no se tocaron. QA-A1 sin cambios (huella de pagos igual).
+7. Cuenta de pruebas desactivada otra vez al terminar (bloqueada, sin sesiones, membresía y perfil inactivos). Caja del 22/12 en CERRADA_FINAL.
+
+**Punto que mejorar (D-28b).** Después de cobrar, la cuenta **no se cerró sola**. El servidor respondió `cuenta_pedido_no_cerrable` porque el pedido seguía «Enviado a cocina», y la pantalla no lo explicó: la cuenta se quedó abierta, pagada y sin aviso. Para cerrarla hubo que pulsar «Iniciar preparación», «Marcar preparada», «Servir» y «Cerrar cuenta pagada». En una cuenta de un día ya cerrado eso no tiene sentido: el producto ya se entregó ese día. Propuesta: al cobrar una cuenta de día cerrado, dar el pedido por servido y cerrar la cuenta en el mismo paso, o al menos decir qué falta.
+
+**Arreglo (22/12).** Solo en cuentas de un día cerrado y solo con el dinero ya cobrado: cada línea enviada avanza lo que le falta (preparación, preparada, servida) con las mismas funciones del servidor y sus permisos, y luego se cierra la cuenta. Las líneas no enviadas no se tocan. Si un paso falla, el cobro queda hecho y el mensaje dice «márcalo como servido y pulsa «Cerrar cuenta pagada»». El aviso del pedido ahora añade «Al cobrarla, el pedido se da por servido y la cuenta se cierra.». Prueba: `tests/f3/a06/d28b-cerrar-al-cobrar-contract.mjs`.
+
+**Preparación de la prueba en QA (22/12).** Con la cuenta de pruebas reactivada solo para esto: caja de QA-A2 abierta con €50 (día 22/12), una mesa con un agua (€0,99) guardada y enviada a cocina, y caja cerrada con €50 contados y diferencia €0,00. La cuenta de pruebas está desactivada otra vez y QA-A1 sigue igual. La prueba del cobro va programada para pasada la medianoche del 23/12, cuando el 22/12 sea un día cerrado.
+
+Detalle visto: el primer «Finalizar cierre» dejó la sesión en cierre provisional sin mensaje en pantalla. Al repetirlo, el servidor respondió CERRADA_FINAL. Lo más probable es que la pantalla aún no hubiera cargado la comprobación cuando el guion pulsó; se vigila en la próxima prueba.
+
+**Detalle.** El movimiento de caja del cobro va en la sesión del 22/12, pero lleva como día operativo el 21/12, el de la cuenta. El arqueo del 22/12 lo cuenta bien. Hay que revisar que los informes por día no lo atribuyan al 21/12.

@@ -46,7 +46,7 @@ assert.doesNotMatch(src, /costo: Number\(nuevoProd\.costo\) \|\| 0/);
 assert.doesNotMatch(src, /addProducto\(\{ \.\.\.form, costo: Number\(form\.costo\) \|\| 0/);
 assert.doesNotMatch(src, /costo: Number\(editForm\.costo\) \|\| 0,[\s\S]{0,300}stockMinimo: Number\(editForm\.stockMinimo\) \|\| 0/);
 assert.match(src, /const creado = addProducto\(form\);[\s\S]{0,180}setError\(creado\?\.error/);
-assert.match(src, /const actualizado = updateProducto\(editFor, editForm\);[\s\S]{0,220}setEditError\(actualizado\?\.error/);
+assert.match(src, /const actualizado = updateProducto\(editFor, (?:editForm|datosEdicion)\);[\s\S]{0,220}setEditError\(actualizado\?\.error/);
 assert.match(src, /function guardarProductoNuevo\(\)[\s\S]{0,900}costo: nuevoProd\.costo/);
 // ---- El aviso tiene que estar escrito para quien rellena el formulario. ----
 //
