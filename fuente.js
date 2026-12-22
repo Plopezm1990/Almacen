@@ -101649,7 +101649,7 @@ async function quitarFotoProductoS4(ruta) {
     return { ok: false, error: "No se pudo quitar la foto." };
   }
 }
-function MiniaturaFotoS4({ ruta, version, nombre, tam = 32 }) {
+function MiniaturaFotoS4({ ruta, version, nombre, tam = 32, carga = "lazy" }) {
   const [url, setUrl] = (0, import_react4.useState)(null);
   (0, import_react4.useEffect)(() => {
     let vivo = true;
@@ -101664,7 +101664,7 @@ function MiniaturaFotoS4({ ruta, version, nombre, tam = 32 }) {
   const caja = { width: tam, height: tam, borderRadius: tam > 48 ? 12 : 6, flex: `0 0 ${tam}px`, background: C2.surface2 || C2.surface, border: `1px solid ${C2.line}`, objectFit: "cover", display: "inline-block" };
   if (!url) return /* @__PURE__ */ import_react4.default.createElement("span", { "aria-hidden": "true", style: caja });
   const src = version ? `${url}${url.includes("?") ? "&" : "?"}v=${encodeURIComponent(version)}` : url;
-  return /* @__PURE__ */ import_react4.default.createElement("img", { src, alt: tam > 48 ? `Foto de ${nombre || "el producto"}` : "", loading: "lazy", style: caja, onError: () => setUrl(null) });
+  return /* @__PURE__ */ import_react4.default.createElement("img", { src, alt: tam > 48 ? `Foto de ${nombre || "el producto"}` : "", loading: carga, style: caja, onError: () => setUrl(null) });
 }
 function FotoProductoS4({ producto, acciones, onCambio }) {
   const [ocupado, setOcupado] = (0, import_react4.useState)(false);
@@ -131580,7 +131580,7 @@ function EtiquetasCatalogo({ productos, fichasCosto, alergenosDeFicha, empresa =
       className: "rounded-lg p-3 flex flex-col justify-between",
       style: { border: "1px dashed #999", minHeight: 130 }
     },
-    /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] font-semibold leading-tight mb-1" }, v22.producto.nombre), v22.producto.categoria && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10px]", style: { color: "#666" } }, v22.producto.categoria)),
+    /* @__PURE__ */ import_react4.default.createElement("div", null, v22.producto.fotoRuta && /* @__PURE__ */ import_react4.default.createElement("div", { className: "mb-1", "data-etiqueta-foto": "1" }, /* @__PURE__ */ import_react4.default.createElement(MiniaturaFotoS4, { ruta: v22.producto.fotoRuta, version: v22.producto.fotoVersion, nombre: v22.producto.nombre, tam: 56, carga: "eager" })), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] font-semibold leading-tight mb-1" }, v22.producto.nombre), v22.producto.categoria && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10px]", style: { color: "#666" } }, v22.producto.categoria)),
     /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[20px] font-bold mono", style: { color: "#8C6D2A" } }, "\u20AC", fmt(precioNeto(v22.producto) * (1 + ivaDe(v22.producto) / 100))), v22.alergenos.length > 0 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] mt-1" }, v22.alergenos.map((id) => {
       const a22 = alergenoPorId(id);
       return a22 ? `${a22.icono} ${a22.nombre}` : "";

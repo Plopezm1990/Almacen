@@ -13,6 +13,7 @@
  *   4. La lista enseña una miniatura junto al nombre cuando el producto tiene foto.
  *   5. GestionAlmacen pasa a Productos las acciones con la empresa y el local activos.
  *   6. El botón del producto en el TPV (VentaRapida) enseña una miniatura de 40 px si tiene foto.
+ *   7. Las etiquetas enseñan la foto (56 px) y la cargan sin esperar, para que salga al imprimir.
  */
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -87,6 +88,15 @@ for (const [nombre, src] of [['fuente.js', bundle], ['fuente-recuperado.js', rec
     const boton = src.slice(i, i + 1400);
     assert.match(boton, /p22\.fotoRuta \? \/\* @__PURE__ \*\/ import_react4\.default\.createElement\("div", \{ className: "flex items-center gap-2 mb-1", "data-tpv-foto": "1" \}, \/\* @__PURE__ \*\/ import_react4\.default\.createElement\(MiniaturaFotoS4, \{ ruta: p22\.fotoRuta, version: p22\.fotoVersion, nombre: p22\.nombre, tam: 40 \}\)/);
     assert.ok(boton.includes('"text-[12.5px] font-medium leading-tight mb-1" }, p22.nombre)'), 'sin foto el nombre sigue igual');
+  });
+
+  caso(`7. ${nombre}: la etiqueta lleva la foto, cargada sin esperar (para imprimir)`, () => {
+    assert.match(src, /function MiniaturaFotoS4\(\{ ruta, version, nombre, tam = 32, carga = "lazy" \}\)/);
+    assert.match(src, /loading: carga, style: caja/);
+    const i = src.indexOf('"text-[13px] font-semibold leading-tight mb-1" }, v22.producto.nombre)');
+    assert.ok(i > 0, 'falta la etiqueta');
+    const antes = src.slice(i - 500, i);
+    assert.match(antes, /v22\.producto\.fotoRuta && \/\* @__PURE__ \*\/ import_react4\.default\.createElement\("div", \{ className: "mb-1", "data-etiqueta-foto": "1" \}, \/\* @__PURE__ \*\/ import_react4\.default\.createElement\(MiniaturaFotoS4, \{ ruta: v22\.producto\.fotoRuta, version: v22\.producto\.fotoVersion, nombre: v22\.producto\.nombre, tam: 56, carga: "eager" \}\)\), \/\* @__PURE__ \*\/ import_react4\.default\.createElement\("div", \{ className: $/);
   });
 
   caso(`5. ${nombre}: GestionAlmacen pasa las acciones con empresa y local`, () => {
