@@ -84,7 +84,7 @@ for (const archivo of ARCHIVOS) {
   }
 
   // 4) submitEdit sigue tratando «sin resultado» o ok:false como fallo (se corrige la causa, no el aviso).
-  assert.match(src, /const actualizado = updateProducto\(editFor, editForm\);\s*if \(!actualizado \|\| actualizado\.ok === false\) \{\s*setEditError\(actualizado\?\.error \|\| "No se pudo actualizar el producto\."\);/);
+  assert.match(src, /const actualizado = updateProducto\(editFor, (?:editForm|datosEdicion)\);\s*if \(!actualizado \|\| actualizado\.ok === false\) \{\s*setEditError\(actualizado\?\.error \|\| "No se pudo actualizar el producto\."\);/);
 }
 
 // 5) Las dos copias del bloque son idénticas (fuente.js se mantiene en paralelo con source-recovery).

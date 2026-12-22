@@ -67,7 +67,8 @@ for (const ruta of ['fuente.js', 'source-recovery/fuente-recuperado.js']) {
   const cobro = t.slice(t.indexOf('async function iniciarCobroCuentaF4('), t.indexOf('async function reintentarCobroF4('));
   assert.match(cobro, /const terminal = recuperada\.recuperado === true && recuperada\.terminalId && recuperada\.sessionId\s*\? \{ terminalId: recuperada\.terminalId, sessionId: recuperada\.sessionId \}\s*: await contextoTerminalA02\(/, `${ruta}: PM-2, reutiliza el terminal recién comprobado`);
   const marca = cobro.indexOf('marcarEmisionPendienteF4(empresaId, localActivoId, recuperada.cuentaId, checkoutCompletado.id, opciones);\n        // PM-2');
-  const cierre = cobro.indexOf('await cerrarCuentaPagadaF4(recuperada.cuentaId, checkoutCompletado.id, recuperada.cuentaVersion, terminal)\n');
+  // D-28b: hay dos cierres; el del efectivo es el que va después de su marca.
+  const cierre = cobro.indexOf('await cerrarCuentaPagadaF4(recuperada.cuentaId, checkoutCompletado.id, recuperada.cuentaVersion, terminal)\n', marca);
   const emision = cobro.indexOf('const fiscalEmitido = await emitirCheckoutFiscalC07D(');
   const desmarca = cobro.indexOf('if (checkoutCompletado?.id && emisionTerminadaF4(fiscalEmitido)) desmarcarEmisionPendienteF4(');
   assert.ok(marca > 0 && marca < cierre && cierre < emision && emision < desmarca, `${ruta}: PM-1, marca antes de cerrar y emitir; se borra después`);

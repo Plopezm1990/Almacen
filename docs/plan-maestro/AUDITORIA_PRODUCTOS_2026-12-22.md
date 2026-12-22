@@ -9,14 +9,14 @@ Origen: capturas del propietario desde el móvil en las que el formulario «Edit
 | # | Qué pasaba | Arreglo |
 |---|---|---|
 | P1 | En móvil, «Editar producto» ponía los nombres de los campos letra a letra en una columna de 0 px y los campos de la izquierda casi sin ancho. **Causa:** en móvil, `la-apariencia.css` pasa a una sola columna las rejillas de 7 módulos (Caja, Clientes, Compras, Configuración, Inventario, Personal, Plataforma), pero los bloques que ocupan dos columnas (`col-span-2`) seguían pidiéndolas. El navegador creaba una columna oculta y la primera se quedaba en 0 px. Podía pasar en cualquier formulario de esos módulos | Regla nueva en `la-apariencia.css`: en esos módulos, en móvil, lo que ocupaba varias columnas ocupa la columna entera. Medido después: una sola columna de 292 px (390) y 262 px (360). Prueba: `tests/rediseno/movil-col-span-una-columna-contract.mjs`. Se sube la marca de versión del CSS y de `fuente.js` para que los móviles no sigan con la copia vieja |
+| F1 | Al editar un producto sin departamento, el formulario ponía «Obrador», y sin tipo ponía «Materia prima»; al guardar se escribían aunque nadie los hubiera elegido | Ahora muestra «Sin asignar» (departamento) y «Sin indicar» (tipo), y si no se toca el tipo no se escribe. El agua de QA sí tiene «Materia prima» guardado (de cuando se creó): eso lo corrige el propietario eligiendo el tipo. Prueba: `tests/rediseno/productos-f1-f3-contract.mjs`. Visto en el navegador a 390 px |
+| F3 | «Registrar salida» permitía el motivo «Venta» con precio y medio de pago: apuntaba un ingreso sin cobro en caja, sin ticket y sin registro VERI*FACTU | Se quita «Venta» de la lista; la ventana se abre con «Merma» y avisa de que las ventas se cobran en el TPV. Misma prueba. Visto en el navegador |
 
 ## 2. Fallos de funcionamiento (propuestos, sin tocar)
 
 | # | Qué pasa | Por qué importa | Propuesta |
 |---|---|---|---|
-| F1 | Al editar un producto sin departamento o sin tipo, el formulario pone «Obrador» y «Materia prima». Al guardar, se escriben aunque nadie los haya elegido. Ejemplo en QA: el agua, que se vende en el TPV, sale como materia prima del obrador | Cambia datos sin que el usuario lo sepa y estropea filtros, ABC y valor de mercancía | Mostrar «Sin asignar» (la opción ya existe) y no escribir lo que no se ha tocado |
 | F2 | El «Stock actual» se puede cambiar dentro de «Editar producto». Queda un movimiento «Corrección manual de stock», pero sin motivo y sin un permiso propio | Es la vía más fácil para descuadrar el inventario sin explicación | Quitarlo del formulario y usar recuento/ajuste con motivo obligatorio, o al menos pedir motivo y permiso |
-| F3 | «Registrar salida» permite el motivo **Venta**, con precio y medio de pago | Es una venta fuera del TPV: sin ticket ni registro VERI*FACTU | Quitar «Venta» de ese menú (las ventas, solo desde el TPV) o que lleve al TPV |
 | F4 | Con el coste en 0 €, el margen sale «100,00 %» en rojo | Engaña: no es un margen real, es que falta el coste | Mostrar «Falta el coste» en vez de un porcentaje |
 | F5 | En el Kardex del agua, el saldo de los movimientos sale negativo (−48, −47) mientras el stock actual es 102 | A simple vista no cuadra; hay que revisar cómo se calcula ese saldo | Revisar el cálculo (puede ser el saldo del piso de venta o que no cuente la carga inicial) y decir de qué es el saldo |
 | F6 | Las categorías del formulario (Cacao y chocolate, Bebidas y licores…) no coinciden con las que usa el TPV (Bebidas, Cafés, Bollería…): el producto sale como «Otra…» con el texto aparte | Dos listas de categorías para lo mismo | Una sola lista de categorías de la empresa, editable |
@@ -44,5 +44,6 @@ Origen: capturas del propietario desde el móvil en las que el formulario «Edit
 
 ## 5. Estado
 
-- P1 arreglado en la rama, con su prueba y las baterías en verde. Falta publicarlo.
-- F1–F6, V1–V8 y la sección 4 esperan a que el propietario decida qué se hace y en qué orden.
+- P1 publicado en producción el 22/12 (PR 276 a main y PR 277 a release; antes, PR 278 sincronizó release en main sin cambiar archivos).
+- F1 y F3 hechos en la rama, con pruebas y batería en verde; falta publicarlos.
+- F2, F4–F6, V1–V8 y la sección 4 esperan a que el propietario decida qué se hace y en qué orden.
