@@ -1,8 +1,8 @@
 {
   "schema": "la-suite-puerta-ci-inventario-v1",
-  "total_inventory": 513,
+  "total_inventory": 514,
   "expected_counts": {
-    "active_contract": 496,
+    "active_contract": 497,
     "historical_expected_fail": 1,
     "utility": 11,
     "diagnostic": 5
@@ -21,7 +21,7 @@
       "diagnostic": 0
     },
     "pglite": {
-      "active_contract": 43,
+      "active_contract": 44,
       "historical_expected_fail": 0,
       "utility": 1,
       "diagnostic": 0
@@ -413,6 +413,11 @@
       "path": "tests/inventario/inv03-anular-albaran-servidor-runtime.mjs",
       "classification": "active_contract",
       "environment": "node"
+    },
+    {
+      "path": "tests/inventario/inv01-produccion-servidor-pglite-contract.mjs",
+      "classification": "active_contract",
+      "environment": "pglite"
     },
     {
       "path": "tests/inventario/inv03-revertir-recepcion-pglite-contract.mjs",

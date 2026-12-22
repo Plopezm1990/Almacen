@@ -464,6 +464,8 @@ const EXCLUIDAS = new Set([
   '20261222232000_inv03_revertir_recepcion.sql',
   // INV-06: el conteo respeta las ventas hechas entre contar y aplicar (22/12).
   '20261222233000_inv06_conteo_ventas_intermedias.sql',
+  // INV-01: la producción descuenta ingredientes y suma el elaborado en el servidor (22/12).
+  '20261222234000_inv01_produccion_servidor.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -782,6 +784,9 @@ const JUSTIFICACION = {
   ],
   '20261222233000_inv06_conteo_ventas_intermedias.sql': [
     'tests/inventario/inv06-conteo-ventas-intermedias-pglite-contract.mjs',
+  ],
+  '20261222234000_inv01_produccion_servidor.sql': [
+    'tests/inventario/inv01-produccion-servidor-pglite-contract.mjs',
   ],
 };
 
