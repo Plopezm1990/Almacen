@@ -13,9 +13,10 @@ QA-A1 sigue intacto (98 pagos, misma huella antes y después de cada migración)
 | [INV-05](11_ERRORES_Y_RIESGOS.md#inv-05) | Entregar un encargo descuenta el stock en el servidor en una sola operación (`registrar_venta_stock_carrito_pm09`, también con stock por espacios). Devolverlo revierte esa venta (`revertir_venta_stock_carrito_pm09`); si la entrega es anterior a este cambio, se marca devuelto sin mover stock, porque el del servidor nunca bajó. Si el servidor falla, el encargo no cambia. En modo local se mantiene el motor local. | Sin migración (funciones existentes) | 21 comprobaciones con la lógica real |
 | [INV-03](11_ERRORES_Y_RIESGOS.md#inv-03) | «Anular entrada» y «Eliminar» de un albarán confirmado revierten la entrada en el servidor antes de tocar nada en el equipo. Si parte ya se vendió, sin red o sin permiso, el albarán sigue confirmado. Cada anulación sube la revisión del albarán: al reconfirmarlo corregido, el servidor da una entrada nueva. Un albarán antiguo que el servidor no tiene se deja editar sin mover stock. | Migración `20261222232000_inv03_revertir_recepcion` aplicada | PGlite (21) y lógica real (16) |
 | [INV-06](11_ERRORES_Y_RIESGOS.md#inv-06) | Al escribir una cantidad, la línea guarda cuándo se contó y el stock de ese momento. El ajuste se calcula contra ese stock: lo vendido o recibido después de contar ya no se deshace. El servidor rehace la cuenta (stock actual menos movimientos posteriores) y, si no coincide, rechaza sin cambiar nada. La diferencia en pantalla usa la misma base. Conteos antiguos y por espacios, igual que antes. | Migración `20261222233000_inv06_conteo_ventas_intermedias` aplicada (cambia `pm12_confirmar_ajuste_stock`; solo se aplica sobre la definición esperada, que es la misma en QA y en producción) | PGlite (13) y lógica real (24) |
+| [INV-01](11_ERRORES_Y_RIESGOS.md#inv-01) | «Producir» descuenta los ingredientes y suma el elaborado en el servidor, en una sola operación (todo o nada). Si falta un ingrediente en el servidor, avisa de cuál y no guarda nada. El reintento con los mismos datos no cuenta la producción dos veces. «Anular» y «Rehacer» deshacen la producción en el servidor; si ya se vendió parte de lo producido, lo dice y no anula. Solo Propietario o Encargado. | Migración `20261222234000_inv01_produccion_servidor` aplicada (nuevo tipo de movimiento `PRODUCCION` y dos funciones) | PGlite (24) y lógica real (22) |
 
-Batería completa tras cada paso: 431 pruebas bien en la última. Solo falla `tests/netlify-publish-boundary.mjs`, como antes de empezar (necesita la publicación real).
-PGlite: 44 de 44.
+Batería completa tras cada paso: 432 pruebas bien en la última. Solo falla `tests/netlify-publish-boundary.mjs`, como antes de empezar (necesita la publicación real).
+PGlite: 45 de 45.
 
 ## Simulación de un día de trabajo
 
@@ -23,9 +24,9 @@ La simulación de la auditoría se ha vuelto a ejecutar con el programa actual
 ([resultado](simulacion/resultado-jornada-fase1.txt); el original está en
 [resultado-jornada.txt](simulacion/resultado-jornada.txt)).
 
-**Antes: 7 de 25 bien. Ahora: 16 de 25.**
+**Antes: 7 de 25 bien. Ahora: 18 de 25.**
 
-Pasan a estar bien: S03 (12,5 kg de chocolate), S04 (merma de 0,25 kg), S10 (recibir sin albarán),
+Pasan a estar bien: S03 (12,5 kg de chocolate), S04 (merma de 0,25 kg), S05 y S06 (producir y vender lo producido), S10 (recibir sin albarán),
 S11, S12 y S14 (anular, corregir y eliminar albaranes), S21 (stock mínimo), S24 (contar mientras se vende) y S25 (entrega de encargo).
 
 La simulación se ha ajustado para conectar las piezas igual que la app (espera la respuesta del
@@ -35,12 +36,13 @@ En S25 aparece un error de `registrar_encargo`: es la copia del documento del en
 
 ## Pendiente de la fase 1
 
-| Hallazgo | Estado | Por qué |
-|---|---|---|
-| [INV-01](11_ERRORES_Y_RIESGOS.md#inv-01) Producción | En diseño | Necesita una función nueva que, en una sola operación, descuente ingredientes y sume el elaborado, y un nuevo tipo de movimiento `PRODUCCION` en las tablas de stock. También debe funcionar con stock por espacios. |
+Nada: los siete hallazgos de la fase 1 están hechos en QA. Siguen mal 7 casos de la simulación, que
+corresponden a hallazgos de fases posteriores: S07 (venta de un producto con receta), S08 (cambio de
+aceite), S09 (ajuste entre productos), S13 y S15 (albarán rehecho o con la conexión cortada) y S22 y S23
+(stock inicial al crear un producto y su reconciliación).
 
-Se adelantaron INV-05 e INV-03 a INV-06 porque se apoyan en funciones ya existentes o en una nueva y aislada.
-INV-01 es el último: necesita una función nueva y un tipo de movimiento nuevo en el núcleo del stock.
+Para llevarlo a producción hace falta una autorización aparte: aplicar las migraciones de INV-15, INV-02,
+INV-03, INV-06 e INV-01 en producción (en ese orden) y publicar el programa.
 
 ## Límites conocidos de lo hecho
 
@@ -51,6 +53,10 @@ INV-01 es el último: necesita una función nueva y un tipo de movimiento nuevo 
   antiguo de «decimales» en la ficha; el stock del servidor no cambia. La carga desde el servidor ya
   trae los decimales y la precisión, así que se corrige al recargar.
 - **INV-03:** con stock por espacios, la anulación se indica pero se hace desde el stock por espacios (función propia que ya existía); la ventana del albarán aún no la llama. Anular no deshace lo recibido en el pedido enlazado (como antes); eliminar sí.
+- **INV-01:** los locales con stock por espacios todavía no pueden producir con el servidor (lo indica
+  la pantalla). Con conexión ya no se puede producir con ingredientes que falten en el servidor (antes se
+  permitía escribiendo «CONFIRMO» y el stock quedaba en negativo solo en el equipo). Las producciones
+  anteriores a este cambio se anulan como antes (nunca llegaron al servidor).
 - **INV-06:** el conteo por espacios no cambia (tiene su propia base por espacio). Si el equipo no tenía
   el stock al día cuando se contó (por ejemplo, una venta en otro terminal unos segundos antes, todavía sin
   sincronizar), el servidor rechaza el ajuste como antes y hay que volver a contar esas líneas: nunca aplica una

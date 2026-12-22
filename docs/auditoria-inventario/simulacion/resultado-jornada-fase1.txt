@@ -10,21 +10,21 @@ BIEN  S03. Entran 12,5 kg de chocolate (producto creado desde la app en «kg»)
 BIEN  S04. Merma de 250 g de chocolate (0,25 kg)
       esperado: salen 0,25 kg
       real:     ok
-FALLO S05. Producir 190 churros con 10 kg de harina y recargar
+BIEN  S05. Producir 190 churros con 10 kg de harina y recargar
       esperado: harina 90, churros 190
-      real:     justo después: harina 90, churros 190. Servidor: harina 100, churros 0. Tras sincronizar: harina 100, churros 0; órdenes de producción guardadas: 1
-FALLO S06. Vender 6 churros de los 190 recién producidos
+      real:     justo después: harina 90, churros 190. Servidor: harina 90, churros 190. Tras sincronizar: harina 90, churros 190; órdenes de producción guardadas: 1
+BIEN  S06. Vender 6 churros de los 190 recién producidos
       esperado: venta correcta
-      real:     venta directa: ERROR stock_insuficiente
+      real:     venta directa: ok
 FALLO S07. Vender un producto con receta descuenta sus ingredientes
       esperado: baja el ingrediente
-      real:     al vender solo cambia el producto vendido (harina 100 → 100); no hay ninguna función del servidor que lea la ficha
+      real:     al vender solo cambia el producto vendido (harina 90 → 90); no hay ninguna función del servidor que lea la ficha
 FALLO S08. Cambio de aceite: 25 L (1 garrafa) y recargar
       esperado: aceite 5
       real:     registrado; justo después 5, tras sincronizar 6; registro de aceite guardado: 1
 FALLO S09. Ajuste entre productos (−5 harina, +10 agua) y recargar
       esperado: harina −5, agua +10 y se mantiene
-      real:     aceptado; justo después 95,57; tras sincronizar 100,47; gasto económico creado: 1 (2 €)
+      real:     aceptado; justo después 85,57; tras sincronizar 90,47; gasto económico creado: 1 (2 €)
 BIEN  S10. «Recibir sin albarán» un pedido de 24 aguas y recargar
       esperado: 71
       real:     recibido; llamadas al servidor: 1; justo después 71; servidor 71; tras sincronizar 71; pedido queda «Recibido»
@@ -66,7 +66,7 @@ FALLO S22. Suma de movimientos = stock (producto creado con stock inicial 6)
       real:     movimientos 0, stock 6
 FALLO S23. Reconciliación detecta ese descuadre
       esperado: lo señala
-      real:     {"productoId":"mxz9agfc8g80bp","nombre":"Aceite","stockCache":6,"deficitCache":0,"teoricoCache":6,"teoricoReal":6,"diferencia":0,"coincide":true,"deficitReal":0,"estado":"OK","numMovimientos":3,"ultimoMovimiento":"2026-12-22"}
+      real:     {"productoId":"mxz9z3sz6oyc1m","nombre":"Aceite","stockCache":6,"deficitCache":0,"teoricoCache":6,"teoricoReal":6,"diferencia":0,"coincide":true,"deficitReal":0,"estado":"OK","numMovimientos":3,"ultimoMovimiento":"2026-12-22"}
 BIEN  S24. Contar 133 aguas (correcto), vender 5 y después aplicar el conteo
       esperado: queda 128
       real:     aplicado; ajuste que se envía: 0 → quedaría 128
@@ -74,4 +74,4 @@ BIEN  S25. Entregar un encargo de 8 aguas y recargar
       esperado: 120
       real:     entregado; justo después 120; llamadas: registrar_venta_stock_carrito_pm09 OK | registrar_encargo ERROR function public.registrar_encargo(p_id => unknown, p_empresa_id => unknown, p_local_id => unknown, p_cliente_id => unknown, p_total => unknown, p_estado => unknown, p_datos => unknown) does not exist; tras sincronizar 120
 
-TOTAL 25: 16 bien, 9 mal
+TOTAL 25: 18 bien, 7 mal
