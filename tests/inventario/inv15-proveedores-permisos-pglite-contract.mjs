@@ -137,5 +137,18 @@ check('5. postgres puede corregir datos', r.ok, r.error);
 const m2 = await exec(db, MIG);
 check('6. aplicarla dos veces falla en la comprobación previa', !m2.ok && /INV15_PREFLIGHT/.test(m2.error), m2.error);
 
+// Paquete de producción: el «deshacer» deja la base como antes, se niega si no está instalada y la
+// migración se puede volver a aplicar.
+{
+  const RB = await readFile(path.join(raiz, 'supabase/production-migrations/inventario-fase1/R15_deshacer_inv15_proveedores.sql'), 'utf8');
+  const rb = await exec(db, RB);
+  const tras = rb.ok ? (await db.query(`select (not exists (select 1 from pg_trigger where tgname='inv15_proveedores_guardia')) and (select pg_get_expr(polqual, polrelid) from pg_policy where polname='proveedores_empresa_delete') = 'private.la_tiene_empresa(empresa_id)' as ok`)).rows[0].ok : false;
+  check('R15a. deshacer deja la base como antes', rb.ok && tras === true, rb.error);
+  const rb2 = await exec(db, RB);
+  check('R15b. deshacer sin la migración instalada se niega', !rb2.ok && /R15:/.test(rb2.error), rb2.error);
+  const mr = await exec(db, MIG);
+  check('R15c. tras deshacer, la migración se vuelve a aplicar', mr.ok, mr.error);
+}
+
 console.log(fallos ? `\n${fallos} FALLO(S)` : '\nTODO OK');
 process.exit(fallos ? 1 : 0);

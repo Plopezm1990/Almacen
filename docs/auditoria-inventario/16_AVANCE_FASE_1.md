@@ -41,8 +41,10 @@ corresponden a hallazgos de fases posteriores: S07 (venta de un producto con rec
 aceite), S09 (ajuste entre productos), S13 y S15 (albarán rehecho o con la conexión cortada) y S22 y S23
 (stock inicial al crear un producto y su reconciliación).
 
-Para llevarlo a producción hace falta una autorización aparte: aplicar las migraciones de INV-15, INV-02,
-INV-03, INV-06 e INV-01 en producción (en ese orden) y publicar el programa.
+Para llevarlo a producción hace falta una autorización aparte. El paquete está preparado en
+[`supabase/production-migrations/inventario-fase1/`](../../supabase/production-migrations/inventario-fase1/README.md):
+orden, huellas, comprobaciones de solo lectura antes y después, y un «deshacer» ensayado para cada
+migración. La comprobación previa ya se ha pasado en producción (solo lectura): todo correcto.
 
 ## Límites conocidos de lo hecho
 

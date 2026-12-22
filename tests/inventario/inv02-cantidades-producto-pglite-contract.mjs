@@ -164,5 +164,18 @@ check('6. el resto del catálogo queda igual', ahora.length === antes.length && 
 const m2 = await exec(db, MIG);
 check('7. aplicarla dos veces falla en la comprobación previa', !m2.ok && /INV02_PREFLIGHT/.test(m2.error), m2.error);
 
+// Paquete de producción: el «deshacer» deja la base como antes, se niega si no está instalada y la
+// migración se puede volver a aplicar.
+{
+  const RB = await readFile(path.join(raiz, 'supabase/production-migrations/inventario-fase1/R02_deshacer_inv02_cantidades.sql'), 'utf8');
+  const rb = await exec(db, RB);
+  const tras = rb.ok ? (await db.query(`select to_regprocedure('public.inv02_configurar_cantidades_producto(text,text,text,boolean,numeric)') is null as ok`)).rows[0].ok : false;
+  check('R02a. deshacer deja la base como antes', rb.ok && tras === true, rb.error);
+  const rb2 = await exec(db, RB);
+  check('R02b. deshacer sin la migración instalada se niega', !rb2.ok && /R02:/.test(rb2.error), rb2.error);
+  const mr = await exec(db, MIG);
+  check('R02c. tras deshacer, la migración se vuelve a aplicar', mr.ok, mr.error);
+}
+
 console.log(fallos ? `\n${fallos} FALLO(S)` : '\nTODO OK');
 process.exit(fallos ? 1 : 0);

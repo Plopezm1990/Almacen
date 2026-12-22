@@ -164,5 +164,32 @@ check('6f. otra identidad: ya anulada', !r.ok && /produccion_ya_anulada/.test(r.
 const m2 = await exec(db, MIG);
 check('7. aplicarla dos veces falla en la comprobación previa', !m2.ok && /INV01_PREFLIGHT/.test(m2.error), m2.error);
 
+// 8. Paquete de producción: el «deshacer» se niega con producciones registradas y, sin ellas, deja la base
+//    como antes (tipos originales, sin funciones) y la migración se puede volver a aplicar.
+const R01 = await readFile(path.join(raiz, 'supabase/production-migrations/inventario-fase1/R01_deshacer_inv01_produccion.sql'), 'utf8');
+let rb = await exec(db, R01);
+check('8a. deshacer con producciones registradas: se niega', !rb.ok && /R01:hay_producciones_registradas/.test(rb.error), rb.error);
+check('8b. y no cambia nada', !!(await db.query(`select to_regprocedure('public.inv01_registrar_produccion(text,text,text,jsonb,jsonb,jsonb)') f`)).rows[0].f);
+await db.exec(`delete from public.movimientos_stock; delete from public.stock_operaciones;`);
+rb = await exec(db, R01);
+const tiposTras = (await db.query(`select pg_get_constraintdef(oid) d from pg_constraint where conname = 'movimientos_stock_tipo_check'`)).rows[0].d;
+check('8c. sin producciones: deshace (sin funciones y sin el tipo PRODUCCION)', rb.ok && !(await db.query(`select to_regprocedure('public.inv01_registrar_produccion(text,text,text,jsonb,jsonb,jsonb)') f`)).rows[0].f && !/PRODUCCION/.test(tiposTras) && /SALIDA_MANUAL/.test(tiposTras), rb.error || tiposTras);
+const m3 = await exec(db, MIG);
+check('8d. tras deshacer, la migración se vuelve a aplicar', m3.ok, m3.error);
+
+// 9. El README del paquete de producción lleva la huella actual de cada migración (si una cambia sin
+//    actualizar el paquete, esta prueba falla).
+{
+  const { createHash } = await import('node:crypto');
+  const readme = await readFile(path.join(raiz, 'supabase/production-migrations/inventario-fase1/README.md'), 'utf8');
+  const filas = [...readme.matchAll(/`(20261222\d{6}_[a-z0-9_]+\.sql)` \| `([0-9a-f]{32})`/g)];
+  const malas = [];
+  for (const [, archivo, md5] of filas) {
+    const real = createHash('md5').update(await readFile(path.join(raiz, 'supabase/migrations', archivo))).digest('hex');
+    if (real !== md5) malas.push(archivo);
+  }
+  check('9. el paquete lista las 5 migraciones con su huella actual', filas.length === 5 && malas.length === 0, JSON.stringify({ n: filas.length, malas }));
+}
+
 console.log(fallos ? `\n${fallos} FALLO(S)` : '\nTODO OK');
 process.exit(fallos ? 1 : 0);

@@ -177,6 +177,19 @@ if (!SIN_MIG) {
   const m2 = await exec(db, MIG);
   check('8. aplicarla otra vez falla en la comprobación previa', !m2.ok && /INV06_PREFLIGHT/.test(m2.error), m2.error);
 }
+// 9. Paquete de producción: el «deshacer» vuelve a dejar la definición original exacta (huella de producción)
+//    y la migración se puede volver a aplicar.
+if (!SIN_MIG) {
+  const R06 = await readFile(path.join(raiz, 'supabase/production-migrations/inventario-fase1/R06_deshacer_inv06_conteo.sql'), 'utf8');
+  const huella = async () => (await db.query(`select md5(prosrc) h from pg_proc where oid = to_regprocedure('private.pm12_confirmar_ajuste_stock(text,text,text,jsonb,jsonb,jsonb)')`)).rows[0].h;
+  check('9a. con la migración, la huella es la de QA', (await huella()) === 'd3bf09e4a48d19a7c1d1b0dd8a355a92', await huella());
+  const rb = await exec(db, R06);
+  check('9b. deshacer deja la definición original (2723d312…)', rb.ok && (await huella()) === '2723d31224a33c244a0b666e0bec14fa', rb.error || await huella());
+  const rb2 = await exec(db, R06);
+  check('9c. deshacer dos veces se niega', !rb2.ok && /R06:definicion_inesperada/.test(rb2.error), rb2.error);
+  const m3 = await exec(db, MIG);
+  check('9d. tras deshacer, la migración se vuelve a aplicar', m3.ok && (await huella()) === 'd3bf09e4a48d19a7c1d1b0dd8a355a92', m3.error);
+}
 
 console.log(fallos ? `\n${fallos} FALLO(S)` : '\nTODO OK');
 process.exit(fallos ? 1 : 0);

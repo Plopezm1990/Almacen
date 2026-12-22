@@ -153,5 +153,18 @@ check('5. misma identidad con otro motivo: conflicto', !r.ok && /operation_id_co
 const m2 = await exec(db, MIG);
 check('6. aplicarla dos veces falla en la comprobación previa', !m2.ok && /INV03_PREFLIGHT/.test(m2.error), m2.error);
 
+// Paquete de producción: el «deshacer» deja la base como antes, se niega si no está instalada y la
+// migración se puede volver a aplicar.
+{
+  const RB = await readFile(path.join(raiz, 'supabase/production-migrations/inventario-fase1/R03_deshacer_inv03_anular_albaran.sql'), 'utf8');
+  const rb = await exec(db, RB);
+  const tras = rb.ok ? (await db.query(`select to_regprocedure('public.inv03_revertir_recepcion_stock(text,text,text)') is null as ok`)).rows[0].ok : false;
+  check('R03a. deshacer deja la base como antes', rb.ok && tras === true, rb.error);
+  const rb2 = await exec(db, RB);
+  check('R03b. deshacer sin la migración instalada se niega', !rb2.ok && /R03:/.test(rb2.error), rb2.error);
+  const mr = await exec(db, MIG);
+  check('R03c. tras deshacer, la migración se vuelve a aplicar', mr.ok, mr.error);
+}
+
 console.log(fallos ? `\n${fallos} FALLO(S)` : '\nTODO OK');
 process.exit(fallos ? 1 : 0);
