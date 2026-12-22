@@ -72,13 +72,13 @@ function nuevoContexto(codigoExtra) {
 
   const ctxNeg = nuevoContexto(codigo);
   const logicaNeg = ctxNeg.crearLogicaProduccion({ fichasCosto: [ficha], productos: [elaborado], setProductos: () => {}, movimientos: [], setMovimientos: () => {}, setOrdenesProduccion: () => {}, registrarAuditoria: () => {}, localActivoId: 'l2', locales: localesConInactivo });
-  const resNeg = logicaNeg.producir({ fichaId: 'f1', unidadesDeseadas: 1, unidadesBuenas: 1, ingredientesReales: [], empaqueReal: 0, manoObraReal: 0, gastosGeneralesReal: 0, notas: '' });
+  const resNeg = await logicaNeg.producir({ fichaId: 'f1', unidadesDeseadas: 1, unidadesBuenas: 1, ingredientesReales: [], empaqueReal: 0, manoObraReal: 0, gastosGeneralesReal: 0, notas: '' });
   assert.equal(resNeg.ok, false);
   assert.equal(ctxNeg.llamadas.mutaciones, 0, 'con local desactivado, producir no debe tocar stock');
 
   const ctxPos = nuevoContexto(codigo);
   const logicaPos = ctxPos.crearLogicaProduccion({ fichasCosto: [ficha], productos: [elaborado], setProductos: () => {}, movimientos: [], setMovimientos: () => {}, setOrdenesProduccion: () => {}, registrarAuditoria: () => {}, localActivoId: 'l1', locales: LOCALES });
-  const resPos = logicaPos.producir({ fichaId: 'f1', unidadesDeseadas: 1, unidadesBuenas: 1, ingredientesReales: [], empaqueReal: 0, manoObraReal: 0, gastosGeneralesReal: 0, notas: '' });
+  const resPos = await logicaPos.producir({ fichaId: 'f1', unidadesDeseadas: 1, unidadesBuenas: 1, ingredientesReales: [], empaqueReal: 0, manoObraReal: 0, gastosGeneralesReal: 0, notas: '' });
   assert.equal(resPos.ok, true, resPos.error);
   assert.ok(ctxPos.llamadas.mutaciones > 0, 'con local activo real, producir debe llegar a tocar stock');
   console.log('P05_PM19_COMPORTAMIENTO_PRODUCCION_PRODUCIR=PASS');

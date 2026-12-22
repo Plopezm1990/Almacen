@@ -107624,7 +107624,7 @@ function GestionAlmacen() {
   const { addGasto, deleteGasto } = crearLogicaGastos({ setGastosGenerales, localActivoId, empresaId: empresaDelLocalActivo?.id || null });
   const { addEmpleado, updateEmpleado, deleteEmpleado, reactivarEmpleado, anonimizarEmpleado, registrarAusencia, eliminarAusencia, registrarEpi, eliminarEpi, crearCuentaEmpleado } = crearLogicaPersonal({ empleados, setEmpleados, registrarAuditoria, setNominas, setEstadoCuentasPM11, localActivoId, locales, empresaId: empresaDelLocalActivo?.id || null });
   const { addTurno, updateTurno, deleteTurno, copiarSemana } = crearLogicaTurnos({ turnos, setTurnos, empleados, localActivoId });
-  const { producir, anularProduccion } = crearLogicaProduccion({ fichasCosto, productos, setProductos, movimientos, setMovimientos, setOrdenesProduccion, registrarAuditoria, localActivoId, locales });
+  const { producir, anularProduccion } = crearLogicaProduccion({ fichasCosto, productos, setProductos, movimientos, setMovimientos, setOrdenesProduccion, registrarAuditoria, localActivoId, locales, registrarProduccionServidor: (datos) => registrarProduccionServidorINV01({ ...datos, empresaId: empresaDelLocalActivo?.id || null, localId: localActivoId, setProductos, setMovimientos }), anularProduccionServidor: (datos) => anularProduccionServidorINV01({ ...datos, empresaId: empresaDelLocalActivo?.id || null, localId: localActivoId, setProductos, setMovimientos }) });
   const { listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, venderCarrito, venderLocal, anularVenta, cerrarCuentasSinActividadA06, venderLineas, venderLote, devolverLote, venderCarritoA02, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, cargarMapaConfiguracionSalaA07, asignarMesaCuentaA07, listarResponsablesCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, listarEstacionesA10, listarComandasA10, crearEstacionA10, actualizarEstacionA10, asignarProductoEstacionA10, enviarCambioComandaA10, reimprimirComandaA10, confirmarRecepcionComandaA10, resolverMermaComandaA10, iniciarCobroCuentaF4, reintentarCobroF4, reanudarEmisionesPendientesF4, venderRapidoEfectivoA02, leerEstadoCobroF4, emitirCheckoutFiscalC07D, cerrarCuentaPagadaF4, resolverTarjetaSimuladaQa, prepararTicketFiscalQa, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, declararDatafonoF4, procesarColaFiscalQaC07D, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCategoriasTpv, configurarCategoriasTpv, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, listarCuentasAparcadasA06, unirCuentasA08 } = crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos, arqueos, localActivoId, empresaDelLocalActivo, registrarAuditoria });
   const { abrirSesionCajaA10, consultarEsperadoCajaA24, iniciarCierreSesionCajaA10, confirmarCierreProvisionalA10, finalizarCierreSesionCajaA10, reabrirCierreProvisionalA10, consultarCierreCajaA10: consultarCierreCajaA10Directo, listarEstacionesA10: estacionesCierreCajaPM5, registrarDiferenciaCajaA10, decidirDiferenciaCajaA10 } = crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos, arqueos, localActivoId, empresaDelLocalActivo, registrarAuditoria });
   // PM-5 (ronda 3): crearLogicaVenta no devuelve consultarCierreCajaA10 en su objeto: lo cuelga de
@@ -113494,11 +113494,11 @@ agregarPlan(p22, "total-limite-piso", {
   }
   return { crearProductoEnConteo, iniciarConteo, iniciarConteoEspacial, actualizarConteoItem, actualizarResponsable, finalizarConteo, aplicarAjustes, eliminarConteo, revertirUltimaAplicacion };
 }
-function crearLogicaProduccion({ fichasCosto, productos, setProductos, movimientos, setMovimientos, setOrdenesProduccion, registrarAuditoria, localActivoId, locales = [] }) {
+function crearLogicaProduccion({ fichasCosto, productos, setProductos, movimientos, setMovimientos, setOrdenesProduccion, registrarAuditoria, localActivoId, locales = [], registrarProduccionServidor = null, anularProduccionServidor = null }) {
   const productoEsDelLocalActivoProduccion = (p22) => !!p22 && (!localActivoId || p22.localId === localActivoId);
   const ordenEsDelLocalActivoProduccion = (o22) => !!o22 && (!localActivoId || o22.localId === localActivoId);
   const { aplicarMovimientoStock } = crearMotorStock({ productos, setProductos, movimientos, setMovimientos, registrarAuditoria });
-  function producir({ fichaId, unidadesDeseadas, unidadesBuenas, ingredientesReales, empaqueReal, manoObraReal, gastosGeneralesReal, notas }) {
+  async function producir({ fichaId, unidadesDeseadas, unidadesBuenas, ingredientesReales, empaqueReal, manoObraReal, gastosGeneralesReal, notas }) {
     const contextoProduccion = validarContextoEscrituraPM10({ localActivoId, locales });
     if (!contextoProduccion.ok) return contextoProduccion;
     const ficha = fichasCosto.find((f22) => f22.id === fichaId);
@@ -113514,9 +113514,37 @@ function crearLogicaProduccion({ fichasCosto, productos, setProductos, movimient
     }
     const buenas = Number(unidadesBuenas) || 0;
     if (buenas <= 0) return { ok: false, error: "Indica cu\xE1ntas unidades buenas salieron." };
-    const ordenId = uid();
     const ingredienteFueraDeLocal = ingredientesReales.find((ing) => ing.productoId && Number(ing.cantidadReal) > 0 && !productoEsDelLocalActivoProduccion(productos.find((p22) => p22.id === ing.productoId)));
     if (ingredienteFueraDeLocal) return { ok: false, error: "La producci\xF3n incluye un ingrediente inexistente o de otro local." };
+    const elaboradoPrevio = productos.find((p22) => p22.id === ficha.productoVinculadoId);
+    if (elaboradoPrevio && !productoEsDelLocalActivoProduccion(elaboradoPrevio)) return { ok: false, error: "El producto elaborado pertenece a otro local." };
+    // INV-01: con conexión, la producción se registra primero en el servidor (ingredientes y elaborado
+    // en una sola operación). Solo si la confirma se guarda la orden; el stock llega al sincronizar.
+    const enServidorINV01 = typeof window !== "undefined" && window.__nubeActiva === true;
+    let ordenId = uid();
+    let operationIdServidor = null;
+    if (enServidorINV01) {
+      if (typeof registrarProduccionServidor !== "function") return { ok: false, error: "No se pudo registrar la producción en el servidor. No se ha guardado." };
+      const sumas = /* @__PURE__ */ new Map();
+      ingredientesReales.forEach((ing) => {
+        if (!ing.productoId || !(Number(ing.cantidadReal) > 0)) return;
+        sumas.set(ing.productoId, (sumas.get(ing.productoId) || 0) + Number(ing.cantidadReal));
+      });
+      const consumos = [...sumas.entries()].sort((a22, b22) => a22[0] < b22[0] ? -1 : a22[0] > b22[0] ? 1 : 0).map(([productoId, cantidad]) => ({ productoId, cantidad: Number(cantidad.toFixed(6)) }));
+      const firma = JSON.stringify([localActivoId, fichaId, buenas, consumos]);
+      ordenId = identidadesProduccionPendientesINV01.get(firma) || ordenId;
+      identidadesProduccionPendientesINV01.set(firma, ordenId);
+      operationIdServidor = `produccion:${ordenId}`;
+      const respuestaServidor = await registrarProduccionServidor({
+        operationId: operationIdServidor,
+        consumos,
+        elaborado: { productoId: ficha.productoVinculadoId, cantidad: buenas },
+        datos: { origen: "producir", fichaId, ordenId },
+        productos
+      });
+      if (!respuestaServidor || respuestaServidor.ok !== true) return { ok: false, codigo: respuestaServidor?.codigo, error: respuestaServidor?.error || "No se pudo registrar la producción en el servidor. No se ha guardado." };
+      identidadesProduccionPendientesINV01.delete(firma);
+    }
     let costoIngredientes = 0;
     ingredientesReales.forEach((ing) => {
       if (!ing.productoId || !(Number(ing.cantidadReal) > 0)) return;
@@ -113524,6 +113552,7 @@ function crearLogicaProduccion({ fichasCosto, productos, setProductos, movimient
       if (!prod) return;
       const costoUnitario = Number(prod.costo) || 0;
       costoIngredientes += Number(ing.cantidadReal) * costoUnitario;
+      if (enServidorINV01) return;
       aplicarMovimientoStock({
         productoId: ing.productoId,
         cantidad: -Number(ing.cantidadReal),
@@ -113546,7 +113575,7 @@ function crearLogicaProduccion({ fichasCosto, productos, setProductos, movimient
       const costoAnterior = Number(elaborado.costo) || 0;
       const stockTotal = stockAnterior + buenas;
       const costoPonderado = stockTotal > 0 ? (stockAnterior * costoAnterior + buenas * costoUnitarioLote) / stockTotal : costoUnitarioLote;
-      aplicarMovimientoStock({
+      if (!enServidorINV01) aplicarMovimientoStock({
         productoId: elaborado.id,
         cantidad: buenas,
         tipo: "PRODUCCION_ENTRADA",
@@ -113567,6 +113596,7 @@ function crearLogicaProduccion({ fichasCosto, productos, setProductos, movimient
       fecha: todayISO(),
       hora: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 5),
       fichaId,
+      operationIdServidor,
       fichaNombre: ficha.nombre,
       productoVinculadoId: ficha.productoVinculadoId,
       unidadesDeseadas: Number(unidadesDeseadas) || 0,
@@ -113583,18 +113613,32 @@ function crearLogicaProduccion({ fichasCosto, productos, setProductos, movimient
     registrarAuditoria("Producci\xF3n registrada", `${ficha.nombre} \xB7 ${buenas} unidad(es) \xB7 coste \u20AC${costoUnitarioLote.toFixed(4)}/ud`);
     return { ok: true, orden };
   }
-  function anularProduccion(orden) {
+  async function anularProduccion(orden) {
     const contextoAnulacion = validarContextoEscrituraPM10({ localActivoId, locales });
     if (!contextoAnulacion.ok) return contextoAnulacion;
     if (!ordenEsDelLocalActivoProduccion(orden)) return { ok: false, error: "La producci\xF3n pertenece a otro local." };
     const idsProductosOrden = [...(orden.ingredientes || []).map((ing) => ing.productoId), orden.productoVinculadoId].filter(Boolean);
     if (idsProductosOrden.some((id) => !productoEsDelLocalActivoProduccion(productos.find((p22) => p22.id === id)))) return { ok: false, error: "La producci\xF3n contiene productos de otro local." };
+    // INV-01: una producción registrada en el servidor se anula allí (devuelve ingredientes y retira el
+    // elaborado); si falla, la orden sigue. Las órdenes anteriores a este cambio se anulan como antes.
+    const anularEnServidorINV01 = !!orden.operationIdServidor;
+    if (anularEnServidorINV01) {
+      if (typeof anularProduccionServidor !== "function") return { ok: false, error: "No se pudo anular con el servidor. La producción sigue registrada; vuelve a intentarlo." };
+      const respuestaAnulacion = await anularProduccionServidor({
+        operationId: `anular-produccion:${orden.id}`,
+        produccionOperationId: orden.operationIdServidor,
+        motivo: `Anulación de producción: ${orden.fichaNombre || ""}`.trim(),
+        productos
+      });
+      if (!respuestaAnulacion || respuestaAnulacion.ok !== true) return { ok: false, codigo: respuestaAnulacion?.codigo, error: respuestaAnulacion?.error || "No se pudo anular con el servidor. La producción sigue registrada; vuelve a intentarlo." };
+    }
     function movimientoOriginalDe(productoId, tipo) {
       return movimientos.find(
         (m22) => (!localActivoId || m22.localId === localActivoId) && (m22.documentoOrigenId === orden.id || m22.ordenId === orden.id) && m22.productoId === productoId && (m22.tipo === tipo || m22.tipo === "salida" || m22.tipo === "entrada")
       );
     }
     (orden.ingredientes || []).forEach((ing) => {
+      if (anularEnServidorINV01) return;
       if (!ing.productoId || !(Number(ing.cantidadReal) > 0)) return;
       const original = movimientoOriginalDe(ing.productoId, "PRODUCCION_CONSUMO");
       aplicarMovimientoStock({
@@ -113621,7 +113665,7 @@ function crearLogicaProduccion({ fichasCosto, productos, setProductos, movimient
         const costoLote = Number(orden.costoUnitarioLote) || 0;
         const stockRestante = stockActual - buenas;
         const original = movimientoOriginalDe(elaboradoId, "PRODUCCION_ENTRADA");
-        aplicarMovimientoStock({
+        if (!anularEnServidorINV01) aplicarMovimientoStock({
           productoId: elaboradoId,
           cantidad: -buenas,
           tipo: "PRODUCCION_ENTRADA",
@@ -113650,6 +113694,86 @@ function crearLogicaProduccion({ fichasCosto, productos, setProductos, movimient
   }
   return { producir, anularProduccion };
 }
+// INV-01 (auditoría de Inventario, 22/12/2026): la producción se registra en el servidor.
+// Antes solo cambiaba el stock del equipo; al sincronizar volvían las cifras del servidor.
+// La identidad de una producción se reutiliza si se reintenta con los mismos datos (el servidor no la
+// cuenta dos veces) y se libera cuando el servidor la confirma.
+const identidadesProduccionPendientesINV01 = /* @__PURE__ */ new Map();
+function mensajeErrorProduccionINV01(error, productos, accion) {
+  const mensaje = String(error?.message || "");
+  const nombreDe = (id) => (productos || []).find((p22) => p22.id === id)?.nombre || "un ingrediente";
+  const faltante = mensaje.match(/stock_insuficiente:([^\s"]+)/);
+  if (faltante) {
+    return accion === "anular"
+      ? { codigo: "stock_insuficiente", error: `No se puede anular: parte de ${nombreDe(faltante[1])} ya se ha vendido o usado. Ajusta el stock con un conteo.` }
+      : { codigo: "stock_insuficiente", error: `No hay stock suficiente de ${nombreDe(faltante[1])} en el servidor. Registra la entrada o ajusta el stock antes de producir.` };
+  }
+  if (mensaje.includes("stock_espacial_no_soportado")) return { codigo: "stock_espacial", error: "Este local lleva el stock por espacios y la producción todavía no está disponible en ese modo." };
+  if (mensaje.includes("no_autorizad")) return { codigo: "no_autorizado", error: "Solo el Propietario o el Encargado pueden registrar o anular producciones." };
+  if (mensaje.includes("cantidad_no_entera") || mensaje.includes("precision") || mensaje.includes("cantidad_invalida")) return { codigo: "cantidad_invalida", error: "Alguna cantidad no es válida para su unidad (por ejemplo, decimales en un producto por unidades)." };
+  if (mensaje.includes("producto_repetido")) return { codigo: "producto_repetido", error: "El producto elaborado no puede ser también ingrediente de la receta." };
+  if (mensaje.includes("stock_no_configurado") || mensaje.includes("local_inactivo")) return { codigo: "stock_no_operativo", error: "El stock de algún producto no está operativo en este local." };
+  if (mensaje.includes("produccion_ya_anulada")) return { codigo: "ya_anulada", error: "Esta producción ya se anuló." };
+  if (mensaje.includes("operation_id_conflict")) return { codigo: "operation_id_conflict", error: "Esta producción ya se registró con otros datos. Actualiza la pantalla." };
+  return accion === "anular"
+    ? { codigo: "conflicto_persistencia", error: "No se pudo anular con el servidor. La producción sigue registrada; vuelve a intentarlo." }
+    : { codigo: "conflicto_persistencia", error: "No se pudo registrar la producción en el servidor. No se ha guardado; vuelve a pulsar para reintentar." };
+}
+async function registrarProduccionServidorINV01({ empresaId, localId, operationId, consumos, elaborado, datos, productos, setProductos, setMovimientos, esContextoVigente = () => true }) {
+  if (typeof window === "undefined" || window.__nubeActiva !== true || typeof window.getSupabaseClient !== "function") {
+    return { ok: false, error: "Conéctate al servidor para registrar la producción. No se ha guardado." };
+  }
+  if (!empresaId || !localId) return { ok: false, error: "Elige un local antes de producir." };
+  let resultado;
+  try {
+    const cliente = await window.getSupabaseClient();
+    const respuesta = await cliente.rpc("inv01_registrar_produccion", {
+      p_operation_id: operationId,
+      p_empresa_id: empresaId,
+      p_local_id: localId,
+      p_consumos: consumos,
+      p_elaborado: elaborado,
+      p_datos: datos || {}
+    });
+    if (respuesta.error) throw respuesta.error;
+    resultado = respuesta.data;
+    if (resultado?.ok !== true) throw new Error("produccion_respuesta_invalida");
+  } catch (error) {
+    return { ok: false, ...mensajeErrorProduccionINV01(error, productos, "producir") };
+  }
+  try {
+    await sincronizarStockPm07({ setProductos, setMovimientos, empresaId, localActivoId: localId, esContextoVigente });
+  } catch {
+    // El stock ya está confirmado en el servidor; se verá al recargar.
+  }
+  return { ok: true, replayed: !!resultado.replayed, operationId, movimientos: Array.isArray(resultado.movimientos) ? resultado.movimientos : [] };
+}
+async function anularProduccionServidorINV01({ empresaId, localId, operationId, produccionOperationId, motivo, productos, setProductos, setMovimientos, esContextoVigente = () => true }) {
+  if (typeof window === "undefined" || window.__nubeActiva !== true || typeof window.getSupabaseClient !== "function") {
+    return { ok: false, error: "Conéctate al servidor para anular la producción. Sigue registrada." };
+  }
+  let resultado;
+  try {
+    const cliente = await window.getSupabaseClient();
+    const respuesta = await cliente.rpc("inv01_anular_produccion", {
+      p_operation_id: operationId,
+      p_produccion_operation_id: produccionOperationId,
+      p_motivo: String(motivo || "").trim()
+    });
+    if (respuesta.error) throw respuesta.error;
+    resultado = respuesta.data;
+    if (resultado?.ok !== true) throw new Error("anulacion_respuesta_invalida");
+  } catch (error) {
+    return { ok: false, ...mensajeErrorProduccionINV01(error, productos, "anular") };
+  }
+  try {
+    await sincronizarStockPm07({ setProductos, setMovimientos, empresaId, localActivoId: localId, esContextoVigente });
+  } catch {
+    // El stock ya está confirmado en el servidor; se verá al recargar.
+  }
+  return { ok: true, replayed: !!resultado.replayed };
+}
+// FIN INV-01
 function sincronizarCobroSe\u00F1al(cobros, se\u00F1al, se\u00F1alMedioPago, fecha) {
   const resto = (cobros || []).filter((c22) => c22.concepto !== "Se\xF1al");
   const importe = Number(se\u00F1al) || 0;
@@ -131590,6 +131714,7 @@ function Produccion({ fichasCosto, productos, ordenesProduccion, producir, anula
   const [resultado, setResultado] = (0, import_react4.useState)(null);
   const [verHistorial, setVerHistorial] = (0, import_react4.useState)(false);
   const [anulando, setAnulando] = (0, import_react4.useState)(null);
+  const [errorAnulacionINV01, setErrorAnulacionINV01] = (0, import_react4.useState)("");
   const [procesandoProduccion, setProcesandoProduccion] = (0, import_react4.useState)(false);
   const [enviadoAPiso, setEnviadoAPiso] = (0, import_react4.useState)(false);
   const [errorEnvio, setErrorEnvio] = (0, import_react4.useState)("");
@@ -131607,8 +131732,13 @@ function Produccion({ fichasCosto, productos, ordenesProduccion, producir, anula
     setErrorEnvio("");
     setEnviadoAPiso(true);
   }
-  function rehacer(orden) {
-    anularProduccion(orden);
+  async function rehacer(orden) {
+    const anulada = await anularProduccion(orden);
+    if (!anulada || anulada.ok !== true) {
+      setError(anulada?.error || "No se pudo anular la producci\xF3n para rehacerla.");
+      setVerHistorial(false);
+      return;
+    }
     setFichaId(orden.fichaId);
     setUnidadesDeseadas(String(orden.unidadesDeseadas || ""));
     setUnidadesBuenas(String(orden.unidadesBuenas || ""));
@@ -131685,7 +131815,7 @@ function Produccion({ fichasCosto, productos, ordenesProduccion, producir, anula
   const costoPorUnidadPrevisto = Number(unidadesBuenas) > 0 ? costoTotalPrevisto / Number(unidadesBuenas) : 0;
   const faltantes = ingredientesReales.filter((ing) => Number(ing.cantidadReal) > ing.stockDisponible);
   const FRASE_CONFIRMACION_FALTANTES = "CONFIRMO";
-  function submit() {
+  async function submit() {
     if (procesandoProduccion) return;
     if (!ficha) {
       setError("Elige una ficha de costo.");
@@ -131708,7 +131838,7 @@ function Produccion({ fichasCosto, productos, ordenesProduccion, producir, anula
     setError("");
     setProcesandoProduccion(true);
     try {
-      const res = producir({
+      const res = await producir({
         fichaId,
         unidadesDeseadas,
         unidadesBuenas,
@@ -131758,10 +131888,15 @@ function Produccion({ fichasCosto, productos, ordenesProduccion, producir, anula
   }, title: "Producci\xF3n registrada" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-3" }, resultado.fichaNombre, ": ", fmt(resultado.unidadesBuenas), " unidad(es) a \u20AC", fmt(resultado.costoUnitarioLote), "/ud. Ya se ha descontado el stock de ingredientes y dado entrada al producto elaborado."), enviadoAPiso ? /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-3", style: { background: C2.accentSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]" }, "Enviadas al piso de venta. Ya aparecen en ", /* @__PURE__ */ import_react4.default.createElement("b", null, "TPV"), " para cobrarlas.")) : /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-3", style: { background: C2.amberSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]" }, "Est\xE1n en el almac\xE9n, todav\xEDa no en el mostrador. Para poder venderlas en Venta r\xE1pida hay que pasarlas al piso de venta.")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2 mb-3" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: () => enviarAPisoDeVenta(resultado) }, "Enviar las ", fmt(resultado.unidadesBuenas), " al piso de venta")), errorEnvio && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2", role: "alert", style: { color: C2.red } }, errorEnvio)), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => {
     setResultado(null);
     setEnviadoAPiso(false);
-  } }, "Cerrar")), /* @__PURE__ */ import_react4.default.createElement("button", { onClick: () => setVerHistorial((s22) => !s22), className: "text-[12.5px] font-medium mt-4 mb-2", style: { color: C2.accent } }, verHistorial ? "Ocultar" : "Ver", " historial de producci\xF3n (", ordenesProduccion.length, ")"), verHistorial && /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-1.5" }, ordenesProduccion.length === 0 ? /* @__PURE__ */ import_react4.default.createElement(Empty, { text: "Todav\xEDa no has registrado ninguna producci\xF3n." }) : ordenesProduccion.map((o22) => /* @__PURE__ */ import_react4.default.createElement(Card, { key: o22.id }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between text-[12.5px]" }, /* @__PURE__ */ import_react4.default.createElement("span", null, o22.fechaHora || `${o22.fecha} ${o22.hora}`, " \xB7 ", o22.fichaNombre), /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono" }, fmt(o22.unidadesBuenas), " ud \xB7 \u20AC", fmt(o22.costoUnitarioLote), "/ud")), o22.notas && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mt-1", style: { color: C2.inkSoft } }, o22.notas), /* @__PURE__ */ import_react4.default.createElement("div", { className: "mt-2 flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => setAnulando(o22) }, /* @__PURE__ */ import_react4.default.createElement(Trash2, { size: 13 }), " Anular"), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => rehacer(o22) }, "Corregir"))))), anulando && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => setAnulando(null), title: "\xBFAnular esta producci\xF3n?" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-3" }, /* @__PURE__ */ import_react4.default.createElement("b", null, anulando.fichaNombre), " \xB7 ", fmt(anulando.unidadesBuenas), " unidad(es) del ", anulando.fecha), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-3" }, "Se devolver\xE1n los ingredientes al almac\xE9n y se quitar\xE1n las unidades elaboradas. Se borran tambi\xE9n sus movimientos, para que no cuenten dos veces en los informes."), /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-3", style: { background: C2.amberSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px]" }, "El coste del producto elaborado vuelve al que ten\xEDa antes de esta tanda. Ese c\xE1lculo es exacto si no has producido ni recibido m\xE1s de ese producto desde entonces; si s\xED, quedar\xE1 aproximado \u2014 conviene revisar su coste en Productos despu\xE9s de anular.")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "danger", onClick: () => {
-    anularProduccion(anulando);
+  } }, "Cerrar")), /* @__PURE__ */ import_react4.default.createElement("button", { onClick: () => setVerHistorial((s22) => !s22), className: "text-[12.5px] font-medium mt-4 mb-2", style: { color: C2.accent } }, verHistorial ? "Ocultar" : "Ver", " historial de producci\xF3n (", ordenesProduccion.length, ")"), verHistorial && /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-1.5" }, ordenesProduccion.length === 0 ? /* @__PURE__ */ import_react4.default.createElement(Empty, { text: "Todav\xEDa no has registrado ninguna producci\xF3n." }) : ordenesProduccion.map((o22) => /* @__PURE__ */ import_react4.default.createElement(Card, { key: o22.id }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between text-[12.5px]" }, /* @__PURE__ */ import_react4.default.createElement("span", null, o22.fechaHora || `${o22.fecha} ${o22.hora}`, " \xB7 ", o22.fichaNombre), /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono" }, fmt(o22.unidadesBuenas), " ud \xB7 \u20AC", fmt(o22.costoUnitarioLote), "/ud")), o22.notas && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mt-1", style: { color: C2.inkSoft } }, o22.notas), /* @__PURE__ */ import_react4.default.createElement("div", { className: "mt-2 flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => setAnulando(o22) }, /* @__PURE__ */ import_react4.default.createElement(Trash2, { size: 13 }), " Anular"), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => rehacer(o22) }, "Corregir"))))), anulando && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => { setErrorAnulacionINV01(""); setAnulando(null); }, title: "\xBFAnular esta producci\xF3n?" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-3" }, /* @__PURE__ */ import_react4.default.createElement("b", null, anulando.fichaNombre), " \xB7 ", fmt(anulando.unidadesBuenas), " unidad(es) del ", anulando.fecha), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-3" }, "Se devolver\xE1n los ingredientes al almac\xE9n y se quitar\xE1n las unidades elaboradas. Se borran tambi\xE9n sus movimientos, para que no cuenten dos veces en los informes."), /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-3", style: { background: C2.amberSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px]" }, "El coste del producto elaborado vuelve al que ten\xEDa antes de esta tanda. Ese c\xE1lculo es exacto si no has producido ni recibido m\xE1s de ese producto desde entonces; si s\xED, quedar\xE1 aproximado \u2014 conviene revisar su coste en Productos despu\xE9s de anular.")), errorAnulacionINV01 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2", role: "alert", style: { color: C2.red } }, errorAnulacionINV01), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "danger", onClick: async () => {
+    const anulada = await anularProduccion(anulando);
+    if (!anulada || anulada.ok !== true) {
+      setErrorAnulacionINV01(anulada?.error || "No se pudo anular la producci\xF3n.");
+      return;
+    }
+    setErrorAnulacionINV01("");
     setAnulando(null);
-  } }, "S\xED, anular"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setAnulando(null) }, "Cancelar"))));
+  } }, "S\xED, anular"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => { setErrorAnulacionINV01(""); setAnulando(null); } }, "Cancelar"))));
 }
 var MOTIVOS_MERMA_FORMULARIO = [
   "Merma",
