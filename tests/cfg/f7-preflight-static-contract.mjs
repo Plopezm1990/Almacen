@@ -462,6 +462,8 @@ const EXCLUIDAS = new Set([
   '20261222231000_inv02_cantidades_producto.sql',
   // INV-03: anular la entrada de un albarán en el servidor (22/12).
   '20261222232000_inv03_revertir_recepcion.sql',
+  // INV-06: el conteo respeta las ventas hechas entre contar y aplicar (22/12).
+  '20261222233000_inv06_conteo_ventas_intermedias.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -777,6 +779,9 @@ const JUSTIFICACION = {
   ],
   '20261222232000_inv03_revertir_recepcion.sql': [
     'tests/inventario/inv03-revertir-recepcion-pglite-contract.mjs',
+  ],
+  '20261222233000_inv06_conteo_ventas_intermedias.sql': [
+    'tests/inventario/inv06-conteo-ventas-intermedias-pglite-contract.mjs',
   ],
 };
 
