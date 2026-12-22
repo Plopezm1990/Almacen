@@ -1,0 +1,15 @@
+# Auditoría integral del módulo de Inventario
+
+22/12/2026. Solo documentos y simulación: **no se ha modificado el programa ni datos reales.**
+
+Empieza por el [resumen ejecutivo](01_RESUMEN_EJECUTIVO.md).
+
+| Doc. | Contenido |
+|---|---|
+| [02](02_MAPA_DEL_MODULO_ACTUAL.md) | Mapa del módulo |
+| [03](03_AUDITORIA_FUNCIONAL.md) | Funciones y normativa |
+| [04](04_AUDITORIA_VISUAL_UX_UI.md) | Pantallas y bocetos |
+| [05](05_AUDITORIA_TECNICA.md) · [06](06_BASE_DE_DATOS.md) · [07](07_SEGURIDAD_Y_PERMISOS.md) · [08](08_INTEGRACIONES.md) | Técnica, base de datos, seguridad, integraciones |
+| [09](09_AUTOMATIZACION_IA.md) · [10](10_ANALISIS_COMPETENCIA.md) | Automatización y competencia |
+| [11](11_ERRORES_Y_RIESGOS.md) · [15](15_BACKLOG_PRIORIZADO.md) | 36 hallazgos y orden de trabajo |
+| [12](12_PROPUESTA_DE_REDISENO.md) · [13](13_PLAN_DE_IMPLEMENTACION.md) · [14](14_PLAN_DE_PRUEBAS.md) | Rediseño, plan y pruebas |
