@@ -2,6 +2,8 @@
 
 > **Estado:** preparado y ensayado. **No se ha tocado producción** (solo lecturas). Cada paso en producción necesita la autorización expresa del propietario. Se empieza después de la publicación de la noche del 22 al 23/12 (F1, F3 y D-28b).
 
+**P1 autorizado por el propietario el 22/12** («Autorizo el paso P1»). Se aplica el 23/12 por la mañana, después de comprobar que la publicación de la noche salió bien. P2, P3 y P4 siguen esperando autorización.
+
 Detalle de cada cambio: `docs/plan-maestro/AUDITORIA_PRODUCTOS_2026-12-22.md`.
 
 ## 1. Qué lleva
