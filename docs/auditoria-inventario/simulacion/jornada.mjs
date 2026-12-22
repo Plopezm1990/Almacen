@@ -67,7 +67,10 @@ r=pid?await ped().recibirPedido(pid,[{productoId:agua,cantidad:24,udsPorCaja:1,c
 try{const ctxW=x.ctx.window;const vm=(await import('node:vm')).default;const fs=(await import('node:fs')).default;x.ctx.module=undefined;vm.runInContext('var self=window;'+fs.readFileSync(new URL('../../../pm12-conteo-estados-v1.js',import.meta.url),'utf8'),x.ctx);if(!ctxW.__pm12ConteoEstados)ctxW.__pm12ConteoEstados=x.ctx.__pm12ConteoEstados;
  let plan=null;ctxW.__pm12StockAtomico={aplicar:async(c,p,b)=>{plan={p,b};return{ok:true,ajustados:1}}};
  st.conteos=[];await sync();const s0=L(agua);
- const cont={id:'C1',localId:'L1',empresaId:'E1',ambito:'total',fecha:'2026-12-22',estado:'COMPLETADO',completado:true,cerradoEn:'2026-12-22T10:00:00.000Z',responsables:{contadoPor:'Prueba'},items:[{productoId:agua,conteo:s0,stockTeorico:s0}]};st.conteos=[cont];
+ const cont={id:'C1',localId:'L1',empresaId:'E1',ambito:'total',fecha:'2026-12-22',estado:'COMPLETADO',completado:true,cerradoEn:'2026-12-22T10:00:00.000Z',responsables:{contadoPor:'Prueba'},items:[{productoId:agua}]};st.conteos=[cont];
+ /* como la pantalla: la cantidad se escribe con actualizarConteoItem (guarda cuándo se contó) */
+ const ctxConteo=()=>({rol:'Propietario',actorNombre:'Prueba',actorId:'u',empresaId:'E1',localId:'L1',permisoServidorAjuste:true});
+ x.crearLogicaConteos({...com(),conteos:st.conteos,setConteos:set('conteos'),empresaActivaId:'E1',obtenerContextoActor:ctxConteo,obtenerContextoAjusteConteo:ctxConteo}).actualizarConteoItem('C1',agua,'conteo',String(s0));
  await venta(agua,5,'venta-durante-conteo');await sync();
  const lc=x.crearLogicaConteos({...com(),conteos:st.conteos,setConteos:set('conteos'),empresaActivaId:'E1',obtenerContextoActor:()=>({rol:'Propietario',actorNombre:'Prueba',actorId:'u',empresaId:'E1',localId:'L1',permisoServidorAjuste:true}),obtenerContextoAjusteConteo:()=>({rol:'Propietario',actorNombre:'Prueba',actorId:'u',empresaId:'E1',localId:'L1',permisoServidorAjuste:true})});
  const ra=await lc.aplicarAjustes('C1',{});const dif=(plan?.p||[]).filter(z=>z.afectaStockTotal!==false).reduce((a,z)=>a+Number(z.cantidad),0);

@@ -66,12 +66,12 @@ FALLO S22. Suma de movimientos = stock (producto creado con stock inicial 6)
       real:     movimientos 0, stock 6
 FALLO S23. Reconciliación detecta ese descuadre
       esperado: lo señala
-      real:     {"productoId":"mxz8l02o9jo7mu","nombre":"Aceite","stockCache":6,"deficitCache":0,"teoricoCache":6,"teoricoReal":6,"diferencia":0,"coincide":true,"deficitReal":0,"estado":"OK","numMovimientos":3,"ultimoMovimiento":"2026-12-22"}
-FALLO S24. Contar 133 aguas (correcto), vender 5 y después aplicar el conteo
+      real:     {"productoId":"mxz9agfc8g80bp","nombre":"Aceite","stockCache":6,"deficitCache":0,"teoricoCache":6,"teoricoReal":6,"diferencia":0,"coincide":true,"deficitReal":0,"estado":"OK","numMovimientos":3,"ultimoMovimiento":"2026-12-22"}
+BIEN  S24. Contar 133 aguas (correcto), vender 5 y después aplicar el conteo
       esperado: queda 128
-      real:     aplicado; ajuste que se envía: +5 → quedaría 133
+      real:     aplicado; ajuste que se envía: 0 → quedaría 128
 BIEN  S25. Entregar un encargo de 8 aguas y recargar
       esperado: 120
       real:     entregado; justo después 120; llamadas: registrar_venta_stock_carrito_pm09 OK | registrar_encargo ERROR function public.registrar_encargo(p_id => unknown, p_empresa_id => unknown, p_local_id => unknown, p_cliente_id => unknown, p_total => unknown, p_estado => unknown, p_datos => unknown) does not exist; tras sincronizar 120
 
-TOTAL 25: 15 bien, 10 mal
+TOTAL 25: 16 bien, 9 mal

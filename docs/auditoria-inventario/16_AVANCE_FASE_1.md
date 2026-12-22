@@ -12,9 +12,10 @@ QA-A1 sigue intacto (98 pagos, misma huella antes y después de cada migración)
 | [INV-02](11_ERRORES_Y_RIESGOS.md#inv-02) e [INV-12](11_ERRORES_Y_RIESGOS.md#inv-12) | Casilla «¿Se cuenta con decimales?» en la ficha (se propone sola para kg, g, L, ml). Al editar, los decimales y el mínimo se confirman en el servidor antes de guardar. No deja quitar decimales si el stock los tiene. | Migración `20261222231000_inv02_cantidades_producto` aplicada | PGlite (20) y ficha (22) |
 | [INV-05](11_ERRORES_Y_RIESGOS.md#inv-05) | Entregar un encargo descuenta el stock en el servidor en una sola operación (`registrar_venta_stock_carrito_pm09`, también con stock por espacios). Devolverlo revierte esa venta (`revertir_venta_stock_carrito_pm09`); si la entrega es anterior a este cambio, se marca devuelto sin mover stock, porque el del servidor nunca bajó. Si el servidor falla, el encargo no cambia. En modo local se mantiene el motor local. | Sin migración (funciones existentes) | 21 comprobaciones con la lógica real |
 | [INV-03](11_ERRORES_Y_RIESGOS.md#inv-03) | «Anular entrada» y «Eliminar» de un albarán confirmado revierten la entrada en el servidor antes de tocar nada en el equipo. Si parte ya se vendió, sin red o sin permiso, el albarán sigue confirmado. Cada anulación sube la revisión del albarán: al reconfirmarlo corregido, el servidor da una entrada nueva. Un albarán antiguo que el servidor no tiene se deja editar sin mover stock. | Migración `20261222232000_inv03_revertir_recepcion` aplicada | PGlite (21) y lógica real (16) |
+| [INV-06](11_ERRORES_Y_RIESGOS.md#inv-06) | Al escribir una cantidad, la línea guarda cuándo se contó y el stock de ese momento. El ajuste se calcula contra ese stock: lo vendido o recibido después de contar ya no se deshace. El servidor rehace la cuenta (stock actual menos movimientos posteriores) y, si no coincide, rechaza sin cambiar nada. La diferencia en pantalla usa la misma base. Conteos antiguos y por espacios, igual que antes. | Migración `20261222233000_inv06_conteo_ventas_intermedias` aplicada (cambia `pm12_confirmar_ajuste_stock`; solo se aplica sobre la definición esperada, que es la misma en QA y en producción) | PGlite (13) y lógica real (24) |
 
-Batería completa tras cada paso: 430 pruebas bien en la última. Solo falla `tests/netlify-publish-boundary.mjs`, como antes de empezar (necesita la publicación real).
-PGlite: 43 de 43.
+Batería completa tras cada paso: 431 pruebas bien en la última. Solo falla `tests/netlify-publish-boundary.mjs`, como antes de empezar (necesita la publicación real).
+PGlite: 44 de 44.
 
 ## Simulación de un día de trabajo
 
@@ -22,10 +23,10 @@ La simulación de la auditoría se ha vuelto a ejecutar con el programa actual
 ([resultado](simulacion/resultado-jornada-fase1.txt); el original está en
 [resultado-jornada.txt](simulacion/resultado-jornada.txt)).
 
-**Antes: 7 de 25 bien. Ahora: 15 de 25.**
+**Antes: 7 de 25 bien. Ahora: 16 de 25.**
 
 Pasan a estar bien: S03 (12,5 kg de chocolate), S04 (merma de 0,25 kg), S10 (recibir sin albarán),
-S11, S12 y S14 (anular, corregir y eliminar albaranes), S21 (stock mínimo) y S25 (entrega de encargo).
+S11, S12 y S14 (anular, corregir y eliminar albaranes), S21 (stock mínimo), S24 (contar mientras se vende) y S25 (entrega de encargo).
 
 La simulación se ha ajustado para conectar las piezas igual que la app (espera la respuesta del
 servidor, pasa las funciones del servidor y crea o edita el producto como la ficha). Sin ese ajuste
@@ -36,11 +37,10 @@ En S25 aparece un error de `registrar_encargo`: es la copia del documento del en
 
 | Hallazgo | Estado | Por qué |
 |---|---|---|
-| [INV-06](11_ERRORES_Y_RIESGOS.md#inv-06) Conteo y ventas simultáneas | Sin empezar | Hay que cambiar la función que aplica los conteos (`pm12_confirmar_ajuste_stock`, unos 10.000 caracteres) y su versión por espacios. Diseño previsto: guardar en cada línea cuándo se contó y que el servidor sume los movimientos posteriores. |
 | [INV-01](11_ERRORES_Y_RIESGOS.md#inv-01) Producción | En diseño | Necesita una función nueva que, en una sola operación, descuente ingredientes y sume el elaborado, y un nuevo tipo de movimiento `PRODUCCION` en las tablas de stock. También debe funcionar con stock por espacios. |
 
-Se han adelantado INV-05 e INV-03 a INV-06 porque se apoyan en funciones ya existentes o en una nueva y aislada; INV-06 e INV-01 tocan
-el núcleo del stock y se harán con calma, con su prueba PGlite primero.
+Se adelantaron INV-05 e INV-03 a INV-06 porque se apoyan en funciones ya existentes o en una nueva y aislada.
+INV-01 es el último: necesita una función nueva y un tipo de movimiento nuevo en el núcleo del stock.
 
 ## Límites conocidos de lo hecho
 
@@ -51,6 +51,11 @@ el núcleo del stock y se harán con calma, con su prueba PGlite primero.
   antiguo de «decimales» en la ficha; el stock del servidor no cambia. La carga desde el servidor ya
   trae los decimales y la precisión, así que se corrige al recargar.
 - **INV-03:** con stock por espacios, la anulación se indica pero se hace desde el stock por espacios (función propia que ya existía); la ventana del albarán aún no la llama. Anular no deshace lo recibido en el pedido enlazado (como antes); eliminar sí.
+- **INV-06:** el conteo por espacios no cambia (tiene su propia base por espacio). Si el equipo no tenía
+  el stock al día cuando se contó (por ejemplo, una venta en otro terminal unos segundos antes, todavía sin
+  sincronizar), el servidor rechaza el ajuste como antes y hay que volver a contar esas líneas: nunca aplica una
+  cifra dudosa. La hora del equipo se usa para saber qué movimientos fueron después; con un reloj muy
+  desajustado el servidor también rechaza (se admiten 5 minutos de adelanto).
 - **INV-05:** devolver un encargo entregado exige Propietario o Encargado (lo pide la función del
   servidor que revierte ventas).
 - No se ha probado todavía en QA con una sesión real de Cajero/a ni de Encargado; las pruebas usan
