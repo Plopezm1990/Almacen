@@ -27,7 +27,7 @@ for (const archivo of ["fuente.js", "source-recovery/fuente-recuperado.js"]) {
 
   const iSubmit = src.indexOf("function submitEdit() {", src.indexOf("const [avisoContenido, setAvisoContenido]") - 4000);
   const submit = src.slice(iSubmit, src.indexOf("function convertirFichasAfectadas", iSubmit));
-  assert.ok(/const datosEdicion = (editForm|sinStock)\.tipo === "" \? \(\(\{ tipo, \.\.\.resto \}\) => resto\)\(\1\) : \1;/.test(submit), `${archivo}: F1 al guardar no se escribe un tipo vacío`);
+  assert.ok(/const datosEdicion = (?:quitarVaciosNuevosS4\()?(editForm|sinStock)\.tipo === "" \? \(\(\{ tipo, \.\.\.resto \}\) => resto\)\(\1\) : \1(?:, anterior\))?;/.test(submit), `${archivo}: F1 al guardar no se escribe un tipo vacío`);
   assert.ok(submit.includes("updateProducto(editFor, datosEdicion)"), `${archivo}: F1 se guarda sin el tipo vacío`);
 
   // ---- F3: salida de almacén sin «Venta» ----

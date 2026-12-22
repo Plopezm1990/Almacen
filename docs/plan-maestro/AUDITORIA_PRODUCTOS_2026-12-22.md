@@ -41,6 +41,13 @@ Origen: capturas del propietario desde el móvil en las que el formulario «Edit
 - Filtro «Stock bajo» y ordenar por columnas en la lista. **Hecho (22/12):** botón «Solo stock bajo (N)» con la misma regla que los avisos y «Ordenar» por nombre, stock, precio o margen (también en móvil).
 - Historial de cambios de precio y de coste. **Hecho en la rama y en QA (22/12), sin publicar:** migración `20261222200000_producto_precio_historial.sql`. Cada vez que cambia la lista de productos se apunta cualquier cambio de precio de venta, coste, IVA de venta o IVA de compra (valor anterior, valor nuevo, fecha y usuario), venga de «Productos» o del catálogo del TPV. La tabla no se lee directamente: solo con `abc_producto_precio_historial`, que exige el mismo permiso que leer la lista de productos y el acceso al local del producto. El Kardex muestra «Cambios de precio y coste»; si el servidor no tiene aún la función (producción), dice «El historial de precios aún no está activado en este servidor» y no rompe nada. Solo apunta desde que se activa: los cambios anteriores no existen. Pruebas: `producto-precio-historial-pglite-contract.mjs` (PGlite) y `productos-historial-precios-ui-contract.mjs`. Producción: necesita autorización expresa para la migración.
 - Foto del producto (útil en el TPV y en las etiquetas). *Pendiente: necesita almacenamiento de imágenes y migración (QA primero, producción con autorización).*
+  - Propuesta (22/12), **espera decisión del propietario**:
+    - Hoy no hay dónde guardarla: QA solo tiene un espacio privado de pruebas (`qa-pruebas`) y producción ninguno (consultado solo leyendo).
+    - Un espacio privado nuevo, `productos-fotos`, con una carpeta por empresa (`<empresa>/<producto>.jpg`). Reglas en la base: solo quien puede leer los productos de esa empresa ve sus fotos, y solo quien puede editarlos las sube o borra.
+    - La pantalla reduce la foto antes de subirla (lado mayor de unos 800 px, JPEG, menos de 300 KB) para que el TPV cargue rápido, y en el producto solo se guarda la ruta (`fotoRuta`).
+    - Se ve en «Editar producto», en la lista y, si se quiere, en los botones del TPV y en las etiquetas.
+    - Orden: migración y prueba PGlite → QA → navegador → producción solo con autorización expresa.
+- No enviar campos vacíos que el producto no tenía. **Hecho (22/12), sin publicar:** «Editar producto» carga como "" los campos que el producto no tiene (stock mínimo en piso, código de barras, zona…); al guardar ya no se añaden a la lista. Si se vacía un campo que sí tenía valor, se sigue guardando vacío. Prueba: `tests/rediseno/productos-campos-vacios-contract.mjs`. Marca: `fuente.js?v=productos-vacios-20261222`.
 
 ## 5. Estado
 
@@ -48,6 +55,7 @@ Origen: capturas del propietario desde el móvil en las que el formulario «Edit
 - F1 y F3 hechos y probados; se publican tras la prueba de D-28b de la noche del 22 al 23/12 (commit 953ba178).
 - F2, F4, F5, F6 y V1–V8 hechos en la rama, con pruebas (`productos-f2-stock`, `productos-f4-f5`, `productos-visual-v1-v8`, `productos-visual-v3-v5`, `productos-visual-v2-secciones`, `productos-visual-v4-tablet`, `productos-visual-v6-kardex-movil`, `productos-f6-categorias`, `productos-s4-lista`) y batería en verde; falta publicarlos.
 - Sección 4: hechos archivar, duplicar, stock bajo, ordenar e historial de precios (este último con migración aplicada solo en QA); la foto necesita almacenamiento y espera decisión.
+- Guardado de productos: corregido el servidor (solo QA), aviso claro cuando el servidor rechaza un cambio, con «Descartar mi cambio», y el formulario ya no envía campos vacíos nuevos. Las partes de pantalla están en la rama, sin publicar.
 
 ## Hallazgo en la prueba del historial en el navegador (22/12)
 
