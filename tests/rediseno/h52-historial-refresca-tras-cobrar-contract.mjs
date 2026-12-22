@@ -93,7 +93,8 @@ for (const [nombre, t] of [['fuente.js', src], ['source-recovery/fuente-recupera
   for (const tabla of ['pedidos_tpv', 'checkouts', 'pagos', 'checkout_ventas']) {
     check(`B2 ${tabla} se filtra por la empresa resuelta [${nombre}]`, new RegExp(`from\\("${tabla}"\\)\\.select\\("[^"]*"\\)\\.eq\\("empresa_id", empresaTicketId\\)`).test(t));
   }
-  const iCierre = t.indexOf('const cierreCuenta = await cerrarCuentaPagadaF4(recuperada.cuentaId, checkoutCompletado.id, recuperada.cuentaVersion, terminal);');
+  // D-28b: el cierre va detrás de dar por servido el pedido de una cuenta de día cerrado.
+  const iCierre = t.indexOf('const cierreCuenta = servidoD28.ok\n          ? await cerrarCuentaPagadaF4(recuperada.cuentaId, checkoutCompletado.id, recuperada.cuentaVersion, terminal)');
   const iFin = iCierre >= 0 ? t.indexOf('estadoCerrado.mensaje = `Cobro confirmado, pero la cuenta sigue abierta', iCierre) : -1;
   const tramo = iCierre >= 0 && iFin > iCierre ? t.slice(iCierre, iFin) : '';
   check(`B3 al cerrar una cuenta ya pagada se refrescan stock y movimientos, con la empresa [${nombre}]`, tramo.includes('await sincronizarStockPm07({ setProductos, setMovimientos, empresaId, localActivoId });'));
