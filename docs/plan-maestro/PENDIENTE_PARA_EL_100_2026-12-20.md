@@ -63,7 +63,7 @@ Decididas el 20/12: el propietario acepta todas las recomendaciones (columna «D
 
 | # | Qué | Quién | Estado |
 |---|---|---|---|
-| F1 | Cobro con tarjeta con el datáfono del negocio (D20) | Claude | **Hecho y aplicado en QA** (21/12): [TARJETA_DATAFONO_INDEPENDIENTE_2026-12-21.md](TARJETA_DATAFONO_INDEPENDIENTE_2026-12-21.md). Revisado por Claude a petición del propietario. Con su autorización (21/12): migración **aplicada en producción** (idéntica a QA, mismos permisos) y PR 274 fusionado en `main`. Publicación `main → release`: PR 275, en verde |
+| F1 | Cobro con tarjeta con el datáfono del negocio (D20) | Claude | **Hecho y aplicado en QA** (21/12): [TARJETA_DATAFONO_INDEPENDIENTE_2026-12-21.md](TARJETA_DATAFONO_INDEPENDIENTE_2026-12-21.md). Revisado por Claude a petición del propietario. Con su autorización (21/12): migración **aplicada en producción** (idéntica a QA, mismos permisos) y PR 274 fusionado en `main`. Publicado en producción el 22/12 (PR 275) |
 | F2 | Copias de seguridad automáticas de producción: el plan actual no las tiene | Propietario decide; Claude lo prepara | Pendiente |
 | F3 | Funciones antiguas o de prueba que siguen en producción (unas 8) y protección de contraseñas filtradas apagada | Claude revisa; Propietario autoriza | Pendiente |
 | F4 | Ensayo completo en QA de un día de trabajo, con tarjeta, antes del primer negocio | Claude y Codex | Pendiente |
