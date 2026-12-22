@@ -453,6 +453,8 @@ const EXCLUIDAS = new Set([
   '20261221180000_abc_datafono_independiente.sql',
   // Historial de cambios de precio y coste de Productos (auditoría 22/12); ventana QA posterior a F7.
   '20261222200000_producto_precio_historial.sql',
+  // Guardado de productos: la normalización de stock compara con el producto del servidor (22/12).
+  '20261222210000_productos_guardar_lista_remoto_correcto.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -753,6 +755,9 @@ const JUSTIFICACION = {
   ],
   '20261222200000_producto_precio_historial.sql': [
     'tests/rediseno/producto-precio-historial-pglite-contract.mjs',
+  ],
+  '20261222210000_productos_guardar_lista_remoto_correcto.sql': [
+    'tests/rediseno/productos-guardar-lista-remoto-pglite-contract.mjs',
   ],
 };
 
