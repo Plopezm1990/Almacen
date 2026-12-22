@@ -28,36 +28,36 @@ FALLO S09. Ajuste entre productos (−5 harina, +10 agua) y recargar
 BIEN  S10. «Recibir sin albarán» un pedido de 24 aguas y recargar
       esperado: 71
       real:     recibido; llamadas al servidor: 1; justo después 71; servidor 71; tras sincronizar 71; pedido queda «Recibido»
-FALLO S11. Anular un albarán de 48 aguas y recargar
+BIEN  S11. Anular un albarán de 48 aguas y recargar
       esperado: 71
-      real:     justo después 71; servidor 119; tras sincronizar 119
-FALLO S12. Corregir ese albarán a 1 caja y volver a confirmarlo
+      real:     justo después 71; servidor 71; tras sincronizar 71
+BIEN  S12. Corregir ese albarán a 1 caja y volver a confirmarlo
       esperado: 95
-      real:     ERROR: El mismo albarán no puede confirmarse con contenido distinto.; servidor 119
+      real:     confirmado; servidor 95
 FALLO S13. El usuario se rinde y crea un albarán nuevo con la caja correcta
       esperado: 95
-      real:     confirmado; servidor 143 (sobran 48)
-FALLO S14. Eliminar un albarán confirmado y recargar
-      esperado: 143 (o impedirlo)
-      real:     ¿sigue el albarán? false; justo después 143; tras sincronizar 167
+      real:     confirmado; servidor 119 (sobran 24)
+BIEN  S14. Eliminar un albarán confirmado y recargar
+      esperado: 119 (o impedirlo)
+      real:     ¿sigue el albarán? false; justo después 119; tras sincronizar 119
 FALLO S15. Se corta la conexión al confirmar un albarán con precio 9 €
       esperado: ni stock ni coste cambian
-      real:     ERROR: No se pudo confirmar la recepción en servidor: sin red; coste 0.25 → 1.3495 (tras sincronizar 1.3495); stock en pantalla 191, tras sincronizar 167
+      real:     ERROR: No se pudo confirmar la recepción en servidor: sin red; coste 0.25 → 1.7185 (tras sincronizar 1.7185); stock en pantalla 143, tras sincronizar 119
 BIEN  S16. Reintentar el mismo albarán con conexión
-      esperado: entra una sola vez: 191
-      real:     confirmado; servidor 191
+      esperado: entra una sola vez: 143
+      real:     confirmado; servidor 143
 BIEN  S17. La misma venta enviada dos veces (doble pulsación o reintento)
-      esperado: 188
-      real:     ok / repetida; servidor 188
+      esperado: 140
+      real:     ok / repetida; servidor 140
 BIEN  S18. Vender más de lo que hay
       esperado: se rechaza y no queda negativo
       real:     ERROR stock_insuficiente
 BIEN  S19. Anular una venta, y anularla otra vez
-      esperado: vuelve a 191 una sola vez
-      real:     ok; 191; segunda: venta_stock_ya_revertida; servidor 191
+      esperado: vuelve a 143 una sola vez
+      real:     ok; 143; segunda: venta_stock_ya_revertida; servidor 143
 BIEN  S20. Traspasar 10 aguas al otro local
-      esperado: origen 181, destino 10
-      real:     ok; origen 181, destino 10
+      esperado: origen 133, destino 10
+      real:     ok; origen 133, destino 10
 BIEN  S21. Cambiar el stock mínimo de 0 a 30 en la ficha y recargar
       esperado: 30
       real:     justo después 30; tras sincronizar 30
@@ -66,12 +66,12 @@ FALLO S22. Suma de movimientos = stock (producto creado con stock inicial 6)
       real:     movimientos 0, stock 6
 FALLO S23. Reconciliación detecta ese descuadre
       esperado: lo señala
-      real:     {"productoId":"mxz8291ziijd64","nombre":"Aceite","stockCache":6,"deficitCache":0,"teoricoCache":6,"teoricoReal":6,"diferencia":0,"coincide":true,"deficitReal":0,"estado":"OK","numMovimientos":3,"ultimoMovimiento":"2026-12-22"}
-FALLO S24. Contar 181 aguas (correcto), vender 5 y después aplicar el conteo
-      esperado: queda 176
-      real:     aplicado; ajuste que se envía: +5 → quedaría 181
+      real:     {"productoId":"mxz8l02o9jo7mu","nombre":"Aceite","stockCache":6,"deficitCache":0,"teoricoCache":6,"teoricoReal":6,"diferencia":0,"coincide":true,"deficitReal":0,"estado":"OK","numMovimientos":3,"ultimoMovimiento":"2026-12-22"}
+FALLO S24. Contar 133 aguas (correcto), vender 5 y después aplicar el conteo
+      esperado: queda 128
+      real:     aplicado; ajuste que se envía: +5 → quedaría 133
 BIEN  S25. Entregar un encargo de 8 aguas y recargar
-      esperado: 168
-      real:     entregado; justo después 168; llamadas: registrar_venta_stock_carrito_pm09 OK | registrar_encargo ERROR function public.registrar_encargo(p_id => unknown, p_empresa_id => unknown, p_local_id => unknown, p_cliente_id => unknown, p_total => unknown, p_estado => unknown, p_datos => unknown) does not exist; tras sincronizar 168
+      esperado: 120
+      real:     entregado; justo después 120; llamadas: registrar_venta_stock_carrito_pm09 OK | registrar_encargo ERROR function public.registrar_encargo(p_id => unknown, p_empresa_id => unknown, p_local_id => unknown, p_cliente_id => unknown, p_total => unknown, p_estado => unknown, p_datos => unknown) does not exist; tras sincronizar 120
 
-TOTAL 25: 12 bien, 13 mal
+TOTAL 25: 15 bien, 10 mal
