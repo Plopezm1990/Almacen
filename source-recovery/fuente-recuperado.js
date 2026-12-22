@@ -807,6 +807,19 @@ const NOMBRES_COLECCION_AVISO_F101 = {
 function nombreColeccionAvisoF101(key) {
   return NOMBRES_COLECCION_AVISO_F101[key] || "datos de la aplicación";
 }
+// ==== CAMPOS VACIOS NUEVOS (auditoría Productos 22/12) ====
+// «Editar producto» carga como "" los campos que el producto no tiene; al guardar no se añaden.
+// Vaciar un campo que sí tenía valor se sigue enviando. Contrato: tests/rediseno/productos-campos-vacios-contract.mjs
+function quitarVaciosNuevosS4(datos, anterior) {
+  if (!anterior || !datos) return datos;
+  const salida = {};
+  Object.keys(datos).forEach((k) => {
+    if (datos[k] === "" && (anterior[k] === void 0 || anterior[k] === null)) return;
+    salida[k] = datos[k];
+  });
+  return salida;
+}
+// ==== FIN CAMPOS VACIOS NUEVOS ====
 // ==== AVISO RECHAZO PRODUCTOS (auditoría 22/12) ====
 // Cuando el servidor rechaza un guardado de productos por conflicto, se dice qué producto y qué
 // dato, y se ofrece descartar el cambio. Contrato: tests/rediseno/productos-rechazo-aviso-contract.mjs
@@ -21100,7 +21113,7 @@ function Productos({ productos, proveedores, proveedorPorId, addProducto, update
     const afectadas = cambioContenido ? fichasQueUsan(editFor) : [];
     // F2 (22/12/2026): el stock no se cambia desde aquí; nunca se envía al guardar.
     const { stock: _stockSoloLectura, ...sinStock } = editForm;
-    const datosEdicion = sinStock.tipo === "" ? (({ tipo, ...resto }) => resto)(sinStock) : sinStock;
+    const datosEdicion = quitarVaciosNuevosS4(sinStock.tipo === "" ? (({ tipo, ...resto }) => resto)(sinStock) : sinStock, anterior);
     const actualizado = updateProducto(editFor, datosEdicion);
     if (!actualizado || actualizado.ok === false) {
       setEditError(actualizado?.error || "No se pudo actualizar el producto.");

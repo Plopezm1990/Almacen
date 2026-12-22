@@ -16,7 +16,7 @@ for (const archivo of ["fuente.js", "source-recovery/fuente-recuperado.js"]) {
   const iSubmit = src.indexOf("function submitEdit() {", src.indexOf("const [avisoContenido, setAvisoContenido]") - 4000);
   const submit = src.slice(iSubmit, src.indexOf("function convertirFichasAfectadas", iSubmit));
   assert.ok(submit.includes("const { stock: _stockSoloLectura, ...sinStock } = editForm;"), `${archivo}: F2 al guardar se quita el stock`);
-  assert.ok(submit.includes('const datosEdicion = sinStock.tipo === "" ? (({ tipo, ...resto }) => resto)(sinStock) : sinStock;'), `${archivo}: F2 lo guardado no lleva stock (y F1 sigue sin tipo vacío)`);
+  assert.ok(submit.includes('const datosEdicion = quitarVaciosNuevosS4(sinStock.tipo === "" ? (({ tipo, ...resto }) => resto)(sinStock) : sinStock, anterior);'), `${archivo}: F2 lo guardado no lleva stock (y F1 sigue sin tipo vacío)`);
   assert.ok(submit.includes("updateProducto(editFor, datosEdicion)"), `${archivo}: F2 se guarda sin stock`);
 }
 console.log("PRODUCTOS_F2_STOCK=PASS");
