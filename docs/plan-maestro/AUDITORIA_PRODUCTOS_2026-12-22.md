@@ -48,3 +48,23 @@ Origen: capturas del propietario desde el móvil en las que el formulario «Edit
 - F1 y F3 hechos y probados; se publican tras la prueba de D-28b de la noche del 22 al 23/12 (commit 953ba178).
 - F2, F4, F5, F6 y V1–V8 hechos en la rama, con pruebas (`productos-f2-stock`, `productos-f4-f5`, `productos-visual-v1-v8`, `productos-visual-v3-v5`, `productos-visual-v2-secciones`, `productos-visual-v4-tablet`, `productos-visual-v6-kardex-movil`, `productos-f6-categorias`, `productos-s4-lista`) y batería en verde; falta publicarlos.
 - Sección 4: hechos archivar, duplicar, stock bajo, ordenar e historial de precios (este último con migración aplicada solo en QA); la foto necesita almacenamiento y espera decisión.
+
+## Hallazgo en la prueba del historial en el navegador (22/12)
+
+En QA-A2, al cambiar el precio del agua de pruebas, el servidor **rechazó el guardado** con `abc_productos_conflicto_campo:QA-CAT-A2-AGUA:stockMinimoPisoVenta`. Por eso el historial no apuntó nada: el precio nunca llegó a guardarse. La pantalla, además, mostraba el precio nuevo como si se hubiera guardado, sin avisar del error.
+
+Causa (reproducida en QA dentro de un bloque que siempre se deshace; no se escribió nada):
+- `public.abc_productos_guardar_lista(text,jsonb,jsonb,jsonb,text,text)`, de la migración `20261030143000_abc_p3c_stock_only_fast_path.sql`, debe sustituir los campos de stock que envía el dispositivo por los que guarda el servidor antes de comparar.
+- La subconsulta `left join lateral (select e from jsonb_array_elements(v_actual) e where e->>'id' = local_item.e->>'id' limit 1)` resuelve `e` como la columna exterior `local_item.e`, no como el elemento remoto. Así, el «remoto» es el propio producto enviado y la sustitución no hace nada.
+- Cuando el formulario envía `stockMinimoPisoVenta: ""` en un producto que en el servidor no tiene ese campo, la comparación posterior lo toma como un conflicto.
+- Con los mismos datos y sin ese campo vacío, el guardado funciona.
+
+Alcance:
+- En QA, 30 de los 40 productos de QA-EMP-A no tienen ese campo, así que no se puede editar ninguno de ellos.
+- Producción tiene la misma función (md5 idéntico `2ffe5a0244ed39881c66ab1bc8825d33`). Hoy sus 11 productos tienen el campo, así que este caso concreto no salta. El mismo agujero deja pasar sin normalizar los demás campos de stock (`stock`, `stockPisoVenta`, `stockMinimo`…).
+
+Pendiente de decisión del propietario:
+- Corregir la subconsulta (QA primero, con prueba PGlite; producción solo con autorización).
+- En la pantalla, avisar cuando el servidor rechaza un guardado y no enviar campos vacíos que el producto no tenía.
+
+En el navegador de pruebas se quitó la cola local del guardado fallido (se guardó copia), para que no se reintente durante la prueba de D-28b. El agua sigue a 0,99 € en QA.
