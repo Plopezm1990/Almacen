@@ -50,7 +50,7 @@ caso('2b. sin producto anterior no se quita nada', () => {
 caso('3. submitEdit la usa (fuente y recuperación)', () => {
   for (const [nombre, src] of [['fuente.js', bundle], ['fuente-recuperado.js', recuperado]]) {
     assert.match(src, /function quitarVaciosNuevosS4\(/, `${nombre}: falta la función`);
-    assert.match(src, /const datosEdicion = quitarVaciosNuevosS4\(/, `${nombre}: submitEdit no la usa`);
+    assert.match(src, /const datosEdicion = (?:\{ \.\.\.)?quitarVaciosNuevosS4\(/, `${nombre}: submitEdit no la usa`);
   }
 });
 

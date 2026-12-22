@@ -100,7 +100,7 @@ for (const [nombre, src] of [['fuente.js', bundle], ['fuente-recuperado.js', rec
   });
 
   caso(`5. ${nombre}: GestionAlmacen pasa las acciones con empresa y local`, () => {
-    assert.match(src, /function Productos\(\{[^)]*fotosProducto = null \}\)/);
+    assert.match(src, /function Productos\(\{[^)]*fotosProducto = null(?:, configurarCantidadesProducto = null)? \}\)/);
     assert.match(src, /fotosProducto: empresaDelLocalActivo\?\.id && localActivoId \? \{/);
     assert.match(src, /subir: \(productoId, archivo\) => subirFotoProductoS4\(empresaDelLocalActivo\.id, localActivoId, productoId, archivo\)/);
   });
