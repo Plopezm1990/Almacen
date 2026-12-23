@@ -1,15 +1,15 @@
 {
   "schema": "la-suite-puerta-ci-inventario-v1",
-  "total_inventory": 528,
+  "total_inventory": 533,
   "expected_counts": {
-    "active_contract": 511,
+    "active_contract": 516,
     "historical_expected_fail": 1,
     "utility": 11,
     "diagnostic": 5
   },
   "expected_environment_counts": {
     "node": {
-      "active_contract": 427,
+      "active_contract": 431,
       "historical_expected_fail": 0,
       "utility": 10,
       "diagnostic": 5
@@ -21,7 +21,7 @@
       "diagnostic": 0
     },
     "pglite": {
-      "active_contract": 50,
+      "active_contract": 51,
       "historical_expected_fail": 0,
       "utility": 1,
       "diagnostic": 0
@@ -2672,6 +2672,31 @@
     },
     {
       "path": "tests/ui-context-bridge.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/inventario/inv20-hora-local-ui-runtime.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/inventario/inv18-sin-coste-ui-runtime.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/inventario/inv19-mermas-cocina-ui-runtime.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/inventario/inv28-merma-aprobacion-pglite-contract.mjs",
+      "classification": "active_contract",
+      "environment": "pglite"
+    },
+    {
+      "path": "tests/inventario/inv28-merma-aprobacion-ui-runtime.mjs",
       "classification": "active_contract",
       "environment": "node"
     }

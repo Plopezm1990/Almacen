@@ -14,7 +14,8 @@ check('reverso_rpc_pm09', source.includes('supabase.rpc("revertir_venta_stock_ca
 check('reverso_fecha_explicita', source.includes('p_venta_operation_id: ventaId, p_fecha: todayISO(), p_motivo'));
 check('devolucion_rpc_pm09', source.includes('window.__nubeCliente.rpc("registrar_devolucion_venta_pm09"'));
 check('devolucion_conserva_p_fecha', source.includes('p_fecha: fechaReal'));
-check('sync_fecha_economica', source.includes('fecha: d2.fechaOperacion || (creado ? creado.slice(0, 10) : todayISO())'));
+// INV-20 (23/12/2026): sin fecha económica, la fecha del movimiento es la de Madrid, no el texto UTC del servidor.
+check('sync_fecha_economica', source.includes('fecha: d2.fechaOperacion || localINV20?.fecha || todayISO()'));
 
 for (const fn of [
   'registrar_venta_stock_pm09',
