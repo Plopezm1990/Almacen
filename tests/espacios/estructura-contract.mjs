@@ -138,7 +138,8 @@ for (const token of [
   "espaciosEliminar",
   "leerStockEspacialActivoPM17",
   "registrar_entrada_stock_espacio",
-  "registrar_salida_stock_espacio",
+  // INV-28 (fase 3): la salida espacial la llama el servidor desde inv28_registrar_merma.
+  "inv28_registrar_merma",
   "trasladar_stock_espacio",
   "local_espacios",
   "stock_espacio_activacion"

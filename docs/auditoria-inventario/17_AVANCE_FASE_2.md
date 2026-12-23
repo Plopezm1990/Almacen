@@ -389,5 +389,11 @@ este orden, sin `db push` ni `migration repair`:
    lista de tipos, disparador y tabla, iguales a QA). Siguen 9 operaciones y 9 movimientos: no se tocó
    ningún dato.
 
-**Programa:** pendiente de autorización (PR 285 a `main` y después `main` → `release`).
+**Programa publicado el 23/12/2026**, con la autorización expresa del propietario:
+
+- PR 285 fusionado en `main`.
+- PR 287 (sincronizar `release` en `main`, sin cambios de archivos), autorizado aparte: hacía falta
+  para que la comprobación `p2-p06` del PR 286 pudiera verificar el historial.
+- PR 286 (`main` → `release`) fusionado con todas las comprobaciones en verde (35 correctas, 4 neutras).
+- La web de producción ya pide `fuente.js?v=inventario-f2-vis-20261223`.
 
