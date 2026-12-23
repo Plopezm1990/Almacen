@@ -761,6 +761,38 @@ function aporteConsumoInventarioPM09(m22) {
   if (esSalida(m22)) return Math.abs(Number(m22.cantidad) || 0);
   return 0;
 }
+// INV-17: el consumo de los últimos 12 meses lo calcula el servidor (inv17_resumen_consumo), no los
+// últimos 2.000 movimientos descargados. Sin servidor o si falla, la pantalla sigue con su cálculo.
+async function cargarResumenConsumoINV17({ empresaId, localId }) {
+  if (typeof window === "undefined" || window.__nubeActiva !== true || typeof window.getSupabaseClient !== "function") return null;
+  if (!empresaId || !localId) return null;
+  try {
+    const cliente = await window.getSupabaseClient();
+    const respuesta = await cliente.rpc("inv17_resumen_consumo", { p_empresa_id: empresaId, p_local_id: localId, p_dias: 365 });
+    if (respuesta.error || respuesta.data?.ok !== true) return null;
+    return respuesta.data;
+  } catch {
+    return null;
+  }
+}
+function consumoProductoINV17(resumen, producto, consumoLocal) {
+  if (!resumen || resumen.ok !== true || !producto || producto.localId !== resumen.localId) return consumoLocal;
+  return Number(resumen.productos?.[producto.id]?.unidades) || 0;
+}
+function rotacionProductoINV17(resumen, producto, resumenLocal) {
+  if (!resumen || resumen.ok !== true || !producto || producto.localId !== resumen.localId) return resumenLocal;
+  const fila = resumen.productos?.[producto.id];
+  return { cantidad: Number(fila?.unidades) || 0, primeraFecha: fila?.primeraFecha || null };
+}
+function avisoConsumoINV17({ resumen, nube, movimientosDescargados }) {
+  if (resumen && resumen.ok === true) {
+    return `Consumo calculado en el servidor: \xFAltimos ${resumen.dias} d\xEDas, ${String(Math.round(Number(resumen.movimientos) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ".")} movimientos.`;
+  }
+  if (nube && Number(movimientosDescargados) >= 2e3) {
+    return "Consumo calculado con los \xFAltimos 2.000 movimientos descargados: puede quedarse corto. Vuelve a intentarlo con conexi\xF3n.";
+  }
+  return "";
+}
 function resumenConsumoProductoPM09(movs = []) {
   const familias = /* @__PURE__ */ new Map();
   let otrasSalidas = 0;
@@ -5771,6 +5803,26 @@ function GestionAlmacen() {
     const localPorProducto = new Map(productos.map((p22) => [p22.id, p22.localId || null]));
     return movimientos.filter((m22) => (m22.localId || localPorProducto.get(m22.productoId) || null) === localActivoId);
   }, [movimientos, productos, localActivoId]);
+  const [resumenConsumoINV17, setResumenConsumoINV17] = (0, import_react4.useState)(null);
+  (0, import_react4.useEffect)(() => {
+    let vigente = true;
+    const empresaIdINV17 = empresaDelLocalActivo?.id || null;
+    if (!empresaIdINV17 || !localActivoId) {
+      setResumenConsumoINV17(null);
+      return () => {
+        vigente = false;
+      };
+    }
+    setResumenConsumoINV17((r2) => r2 && r2.localId === localActivoId && r2.empresaId === empresaIdINV17 ? r2 : null);
+    const temporizador = setTimeout(async () => {
+      const r2 = await cargarResumenConsumoINV17({ empresaId: empresaDelLocalActivo?.id || null, localId: localActivoId });
+      if (vigente && r2) setResumenConsumoINV17(r2);
+    }, 1500);
+    return () => {
+      vigente = false;
+      clearTimeout(temporizador);
+    };
+  }, [empresaDelLocalActivo?.id, localActivoId, movimientosDelLocalActivo.length]);
   const pedidosDelLocalActivo = (0, import_react4.useMemo)(() => {
     if (!localActivoId) return pedidos2;
     return pedidos2.filter((p22) => p22.localId === localActivoId);
@@ -6745,10 +6797,11 @@ function GestionAlmacen() {
       consumo[m22.productoId] = (consumo[m22.productoId] || 0) + aporte;
     });
     const totalSalidas = Object.values(consumo).reduce((a22, x3) => a22 + x3, 0);
-    const baseConsumo = totalSalidas > 0;
     const clasificables = productos.filter((p22) => !esUtillaje(p22));
+    const unidadesINV17 = new Map(clasificables.map((p22) => [p22.id, Math.max(0, consumoProductoINV17(resumenConsumoINV17, p22, consumo[p22.id] || 0))]));
+    const baseConsumo = totalSalidas > 0 || [...unidadesINV17.values()].some((u) => u > 0);
     const conValor = clasificables.map((p22) => {
-      const unidades = Math.max(0, consumo[p22.id] || 0);
+      const unidades = unidadesINV17.get(p22.id) || 0;
       const costo = Number(p22.costo) || 0;
       const valor = baseConsumo ? unidades * costo : (Number(p22.stock) || 0) * costo;
       return { id: p22.id, valor, unidades, rotacion: (Number(p22.stock) || 0) > 0 ? unidades / (Number(p22.stock) || 1) : null };
@@ -6772,7 +6825,7 @@ function GestionAlmacen() {
       detalle[x3.id] = { valor: x3.valor, unidades: x3.unidades, rotacion: x3.rotacion };
     });
     return { mapa, detalle, baseConsumo };
-  }, [productos, movimientos]);
+  }, [productos, movimientos, resumenConsumoINV17]);
   const clasificacionABC = analisisABC.mapa;
   const analisisABCDelLocalActivo = (0, import_react4.useMemo)(() => {
     const hace12meses = /* @__PURE__ */ new Date();
@@ -6785,10 +6838,11 @@ function GestionAlmacen() {
       consumo[m22.productoId] = (consumo[m22.productoId] || 0) + aporte;
     });
     const totalSalidas = Object.values(consumo).reduce((a22, x3) => a22 + x3, 0);
-    const baseConsumo = totalSalidas > 0;
     const clasificables = productosDelLocalActivo.filter((p22) => !esUtillaje(p22));
+    const unidadesINV17 = new Map(clasificables.map((p22) => [p22.id, Math.max(0, consumoProductoINV17(resumenConsumoINV17, p22, consumo[p22.id] || 0))]));
+    const baseConsumo = totalSalidas > 0 || [...unidadesINV17.values()].some((u) => u > 0);
     const conValor = clasificables.map((p22) => {
-      const unidades = Math.max(0, consumo[p22.id] || 0);
+      const unidades = unidadesINV17.get(p22.id) || 0;
       const costo = Number(p22.costo) || 0;
       const valor = baseConsumo ? unidades * costo : (Number(p22.stock) || 0) * costo;
       return { id: p22.id, valor, unidades, rotacion: (Number(p22.stock) || 0) > 0 ? unidades / (Number(p22.stock) || 1) : null };
@@ -6812,7 +6866,7 @@ function GestionAlmacen() {
       detalle[x3.id] = { valor: x3.valor, unidades: x3.unidades, rotacion: x3.rotacion };
     });
     return { mapa, detalle, baseConsumo };
-  }, [productosDelLocalActivo, movimientosDelLocalActivo]);
+  }, [productosDelLocalActivo, movimientosDelLocalActivo, resumenConsumoINV17]);
   const clasificacionABCDelLocalActivo = analisisABCDelLocalActivo.mapa;
   const pedidosPendientes = (0, import_react4.useMemo)(() => pedidos2.filter((p22) => p22.estado !== "Recibido"), [pedidos2]);
   const margenPromedio = (0, import_react4.useMemo)(() => {
@@ -6840,7 +6894,7 @@ function GestionAlmacen() {
     const hoy = /* @__PURE__ */ new Date();
     return productos.map((p22) => {
       const movimientosProducto = movimientos.filter((m22) => m22.productoId === p22.id);
-      const resumen = resumenConsumoProductoPM09(movimientosProducto);
+      const resumen = rotacionProductoINV17(resumenConsumoINV17, p22, resumenConsumoProductoPM09(movimientosProducto));
       const cantSalidas = resumen.cantidad;
       if (cantSalidas <= 0 || !resumen.primeraFecha) {
         return { ...p22, cantSalidas: 0, consumoDiario: null, dias: null, rotacion: null };
@@ -6852,7 +6906,7 @@ function GestionAlmacen() {
       const rotacion = dias ? 365 / dias : null;
       return { ...p22, cantSalidas, consumoDiario, dias, rotacion, diasConDatos: diasTranscurridos };
     });
-  }, [productos, movimientos]);
+  }, [productos, movimientos, resumenConsumoINV17]);
   const patronesDesviacionConteo = (0, import_react4.useMemo)(() => {
     const porProducto = {};
     movimientos.filter((m22) => {
@@ -7516,7 +7570,8 @@ function GestionAlmacen() {
       productosSinMovimiento: productosSinMovimientoDelLocalActivo,
       valorInventario: valorInventarioDelLocalActivo,
       margenPorProducto: margenPorProductoDelLocalActivo,
-      patronesDesviacionConteo: patronesDesviacionConteoDelLocalActivo
+      patronesDesviacionConteo: patronesDesviacionConteoDelLocalActivo,
+      avisoConsumo: avisoConsumoINV17({ resumen: resumenConsumoINV17 && resumenConsumoINV17.localId === localActivoId ? resumenConsumoINV17 : null, nube: typeof window !== "undefined" && window.__nubeActiva === true, movimientosDescargados: movimientosDelLocalActivo.length })
     }
   ), tab === "resultados" && /* @__PURE__ */ import_react4.default.createElement(
     Resultados,
@@ -23232,7 +23287,7 @@ function cssPantallaReportesH60() {
     ".la-reportes-h60 table.solo-papel-h60 td.text-right,.la-reportes-h60 table.solo-papel-h60 th.text-right{text-align:right!important}" +
     ".la-reportes-h60 table.solo-papel-h60 th{letter-spacing:0!important;text-transform:none!important}}";
 }
-function Reportes({ rotacionPorProducto, gastoPorProveedor, productosSinMovimiento, valorInventario, margenPorProducto = [], patronesDesviacionConteo = [], empresa = null, ambito = "" }) {
+function Reportes({ rotacionPorProducto, gastoPorProveedor, productosSinMovimiento, valorInventario, margenPorProducto = [], patronesDesviacionConteo = [], empresa = null, ambito = "", avisoConsumo = "" }) {
   const h = import_react4.default.createElement;
   const rotacion = rotacionPorProducto || [];
   const porEstado = (id) => rotacion.filter((p22) => estadoRotacionH60(p22.dias).id === id);
@@ -23347,6 +23402,7 @@ function Reportes({ rotacionPorProducto, gastoPorProveedor, productosSinMovimien
         Card,
         { className: "mb-4", style: { minWidth: 0 } },
         h("div", { className: "text-[14px] font-semibold" }, "Rotaci\xF3n del inventario"),
+        avisoConsumo && h("div", { className: "text-[12px] mt-1", role: "status", "data-aviso": "consumo-inv17", style: { color: /corto/.test(avisoConsumo) ? C2.amber : C2.inkSoft } }, avisoConsumo),
         h(
           "details",
           { className: "mt-1 mb-3" },

@@ -14,7 +14,7 @@ INV-12 (el stock mínimo se conserva) ya se resolvió en la fase 1 junto con INV
 | [INV-11](11_ERRORES_Y_RIESGOS.md#inv-11) | El coste medio lo calcula el servidor, y solo cuando la entrada de mercancía ya está confirmada. Repetir no vuelve a mezclar el precio. | Migración `20261223120000_inv11_coste_recepcion` aplicada en QA el 23/12 | PGlite (24) y pantalla |
 | [INV-07](11_ERRORES_Y_RIESGOS.md#inv-07) | El cambio y el relleno de aceite descuentan el stock en el servidor. Al eliminar el registro, el aceite vuelve. | Migración `20261223130000_inv07_aceite_servidor` aplicada en QA el 23/12 | PGlite (28) y pantalla |
 | [INV-08](11_ERRORES_Y_RIESGOS.md#inv-08) | El ajuste entre productos mueve los dos productos en una sola operación del servidor. El gasto por la diferencia se anota solo cuando el servidor lo confirma. | Migración `20261223140000_inv08_ajuste_entre_productos` aplicada en QA el 23/12 | PGlite (23) y pantalla |
-| [INV-17](11_ERRORES_Y_RIESGOS.md#inv-17) | Resumen de consumo calculado en el servidor | Pendiente | |
+| [INV-17](11_ERRORES_Y_RIESGOS.md#inv-17) | El ABC y la rotación usan el consumo de los últimos 12 meses calculado en el servidor, no los últimos 2.000 movimientos descargados. | Migración `20261223150000_inv17_resumen_consumo` aplicada en QA el 23/12 | PGlite (19) y pantalla |
 | [INV-29](11_ERRORES_Y_RIESGOS.md#inv-29) | Sin conexión: rechazo claro | Pendiente | |
 
 ## INV-10: saldo inicial
@@ -239,3 +239,57 @@ también se conserva su tipo de movimiento.
   decimales, espacios, producto sin coste, deshacer).
 - `tests/inventario/inv08-ajuste-entre-productos-ui-runtime.mjs`: llamada al servidor sin tocar el
   stock local, gasto solo tras confirmar, errores, producto sin coste y modo local.
+
+## INV-17: resumen de consumo en el servidor
+
+**Antes.** El ABC, la rotación del inventario y las sugerencias de compra se calculaban con los
+movimientos descargados, que son como mucho los últimos 2.000. Con 150 líneas al día, «12 meses»
+acababan siendo unas dos semanas, y no se avisaba del corte.
+
+**Ahora.**
+
+- `inv17_resumen_consumo(empresa, local, días = 365)` calcula en el servidor, para cada producto
+  del local, las unidades consumidas, la primera y la última fecha con consumo y cuántos días hubo
+  consumo. Es solo de lectura y no guarda nada. Puede leerlo cualquier miembro con acceso al local.
+- Qué cuenta como consumo:
+  - las ventas, menos sus devoluciones y anulaciones;
+  - las salidas de uso: salida manual, merma, ingredientes de producción, consumo interno (aceite)
+    y pérdidas de recuento; si se anulan, se restan.
+- No es consumo: recepciones, traslados, devoluciones a proveedor, ajustes entre productos, saldo
+  inicial, lo que sale de producción y las sobras de recuento.
+- Una devolución o anulación cuenta en la fecha de la venta o salida original. Así, devolver hoy una
+  venta de hace más de un año no resta nada del último año.
+- Las fechas son las de España peninsular (Europe/Madrid).
+- La pantalla pide el resumen al abrir el local y, con un segundo y medio de margen, cada vez que
+  cambian los movimientos. El ABC (en Productos) y la rotación (en Reportes) lo usan para los
+  productos de ese local.
+- Reportes dice de dónde sale el consumo: «Consumo calculado en el servidor: últimos 365 días,
+  N movimientos». Si el servidor no responde y hay 2.000 movimientos descargados, avisa de que el
+  cálculo puede quedarse corto.
+- En modo local, con un solo equipo y sin servidor, todo funciona como antes: allí están todos los
+  movimientos.
+
+**Cambio de criterio.** La pantalla contaba como consumo cualquier salida, también los traslados a
+otro local, las devoluciones a proveedor y las anulaciones de entradas. El servidor solo cuenta el
+uso real. Por eso el consumo y la clase ABC de algún producto pueden bajar un poco respecto a antes.
+
+**Límites.**
+
+- La rotación cuenta ahora el consumo desde la primera salida de los últimos 12 meses; antes contaba
+  desde la primera salida descargada.
+- El margen por producto (90 días) sigue calculándose con los movimientos descargados: necesita el
+  precio de cada venta y no forma parte de esta tarea.
+
+**En QA (23/12).** Migración aplicada. anon sin permiso, authenticated con permiso. QA-A1 sigue
+igual.
+
+**Marcha atrás.** `supabase/production-migrations/inventario-fase2/R17_deshacer_inv17_resumen_consumo.sql`
+quita la función. No hay datos que conservar: la pantalla vuelve a su cálculo y avisa del corte.
+
+**Pruebas.**
+
+- `tests/inventario/inv17-resumen-consumo-pglite-contract.mjs`: 19 comprobaciones (ventas con
+  devolución y anulación, salidas de uso, lo que no es consumo, ventana de días, otro local, fechas,
+  permisos, 10.000 movimientos cuya suma coincide con la de la base de datos, deshacer).
+- `tests/inventario/inv17-resumen-consumo-ui-runtime.mjs`: carga del resumen, consumo y rotación con
+  y sin servidor, aviso, y que el ABC, la rotación y Reportes lo usan.
