@@ -14,6 +14,8 @@
 --   · public.inv28_resolver_merma: el Propietario aprueba (sale el stock) o rechaza (con motivo).
 --   · El movimiento de stock guarda el nombre del responsable (actorNombre) y, si hubo aprobación,
 --     quién la pidió (solicitadoPor) y quién la aprobó (aprobadoPor).
+--     En locales con stock por espacios también guarda tipoAplicacion (MERMA u OTRO), que la salida por
+--     espacios no ponía y sin la cual la merma no salía en el informe de Mermas.
 --   · Las salidas antiguas (registrar_salida_stock y registrar_salida_stock_espacio) dejan de poder
 --     llamarse directamente desde el navegador, para que nadie se salte el límite.
 --   · Marcha atrás: supabase/production-migrations/inventario-fase3/R28_deshacer_inv28_merma_aprobacion.sql
@@ -110,7 +112,9 @@ begin
   end if;
   if coalesce((r->>'replayed')::boolean, false) is false and v_mov is not null then
     update public.movimientos_stock
-       set datos = datos || jsonb_build_object('actorNombre', p_responsable) || coalesce(p_extra, '{}'::jsonb)
+       set datos = datos || jsonb_build_object('actorNombre', p_responsable,
+             'tipoAplicacion', coalesce(datos->>'tipoAplicacion', case when p_motivo = 'Otro' then 'OTRO' else 'MERMA' end))
+           || coalesce(p_extra, '{}'::jsonb)
      where id = v_mov;
   end if;
   return r || jsonb_build_object('actorNombre', p_responsable);

@@ -222,7 +222,7 @@ check('9c. un motivo que no es de merma: no', !r.ok && /salida_datos_invalidos/.
 r = await merma(ENC, 'inv28-op-0009', 'HARINA', 2, { local: 'L2' });
 const e9 = (await db.query(`select datos from public.movimientos_stock where operation_id = 'inv28-op-0009'`)).rows;
 check('10. local con espacios: usa la salida por espacios y guarda el responsable', r.ok && r.r.pendiente === false && (await st('HARINA', 'L2')) === 8
-  && e9.length === 1 && e9[0].datos.espacio === true && e9[0].datos.actorNombre === 'Encargado Prueba', r.error || JSON.stringify([r.r, e9]));
+  && e9.length === 1 && e9[0].datos.espacio === true && e9[0].datos.actorNombre === 'Encargado Prueba' && e9[0].datos.tipoAplicacion === 'MERMA', r.error || JSON.stringify([r.r, e9]));
 
 // 11
 r = await como(ENC, `select public.registrar_salida_stock('E1','L1','SAL','directa-0001',1,'Caducidad',null,0,null) r`);

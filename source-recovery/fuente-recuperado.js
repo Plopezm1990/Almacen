@@ -1364,6 +1364,8 @@ async function sincronizarStockPm07({ setProductos, setMovimientos, empresaId = 
         tipo: m4.tipo === "SALIDA_MANUAL" ? d2.tipoAplicacion : m4.tipo,
         motivo: (m4.tipo === "SALIDA_MANUAL" ? d2.referencia : null) || d2.motivo || m4.tipo,
         referencia: d2.referencia || "PM-07",
+        actorNombre: d2.actorNombre || null,
+        aprobadoPor: d2.aprobadoPor || null,
         costoUnitario: Number(d2.costoUnitario) || 0,
         ingresoUnitario: Number.isFinite(precioEnDatos) ? precioEnDatos : 0,
         ivaVentaAplicado: Number.isFinite(ivaEnDatos) ? ivaEnDatos : 0,
@@ -7640,7 +7642,10 @@ function GestionAlmacen() {
       nominas,
       fichajes
     }
-  ), tab === "produccion" && /* @__PURE__ */ import_react4.default.createElement(Produccion, { fichasCosto: fichasCostoDelLocalActivo, productos: productosDelLocalActivo, ordenesProduccion: ordenesProduccionDelLocalActivo, producir, anularProduccion, traspasarStock }), tab === "mermas" && /* @__PURE__ */ import_react4.default.createElement(Mermas, { productos: productosDelLocalActivo, movimientos: movimientosDelLocalActivo, registrarSalida, almacenCongelado }), tab === "etiquetas" && /* @__PURE__ */ import_react4.default.createElement(EtiquetasCatalogo, { empresa: empresaDelLocalActivo, productos: productosDelLocalActivo, fichasCosto: fichasCostoDelLocalActivo, alergenosDeFicha }), tab === "albaranes" && /* @__PURE__ */ import_react4.default.createElement(
+  ), tab === "produccion" && /* @__PURE__ */ import_react4.default.createElement(Produccion, { fichasCosto: fichasCostoDelLocalActivo, productos: productosDelLocalActivo, ordenesProduccion: ordenesProduccionDelLocalActivo, producir, anularProduccion, traspasarStock }), tab === "mermas" && /* @__PURE__ */ import_react4.default.createElement(Mermas, { productos: productosDelLocalActivo, movimientos: movimientosDelLocalActivo, registrarSalida, almacenCongelado, empresaId: empresaDelLocalActivo?.id || null, localActivoId, esPropietario: esPropietarioPM29, refrescarStock: () => {
+    sincronizarStockPm07({ setProductos, setMovimientos, empresaId: empresaDelLocalActivo?.id || null, localActivoId }).catch(() => {
+    });
+  } }), tab === "etiquetas" && /* @__PURE__ */ import_react4.default.createElement(EtiquetasCatalogo, { empresa: empresaDelLocalActivo, productos: productosDelLocalActivo, fichasCosto: fichasCostoDelLocalActivo, alergenosDeFicha }), tab === "albaranes" && /* @__PURE__ */ import_react4.default.createElement(
     Albaranes,
     {
       albaranes: albaranesDelLocalActivo,
@@ -11213,25 +11218,14 @@ async function registrarSalidaServidorPM19({ empresaId, localActivoId, productoI
     const cliente = await window.getSupabaseClient();
     const contexto = { p_empresa_id: empresaId, p_local_id: localActivoId };
     const motivoServidor = motivo === "Rotura / rechazo" ? "Rotura" : motivo === "Merma de producción" ? "Producción" : motivo;
-    // Los contratos PM19 aíslan esta función de sus helpers de contexto. Si el
-    // helper espacial no está disponible en ese entorno reducido, conserva la
-    // ruta heredada; en la aplicación completa el helper sí está presente.
-    const usaStockEspacial = typeof leerStockEspacialActivoPM17 === "function"
-      ? await leerStockEspacialActivoPM17(cliente, empresaId, localActivoId)
-      : false;
     const respuesta = motivo === "Venta"
       ? await cliente.rpc("registrar_venta_stock_carrito_pm09", { ...contexto, p_operation_id: movimientoId,
         p_lineas: [{ productoId, localId: localActivoId, cantidad, motivo, referencia: referencia || motivo,
           costoUnitario: costo, ingresoUnitario, ivaVentaAplicado: iva, medioPago, ventaId: movimientoId }],
         p_fecha: todayISO(), p_datos: { medioPago } })
-      : usaStockEspacial
-        ? await cliente.rpc("registrar_salida_stock_espacio", { ...contexto, p_operation_id: movimientoId,
-          p_producto_id: productoId, p_cantidad: cantidad, p_motivo: motivoServidor,
-          p_referencia: referencia || (motivoServidor !== motivo ? motivo : null), p_costo: costo, p_lote_id: loteId,
-          p_espacio_id: null })
-      : await cliente.rpc("registrar_salida_stock", { ...contexto, p_producto_id: productoId,
-        p_movimiento_id: movimientoId, p_cantidad: cantidad, p_motivo: motivoServidor,
-        p_referencia: referencia || (motivoServidor !== motivo ? motivo : null), p_costo: costo, p_lote_id: loteId });
+      : await cliente.rpc("inv28_registrar_merma", { p_operation_id: movimientoId, ...contexto, p_producto_id: productoId,
+        p_cantidad: cantidad, p_motivo: motivoServidor, p_referencia: referencia || (motivoServidor !== motivo ? motivo : null),
+        p_costo: costo, p_lote_id: loteId });
     if (respuesta.error) throw respuesta.error;
     resultado = respuesta.data;
     if (resultado?.ok !== true) throw new Error("salida_respuesta_invalida");
@@ -11244,6 +11238,8 @@ async function registrarSalidaServidorPM19({ empresaId, localActivoId, productoI
     if (mensaje.includes("operation_id_conflict")) return { ok: false, error: "Esta salida ya se registró con otros datos. Actualiza el stock antes de volver a intentarlo." };
     return { ok: false, error: "No se pudo confirmar la salida con el servidor. Reintenta la misma operación para comprobar su estado." };
   }
+  // INV-28: por encima del límite, la merma espera al Propietario y el stock no cambia.
+  if (resultado.pendiente) return { ...resultado, ok: true, aviso: textoPendienteINV28(resultado) };
   try {
     await sincronizarStockPm07({ setProductos, setMovimientos, empresaId, localActivoId, esContextoVigente });
   } catch {
@@ -22261,19 +22257,7 @@ function Productos({ productos, proveedores, proveedorPorId, addProducto, update
       className: "w-full rounded-lg px-3 py-2 text-[13px]",
       style: { border: `1px solid ${C2.line}`, background: C2.surface }
     },
-    /* @__PURE__ */ import_react4.default.createElement("option", { value: "Merma" }, "Merma / caducidad"),
-    /* @__PURE__ */ import_react4.default.createElement("option", { value: "Autoconsumo" }, "Autoconsumo"),
-    /* @__PURE__ */ import_react4.default.createElement("option", { value: "Rotura" }, "Rotura / rechazo"),
-    /* @__PURE__ */ import_react4.default.createElement("option", { value: "Producci\xF3n" }, "Merma de producci\xF3n"),
-    /* @__PURE__ */ import_react4.default.createElement("option", { value: "Caducidad" }, "Caducidad"),
-    /* @__PURE__ */ import_react4.default.createElement("option", { value: "Deterioro" }, "Deterioro"),
-    /* @__PURE__ */ import_react4.default.createElement("option", { value: "Robo o p\xE9rdida" }, "Robo o p\xE9rdida"),
-    /* @__PURE__ */ import_react4.default.createElement("option", { value: "Error de registro" }, "Error de registro"),
-    /* @__PURE__ */ import_react4.default.createElement("option", { value: "Devoluci\xF3n no registrada" }, "Devoluci\xF3n no registrada"),
-    /* @__PURE__ */ import_react4.default.createElement("option", { value: "Consumo interno" }, "Consumo interno"),
-    /* @__PURE__ */ import_react4.default.createElement("option", { value: "Degustaci\xF3n" }, "Degustaci\xF3n"),
-    /* @__PURE__ */ import_react4.default.createElement("option", { value: "Producto defectuoso" }, "Producto defectuoso"),
-    /* @__PURE__ */ import_react4.default.createElement("option", { value: "Otro" }, "Otro")
+    MOTIVOS_SALIDA_INV28.map((o2) => /* @__PURE__ */ import_react4.default.createElement("option", { key: o2.valor, value: o2.valor }, o2.etiqueta))
   ), /* @__PURE__ */ import_react4.default.createElement("p", { className: "text-[11px] mt-1", style: { color: C2.inkSoft } }, "Las ventas se cobran en el TPV (Caja): as\xED salen con ticket y quedan registradas.")), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Cantidad a retirar" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", value: salidaCant, onChange: (e2) => setSalidaCant(e2.target.value), autoFocus: true })), salidaMotivo === "Venta" && /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Precio de venta unitario, sin IVA (\u20AC)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", step: "0.01", value: salidaPrecio, onChange: (e2) => setSalidaPrecio(e2.target.value) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Medio de pago" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: salidaMedioPago, onChange: (e2) => setSalidaMedioPago(e2.target.value), className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: `1px solid ${C2.line}`, background: C2.surface } }, /* @__PURE__ */ import_react4.default.createElement("option", null, "Efectivo"), /* @__PURE__ */ import_react4.default.createElement("option", null, "Tarjeta"), /* @__PURE__ */ import_react4.default.createElement("option", null, "Transferencia"), /* @__PURE__ */ import_react4.default.createElement("option", null, "Otro")))), salidaMotivo !== "Venta" && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mb-3", style: { color: C2.inkSoft } }, "Esto se contar\xE1 como p\xE9rdida al coste, no como venta, cuando mires Resultados."), /* @__PURE__ */ import_react4.default.createElement(
     Btn,
     {
@@ -31158,21 +31142,174 @@ function Produccion({ fichasCosto, productos, ordenesProduccion, producir, anula
     setAnulando(null);
   } }, "S\xED, anular"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => { setErrorAnulacionINV01(""); setAnulando(null); } }, "Cancelar"))));
 }
-var MOTIVOS_MERMA_FORMULARIO = [
-  "Merma",
-  "Caducidad",
-  "Deterioro",
-  "Rotura",
-  "Producci\xF3n",
-  "Robo o p\xE9rdida",
-  "Error de registro",
-  "Devoluci\xF3n no registrada",
-  "Consumo interno",
-  "Autoconsumo",
-  "Degustaci\xF3n",
-  "Producto defectuoso",
-  "Otro"
+var MOTIVOS_SALIDA_INV28 = [
+  { valor: "Merma", etiqueta: "Merma" },
+  { valor: "Caducidad", etiqueta: "Caducidad" },
+  { valor: "Deterioro", etiqueta: "Deterioro" },
+  { valor: "Rotura", etiqueta: "Rotura / rechazo" },
+  { valor: "Producci\xF3n", etiqueta: "Merma de producci\xF3n" },
+  { valor: "Robo o p\xE9rdida", etiqueta: "Robo o p\xE9rdida" },
+  { valor: "Error de registro", etiqueta: "Error de registro" },
+  { valor: "Devoluci\xF3n no registrada", etiqueta: "Devoluci\xF3n no registrada" },
+  { valor: "Consumo interno", etiqueta: "Consumo interno" },
+  { valor: "Autoconsumo", etiqueta: "Autoconsumo" },
+  { valor: "Degustaci\xF3n", etiqueta: "Degustaci\xF3n" },
+  { valor: "Producto defectuoso", etiqueta: "Producto defectuoso" },
+  { valor: "Otro", etiqueta: "Otro" }
 ];
+function responsableMermaINV28(m22) {
+  const quien = m22 ? String(m22.actorNombre || "").trim() : "";
+  if (!quien) return null;
+  const aprobo = String(m22.aprobadoPor || "").trim();
+  return aprobo ? `por ${quien} \xB7 aprob\xF3 ${aprobo}` : `por ${quien}`;
+}
+function textoPendienteINV28(r2) {
+  const euros = (n2) => `${fmt(n2)} \u20AC`;
+  return `La merma (${euros(r2 && r2.importe)}) pasa del l\xEDmite de ${euros(r2 && r2.limite)}: queda pendiente de que el Propietario la apruebe. El stock no cambia hasta entonces.`;
+}
+function mensajeErrorMermaINV28(error) {
+  const m2 = String(error && error.message || error || "");
+  if (m2.includes("aprobacion_no_autorizada")) return "Solo el Propietario puede aprobar o rechazar mermas.";
+  if (m2.includes("merma_ya_resuelta")) return "Esta merma ya se aprob\xF3 o se rechaz\xF3. Actualiza la lista.";
+  if (m2.includes("merma_no_encontrada")) return "Esta merma ya no est\xE1 en la lista. Actualiza la pantalla.";
+  if (m2.includes("motivo_rechazo_obligatorio")) return "Escribe por qu\xE9 la rechazas.";
+  if (m2.includes("limite_invalido")) return "Escribe un importe mayor que 0.";
+  if (m2.includes("limite_no_autorizado")) return "Solo el Propietario puede cambiar el l\xEDmite.";
+  if (m2.includes("stock_insuficiente")) return "Ya no hay stock suficiente para esta merma. Revisa el stock o rech\xE1zala.";
+  return "No se pudo completar la operaci\xF3n con el servidor. Vuelve a intentarlo.";
+}
+function MermasPendientesINV28({ empresaId, localId, esPropietario, productos, refrescarStock, recarga = 0 }) {
+  const h = import_react4.default.createElement;
+  const [pendientes, setPendientes] = (0, import_react4.useState)([]);
+  const [limite, setLimite] = (0, import_react4.useState)(null);
+  const [campoLimite, setCampoLimite] = (0, import_react4.useState)("");
+  const [rechazando, setRechazando] = (0, import_react4.useState)(null);
+  const [motivoRechazo, setMotivoRechazo] = (0, import_react4.useState)("");
+  const [error, setError] = (0, import_react4.useState)("");
+  const [ocupado, setOcupado] = (0, import_react4.useState)(false);
+  const [version, setVersion] = (0, import_react4.useState)(0);
+  (0, import_react4.useEffect)(() => {
+    let vigente = true;
+    if (!empresaId || !localId || typeof window === "undefined" || window.__nubeActiva !== true || typeof window.getSupabaseClient !== "function") return () => {
+      vigente = false;
+    };
+    (async () => {
+      try {
+        const cliente = await window.getSupabaseClient();
+        const [lista, lim] = await Promise.all([
+          cliente.from("inv28_mermas_pendientes").select("operation_id, producto_id, cantidad, motivo, importe, limite, solicitante_nombre, created_at").eq("empresa_id", empresaId).eq("local_id", localId).eq("estado", "PENDIENTE").order("created_at", { ascending: true }),
+          cliente.from("inv28_limite_merma").select("limite").eq("empresa_id", empresaId).maybeSingle()
+        ]);
+        if (!vigente) return;
+        setPendientes(Array.isArray(lista && lista.data) ? lista.data : []);
+        setLimite(lim && lim.data && Number(lim.data.limite) > 0 ? Number(lim.data.limite) : null);
+      } catch {
+      }
+    })();
+    return () => {
+      vigente = false;
+    };
+  }, [empresaId, localId, version, recarga]);
+  async function llamar(nombre, params) {
+    if (ocupado) return false;
+    setOcupado(true);
+    setError("");
+    try {
+      const cliente = await window.getSupabaseClient();
+      const r2 = await cliente.rpc(nombre, params);
+      if (r2.error) throw r2.error;
+      setVersion((v2) => v2 + 1);
+      return true;
+    } catch (e2) {
+      setError(mensajeErrorMermaINV28(e2));
+      return false;
+    } finally {
+      setOcupado(false);
+    }
+  }
+  async function resolver(op, aprobar) {
+    if (!aprobar && !motivoRechazo.trim()) {
+      setError("Escribe por qu\xE9 la rechazas.");
+      return;
+    }
+    const hecho = await llamar("inv28_resolver_merma", { p_operation_id: op, p_aprobar: aprobar, p_motivo_rechazo: aprobar ? null : motivoRechazo.trim() });
+    if (!hecho) return;
+    setRechazando(null);
+    setMotivoRechazo("");
+    if (aprobar && typeof refrescarStock === "function") refrescarStock();
+  }
+  async function guardarLimite(quitar) {
+    let valor = null;
+    if (!quitar) {
+      valor = Number(String(campoLimite).trim().replace(",", "."));
+      if (!String(campoLimite).trim() || !Number.isFinite(valor) || valor <= 0) {
+        setError("Escribe un importe mayor que 0.");
+        return;
+      }
+    }
+    if (await llamar("inv28_fijar_limite_merma", { p_empresa_id: empresaId, p_limite: valor })) setCampoLimite("");
+  }
+  if (!esPropietario && limite === null && pendientes.length === 0) return null;
+  const euros = (n2) => `${fmt(n2)} \u20AC`;
+  const producto = (id) => (productos || []).find((p22) => p22.id === id);
+  return h(
+    Card,
+    { className: "mb-4" },
+    h("div", { className: "text-[13px] font-semibold mb-1" }, "Aprobaci\xF3n de mermas"),
+    h("div", { className: "text-[12px] mb-2", style: { color: C2.inkSoft } }, limite === null ? "Sin l\xEDmite: todas las mermas se registran al momento." : esPropietario ? `Las mermas de m\xE1s de ${euros(limite)} que registre el Encargado esperan tu aprobaci\xF3n.` : `Las mermas de m\xE1s de ${euros(limite)} necesitan la aprobaci\xF3n del Propietario.`),
+    esPropietario && h(
+      "div",
+      { className: "flex flex-wrap items-center gap-2 mb-2" },
+      h(Input, { value: campoLimite, onChange: (e2) => setCampoLimite(e2.target.value), inputMode: "decimal", placeholder: "L\xEDmite en \u20AC (ej.: 50)", "aria-label": "L\xEDmite de merma en euros", style: { maxWidth: 190 } }),
+      h(Btn, { small: true, onClick: () => guardarLimite(false), disabled: ocupado }, "Guardar l\xEDmite"),
+      limite !== null && h(Btn, { small: true, variant: "ghost", onClick: () => guardarLimite(true), disabled: ocupado }, "Quitar l\xEDmite")
+    ),
+    error && h("div", { role: "alert", className: "text-[12px] mb-2", style: { color: C2.red } }, error),
+    pendientes.map((p22) => {
+      const prod = producto(p22.producto_id);
+      const cantidadTexto = (Number(p22.cantidad) || 0).toLocaleString("es-ES", { maximumFractionDigits: 3 });
+      return h(
+        "div",
+        { key: p22.operation_id, className: "py-2", style: { borderTop: `1px solid ${C2.line}` } },
+        h(
+          "div",
+          { className: "flex items-center justify-between gap-2" },
+          h(
+            "div",
+            null,
+            h("div", { className: "text-[13px] font-medium" }, prod ? prod.nombre : "Producto eliminado"),
+            h("div", { className: "text-[11.5px]", style: { color: C2.inkSoft } }, `${cantidadTexto}${prod && prod.unidad ? " " + prod.unidad : ""} \xB7 ${p22.motivo} \xB7 Pedida por ${p22.solicitante_nombre || "\u2014"}`)
+          ),
+          h(
+            "div",
+            { className: "text-right" },
+            h("div", { className: "mono text-[13px]" }, euros(p22.importe)),
+            h("div", { className: "text-[11px]", style: { color: C2.amber } }, "Pendiente de aprobar")
+          )
+        ),
+        esPropietario && (rechazando === p22.operation_id ? h(
+          "div",
+          { className: "flex flex-wrap items-center gap-2 mt-2" },
+          h(Input, { value: motivoRechazo, onChange: (e2) => setMotivoRechazo(e2.target.value), placeholder: "Motivo del rechazo", "aria-label": "Motivo del rechazo", style: { maxWidth: 260 } }),
+          h(Btn, { small: true, variant: "danger", onClick: () => resolver(p22.operation_id, false), disabled: ocupado }, "Confirmar rechazo"),
+          h(Btn, { small: true, variant: "ghost", onClick: () => {
+            setRechazando(null);
+            setMotivoRechazo("");
+            setError("");
+          } }, "Cancelar")
+        ) : h(
+          "div",
+          { className: "flex gap-2 mt-2" },
+          h(Btn, { small: true, onClick: () => resolver(p22.operation_id, true), disabled: ocupado }, "Aprobar"),
+          h(Btn, { small: true, variant: "ghost", onClick: () => {
+            setRechazando(p22.operation_id);
+            setError("");
+          } }, "Rechazar")
+        ))
+      );
+    })
+  );
+}
 function esMermaInformeINV19(m22) {
   return !!m22 && (esMerma(m22) || m22.tipo === "MERMA_COMANDA");
 }
@@ -31213,7 +31350,8 @@ function resumenMermasINV19(movimientos, productoPorId, { desde, hasta, filtro =
     porMotivo: Object.entries(mapa).map(([k2, v2]) => [k2, Math.round((v2 + Number.EPSILON) * 100) / 100]).sort((a22, b2) => b2[1] - a22[1])
   };
 }
-function Mermas({ productos, movimientos, registrarSalida, almacenCongelado }) {
+function Mermas({ productos, movimientos, registrarSalida, almacenCongelado, empresaId = null, localActivoId = null, esPropietario = false, refrescarStock = null }) {
+  const [recargaINV28, setRecargaINV28] = (0, import_react4.useState)(0);
   const { enviar: enviarMerma, procesando: procesandoMerma } = usarEnvioSalidaPM19(registrarSalida);
   const [showForm, setShowForm] = (0, import_react4.useState)(false);
   const [productoId, setProductoId] = (0, import_react4.useState)("");
@@ -31242,6 +31380,7 @@ function Mermas({ productos, movimientos, registrarSalida, almacenCongelado }) {
       return;
     }
     const resultado = await enviarMerma(productoId, cantidad, { motivo, referencia: observaciones ? `${motivo} \xB7 ${observaciones}` : motivo });
+    if (resultado?.pendiente) setRecargaINV28((v2) => v2 + 1);
     if (!resultado?.ok) {
       setError(resultado?.error || "No se pudo confirmar la merma.");
       return;
@@ -31258,7 +31397,7 @@ function Mermas({ productos, movimientos, registrarSalida, almacenCongelado }) {
     setObservaciones("");
     setError("");
   }
-  return /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement(SectionTitle, { action: /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: () => setShowForm((s22) => !s22) }, /* @__PURE__ */ import_react4.default.createElement(Plus, { size: 15 }), " Registrar merma") }, "Mermas"), /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: C2.accentSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]" }, 'Todo lo que se ha perdido \u2014caducidad, roturas, deterioro, autoconsumo, degustaciones, errores...\u2014 en un solo sitio, en vez de enterrado dentro de "Salida manual" de cada producto.')), showForm && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] font-semibold mb-3" }, "Registrar merma"), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Producto" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: productoId, onChange: (e2) => setProductoId(e2.target.value), className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } }, /* @__PURE__ */ import_react4.default.createElement("option", { value: "" }, "Selecciona un producto"), productos.map((p22) => /* @__PURE__ */ import_react4.default.createElement("option", { key: p22.id, value: p22.id }, p22.nombre)))), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Cantidad" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", value: cantidad, onChange: (e2) => setCantidad(e2.target.value) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Motivo" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: motivo, onChange: (e2) => setMotivo(e2.target.value), className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } }, MOTIVOS_MERMA_FORMULARIO.map((m22) => /* @__PURE__ */ import_react4.default.createElement("option", { key: m22, value: m22 }, m22)))), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Observaciones (opcional)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: observaciones, onChange: (e2) => setObservaciones(e2.target.value), placeholder: "Ej. se qued\xF3 fuera de la c\xE1mara toda la noche" })), almacenCongelado && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2 p-2 rounded-lg", style: { background: C2.amberSoft, color: C2.ink } }, "El almac\xE9n est\xE1 congelado por un conteo en curso \u2014 no se puede registrar hasta que termine."), error && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2", role: "alert", style: { color: C2.red } }, error), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setShowForm(false), disabled: procesandoMerma }, "Cancelar"), /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: submit, disabled: almacenCongelado || procesandoMerma }, procesandoMerma ? "Registrando…" : "Registrar"))), /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid grid-cols-2 gap-2 mb-3" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Desde" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "date", value: desde, onChange: (e2) => setDesde(e2.target.value) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Hasta" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "date", value: hasta, onChange: (e2) => setHasta(e2.target.value) }))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-1.5 flex-wrap" }, /* @__PURE__ */ import_react4.default.createElement(
+  return /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement(SectionTitle, { action: /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: () => setShowForm((s22) => !s22) }, /* @__PURE__ */ import_react4.default.createElement(Plus, { size: 15 }), " Registrar merma") }, "Mermas"), /* @__PURE__ */ import_react4.default.createElement(MermasPendientesINV28, { empresaId, localId: localActivoId, esPropietario, productos, refrescarStock, recarga: recargaINV28 }), /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: C2.accentSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]" }, 'Todo lo que se ha perdido \u2014caducidad, roturas, deterioro, autoconsumo, degustaciones, errores...\u2014 en un solo sitio, en vez de enterrado dentro de "Salida manual" de cada producto.')), showForm && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] font-semibold mb-3" }, "Registrar merma"), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Producto" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: productoId, onChange: (e2) => setProductoId(e2.target.value), className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } }, /* @__PURE__ */ import_react4.default.createElement("option", { value: "" }, "Selecciona un producto"), productos.map((p22) => /* @__PURE__ */ import_react4.default.createElement("option", { key: p22.id, value: p22.id }, p22.nombre)))), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Cantidad" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", value: cantidad, onChange: (e2) => setCantidad(e2.target.value) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Motivo" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: motivo, onChange: (e2) => setMotivo(e2.target.value), className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } }, MOTIVOS_SALIDA_INV28.map((o2) => /* @__PURE__ */ import_react4.default.createElement("option", { key: o2.valor, value: o2.valor }, o2.etiqueta)))), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Observaciones (opcional)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: observaciones, onChange: (e2) => setObservaciones(e2.target.value), placeholder: "Ej. se qued\xF3 fuera de la c\xE1mara toda la noche" })), almacenCongelado && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2 p-2 rounded-lg", style: { background: C2.amberSoft, color: C2.ink } }, "El almac\xE9n est\xE1 congelado por un conteo en curso \u2014 no se puede registrar hasta que termine."), error && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2", role: "alert", style: { color: C2.red } }, error), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setShowForm(false), disabled: procesandoMerma }, "Cancelar"), /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: submit, disabled: almacenCongelado || procesandoMerma }, procesandoMerma ? "Registrando…" : "Registrar"))), /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid grid-cols-2 gap-2 mb-3" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Desde" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "date", value: desde, onChange: (e2) => setDesde(e2.target.value) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Hasta" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "date", value: hasta, onChange: (e2) => setHasta(e2.target.value) }))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-1.5 flex-wrap" }, /* @__PURE__ */ import_react4.default.createElement(
     "button",
     {
       onClick: () => setFiltroMotivo("todos"),
@@ -31277,7 +31416,7 @@ function Mermas({ productos, movimientos, registrarSalida, almacenCongelado }) {
     m22
   )))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid grid-cols-2 gap-2 mb-4" }, /* @__PURE__ */ import_react4.default.createElement(Card, { className: "text-center py-2.5" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[16px] font-semibold mono" }, registros.length), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px]", style: { color: C2.inkSoft } }, "Registros en el periodo")), /* @__PURE__ */ import_react4.default.createElement(Card, { className: "text-center py-2.5" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[16px] font-semibold mono", style: { color: C2.red } }, "\u20AC", fmt(valorTotal)), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px]", style: { color: C2.inkSoft } }, "Valor total (a coste)"), resumenINV19.sinCoste > 0 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] mt-0.5", style: { color: C2.amber } }, resumenINV19.sinCoste === 1 ? "1 merma sin coste: no suma" : `${resumenINV19.sinCoste} mermas sin coste: no suman`))), porMotivo.length > 1 && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] font-medium mb-2", style: { color: C2.inkSoft } }, "Por motivo"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-1.5" }, porMotivo.map(([m22, valor]) => /* @__PURE__ */ import_react4.default.createElement("div", { key: m22, className: "flex items-center justify-between text-[12px]" }, /* @__PURE__ */ import_react4.default.createElement("span", null, m22), /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono", style: { color: C2.red } }, "\u20AC", fmt(valor)))))), registros.length === 0 ? /* @__PURE__ */ import_react4.default.createElement(Empty, { text: "Sin mermas registradas en este periodo." }) : /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-2" }, registros.map((m22) => {
     const prod = productoPorId(m22.productoId);
-    return /* @__PURE__ */ import_react4.default.createElement(Card, { key: m22.id }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between" }, /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] font-medium" }, prod ? prod.nombre : "Producto eliminado"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px]", style: { color: C2.inkSoft } }, m22.fecha, " \xB7 ", origenMermaINV19(m22), " \xB7 ", m22.tipo === "MERMA_COMANDA" && (!m22.motivo || m22.motivo === "MERMA_COMANDA") ? "Merma de comanda" : m22.motivo || "Sin especificar")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-right" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "mono text-[13px]", style: { color: C2.red } }, "-", fmt(cantidadMermaINV19(m22)), " ", prod ? prod.unidad : ""), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px]", style: { color: valorMermaINV19(m22, prod) === null ? C2.amber : C2.inkSoft } }, valorMermaINV19(m22, prod) === null ? "Sin coste" : "\u20AC" + fmt(valorMermaINV19(m22, prod))))));
+    return /* @__PURE__ */ import_react4.default.createElement(Card, { key: m22.id }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between" }, /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] font-medium" }, prod ? prod.nombre : "Producto eliminado"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px]", style: { color: C2.inkSoft } }, m22.fecha, " \xB7 ", origenMermaINV19(m22), " \xB7 ", m22.tipo === "MERMA_COMANDA" && (!m22.motivo || m22.motivo === "MERMA_COMANDA") ? "Merma de comanda" : m22.motivo || "Sin especificar"), responsableMermaINV28(m22) && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, responsableMermaINV28(m22))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-right" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "mono text-[13px]", style: { color: C2.red } }, "-", fmt(cantidadMermaINV19(m22)), " ", prod ? prod.unidad : ""), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px]", style: { color: valorMermaINV19(m22, prod) === null ? C2.amber : C2.inkSoft } }, valorMermaINV19(m22, prod) === null ? "Sin coste" : "\u20AC" + fmt(valorMermaINV19(m22, prod))))));
   })));
 }
 function EtiquetasCatalogo({ productos, fichasCosto, alergenosDeFicha, empresa = null }) {

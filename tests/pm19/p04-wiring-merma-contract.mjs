@@ -57,7 +57,9 @@ const src = fs.readFileSync('fuente.js', 'utf8');
   respuesta = { data: { ok: true, total: 6, replayed: true } };
   assert.equal((await ctx.registrarSalidaServidorPM19(opciones)).total, 6);
   assert.equal(refrescos, 1);
-  assert.equal(llamadas[0].nombre, 'registrar_salida_stock');
+  // INV-28 (fase 3): la merma entra por inv28_registrar_merma (límite y responsable), con la misma identidad.
+  assert.equal(llamadas[0].nombre, 'inv28_registrar_merma');
+  assert.equal(llamadas[0].params.p_operation_id, 'mismo-intento');
   assert.deepEqual(llamadas[0].params, llamadas[1].params);
   assert.equal(llamadas[0].params.p_lote_id, 'lote-Q');
   await ctx.registrarSalidaServidorPM19({ ...opciones, motivo: 'Venta', ingresoUnitario: 1.5, iva: 10, medioPago: 'Efectivo' });
@@ -68,6 +70,14 @@ const src = fs.readFileSync('fuente.js', 'utf8');
   assert.equal(llamadas[3].params.p_referencia, 'Rotura / rechazo');
   await ctx.registrarSalidaServidorPM19({ ...opciones, motivo: 'Merma de producción', loteId: null, referencia: '' });
   assert.equal(llamadas[4].params.p_motivo, 'Producción');
+  // INV-28: por encima del límite queda pendiente; no se refresca el stock y se explica.
+  respuesta = { data: { ok: true, pendiente: true, importe: 56, limite: 50 } };
+  ctx.textoPendienteINV28 = (r) => `pendiente ${r.importe}/${r.limite}`;
+  const antes = refrescos;
+  const pendiente = await ctx.registrarSalidaServidorPM19({ ...opciones, loteId: null, referencia: '' });
+  assert.equal(pendiente.ok, true);
+  assert.equal(pendiente.aviso, 'pendiente 56/50');
+  assert.equal(refrescos, antes);
   console.log('P04_PM19_CONFIRMACION_SERVIDOR_REINTENTO_Y_VENTA=PASS');
 }
 
