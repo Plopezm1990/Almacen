@@ -1387,9 +1387,13 @@
     }
     return r.data.value;
   }
+  function puedeUsarCatalogoLeerINV16() {
+    return !catalogoLeerNoDisponibleINV16 && !!contextoKvActual().empresaId
+      && !!window.__nubeCliente && typeof window.__nubeCliente.rpc === "function";
+  }
   async function leerProductosNubeINV16() {
     var contexto = contextoKvActual();
-    if (!catalogoLeerNoDisponibleINV16 && contexto.empresaId && typeof window.__nubeCliente.rpc === "function") {
+    if (puedeUsarCatalogoLeerINV16()) {
       var rCat = null;
       try {
         rCat = await window.__nubeCliente.rpc("inv16_catalogo_leer", { p_empresa_id: contexto.empresaId, p_local_id: contexto.localId });
@@ -1651,7 +1655,7 @@
             lista = await conTiempoLimite(leerColeccionEmpresaLocal(tablaEmpresaLocal), ESPERA_NUBE_MS);
           } else if (tablaEspecial) {
             lista = await conTiempoLimite(leerColeccionPorFila(tablaEspecial, key), ESPERA_NUBE_MS);
-          } else if (key === "productos") {
+          } else if (key === "productos" && puedeUsarCatalogoLeerINV16()) {
             lista = await conTiempoLimite(leerProductosNubeINV16(), ESPERA_NUBE_MS);
           } else {
             var r = await conTiempoLimite(
@@ -1665,6 +1669,7 @@
               throw sinDatos;
             }
             lista = r.data.value;
+            if (key === "productos") window.__catalogoFuenteINV16 = "lista-directa";
           }
           var texto = JSON.stringify(lista);
           LOCAL.set(cacheKey, texto);
