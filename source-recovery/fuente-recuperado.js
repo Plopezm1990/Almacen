@@ -1160,14 +1160,14 @@ async function sincronizarConteosPm12({ setConteos, empresaId = null, localActiv
     return [...localesSinVersionServidor, ...versionesServidor];
   });
 }
-function fechaHoraLocalINV20(valor, zona = "Europe/Madrid") {
-  if (!valor) return null;
-  const d2 = new Date(String(valor).trim().replace(" ", "T"));
-  if (Number.isNaN(d2.getTime())) return null;
-  const p2 = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: zona, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(d2).map((x3) => [x3.type, x3.value]));
-  return { fecha: `${p2.year}-${p2.month}-${p2.day}`, hora: `${p2.hour}:${p2.minute}` };
-}
 async function sincronizarStockPm07({ setProductos, setMovimientos, empresaId = null, localActivoId = null, esContextoVigente = () => true }) {
+  function fechaHoraLocalINV20(valor, zona = "Europe/Madrid") {
+    if (!valor) return null;
+    const d2 = new Date(String(valor).trim().replace(" ", "T"));
+    if (Number.isNaN(d2.getTime())) return null;
+    const p2 = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: zona, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(d2).map((x3) => [x3.type, x3.value]));
+    return { fecha: `${p2.year}-${p2.month}-${p2.day}`, hora: `${p2.hour}:${p2.minute}` };
+  }
   if (typeof window === "undefined" || !window.__nubeActiva || typeof window.getSupabaseClient !== "function") return { ok: false, offline: true };
   const supabase = await window.getSupabaseClient();
   let qStock = supabase.from("stock_estado").select("empresa_id,local_id,producto_id,almacen,piso,total,minimo,bajo_minimo,fraccionable,precision_cantidad,local_operable");
