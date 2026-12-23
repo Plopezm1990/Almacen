@@ -474,6 +474,8 @@ const EXCLUIDAS = new Set([
   '20261223120000_inv11_coste_recepcion.sql',
   // INV-07: el aceite de las freidoras descuenta stock en el servidor (23/12).
   '20261223130000_inv07_aceite_servidor.sql',
+  // INV-08: el ajuste entre productos se hace en el servidor en una sola operación (23/12).
+  '20261223140000_inv08_ajuste_entre_productos.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -807,6 +809,9 @@ const JUSTIFICACION = {
   ],
   '20261223130000_inv07_aceite_servidor.sql': [
     'tests/inventario/inv07-aceite-servidor-pglite-contract.mjs',
+  ],
+  '20261223140000_inv08_ajuste_entre_productos.sql': [
+    'tests/inventario/inv08-ajuste-entre-productos-pglite-contract.mjs',
   ],
 };
 

@@ -13,7 +13,7 @@ INV-12 (el stock mínimo se conserva) ya se resolvió en la fase 1 junto con INV
 | [INV-09](11_ERRORES_Y_RIESGOS.md#inv-09) | La «Reconciliación» compara en el servidor el stock con la suma de sus movimientos y muestra cada descuadre con su importe. Desde ahí se puede registrar el asiento de apertura. | Migración `20261223110000_inv09_reconciliacion_servidor` aplicada en QA el 23/12 | PGlite (21) y pantalla |
 | [INV-11](11_ERRORES_Y_RIESGOS.md#inv-11) | El coste medio lo calcula el servidor, y solo cuando la entrada de mercancía ya está confirmada. Repetir no vuelve a mezclar el precio. | Migración `20261223120000_inv11_coste_recepcion` aplicada en QA el 23/12 | PGlite (24) y pantalla |
 | [INV-07](11_ERRORES_Y_RIESGOS.md#inv-07) | El cambio y el relleno de aceite descuentan el stock en el servidor. Al eliminar el registro, el aceite vuelve. | Migración `20261223130000_inv07_aceite_servidor` aplicada en QA el 23/12 | PGlite (28) y pantalla |
-| [INV-08](11_ERRORES_Y_RIESGOS.md#inv-08) | Ajuste entre productos en una sola operación | Pendiente | |
+| [INV-08](11_ERRORES_Y_RIESGOS.md#inv-08) | El ajuste entre productos mueve los dos productos en una sola operación del servidor. El gasto por la diferencia se anota solo cuando el servidor lo confirma. | Migración `20261223140000_inv08_ajuste_entre_productos` aplicada en QA el 23/12 | PGlite (23) y pantalla |
 | [INV-17](11_ERRORES_Y_RIESGOS.md#inv-17) | Resumen de consumo calculado en el servidor | Pendiente | |
 | [INV-29](11_ERRORES_Y_RIESGOS.md#inv-29) | Sin conexión: rechazo claro | Pendiente | |
 
@@ -192,3 +192,50 @@ y explican el stock. Si hay alguno, también se conserva su tipo de movimiento.
   errores, eliminación, registros antiguos y modo local.
 - Se ajustó `tests/pm19/p05-comportamiento-guardia-contract.mjs`: el relleno ahora es asíncrono y
   la prueba espera su resultado.
+
+## INV-08: ajuste entre productos
+
+**Antes.** El «Ajuste entre productos» hacía dos movimientos solo en el equipo y anotaba un gasto
+por la diferencia de valor. Al recargar volvía el stock, pero el gasto se quedaba (simulación S09:
+stock restaurado y gasto de 2 € creado). Si se repetía el ajuste, se acumulaban gastos.
+
+**Ahora.**
+
+- Hay un tipo de movimiento nuevo, «Ajuste entre productos», que en el Kardex aparece con ese nombre.
+- `inv08_ajustar_entre_productos` hace el ajuste en el servidor, en una sola operación (todo o nada):
+  - el producto que sale se descuenta primero del almacén y después del piso;
+  - el que entra se suma al almacén;
+  - si no hay bastante del que sale, no cambia nada;
+  - repetir la misma operación no vuelve a mover el stock.
+- El valor que sale, el que entra y la diferencia se calculan con los costes guardados en el
+  servidor. Si a alguno de los dos productos le falta el coste, la diferencia no se calcula.
+- Solo pueden hacerlo el Propietario y el Encargado, como el resto de ajustes de stock.
+- La pantalla espera al servidor:
+  - el gasto por la diferencia se anota solo después de que el servidor confirme el ajuste, con
+    una identidad ligada a la operación;
+  - si el servidor rechaza el ajuste, no se anota ningún gasto y se explica por qué;
+  - si falta algún coste, el ajuste se hace, no se anota gasto y la pantalla lo avisa;
+  - el botón se desactiva mientras se guarda, para no hacer el ajuste dos veces.
+- En modo local, con un solo equipo y sin servidor, todo funciona como antes.
+
+**Límites.**
+
+- El gasto sigue guardándose en la lista de gastos generales, no en el servidor junto al ajuste.
+  Si el equipo se cierra justo después de que el servidor confirme el ajuste, el stock queda bien
+  pero el gasto podría no anotarse; el error es el contrario al de antes y no se duplica nada.
+- Locales con stock por espacios: todavía no están soportados, igual que Producción y el aceite.
+
+**En QA (23/12).** Migración aplicada. anon sin permiso, authenticated con permiso. No se ha hecho
+ningún ajuste de prueba. QA-A1 sigue igual.
+
+**Marcha atrás.** `supabase/production-migrations/inventario-fase2/R08_deshacer_inv08_ajuste_entre_productos.sql`
+quita la función. Los ajustes ya registrados no se borran, porque explican el stock. Si hay alguno,
+también se conserva su tipo de movimiento.
+
+**Pruebas.**
+
+- `tests/inventario/inv08-ajuste-entre-productos-pglite-contract.mjs`: 23 comprobaciones (ajuste,
+  orden almacén y piso, valor, repetición, falta de stock sin cambios, permisos por cargo,
+  decimales, espacios, producto sin coste, deshacer).
+- `tests/inventario/inv08-ajuste-entre-productos-ui-runtime.mjs`: llamada al servidor sin tocar el
+  stock local, gasto solo tras confirmar, errores, producto sin coste y modo local.

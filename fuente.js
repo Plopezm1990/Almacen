@@ -101772,7 +101772,7 @@ function motivoKardexV6(m22) {
     MERMA_COMANDA: "Merma de comanda",
     SALIDA_MANUAL: "Salida manual",
     PRODUCCION: "Producci\xF3n",
-    SALDO_INICIAL: "Saldo inicial", CONSUMO_INTERNO: "Consumo interno",
+    SALDO_INICIAL: "Saldo inicial", CONSUMO_INTERNO: "Consumo interno", AJUSTE_ENTRE_PRODUCTOS: "Ajuste entre productos",
     DEVOLUCION_CLIENTE: "Devoluci\xF3n de cliente"
   };
   const crudo = String(m22?.motivo || m22?.referencia || m22?.tipo || "").trim();
@@ -107713,7 +107713,7 @@ function GestionAlmacen() {
     return !cerrado;
   }) || null, [conteosDelLocalActivo]);
   const almacenCongelado = !!conteoAbierto;
-  const { addProducto, updateProducto, deleteProducto, reactivarProducto, registrarSalida, ajustarProductoPorOtro } = crearLogicaProductos({ productos, setProductos, movimientos, setMovimientos, registrarAuditoria, almacenCongelado, addGasto, localActivoId, locales, empresaId: empresaDelLocalActivo?.id || null, esContextoVigente: () => localActivoIdRefPm07.current === localActivoId });
+  const { addProducto, updateProducto, deleteProducto, reactivarProducto, registrarSalida, ajustarProductoPorOtro } = crearLogicaProductos({ productos, setProductos, movimientos, setMovimientos, registrarAuditoria, almacenCongelado, addGasto, localActivoId, locales, empresaId: empresaDelLocalActivo?.id || null, esContextoVigente: () => localActivoIdRefPm07.current === localActivoId, ajustarServidor: (datos) => ajustarEntreProductosServidorINV08({ ...datos, empresaId: empresaDelLocalActivo?.id || null, localId: localActivoId, productos, setProductos, setMovimientos, esContextoVigente: () => localActivoIdRefPm07.current === localActivoId }) });
   const [reconciliacionServidorINV09, setReconciliacionServidorINV09] = (0, import_react4.useState)(null);
   const [versionReconciliacionINV09, setVersionReconciliacionINV09] = (0, import_react4.useState)(0);
   (0, import_react4.useEffect)(() => {
@@ -112346,14 +112346,60 @@ function usarEnvioSalidaPM19(registrarSalida) {
   return { enviar, procesando };
 }
 
-function crearLogicaProductos({ productos, setProductos, movimientos, setMovimientos, registrarAuditoria, almacenCongelado, addGasto, localActivoId, locales = [], empresaId = null, esContextoVigente = () => true }) {
+function mensajeErrorAjusteINV08(error, productos) {
+  const mensaje = String(error?.message || "");
+  const nombreDe = (id) => (productos || []).find((p22) => p22.id === id)?.nombre || "ese producto";
+  const insuf = mensaje.match(/stock_insuficiente:([^\s]+)/);
+  if (insuf) return { codigo: "stock_insuficiente", error: `No hay tanto stock de ${nombreDe(insuf[1])} en el servidor. No se ha hecho el ajuste.` };
+  if (mensaje.includes("cantidad_no_entera") || mensaje.includes("precision")) return { codigo: "cantidad_invalida", error: "Uno de los productos no admite decimales. En Productos, marca «¿Se cuenta con decimales?» o usa una cantidad entera." };
+  if (mensaje.includes("ajuste_no_autorizado")) return { codigo: "no_autorizado", error: "Solo el Propietario o el Encargado pueden hacer ajustes entre productos." };
+  if (mensaje.includes("contexto_no_autorizado")) return { codigo: "contexto_no_autorizado", error: "No tienes acceso a este local." };
+  if (mensaje.includes("stock_espacial_no_soportado")) return { codigo: "stock_espacial", error: "Este local lleva el stock por espacios y el ajuste entre productos todavía no está disponible en ese modo." };
+  if (mensaje.includes("producto_repetido")) return { codigo: "producto_repetido", error: "Elige dos productos distintos." };
+  if (mensaje.includes("cantidad_invalida")) return { codigo: "cantidad_invalida", error: "Indica cuánto sale y cuánto entra." };
+  if (mensaje.includes("stock_no_configurado") || mensaje.includes("local_inactivo")) return { codigo: "stock_no_operativo", error: "El stock de alguno de los productos no está operativo en este local." };
+  if (mensaje.includes("operation_id_conflict")) return { codigo: "operation_id_conflict", error: "Este ajuste ya se guardó con otros datos. Actualiza la pantalla." };
+  return { codigo: "conflicto_persistencia", error: "No se pudo hacer el ajuste en el servidor. No ha cambiado nada; vuelve a intentarlo." };
+}
+async function ajustarEntreProductosServidorINV08({ empresaId, localId, operationId, origenId, cantidadOrigen, destinoId, cantidadDestino, motivo, productos, setProductos, setMovimientos, esContextoVigente = () => true }) {
+  if (typeof window === "undefined" || window.__nubeActiva !== true || typeof window.getSupabaseClient !== "function") {
+    return { ok: false, error: "Con\xE9ctate al servidor para hacer el ajuste. No ha cambiado nada." };
+  }
+  if (!empresaId || !localId) return { ok: false, error: "Elige un local antes de hacer el ajuste." };
+  let resultado;
+  try {
+    const cliente = await window.getSupabaseClient();
+    const respuesta = await cliente.rpc("inv08_ajustar_entre_productos", {
+      p_operation_id: operationId,
+      p_empresa_id: empresaId,
+      p_local_id: localId,
+      p_origen_id: origenId,
+      p_cantidad_origen: cantidadOrigen,
+      p_destino_id: destinoId,
+      p_cantidad_destino: cantidadDestino,
+      p_motivo: String(motivo || "")
+    });
+    if (respuesta.error) throw respuesta.error;
+    resultado = respuesta.data;
+    if (resultado?.ok !== true) throw new Error("ajuste_respuesta_invalida");
+  } catch (error) {
+    return { ok: false, ...mensajeErrorAjusteINV08(error, productos) };
+  }
+  try {
+    await sincronizarStockPm07({ setProductos, setMovimientos, empresaId, localActivoId: localId, esContextoVigente });
+  } catch {
+    // El ajuste ya está confirmado en el servidor; se verá al recargar.
+  }
+  return resultado;
+}
+function crearLogicaProductos({ productos, setProductos, movimientos, setMovimientos, registrarAuditoria, almacenCongelado, addGasto, localActivoId, locales = [], empresaId = null, esContextoVigente = () => true, ajustarServidor = null }) {
   function productoEsDelLocalActivo(prod) {
     if (!prod) return false;
     if (!localActivoId) return true;
     return prod.localId === localActivoId;
   }
   const { aplicarMovimientoStock } = crearMotorStock({ productos, setProductos, movimientos, setMovimientos, registrarAuditoria });
-  function ajustarProductoPorOtro({ productoOrigenId, productoDestinoId, cantidadOrigen, cantidadDestino, motivo }) {
+  async function ajustarProductoPorOtro({ productoOrigenId, productoDestinoId, cantidadOrigen, cantidadDestino, motivo }) {
     const contextoAjuste = validarContextoEscrituraPM10({ localActivoId, locales });
     if (!contextoAjuste.ok) return contextoAjuste;
     if (almacenCongelado) return { ok: false, error: "El almac\xE9n est\xE1 congelado por un conteo en curso." };
@@ -112368,6 +112414,31 @@ function crearLogicaProductos({ productos, setProductos, movimientos, setMovimie
     if (cantSale <= 0 || cantEntra <= 0) return { ok: false, error: "Indica cu\xE1nto sale y cu\xE1nto entra." };
     if (cantSale > (Number(origen.stock) || 0)) {
       return { ok: false, error: `No hay tanto stock de ${origen.nombre}: quedan ${fmt(origen.stock)}.` };
+    }
+    if (typeof window !== "undefined" && window.__nubeActiva === true && typeof ajustarServidor === "function") {
+      const operationIdServidor = `inv08-ajuste:${uid()}`;
+      const r2 = await ajustarServidor({ operationId: operationIdServidor, origenId: productoOrigenId, cantidadOrigen: cantSale, destinoId: productoDestinoId, cantidadDestino: cantEntra, motivo: motivo || "" });
+      if (!r2 || r2.ok !== true) return { ok: false, error: r2?.error || "No se pudo hacer el ajuste en el servidor. No ha cambiado nada." };
+      const diferenciaServidor = typeof r2.diferencia === "number" ? r2.diferencia : null;
+      let aviso = "";
+      if (diferenciaServidor === null) {
+        aviso = "Ajuste hecho. No se ha anotado la diferencia de valor como gasto porque falta el coste de alguno de los productos.";
+      } else if (!r2.replayed && Math.abs(diferenciaServidor) >= 0.01 && addGasto) {
+        const g2 = addGasto({
+          id: `inv08-gasto:${operationIdServidor}`,
+          operationIdAjuste: operationIdServidor,
+          concepto: `Ajuste ${origen.nombre} \u2192 ${destino.nombre}${motivo ? " \xB7 " + motivo : ""}`,
+          importe: Number((-diferenciaServidor).toFixed(2)),
+          fecha: todayISO(),
+          localId: localActivoId || origen.localId || destino.localId || null
+        });
+        if (g2 && g2.ok === false) aviso = `Ajuste hecho en el stock, pero no se pudo anotar el gasto: ${g2.error}`;
+      }
+      registrarAuditoria(
+        "Ajuste entre productos",
+        `${fmt(cantSale)} de ${origen.nombre} \u2192 ${fmt(cantEntra)} de ${destino.nombre}${diferenciaServidor === null ? " \xB7 sin coste" : " \xB7 diferencia \u20AC" + fmt(Math.abs(diferenciaServidor))}${motivo ? " \xB7 " + motivo : ""}`
+      );
+      return { ok: true, operationId: operationIdServidor, costoSale: r2.valorSale, costoEntra: r2.valorEntra, diferencia: diferenciaServidor, aviso };
     }
     const costoSale = cantSale * (Number(origen.costo) || 0);
     const costoEntra = cantEntra * (Number(destino.costo) || 0);
@@ -122871,6 +122942,8 @@ function Productos({ productos, proveedores, proveedorPorId, addProducto, update
   const [showAjusteCruce, setShowAjusteCruce] = (0, import_react4.useState)(false);
   const [cruce, setCruce] = (0, import_react4.useState)({ origenId: "", destinoId: "", cantOrigen: "", cantDestino: "", motivo: "" });
   const [errorCruce, setErrorCruce] = (0, import_react4.useState)("");
+  const [guardandoCruceINV08, setGuardandoCruceINV08] = (0, import_react4.useState)(false);
+  const [avisoCruceINV08, setAvisoCruceINV08] = (0, import_react4.useState)("");
   const [verEliminados, setVerEliminados] = (0, import_react4.useState)(false);
   const [soloStockBajo, setSoloStockBajo] = (0, import_react4.useState)(false);
   const [ordenS4, setOrdenS4] = (0, import_react4.useState)("");
@@ -122893,19 +122966,26 @@ function Productos({ productos, proveedores, proveedorPorId, addProducto, update
       stockInsuficiente: cs > (Number(o22.stock) || 0)
     };
   }, [productos, cruce]);
-  function confirmarCruce() {
-    if (!ajustarProductoPorOtro) return;
-    const r2 = ajustarProductoPorOtro({
+  async function confirmarCruce() {
+    if (!ajustarProductoPorOtro || guardandoCruceINV08) return;
+    setGuardandoCruceINV08(true);
+    let r2;
+    try {
+    r2 = await ajustarProductoPorOtro({
       productoOrigenId: cruce.origenId,
       productoDestinoId: cruce.destinoId,
       cantidadOrigen: cruce.cantOrigen,
       cantidadDestino: cruce.cantDestino,
       motivo: cruce.motivo.trim()
     });
+    } finally {
+      setGuardandoCruceINV08(false);
+    }
     if (!r2.ok) {
       setErrorCruce(r2.error);
       return;
     }
+    setAvisoCruceINV08(r2.aviso || "");
     setShowAjusteCruce(false);
     setCruce({ origenId: "", destinoId: "", cantOrigen: "", cantDestino: "", motivo: "" });
     setErrorCruce("");
@@ -123098,7 +123178,7 @@ function Productos({ productos, proveedores, proveedorPorId, addProducto, update
   return /* @__PURE__ */ import_react4.default.createElement("div", { className: "la-productos-vista" }, /* @__PURE__ */ import_react4.default.createElement(SectionTitle, { action: /* @__PURE__ */ import_react4.default.createElement("div", { className: "la-productos-acciones flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => {
     setShowAjusteCruce(true);
     setErrorCruce("");
-  } }, /* @__PURE__ */ import_react4.default.createElement(ArrowLeftRight, { size: 15 }), " Ajuste entre productos"), /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: () => setShowForm((s22) => !s22) }, /* @__PURE__ */ import_react4.default.createElement(Plus, { size: 15 }), " Nuevo producto")) }, "Productos"), almacenCongelado && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: C2.amberSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-start gap-2 text-[12.5px]" }, /* @__PURE__ */ import_react4.default.createElement(TriangleAlert, { size: 16, color: C2.amber, style: { marginTop: 2, flexShrink: 0 } }), /* @__PURE__ */ import_react4.default.createElement("span", null, /* @__PURE__ */ import_react4.default.createElement("b", null, "Almac\xE9n congelado por conteo en curso."), " Las entradas y salidas est\xE1n bloqueadas hasta que finalices el conteo en Inventario ciego."))), showForm && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => {
+  } }, /* @__PURE__ */ import_react4.default.createElement(ArrowLeftRight, { size: 15 }), " Ajuste entre productos"), /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: () => setShowForm((s22) => !s22) }, /* @__PURE__ */ import_react4.default.createElement(Plus, { size: 15 }), " Nuevo producto")) }, "Productos"), avisoCruceINV08 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-3", role: "status", style: { color: C2.amber } }, avisoCruceINV08), almacenCongelado && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: C2.amberSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-start gap-2 text-[12.5px]" }, /* @__PURE__ */ import_react4.default.createElement(TriangleAlert, { size: 16, color: C2.amber, style: { marginTop: 2, flexShrink: 0 } }), /* @__PURE__ */ import_react4.default.createElement("span", null, /* @__PURE__ */ import_react4.default.createElement("b", null, "Almac\xE9n congelado por conteo en curso."), " Las entradas y salidas est\xE1n bloqueadas hasta que finalices el conteo en Inventario ciego."))), showForm && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => {
     setShowForm(false);
     setError("");
   }, title: "Nuevo producto", ancho: "max-w-3xl" }, /* @__PURE__ */ import_react4.default.createElement(Bloque, { titulo: "1 \xB7 Identificaci\xF3n" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid md:grid-cols-3 gap-x-4" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Nombre" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: form.nombre, onChange: (e2) => setForm({ ...form, nombre: e2.target.value }) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "C\xF3digo / SKU (opcional)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: form.codigo, onChange: (e2) => setForm({ ...form, codigo: e2.target.value }), placeholder: "Interno o de proveedor" })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Categor\xEDa" }, /* @__PURE__ */ import_react4.default.createElement(CampoCategoria, { value: form.categoria, onChange: (v22) => setForm({ ...form, categoria: v22 }), enUso: productos.map((p3) => p3.categoria) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Departamento" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: form.departamento, onChange: (e2) => setForm({ ...form, departamento: e2.target.value }), className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } }, DEPARTAMENTOS.map((d2) => /* @__PURE__ */ import_react4.default.createElement("option", { key: d2, value: d2 }, d2)))), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Unidad de medida (c\xF3mo lo cuentas)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: form.unidad, onChange: (e2) => setForm({ ...form, unidad: e2.target.value, fraccionable: fraccTocadoINV02 ? form.fraccionable === true : unidadAdmiteDecimalesINV02(e2.target.value) }), placeholder: "unidad, kg, botella\u2026" })), /* INV-02 */ /* @__PURE__ */ import_react4.default.createElement(Field, { label: "\xBFSe cuenta con decimales?" }, /* @__PURE__ */ import_react4.default.createElement("label", { className: "flex items-center gap-2 text-[13px] py-2" }, /* @__PURE__ */ import_react4.default.createElement("input", { type: "checkbox", checked: form.fraccionable === true, onChange: (e2) => {
@@ -123327,7 +123407,7 @@ function Productos({ productos, proveedores, proveedorPorId, addProducto, update
     },
     /* @__PURE__ */ import_react4.default.createElement("option", { value: "" }, "\u2014 Elige \u2014"),
     productos.slice().sort((a22, b2) => a22.nombre.localeCompare(b2.nombre, "es")).map((p22) => /* @__PURE__ */ import_react4.default.createElement("option", { key: p22.id, value: p22.id }, p22.nombre, " (quedan ", fmt(p22.stock), ")"))
-  )), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Cantidad que entra" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", value: cruce.cantDestino, onChange: (e2) => setCruce({ ...cruce, cantDestino: e2.target.value }) }))), previoCruce && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-3", style: { background: C2.bg, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-1" }, "Sale: ", /* @__PURE__ */ import_react4.default.createElement("b", { className: "mono" }, "\u20AC", fmt(previoCruce.valorSale)), " de ", previoCruce.origen.nombre, /* @__PURE__ */ import_react4.default.createElement("span", { style: { color: C2.inkSoft } }, " (\u20AC", fmt(previoCruce.origen.costo), "/ud)")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2" }, "Entra: ", /* @__PURE__ */ import_react4.default.createElement("b", { className: "mono" }, "\u20AC", fmt(previoCruce.valorEntra)), " de ", previoCruce.destino.nombre, /* @__PURE__ */ import_react4.default.createElement("span", { style: { color: C2.inkSoft } }, " (\u20AC", fmt(previoCruce.destino.costo), "/ud)")), previoCruce.mismoCosto && Math.abs(previoCruce.diferencia) < 0.01 ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]", style: { color: C2.accent } }, "\u2713 Mismo coste: el ajuste no genera ninguna diferencia de dinero.") : /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]", style: { color: previoCruce.diferencia < 0 ? C2.red : C2.accent } }, previoCruce.diferencia < 0 ? `Diferencia: se pierden \u20AC${fmt(Math.abs(previoCruce.diferencia))} \u2014 ir\xE1 a gastos generales.` : `Diferencia: se ganan \u20AC${fmt(previoCruce.diferencia)} \u2014 restar\xE1 de gastos generales.`), previoCruce.stockInsuficiente && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mt-2", style: { color: C2.red } }, "\u26A0 No hay tanto stock de ", previoCruce.origen.nombre, ": quedan ", fmt(previoCruce.origen.stock), ".")), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Motivo (opcional)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: cruce.motivo, onChange: (e2) => setCruce({ ...cruce, motivo: e2.target.value }), placeholder: "Se confundieron en el conteo\u2026" })), errorCruce && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2", role: "alert", style: { color: C2.red } }, errorCruce), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: confirmarCruce, disabled: !previoCruce || previoCruce.stockInsuficiente }, "Hacer el ajuste"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setShowAjusteCruce(false) }, "Cancelar"))), avisoContenido && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => setAvisoContenido(null), title: "Ojo: has cambiado el contenido del envase" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-3" }, /* @__PURE__ */ import_react4.default.createElement("b", null, avisoContenido.nombre), " pas\xF3 de ", fmt(avisoContenido.contenidoAntes), " a", " ", fmt(avisoContenido.contenidoAhora), " ", avisoContenido.unidadContenido, " por envase."), /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-3", style: { background: C2.amberSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px]" }, avisoContenido.fichas.length === 1 ? "Hay 1 ficha de costo que usa este producto." : "Hay " + avisoContenido.fichas.length + " fichas de costo que usan este producto.", " Sus cantidades est\xE1n guardadas por envase, as\xED que ahora significan una cantidad real distinta \u2014 y el coste no cambia, as\xED que no se notar\xEDa en ning\xFAn informe.")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-1 mb-3" }, avisoContenido.fichas.map((f22) => {
+  )), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Cantidad que entra" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", value: cruce.cantDestino, onChange: (e2) => setCruce({ ...cruce, cantDestino: e2.target.value }) }))), previoCruce && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-3", style: { background: C2.bg, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-1" }, "Sale: ", /* @__PURE__ */ import_react4.default.createElement("b", { className: "mono" }, "\u20AC", fmt(previoCruce.valorSale)), " de ", previoCruce.origen.nombre, /* @__PURE__ */ import_react4.default.createElement("span", { style: { color: C2.inkSoft } }, " (\u20AC", fmt(previoCruce.origen.costo), "/ud)")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2" }, "Entra: ", /* @__PURE__ */ import_react4.default.createElement("b", { className: "mono" }, "\u20AC", fmt(previoCruce.valorEntra)), " de ", previoCruce.destino.nombre, /* @__PURE__ */ import_react4.default.createElement("span", { style: { color: C2.inkSoft } }, " (\u20AC", fmt(previoCruce.destino.costo), "/ud)")), previoCruce.mismoCosto && Math.abs(previoCruce.diferencia) < 0.01 ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]", style: { color: C2.accent } }, "\u2713 Mismo coste: el ajuste no genera ninguna diferencia de dinero.") : /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]", style: { color: previoCruce.diferencia < 0 ? C2.red : C2.accent } }, previoCruce.diferencia < 0 ? `Diferencia: se pierden \u20AC${fmt(Math.abs(previoCruce.diferencia))} \u2014 ir\xE1 a gastos generales.` : `Diferencia: se ganan \u20AC${fmt(previoCruce.diferencia)} \u2014 restar\xE1 de gastos generales.`), previoCruce.stockInsuficiente && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mt-2", style: { color: C2.red } }, "\u26A0 No hay tanto stock de ", previoCruce.origen.nombre, ": quedan ", fmt(previoCruce.origen.stock), ".")), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Motivo (opcional)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: cruce.motivo, onChange: (e2) => setCruce({ ...cruce, motivo: e2.target.value }), placeholder: "Se confundieron en el conteo\u2026" })), errorCruce && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2", role: "alert", style: { color: C2.red } }, errorCruce), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: confirmarCruce, disabled: !previoCruce || previoCruce.stockInsuficiente || guardandoCruceINV08 }, guardandoCruceINV08 ? "Guardando\u2026" : "Hacer el ajuste"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setShowAjusteCruce(false) }, "Cancelar"))), avisoContenido && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => setAvisoContenido(null), title: "Ojo: has cambiado el contenido del envase" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-3" }, /* @__PURE__ */ import_react4.default.createElement("b", null, avisoContenido.nombre), " pas\xF3 de ", fmt(avisoContenido.contenidoAntes), " a", " ", fmt(avisoContenido.contenidoAhora), " ", avisoContenido.unidadContenido, " por envase."), /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-3", style: { background: C2.amberSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px]" }, avisoContenido.fichas.length === 1 ? "Hay 1 ficha de costo que usa este producto." : "Hay " + avisoContenido.fichas.length + " fichas de costo que usan este producto.", " Sus cantidades est\xE1n guardadas por envase, as\xED que ahora significan una cantidad real distinta \u2014 y el coste no cambia, as\xED que no se notar\xEDa en ning\xFAn informe.")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-1 mb-3" }, avisoContenido.fichas.map((f22) => {
     const factorAviso = avisoContenido.contenidoAntes / avisoContenido.contenidoAhora;
     const usos = (f22.componentes || []).filter((c22) => c22.productoId === avisoContenido.productoId);
     const cantAntes = usos.reduce((s22, c22) => s22 + (Number(c22.cantidad) || 0), 0);
