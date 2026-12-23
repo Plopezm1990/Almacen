@@ -2,6 +2,7 @@ import pg from 'pg';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
+import { fuenteConMotorINV31 } from '../../helpers/motor-stock-inv31.mjs'; // INV-31: el motor de stock vive en su propio archivo
 const url=new URL(process.env.PM12_TEST_DATABASE_URL || 'postgresql://postgres:pm12-local-only@127.0.0.1:55438/pm12_p08_test');
 assert.ok(['127.0.0.1','localhost','[::1]'].includes(url.hostname),'Only loopback databases are allowed');
 assert.equal(url.pathname,'/pm12_p08_test','Only the disposable PM12 test database is allowed');
@@ -121,7 +122,7 @@ try {
     }
   };
   w.getSupabaseClient=async()=>facade;w.__pm12StockAtomico=w.__pm12CrearStockAtomico(w.getSupabaseClient);
-  const src=sql(file),extractBlock=(from,to)=>src.slice(src.indexOf(from),src.indexOf(to,src.indexOf(from)));
+  const src=fuenteConMotorINV31(sql(file)),extractBlock=(from,to)=>src.slice(src.indexOf(from),src.indexOf(to,src.indexOf(from)));
   // End stock synchronization exactly; following helpers differ between bundle and recovered source.
   const stockStart=src.indexOf('async function sincronizarStockPm07('), stockEnd=src.indexOf('\n}',stockStart)+2;
   const factoryCode=extractBlock('async function sincronizarConteosPm12(', 'async function sincronizarStockPm07(')+src.slice(stockStart,stockEnd)+extractBlock('function crearMotorStock(', '\nfunction crearLogicaReconciliacion')+extractBlock('function crearLogicaConteos(', '\nfunction crearLogicaProduccion');
