@@ -1,17 +1,17 @@
 {
   "schema": "la-suite-puerta-ci-inventario-v1",
-  "total_inventory": 535,
+  "total_inventory": 536,
   "expected_counts": {
     "active_contract": 518,
     "historical_expected_fail": 1,
-    "utility": 11,
+    "utility": 12,
     "diagnostic": 5
   },
   "expected_environment_counts": {
     "node": {
       "active_contract": 433,
       "historical_expected_fail": 0,
-      "utility": 10,
+      "utility": 11,
       "diagnostic": 5
     },
     "postgres": {
@@ -2708,6 +2708,11 @@
     {
       "path": "tests/inventario/inv31-motor-stock-modulo-runtime.mjs",
       "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/helpers/motor-stock-inv31.mjs",
+      "classification": "utility",
       "environment": "node"
     }
   ]
