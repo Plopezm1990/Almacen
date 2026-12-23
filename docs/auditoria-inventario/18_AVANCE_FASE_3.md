@@ -12,7 +12,7 @@ toda merma tenga responsable y, si es grande, aprobación
 | [INV-20](11_ERRORES_Y_RIESGOS.md#inv-20) | La fecha y la hora de cada movimiento de stock se muestran en hora de Madrid, no en la del servidor (UTC). | Solo pantalla | Pantalla (invierno, verano, medianoche, cambios de hora, fin de año) |
 | [INV-18](11_ERRORES_Y_RIESGOS.md#inv-18) | Un producto con stock y sin coste ya no vale «0,00 €»: se dice «Sin coste» y cuántos productos no suman en el valor. | Solo pantalla | Pantalla (saldo, panel, informes, ABC) |
 | [INV-19](11_ERRORES_Y_RIESGOS.md#inv-19) | El informe de Mermas suma también la merma de cocina (comandas), con su origen, su cantidad real y su valor a coste o «Sin coste». | Solo pantalla | Pantalla |
-| [INV-28](11_ERRORES_Y_RIESGOS.md#inv-28) | Una sola entrada para la merma, con una sola lista de motivos, responsable visible y aprobación del Propietario por encima de un límite. | Migración `20261224100000_inv28_merma_aprobacion` aplicada en QA el 23/12 (versión `20261223152456`) | PGlite (40) y pantalla (con panel montado) |
+| [INV-28](11_ERRORES_Y_RIESGOS.md#inv-28) | Una sola entrada para la merma, con una sola lista de motivos, responsable visible y aprobación del Propietario por encima de un límite. | Migraciones `20261224100000_inv28_merma_aprobacion` y `20261224100100_inv28_lectura_pendientes` aplicadas en QA el 23/12 (versiones `20261223152456` y `20261223153431`) | PGlite (42), pantalla y navegador en QA-A2 |
 
 ## INV-20: hora local
 
@@ -93,8 +93,6 @@ salidas antiguas al navegador.
 con la versión anterior de la aplicación no podrá registrar mermas hasta que recargue. La
 publicación lleva un cambio de versión para que recargue solo.
 
-## Pendiente de esta fase
-
 ## Aplicación en QA (23/12/2026)
 
 Comprobado después de aplicarla, solo lectura:
@@ -106,5 +104,47 @@ Comprobado después de aplicarla, solo lectura:
 - No se ha fijado ningún límite: hasta que el Propietario lo fije, las mermas se registran como
   antes.
 
-- Prueba en el navegador en QA-A2 con la cuenta de pruebas.
-- Nueva versión de caché y, con autorización, publicación en producción.
+### Fallo encontrado en el navegador y corregido
+
+Con mermas pendientes en QA-A2, el panel no las mostraba. La regla de lectura de
+`inv28_mermas_pendientes` llamaba a `private.pm07_puede_gestionar_stock()`, que el rol
+authenticated no puede ejecutar (ni en QA ni en producción; comprobado solo lectura). La lectura
+fallaba con «permission denied». La prueba PGlite no lo vio porque daba ese permiso a todas las
+funciones privadas.
+
+- La prueba PGlite ahora quita ese permiso, como en QA y producción. Con eso falló (12a y 12b).
+- Corrección en una migración aparte, `20261224100100_inv28_lectura_pendientes.sql`: función
+  `private.inv28_puede_ver_mermas(empresa, local)` (security definer, solo responde sí o no) y la
+  regla de lectura la usa. La migración original no se toca porque ya estaba en QA.
+- El «deshacer» `R28` también quita la función nueva.
+- Aplicada en QA (versión `20261223153431`). La prueba PGlite pasa entera (42 comprobaciones).
+
+### Prueba en el navegador en QA-A2 (23/12/2026)
+
+Con la cuenta de pruebas, reactivada solo para la prueba. Al croissant de QA-A2 se le puso un coste
+de 1,20 € (los productos de QA tenían coste 0) y se le devolvió a 0 al final.
+
+| Paso | Resultado |
+|---|---|
+| Propietario fija el límite en 2 € | El panel dice «Las mermas de más de 2,00 € que registre el Encargado esperan tu aprobación». |
+| Propietario registra 1 croissant (1,20 €) | Se registra al momento; la fila muestra «por Claude pruebas visuales QA» y 1,20 €. Las mermas de cocina sin coste aparecen con «Sin coste» y la nota «4 mermas sin coste: no suman». |
+| Encargado pide 5 (6 €) y 4 (4,80 €) | Quedan pendientes y el stock no cambia. Una de 1 (1,20 €) se registra al momento. Ver la nota de abajo. |
+| Propietario ve las pendientes | Tras la corrección: «Croissant (QA) 5 unidad · Caducidad · Pedida por … 6,00 € Pendiente de aprobar», con Aprobar y Rechazar. |
+| Rechaza la de 4 con motivo | Queda RECHAZADA con el motivo; el stock no cambia. |
+| Aprueba la de 5 | Queda APROBADA; el stock baja de 148 a 143; la fila muestra «por … · aprobó …» y 6,00 €. |
+| Quita el límite | El panel vuelve a «Sin límite: todas las mermas se registran al momento». |
+
+**Nota sobre el paso del Encargado.** Para hacer de Encargado se cambió el cargo de la cuenta de
+pruebas (solo esa cuenta) a Encargado de QA-A2. Con ese cargo la configuración de permisos de
+QA-EMP-A no le muestra el módulo de Inventario, así que las tres mermas del Encargado se
+registraron llamando a `inv28_registrar_merma` con su sesión (como authenticated), no desde la
+pantalla. El aviso de «pendiente» en la pantalla está cubierto por la prueba de pantalla. La
+cuenta volvió a Propietario con todos los locales.
+
+Al final: cuenta desactivada otra vez (sin sesiones), 0 límites, 0 pendientes abiertas, coste del
+croissant a 0. QA-A1 igual: mismos movimientos (1588) y stock, mismo catálogo fuera de QA-A2, 98
+pagos. Producción no se ha tocado (0 llamadas). Las capturas se quedan fuera del repositorio.
+
+## Siguiente
+
+- Nueva versión de caché y, con autorización, publicación en producción (dos migraciones).

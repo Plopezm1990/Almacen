@@ -19,6 +19,7 @@ drop function private.inv28_ejecutar_salida(text,text,text,text,numeric,text,tex
 drop function private.inv28_coste_servidor(text,text,text);
 drop function private.inv28_nombre(uuid);
 drop table public.inv28_mermas_pendientes;
+drop function private.inv28_puede_ver_mermas(text,text);
 drop table public.inv28_limite_merma;
 
 grant execute on function public.registrar_salida_stock(text,text,text,text,numeric,text,text,numeric,text) to authenticated;

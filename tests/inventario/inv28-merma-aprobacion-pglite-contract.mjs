@@ -1,5 +1,6 @@
 /**
  * Contrato PGlite de supabase/migrations/20261224100000_inv28_merma_aprobacion.sql
+ * y de su corrección 20261224100100_inv28_lectura_pendientes.sql
  *
  *   node tests/inventario/inv28-merma-aprobacion-pglite-contract.mjs
  *
@@ -31,6 +32,7 @@ const { PGlite } = await import(
 );
 const SALIDA = await readFile(path.join(raiz, 'supabase/migrations/20261116171854_salida_stock_manual.sql'), 'utf8');
 const MIG = await readFile(path.join(raiz, 'supabase/migrations/20261224100000_inv28_merma_aprobacion.sql'), 'utf8');
+const MIG_B = await readFile(path.join(raiz, 'supabase/migrations/20261224100100_inv28_lectura_pendientes.sql'), 'utf8');
 const DESHACER = await readFile(path.join(raiz, 'supabase/production-migrations/inventario-fase3/R28_deshacer_inv28_merma_aprobacion.sql'), 'utf8');
 
 let fallos = 0;
@@ -75,6 +77,8 @@ const andamioSql = `
     begin if p_cantidad is null or p_cantidad <= 0 then raise exception 'cantidad_invalida'; end if;
       if not p_fraccionable and p_cantidad <> trunc(p_cantidad) then raise exception 'unidad_indivisible'; end if; return p_cantidad; end $$;
   grant execute on all functions in schema private to authenticated;
+  -- Como en QA y producción: authenticated no ejecuta directamente pm07_puede_gestionar_stock.
+  revoke execute on function private.pm07_puede_gestionar_stock() from public, authenticated;
   insert into public.sim_miembro values ('${PROP}','E1','L1','Propietario'), ('${PROP}','E1','L2','Propietario'),
     ('${ENC}','E1','L1','Encargado'), ('${ENC}','E1','L2','Encargado'), ('${CAJ}','E1','L1','Cajero/a');
   create table public.perfiles (user_id uuid primary key, nombre text, rol text, activo boolean default true);
@@ -133,6 +137,10 @@ check('13a. el «deshacer» se niega si la migración no está instalada', !d0.o
 const m1 = await exec(db, MIG);
 check('se aplica la migración', m1.ok, m1.error);
 const m2 = await exec(db, MIG);
+const mb1 = await exec(db, MIG_B);
+check('13e. la corrección de lectura se aplica encima', mb1.ok, mb1.error);
+const mb2 = await exec(db, MIG_B);
+check('13f. la corrección no se aplica dos veces', !mb2.ok && /INV28B_PREFLIGHT:ya_aplicada/.test(mb2.error), mb2.error);
 check('13b. comprobación previa: no se aplica dos veces', !m2.ok && /INV28_PREFLIGHT:ya_aplicada/.test(m2.error), m2.error);
 
 async function como(uid, sql, params = []) {
@@ -260,10 +268,11 @@ check('3e. el Propietario puede quitar el límite', r.ok && r.r.limite === null,
 const d2 = await exec(db, DESHACER);
 const resto = (await db.query(`select to_regprocedure('public.inv28_registrar_merma(text,text,text,text,numeric,text,text,numeric,text)') f,
   to_regclass('public.inv28_mermas_pendientes') t,
+  to_regprocedure('private.inv28_puede_ver_mermas(text,text)') pv,
   has_function_privilege('authenticated','public.registrar_salida_stock(text,text,text,text,numeric,text,text,numeric,text)','execute') s1,
   has_function_privilege('authenticated','public.registrar_salida_stock_espacio(text,text,text,text,numeric,text,text,numeric,text,text)','execute') s2,
   (select count(*)::int from public.movimientos_stock) m`)).rows[0];
-check('13d. el «deshacer» quita lo nuevo, devuelve las salidas antiguas y conserva los movimientos', d2.ok && resto.f === null && resto.t === null && resto.s1 && resto.s2 && resto.m === 6, d2.error || JSON.stringify(resto));
+check('13d. el «deshacer» quita lo nuevo, devuelve las salidas antiguas y conserva los movimientos', d2.ok && resto.f === null && resto.t === null && resto.pv === null && resto.s1 && resto.s2 && resto.m === 6, d2.error || JSON.stringify(resto));
 
 console.log(fallos ? `\n${fallos} FALLO(S)` : '\nTODO OK');
 process.exit(fallos ? 1 : 0);
