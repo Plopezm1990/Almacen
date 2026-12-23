@@ -1,6 +1,8 @@
 # Fase 2 del inventario: paquete para producción
 
-Preparado el 23/12/2026. **Pendiente de autorización del propietario.** Ningún `db push` ni
+Preparado el 23/12/2026. **Aplicado en producción el 23/12/2026**, con la autorización expresa del
+propietario: las seis migraciones en orden; la comprobación previa y la posterior salieron bien
+(detalle en `docs/auditoria-inventario/17_AVANCE_FASE_2.md`). Ningún `db push` ni
 `migration repair`: cada migración se aplica tal cual, una a una, con su nombre.
 
 Las migraciones son las mismas que ya están aplicadas en QA, sin cambiar ni una línea. Cada una lleva

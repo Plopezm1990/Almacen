@@ -377,6 +377,17 @@ por sus pruebas automáticas.
 Paquete preparado el 23/12/2026 en
 [`supabase/production-migrations/inventario-fase2/`](../../supabase/production-migrations/inventario-fase2/README.md):
 orden, huellas, comprobaciones de solo lectura antes y después y un «deshacer» ensayado para cada
-migración. La comprobación previa en producción (solo lectura) salió bien. **Pendiente de la
-autorización del propietario**: primero las seis migraciones, después el programa.
+migración.
+
+**Migraciones aplicadas el 23/12/2026** con la autorización expresa del propietario, una a una y en
+este orden, sin `db push` ni `migration repair`:
+
+1. Comprobación previa (solo lectura): todo correcto; las siete dependencias y las columnas, iguales
+   a QA. Producción tenía 9 operaciones y 9 movimientos de stock.
+2. INV-10, INV-09, INV-11, INV-07, INV-08 e INV-17, cada una con el mismo nombre y el mismo texto que en QA.
+3. Comprobación posterior (`POSTFLIGHT_solo_lectura.sql`): las 14 filas salen bien (huellas, permisos,
+   lista de tipos, disparador y tabla, iguales a QA). Siguen 9 operaciones y 9 movimientos: no se tocó
+   ningún dato.
+
+**Programa:** pendiente de autorización (PR 285 a `main` y después `main` → `release`).
 
