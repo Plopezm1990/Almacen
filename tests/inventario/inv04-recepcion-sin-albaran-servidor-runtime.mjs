@@ -115,7 +115,8 @@ const recibido = (p) => p.pedidos.v[0].items[0].cantidadRecibida;
   ok('2b. y el pedido NO cambia', recibido(p) === 0 && p.pedidos.v[0].estado === 'Pendiente', JSON.stringify(p.pedidos.v[0]));
   p.srv.fallar = false;
   const r2 = await p.ped().recibirPedido('PED-0001', LINEAS, 'rx-ui-2');
-  const ops = p.srv.llamadas.map((l) => l.args?.p_operation_id);
+  // INV-11: tras la entrada se llama también al coste medio (misma operación); aquí solo cuentan las entradas.
+  const ops = p.srv.llamadas.filter((l) => /registrar_entrada_stock/.test(l.nombre)).map((l) => l.args?.p_operation_id);
   ok('3a. el reintento usa la misma identidad de operación', ops.length === 2 && ops[0] && ops[0] === ops[1], JSON.stringify(ops));
   ok('3b. al responder bien, el pedido se actualiza una sola vez', r2 && r2.ok === true && recibido(p) === 24, JSON.stringify({ r2, rec: recibido(p) }));
   const r3 = await p.ped().recibirPedido('PED-0001', LINEAS, 'rx-ui-2');
