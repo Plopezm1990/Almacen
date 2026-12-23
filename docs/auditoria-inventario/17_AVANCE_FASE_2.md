@@ -11,7 +11,7 @@ INV-12 (el stock mínimo se conserva) ya se resolvió en la fase 1 junto con INV
 |---|---|---|---|
 | [INV-10](11_ERRORES_Y_RIESGOS.md#inv-10) | Un producto que nace con stock deja un movimiento «Saldo inicial». Para lo que ya existía, el Propietario o el Encargado puede registrar un asiento de apertura por local. | Migración `20261223100000_inv10_saldo_inicial` aplicada en QA el 23/12 | PGlite (32) y pantalla |
 | [INV-09](11_ERRORES_Y_RIESGOS.md#inv-09) | La «Reconciliación» compara en el servidor el stock con la suma de sus movimientos y muestra cada descuadre con su importe. Desde ahí se puede registrar el asiento de apertura. | Migración `20261223110000_inv09_reconciliacion_servidor` aplicada en QA el 23/12 | PGlite (21) y pantalla |
-| [INV-11](11_ERRORES_Y_RIESGOS.md#inv-11) | Coste medio en el servidor, solo con la entrada confirmada | Pendiente | |
+| [INV-11](11_ERRORES_Y_RIESGOS.md#inv-11) | El coste medio lo calcula el servidor, y solo cuando la entrada de mercancía ya está confirmada. Repetir no vuelve a mezclar el precio. | Migración `20261223120000_inv11_coste_recepcion` aplicada en QA el 23/12 | PGlite (24) y pantalla |
 | [INV-07](11_ERRORES_Y_RIESGOS.md#inv-07) | El aceite de freidoras descuenta stock en el servidor | Pendiente | |
 | [INV-08](11_ERRORES_Y_RIESGOS.md#inv-08) | Ajuste entre productos en una sola operación | Pendiente | |
 | [INV-17](11_ERRORES_Y_RIESGOS.md#inv-17) | Resumen de consumo calculado en el servidor | Pendiente | |
@@ -95,3 +95,49 @@ quita la función. No hay datos que borrar.
   lectura, deshacer).
 - `tests/inventario/inv09-reconciliacion-ui-runtime.mjs`: descuadre con importe, «Sin comprobar»,
   llamada al servidor y conexión con la pantalla.
+
+## INV-11: coste medio en el servidor
+
+**Antes.** Al recibir mercancía, el navegador mezclaba el coste de compra con el coste anterior
+*antes* de preguntar al servidor. Si el servidor rechazaba la entrada, el coste ya estaba
+cambiado y no se deshacía (simulación S15: 0,25 € → 1,5075 € con la recepción rechazada). Un
+reintento podía volver a mezclar el mismo precio.
+
+**Ahora.**
+
+- `inv11_aplicar_coste_recepcion(operación, empresa, local, costes)` solo acepta una recepción ya
+  registrada en el servidor y no anulada, y solo los productos que entraron en ella. La pueden
+  usar el Propietario o el Encargado con acceso al local.
+- Para cada producto calcula el coste medio ponderado:
+  (stock anterior × coste anterior + unidades recibidas × coste de compra) ÷ (stock anterior + unidades).
+  - El stock anterior es el de justo antes de esa entrada. Si después hubo ventas, no cambian
+    el cálculo.
+  - Sin stock o sin coste anterior, el coste nuevo es el de la compra.
+  - En los locales con stock por espacios, el stock anterior sale de los saldos por espacio.
+- Guarda el coste en la lista de productos, así que el cambio queda en el historial de precios.
+- Cada recepción se aplica una sola vez: repetir con los mismos costes devuelve lo ya aplicado, y
+  con otros costes da error.
+- La pantalla ya no toca el coste antes de tiempo:
+  - primero confirma la entrada en el servidor y después pide el coste;
+  - guarda el coste que devuelve el servidor;
+  - si el coste falla, la mercancía queda recibida y la pantalla avisa de que hay que revisar el
+    coste. En el albarán, el aviso también queda en la auditoría.
+- Los productos creados en la propia recepción nacen con el coste de compra, como antes.
+
+**Pendiente de decidir.** El aviso de «variación de precio» (±3 %) sigue saliendo del navegador,
+porque solo informa. El coste de lo que se elabora en Producción tampoco ha cambiado: se revisará
+aparte.
+
+**En QA (23/12).** Migración aplicada. anon sin permiso, authenticated con permiso, registro de
+costes sin acceso directo. No se ha recibido mercancía de prueba. QA-A1 sigue igual.
+
+**Marcha atrás.** `supabase/production-migrations/inventario-fase2/R11_deshacer_inv11_coste_recepcion.sql`
+quita la función y su registro. Los costes ya guardados se quedan como están.
+
+**Pruebas.**
+
+- `tests/inventario/inv11-coste-recepcion-pglite-contract.mjs`: 24 comprobaciones (cálculo con
+  ventas posteriores, sin stock anterior, repetición, conflicto, recepción anulada o ajena,
+  permisos, espacios, deshacer).
+- `tests/inventario/inv11-coste-recepcion-ui-runtime.mjs`: costes por producto, llamada al
+  servidor después de la entrada y aviso en las dos pantallas de recepción.

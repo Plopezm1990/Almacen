@@ -11788,7 +11788,7 @@ function crearLogicaPedidos({ pedidos: pedidos2, setPedidos, productos, proveedo
       const actualizado = aplicarRecepcionPedidoPM10(pe2, resultado.lineasResueltas);
       return { ...actualizado, recepcionesPM11: [...(Array.isArray(pe2.recepcionesPM11) ? pe2.recepcionesPM11 : []), evento] };
     }));
-    return { ok: true, replayed: false, operationId: opId, avisos: resultado.avisos || [], lineasResueltas: resultado.lineasResueltas };
+    return { ok: true, replayed: false, operationId: opId, avisos: resultado.avisos || [], lineasResueltas: resultado.lineasResueltas, avisoCoste: servidor.avisoCoste || null };
   }
   return { crearPedido, actualizarPedido, eliminarPedido, recibirPedido, cerrarPedido };
 }
@@ -18577,8 +18577,6 @@ function crearLogicaAlbaranes({
             avisos.push({ nombre: prod.nombre, anterior: costoAnterior, nuevo: costoUnitario, variacion });
           }
         }
-        const stockTotal = stockAnterior + unidadesTotales;
-        const costoPonderado = stockTotal > 0 ? (stockAnterior * costoAnterior + unidadesTotales * costoUnitario) / stockTotal : costoUnitario;
         const resultadoMovimientoPM10 = aplicarMovimientoStock({
           productoId: prod.id,
           cantidad: unidadesTotales,
@@ -18595,7 +18593,6 @@ function crearLogicaAlbaranes({
         if (!resultadoMovimientoPM10.yaExistia) setProductos((s22) => s22.map(
           (p22) => p22.id === prod.id ? {
             ...p22,
-            costo: costoUnitario > 0 ? Number(costoPonderado.toFixed(4)) : p22.costo,
             ivaCompra: Number(ln2.ivaPct) || p22.ivaCompra || 10,
             udsPorCaja: uds,
             proveedorId: p22.proveedorId || proveedorId,
@@ -18603,7 +18600,7 @@ function crearLogicaAlbaranes({
             unidadContenido: ln2.unidadContenido || p22.unidadContenido || ""
           } : p22
         ));
-        lineasResueltas.push({ ...ln2, productoId: prod.id, unidadesEntradas: unidadesTotales });
+        lineasResueltas.push({ ...ln2, productoId: prod.id, unidadesEntradas: unidadesTotales, costoUnitarioINV11: costoUnitario });
       } else {
         const nuevoId = `${claveEfectoRecepcionPM11}:producto-auto:${idxRecepcionPM10}`;
         const nuevoYaCreadoPM10 = productos.find((p22) => p22.id === nuevoId);
@@ -18649,7 +18646,7 @@ function crearLogicaAlbaranes({
           motivo: `${motivoDoc} · alta automática`
         });
         if (!resultadoAltaPM10.ok) return;
-        lineasResueltas.push({ ...ln2, productoId: nuevoId, unidadesEntradas: unidadesTotales });
+        lineasResueltas.push({ ...ln2, productoId: nuevoId, unidadesEntradas: unidadesTotales, costoUnitarioINV11: costoUnitario });
       }
     });
     if (lineasResueltas.length !== lineas.length) return errorValidacionPM10("conflicto_movimiento_stock", "lineas", "No se pudieron aplicar todas las líneas de la recepción.");
@@ -18694,6 +18691,31 @@ function crearLogicaAlbaranes({
     procesarRecepcion._pm10Resultados.set(claveEfectoRecepcionPM11, resultadoRecepcionPM10);
     return resultadoRecepcionPM10;
   }
+  // INV-11: el coste medio lo calcula el servidor, y solo con la entrada ya confirmada.
+  function costesRecepcionINV11(lineasResueltas) {
+    const porProducto = new Map();
+    (Array.isArray(lineasResueltas) ? lineasResueltas : []).forEach((linea) => {
+      const unidades = Number(linea?.unidadesEntradas) || 0;
+      const coste = Number(linea?.costoUnitarioINV11) || 0;
+      if (!linea?.productoId || unidades <= 0 || coste <= 0) return;
+      const acumulado = porProducto.get(linea.productoId) || { unidades: 0, importe: 0 };
+      acumulado.unidades += unidades;
+      acumulado.importe += unidades * coste;
+      porProducto.set(linea.productoId, acumulado);
+    });
+    return [...porProducto.entries()].sort((a, b) => String(a[0]).localeCompare(String(b[0]))).map(([productoId, a]) => ({ productoId, costoUnitario: Number((a.importe / a.unidades).toFixed(6)) }));
+  }
+  async function aplicarCosteRecepcionServidorINV11({ cliente, operationId, empresaId, localId, lineasResueltas }) {
+    const costes = costesRecepcionINV11(lineasResueltas);
+    if (!costes.length) return { ok: true, productos: [] };
+    try {
+      const respuesta = await cliente.rpc("inv11_aplicar_coste_recepcion", { p_operation_id: operationId, p_empresa_id: empresaId, p_local_id: localId, p_costes: costes });
+      if (respuesta.error || !respuesta.data || respuesta.data.ok !== true) throw respuesta.error || new Error("sin respuesta");
+      return { ok: true, productos: Array.isArray(respuesta.data.productos) ? respuesta.data.productos : [] };
+    } catch (error) {
+      return { ok: false, error: "La mercancía ha entrado, pero el coste medio no se ha podido actualizar en el servidor. Revisa el coste del producto." };
+    }
+  }
   async function confirmarRecepcionServidorPM10({ lineasResueltas, productosNuevos = [], operationId, documentoId, documentoNumero, origen = "albaran" }) {
     if (typeof window === "undefined" || !window.__nubeActiva || typeof window.getSupabaseClient !== "function") {
       return { ok: false, error: "La recepción necesita una sesión sincronizada para confirmar productos y stock en el servidor." };
@@ -18731,7 +18753,13 @@ function crearLogicaAlbaranes({
       });
       if (respuesta.error) throw respuesta.error;
       if (!respuesta.data || respuesta.data.ok !== true) return { ok: false, error: "El servidor no confirmó la entrada de stock." };
-      return respuesta.data;
+      // INV-11: con la entrada ya confirmada, el servidor calcula el coste medio y la pantalla usa el suyo.
+      const costeINV11 = await aplicarCosteRecepcionServidorINV11({ cliente, operationId, empresaId, localId: localActivoId, lineasResueltas });
+      if (costeINV11.ok && costeINV11.productos.length) {
+        const nuevos = new Map(costeINV11.productos.map((fila) => [fila.productoId, Number(fila.costoNuevo)]));
+        setProductos((s22) => s22.map((p22) => nuevos.has(p22.id) && Number.isFinite(nuevos.get(p22.id)) ? { ...p22, costo: nuevos.get(p22.id) } : p22));
+      }
+      return { ...respuesta.data, costesINV11: costeINV11.ok ? costeINV11.productos : [], avisoCoste: costeINV11.ok ? null : costeINV11.error };
     } catch (error) {
       return { ok: false, error: `No se pudo confirmar la recepción en servidor: ${error?.message || "error desconocido"}` };
     }
@@ -18850,6 +18878,9 @@ function crearLogicaAlbaranes({
     salidaPM11.replayed = replayedRecepcionPM10;
     salidaPM11.operationId = `pm11-albaran:${albaranId}`;
     salidaPM11.lineasResueltas = lineasResueltas;
+    // INV-11: la entrada está confirmada; si el coste medio no se pudo actualizar, se avisa.
+    salidaPM11.avisoCoste = recepcionServidorPM10.avisoCoste || null;
+    if (salidaPM11.avisoCoste) registrarAuditoria("Coste medio sin actualizar", `Albar\xE1n ${alb.numero || "s/n"} \xB7 ${empresaId}/${localActivoId}`);
     return salidaPM11;
   }
   async function anularAlbaran(alb) {
@@ -22551,7 +22582,7 @@ function Recepcion({ pedidos: pedidos2, proveedorPorId, productoPorId, recibirPe
         setErroresRecepcion((s22) => ({ ...s22, [pe2.id]: resultado?.error || "No se pudo registrar la recepción." }));
         return;
       }
-      setErroresRecepcion((s22) => ({ ...s22, [pe2.id]: "" }));
+      setErroresRecepcion((s22) => ({ ...s22, [pe2.id]: resultado.avisoCoste || "" }));
       setActivos((s22) => ({ ...s22, [pe2.id]: {} }));
     } }, /* @__PURE__ */ import_react4.default.createElement(CircleCheck, { size: 14 }), " Recibir sin albarán")), cerrarPedido && /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setCerrando(pe2) }, "Cerrar pedido")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px] mt-2", style: { color: C2.inkSoft } }, "Con albar\xE1n registras adem\xE1s precios, descuentos, lotes y caducidades, y el pedido se cierra solo. Con foto IA, haces una foto del papel del proveedor y ella rellena el borrador por ti. La otra opci\xF3n solo suma stock, sin dejar rastro del papel."));
   })), cerrando && (() => {
@@ -25477,7 +25508,7 @@ function Albaranes({
         setAvisoAltaProveedor(`Se ha dado de alta el proveedor «${asegurado.creado.nombre}» a partir del albarán. Está en Proveedores marcado como «pendiente de revisar»: completa sus datos cuando puedas.`);
       }
       const nombresRecibidos = lineasRecibidas.map((ln2) => ln2.descripcion || productos.find((producto) => producto.id === ln2.productoId)?.nombre || "producto").join(", ");
-      setAvisoAltaProveedor((actual) => `${actual ? actual + " " : ""}Entrada registrada: ${nombresRecibidos}. El stock queda en almacén. Para venderlo: configura el precio con IVA en Productos y después pásalo de Almacén a Piso de venta desde Traspasos. El TPV no muestra artículos sin precio ni sin stock en el piso.`);
+      setAvisoAltaProveedor((actual) => `${actual ? actual + " " : ""}${resultado?.avisoCoste ? `${resultado.avisoCoste} ` : ""}Entrada registrada: ${nombresRecibidos}. El stock queda en almacén. Para venderlo: configura el precio con IVA en Productos y después pásalo de Almacén a Piso de venta desde Traspasos. El TPV no muestra artículos sin precio ni sin stock en el piso.`);
       setModo("lista");
       setAlb(null);
       setFotoRevisionIA("");

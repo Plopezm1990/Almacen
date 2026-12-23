@@ -470,6 +470,8 @@ const EXCLUIDAS = new Set([
   '20261223100000_inv10_saldo_inicial.sql',
   // INV-09: reconciliación de stock calculada en el servidor (23/12).
   '20261223110000_inv09_reconciliacion_servidor.sql',
+  // INV-11: coste medio calculado en el servidor con la entrada confirmada (23/12).
+  '20261223120000_inv11_coste_recepcion.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -797,6 +799,9 @@ const JUSTIFICACION = {
   ],
   '20261223110000_inv09_reconciliacion_servidor.sql': [
     'tests/inventario/inv09-reconciliacion-servidor-pglite-contract.mjs',
+  ],
+  '20261223120000_inv11_coste_recepcion.sql': [
+    'tests/inventario/inv11-coste-recepcion-pglite-contract.mjs',
   ],
 };
 
