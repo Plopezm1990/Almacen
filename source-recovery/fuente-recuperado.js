@@ -1448,6 +1448,27 @@ async function rehidratarCatalogoLocalF101({ setProductos, empresaId, localActiv
   }
   return { ok: true, productos: delLocal.length };
 }
+// INV-16 (fase 4, entrega 3, paso 3a): el catálogo llega por inv16_catalogo_leer, que lo da de la
+// lista o, con el interruptor del local encendido, de la tabla catalogo_productos (mismo contenido).
+// Si la función no existe (producción hoy), falla o responde algo inesperado, se lee la lista como
+// siempre. Contrato: tests/inventario/inv16c-sincronizar-contexto-runtime.mjs
+var catalogoLeerNoDisponiblePm07INV16 = false;
+async function leerCatalogoPm07INV16(supabase, empresaId, localActivoId) {
+  if (catalogoLeerNoDisponiblePm07INV16 || typeof supabase.rpc !== "function") return null;
+  try {
+    const rc = await supabase.rpc("inv16_catalogo_leer", { p_empresa_id: String(empresaId), p_local_id: localActivoId || null });
+    if (rc && rc.error) {
+      const msg = String(rc.error.message || "") + " " + String(rc.error.code || "");
+      if (/PGRST202|Could not find the function|does not exist/i.test(msg)) catalogoLeerNoDisponiblePm07INV16 = true;
+      return null;
+    }
+    const d = rc && rc.data;
+    if (!d || d.ok !== true || (d.fuente !== "tabla" && d.fuente !== "lista") || !(Array.isArray(d.productos) || d.productos === null)) return null;
+    return { fuente: d.fuente, productos: d.productos };
+  } catch (_e) {
+    return null;
+  }
+}
 async function sincronizarContextoPm07(args) {
   const { setProductos, empresaId, localActivoId, esContextoVigente = () => true } = args || {};
   if (typeof window === "undefined" || !window.__nubeActiva || typeof window.getSupabaseClient !== "function") return { ok: false, offline: true };
@@ -1456,10 +1477,18 @@ async function sincronizarContextoPm07(args) {
   // Empresas, locales y localActivoId ya vienen del contexto seguro sembrado
   // por ui-context-bridge. El bloque global de almacen_kv es legado y no debe
   // ampliar el contexto filtrado de una cuenta de empleado.
-  const r2 = await supabase.from("almacen_kv").select("key,value").eq("empresa_id", String(empresaId)).in("key", ["productos"]);
-  if (r2.error) throw r2.error;
-  const porClave = new Map((r2.data || []).map((fila) => [fila.key, fila.value]));
-  const productosNube = porClave.get("productos");
+  let productosNube;
+  const catalogoINV16 = await leerCatalogoPm07INV16(supabase, empresaId, localActivoId);
+  if (catalogoINV16) {
+    productosNube = catalogoINV16.productos;
+    window.__catalogoFuenteINV16 = catalogoINV16.fuente;
+  } else {
+    const r2 = await supabase.from("almacen_kv").select("key,value").eq("empresa_id", String(empresaId)).in("key", ["productos"]);
+    if (r2.error) throw r2.error;
+    const porClave = new Map((r2.data || []).map((fila) => [fila.key, fila.value]));
+    productosNube = porClave.get("productos");
+    window.__catalogoFuenteINV16 = "lista-directa";
+  }
   if (!esContextoVigente()) return { ok: false, obsoleto: true };
   if (Array.isArray(productosNube) && productosNube.length && typeof setProductos === "function" && esContextoVigente()) setProductos(productosNube.filter((p3) => p3 && p3.id));
   return { ok: true, productos: Array.isArray(productosNube) ? productosNube.length : 0 };
