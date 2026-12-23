@@ -158,3 +158,57 @@ GitHub; al repetirse, pasó. Con todas las comprobaciones en verde se fusionó.
 La web de producción sirve `inventario-motor-stock-v1.js?v=inv31-20261223` y
 `fuente.js?v=inventario-f4e2-20261223`. Los dos archivos son idénticos a los de la construcción
 local.
+
+## Entrega 3 — Catálogo en tablas (INV-16, INV-30, INV-35)
+
+Es la entrega más grande y la de más riesgo. Va en pasos que se pueden parar, y cada uno se publica
+por separado.
+
+| Paso | Qué | Estado |
+|---|---|---|
+| 1 | Tabla `catalogo_productos`, copia inicial y doble escritura (espejo de la lista) | Preparado y probado en PGlite; sin aplicar en QA |
+| 2 | Lectura doble: la pantalla compara lista y tabla y avisa si no coinciden | Pendiente |
+| 3 | Interruptor por local para leer solo de la tabla; guardar un producto sin reescribir la lista | Pendiente |
+| 4 | Claves foráneas (INV-30) y aviso de duplicados con «Fusionar» (INV-35) | Pendiente |
+| 5 | La lista queda solo como copia de seguridad | Pendiente |
+
+### Punto de partida (23/12/2026, solo lectura)
+
+- **QA**: 420 productos en total, sin ids repetidos y todos con local. Hay 59 filas de stock de
+  productos que no están en el catálogo (el problema INV-30); se tratarán antes de poner las claves
+  foráneas.
+- **Producción**: 11 productos, sin ids repetidos, y ninguna fila huérfana en stock, historial de
+  precios ni movimientos.
+
+### Paso 1: el catálogo en una tabla, con la lista mandando
+
+Migración `20261226100000_inv16_catalogo_tablas.sql`:
+
+- Tabla `public.catalogo_productos`: una fila por producto, con el producto entero y columnas para
+  buscar (local, nombre, EAN, activo, eliminado).
+- Un disparador en `almacen_kv` pone la tabla igual que la lista cada vez que esta cambia, en la
+  misma operación. Así todo lo que hoy guarda productos escribe en los dos sitios sin tocar esas
+  funciones, que son varias y delicadas. Solo se reescriben las filas que cambian.
+- El espejo nunca impide guardar. Un id repetido, un producto sin id o un error inesperado se
+  apuntan como incidencia, y la comparación entre lista y tabla lo señala.
+- Ni anon ni authenticated pueden leer ni escribir la tabla, ni ejecutar las funciones. Ninguna
+  pantalla la usa todavía, así que el programa no nota nada.
+- Deshacer: `R16_deshacer_inv16_catalogo_tablas.sql` quita todo sin tocar la lista.
+
+Prueba `tests/inventario/inv16-catalogo-tablas-pglite-contract.mjs`. Antes de escribir la migración
+falló en 20 puntos; ahora pasa entera. Cubre:
+
+- la copia inicial;
+- cambiar, añadir y quitar productos;
+- claves y valores que no se copian;
+- ids repetidos;
+- empresas separadas;
+- permisos, simulando el caso peor de Supabase (todo lo nuevo nace con permisos web);
+- 5.000 productos: cambiar uno solo reescribe una fila;
+- el deshacer y volver a aplicar.
+
+Se estropeó la migración a propósito de tres maneras: reescribir filas sin cambios, dejar que un
+error bloquee el guardado y olvidar quitar los permisos. La prueba detectó las tres. La batería
+PGlite completa pasa.
+
+Paquete de producción en `supabase/production-migrations/inventario-fase4/`.
