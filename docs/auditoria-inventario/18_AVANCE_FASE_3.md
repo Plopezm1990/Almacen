@@ -1,7 +1,7 @@
 # Avance de la fase 3 del inventario: informes y control de mermas
 
-Empezada el 23/12/2026. Solo en el código y en las pruebas: todavía no hay nada de esta fase
-aplicado en QA ni en producción.
+Empezada el 23/12/2026. Nada de esta fase está en producción. La migración de INV-28 está aplicada
+en QA (23/12/2026); las demás tareas son solo de pantalla.
 
 Objetivo: que los informes digan la verdad (hora local, valor sin coste, mermas de cocina) y que
 toda merma tenga responsable y, si es grande, aprobación
@@ -12,7 +12,7 @@ toda merma tenga responsable y, si es grande, aprobación
 | [INV-20](11_ERRORES_Y_RIESGOS.md#inv-20) | La fecha y la hora de cada movimiento de stock se muestran en hora de Madrid, no en la del servidor (UTC). | Solo pantalla | Pantalla (invierno, verano, medianoche, cambios de hora, fin de año) |
 | [INV-18](11_ERRORES_Y_RIESGOS.md#inv-18) | Un producto con stock y sin coste ya no vale «0,00 €»: se dice «Sin coste» y cuántos productos no suman en el valor. | Solo pantalla | Pantalla (saldo, panel, informes, ABC) |
 | [INV-19](11_ERRORES_Y_RIESGOS.md#inv-19) | El informe de Mermas suma también la merma de cocina (comandas), con su origen, su cantidad real y su valor a coste o «Sin coste». | Solo pantalla | Pantalla |
-| [INV-28](11_ERRORES_Y_RIESGOS.md#inv-28) | Una sola entrada para la merma, con una sola lista de motivos, responsable visible y aprobación del Propietario por encima de un límite. | Migración `20261224100000_inv28_merma_aprobacion` escrita y probada en PGlite; **sin aplicar en QA** | PGlite (40) y pantalla (con panel montado) |
+| [INV-28](11_ERRORES_Y_RIESGOS.md#inv-28) | Una sola entrada para la merma, con una sola lista de motivos, responsable visible y aprobación del Propietario por encima de un límite. | Migración `20261224100000_inv28_merma_aprobacion` aplicada en QA el 23/12 (versión `20261223152456`) | PGlite (40) y pantalla (con panel montado) |
 
 ## INV-20: hora local
 
@@ -95,6 +95,16 @@ publicación lleva un cambio de versión para que recargue solo.
 
 ## Pendiente de esta fase
 
-- Aplicar la migración de INV-28 en QA (pide confirmación en Supabase).
+## Aplicación en QA (23/12/2026)
+
+Comprobado después de aplicarla, solo lectura:
+
+- `inv28_registrar_merma`, `inv28_resolver_merma` e `inv28_fijar_limite_merma`: authenticated sí,
+  anon no.
+- Las tres salidas antiguas ya no las puede llamar authenticated.
+- Las dos tablas nuevas tienen RLS, sin filas.
+- No se ha fijado ningún límite: hasta que el Propietario lo fije, las mermas se registran como
+  antes.
+
 - Prueba en el navegador en QA-A2 con la cuenta de pruebas.
 - Nueva versión de caché y, con autorización, publicación en producción.
