@@ -466,6 +466,8 @@ const EXCLUIDAS = new Set([
   '20261222233000_inv06_conteo_ventas_intermedias.sql',
   // INV-01: la producción descuenta ingredientes y suma el elaborado en el servidor (22/12).
   '20261222234000_inv01_produccion_servidor.sql',
+  // INV-10: el stock inicial deja movimiento y asiento de apertura (23/12).
+  '20261223100000_inv10_saldo_inicial.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -787,6 +789,9 @@ const JUSTIFICACION = {
   ],
   '20261222234000_inv01_produccion_servidor.sql': [
     'tests/inventario/inv01-produccion-servidor-pglite-contract.mjs',
+  ],
+  '20261223100000_inv10_saldo_inicial.sql': [
+    'tests/inventario/inv10-saldo-inicial-pglite-contract.mjs',
   ],
 };
 
