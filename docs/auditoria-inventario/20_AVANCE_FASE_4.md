@@ -227,14 +227,18 @@ Con la autorización del propietario. La migración se aplicó tal cual (md5
 | Incidencias del espejo | — | 0 |
 | RLS de la tabla | — | Activa |
 | Permisos web sobre tablas y funciones nuevas | — | 0 |
-| Huella de la lista de QA-EMP-A | `9a0f5542…` | `9a0f5542…` (sin cambios) |
+| Huella de la lista de QA-EMP-B (*) | `9a0f5542…` | `9a0f5542…` (sin cambios) |
 | Movimientos de QA-A1 | 1588 | 1588 |
 
 La doble escritura con un guardado real desde la pantalla se comprobará en la prueba en el
 navegador del paso 2.
 
+(*) Esta fila decía QA-EMP-A por error. Comprobado el 23/12/2026: `9a0f5542…` es la huella de la
+lista de QA-EMP-B (y de otras empresas de prueba con el mismo catálogo de 38 productos). La de
+QA-EMP-A tenía 40 productos y la huella `8b431993…`.
 
-### Paso 2: lectura doble (preparado, sin aplicar)
+
+### Paso 2: lectura doble (aplicado en QA)
 
 La pantalla pide al servidor que compare la lista con la tabla y avisa si no coinciden. La lista
 sigue mandando: la venta y el catálogo que se ve no cambian.
@@ -272,3 +276,43 @@ Pruebas:
   el código.
 - `tests/cfg/f7-preflight-static-contract.mjs` deja fuera las dos migraciones INV-16, cada una con
   su contrato propio. El paso 1 la había roto.
+
+### Aplicación del paso 2 en QA (23/12/2026)
+
+Con la autorización del propietario. La migración se aplicó tal cual (md5
+`b8cc1f2efc8e19553d3572264b050bd2`); QA la registró con la versión `20261223200847`.
+
+| Comprobación | Antes | Después |
+|---|---|---|
+| Columna orden, función y registro | No existían | Creados |
+| Filas en la tabla / sin orden | 420 / — | 420 / 0 |
+| Diferencias entre lista y tabla (orden incluido) | 0 | 0 |
+| Incidencias del espejo | 0 | 0 |
+| authenticated: leer la tabla, el registro o la comparación interna | — | No |
+| authenticated: ejecutar la lectura doble / anon | — | Sí / No |
+| Disparador del espejo | Activo | Activo |
+| Huellas de las listas QA-EMP-A / QA-EMP-B | `8b431993…` / `9a0f5542…` | Sin cambios |
+| Movimientos de QA-A1 / QA-A2 | 1588 / 86 | 1588 / 86 |
+
+### Prueba en el navegador del paso 2 (QA-A2, 23/12/2026)
+
+Web construida desde la rama (`fuente.js?v=inventario-f4e3b-20261223`), con la cuenta de pruebas
+(Propietario de QA-EMP-A) reactivada solo para la prueba y desactivada al terminar (bloqueada,
+0 sesiones, perfil y membresía inactivos). Ninguna petición a producción.
+
+1. **Abrir Productos.** A los pocos segundos la pantalla llama a la lectura doble: 40 productos en la
+   lista, 40 en la tabla, coinciden. No sale ningún aviso.
+2. **Guardado real (crear).** Importación de un CSV con «QA Importación aceite». En QA-EMP-A ya no
+   quedaba ningún producto de la prueba de la entrega 1, así que lo creó. La comprobación siguiente:
+   41 y 41, coinciden. Es la doble escritura del paso 1 funcionando con un guardado desde la pantalla.
+3. **Guardado real (cambiar).** El mismo producto con coste 3,55: «1 actualizado». La tabla tiene
+   coste 3,55 y la posición 41, y sigue coincidiendo. La comprobación llegó justo 60 s después de la
+   anterior: el límite de una por minuto funciona.
+4. **Aviso.** Cambié a propósito la posición de ese producto solo en la tabla espejo y volví a abrir
+   Productos. El servidor dio 1 diferencia (motivo orden) y la pantalla mostró: «Comprobación del
+   catálogo nuevo: 1 diferencia con el catálogo actual. La venta no se ve afectada: se sigue usando
+   el catálogo actual.» Después volví a copiar la lista en la tabla: 0 diferencias.
+5. Las comprobaciones quedaron apuntadas en el registro con el local QA-A2 y el usuario de la
+   prueba. No hubo errores de INV-16 en la consola del navegador.
+
+Queda en QA-EMP-A el producto de prueba «QA Importación aceite» (local QA-A2, coste 3,55).

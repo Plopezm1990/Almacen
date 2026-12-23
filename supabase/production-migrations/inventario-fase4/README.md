@@ -41,7 +41,7 @@ la tabla.
 
 ## Entrega 3, paso 2 · Lectura doble (INV-16)
 
-**Estado: preparado. No aplicado en QA ni en producción.** Requiere el paso 1.
+**Estado: aplicado en QA el 23/12/2026 (versión `20261223200847`; comprobación posterior y prueba en el navegador correctas). No aplicado en producción.** Requiere el paso 1.
 
 | Paso | Archivo | md5 |
 |---|---|---|
