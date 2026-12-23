@@ -170,7 +170,7 @@ por separado.
 | 2 | Lectura doble: la pantalla compara lista y tabla y avisa si no coinciden | Aplicado en QA (23/12/2026); sin aplicar en producción |
 | 3a | Interruptor por local para leer el catálogo de la tabla | Aplicado en QA (23/12/2026), interruptores apagados; sin aplicar en producción |
 | 3b | Guardar un producto sin enviar la lista entera | Probado en QA-A2 (23/12/2026); solo pantalla, sin migración; sin publicar |
-| 4a | Claves foráneas del stock hacia el catálogo (INV-30) | Preparado; sin aplicar |
+| 4a | Claves foráneas del stock hacia el catálogo (INV-30) | Aplicado en QA (23/12/2026); sin publicar |
 | 4b | Aviso de duplicados con «Fusionar» (INV-35) | Pendiente |
 | 4c | Albaranes → proveedores (INV-30) | Pendiente; necesita también cambio en pantalla |
 | 5 | La lista queda solo como copia de seguridad | Pendiente |
@@ -491,7 +491,7 @@ En la base:
 
 Queda en QA-EMP-A el producto de prueba «QA Importación aceite», ahora con coste 3,65.
 
-### Paso 4a: el stock no puede apuntar a un producto que no existe (preparado)
+### Paso 4a: el stock no puede apuntar a un producto que no existe
 
 El paso 4 se divide en tres partes que se pueden parar por separado:
 
@@ -557,3 +557,44 @@ caché `inventario-f4e4a-20261223`.
 pantalla borra de verdad los proveedores que se quitan de la lista, aunque tengan albaranes. Una
 clave foránea haría fallar ese guardado sin explicación, así que antes hay que cambiar la pantalla:
 no dejar borrar un proveedor con albaranes y ofrecer desactivarlo.
+
+### Aplicación del paso 4a en QA (23/12/2026)
+
+Aplicado con la autorización del propietario («Aplicar 4a en QA»), versión `20261223211945`. Se
+aplicó el archivo del repositorio sin cambios (md5 `db2accf8…`).
+
+**Antes de aplicar:**
+
+- el espejo era el del paso 2 (`290460…`);
+- 0 diferencias lista/tabla y 0 incidencias;
+- no había claves `inv30_*`;
+- se tomaron huellas de las tres tablas de stock y se contaron los movimientos (QA-A1 1588, QA-A2 86).
+
+**Después de aplicar:**
+
+- **Claves:** están las tres, sin validar (`NOT VALID`), porque las tres tablas tienen filas
+  huérfanas en QA.
+  - `stock_ubicacion`: QA-A1 50, QA-A2 1 y QA-A-CERRADO 1 dentro de QA-EMP-A, más otras empresas de
+    pruebas.
+  - `stock_espacio_saldo` y `stock_producto_espacios`: 2 cada una en QA-A2.
+
+  En producción no hay huérfanas, así que allí se validarían.
+- **Espejo:** el nuevo (`bed9c9f9…`). Siguen las 0 diferencias y las 0 incidencias.
+- **Datos:** las huellas de las tres tablas de stock y los movimientos de QA-A1 y QA-A2 no cambian.
+  No se tocó ninguna fila.
+- **Informe:** `private.inv30_huerfanos()` da esas cifras. La web (`authenticated`) no puede usarlo.
+
+**Pruebas en la base,** cada una dentro de una operación que se deshace, sin dejar filas:
+
+- crear stock en QA-A2 de un producto que no existe → rechazado por la clave
+  `inv30_stock_ubicacion_producto`;
+- crear stock en QA-A2 de un producto que sí está en el catálogo → admitido;
+- actualizar la fila huérfana de QA-A2 → admitido;
+- la huella de `stock_ubicacion` es la misma al terminar.
+
+**Sin prueba en el navegador.** La web de QA todavía no sirve la `fuente.js` de esta rama, así que el
+aviso nuevo solo se puede ver en una vista previa. Una entrada de mercancía normal no cambia: es la
+misma inserción que se ha probado como admitida.
+
+**Marcha atrás:** `R30_deshacer_inv30_claves_stock_producto.sql`. Quita las claves, los índices y el
+informe, y devuelve el espejo del paso 2.

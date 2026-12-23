@@ -90,8 +90,8 @@ select private.inv16_fijar_lectura_tabla('<empresa>', '<local>', false);  -- mar
 
 ## Entrega 3, paso 4a · El stock no puede apuntar a un producto que no existe (INV-30)
 
-**Estado: preparado. No aplicado en QA ni en producción.** Requiere los pasos 1 y 2. La pantalla
-necesita la versión de `fuente.js` `inventario-f4e4a-20261223` o posterior para explicar el rechazo.
+**Estado: aplicado en QA el 23/12/2026 (versión `20261223211945`). No aplicado en producción.**
+Requiere los pasos 1 y 2. La pantalla necesita la versión de `fuente.js` `inventario-f4e4a-20261223` o posterior para explicar el rechazo.
 
 | Paso | Archivo | md5 |
 |---|---|---|
