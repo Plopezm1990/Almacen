@@ -171,7 +171,7 @@ por separado.
 | 3a | Interruptor por local para leer el catálogo de la tabla | Aplicado en QA (23/12/2026), interruptores apagados; sin aplicar en producción |
 | 3b | Guardar un producto sin enviar la lista entera | Probado en QA-A2 (23/12/2026); solo pantalla, sin migración; sin publicar |
 | 4a | Claves foráneas del stock hacia el catálogo (INV-30) | Aplicado en QA (23/12/2026); sin publicar |
-| 4b | Aviso de duplicados con «Fusionar» (INV-35) | Preparado; sin aplicar |
+| 4b | Aviso de duplicados con «Fusionar» (INV-35) | Aplicado en QA (23/12/2026); sin publicar |
 | 4c | Albaranes → proveedores (INV-30) | Pendiente; necesita también cambio en pantalla |
 | 5 | La lista queda solo como copia de seguridad | Pendiente |
 
@@ -599,7 +599,7 @@ Una entrada de mercancía normal no cambia: es la misma inserción que se ha pro
 **Marcha atrás:** `R30_deshacer_inv30_claves_stock_producto.sql`. Quita las claves, los índices y el
 informe, y devuelve el espejo del paso 2.
 
-### Paso 4b: productos repetidos, aviso y «Fusionar» (preparado)
+### Paso 4b: productos repetidos, aviso y «Fusionar»
 
 Dos partes:
 
@@ -666,3 +666,71 @@ Hay un caso que no: un producto de la lista que diga pertenecer a otra empresa.
 - **En QA hay 370 casos.** Son empresas de pruebas antiguas que copiaron productos de QA-EMP-A, que
   sí están en su catálogo, así que guardar sigue funcionando.
 - **En producción hay 0.**
+
+### Aplicación del paso 4b en QA (23/12/2026)
+
+**Migración:** `20261226140000_inv35_fusionar_productos.sql`, aplicada tal cual está en el
+repositorio (md5 `b28e2bfa19eabda2e3aa0b395c48473c`). Versión en QA: `20261223215109`.
+
+**Antes y después de aplicarla, sin usarla:**
+
+- igual:
+  - la huella de `stock_ubicacion`;
+  - la del TPV;
+  - la lista de productos de QA-EMP-B;
+  - los movimientos (QA-A1 1588, QA-A2 86);
+- catálogo: 0 diferencias con la lista y 0 incidencias.
+
+**Permisos:**
+
+- la web puede llamar a la función, pero los anónimos no;
+- la web puede leer la tabla de fusiones, pero no escribir en ella;
+- la tabla tiene RLS.
+
+**Prueba en el navegador.** Hecha en QA-A2 con la cuenta de pruebas, que se reactivó solo para
+esto y se volvió a desactivar al acabar. La web se cargó desde esta rama.
+
+1. Se creó «QA Fusión prueba» con 3 unidades.
+2. Al crear «qa fusion  prueba» con 2, salió «Ya hay un producto que se llama «QA Fusión
+   prueba»». El primer «Guardar producto» no guardó y el botón pasó a «Crear otro igualmente».
+3. Los dos llegaron al servidor con su stock (3 y 2).
+4. En «Editar producto» → «Fusionar con otro…» la ventana propuso «QA Fusión prueba» como el que
+   se queda y explicó lo que iba a pasar.
+5. Al pulsar «Fusionar» salió «Fusionado: «qa fusion prueba» ya está dentro de «QA Fusión
+   prueba»».
+
+**En la base, después de fusionar:**
+
+| Qué | Resultado |
+|---|---|
+| Stock del que se queda | 5 en el servidor y en la lista |
+| Stock del repetido | 0; eliminado y con `fusionadoEn` |
+| Movimientos | Dos `FUSION_PRODUCTOS` (−2 y +2) con el motivo escrito |
+| Registro | Una fila en `inv35_productos_fusionados` |
+| Catálogo | El repetido inactivo; 0 diferencias y 0 incidencias |
+| Resto | QA-A1 y QA-EMP-B sin cambios |
+
+**Tras recargar:**
+
+- el repetido ya no sale en la lista;
+- el kardex del que se queda dice «Incluye el historial de «qa fusion prueba», fusionado aquí» y
+  muestra los movimientos de los dos.
+
+**Sin probar en el navegador:**
+
+- quitar el producto del TPV, porque estos productos no estaban en el TPV;
+- los casos en que no se fusiona.
+
+Los dos los cubre la prueba PGlite.
+
+**Quedan en QA:** los dos productos de prueba, uno de ellos eliminado.
+
+**Encontrado durante la prueba (no lo causa la 4b).** Al dar de alta un producto con stock
+inicial, el kardex muestra esa entrada dos veces:
+
+- «Alta de producto con stock inicial», que la pantalla anota por su cuenta;
+- «Saldo inicial», que anota el servidor desde INV-10.
+
+Para que el saldo cuadre, el kardex añade al principio una línea negativa «Saldo inicial (sin
+movimiento registrado)». El stock real está bien; lo que sale mal es solo el historial. Pasa
+desde la entrega 2 de la fase 2, así que también en producción. Queda pendiente de arreglo aparte.

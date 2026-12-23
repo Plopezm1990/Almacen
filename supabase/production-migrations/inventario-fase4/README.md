@@ -128,7 +128,7 @@ select conname, convalidated from pg_constraint where conname like 'inv30\_%';
 
 ## Entrega 3, paso 4b · Productos repetidos: aviso y «Fusionar» (INV-35)
 
-**Estado: preparado. No aplicado en QA ni en producción.** El aviso (4b-1) es solo de pantalla. La
+**Estado: aplicado en QA el 23/12/2026 (versión `20261223215109`). No aplicado en producción.** El aviso (4b-1) es solo de pantalla. La
 fusión (4b-2) necesita esta migración y la versión de `fuente.js` `inventario-f4e4b2-20261223` o
 posterior.
 
