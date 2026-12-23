@@ -54,6 +54,8 @@ test("alta de producto con stock inicial propaga empresaId al movimiento", () =>
   const addProducto = new Function(
     "validarProductoPM10", "validarContextoEscrituraPM10", "localActivoId", "locales",
     "empresaId", "uid", "setProductos", "setMovimientos", "todayISO",
+    // INV-35: addProducto mira si el EAN ya existe en el local.
+    "productos", "buscarDuplicadoProductoINV35", "textoDuplicadoProductoINV35", "errorValidacionPM10",
     `${extraerFuncion(appSource.slice(start, end), "addProducto")}; return addProducto;`
   )(
     data => ({ ok: true, datos: data }),
@@ -64,7 +66,11 @@ test("alta de producto con stock inicial propaga empresaId al movimiento", () =>
     (() => { let n = 0; return () => `fixture-${++n}`; })(),
     update => update([]),
     update => { globalThis.__movimientos = update(globalThis.__movimientos || []); },
-    () => "2026-10-29"
+    () => "2026-10-29",
+    [],
+    () => null,
+    () => "",
+    (codigo, campo, error) => ({ ok: false, codigo, campo, error })
   );
   globalThis.__movimientos = [];
   const producto = addProducto({ nombre: "Fixture stock inicial", stock: 2 });

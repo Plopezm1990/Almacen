@@ -171,7 +171,7 @@ por separado.
 | 3a | Interruptor por local para leer el catálogo de la tabla | Aplicado en QA (23/12/2026), interruptores apagados; sin aplicar en producción |
 | 3b | Guardar un producto sin enviar la lista entera | Probado en QA-A2 (23/12/2026); solo pantalla, sin migración; sin publicar |
 | 4a | Claves foráneas del stock hacia el catálogo (INV-30) | Aplicado en QA (23/12/2026); sin publicar |
-| 4b | Aviso de duplicados con «Fusionar» (INV-35) | Pendiente |
+| 4b | Aviso de duplicados con «Fusionar» (INV-35) | Preparado; sin aplicar |
 | 4c | Albaranes → proveedores (INV-30) | Pendiente; necesita también cambio en pantalla |
 | 5 | La lista queda solo como copia de seguridad | Pendiente |
 
@@ -598,3 +598,71 @@ Una entrada de mercancía normal no cambia: es la misma inserción que se ha pro
 
 **Marcha atrás:** `R30_deshacer_inv30_claves_stock_producto.sql`. Quita las claves, los índices y el
 informe, y devuelve el espejo del paso 2.
+
+### Paso 4b: productos repetidos, aviso y «Fusionar» (preparado)
+
+Dos partes:
+
+- **4b-1:** el aviso, solo en la pantalla.
+- **4b-2:** la fusión, con migración y pantalla.
+
+**4b-1 · Aviso al crear.** En «Nuevo producto»:
+
+- **Mismo código de barras (EAN) en el local:** no se crea. Lo impide `addProducto`, así que vale
+  para cualquier alta.
+- **Mismo nombre** (sin mirar mayúsculas, acentos ni espacios de más):
+  - sale el aviso «Ya hay un producto que se llama «…»» junto al botón;
+  - el primer «Guardar producto» no guarda;
+  - el botón pasa a «Crear otro igualmente»;
+  - hay un enlace «Abrir el que ya existe».
+- **Si el repetido está eliminado,** el aviso propone reactivarlo.
+- **Prueba:** `tests/inventario/inv35-aviso-duplicado-runtime.mjs`. Falló antes del cambio.
+
+**4b-2 · «Fusionar».**
+
+- **Dónde está:** en «Editar producto», el botón «Fusionar con otro…» abre «Fusionar productos
+  repetidos».
+- **Qué muestra:**
+  - propone el repetido como producto que se queda;
+  - explica qué va a pasar: el stock se suma, el repetido queda eliminado y sale del TPV, y su
+    historial se ve en el kardex del que se queda;
+  - avisa de que no se puede deshacer.
+- **Qué hace el servidor** (`20261226140000_inv35_fusionar_productos.sql`):
+  - todo en una sola operación;
+  - pasa el stock del almacén al almacén y el del piso al piso, con dos movimientos
+    `FUSION_PRODUCTOS`;
+  - en la lista, el repetido queda eliminado y apunta al que se queda (`fusionadoEn`);
+  - lo quita del TPV de ese local;
+  - anota la fusión en `inv35_productos_fusionados`.
+- **El historial no se reescribe.** Las ventas, entradas y conteos del repetido siguen a su nombre.
+  El kardex del que se queda los junta y lo indica.
+- **Cuándo no fusiona:**
+  - si los dos productos se cuentan en unidades distintas;
+  - en un local con stock por espacios;
+  - si el repetido aún se usa en recetas, pedidos pendientes, encargos pendientes o freidoras.
+    La pantalla dice dónde, para cambiarlo primero.
+- **Errores:** todos se muestran en lenguaje claro.
+- **Pruebas:**
+  - `tests/inventario/inv35-fusionar-productos-pglite-contract.mjs` cubre:
+    - permisos;
+    - cada caso en que no se fusiona, sin cambiar nada;
+    - el stock, los movimientos, la lista, el TPV y el registro;
+    - repetir y conflicto;
+    - destino sin fila de stock;
+    - deshacer.
+
+    Falló antes de escribir la migración. Además, quitar la comprobación de usos o la del TPV la
+    hace fallar.
+  - `tests/inventario/inv35-fusionar-ui-runtime.mjs` prueba la pantalla con un servidor falso.
+    Falló antes del cambio.
+- **Pendiente:** las referencias aprendidas de proveedor (`catalogoProv`) que apuntan al repetido se
+  quedan como están. Al recibir un albarán puede proponer el producto eliminado, y hay que volver a
+  elegir el que se queda.
+
+**Riesgo conocido de la 4a, visto al preparar la 4b.** Al guardar la lista, el servidor crea las
+filas de stock de los productos nuevos después de copiarlos al catálogo, así que la clave se cumple.
+Hay un caso que no: un producto de la lista que diga pertenecer a otra empresa.
+
+- **En QA hay 370 casos.** Son empresas de pruebas antiguas que copiaron productos de QA-EMP-A, que
+  sí están en su catálogo, así que guardar sigue funcionando.
+- **En producción hay 0.**

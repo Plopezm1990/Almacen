@@ -30,7 +30,7 @@ for (const archivo of ["fuente.js", "source-recovery/fuente-recuperado.js"]) {
   assert.ok(src.includes("leerHistorialPrecios: (productoId) => leerHistorialPreciosS4(empresaDelLocalActivo?.id || null, productoId)"), `${archivo}: GestionAlmacen pasa la lectura`);
   const a = src.indexOf("function Productos({"), b = src.indexOf("function InputCalc(", a);
   const prod = src.slice(a, b);
-  assert.ok(/leerHistorialPrecios = null(?:, [A-Za-z0-9]+ = null)* \}/.test(prod.slice(0, 400)), `${archivo}: Productos recibe la lectura`);
+  assert.ok(/leerHistorialPrecios = null(?:, [A-Za-z0-9]+ = null)* \}/.test(prod.slice(0, 600)), `${archivo}: Productos recibe la lectura`);
   for (const t of ['"Cambios de precio y coste"', "historialPreciosS4.noDisponible", "textoCambioPrecioS4(c22)", "fechaKardexV6({ creadoEn: c22.en })", "Todav\\xEDa no hay cambios de precio registrados"]) assert.ok(prod.includes(t), `${archivo}: Kardex ${t}`);
 }
 console.log("PRODUCTOS_HISTORIAL_PRECIOS_UI=PASS");

@@ -125,3 +125,37 @@ que la migración no esté ya aplicada.
 select * from private.inv30_huerfanos() order by tabla, empresa_id, local_id;
 select conname, convalidated from pg_constraint where conname like 'inv30\_%';
 ```
+
+## Entrega 3, paso 4b · Productos repetidos: aviso y «Fusionar» (INV-35)
+
+**Estado: preparado. No aplicado en QA ni en producción.** El aviso (4b-1) es solo de pantalla. La
+fusión (4b-2) necesita esta migración y la versión de `fuente.js` `inventario-f4e4b2-20261223` o
+posterior.
+
+| Paso | Archivo | md5 |
+|---|---|---|
+| Migración | `supabase/migrations/20261226140000_inv35_fusionar_productos.sql` | `b28e2bfa19eabda2e3aa0b395c48473c` |
+| Deshacer | `R35_deshacer_inv35_fusionar_productos.sql` | `15f3018ffc3c607df7f5065193699499` |
+
+### Qué cambia en la base
+
+- **Tipo nuevo** `FUSION_PRODUCTOS` en `stock_operaciones` y `movimientos_stock`.
+- **Tabla** `public.inv35_productos_fusionados`: qué se fusionó con qué, cuándo, quién, cuánto stock
+  y por qué. La web la lee si tiene acceso al local y no puede escribir en ella.
+- **Función** `public.inv35_fusionar_productos(operación, empresa, local, origen, destino, motivo)`.
+  - Solo Propietario o Encargado.
+  - En una sola operación:
+    - pasa el stock del origen al destino, con dos movimientos;
+    - deja el origen eliminado en la lista, con `fusionadoEn`;
+    - quita el origen del TPV de ese local.
+  - Es idempotente.
+  - No fusiona:
+    - si las unidades son distintas;
+    - en locales con stock por espacios;
+    - si el origen se usa en recetas, pedidos pendientes, encargos pendientes o freidoras.
+
+**Comprobación previa:** que no esté ya aplicada y que los tipos de movimiento sean los esperados
+(los de INV-08).
+
+**Deshacer:** quita la función. Si no se ha hecho ninguna fusión, quita también la tabla y el tipo.
+Si se ha hecho alguna, los conserva como historial. Las fusiones hechas no se deshacen.
