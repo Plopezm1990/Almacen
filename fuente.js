@@ -102413,6 +102413,14 @@ function deshacerRecepcionLocalINV29({ operationId, lineasResueltas, setProducto
     }));
   }
 }
+// INV-30 (fase 4, entrega 3, paso 4a): la base no admite stock de un producto que no está en el
+// catálogo del servidor (claves inv30_*). Pasa si se registra stock de un producto recién creado
+// antes de que termine de guardarse. Contrato: tests/inventario/inv30-mensaje-producto-sin-guardar-runtime.mjs
+function mensajeProductoSinGuardarINV30(error) {
+  const texto = String(error?.message || error || "");
+  if (!/inv30_stock_/.test(texto)) return null;
+  return "Ese producto todavía no está guardado en el servidor. Espera unos segundos a que se guarde el catálogo y vuelve a intentarlo.";
+}
 function mensajeErrorPM08(error, fallback = "No se ha podido confirmar la operaci\xF3n.") {
   const mensaje = String(error?.message || error || "");
   const mensajes = [
@@ -102464,6 +102472,8 @@ function mensajeErrorPM08(error, fallback = "No se ha podido confirmar la operac
     ["reverso_caja_no_autorizado", "Solo Propietario o Encargado pueden revertir movimientos de caja."],
     ["anulacion_arqueo_no_autorizada", "Solo Propietario o Encargado pueden anular un arqueo."]
   ];
+  const sinGuardarINV30 = mensajeProductoSinGuardarINV30(error);
+  if (sinGuardarINV30) return sinGuardarINV30;
   const encontrado = mensajes.find(([codigo]) => mensaje.includes(codigo));
   return encontrado ? encontrado[1] : mensaje ? `${fallback} ${mensaje}` : fallback;
 }
@@ -119715,7 +119725,7 @@ function crearLogicaAlbaranes({
       }
       return { ...respuesta.data, costesINV11: costeINV11.ok ? costeINV11.productos : [], avisoCoste: costeINV11.ok ? null : costeINV11.error };
     } catch (error) {
-      return { ok: false, error: esSinConexionINV29(error) ? "Sin conexi\xF3n con el servidor. La entrada de mercanc\xEDa no se ha registrado; vuelve a intentarlo." : `No se pudo confirmar la recepción en servidor: ${error?.message || "error desconocido"}` };
+      return { ok: false, error: esSinConexionINV29(error) ? "Sin conexi\xF3n con el servidor. La entrada de mercanc\xEDa no se ha registrado; vuelve a intentarlo." : mensajeProductoSinGuardarINV30(error) || `No se pudo confirmar la recepción en servidor: ${error?.message || "error desconocido"}` };
     }
   }
   async function confirmarAlbaran(alb) {
