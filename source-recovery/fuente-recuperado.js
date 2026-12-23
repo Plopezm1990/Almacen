@@ -1160,6 +1160,13 @@ async function sincronizarConteosPm12({ setConteos, empresaId = null, localActiv
     return [...localesSinVersionServidor, ...versionesServidor];
   });
 }
+function fechaHoraLocalINV20(valor, zona = "Europe/Madrid") {
+  if (!valor) return null;
+  const d2 = new Date(String(valor).trim().replace(" ", "T"));
+  if (Number.isNaN(d2.getTime())) return null;
+  const p2 = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: zona, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(d2).map((x3) => [x3.type, x3.value]));
+  return { fecha: `${p2.year}-${p2.month}-${p2.day}`, hora: `${p2.hour}:${p2.minute}` };
+}
 async function sincronizarStockPm07({ setProductos, setMovimientos, empresaId = null, localActivoId = null, esContextoVigente = () => true }) {
   if (typeof window === "undefined" || !window.__nubeActiva || typeof window.getSupabaseClient !== "function") return { ok: false, offline: true };
   const supabase = await window.getSupabaseClient();
@@ -1318,7 +1325,7 @@ async function sincronizarStockPm07({ setProductos, setMovimientos, empresaId = 
       const movimientoPM12 = m4;
       const datosPM12 = movimientoPM12.datos || {};
       if (movimientoPM12.tipo === "INVENTARIO_PM12" || datosPM12.origen === "cancelarConteo") {
-        return { ...(datosPM12.camposExtra || {}), ...datosPM12, id: datosPM12.movimientoId, operationId: movimientoPM12.operation_id, productoId: movimientoPM12.producto_id, localId: movimientoPM12.local_id, empresaId: movimientoPM12.empresa_id, cantidad: Number(datosPM12.cantidad), _pm07Servidor: true, fecha: String(movimientoPM12.created_at || "").slice(0, 10) };
+        return { ...(datosPM12.camposExtra || {}), ...datosPM12, id: datosPM12.movimientoId, operationId: movimientoPM12.operation_id, productoId: movimientoPM12.producto_id, localId: movimientoPM12.local_id, empresaId: movimientoPM12.empresa_id, cantidad: Number(datosPM12.cantidad), _pm07Servidor: true, fecha: fechaHoraLocalINV20(movimientoPM12.created_at)?.fecha || todayISO() };
       }
       const lineaEconomica = d2.linea_id ? lineaEconomicaPorId.get(String(d2.linea_id)) : null;
       const precioEnDatos = d2.ingresoUnitario !== void 0 && d2.ingresoUnitario !== null ? Number(d2.ingresoUnitario) : Number(lineaEconomica?.precio_unitario);
@@ -1329,6 +1336,7 @@ async function sincronizarStockPm07({ setProductos, setMovimientos, empresaId = 
       const importeLinea = d2.importeLinea !== void 0 && d2.importeLinea !== null ? Number(d2.importeLinea) : Number(lineaEconomica?.total);
       const delta = Number(m4.delta_total) || 0;
       const creado = String(m4.created_at || "");
+      const localINV20 = fechaHoraLocalINV20(creado);
       const ticketHistorico = datosTicketHistorico(d2);
       const datosEnriquecidos = {
         ...d2,
@@ -1370,8 +1378,8 @@ async function sincronizarStockPm07({ setProductos, setMovimientos, empresaId = 
         reembolso: d2.reembolso !== void 0 && d2.reembolso !== null ? Number(d2.reembolso) || 0 : null,
         medioReembolso: d2.medioReembolso || null,
         datos: lineaEconomica ? { ...datosEnriquecidos, ingresoUnitario: Number.isFinite(precioEnDatos) ? precioEnDatos : 0, ivaVentaAplicado: Number.isFinite(ivaEnDatos) ? ivaEnDatos : 0, baseLinea: Number.isFinite(baseLinea) ? baseLinea : 0, impuestosLinea: Number.isFinite(impuestosLinea) ? impuestosLinea : 0, importeLinea: Number.isFinite(importeLinea) ? importeLinea : 0 } : datosEnriquecidos,
-        fecha: d2.fechaOperacion || (creado ? creado.slice(0, 10) : todayISO()),
-        hora: creado ? creado.slice(11, 16) : (/* @__PURE__ */ new Date()).toTimeString().slice(0, 5),
+        fecha: d2.fechaOperacion || localINV20?.fecha || todayISO(),
+        hora: localINV20?.hora || (/* @__PURE__ */ new Date()).toTimeString().slice(0, 5),
         creadoEn: creado || null,
         afectaStockTotal: delta !== 0,
         afectaStockPisoVenta: Number(m4.delta_piso) !== 0,
