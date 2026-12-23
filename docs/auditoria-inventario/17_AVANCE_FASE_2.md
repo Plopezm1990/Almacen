@@ -341,3 +341,33 @@ completa con identificador visible es una tarea aparte (60–80 h según la audi
   pedido, y la guardia de acciones que mueven stock.
 - Se ajustaron `tests/inventario/inv02-decimales-producto-ui-runtime.mjs` y
   `tests/inventario/inv09-reconciliacion-ui-runtime.mjs`: cargan también la regla común sin conexión.
+
+## Prueba en el navegador (QA-A2, 23/12/2026)
+
+Con la cuenta de pruebas de QA reactivada solo durante la prueba y desactivada al terminar. Local QA-A2;
+QA-A1 y producción no se han tocado (huella de QA-A1 igual antes y después).
+
+| Qué | Resultado |
+|---|---|
+| INV-29 sin conexión | Con la llamada al servidor cortada, el asiento de apertura y el ajuste entre productos rechazan con «Sin conexión con el servidor. … No ha cambiado nada; vuelve a intentarlo.» El servidor no cambió (mismo stock y mismos movimientos). |
+| INV-09 reconciliación | Antes: 15 productos con stock que sus movimientos no explicaban (stock cargado sin movimientos). |
+| INV-10 asiento de apertura | Registrado: 16 saldos iniciales (uno por fila de stock del local; la pantalla lista 15 productos). Después: 15 correctos, 0 discrepancias. El stock no cambió. |
+| INV-08 ajuste entre productos | 1 unidad de Agua (QA) pasa a Refresco (QA): 101→100 y 100→101, dos movimientos con su motivo. Los productos no tienen coste, así que no se anota gasto y la pantalla lo dice. La reconciliación sigue en 0 discrepancias. |
+| INV-17 rotación | «Consumo calculado en el servidor: últimos 365 días, 64 movimientos.» |
+| INV-07 aceite | La pantalla carga; QA-A2 no tiene freidoras, así que no se registró nada (cubierto por sus pruebas). |
+
+**Dos fallos de pantalla encontrados y corregidos:**
+
+- La vista previa del ajuste decía «✓ Mismo coste: el ajuste no genera ninguna diferencia de dinero»
+  cuando a los dos productos les faltaba el coste. Ahora dice «Falta el coste de algún producto: se hará
+  el ajuste de stock, pero la diferencia de valor no se anotará como gasto», con el mismo criterio que el
+  servidor (coste mayor que 0).
+- En el Kardex, la fila del ajuste mostraba solo el motivo escrito y no decía que era un ajuste. Ahora:
+  «Ajuste entre productos · motivo».
+
+Ambos con prueba en `tests/inventario/inv08-ajuste-entre-productos-ui-runtime.mjs` (vista previa y
+Kardex), vistas fallar antes del cambio.
+
+**No probado en el navegador:** la marcha atrás de la entrada de mercancía no confirmada (INV-29) y el
+coste medio con la entrada (INV-11), porque exigen crear albaranes o pedidos de prueba; quedan cubiertos
+por sus pruebas automáticas.

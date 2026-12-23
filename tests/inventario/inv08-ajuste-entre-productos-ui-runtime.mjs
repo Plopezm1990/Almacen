@@ -96,5 +96,16 @@ for (const archivo of ['fuente.js', 'source-recovery/fuente-recuperado.js']) {
   assert.ok(src.includes('ajustarServidor: (datos) => ajustarEntreProductosServidorINV08('), `${archivo}: la app conecta el servidor`);
   assert.ok(src.includes('r2 = await ajustarProductoPorOtro({'), `${archivo}: la pantalla espera el ajuste`);
   assert.ok(src.includes('AJUSTE_ENTRE_PRODUCTOS: "Ajuste entre productos"'), `${archivo}: el Kardex nombra el ajuste`);
+  // 7. Kardex: la fila del ajuste dice que es un ajuste y añade el motivo escrito.
+  const motivoK = new Function(`${extraer(src, 'function motivoKardexV6(')}; return motivoKardexV6;`)();
+  assert.equal(motivoK({ tipo: 'AJUSTE_ENTRE_PRODUCTOS', motivo: 'Se confundieron' }), 'Ajuste entre productos \u00B7 Se confundieron', `${archivo}: Kardex con motivo`);
+  assert.equal(motivoK({ tipo: 'AJUSTE_ENTRE_PRODUCTOS', motivo: 'AJUSTE_ENTRE_PRODUCTOS' }), 'Ajuste entre productos', `${archivo}: Kardex sin motivo`);
+  assert.equal(motivoK({ tipo: 'SALIDA_MANUAL', motivo: 'Rotura' }), 'Rotura', `${archivo}: el resto de tipos no cambia`);
+  // 6. Vista previa: sin coste en algún producto no dice «Mismo coste», avisa de que no se anotará gasto (mismo criterio que el servidor: coste > 0).
+  assert.ok(src.includes('faltaCoste: !((Number(o22.costo) || 0) > 0) || !((Number(d2.costo) || 0) > 0)'), `${archivo}: la vista previa detecta coste que falta`);
+  const iFalta = src.indexOf('previoCruce.faltaCoste ?');
+  const iMismo = src.indexOf('previoCruce.mismoCosto && Math.abs(previoCruce.diferencia) < 0.01');
+  assert.ok(iFalta > 0 && iMismo > iFalta, `${archivo}: el aviso de coste que falta va antes que «Mismo coste»`);
+  assert.ok(src.includes('Falta el coste de alg\\xFAn producto: se har\\xE1 el ajuste de stock, pero la diferencia de valor no se anotar\\xE1 como gasto.'), `${archivo}: texto del aviso`);
 }
 console.log('INV08_UI_RUNTIME=PASS');
