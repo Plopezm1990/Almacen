@@ -169,7 +169,7 @@ por separado.
 | 1 | Tabla `catalogo_productos`, copia inicial y doble escritura (espejo de la lista) | Aplicado en QA (23/12/2026); sin aplicar en producción |
 | 2 | Lectura doble: la pantalla compara lista y tabla y avisa si no coinciden | Aplicado en QA (23/12/2026); sin aplicar en producción |
 | 3a | Interruptor por local para leer el catálogo de la tabla | Aplicado en QA (23/12/2026), interruptores apagados; sin aplicar en producción |
-| 3b | Guardar un producto sin enviar la lista entera | Pendiente |
+| 3b | Guardar un producto sin enviar la lista entera | Preparado (solo pantalla, sin migración); sin probar en QA ni publicar |
 | 4 | Claves foráneas (INV-30) y aviso de duplicados con «Fusionar» (INV-35) | Pendiente |
 | 5 | La lista queda solo como copia de seguridad | Pendiente |
 
@@ -405,3 +405,54 @@ se comprobó que se carga de la tabla y que se puede añadir al carrito. El carr
 - huella de la lista de QA-EMP-B sin cambios;
 - movimientos de QA-A1 / QA-A2: 1588 / 86, sin cambios;
 - cuenta de pruebas bloqueada, sin sesiones, con perfil y membresía inactivos.
+
+### Paso 3b: guardar un producto sin enviar la lista entera (preparado)
+
+**Qué cambia.** Hasta ahora, al guardar el catálogo la pantalla enviaba al servidor la lista entera
+dos veces: como estaba antes y como queda. Ahora envía solo:
+
+- los productos nuevos o cambiados, con su versión anterior;
+- los que tienen pendiente un permiso de venta (cambio de precio);
+- los que faltan en la lista nueva, para que el servidor los rechace como antes.
+
+**Por qué no hace falta migración.** La función del servidor que guarda
+(`abc_productos_guardar_lista`, la misma en QA y en producción) ya junta los cambios producto a
+producto y campo a campo, y deja intactos los productos que no vienen en el envío. Así que el
+resultado es el mismo. Lo que cambia:
+
+- **Se pueden guardar catálogos de más de 2.000 productos.** Ese es el límite por envío, y antes
+  se mandaba la lista entera.
+- Se envía mucho menos: con 5.000 productos, un cambio viaja como un producto y no como 10.000.
+
+La lista que confirma el servidor sigue llegando entera y es la que queda en el equipo. Cambiar más
+de 2.000 productos de una vez (por ejemplo, una importación enorme) sigue fallando, igual que antes.
+
+**Dónde.** Solo `index-storage-bootstrap.js` (función `reducirEnvioProductosINV16`, usada en el
+envío y en el reintento tras un conflicto). Versión de caché `inv16d-20261223`.
+
+**Pruebas.**
+
+- `tests/inventario/inv16d-guardado-parcial-cliente-runtime.mjs` ejecuta el puente real con una
+  nube simulada. Comprueba que:
+  - con 5.000 productos se envía uno;
+  - las altas y los productos quitados se envían;
+  - el permiso de venta pendiente se envía;
+  - sin cambios se envían listas vacías;
+  - en el equipo queda la lista entera confirmada;
+  - el reintento tras un conflicto también es parcial.
+
+  Falló antes del cambio.
+- `tests/inventario/inv16d-guardado-parcial-pglite-contract.mjs` carga las funciones reales del
+  servidor y fija que el envío parcial es seguro:
+  - con 5.000 productos, la lista entera se rechaza y un producto suelto se guarda sin tocar los
+    otros 4.999;
+  - dos personas que cambian productos distintos a la vez: ninguna pisa a la otra;
+  - si tocan el mismo campo, sigue habiendo conflicto;
+  - quitar un producto sigue sin admitirse;
+  - las altas y los precios con permiso se aplican; sin permiso, el precio no cambia;
+  - un envío vacío no cambia nada.
+- Siguen pasando las pruebas antiguas del guardado (`tests/p3/p3c-client-contract.mjs` y el resto).
+  Batería: solo falla la de Netlify, como siempre. PGlite: 0 fallos.
+
+**Deshacer.** Volver a publicar la versión anterior de `index-storage-bootstrap.js`. No hay nada en la
+base que deshacer.
