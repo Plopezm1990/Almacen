@@ -141,7 +141,8 @@ Con la web construida y la cuenta de pruebas, reactivada solo para la prueba:
 - QA-A1 no cambió (1588 movimientos).
 - No hubo errores en la página y no salió ninguna petición a producción.
 
-La merma de prueba se deja en QA-A2, igual que las de entregas anteriores.
+La merma de prueba se deja en QA-A2, igual que las de entregas anteriores. Después la cuenta de
+pruebas quedó desactivada (bloqueada, sin sesiones abiertas, perfil y membresía inactivos).
 
 ### Producción
 
