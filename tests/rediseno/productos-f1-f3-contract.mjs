@@ -27,11 +27,11 @@ for (const archivo of ["fuente.js", "source-recovery/fuente-recuperado.js"]) {
 
   const iSubmit = src.indexOf("function submitEdit() {", src.indexOf("const [avisoContenido, setAvisoContenido]") - 4000);
   const submit = src.slice(iSubmit, src.indexOf("function convertirFichasAfectadas", iSubmit));
-  assert.ok(/const datosEdicion = editForm\.tipo === "" \? \(\(\{ tipo, \.\.\.resto \}\) => resto\)\(editForm\) : editForm;/.test(submit), `${archivo}: F1 al guardar no se escribe un tipo vacío`);
+  assert.ok(/const datosEdicion = (?:\{ \.\.\.)?(?:quitarVaciosNuevosS4\()?(editForm|sinStock)\.tipo === "" \? \(\(\{ tipo, \.\.\.resto \}\) => resto\)\(\1\) : \1(?:, anterior\))?(?:, \.\.\.extraServidor \})?;/.test(submit), `${archivo}: F1 al guardar no se escribe un tipo vacío`);
   assert.ok(submit.includes("updateProducto(editFor, datosEdicion)"), `${archivo}: F1 se guarda sin el tipo vacío`);
 
   // ---- F3: salida de almacén sin «Venta» ----
-  const iSal = src.indexOf('title: "Registrar salida de almac\\xE9n"');
+  const iSal = src.indexOf('title: `Registrar salida de almac\\xE9n');
   assert.ok(iSal > 0, `${archivo}: existe «Registrar salida de almacén»`);
   const sal = src.slice(iSal, src.indexOf("Confirmar salida", iSal));
   assert.ok(!sal.includes('createElement("option", { value: "Venta" }'), `${archivo}: F3 «Venta» ya no es un motivo de salida`);
