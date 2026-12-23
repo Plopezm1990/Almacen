@@ -1,11 +1,11 @@
 # Avance de la fase 4 del inventario
 
-Empezada el 23/12/2026. Nada de esta fase está en producción. Plan:
+Empezada el 23/12/2026. La entrega 1 está publicada en producción (23/12/2026). Plan:
 [19_PLAN_FASE_4.md](19_PLAN_FASE_4.md).
 
 | Entrega | Tarea | Qué cambia | Estado | Pruebas |
 |---|---|---|---|---|
-| 1 | [INV-25](11_ERRORES_Y_RIESGOS.md#inv-25) | Importar y exportar productos en CSV, con vista previa fila a fila. | Solo pantalla, sin migración. Probada en QA-A2 | Pantalla (43 comprobaciones) y navegador en QA-A2 |
+| 1 | [INV-25](11_ERRORES_Y_RIESGOS.md#inv-25) | Importar y exportar productos en CSV, con vista previa fila a fila. | Solo pantalla, sin migración. Probada en QA-A2 y publicada en producción el 23/12 | Pantalla (43 comprobaciones) y navegador en QA-A2 |
 
 ## Entrega 1 · INV-25: importar y exportar productos
 
@@ -84,5 +84,6 @@ cuenta de pruebas quedó desactivada.
 
 ### Producción
 
-Solo programa. No necesita migración. Se publica con la próxima subida de la web, cuando el
-propietario la autorice.
+Solo programa, sin migración. Publicada el 23/12/2026 con autorización del propietario: PR 291
+(rama → main) y PR 292 (main → release). La web de producción sirve
+`fuente.js?v=inventario-f4e1-20261223`.
