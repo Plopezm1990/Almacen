@@ -486,6 +486,7 @@ const EXCLUIDAS = new Set([
   '20261226110000_inv16_lectura_doble.sql',
   '20261226120000_inv16_lectura_tabla.sql',
   '20261226130000_inv30_claves_stock_producto.sql',
+  '20261226140000_inv35_fusionar_productos.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -843,6 +844,9 @@ const JUSTIFICACION = {
   ],
   '20261226130000_inv30_claves_stock_producto.sql': [
     'tests/inventario/inv30-claves-stock-pglite-contract.mjs',
+  ],
+  '20261226140000_inv35_fusionar_productos.sql': [
+    'tests/inventario/inv35-fusionar-productos-pglite-contract.mjs',
   ],
 };
 
