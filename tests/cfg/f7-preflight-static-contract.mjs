@@ -481,6 +481,9 @@ const EXCLUIDAS = new Set([
   // INV-28: merma con responsable, límite y aprobación del Propietario (fase 3, 23/12).
   '20261224100000_inv28_merma_aprobacion.sql',
   '20261224100100_inv28_lectura_pendientes.sql',
+  // INV-16: catálogo en tabla (fase 4, entrega 3): paso 1 copia y paso 2 lectura doble (23/12).
+  '20261226100000_inv16_catalogo_tablas.sql',
+  '20261226110000_inv16_lectura_doble.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -826,6 +829,12 @@ const JUSTIFICACION = {
   ],
   '20261224100100_inv28_lectura_pendientes.sql': [
     'tests/inventario/inv28-merma-aprobacion-pglite-contract.mjs',
+  ],
+  '20261226100000_inv16_catalogo_tablas.sql': [
+    'tests/inventario/inv16-catalogo-tablas-pglite-contract.mjs',
+  ],
+  '20261226110000_inv16_lectura_doble.sql': [
+    'tests/inventario/inv16b-lectura-doble-pglite-contract.mjs',
   ],
 };
 

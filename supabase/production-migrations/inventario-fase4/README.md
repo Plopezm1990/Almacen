@@ -38,3 +38,27 @@ la tabla.
 
 `R16_deshacer_inv16_catalogo_tablas.sql` quita el disparador, las funciones y las dos tablas. No toca
 `almacen_kv`. Solo vale mientras ninguna pantalla lea la tabla.
+
+## Entrega 3, paso 2 · Lectura doble (INV-16)
+
+**Estado: preparado. No aplicado en QA ni en producción.** Requiere el paso 1.
+
+| Paso | Archivo | md5 |
+|---|---|---|
+| Migración | `supabase/migrations/20261226110000_inv16_lectura_doble.sql` | `b8cc1f2efc8e19553d3572264b050bd2` |
+| Deshacer | `R16B_deshacer_inv16_lectura_doble.sql` | `7d319baace6c210fce84b780325ee352` |
+
+### Qué cambia en la base
+
+- Columna `orden` en `catalogo_productos` (posición en la lista). El espejo y la comparación la
+  tienen en cuenta.
+- Función `public.inv16_catalogo_lectura_doble(empresa, local)`, solo para authenticated y con el
+  mismo permiso que leer la lista. No devuelve productos, solo el resultado de comparar.
+- Tabla interna `private.inv16_lecturas_dobles` con cada comprobación. Nadie la lee desde la web.
+- La migración comprueba al final que la copia coincide, orden incluido. Si no coincide, falla y no
+  deja nada.
+
+### Deshacer
+
+`R16B_deshacer_inv16_lectura_doble.sql` quita la función, el registro y la columna `orden`, y deja el
+espejo y la comparación como en el paso 1. La pantalla sigue funcionando sin la función.

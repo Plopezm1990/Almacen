@@ -233,3 +233,42 @@ Con la autorización del propietario. La migración se aplicó tal cual (md5
 La doble escritura con un guardado real desde la pantalla se comprobará en la prueba en el
 navegador del paso 2.
 
+
+### Paso 2: lectura doble (preparado, sin aplicar)
+
+La pantalla pide al servidor que compare la lista con la tabla y avisa si no coinciden. La lista
+sigue mandando: la venta y el catálogo que se ve no cambian.
+
+- **Base** (`20261226110000_inv16_lectura_doble.sql`):
+  - La tabla guarda la posición de cada producto en la lista (`orden`). Así, en el paso 3, la tabla
+    puede sustituir a la lista sin cambiar el orden en pantalla. La comparación también avisa de un
+    orden distinto.
+  - Función `public.inv16_catalogo_lectura_doble(empresa, local)`. Pide el mismo permiso que leer la
+    lista. Compara en el mismo instante y devuelve si coincide, cuántos productos tiene cada lado y
+    como mucho 20 diferencias (id y motivo). No devuelve productos.
+  - Cada comprobación queda apuntada en `private.inv16_lecturas_dobles` (empresa, local, usuario,
+    resultado). Así se podrá ver por empresa y local que todo coincide antes de encender el paso 3.
+- **Pantalla**: Gestión pide la comparación unos segundos después de cargar y tras cada cambio del
+  catálogo, como mucho una vez por minuto. En Productos aparece un aviso discreto solo si no
+  coinciden. Si la función no existe (como en producción hoy), sin conexión o con un error, no se ve
+  nada.
+- **Deshacer**: `R16B_deshacer_inv16_lectura_doble.sql` vuelve al paso 1 tal cual. La pantalla
+  sigue funcionando sin la función.
+
+Pruebas:
+
+- `tests/inventario/inv16b-lectura-doble-pglite-contract.mjs` cubre:
+  - el orden en la copia y al mover un producto;
+  - el resultado de la comparación y el límite de 20;
+  - los permisos: sin sesión, sin permiso, otra empresa y anon;
+  - el registro de comprobaciones;
+  - que authenticated no lee tablas ni funciones internas;
+  - aplicar dos veces, deshacer y volver a aplicar.
+
+  La prueba falló en 15 puntos antes de escribir la migración. Además, quitar la comprobación de
+  permiso o dejar de guardar el orden la hace fallar.
+- `tests/inventario/inv16-lectura-doble-ui-runtime.mjs` prueba la llamada real con un servidor
+  falso, el aviso montado con React y que fuente.js y el espejo coinciden. Falló antes de escribir
+  el código.
+- `tests/cfg/f7-preflight-static-contract.mjs` deja fuera las dos migraciones INV-16, cada una con
+  su contrato propio. El paso 1 la había roto.
