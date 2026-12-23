@@ -468,6 +468,8 @@ const EXCLUIDAS = new Set([
   '20261222234000_inv01_produccion_servidor.sql',
   // INV-10: el stock inicial deja movimiento y asiento de apertura (23/12).
   '20261223100000_inv10_saldo_inicial.sql',
+  // INV-09: reconciliación de stock calculada en el servidor (23/12).
+  '20261223110000_inv09_reconciliacion_servidor.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -792,6 +794,9 @@ const JUSTIFICACION = {
   ],
   '20261223100000_inv10_saldo_inicial.sql': [
     'tests/inventario/inv10-saldo-inicial-pglite-contract.mjs',
+  ],
+  '20261223110000_inv09_reconciliacion_servidor.sql': [
+    'tests/inventario/inv09-reconciliacion-servidor-pglite-contract.mjs',
   ],
 };
 
