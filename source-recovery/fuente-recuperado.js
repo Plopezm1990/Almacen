@@ -7534,6 +7534,7 @@ function GestionAlmacen() {
       ajustarProductoPorOtro,
       leerHistorialPrecios: (productoId) => leerHistorialPreciosS4(empresaDelLocalActivo?.id || null, productoId),
       configurarCantidadesProducto: (productoId, datos) => configurarCantidadesProductoINV02(empresaDelLocalActivo?.id || null, localActivoId, productoId, datos),
+      totalCatalogoEmpresa: productos.length,
       fotosProducto: empresaDelLocalActivo?.id && localActivoId ? {
         subir: (productoId, archivo) => subirFotoProductoS4(empresaDelLocalActivo.id, localActivoId, productoId, archivo),
         quitar: (ruta) => quitarFotoProductoS4(ruta)
@@ -21865,10 +21866,293 @@ function Proveedores({ proveedores, addProveedor, updateProveedor, deleteProveed
     setConfirmDeleteId(null);
   } }, "S\xED, eliminar"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setConfirmDeleteId(null) }, "Cancelar"))));
 }
-function Productos({ productos, proveedores, proveedorPorId, addProducto, updateProducto, deleteProducto, reactivarProducto, registrarSalida, clasificacionABC, almacenCongelado, movimientos = [], fichasCosto = [], updateFichaCosto, ajustarProductoPorOtro, leerHistorialPrecios = null, fotosProducto = null, configurarCantidadesProducto = null }) {
+// INV-25: importar y exportar productos (CSV). Solo pantalla: guarda con addProducto/updateProducto,
+// el mismo camino que el formulario. El stock no se importa: se cambia con entradas, salidas o conteos.
+var CABECERAS_INV25 = ["Nombre", "C\xF3digo", "EAN", "Categor\xEDa", "Unidad", "Decimales", "Coste sin IVA", "IVA compra %", "Precio venta con IVA", "IVA venta %", "Stock m\xEDnimo"];
+function normalizarTextoINV25(texto) {
+  return String(texto ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+}
+function leerCsvINV25(texto, { numerar = false } = {}) {
+  const t = String(texto ?? "").replace(/^\uFEFF/, "");
+  const primera = t.split(/\r?\n/, 1)[0] || "";
+  const cuenta = (c) => primera.split(c).length - 1;
+  const sep = [";", ",", "\t"].reduce((mejor, c) => cuenta(c) > cuenta(mejor) ? c : mejor, ";");
+  const registros = [];
+  let celdas = [], celda = "", comillas = false, numero = 1;
+  const cerrarCelda = () => { celdas.push(celda); celda = ""; };
+  const cerrarRegistro = () => {
+    cerrarCelda();
+    const limpio = celdas.map((c) => /^'[=+\-@]/.test(c) ? c.slice(1) : c);
+    if (limpio.some((c) => c.trim() !== "")) registros.push(numerar ? { fila: numero, celdas: limpio } : limpio);
+    celdas = []; numero++;
+  };
+  for (let i = 0; i < t.length; i++) {
+    const ch = t[i];
+    if (comillas) {
+      if (ch === '"' && t[i + 1] === '"') { celda += '"'; i++; }
+      else if (ch === '"') comillas = false;
+      else celda += ch;
+    } else if (ch === '"' && celda === "") comillas = true;
+    else if (ch === sep) cerrarCelda();
+    else if (ch === "\r" && t[i + 1] === "\n") { cerrarRegistro(); i++; }
+    else if (ch === "\n" || ch === "\r") cerrarRegistro();
+    else celda += ch;
+  }
+  if (celda !== "" || celdas.length) cerrarRegistro();
+  return registros;
+}
+function numeroImportINV25(valor) {
+  if (valor === null || valor === void 0) return null;
+  if (typeof valor === "number") return Number.isFinite(valor) ? valor : NaN;
+  let s = String(valor).replace(/[€%\s\u00A0]/g, "");
+  if (s === "") return null;
+  const coma = s.lastIndexOf(","), punto = s.lastIndexOf(".");
+  if (coma >= 0 && punto >= 0) s = coma > punto ? s.replace(/\./g, "").replace(",", ".") : s.replace(/,/g, "");
+  else if (coma >= 0) s = s.replace(",", ".");
+  if (!/^-?\d*\.?\d+$/.test(s)) return NaN;
+  return Number(s);
+}
+function analizarImportacionINV25(texto, productos = [], { totalCatalogoEmpresa = null } = {}) {
+  const registros = leerCsvINV25(texto, { numerar: true });
+  if (!registros.length) return { ok: false, error: "El fichero est\xE1 vac\xEDo." };
+  const ALIAS = {
+    nombre: ["nombre", "producto", "nombre del producto", "articulo"],
+    codigo: ["codigo", "sku", "codigo / sku", "referencia"],
+    codigoBarras: ["ean", "codigo de barras", "ean13", "gtin"],
+    categoria: ["categoria", "familia"],
+    unidad: ["unidad", "unidad de medida"],
+    fraccionable: ["decimales", "se cuenta con decimales", "fraccionable"],
+    costo: ["coste sin iva", "coste", "costo", "costo sin iva", "precio de compra", "precio compra"],
+    ivaCompra: ["iva compra %", "iva compra", "iva de compra"],
+    precioVenta: ["precio venta con iva", "precio venta", "precio de venta", "pvp", "precio venta c/iva"],
+    ivaVenta: ["iva venta %", "iva venta", "iva de venta", "iva"],
+    stockMinimo: ["stock minimo", "minimo"],
+    stock: ["stock", "stock actual", "existencias"]
+  };
+  const ETIQUETA = { costo: "Coste sin IVA", ivaCompra: "IVA compra %", precioVenta: "Precio venta con IVA", ivaVenta: "IVA venta %", stockMinimo: "Stock m\xEDnimo" };
+  const col = {};
+  const desconocidas = [];
+  registros[0].celdas.forEach((titulo, i) => {
+    const n = normalizarTextoINV25(titulo).replace(/:$/, "");
+    if (!n) return;
+    const campo = Object.keys(ALIAS).find((k) => ALIAS[k].includes(n));
+    if (campo && col[campo] === void 0) col[campo] = i;
+    else if (!campo) desconocidas.push(String(titulo).trim());
+  });
+  if (col.nombre === void 0) return { ok: false, error: "Falta la columna \xABNombre\xBB. La primera fila tiene que llevar los t\xEDtulos de las columnas: descarga la plantilla." };
+  const avisos = [];
+  if (col.stock !== void 0) avisos.push("La columna Stock no se importa: el stock se cambia con entradas, salidas o conteos.");
+  if (desconocidas.length) avisos.push(`Columnas que no se usan: ${desconocidas.join(", ")}.`);
+  const datosFilas = registros.slice(1);
+  if (datosFilas.length > 2e3) return { ok: false, error: "El fichero trae m\xE1s de 2.000 filas. Div\xEDdelo en varios ficheros." };
+  const porEan = new Map(), porNombre = new Map();
+  for (const p of productos || []) {
+    const ean = String(p?.codigoBarras ?? "").trim();
+    if (ean && !porEan.has(ean)) porEan.set(ean, p);
+    const n = normalizarTextoINV25(p?.nombre);
+    if (n && !porNombre.has(n)) porNombre.set(n, p);
+  }
+  const vistosNombre = new Map(), vistosEan = new Map();
+  const celda = (r, campo) => col[campo] === void 0 ? "" : String(r.celdas[col[campo]] ?? "").trim();
+  const filas = datosFilas.map((r) => {
+    const fila = r.fila;
+    const nombre = celda(r, "nombre");
+    const base = { fila, nombre, avisos: [] };
+    const error = (msg) => ({ ...base, estado: "error", error: msg });
+    if (!nombre) return error("Falta el nombre.");
+    const ean = celda(r, "codigoBarras");
+    const clave = normalizarTextoINV25(nombre);
+    const repetida = vistosNombre.get(clave) ?? (ean ? vistosEan.get(ean) : void 0);
+    if (!vistosNombre.has(clave)) vistosNombre.set(clave, fila);
+    if (ean && !vistosEan.has(ean)) vistosEan.set(ean, fila);
+    if (repetida !== void 0) return error(`Repetida: ya est\xE1 en la fila ${repetida} del fichero.`);
+    const nums = {};
+    for (const campo of ["costo", "ivaCompra", "precioVenta", "ivaVenta", "stockMinimo"]) {
+      const texto2 = celda(r, campo);
+      if (texto2 === "") continue;
+      const n = numeroImportINV25(texto2);
+      if (Number.isNaN(n)) return error(`${ETIQUETA[campo]} tiene que ser un n\xFAmero (\xAB${texto2}\xBB).`);
+      if (n < 0) return error(`${ETIQUETA[campo]} no puede ser negativo.`);
+      if ((campo === "ivaCompra" || campo === "ivaVenta") && n > 100) return error(`${ETIQUETA[campo]} tiene que estar entre 0 y 100.`);
+      nums[campo] = n;
+    }
+    const textoDecimales = normalizarTextoINV25(celda(r, "fraccionable"));
+    let fraccionable;
+    if (["si", "s", "1", "x", "true", "yes"].includes(textoDecimales)) fraccionable = true;
+    else if (["no", "n", "0", "false"].includes(textoDecimales)) fraccionable = false;
+    else if (textoDecimales) return error("Decimales tiene que ser \xABS\xED\xBB o \xABNo\xBB.");
+    const codigo = celda(r, "codigo"), categoria = celda(r, "categoria"), unidad = celda(r, "unidad");
+    const porSuEan = ean ? porEan.get(ean) : null;
+    const porSuNombre = porNombre.get(clave) || null;
+    if (porSuEan && porSuNombre && porSuEan !== porSuNombre) return error(`El EAN es de \xAB${porSuEan.nombre}\xBB y el nombre es de \xAB${porSuNombre.nombre}\xBB.`);
+    const existente = porSuEan || porSuNombre;
+    if (existente && existente.activo === false) return error(`\xAB${existente.nombre}\xBB est\xE1 eliminado. React\xEDvalo en Productos antes de importarlo.`);
+    if (!existente) {
+      const fracc = fraccionable ?? unidadAdmiteDecimalesINV02(unidad || "unidad");
+      if (nums.costo === void 0) base.avisos.push("Sin coste: se guarda a 0.");
+      const datos = {
+        nombre, codigo, codigoBarras: ean, categoria, unidad: unidad || "unidad", fraccionable: fracc, precisionCantidad: fracc ? 3 : 0,
+        tipo: "materia_prima", departamento: "Sin asignar", requierePreparacion: true, alergenos: [], udsPorCaja: 1, nombreEmpaque: "caja",
+        costo: nums.costo ?? 0, ivaCompra: nums.ivaCompra ?? 10, ivaVenta: nums.ivaVenta ?? 10, stockMinimo: nums.stockMinimo ?? 0
+      };
+      if (nums.precioVenta !== void 0) datos.precioVenta = nums.precioVenta;
+      return { ...base, estado: "nuevo", datos };
+    }
+    const datos = {}, cambios = [];
+    const texto3 = (v) => v ? `\xAB${v}\xBB` : "(vac\xEDo)";
+    if (clave !== normalizarTextoINV25(existente.nombre)) { datos.nombre = nombre; cambios.push(`Nombre: ${texto3(existente.nombre)} \u2192 ${texto3(nombre)}`); }
+    for (const [campo, valor, etiqueta] of [["codigo", codigo, "C\xF3digo"], ["codigoBarras", ean, "EAN"], ["categoria", categoria, "Categor\xEDa"]]) {
+      if (valor && valor !== String(existente[campo] ?? "").trim()) { datos[campo] = valor; cambios.push(`${etiqueta}: ${texto3(existente[campo])} \u2192 ${texto3(valor)}`); }
+    }
+    const DEFECTO = { costo: 0, ivaCompra: 10, precioVenta: 0, ivaVenta: 10, stockMinimo: 0 };
+    for (const campo of Object.keys(nums)) {
+      const antes = Number(existente[campo] ?? DEFECTO[campo]) || 0;
+      if (Math.abs(nums[campo] - antes) > 1e-9) { datos[campo] = nums[campo]; cambios.push(`${ETIQUETA[campo]}: ${fmt(antes)} \u2192 ${fmt(nums[campo])}`); }
+    }
+    const otraUnidad = unidad && normalizarTextoINV25(unidad) !== normalizarTextoINV25(existente.unidad || "unidad");
+    const otrosDecimales = fraccionable !== void 0 && fraccionable !== (existente.fraccionable === true);
+    if (otraUnidad || otrosDecimales) base.avisos.push("La unidad y los decimales no se cambian al importar: usa Editar en el producto.");
+    if (!cambios.length) return { ...base, estado: "igual", id: existente.id };
+    return { ...base, estado: "cambio", id: existente.id, datos, cambios };
+  });
+  const resumen = {
+    nuevos: filas.filter((f) => f.estado === "nuevo").length,
+    cambios: filas.filter((f) => f.estado === "cambio").length,
+    iguales: filas.filter((f) => f.estado === "igual").length,
+    errores: filas.filter((f) => f.estado === "error").length
+  };
+  const total = Number.isFinite(Number(totalCatalogoEmpresa)) && totalCatalogoEmpresa !== null ? Number(totalCatalogoEmpresa) : (productos || []).length;
+  if (total + resumen.nuevos > 2e3) {
+    return { ok: false, error: `La empresa pasar\xEDa de 2.000 productos: ahora tiene ${total} y el fichero trae ${resumen.nuevos} nuevos. Quita filas o elimina productos que no uses.` };
+  }
+  return { ok: true, filas, resumen, avisos };
+}
+function filasExportINV25(productos = []) {
+  const num = (v) => v === null || v === void 0 || v === "" ? "" : String(Number(v) || 0).replace(".", ",");
+  const filas = (productos || []).filter((p) => p && p.activo !== false).map((p) => [
+    String(p.nombre ?? ""), String(p.codigo ?? ""), String(p.codigoBarras ?? ""), String(p.categoria ?? ""), String(p.unidad || "unidad"),
+    p.fraccionable === true ? "S\xED" : "No", num(p.costo ?? 0), num(p.ivaCompra ?? 10), Number(p.precioVenta) > 0 ? num(p.precioVenta) : "",
+    num(p.ivaVenta ?? 10), num(p.stockMinimo ?? 0)
+  ]);
+  return [CABECERAS_INV25.slice(), ...filas];
+}
+function csvDesdeFilasINV25(filas = []) {
+  const celda = (v) => {
+    let s = String(v ?? "");
+    if (/^[=+@]/.test(s)) s = "'" + s;
+    return /[";\r\n]|^\s|\s$/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  return "\uFEFF" + filas.map((f) => f.map(celda).join(";")).join("\r\n") + "\r\n";
+}
+function aplicarImportacionINV25(analisis, { addProducto, updateProducto } = {}) {
+  const resultado = { creados: 0, actualizados: 0, fallidos: [] };
+  for (const f of analisis?.filas || []) {
+    if (f.estado !== "nuevo" && f.estado !== "cambio") continue;
+    let r;
+    try {
+      r = f.estado === "nuevo" ? addProducto(f.datos) : updateProducto(f.id, f.datos);
+    } catch (e) {
+      r = { ok: false, error: e?.message || "" };
+    }
+    if (!r || r.ok === false) resultado.fallidos.push({ fila: f.fila, nombre: f.nombre, error: r?.error || "No se pudo guardar." });
+    else if (f.estado === "nuevo") resultado.creados++;
+    else resultado.actualizados++;
+  }
+  return resultado;
+}
+function ImportarProductosINV25({ productos = [], totalCatalogoEmpresa = null, addProducto, updateProducto, onCerrar, descargar = null }) {
+  const [analisis, setAnalisis] = (0, import_react4.useState)(null);
+  const [resultado, setResultado] = (0, import_react4.useState)(null);
+  const [errorFichero, setErrorFichero] = (0, import_react4.useState)("");
+  const [leyendo, setLeyendo] = (0, import_react4.useState)(false);
+  const [nombreFichero, setNombreFichero] = (0, import_react4.useState)("");
+  const h = import_react4.default.createElement;
+  const bajar = typeof descargar === "function" ? descargar : (nombre, contenido) => {
+    const url = URL.createObjectURL(new Blob([contenido], { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = nombre;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1e3);
+  };
+  async function elegirFichero(e) {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    setErrorFichero("");
+    setAnalisis(null);
+    setNombreFichero(f.name || "");
+    if (/\.xlsx?$/i.test(f.name || "")) {
+      setErrorFichero("Ese fichero es de Excel. En Excel usa \xABGuardar como\xBB \u2192 \xABCSV UTF-8\xBB y elige el fichero .csv.");
+      return;
+    }
+    if (f.size > 5e6) {
+      setErrorFichero("El fichero pesa m\xE1s de 5 MB. Div\xEDdelo en varios ficheros.");
+      return;
+    }
+    setLeyendo(true);
+    try {
+      const r = analizarImportacionINV25(await f.text(), productos, { totalCatalogoEmpresa });
+      if (!r.ok) setErrorFichero(r.error);
+      else setAnalisis(r);
+    } catch {
+      setErrorFichero("No se pudo leer el fichero. Comprueba que es un CSV.");
+    } finally {
+      setLeyendo(false);
+    }
+  }
+  function importar() {
+    if (!analisis) return;
+    setResultado(aplicarImportacionINV25(analisis, { addProducto, updateProducto }));
+    setAnalisis(null);
+  }
+  function otroFichero() {
+    setResultado(null);
+    setAnalisis(null);
+    setErrorFichero("");
+    setNombreFichero("");
+  }
+  const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+  const ESTADO = { nuevo: { texto: "Nuevo", color: C2.accent }, cambio: { texto: "Cambia", color: C2.amber }, error: { texto: "No se importa", color: C2.red } };
+  if (resultado) {
+    return h("div", { role: "status" }, h("p", { className: "text-[13.5px] font-medium mb-2" }, `${plural(resultado.creados, "creado", "creados")} \xB7 ${plural(resultado.actualizados, "actualizado", "actualizados")}`),
+      resultado.fallidos.length > 0 && h("ul", { className: "text-[12.5px] mb-2", style: { color: C2.red } }, resultado.fallidos.map((f) => h("li", { key: f.fila }, `Fila ${f.fila}: ${f.nombre} \u2014 ${f.error}`))),
+      h("p", { className: "text-[12px] mb-3", style: { color: C2.inkSoft } }, "Si alguna fila ten\xEDa error, corr\xEDgela en el fichero y vuelve a importarlo: lo que ya est\xE1 importado no se duplica."),
+      h("div", { className: "flex gap-2 flex-wrap" }, h(Btn, { variant: "ghost", onClick: otroFichero }, "Importar otro fichero"), onCerrar && h(Btn, { onClick: onCerrar }, "Cerrar")));
+  }
+  const aImportar = analisis ? analisis.resumen.nuevos + analisis.resumen.cambios : 0;
+  const visibles = analisis ? analisis.filas.filter((f) => f.estado !== "igual" || f.avisos.length) : [];
+  return h("div", null,
+    h("div", { className: "text-[12.5px] mb-3", style: { color: C2.inkSoft } },
+      h("p", { className: "mb-1" }, "La primera fila lleva los t\xEDtulos. Columnas: ", h("b", null, "Nombre"), " (obligatoria), C\xF3digo, EAN, Categor\xEDa, Unidad, Decimales (S\xED/No), Coste sin IVA, IVA compra %, Precio venta con IVA, IVA venta % y Stock m\xEDnimo. Los n\xFAmeros pueden llevar coma decimal."),
+      h("p", { className: "mb-1" }, "Si una fila tiene el mismo EAN o el mismo nombre que un producto que ya existe, se actualiza: no se crea otro. Las casillas vac\xEDas no cambian nada. Los productos nuevos se guardan en el local activo."),
+      h("p", null, "El stock no se importa: se cambia con entradas, salidas o conteos. Desde Excel, guarda el fichero como \xABCSV UTF-8\xBB.")),
+    h("div", { className: "flex gap-2 flex-wrap mb-3" },
+      h(Btn, { variant: "ghost", onClick: () => bajar("plantilla-productos.csv", csvDesdeFilasINV25([CABECERAS_INV25])) }, "Descargar plantilla"),
+      h(Btn, { variant: "ghost", onClick: () => bajar(`productos-${todayISO()}.csv`, csvDesdeFilasINV25(filasExportINV25(productos))) }, "Exportar CSV")),
+    h("label", { className: "block text-[12.5px] font-medium mb-3" }, "Fichero CSV para importar",
+      h("input", { type: "file", accept: ".csv,text/csv,.txt", onChange: elegirFichero, className: "block mt-1 text-[12.5px]" })),
+    leyendo && h("p", { className: "text-[12.5px]", role: "status" }, "Leyendo el fichero\u2026"),
+    errorFichero && h("p", { className: "text-[12.5px] mb-2", role: "alert", style: { color: C2.red } }, errorFichero),
+    analisis && h("div", null,
+      h("p", { className: "text-[13px] font-medium mb-2", role: "status" }, `${nombreFichero ? nombreFichero + ": " : ""}${plural(analisis.resumen.nuevos, "nuevo", "nuevos")} \xB7 ${plural(analisis.resumen.cambios, "cambio", "cambios")} \xB7 ${analisis.resumen.iguales} sin cambios \xB7 ${analisis.resumen.errores} con error`),
+      analisis.avisos.map((a) => h("p", { key: a, className: "text-[12px] mb-1", style: { color: C2.amber } }, a)),
+      visibles.length > 0 && h("ul", { className: "text-[12.5px] mb-3 overflow-y-auto", style: { maxHeight: 320, border: `1px solid ${C2.line}`, borderRadius: 8, padding: 8 } },
+        visibles.slice(0, 500).map((f) => h("li", { key: f.fila, className: "mb-1" },
+          h("span", { style: { color: (ESTADO[f.estado] || {}).color || C2.inkSoft, fontWeight: 600 } }, (ESTADO[f.estado] || { texto: "Sin cambios" }).texto),
+          ` \xB7 Fila ${f.fila}: ${f.nombre || "(sin nombre)"}`,
+          f.error ? ` \u2014 ${f.error}` : "",
+          f.cambios ? ` \u2014 ${f.cambios.join("; ")}` : "",
+          f.avisos.length ? ` (${f.avisos.join(" ")})` : ""))),
+      aImportar > 0 ? h(Btn, { onClick: importar }, `Importar ${plural(aImportar, "producto", "productos")}`)
+        : h("p", { className: "text-[12.5px]", style: { color: C2.inkSoft } }, "No hay nada que importar.")));
+}
+function Productos({ productos, proveedores, proveedorPorId, addProducto, updateProducto, deleteProducto, reactivarProducto, registrarSalida, clasificacionABC, almacenCongelado, movimientos = [], fichasCosto = [], updateFichaCosto, ajustarProductoPorOtro, leerHistorialPrecios = null, fotosProducto = null, configurarCantidadesProducto = null, totalCatalogoEmpresa = null }) {
   const submitBloqueadoProductoPM10 = import_react4.default.useRef(false);
   const [showForm, setShowForm] = (0, import_react4.useState)(false);
   const [showAjusteCruce, setShowAjusteCruce] = (0, import_react4.useState)(false);
+  const [showImportINV25, setShowImportINV25] = (0, import_react4.useState)(false);
   const [cruce, setCruce] = (0, import_react4.useState)({ origenId: "", destinoId: "", cantOrigen: "", cantDestino: "", motivo: "" });
   const [errorCruce, setErrorCruce] = (0, import_react4.useState)("");
   const [guardandoCruceINV08, setGuardandoCruceINV08] = (0, import_react4.useState)(false);
@@ -22108,7 +22392,7 @@ function Productos({ productos, proveedores, proveedorPorId, addProducto, update
   return /* @__PURE__ */ import_react4.default.createElement("div", { className: "la-productos-vista" }, /* @__PURE__ */ import_react4.default.createElement(SectionTitle, { action: /* @__PURE__ */ import_react4.default.createElement("div", { className: "la-productos-acciones flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => {
     setShowAjusteCruce(true);
     setErrorCruce("");
-  } }, /* @__PURE__ */ import_react4.default.createElement(ArrowLeftRight, { size: 15 }), " Ajuste entre productos"), /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: () => setShowForm((s22) => !s22) }, /* @__PURE__ */ import_react4.default.createElement(Plus, { size: 15 }), " Nuevo producto")) }, "Productos"), avisoCruceINV08 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-3", role: "status", style: { color: C2.amber } }, avisoCruceINV08), almacenCongelado && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: C2.amberSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-start gap-2 text-[12.5px]" }, /* @__PURE__ */ import_react4.default.createElement(TriangleAlert, { size: 16, color: C2.amber, style: { marginTop: 2, flexShrink: 0 } }), /* @__PURE__ */ import_react4.default.createElement("span", null, /* @__PURE__ */ import_react4.default.createElement("b", null, "Almac\xE9n congelado por conteo en curso."), " Las entradas y salidas est\xE1n bloqueadas hasta que finalices el conteo en Inventario ciego."))), showForm && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => {
+  } }, /* @__PURE__ */ import_react4.default.createElement(ArrowLeftRight, { size: 15 }), " Ajuste entre productos"), /* INV-25 */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setShowImportINV25(true) }, import_react4.default.createElement(Upload, { size: 15 }), " Importar / exportar"), /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: () => setShowForm((s22) => !s22) }, /* @__PURE__ */ import_react4.default.createElement(Plus, { size: 15 }), " Nuevo producto")) }, "Productos"), showImportINV25 && import_react4.default.createElement(Modal, { onClose: () => setShowImportINV25(false), title: "Importar y exportar productos", ancho: "max-w-3xl" }, import_react4.default.createElement(ImportarProductosINV25, { productos, totalCatalogoEmpresa, addProducto, updateProducto, onCerrar: () => setShowImportINV25(false) })), avisoCruceINV08 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-3", role: "status", style: { color: C2.amber } }, avisoCruceINV08), almacenCongelado && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: C2.amberSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-start gap-2 text-[12.5px]" }, /* @__PURE__ */ import_react4.default.createElement(TriangleAlert, { size: 16, color: C2.amber, style: { marginTop: 2, flexShrink: 0 } }), /* @__PURE__ */ import_react4.default.createElement("span", null, /* @__PURE__ */ import_react4.default.createElement("b", null, "Almac\xE9n congelado por conteo en curso."), " Las entradas y salidas est\xE1n bloqueadas hasta que finalices el conteo en Inventario ciego."))), showForm && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => {
     setShowForm(false);
     setError("");
   }, title: "Nuevo producto", ancho: "max-w-3xl" }, /* @__PURE__ */ import_react4.default.createElement(Bloque, { titulo: "1 \xB7 Identificaci\xF3n" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid md:grid-cols-3 gap-x-4" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Nombre" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: form.nombre, onChange: (e2) => setForm({ ...form, nombre: e2.target.value }) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "C\xF3digo / SKU (opcional)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: form.codigo, onChange: (e2) => setForm({ ...form, codigo: e2.target.value }), placeholder: "Interno o de proveedor" })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Categor\xEDa" }, /* @__PURE__ */ import_react4.default.createElement(CampoCategoria, { value: form.categoria, onChange: (v22) => setForm({ ...form, categoria: v22 }), enUso: productos.map((p3) => p3.categoria) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Departamento" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: form.departamento, onChange: (e2) => setForm({ ...form, departamento: e2.target.value }), className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } }, DEPARTAMENTOS.map((d2) => /* @__PURE__ */ import_react4.default.createElement("option", { key: d2, value: d2 }, d2)))), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Unidad de medida (c\xF3mo lo cuentas)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: form.unidad, onChange: (e2) => setForm({ ...form, unidad: e2.target.value, fraccionable: fraccTocadoINV02 ? form.fraccionable === true : unidadAdmiteDecimalesINV02(e2.target.value) }), placeholder: "unidad, kg, botella\u2026" })), /* INV-02 */ /* @__PURE__ */ import_react4.default.createElement(Field, { label: "\xBFSe cuenta con decimales?" }, /* @__PURE__ */ import_react4.default.createElement("label", { className: "flex items-center gap-2 text-[13px] py-2" }, /* @__PURE__ */ import_react4.default.createElement("input", { type: "checkbox", checked: form.fraccionable === true, onChange: (e2) => {

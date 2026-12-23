@@ -12,7 +12,7 @@ toda merma tenga responsable y, si es grande, aprobación
 | [INV-20](11_ERRORES_Y_RIESGOS.md#inv-20) | La fecha y la hora de cada movimiento de stock se muestran en hora de Madrid, no en la del servidor (UTC). | Solo pantalla | Pantalla (invierno, verano, medianoche, cambios de hora, fin de año) |
 | [INV-18](11_ERRORES_Y_RIESGOS.md#inv-18) | Un producto con stock y sin coste ya no vale «0,00 €»: se dice «Sin coste» y cuántos productos no suman en el valor. | Solo pantalla | Pantalla (saldo, panel, informes, ABC) |
 | [INV-19](11_ERRORES_Y_RIESGOS.md#inv-19) | El informe de Mermas suma también la merma de cocina (comandas), con su origen, su cantidad real y su valor a coste o «Sin coste». | Solo pantalla | Pantalla |
-| [INV-28](11_ERRORES_Y_RIESGOS.md#inv-28) | Una sola entrada para la merma, con una sola lista de motivos, responsable visible y aprobación del Propietario por encima de un límite. | Migraciones `20261224100000_inv28_merma_aprobacion` y `20261224100100_inv28_lectura_pendientes` aplicadas en QA el 23/12 (versiones `20261223152456` y `20261223153431`) | PGlite (42), pantalla y navegador en QA-A2 |
+| [INV-28](11_ERRORES_Y_RIESGOS.md#inv-28) | Una sola entrada para la merma, con una sola lista de motivos, responsable visible y aprobación del Propietario por encima de un límite. | Migraciones `20261224100000_inv28_merma_aprobacion` y `20261224100100_inv28_lectura_pendientes` aplicadas en QA y en producción el 23/12 | PGlite (42), pantalla y navegador en QA-A2 |
 
 ## INV-20: hora local
 
@@ -152,4 +152,23 @@ pagos. Producción no se ha tocado (0 llamadas). Las capturas se quedan fuera de
   [inventario-fase3](../../supabase/production-migrations/inventario-fase3/README.md): orden, huellas,
   comprobación previa y posterior (solo lectura) y «deshacer». La comprobación previa ya se ha
   ejecutado en producción (solo lectura): dependencias y columnas iguales a QA, INV-28 sin aplicar.
-- Falta la autorización para publicar en producción.
+
+## Publicación en producción (23/12/2026)
+
+Con la autorización expresa del propietario («Publicar fase 3»).
+
+1. Comprobación previa (solo lectura): todo como en QA. Las 9 huellas de las funciones de las que
+   depende y las columnas, iguales; INV-28 sin aplicar; 9 operaciones y 9 movimientos.
+2. Migraciones aplicadas una a una, con su nombre: `inv28_merma_aprobacion` (versión
+   `20261223163034`) e `inv28_lectura_pendientes` (versión `20261223163056`).
+3. Programa: PR 288 (rama → `main`) y PR 289 (`main` → `release`), justo después de las migraciones.
+   PR 290 sincroniza `release` en `main`, sin cambios de archivos.
+4. Comprobación posterior (solo lectura): las 22 filas salen bien. Las 7 huellas de las funciones
+   nuevas son iguales a QA. anon no puede ejecutar ninguna; authenticated, solo las que debe. Las
+   tres salidas antiguas, cerradas. RLS activo en las dos tablas, con la regla de lectura nueva.
+   0 pendientes, 0 límites, y 9 operaciones y 9 movimientos, igual que antes.
+5. La web de producción pide `fuente.js?v=inventario-f3-20261223` y el archivo que sirve es idéntico
+   al del repositorio.
+
+Ningún negocio tiene límite de merma todavía: hasta que el Propietario lo fije, las mermas se
+registran al momento, como antes. QA-A1 no se ha tocado.
