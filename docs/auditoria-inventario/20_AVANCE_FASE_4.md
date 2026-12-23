@@ -90,7 +90,7 @@ Solo programa, sin migración. Publicada el 23/12/2026 con autorización del pro
 
 ## Entrega 2 — INV-31: el motor de stock en su propio archivo
 
-Estado: **hecha y probada en QA-A2. Falta la autorización para publicarla.**
+Estado: **publicada en producción el 23/12/2026** con autorización del propietario.
 
 ### Qué cambia
 
@@ -147,3 +147,14 @@ pruebas quedó desactivada (bloqueada, sin sesiones abiertas, perfil y membresí
 ### Producción
 
 Solo programa, sin migración. Para volver atrás basta con publicar la versión anterior.
+
+Publicada el 23/12/2026: PR 294 (rama → main), PR 296 (corrección de una prueba) y PR 295
+(main → release). En la PR 295 falló `node-y-postgres`. Era la prueba
+`tests/pm12/db/p08-postgres-contract.mjs`, que también leía el motor dentro de `fuente.js`; la
+batería sin base de datos no la ejecuta. Se corrigió en la PR 296 y se probó contra un PostgreSQL
+local. En la misma PR 295 falló `pm33-p05-supabase-full` porque Docker no arrancó en la máquina de
+GitHub; al repetirse, pasó. Con todas las comprobaciones en verde se fusionó.
+
+La web de producción sirve `inventario-motor-stock-v1.js?v=inv31-20261223` y
+`fuente.js?v=inventario-f4e2-20261223`. Los dos archivos son idénticos a los de la construcción
+local.
