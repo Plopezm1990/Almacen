@@ -14,6 +14,7 @@ on:
       - "supabase/migrations/20260923235900_abc_f2_m03c_reembolsos_transaccionales.sql"
       - "source-recovery/fuente-recuperado.js"
       - "fuente.js"
+      - "inventario-motor-stock-v1.js"
       - ".github/workflows/abc-f5-c04-close-contract.yml"
   pull_request:
     paths:
@@ -27,6 +28,7 @@ on:
       - "supabase/migrations/20260923235900_abc_f2_m03c_reembolsos_transaccionales.sql"
       - "source-recovery/fuente-recuperado.js"
       - "fuente.js"
+      - "inventario-motor-stock-v1.js"
       - ".github/workflows/abc-f5-c04-close-contract.yml"
 
 jobs:

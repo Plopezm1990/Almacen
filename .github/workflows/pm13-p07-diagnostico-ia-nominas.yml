@@ -5,6 +5,7 @@ on:
     branches: [pm13-p07-ia-nominas-revision]
     paths:
       - 'fuente.js'
+      - 'inventario-motor-stock-v1.js'
       - 'tests/pm13/p07-diagnostico-ia-nominas.mjs'
       - '.github/workflows/pm13-p07-diagnostico-ia-nominas.yml'
   workflow_dispatch:

@@ -1,7 +1,8 @@
 import fs from 'node:fs';
+import { fuenteConMotorINV31 } from '../helpers/motor-stock-inv31.mjs'; // INV-31: el motor de stock vive en su propio archivo
 
-const source = fs.readFileSync('source-recovery/fuente-recuperado.js', 'utf8');
-const bundle = fs.readFileSync('fuente.js', 'utf8');
+const source = fuenteConMotorINV31(fs.readFileSync('source-recovery/fuente-recuperado.js', 'utf8'));
+const bundle = fuenteConMotorINV31(fs.readFileSync('fuente.js', 'utf8'));
 const index = fs.readFileSync('index.html', 'utf8');
 const storageBootstrap = fs.readFileSync('index-storage-bootstrap.js', 'utf8');
 const euroAssetNames = [

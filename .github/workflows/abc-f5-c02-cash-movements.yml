@@ -9,6 +9,7 @@ on:
       - "supabase/migrations/20260924002000_abc_f2_m04b_movimientos_caja.sql"
       - "source-recovery/fuente-recuperado.js"
       - "fuente.js"
+      - "inventario-motor-stock-v1.js"
       - ".github/workflows/abc-f5-c02-cash-movements.yml"
   pull_request:
     paths:
@@ -17,6 +18,7 @@ on:
       - "supabase/migrations/20260924002000_abc_f2_m04b_movimientos_caja.sql"
       - "source-recovery/fuente-recuperado.js"
       - "fuente.js"
+      - "inventario-motor-stock-v1.js"
       - ".github/workflows/abc-f5-c02-cash-movements.yml"
 
 jobs:

@@ -7,6 +7,7 @@ on:
     paths:
       - 'source-recovery/fuente-recuperado.js'
       - 'fuente.js'
+      - 'inventario-motor-stock-v1.js'
       - 'tests/f3/a02/**'
       - 'supabase/migrations/20260926203000_abc_f3_a02_operating_day_a11.sql'
       - '.github/workflows/abc-f3-a02-1-contract.yml'

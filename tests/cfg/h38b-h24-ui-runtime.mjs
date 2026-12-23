@@ -11,6 +11,7 @@ import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { crearServidorFalso } from './lib/servidor-caja-falso.mjs';
+import { cargarMotorStockINV31 } from '../helpers/motor-stock-inv31.mjs';
 
 const depsDir = process.env.CFG6D_UI_DEPS || process.env.CFG6_UI_DEPS;
 if (!depsDir) {
@@ -22,6 +23,7 @@ const { JSDOM } = require('jsdom');
 // El emisor fiscal solo se activa en la vista previa de QA: se imita su dirección.
 const dom = new JSDOM('<!doctype html><html><body><div id="raiz"></div></body></html>', { url: 'https://deploy-preview-225--chic-entremet-9107cf.netlify.app/', pretendToBeVisual: true });
 globalThis.window = dom.window;
+cargarMotorStockINV31(globalThis.window); // INV-31: el motor de stock va en su propio archivo, como en index.html
 globalThis.document = dom.window.document;
 Object.defineProperty(globalThis, 'navigator', { value: dom.window.navigator, configurable: true });
 globalThis.HTMLElement = dom.window.HTMLElement;

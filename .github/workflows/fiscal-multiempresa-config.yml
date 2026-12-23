@@ -7,6 +7,7 @@ on:
       - 'supabase/migrations/20261026175245_abc_fiscal_multiempresa_borradores.sql'
       - 'supabase/migrations/20261026182012_abc_fiscal_multiempresa_panel.sql'
       - 'fuente.js'
+      - 'inventario-motor-stock-v1.js'
       - 'source-recovery/fuente-recuperado.js'
       - 'tests/cfg/cfg6-ui-contract.mjs'
       - 'tests/cfg/cfg6-ui-runtime.mjs'

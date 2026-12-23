@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { fuenteConMotorINV31 } from '../../helpers/motor-stock-inv31.mjs'; // INV-31: el motor de stock vive en su propio archivo
 
-const source = readFileSync(new URL("../../../fuente.js", import.meta.url), "utf8");
+const source = fuenteConMotorINV31(readFileSync(new URL("../../../fuente.js", import.meta.url), "utf8"));
 const quickStart = source.indexOf("async function confirmarVentaRapida()");
 const quickEnd = source.indexOf("function renderVentaRapidaStatus()", quickStart);
 assert.ok(quickStart >= 0 && quickEnd > quickStart, "No se pudo aislar el flujo de venta rápida");

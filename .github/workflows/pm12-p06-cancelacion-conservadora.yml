@@ -5,6 +5,7 @@ on:
     branches: [pm12-conteo-estados-honestos]
     paths:
       - 'fuente.js'
+      - 'inventario-motor-stock-v1.js'
       - 'source-recovery/fuente-recuperado.js'
       - 'pm12-conteo-estados-v1.js'
       - 'tests/pm12/P06_CANCELACION_CONSERVADORA.md'

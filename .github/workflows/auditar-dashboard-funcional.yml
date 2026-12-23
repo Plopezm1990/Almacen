@@ -9,6 +9,7 @@ on:
       - 'dashboard-premium-v2.js'
       - 'index.html'
       - 'fuente.js'
+      - 'inventario-motor-stock-v1.js'
   workflow_dispatch:
 
 jobs:

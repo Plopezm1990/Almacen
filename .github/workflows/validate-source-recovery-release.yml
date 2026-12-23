@@ -8,6 +8,7 @@ on:
       - '.github/workflows/validate-source-recovery-release.yml'
       - 'source-recovery/**'
       - 'fuente.js'
+      - 'inventario-motor-stock-v1.js'
 
 permissions:
   contents: write

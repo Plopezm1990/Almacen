@@ -6,6 +6,7 @@ on:
     branches: [pm11-compra-recepcion-pago-e2e]
     paths:
       - 'fuente.js'
+      - 'inventario-motor-stock-v1.js'
       - 'tools/corregir_pm11_compra_p08_fallos_concurrencia.py'
       - 'tests/pm11-compra/p08-fallos-replay-concurrencia-contract.mjs'
       - 'tests/pm11-compra/P08_FALLOS_REPLAY_CONCURRENCIA.md'

@@ -19,6 +19,7 @@ on:
       - "tests/f4/b07/**"
       - "source-recovery/fuente-recuperado.js"
       - "fuente.js"
+      - "inventario-motor-stock-v1.js"
       - "scripts/f4/b02-b03-materialize.mjs"
       - ".github/workflows/abc-f4-b04-contract.yml"
   workflow_dispatch: {}

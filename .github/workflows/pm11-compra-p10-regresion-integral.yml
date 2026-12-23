@@ -5,6 +5,7 @@ on:
     branches: [pm11-compra-recepcion-pago-e2e]
     paths:
       - 'fuente.js'
+      - 'inventario-motor-stock-v1.js'
       - 'source-recovery/fuente-recuperado.js'
       - 'source-recovery/entrada-recuperada.js'
       - 'tests/pm11-compra/**'

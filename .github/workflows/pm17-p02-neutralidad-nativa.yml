@@ -5,6 +5,7 @@ on:
     branches: [claude/pm17-seguridad-notificaciones]
     paths:
       - 'fuente.js'
+      - 'inventario-motor-stock-v1.js'
       - 'tests/pm17/**'
       - '.github/workflows/pm17-p02-neutralidad-nativa.yml'
   workflow_dispatch:

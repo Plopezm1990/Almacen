@@ -11,6 +11,7 @@ on:
       - 'tests/pm11-compra/P03_RECEPCIONES_MULTIPLES_REPLAY.md'
       - '.github/workflows/pm11-compra-p03-recepciones.yml'
       - 'fuente.js'
+      - 'inventario-motor-stock-v1.js'
 
 permissions:
   contents: write

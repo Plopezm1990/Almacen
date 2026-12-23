@@ -5,6 +5,7 @@ on:
     branches: [pm11-compra-recepcion-pago-e2e]
     paths:
       - 'fuente.js'
+      - 'inventario-motor-stock-v1.js'
       - 'tests/pm11-compra/p09-conciliacion-e2e-contract.mjs'
       - 'tests/pm11-compra/P09_CONCILIACION_E2E.md'
       - 'tests/pm11-compra/p08-fallos-replay-concurrencia-contract.mjs'

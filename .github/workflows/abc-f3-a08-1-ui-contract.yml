@@ -7,6 +7,7 @@ on:
     paths:
       - 'source-recovery/fuente-recuperado.js'
       - 'fuente.js'
+      - 'inventario-motor-stock-v1.js'
       - 'scripts/f3/a08-1-materialize.mjs'
       - 'tests/f3/a08/a08-1-ui-contract.mjs'
       - 'tests/ci/manifiesto_clasificacion.json'

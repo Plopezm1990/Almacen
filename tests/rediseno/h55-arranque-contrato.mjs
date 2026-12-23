@@ -25,7 +25,7 @@ function check(nombre, ok, detalle = '') {
 
 const ORDEN_ARRANQUE = [
   'puerta-arranque.js', 'owner-bootstrap-prelock.js', 'reset-pruebas-preview.js', 'index-storage-bootstrap.js', 'server-authority-storage-bridge.js',
-  'appcc-authority-storage-bridge.js', 'index-loader.js', 'pm12-conteo-estados-v1.js', 'pm12-stock-atomico-v1.js',
+  'appcc-authority-storage-bridge.js', 'index-loader.js', 'pm12-conteo-estados-v1.js', 'pm12-stock-atomico-v1.js', 'inventario-motor-stock-v1.js',
   'pm12-p09-historial-informes-movil-v1.js', 'edge-auth-patch.js', 'ui-context-bridge.js', 'plataforma-panel.js', 'owner-bootstrap-post-reset.js'
 ];
 // quién puede ESCRIBIR (window.__X = ...) cada aviso compartido del arranque

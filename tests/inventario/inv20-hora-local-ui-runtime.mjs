@@ -11,6 +11,7 @@
  */
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
+import { fuenteConMotorINV31 } from '../helpers/motor-stock-inv31.mjs'; // INV-31: el motor de stock vive en su propio archivo
 
 function extraer(src, firma) {
   const i = src.indexOf(firma);
@@ -25,7 +26,7 @@ function extraer(src, firma) {
 }
 
 for (const archivo of ['fuente.js', 'source-recovery/fuente-recuperado.js']) {
-  const src = fs.readFileSync(archivo, 'utf8');
+  const src = fuenteConMotorINV31(fs.readFileSync(archivo, 'utf8'));
   const fn = new Function(`${extraer(src, 'function fechaHoraLocalINV20(')}; return fechaHoraLocalINV20;`)();
 
   // 1

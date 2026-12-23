@@ -5,6 +5,7 @@ on:
     branches: [claude/pm18-empresa-fiscal]
     paths:
       - 'fuente.js'
+      - 'inventario-motor-stock-v1.js'
       - 'tests/pm18/**'
       - '.github/workflows/pm18-p01-la021-identidad-fiscal.yml'
   workflow_dispatch:

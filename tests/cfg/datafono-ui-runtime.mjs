@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { cargarMotorStockINV31 } from '../helpers/motor-stock-inv31.mjs';
 
 const depsDir = process.env.CFG6_UI_DEPS;
 if (!depsDir) { console.error('Falta CFG6_UI_DEPS'); process.exit(2); }
@@ -12,6 +13,7 @@ const require = createRequire(join(resolve(depsDir), 'package.json'));
 const { JSDOM } = require('jsdom');
 const dom = new JSDOM('<!doctype html><html><body><div id="raiz"></div></body></html>', { url: 'https://app.invalid/', pretendToBeVisual: true });
 globalThis.window = dom.window;
+cargarMotorStockINV31(globalThis.window); // INV-31: el motor de stock va en su propio archivo, como en index.html
 globalThis.document = dom.window.document;
 Object.defineProperty(globalThis, 'navigator', { value: dom.window.navigator, configurable: true });
 globalThis.HTMLElement = dom.window.HTMLElement;

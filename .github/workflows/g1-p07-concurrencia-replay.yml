@@ -12,6 +12,7 @@ on:
       - 'tests/pm09/**'
       - 'docs/plan-maestro/PM03_CONTRATOS_MINIMOS_PROPUESTA.md'
       - 'fuente.js'
+      - 'inventario-motor-stock-v1.js'
       - 'supabase/migrations/**'
 
 permissions:

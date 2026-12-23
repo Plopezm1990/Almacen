@@ -1,9 +1,10 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
+import { fuenteConMotorINV31 } from './helpers/motor-stock-inv31.mjs'; // INV-31: el motor de stock vive en su propio archivo
 
 const migrationPath = 'supabase/migrations/20260915132000_post_reset_schema_contract_repair.sql';
 const migration = fs.readFileSync(migrationPath, 'utf8');
-const fuente = fs.readFileSync('fuente.js', 'utf8');
+const fuente = fuenteConMotorINV31(fs.readFileSync('fuente.js', 'utf8'));
 
 function must(re, message) {
   assert.match(migration, re, message);

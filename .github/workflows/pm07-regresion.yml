@@ -16,6 +16,7 @@ on:
     branches: [pm07-stock-reversos-ubicacion]
     paths:
       - 'fuente.js'
+      - 'inventario-motor-stock-v1.js'
       - 'source-recovery/fuente-recuperado.js'
       - 'source-recovery/package.json'
       - 'source-recovery/package-lock.json'

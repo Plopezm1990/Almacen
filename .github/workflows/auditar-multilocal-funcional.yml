@@ -6,6 +6,7 @@ on:
       - '.github/workflows/auditar-multilocal-funcional.yml'
       - '.github/scripts/auditar-multilocal-funcional.mjs'
       - 'fuente.js'
+      - 'inventario-motor-stock-v1.js'
   workflow_dispatch:
 jobs:
   auditar:

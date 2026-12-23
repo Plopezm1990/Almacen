@@ -5,6 +5,7 @@ on:
     branches: [claude/pm20-cobertura-modulos]
     paths:
       - 'fuente.js'
+      - 'inventario-motor-stock-v1.js'
       - 'tests/pm20/**'
       - 'supabase/migrations/20260908180500_pm20_p06_errores_sistema_aislamiento.sql'
       - '.github/workflows/pm20-p06-errores-sistema-aislamiento.yml'

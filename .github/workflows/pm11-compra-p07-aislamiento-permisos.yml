@@ -5,6 +5,7 @@ on:
     branches: [pm11-compra-recepcion-pago-e2e]
     paths:
       - 'fuente.js'
+      - 'inventario-motor-stock-v1.js'
       - 'tests/pm11-compra/p07-aislamiento-permisos-e2e-contract.mjs'
       - 'tests/pm11-compra/p06-pago-reverso-e2e-contract.mjs'
       - 'tests/pm11-compra/p05-factura-identidad-contract.mjs'

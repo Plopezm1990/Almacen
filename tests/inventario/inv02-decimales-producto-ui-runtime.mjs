@@ -19,10 +19,11 @@
 import path from 'node:path';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { fuenteConMotorINV31 } from '../helpers/motor-stock-inv31.mjs'; // INV-31: el motor de stock vive en su propio archivo
 
 const raiz = path.resolve(fileURLToPath(new URL('../../', import.meta.url)));
-const fuente = readFileSync(path.join(raiz, 'fuente.js'), 'utf8');
-const copia = readFileSync(path.join(raiz, 'source-recovery/fuente-recuperado.js'), 'utf8');
+const fuente = fuenteConMotorINV31(readFileSync(path.join(raiz, 'fuente.js'), 'utf8'));
+const copia = fuenteConMotorINV31(readFileSync(path.join(raiz, 'source-recovery/fuente-recuperado.js'), 'utf8'));
 
 let fallos = 0;
 function check(nombre, ok, detalle = '') {

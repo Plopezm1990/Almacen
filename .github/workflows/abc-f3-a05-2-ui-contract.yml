@@ -8,6 +8,7 @@ on:
     paths:
       - 'source-recovery/fuente-recuperado.js'
       - 'fuente.js'
+      - 'inventario-motor-stock-v1.js'
       - 'tests/f3/a05/a05-2-ui-contract.mjs'
       - 'scripts/f3/a05-2-patch.mjs'
       - '.github/workflows/abc-f3-a05-2-ui-contract.yml'
