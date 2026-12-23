@@ -478,6 +478,8 @@ const EXCLUIDAS = new Set([
   '20261223140000_inv08_ajuste_entre_productos.sql',
   // INV-17: resumen de consumo por producto calculado en el servidor (23/12).
   '20261223150000_inv17_resumen_consumo.sql',
+  // INV-28: merma con responsable, límite y aprobación del Propietario (fase 3, 23/12).
+  '20261224100000_inv28_merma_aprobacion.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -817,6 +819,9 @@ const JUSTIFICACION = {
   ],
   '20261223150000_inv17_resumen_consumo.sql': [
     'tests/inventario/inv17-resumen-consumo-pglite-contract.mjs',
+  ],
+  '20261224100000_inv28_merma_aprobacion.sql': [
+    'tests/inventario/inv28-merma-aprobacion-pglite-contract.mjs',
   ],
 };
 
