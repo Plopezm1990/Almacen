@@ -132340,6 +132340,46 @@ var MOTIVOS_MERMA_FORMULARIO = [
   "Producto defectuoso",
   "Otro"
 ];
+function esMermaInformeINV19(m22) {
+  return !!m22 && (esMerma(m22) || m22.tipo === "MERMA_COMANDA");
+}
+function origenMermaINV19(m22) {
+  return m22 && m22.tipo === "MERMA_COMANDA" ? "Cocina" : "Almac\xE9n";
+}
+function claveMermaINV19(m22) {
+  return origenMermaINV19(m22) === "Cocina" ? "Cocina" : m22 && m22.motivo || "Sin especificar";
+}
+function cantidadMermaINV19(m22) {
+  const c2 = Math.abs(Number(m22 && m22.cantidad) || 0);
+  return c2 > 0 ? c2 : Math.abs(Number(m22 && m22.cantidadFisica) || 0);
+}
+function valorMermaINV19(m22, producto) {
+  const propio = Number(m22 && m22.costoUnitario);
+  const c2 = Number.isFinite(propio) && propio > 0 ? propio : costeConocidoINV18(producto);
+  return c2 === null ? null : Math.round((cantidadMermaINV19(m22) * c2 + Number.EPSILON) * 100) / 100;
+}
+function resumenMermasINV19(movimientos, productoPorId, { desde, hasta, filtro = "todos" }) {
+  const enPeriodo = (movimientos || []).filter((m22) => esMermaInformeINV19(m22) && m22.fecha >= desde && m22.fecha <= hasta);
+  const registros = enPeriodo.filter((m22) => filtro === "todos" || claveMermaINV19(m22) === filtro).sort((a22, b2) => (b2.fecha || "").localeCompare(a22.fecha || ""));
+  let valorTotal = 0;
+  let sinCoste = 0;
+  registros.forEach((m22) => {
+    const v2 = valorMermaINV19(m22, productoPorId(m22.productoId));
+    if (v2 === null) sinCoste += 1;
+    else valorTotal += v2;
+  });
+  const mapa = {};
+  enPeriodo.forEach((m22) => {
+    const clave = claveMermaINV19(m22);
+    mapa[clave] = (mapa[clave] || 0) + (valorMermaINV19(m22, productoPorId(m22.productoId)) || 0);
+  });
+  return {
+    registros,
+    valorTotal: Math.round((valorTotal + Number.EPSILON) * 100) / 100,
+    sinCoste,
+    porMotivo: Object.entries(mapa).map(([k2, v2]) => [k2, Math.round((v2 + Number.EPSILON) * 100) / 100]).sort((a22, b2) => b2[1] - a22[1])
+  };
+}
 function Mermas({ productos, movimientos, registrarSalida, almacenCongelado }) {
   const { enviar: enviarMerma, procesando: procesandoMerma } = usarEnvioSalidaPM19(registrarSalida);
   const [showForm, setShowForm] = (0, import_react4.useState)(false);
@@ -132352,20 +132392,13 @@ function Mermas({ productos, movimientos, registrarSalida, almacenCongelado }) {
   const [desde, setDesde] = (0, import_react4.useState)(primerDiaMes(/* @__PURE__ */ new Date()));
   const [hasta, setHasta] = (0, import_react4.useState)(ultimoDiaMes(/* @__PURE__ */ new Date()));
   const productoPorId = (id) => productos.find((p22) => p22.id === id);
-  const registros = (0, import_react4.useMemo)(
-    () => movimientos.filter((m22) => esMerma(m22) && m22.fecha >= desde && m22.fecha <= hasta).filter((m22) => filtroMotivo === "todos" || m22.motivo === filtroMotivo).sort((a22, b2) => (b2.fecha || "").localeCompare(a22.fecha || "")),
-    [movimientos, desde, hasta, filtroMotivo]
+  const resumenINV19 = (0, import_react4.useMemo)(
+    () => resumenMermasINV19(movimientos, productoPorId, { desde, hasta, filtro: filtroMotivo }),
+    [movimientos, productos, desde, hasta, filtroMotivo]
   );
-  const valorTotal = registros.reduce((a22, m22) => a22 + Math.abs(Number(m22.cantidad) || 0) * (Number(m22.costoUnitario) || 0), 0);
-  const porMotivo = (0, import_react4.useMemo)(() => {
-    const mapa = {};
-    registros.forEach((m22) => {
-      const clave = m22.motivo || "Sin especificar";
-      const valor = Math.abs(Number(m22.cantidad) || 0) * (Number(m22.costoUnitario) || 0);
-      mapa[clave] = (mapa[clave] || 0) + valor;
-    });
-    return Object.entries(mapa).sort((a22, b2) => b2[1] - a22[1]);
-  }, [registros]);
+  const registros = resumenINV19.registros;
+  const valorTotal = resumenINV19.valorTotal;
+  const porMotivo = resumenINV19.porMotivo;
   async function submit() {
     if (!productoId) {
       setError("Elige un producto.");
@@ -132409,9 +132442,9 @@ function Mermas({ productos, movimientos, registrarSalida, almacenCongelado }) {
       style: filtroMotivo === m22 ? { background: C2.accentFill, color: C2.onAccent } : { background: C2.surface, border: `1px solid ${C2.line}`, color: C2.inkSoft }
     },
     m22
-  )))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid grid-cols-2 gap-2 mb-4" }, /* @__PURE__ */ import_react4.default.createElement(Card, { className: "text-center py-2.5" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[16px] font-semibold mono" }, registros.length), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px]", style: { color: C2.inkSoft } }, "Registros en el periodo")), /* @__PURE__ */ import_react4.default.createElement(Card, { className: "text-center py-2.5" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[16px] font-semibold mono", style: { color: C2.red } }, "\u20AC", fmt(valorTotal)), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px]", style: { color: C2.inkSoft } }, "Valor total (a coste)"))), porMotivo.length > 1 && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] font-medium mb-2", style: { color: C2.inkSoft } }, "Por motivo"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-1.5" }, porMotivo.map(([m22, valor]) => /* @__PURE__ */ import_react4.default.createElement("div", { key: m22, className: "flex items-center justify-between text-[12px]" }, /* @__PURE__ */ import_react4.default.createElement("span", null, m22), /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono", style: { color: C2.red } }, "\u20AC", fmt(valor)))))), registros.length === 0 ? /* @__PURE__ */ import_react4.default.createElement(Empty, { text: "Sin mermas registradas en este periodo." }) : /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-2" }, registros.map((m22) => {
+  )))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid grid-cols-2 gap-2 mb-4" }, /* @__PURE__ */ import_react4.default.createElement(Card, { className: "text-center py-2.5" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[16px] font-semibold mono" }, registros.length), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px]", style: { color: C2.inkSoft } }, "Registros en el periodo")), /* @__PURE__ */ import_react4.default.createElement(Card, { className: "text-center py-2.5" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[16px] font-semibold mono", style: { color: C2.red } }, "\u20AC", fmt(valorTotal)), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px]", style: { color: C2.inkSoft } }, "Valor total (a coste)"), resumenINV19.sinCoste > 0 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] mt-0.5", style: { color: C2.amber } }, resumenINV19.sinCoste === 1 ? "1 merma sin coste: no suma" : `${resumenINV19.sinCoste} mermas sin coste: no suman`))), porMotivo.length > 1 && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] font-medium mb-2", style: { color: C2.inkSoft } }, "Por motivo"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-1.5" }, porMotivo.map(([m22, valor]) => /* @__PURE__ */ import_react4.default.createElement("div", { key: m22, className: "flex items-center justify-between text-[12px]" }, /* @__PURE__ */ import_react4.default.createElement("span", null, m22), /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono", style: { color: C2.red } }, "\u20AC", fmt(valor)))))), registros.length === 0 ? /* @__PURE__ */ import_react4.default.createElement(Empty, { text: "Sin mermas registradas en este periodo." }) : /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-2" }, registros.map((m22) => {
     const prod = productoPorId(m22.productoId);
-    return /* @__PURE__ */ import_react4.default.createElement(Card, { key: m22.id }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between" }, /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] font-medium" }, prod ? prod.nombre : "Producto eliminado"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px]", style: { color: C2.inkSoft } }, m22.fecha, " \xB7 ", m22.motivo || "Sin especificar")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-right" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "mono text-[13px]", style: { color: C2.red } }, "-", fmt(Math.abs(cantidadConSigno(m22))), " ", prod ? prod.unidad : ""), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, "\u20AC", fmt(Math.abs(cantidadConSigno(m22)) * (Number(m22.costoUnitario) || 0))))));
+    return /* @__PURE__ */ import_react4.default.createElement(Card, { key: m22.id }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between" }, /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] font-medium" }, prod ? prod.nombre : "Producto eliminado"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px]", style: { color: C2.inkSoft } }, m22.fecha, " \xB7 ", origenMermaINV19(m22), " \xB7 ", m22.tipo === "MERMA_COMANDA" && (!m22.motivo || m22.motivo === "MERMA_COMANDA") ? "Merma de comanda" : m22.motivo || "Sin especificar")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-right" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "mono text-[13px]", style: { color: C2.red } }, "-", fmt(cantidadMermaINV19(m22)), " ", prod ? prod.unidad : ""), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px]", style: { color: valorMermaINV19(m22, prod) === null ? C2.amber : C2.inkSoft } }, valorMermaINV19(m22, prod) === null ? "Sin coste" : "\u20AC" + fmt(valorMermaINV19(m22, prod))))));
   })));
 }
 function EtiquetasCatalogo({ productos, fichasCosto, alergenosDeFicha, empresa = null }) {
