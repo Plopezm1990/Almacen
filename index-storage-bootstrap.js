@@ -715,10 +715,21 @@
     }
     var vivos = {}; listaLocal.forEach(function (x) { vivos[x.id]=true; });
     var borrar = remotos.filter(function (r) { return !vivos[r.id]; }).map(function (r) { return r.id; });
+    var protegidos = [];
     if (borrar.length) {
       var rDel = await window.__nubeCliente.from(tabla).delete().in("id", borrar);
-      if (rDel.error) throw rDel.error;
+      if (rDel.error && rDel.error.code === "23503") {
+        // INV-30 (paso 4c): la base no deja borrar un proveedor con albaranes o facturas. Se borran los
+        // demás uno a uno y el protegido se queda: así la subida no falla entera ni se reintenta sin fin.
+        for (var i = 0; i < borrar.length; i++) {
+          var rUno = await window.__nubeCliente.from(tabla).delete().in("id", [borrar[i]]);
+          if (rUno.error && rUno.error.code === "23503") protegidos.push(borrar[i]);
+          else if (rUno.error) throw rUno.error;
+        }
+        console.warn("[INV-30] No se borran en el servidor porque tienen albaranes o facturas: " + protegidos.join(", "));
+      } else if (rDel.error) throw rDel.error;
     }
+    return { protegidos: protegidos };
   }
 
 
