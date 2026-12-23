@@ -604,6 +604,8 @@ function motivoKardexV6(m22) {
     MERMA: "Merma",
     MERMA_COMANDA: "Merma de comanda",
     SALIDA_MANUAL: "Salida manual",
+    PRODUCCION: "Producci\xF3n",
+    SALDO_INICIAL: "Saldo inicial",
     DEVOLUCION_CLIENTE: "Devoluci\xF3n de cliente"
   };
   const crudo = String(m22?.motivo || m22?.referencia || m22?.tipo || "").trim();
@@ -667,12 +669,14 @@ function esMovimientoNuevo(m22) {
 }
 function esSalida(m22) {
   if (!m22) return false;
-  if (esMovimientoNuevo(m22)) return Number(m22.cantidad) < 0;
+  // INV-10: el saldo inicial explica el stock; no es una entrada ni una salida de mercancía.
+  if (esMovimientoNuevo(m22)) return m22.tipo !== "SALDO_INICIAL" && Number(m22.cantidad) < 0;
   return m22.tipo === "salida";
 }
 function esEntrada(m22) {
   if (!m22) return false;
-  if (esMovimientoNuevo(m22)) return Number(m22.cantidad) > 0;
+  // INV-10: el saldo inicial explica el stock; no es una entrada ni una salida de mercancía.
+  if (esMovimientoNuevo(m22)) return m22.tipo !== "SALDO_INICIAL" && Number(m22.cantidad) > 0;
   return m22.tipo === "entrada";
 }
 function esVenta(m22) {
