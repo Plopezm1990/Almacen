@@ -147,4 +147,9 @@ pagos. Producción no se ha tocado (0 llamadas). Las capturas se quedan fuera de
 
 ## Siguiente
 
-- Nueva versión de caché y, con autorización, publicación en producción (dos migraciones).
+- Versión de caché cambiada a `inventario-f3-20261223` (index.html y su prueba).
+- Paquete para producción preparado en
+  [inventario-fase3](../../supabase/production-migrations/inventario-fase3/README.md): orden, huellas,
+  comprobación previa y posterior (solo lectura) y «deshacer». La comprobación previa ya se ha
+  ejecutado en producción (solo lectura): dependencias y columnas iguales a QA, INV-28 sin aplicar.
+- Falta la autorización para publicar en producción.
