@@ -87,3 +87,41 @@ espejo y la comparación como en el paso 1. La pantalla sigue funcionando sin la
 select private.inv16_fijar_lectura_tabla('<empresa>', '<local>', true);   -- solo si coinciden
 select private.inv16_fijar_lectura_tabla('<empresa>', '<local>', false);  -- marcha atrás inmediata
 ```
+
+## Entrega 3, paso 4a · El stock no puede apuntar a un producto que no existe (INV-30)
+
+**Estado: preparado. No aplicado en QA ni en producción.** Requiere los pasos 1 y 2. La pantalla
+necesita la versión de `fuente.js` `inventario-f4e4a-20261223` o posterior para explicar el rechazo.
+
+| Paso | Archivo | md5 |
+|---|---|---|
+| Migración | `supabase/migrations/20261226130000_inv30_claves_stock_producto.sql` | `db2accf8207d28b8ae23fcee833fbd39` |
+| Deshacer | `R30_deshacer_inv30_claves_stock_producto.sql` | `b4d82f94094b9415637463f589882ff7` |
+
+### Qué cambia en la base
+
+- **Claves foráneas** `(empresa_id, producto_id)` hacia `catalogo_productos`, con `ON DELETE RESTRICT`,
+  en `stock_ubicacion`, `stock_espacio_saldo` y `stock_producto_espacios`. Más un índice en cada
+  tabla para esa pareja.
+  - Se crean `NOT VALID`. Las filas viejas no se revisan ni se tocan, y las huérfanas se pueden
+    seguir actualizando. Ninguna fila nueva puede apuntar a un producto que no está en el catálogo.
+  - Donde no hay huérfanas, la migración valida la clave entera (solo lee). En producción se espera
+    que se validen las tres.
+- **El espejo de la lista** (`private.inv16_espejar_catalogo`) ya no borra de la tabla un producto
+  que aún tiene stock. Lo deja y apunta la incidencia `quitado_con_stock:N`. Así, guardar la lista
+  nunca falla por las claves. La comparación lista/tabla lo señala, y la lectura de la tabla
+  (paso 3a) vuelve a la lista.
+- **Informe interno** `private.inv30_huerfanos()`: filas que apuntan a un producto que no está en el
+  catálogo, por tabla, empresa y local. Incluye el historial, solo para informar.
+
+**Comprobación previa:** que existan los pasos 1 y 2 y el espejo del paso 2 (huella `290460…`), y
+que la migración no esté ya aplicada.
+
+**Comprobación posterior:** que existan las tres claves y que lista y tabla sigan coincidiendo.
+
+### Comprobar huérfanas
+
+```sql
+select * from private.inv30_huerfanos() order by tabla, empresa_id, local_id;
+select conname, convalidated from pg_constraint where conname like 'inv30\_%';
+```

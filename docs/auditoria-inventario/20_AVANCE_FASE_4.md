@@ -170,7 +170,9 @@ por separado.
 | 2 | Lectura doble: la pantalla compara lista y tabla y avisa si no coinciden | Aplicado en QA (23/12/2026); sin aplicar en producción |
 | 3a | Interruptor por local para leer el catálogo de la tabla | Aplicado en QA (23/12/2026), interruptores apagados; sin aplicar en producción |
 | 3b | Guardar un producto sin enviar la lista entera | Probado en QA-A2 (23/12/2026); solo pantalla, sin migración; sin publicar |
-| 4 | Claves foráneas (INV-30) y aviso de duplicados con «Fusionar» (INV-35) | Pendiente |
+| 4a | Claves foráneas del stock hacia el catálogo (INV-30) | Preparado; sin aplicar |
+| 4b | Aviso de duplicados con «Fusionar» (INV-35) | Pendiente |
+| 4c | Albaranes → proveedores (INV-30) | Pendiente; necesita también cambio en pantalla |
 | 5 | La lista queda solo como copia de seguridad | Pendiente |
 
 ### Punto de partida (23/12/2026, solo lectura)
@@ -488,3 +490,70 @@ En la base:
 - **Cuenta de pruebas:** bloqueada, sin sesiones, con perfil y membresía inactivos.
 
 Queda en QA-EMP-A el producto de prueba «QA Importación aceite», ahora con coste 3,65.
+
+### Paso 4a: el stock no puede apuntar a un producto que no existe (preparado)
+
+El paso 4 se divide en tres partes que se pueden parar por separado:
+
+- **4a:** claves foráneas del stock hacia el catálogo;
+- **4b:** aviso de duplicados con «Fusionar»;
+- **4c:** albaranes → proveedores.
+
+**Punto de partida en QA (23/12/2026, solo lectura).** Las tablas que apuntan a un producto y
+cuántas filas apuntan a uno que no está en el catálogo:
+
+| Tabla | Huérfanas / total | Dónde |
+|---|---|---|
+| `stock_ubicacion` | 59 / 100 | 50 en QA-A1; el resto en QA-A2, QA-A-CERRADO, QA-B1 y empresas de pruebas antiguas |
+| `stock_espacio_saldo` | 2 / 32 | QA-A2 |
+| `stock_producto_espacios` | 2 / 32 | QA-A2 |
+| Historial (movimientos, operaciones, devoluciones de venta, pedidos) | muchas | Productos de pruebas que ya no existen |
+
+QA-A1 no se toca, así que esas filas no se pueden limpiar.
+
+**Qué hace** (`20261226130000_inv30_claves_stock_producto.sql`):
+
+- **Claves foráneas** de `stock_ubicacion`, `stock_espacio_saldo` y `stock_producto_espacios` hacia
+  `catalogo_productos` (empresa y producto).
+  - Se crean sin revisar las filas viejas (`NOT VALID`). Las huérfanas que ya existen se quedan como
+    están y se pueden seguir actualizando, pero ninguna fila nueva puede apuntar a un producto que
+    no existe.
+  - Donde no hay huérfanas, la clave se valida entera. En producción no hay ninguna huérfana, así
+    que allí quedarían las tres validadas.
+- **El espejo no borra de la tabla un producto que aún tiene stock.** Lo deja y apunta
+  `quitado_con_stock`. Sin esto, la clave haría fallar el espejo y dejarían de copiarse los demás
+  productos de ese guardado. La comparación lista/tabla lo señala y la lectura de la tabla vuelve a
+  la lista.
+- **Informe** `private.inv30_huerfanos()`, que hace de consulta de huérfanas.
+- **Sin claves en el historial.** Es el registro de lo que pasó y debe quedarse aunque el producto se
+  fusione con otro (4b).
+
+**Pantalla.** Si se registra stock de un producto recién creado antes de que termine de guardarse,
+el servidor lo rechaza. La pantalla ahora lo explica: «Ese producto todavía no está guardado en el
+servidor. Espera unos segundos a que se guarde el catálogo y vuelve a intentarlo.» Antes mostraba
+el error técnico de la base. Está en `mensajeErrorPM08` y en la entrada de mercancía. Versión de
+caché `inventario-f4e4a-20261223`.
+
+**Pruebas.**
+
+- `tests/inventario/inv30-claves-stock-pglite-contract.mjs` cubre:
+  - claves validadas sin huérfanas, y sin validar en la tabla que las tiene;
+  - que la fila huérfana sigue y se puede actualizar;
+  - que no se puede crear stock de un producto inexistente ni de otra empresa;
+  - que un alta guardada en la lista ya admite stock;
+  - que quitar de la lista un producto con stock no hace fallar el guardado, lo deja en la tabla con
+    su incidencia y copia el resto;
+  - que quitar uno sin stock sí lo borra;
+  - el informe y que la web no puede usarlo;
+  - aplicar dos veces, deshacer y volver a aplicar.
+
+  Falló antes de escribir la migración. Además, quitar la protección del espejo o el `NOT VALID` la
+  hace fallar.
+- `tests/inventario/inv30-mensaje-producto-sin-guardar-runtime.mjs` cubre el texto en pantalla.
+  Falló antes del cambio.
+- Batería: solo falla la de Netlify, como siempre. PGlite: 0 fallos.
+
+**Lo que queda para 4c.** Los albaranes ya comprueban, al crearse, que el proveedor existe. Pero la
+pantalla borra de verdad los proveedores que se quitan de la lista, aunque tengan albaranes. Una
+clave foránea haría fallar ese guardado sin explicación, así que antes hay que cambiar la pantalla:
+no dejar borrar un proveedor con albaranes y ofrecer desactivarlo.

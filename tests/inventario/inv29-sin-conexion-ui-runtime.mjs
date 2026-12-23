@@ -114,7 +114,7 @@ for (const archivo of ['fuente.js', 'source-recovery/fuente-recuperado.js']) {
   // 4
   assert.ok(src.includes('if (!replayedRecepcionPM10) deshacerRecepcionLocalINV29({'), `${archivo}: el albarán deshace lo sumado`);
   assert.ok(src.includes('if (aplicadoLocalINV29) deshacerRecepcionLocalINV29({'), `${archivo}: la recepción de pedido deshace lo sumado`);
-  assert.ok(src.includes('return { ok: false, error: esSinConexionINV29(error) ? "Sin conexi\\xF3n con el servidor. La entrada de mercanc\\xEDa no se ha registrado; vuelve a intentarlo." : `No se pudo confirmar la recepci\xF3n en servidor:'), `${archivo}: la recepción dice «sin conexión» en vez del error técnico`);
+  assert.ok(src.includes('return { ok: false, error: esSinConexionINV29(error) ? "Sin conexi\\xF3n con el servidor. La entrada de mercanc\\xEDa no se ha registrado; vuelve a intentarlo." : mensajeProductoSinGuardarINV30(error) || `No se pudo confirmar la recepci\xF3n en servidor:'), `${archivo}: la recepción dice «sin conexión» en vez del error técnico`);
 
   // 5
   const lineas = src.split('\n');
