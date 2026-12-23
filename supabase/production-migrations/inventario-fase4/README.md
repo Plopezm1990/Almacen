@@ -159,3 +159,46 @@ posterior.
 
 **Deshacer:** quita la función. Si no se ha hecho ninguna fusión, quita también la tabla y el tipo.
 Si se ha hecho alguna, los conserva como historial. Las fusiones hechas no se deshacen.
+
+## Entrega 3, paso 4c · Albaranes y facturas ligados a su proveedor (INV-30)
+
+**Estado: sin aplicar en QA ni en producción.** Necesita la versión de `fuente.js`
+`inventario-f4e4c1-20261223` y la de `index-storage-bootstrap.js` `inv30c-20261223`, o posteriores.
+**En producción, publicar esa pantalla antes de aplicar la migración:** la pantalla vieja borra
+proveedores con albaranes, y con la clave ese borrado fallaría.
+
+| Paso | Archivo | md5 |
+|---|---|---|
+| Migración | `supabase/migrations/20261226150000_inv30b_albaranes_proveedores.sql` | `7cdd1d3cff24e197aefa8c4d2608f6bb` |
+| Deshacer | `R30b_deshacer_inv30b_albaranes_proveedores.sql` | `0f4866864a22a6621c5bfc8a89211f70` |
+
+### Qué cambia en la base
+
+- **Claves foráneas** `(proveedor_id, empresa_id)` hacia `proveedores_empresa (id, empresa_id)`,
+  con `ON DELETE RESTRICT`, en `albaranes_empresa` y `facturas_directas_empresa`:
+  - ningún albarán ni factura directa puede apuntar a un proveedor que no existe o que es de otra
+    empresa;
+  - no se puede borrar un proveedor que tiene albaranes o facturas directas;
+  - sin proveedor (`null`) sigue valiendo.
+- **Restricción única** `(id, empresa_id)` en `proveedores_empresa`. El id ya era único; la clave
+  compuesta la necesita.
+- **Índices** en `(proveedor_id, empresa_id)` de las dos tablas, para que borrar un proveedor no
+  recorra las tablas enteras.
+- **Función** `public.inv30_proveedor_en_uso(empresa, proveedor)`: cuántos albaranes y facturas
+  directas usan el proveedor en toda la empresa (todos los locales). La pantalla la consulta antes
+  de ofrecer «Eliminar». Solo para quien tiene la empresa; `anon` no puede llamarla.
+- Si una tabla tiene filas que apuntan a un proveedor inexistente, su clave se crea sin revisarlas
+  (`NOT VALID`) y esas filas se pueden seguir editando. Si no las tiene, la clave se valida. En QA y
+  en producción no hay ninguna (comprobado el 23/12/2026, solo lectura).
+
+**Comprobación previa:** que existan las tres tablas y `private.la_tiene_empresa`, y que la
+migración no esté ya aplicada.
+
+**Comprobación posterior:** que existan las tres restricciones y la función.
+
+**Deshacer:** quita las claves, los índices, la restricción única y la función. No toca datos. La
+pantalla sigue sin dejar eliminar un proveedor en uso, aunque la base ya no lo impida.
+
+```sql
+select conname, convalidated from pg_constraint where conname like 'inv30\_%proveedor%';
+```

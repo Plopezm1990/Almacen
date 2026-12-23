@@ -172,7 +172,7 @@ por separado.
 | 3b | Guardar un producto sin enviar la lista entera | Probado en QA-A2 (23/12/2026); solo pantalla, sin migración; sin publicar |
 | 4a | Claves foráneas del stock hacia el catálogo (INV-30) | Aplicado en QA (23/12/2026); sin publicar |
 | 4b | Aviso de duplicados con «Fusionar» (INV-35) | Aplicado en QA (23/12/2026); sin publicar |
-| 4c | Albaranes → proveedores (INV-30) | Pendiente; necesita también cambio en pantalla |
+| 4c | Albaranes y facturas ligados a su proveedor (INV-30) | Hecho y probado en local; sin aplicar en QA |
 | 5 | La lista queda solo como copia de seguridad | Pendiente |
 
 ### Punto de partida (23/12/2026, solo lectura)
@@ -556,7 +556,7 @@ caché `inventario-f4e4a-20261223`.
 **Lo que queda para 4c.** Los albaranes ya comprueban, al crearse, que el proveedor existe. Pero la
 pantalla borra de verdad los proveedores que se quitan de la lista, aunque tengan albaranes. Una
 clave foránea haría fallar ese guardado sin explicación, así que antes hay que cambiar la pantalla:
-no dejar borrar un proveedor con albaranes y ofrecer desactivarlo.
+no dejar borrar un proveedor con albaranes y ofrecer desactivarlo. Hecho en el paso 4c (abajo).
 
 ### Aplicación del paso 4a en QA (23/12/2026)
 
@@ -734,6 +734,95 @@ inicial, el kardex muestra esa entrada dos veces:
 Para que el saldo cuadre, el kardex añade al principio una línea negativa «Saldo inicial (sin
 movimiento registrado)». El stock real está bien; lo que sale mal es solo el historial. Pasa
 desde la entrega 2 de la fase 2, así que también en producción. Arreglado en INV-10b (abajo).
+
+### Paso 4c: albaranes y facturas ligados a su proveedor (INV-30; sin aplicar en QA)
+
+**Problema.** Los albaranes y las facturas directas guardan el id de su proveedor, pero la base no
+lo ligaba. Al crear un albarán ya se comprobaba que el proveedor existía. Lo que fallaba era lo
+contrario: la pantalla de Proveedores borraba de verdad un proveedor aunque tuviera albaranes, y
+esos documentos se quedaban apuntando a un proveedor que ya no existe.
+
+**Datos de partida (23/12/2026, solo lectura):**
+
+| | QA | Producción |
+|---|---|---|
+| Albaranes con proveedor | 3 | 1 |
+| Facturas directas con proveedor | 1 | 1 |
+| Documentos que apuntan a un proveedor que no existe | 0 | 0 |
+| Proveedores desactivados | 0 | 0 |
+
+Las devoluciones a proveedor (`devoluciones_proveedor`) guardan también el nombre del proveedor y
+no entran en este paso.
+
+**Base de datos** (migración `20261226150000_inv30b_albaranes_proveedores.sql`; detalle en el
+README de `supabase/production-migrations/inventario-fase4/`):
+
+- clave `(proveedor_id, empresa_id)` → `proveedores_empresa (id, empresa_id)` en albaranes y
+  facturas directas, sin dejar borrar un proveedor con documentos;
+- función `inv30_proveedor_en_uso`, que cuenta los documentos del proveedor en toda la empresa;
+- si hubiera documentos huérfanos, la clave se crearía sin revisarlos, como en el 4a. Hoy no hay
+  ninguno, así que en QA y en producción se validará entera.
+
+**Pantalla de Proveedores** (`fuente.js` `inventario-f4e4c1-20261223`):
+
+- Al pulsar la papelera, primero comprueba si el proveedor tiene albaranes, facturas directas o
+  pedidos. Mira lo que tiene la pantalla y pregunta al servidor por los de todos los locales.
+- **Con documentos:** «No se puede eliminar «X»: tiene 2 albaranes y 1 pedido». Ofrece solo
+  «Desactivar proveedor» y «Cancelar».
+- **Sin documentos:** «Se borra la ficha de «X». No tiene albaranes, facturas ni pedidos», con
+  «Cancelar» y «Sí, eliminar».
+- **Si no puede comprobarlo** (sin conexión): lo dice y ofrece desactivar, no eliminar.
+- **Si la función del servidor aún no existe** (pantalla publicada antes que la migración): vale
+  lo que ve la pantalla, porque entonces la base tampoco protege.
+- **Al desactivar:** aviso «X está desactivado…» con un botón «Reactivar» para deshacerlo al
+  momento. La tarjeta muestra «Desactivado», pasa al final de la lista y tiene su propio «Reactivar».
+- **Al elegir proveedor** en documentos nuevos, los desactivados no salen. Si un documento ya tenía
+  uno desactivado, se ve con «(desactivado)». Cambia en 10 selectores: alta y edición de producto,
+  pedidos, producto nuevo en el inventario a ciegas, albaranes (texto, foto y editor), facturas
+  directas, cuentas por pagar y la pantalla antigua de facturas.
+- **Devoluciones** sigue enseñando todos los proveedores, marcando los desactivados: devolver
+  género a un proveedor al que ya no compras es normal.
+- **La lógica** también se niega a eliminar un proveedor con documentos, aunque la pantalla no lo
+  haya comprobado antes.
+- Editar un proveedor desactivado no lo reactiva.
+- Desactivar y reactivar quedan en el historial de auditoría.
+
+**Subida de proveedores** (`index-storage-bootstrap.js` `inv30c-20261223`). La subida borra en el
+servidor los proveedores que ya no están en la pantalla. Si la clave impide borrar uno:
+
+- borra los demás uno a uno;
+- deja el protegido en el servidor, y vuelve a la pantalla al recargar;
+- lo apunta en la consola.
+
+Así la subida no falla entera ni se reintenta sin fin. Cualquier otro error la sigue parando, como
+antes.
+
+**Pruebas:**
+
+- `tests/inventario/inv30b-albaranes-proveedores-pglite-contract.mjs` (31 comprobaciones):
+  - la clave impide borrar un proveedor con albaranes o facturas y deja borrar uno sin nada;
+  - rechaza un proveedor inexistente o de otra empresa, y deja crear documentos sin proveedor;
+  - la función cuenta los documentos de todos los locales y no responde sin usuario, a otra
+    empresa ni a `anon`;
+  - con huérfanos, la clave queda sin validar y la fila sigue editable;
+  - no se aplica dos veces; el deshacer funciona y se puede reaplicar.
+  - Sin la validación, falla.
+- `tests/inventario/inv30b-proveedores-en-uso-ui-runtime.mjs` monta la pantalla real de
+  Proveedores con la lógica real y un servidor falso:
+  - comprueba los tres casos del diálogo, desactivar y reactivar, el orden de la lista y los
+    10 selectores;
+  - comprueba que `fuente.js` y su espejo son idénticos.
+  - Sin la protección de la lógica, falla en seis comprobaciones.
+- `tests/inventario/inv30b-subida-proveedores-runtime.mjs` usa la subida real contra un servidor
+  falso. Antes del cambio, la subida fallaba entera.
+- Se actualizaron tres pruebas antiguas que fijaban la versión de `index-storage-bootstrap.js`, una
+  que fijaba la de `fuente.js` y una que fijaba cómo se conecta la lógica de proveedores.
+
+**Riesgo anterior que no cambia.** Si un equipo guarda una lista de proveedores vieja, la subida
+borra los que se crearon después desde otro equipo. Con la clave, al menos los que ya tienen
+albaranes o facturas no se pueden borrar así.
+
+**Orden en producción:** primero publicar la pantalla y después aplicar la migración.
 
 ### INV-10b: el Kardex no repite el stock inicial del alta (probado en QA; sin publicar)
 
