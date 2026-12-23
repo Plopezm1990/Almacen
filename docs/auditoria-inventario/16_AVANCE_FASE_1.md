@@ -1,6 +1,6 @@
 # Fase 1 del inventario: avance
 
-22/12/2026. Autorizada por el propietario **solo en QA**. El 23/12, con su autorización, se aplicaron en producción las cinco migraciones (ver «Producción», más abajo). El programa nuevo todavía no está publicado.
+22/12/2026. Autorizada por el propietario **solo en QA**. El 23/12, con su autorización, se aplicaron en producción las cinco migraciones (ver «Producción», más abajo). El programa se publicó el mismo día.
 QA-A1 sigue intacto (98 pagos, misma huella antes y después de cada migración).
 
 ## Resumen
@@ -84,6 +84,7 @@ en este orden, sin `db push` ni `migration repair`:
 7. Comprobación posterior (`POSTFLIGHT_solo_lectura.sql`): las 11 filas salen bien. Siguen 9
    operaciones y 9 movimientos: no se tocó ningún dato.
 
-**Programa: sin publicar.** Las migraciones son compatibles con el programa que hay hoy en
-producción. Publicar el programa nuevo (que además lleva el trabajo de Productos P1–P3) necesita
-otra autorización.
+**Programa: publicado el 23/12/2026** con autorización del propietario, junto con el trabajo de
+Productos. Antes se aplicaron en producción las migraciones de Productos P1, P2 y P3. La publicación
+fue con el PR 282 a `main`, el PR 283 de sincronización (sin cambios de archivos) y el PR 284 a
+`release`.

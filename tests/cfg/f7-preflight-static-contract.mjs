@@ -466,6 +466,18 @@ const EXCLUIDAS = new Set([
   '20261222233000_inv06_conteo_ventas_intermedias.sql',
   // INV-01: la producción descuenta ingredientes y suma el elaborado en el servidor (22/12).
   '20261222234000_inv01_produccion_servidor.sql',
+  // INV-10: el stock inicial deja movimiento y asiento de apertura (23/12).
+  '20261223100000_inv10_saldo_inicial.sql',
+  // INV-09: reconciliación de stock calculada en el servidor (23/12).
+  '20261223110000_inv09_reconciliacion_servidor.sql',
+  // INV-11: coste medio calculado en el servidor con la entrada confirmada (23/12).
+  '20261223120000_inv11_coste_recepcion.sql',
+  // INV-07: el aceite de las freidoras descuenta stock en el servidor (23/12).
+  '20261223130000_inv07_aceite_servidor.sql',
+  // INV-08: el ajuste entre productos se hace en el servidor en una sola operación (23/12).
+  '20261223140000_inv08_ajuste_entre_productos.sql',
+  // INV-17: resumen de consumo por producto calculado en el servidor (23/12).
+  '20261223150000_inv17_resumen_consumo.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -787,6 +799,24 @@ const JUSTIFICACION = {
   ],
   '20261222234000_inv01_produccion_servidor.sql': [
     'tests/inventario/inv01-produccion-servidor-pglite-contract.mjs',
+  ],
+  '20261223100000_inv10_saldo_inicial.sql': [
+    'tests/inventario/inv10-saldo-inicial-pglite-contract.mjs',
+  ],
+  '20261223110000_inv09_reconciliacion_servidor.sql': [
+    'tests/inventario/inv09-reconciliacion-servidor-pglite-contract.mjs',
+  ],
+  '20261223120000_inv11_coste_recepcion.sql': [
+    'tests/inventario/inv11-coste-recepcion-pglite-contract.mjs',
+  ],
+  '20261223130000_inv07_aceite_servidor.sql': [
+    'tests/inventario/inv07-aceite-servidor-pglite-contract.mjs',
+  ],
+  '20261223140000_inv08_ajuste_entre_productos.sql': [
+    'tests/inventario/inv08-ajuste-entre-productos-pglite-contract.mjs',
+  ],
+  '20261223150000_inv17_resumen_consumo.sql': [
+    'tests/inventario/inv17-resumen-consumo-pglite-contract.mjs',
   ],
 };
 

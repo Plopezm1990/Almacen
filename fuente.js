@@ -101586,7 +101586,7 @@ async function configurarCantidadesProductoINV02(empresaId, localId, productoId,
       if (/producto_no_encontrado/.test(msg)) return { ok: false, error: "Este producto aún no se ha guardado en el servidor. Espera unos segundos y vuelve a intentarlo." };
       if (/minimo_invalido/.test(msg)) return { ok: false, error: "El stock mínimo no puede ser negativo." };
       if (/PGRST202|Could not find the function|does not exist/i.test(msg)) return { ok: false, error: "Esta opción todavía no está disponible en el servidor." };
-      return { ok: false, error: "No se pudo guardar en el servidor. Revisa la conexión e inténtalo de nuevo." };
+      return { ok: false, error: esSinConexionINV29(error) ? "Sin conexi\xF3n con el servidor. No se ha guardado el cambio; vuelve a intentarlo." : "No se pudo guardar en el servidor. Revisa la conexión e inténtalo de nuevo." };
     }
     return {
       ok: true,
@@ -101595,7 +101595,7 @@ async function configurarCantidadesProductoINV02(empresaId, localId, productoId,
       stockMinimo: data?.minimo === null || data?.minimo === void 0 ? null : Number(data.minimo)
     };
   } catch (_e) {
-    return { ok: false, error: "No se pudo guardar en el servidor. Revisa la conexión e inténtalo de nuevo." };
+    return { ok: false, error: esSinConexionINV29(_e) ? "Sin conexi\xF3n con el servidor. No se ha guardado el cambio; vuelve a intentarlo." : "No se pudo guardar en el servidor. Revisa la conexión e inténtalo de nuevo." };
   }
 }
 // FIN INV-02 cantidades
@@ -101771,10 +101771,14 @@ function motivoKardexV6(m22) {
     MERMA: "Merma",
     MERMA_COMANDA: "Merma de comanda",
     SALIDA_MANUAL: "Salida manual",
+    PRODUCCION: "Producci\xF3n",
+    SALDO_INICIAL: "Saldo inicial", CONSUMO_INTERNO: "Consumo interno", AJUSTE_ENTRE_PRODUCTOS: "Ajuste entre productos",
     DEVOLUCION_CLIENTE: "Devoluci\xF3n de cliente"
   };
   const crudo = String(m22?.motivo || m22?.referencia || m22?.tipo || "").trim();
   if (MAPA[crudo]) return MAPA[crudo];
+  // Visto en QA (23/12/2026): el ajuste entre productos con motivo escrito no dec\xEDa qu\xE9 era.
+  if (m22?.tipo === "AJUSTE_ENTRE_PRODUCTOS") return `${MAPA.AJUSTE_ENTRE_PRODUCTOS} \xB7 ${crudo}`;
   if (/^[A-Z0-9_]+$/.test(crudo)) {
     const t22 = crudo.toLowerCase().replace(/_/g, " ");
     return t22.charAt(0).toUpperCase() + t22.slice(1);
@@ -101834,12 +101838,14 @@ function esMovimientoNuevo(m22) {
 }
 function esSalida(m22) {
   if (!m22) return false;
-  if (esMovimientoNuevo(m22)) return Number(m22.cantidad) < 0;
+  // INV-10: el saldo inicial explica el stock; no es una entrada ni una salida de mercancía.
+  if (esMovimientoNuevo(m22)) return m22.tipo !== "SALDO_INICIAL" && Number(m22.cantidad) < 0;
   return m22.tipo === "salida";
 }
 function esEntrada(m22) {
   if (!m22) return false;
-  if (esMovimientoNuevo(m22)) return Number(m22.cantidad) > 0;
+  // INV-10: el saldo inicial explica el stock; no es una entrada ni una salida de mercancía.
+  if (esMovimientoNuevo(m22)) return m22.tipo !== "SALDO_INICIAL" && Number(m22.cantidad) > 0;
   return m22.tipo === "entrada";
 }
 function esVenta(m22) {
@@ -101923,6 +101929,38 @@ function aporteConsumoInventarioPM09(m22) {
   if (esCorreccionVentaPM09(m22)) return -Math.abs(Number(m22.cantidad) || 0);
   if (esSalida(m22)) return Math.abs(Number(m22.cantidad) || 0);
   return 0;
+}
+// INV-17: el consumo de los últimos 12 meses lo calcula el servidor (inv17_resumen_consumo), no los
+// últimos 2.000 movimientos descargados. Sin servidor o si falla, la pantalla sigue con su cálculo.
+async function cargarResumenConsumoINV17({ empresaId, localId }) {
+  if (typeof window === "undefined" || window.__nubeActiva !== true || typeof window.getSupabaseClient !== "function") return null;
+  if (!empresaId || !localId) return null;
+  try {
+    const cliente = await window.getSupabaseClient();
+    const respuesta = await cliente.rpc("inv17_resumen_consumo", { p_empresa_id: empresaId, p_local_id: localId, p_dias: 365 });
+    if (respuesta.error || respuesta.data?.ok !== true) return null;
+    return respuesta.data;
+  } catch {
+    return null;
+  }
+}
+function consumoProductoINV17(resumen, producto, consumoLocal) {
+  if (!resumen || resumen.ok !== true || !producto || producto.localId !== resumen.localId) return consumoLocal;
+  return Number(resumen.productos?.[producto.id]?.unidades) || 0;
+}
+function rotacionProductoINV17(resumen, producto, resumenLocal) {
+  if (!resumen || resumen.ok !== true || !producto || producto.localId !== resumen.localId) return resumenLocal;
+  const fila = resumen.productos?.[producto.id];
+  return { cantidad: Number(fila?.unidades) || 0, primeraFecha: fila?.primeraFecha || null };
+}
+function avisoConsumoINV17({ resumen, nube, movimientosDescargados }) {
+  if (resumen && resumen.ok === true) {
+    return `Consumo calculado en el servidor: \xFAltimos ${resumen.dias} d\xEDas, ${String(Math.round(Number(resumen.movimientos) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ".")} movimientos.`;
+  }
+  if (nube && Number(movimientosDescargados) >= 2e3) {
+    return "Consumo calculado con los \xFAltimos 2.000 movimientos descargados: puede quedarse corto. Vuelve a intentarlo con conexi\xF3n.";
+  }
+  return "";
 }
 function resumenConsumoProductoPM09(movs = []) {
   const familias = /* @__PURE__ */ new Map();
@@ -102569,6 +102607,35 @@ function esErrorTransitorioPM08(error) {
   const codigo = String(error?.code || "").toLowerCase();
   const mensaje = String(error?.message || error || "").toLowerCase();
   return !codigo && /failed to fetch|fetch failed|network|conexi[oó]n|timeout|load failed|offline/.test(mensaje);
+}
+// INV-29: regla única del inventario sin conexión. Toda acción que mueve stock espera al servidor;
+// si la red falla, se rechaza y el mensaje empieza por «Sin conexión con el servidor.» seguido de en qué
+// estado queda todo. Un rechazo del propio servidor (sin permiso, sin stock...) no es un corte.
+function esSinConexionINV29(error) {
+  if (typeof navigator !== "undefined" && navigator && navigator.onLine === false) return true;
+  return esErrorTransitorioPM08(error);
+}
+function avisoSinConexionINV29(error, mensaje) {
+  return esSinConexionINV29(error) ? `Sin conexi\xF3n con el servidor. ${mensaje}` : mensaje;
+}
+// INV-29: si el servidor no confirma una entrada de mercancía, se quita del equipo lo que la pantalla
+// había sumado: el stock (lo ya gastado vuelve como déficit) y los movimientos sin confirmar.
+function deshacerRecepcionLocalINV29({ operationId, lineasResueltas, setProductos, setMovimientos }) {
+  const porProducto = /* @__PURE__ */ new Map();
+  (lineasResueltas || []).forEach((l2) => {
+    if (!l2?.productoId) return;
+    porProducto.set(l2.productoId, (porProducto.get(l2.productoId) || 0) + (Number(l2.unidadesEntradas) || 0));
+  });
+  if (typeof setMovimientos === "function") {
+    setMovimientos((prev) => (prev || []).filter((m22) => !(m22 && !m22._pm07Servidor && m22.origen === "procesarRecepcion" && String(m22.operationId || "") === String(operationId || ""))));
+  }
+  if (typeof setProductos === "function" && porProducto.size) {
+    setProductos((prev) => (prev || []).map((p22) => {
+      if (!porProducto.has(p22.id)) return p22;
+      const teorico = Number(((Number(p22.stock) || 0) - (Number(p22.deficitPendiente) || 0) - porProducto.get(p22.id)).toFixed(6));
+      return { ...p22, stock: Math.max(0, teorico), deficitPendiente: Math.max(0, -teorico) };
+    }));
+  }
 }
 function mensajeErrorPM08(error, fallback = "No se ha podido confirmar la operaci\xF3n.") {
   const mensaje = String(error?.message || error || "");
@@ -106934,6 +107001,26 @@ function GestionAlmacen() {
     const localPorProducto = new Map(productos.map((p22) => [p22.id, p22.localId || null]));
     return movimientos.filter((m22) => (m22.localId || localPorProducto.get(m22.productoId) || null) === localActivoId);
   }, [movimientos, productos, localActivoId]);
+  const [resumenConsumoINV17, setResumenConsumoINV17] = (0, import_react4.useState)(null);
+  (0, import_react4.useEffect)(() => {
+    let vigente = true;
+    const empresaIdINV17 = empresaDelLocalActivo?.id || null;
+    if (!empresaIdINV17 || !localActivoId) {
+      setResumenConsumoINV17(null);
+      return () => {
+        vigente = false;
+      };
+    }
+    setResumenConsumoINV17((r2) => r2 && r2.localId === localActivoId && r2.empresaId === empresaIdINV17 ? r2 : null);
+    const temporizador = setTimeout(async () => {
+      const r2 = await cargarResumenConsumoINV17({ empresaId: empresaDelLocalActivo?.id || null, localId: localActivoId });
+      if (vigente && r2) setResumenConsumoINV17(r2);
+    }, 1500);
+    return () => {
+      vigente = false;
+      clearTimeout(temporizador);
+    };
+  }, [empresaDelLocalActivo?.id, localActivoId, movimientosDelLocalActivo.length]);
   const pedidosDelLocalActivo = (0, import_react4.useMemo)(() => {
     if (!localActivoId) return pedidos2;
     return pedidos2.filter((p22) => p22.localId === localActivoId);
@@ -107676,7 +107763,7 @@ function GestionAlmacen() {
   const { activarModoEmpleado, entrarComoEmpleado, salirModoEmpleado, establecerPin } = crearLogicaSeguridad({ pinPropietario, setPinPropietario, empleados, setModoEmpleado, setUsuarioActivoId, empleadoSesionToken, setEmpleadoSesionToken, empresaId: empresaDelLocalActivo?.id || null, localId: localActivoId || null });
   const { addPuntoControl, updatePuntoControl, deletePuntoControl, registrarAppcc, cancelarRegistroAppcc } = crearLogicaAppcc({ puntosControl, registrosAppcc, setPuntosControl, setRegistrosAppcc, localActivoId, registrarAuditoria, locales, empresaId: empresaDelLocalActivo?.id || null });
   const { fichar, addFichajeManual, updateFichaje, eliminarFichaje } = crearLogicaFichaje({ fichajes, setFichajes, empleados, localActivoId });
-  const { addFreidora, updateFreidora, deleteFreidora, registrarCambio, registrarRelleno, eliminarRegistroAceite, consumoPorCiclo } = crearLogicaAceite({ freidoras, setFreidoras, registrosAceite, setRegistrosAceite, productos, setProductos, movimientos, setMovimientos, registrarAuditoria, localActivoId, locales });
+  const { addFreidora, updateFreidora, deleteFreidora, registrarCambio, registrarRelleno, eliminarRegistroAceite, consumoPorCiclo } = crearLogicaAceite({ freidoras, setFreidoras, registrosAceite, setRegistrosAceite, productos, setProductos, movimientos, setMovimientos, registrarAuditoria, localActivoId, locales, registrarConsumoServidor: (datos) => registrarConsumoAceiteServidorINV07({ ...datos, empresaId: empresaDelLocalActivo?.id || null, localId: localActivoId, productos, setProductos, setMovimientos }), anularConsumoServidor: (datos) => anularConsumoAceiteServidorINV07({ ...datos, empresaId: empresaDelLocalActivo?.id || null, localId: localActivoId, setProductos, setMovimientos }) });
   const { addFichaCosto, updateFichaCosto, deleteFichaCosto, alergenosDeFicha } = crearLogicaFichasCosto({ productos, setFichasCosto, localActivoId, locales });
   function obtenerContextoAjusteConteo() {
     const empleadoActivo = usuarioActivoId ? empleados.find((e) => e.id === usuarioActivoId) : null;
@@ -107709,8 +107796,24 @@ function GestionAlmacen() {
     return !cerrado;
   }) || null, [conteosDelLocalActivo]);
   const almacenCongelado = !!conteoAbierto;
-  const { addProducto, updateProducto, deleteProducto, reactivarProducto, registrarSalida, ajustarProductoPorOtro } = crearLogicaProductos({ productos, setProductos, movimientos, setMovimientos, registrarAuditoria, almacenCongelado, addGasto, localActivoId, locales, empresaId: empresaDelLocalActivo?.id || null, esContextoVigente: () => localActivoIdRefPm07.current === localActivoId });
-  const { diagnosticarStock, corregirProducto, movimientosParaReconciliar } = crearLogicaReconciliacion({ productos, setProductos, movimientos, setMovimientos, registrarAuditoria, localActivoId });
+  const { addProducto, updateProducto, deleteProducto, reactivarProducto, registrarSalida, ajustarProductoPorOtro } = crearLogicaProductos({ productos, setProductos, movimientos, setMovimientos, registrarAuditoria, almacenCongelado, addGasto, localActivoId, locales, empresaId: empresaDelLocalActivo?.id || null, esContextoVigente: () => localActivoIdRefPm07.current === localActivoId, ajustarServidor: (datos) => ajustarEntreProductosServidorINV08({ ...datos, empresaId: empresaDelLocalActivo?.id || null, localId: localActivoId, productos, setProductos, setMovimientos, esContextoVigente: () => localActivoIdRefPm07.current === localActivoId }) });
+  const [reconciliacionServidorINV09, setReconciliacionServidorINV09] = (0, import_react4.useState)(null);
+  const [versionReconciliacionINV09, setVersionReconciliacionINV09] = (0, import_react4.useState)(0);
+  (0, import_react4.useEffect)(() => {
+    let vigente = true;
+    consultarReconciliacionServidorINV09({ empresaId: empresaDelLocalActivo?.id || null, localId: localActivoId }).then((r2) => {
+      if (vigente) setReconciliacionServidorINV09(r2);
+    });
+    return () => {
+      vigente = false;
+    };
+  }, [empresaDelLocalActivo?.id, localActivoId, movimientos.length, versionReconciliacionINV09]);
+  const registrarAperturaINV10 = async () => {
+    const r2 = await registrarAperturaServidorINV10({ empresaId: empresaDelLocalActivo?.id || null, localId: localActivoId });
+    if (r2.ok) setVersionReconciliacionINV09((v2) => v2 + 1);
+    return r2;
+  };
+  const { diagnosticarStock, corregirProducto, movimientosParaReconciliar } = crearLogicaReconciliacion({ productos, setProductos, movimientos, setMovimientos, registrarAuditoria, localActivoId, reconciliacionServidor: reconciliacionServidorINV09 });
   const { buscarEnCatalogo, aprenderReferencia, guardarAlbaran, eliminarAlbaran, marcarPagada, confirmarAlbaran, anularAlbaran, recibirConAlbaran, recibirConFotoIA, duplicadosDe, desviacionesDePrecio, procesarRecepcion, confirmarRecepcionServidorPM10 } = crearLogicaAlbaranes({
     catalogoProv,
     setCatalogoProv,
@@ -107822,7 +107925,7 @@ function GestionAlmacen() {
     () => productosDelLocalActivo.filter((p22) => p22.tipo !== "elaborado" && (p22._pm07Servidor ? p22._pm07BajoMinimo === true : Number(p22.stock) < Number(p22.stockMinimo || 0))),
     [productosDelLocalActivo]
   );
-  const diagnosticoStock = (0, import_react4.useMemo)(() => diagnosticarStock(), [productos, movimientos]);
+  const diagnosticoStock = (0, import_react4.useMemo)(() => diagnosticarStock(), [productos, movimientos, reconciliacionServidorINV09]);
   const idsProductosDelLocalActivo = (0, import_react4.useMemo)(() => new Set(productosDelLocalActivo.map((p22) => p22.id)), [productosDelLocalActivo]);
   const diagnosticoStockDelLocalActivo = (0, import_react4.useMemo)(() => diagnosticoStock.filter((d2) => idsProductosDelLocalActivo.has(d2.productoId)), [diagnosticoStock, idsProductosDelLocalActivo]);
   const descuadresPendientes = (0, import_react4.useMemo)(() => diagnosticoStock.filter((d2) => !d2.coincide).length, [diagnosticoStock]);
@@ -107892,10 +107995,11 @@ function GestionAlmacen() {
       consumo[m22.productoId] = (consumo[m22.productoId] || 0) + aporte;
     });
     const totalSalidas = Object.values(consumo).reduce((a22, x3) => a22 + x3, 0);
-    const baseConsumo = totalSalidas > 0;
     const clasificables = productos.filter((p22) => !esUtillaje(p22));
+    const unidadesINV17 = new Map(clasificables.map((p22) => [p22.id, Math.max(0, consumoProductoINV17(resumenConsumoINV17, p22, consumo[p22.id] || 0))]));
+    const baseConsumo = totalSalidas > 0 || [...unidadesINV17.values()].some((u) => u > 0);
     const conValor = clasificables.map((p22) => {
-      const unidades = Math.max(0, consumo[p22.id] || 0);
+      const unidades = unidadesINV17.get(p22.id) || 0;
       const costo = Number(p22.costo) || 0;
       const valor = baseConsumo ? unidades * costo : (Number(p22.stock) || 0) * costo;
       return { id: p22.id, valor, unidades, rotacion: (Number(p22.stock) || 0) > 0 ? unidades / (Number(p22.stock) || 1) : null };
@@ -107919,7 +108023,7 @@ function GestionAlmacen() {
       detalle[x3.id] = { valor: x3.valor, unidades: x3.unidades, rotacion: x3.rotacion };
     });
     return { mapa, detalle, baseConsumo };
-  }, [productos, movimientos]);
+  }, [productos, movimientos, resumenConsumoINV17]);
   const clasificacionABC = analisisABC.mapa;
   const analisisABCDelLocalActivo = (0, import_react4.useMemo)(() => {
     const hace12meses = /* @__PURE__ */ new Date();
@@ -107932,10 +108036,11 @@ function GestionAlmacen() {
       consumo[m22.productoId] = (consumo[m22.productoId] || 0) + aporte;
     });
     const totalSalidas = Object.values(consumo).reduce((a22, x3) => a22 + x3, 0);
-    const baseConsumo = totalSalidas > 0;
     const clasificables = productosDelLocalActivo.filter((p22) => !esUtillaje(p22));
+    const unidadesINV17 = new Map(clasificables.map((p22) => [p22.id, Math.max(0, consumoProductoINV17(resumenConsumoINV17, p22, consumo[p22.id] || 0))]));
+    const baseConsumo = totalSalidas > 0 || [...unidadesINV17.values()].some((u) => u > 0);
     const conValor = clasificables.map((p22) => {
-      const unidades = Math.max(0, consumo[p22.id] || 0);
+      const unidades = unidadesINV17.get(p22.id) || 0;
       const costo = Number(p22.costo) || 0;
       const valor = baseConsumo ? unidades * costo : (Number(p22.stock) || 0) * costo;
       return { id: p22.id, valor, unidades, rotacion: (Number(p22.stock) || 0) > 0 ? unidades / (Number(p22.stock) || 1) : null };
@@ -107959,7 +108064,7 @@ function GestionAlmacen() {
       detalle[x3.id] = { valor: x3.valor, unidades: x3.unidades, rotacion: x3.rotacion };
     });
     return { mapa, detalle, baseConsumo };
-  }, [productosDelLocalActivo, movimientosDelLocalActivo]);
+  }, [productosDelLocalActivo, movimientosDelLocalActivo, resumenConsumoINV17]);
   const clasificacionABCDelLocalActivo = analisisABCDelLocalActivo.mapa;
   const pedidosPendientes = (0, import_react4.useMemo)(() => pedidos2.filter((p22) => p22.estado !== "Recibido"), [pedidos2]);
   const margenPromedio = (0, import_react4.useMemo)(() => {
@@ -107987,7 +108092,7 @@ function GestionAlmacen() {
     const hoy = /* @__PURE__ */ new Date();
     return productos.map((p22) => {
       const movimientosProducto = movimientos.filter((m22) => m22.productoId === p22.id);
-      const resumen = resumenConsumoProductoPM09(movimientosProducto);
+      const resumen = rotacionProductoINV17(resumenConsumoINV17, p22, resumenConsumoProductoPM09(movimientosProducto));
       const cantSalidas = resumen.cantidad;
       if (cantSalidas <= 0 || !resumen.primeraFecha) {
         return { ...p22, cantSalidas: 0, consumoDiario: null, dias: null, rotacion: null };
@@ -107999,7 +108104,7 @@ function GestionAlmacen() {
       const rotacion = dias ? 365 / dias : null;
       return { ...p22, cantSalidas, consumoDiario, dias, rotacion, diasConDatos: diasTranscurridos };
     });
-  }, [productos, movimientos]);
+  }, [productos, movimientos, resumenConsumoINV17]);
   const patronesDesviacionConteo = (0, import_react4.useMemo)(() => {
     const porProducto = {};
     movimientos.filter((m22) => {
@@ -108663,7 +108768,8 @@ function GestionAlmacen() {
       productosSinMovimiento: productosSinMovimientoDelLocalActivo,
       valorInventario: valorInventarioDelLocalActivo,
       margenPorProducto: margenPorProductoDelLocalActivo,
-      patronesDesviacionConteo: patronesDesviacionConteoDelLocalActivo
+      patronesDesviacionConteo: patronesDesviacionConteoDelLocalActivo,
+      avisoConsumo: avisoConsumoINV17({ resumen: resumenConsumoINV17 && resumenConsumoINV17.localId === localActivoId ? resumenConsumoINV17 : null, nube: typeof window !== "undefined" && window.__nubeActiva === true, movimientosDescargados: movimientosDelLocalActivo.length })
     }
   ), tab === "resultados" && /* @__PURE__ */ import_react4.default.createElement(
     Resultados,
@@ -108911,7 +109017,7 @@ function GestionAlmacen() {
       establecerPin,
       activarModoEmpleado
     }
-  ), tab === "auditoria" && /* @__PURE__ */ import_react4.default.createElement(Auditoria, { auditoria, cargarPaginaAuditoria, auditoriaDesdeServidor, auditoriaHayMas, auditoriaCargando, auditoriaError }), tab === "diagnostico" && /* @__PURE__ */ import_react4.default.createElement(DiagnosticoStock, { diagnostico: diagnosticoStockDelLocalActivo, corregirProducto, movimientosParaReconciliar }), tab === "notificaciones" && /* @__PURE__ */ import_react4.default.createElement(Notificaciones, { localActivoId }), tab === "errores_sistema" && /* @__PURE__ */ import_react4.default.createElement(ErroresSistema, { diagnosticoLegadosPM10 }), tab === "locales" && /* @__PURE__ */ import_react4.default.createElement(Locales, { locales, localActivoId, esPropietario: esPropietarioPM29, fallosGuardado, registrarAuditoria, crearLocal, actualizarLocal, desactivarLocal, cambiarLocalActivo: cambiarLocalActivoConVista, configEmpresa, empresas, setEmpresas, marcarFormularioAbiertoPM15, plantasLocales, espaciosLocales, crearPlantaLocal, actualizarPlantaLocal, desactivarPlantaLocal, eliminarPlantaLocal, crearEspacioLocal, actualizarEspacioLocal, desactivarEspacioLocal, eliminarEspacioLocal }), tab === "descuentos" && /* @__PURE__ */ import_react4.default.createElement(PoliticasDescuentos, { empresa: empresaDelLocalActivo, localId: localActivoId, localNombre: locales.find((l22) => l22.id === localActivoId)?.nombre || "", esPropietario: esPropietarioPM29 }), tab === "configuracion" && /* @__PURE__ */ import_react4.default.createElement(ConfiguracionLocal, { empresa: empresaDelLocalActivo, localId: localActivoId, localNombre: locales.find((l22) => l22.id === localActivoId)?.nombre || "", esPropietario: esPropietarioPM29, empleados, procesarColaFiscalQaC07D, cargarMapaConfiguracionSala: cargarMapaConfiguracionSalaA07 }));
+  ), tab === "auditoria" && /* @__PURE__ */ import_react4.default.createElement(Auditoria, { auditoria, cargarPaginaAuditoria, auditoriaDesdeServidor, auditoriaHayMas, auditoriaCargando, auditoriaError }), tab === "diagnostico" && /* @__PURE__ */ import_react4.default.createElement(DiagnosticoStock, { diagnostico: diagnosticoStockDelLocalActivo, corregirProducto, movimientosParaReconciliar, reconciliacionServidor: reconciliacionServidorINV09, registrarApertura: registrarAperturaINV10 }), tab === "notificaciones" && /* @__PURE__ */ import_react4.default.createElement(Notificaciones, { localActivoId }), tab === "errores_sistema" && /* @__PURE__ */ import_react4.default.createElement(ErroresSistema, { diagnosticoLegadosPM10 }), tab === "locales" && /* @__PURE__ */ import_react4.default.createElement(Locales, { locales, localActivoId, esPropietario: esPropietarioPM29, fallosGuardado, registrarAuditoria, crearLocal, actualizarLocal, desactivarLocal, cambiarLocalActivo: cambiarLocalActivoConVista, configEmpresa, empresas, setEmpresas, marcarFormularioAbiertoPM15, plantasLocales, espaciosLocales, crearPlantaLocal, actualizarPlantaLocal, desactivarPlantaLocal, eliminarPlantaLocal, crearEspacioLocal, actualizarEspacioLocal, desactivarEspacioLocal, eliminarEspacioLocal }), tab === "descuentos" && /* @__PURE__ */ import_react4.default.createElement(PoliticasDescuentos, { empresa: empresaDelLocalActivo, localId: localActivoId, localNombre: locales.find((l22) => l22.id === localActivoId)?.nombre || "", esPropietario: esPropietarioPM29 }), tab === "configuracion" && /* @__PURE__ */ import_react4.default.createElement(ConfiguracionLocal, { empresa: empresaDelLocalActivo, localId: localActivoId, localNombre: locales.find((l22) => l22.id === localActivoId)?.nombre || "", esPropietario: esPropietarioPM29, empleados, procesarColaFiscalQaC07D, cargarMapaConfiguracionSala: cargarMapaConfiguracionSalaA07 }));
   // PM13-P04.2: claves estables de capacidad de consulta, separadas del texto visible y de la navegacion.
   const CAPACIDADES_CONSULTA_PANTALLA = Object.freeze({
     dashboard: "ABC_PANTALLA_DASHBOARD_CONSULTAR",
@@ -112018,7 +112124,67 @@ body: JSON.stringify({ titulo: "Stock bajo", cuerpo: `${aviso.producto.nombre} b
   }
   return { aplicarMovimientoStock, aplicarLoteMovimientosStock, recuperarOperacionStock, calcularStockTeorico, registrarProductoSnapshot, obtenerProductoActual: productoActual };
 }
-function crearLogicaReconciliacion({ productos, setProductos, movimientos, setMovimientos, registrarAuditoria, localActivoId }) {
+// INV-09 (23/12/2026): para los productos del servidor, el diagnóstico sale del cálculo del
+// servidor (stock frente a la suma de sus movimientos). Sin ese cálculo, «Sin comprobar».
+function filaDiagnosticoServidorINV09(p22, reconciliacion) {
+  const fila = reconciliacion && reconciliacion.ok && reconciliacion.porProducto ? reconciliacion.porProducto.get(p22.id) : null;
+  const base = { productoId: p22.id, nombre: p22.nombre, deficitCache: 0, deficitReal: 0 };
+  if (!fila) {
+    const stock = Number(p22.stock) || 0;
+    return { ...base, stockCache: stock, teoricoCache: stock, teoricoReal: null, diferencia: 0, coincide: true, estado: "SIN_COMPROBAR", importe: 0, numMovimientos: 0, ultimoMovimiento: null, origen: "SIN_COMPROBAR", conApertura: false };
+  }
+  const redondear = (x) => Math.round((Number(x) || 0) * 1e6) / 1e6;
+  const diferencia = redondear(fila.diferencia);
+  const coincide = Math.abs(diferencia) < 1e-6;
+  return {
+    ...base,
+    stockCache: redondear(fila.stock),
+    teoricoCache: redondear(fila.stock),
+    teoricoReal: redondear(fila.movimientos),
+    diferencia,
+    coincide,
+    estado: coincide ? "OK" : "DISCREPANCIA",
+    importe: Math.round(diferencia * (Number(p22.costo) || 0) * 100) / 100,
+    numMovimientos: Number(fila.numMovimientos) || 0,
+    ultimoMovimiento: fila.ultimoMovimiento ? String(fila.ultimoMovimiento).slice(0, 10) : null,
+    origen: "SERVIDOR",
+    conApertura: fila.conApertura === true
+  };
+}
+async function consultarReconciliacionServidorINV09({ empresaId, localId }) {
+  if (typeof window === "undefined" || window.__nubeActiva !== true || typeof window.getSupabaseClient !== "function") {
+    return { ok: false, error: "Sin conexión con el servidor: el stock no se puede comprobar ahora." };
+  }
+  if (!empresaId || !localId) return { ok: false, error: "Elige un local para comprobar el stock." };
+  try {
+    const cliente = await window.getSupabaseClient();
+    const { data, error } = await cliente.rpc("inv09_reconciliar_stock", { p_empresa_id: empresaId, p_local_id: localId });
+    if (error || !data || data.ok !== true) return { ok: false, error: avisoSinConexionINV29(error, "No se pudo comprobar el stock con el servidor. Vuelve a intentarlo.") };
+    const porProducto = new Map((data.productos || []).map((f2) => [f2.productoId, f2]));
+    return { ok: true, modelo: data.modelo, calculadoEn: data.calculadoEn || null, porProducto };
+  } catch (errorINV29) {
+    return { ok: false, error: avisoSinConexionINV29(errorINV29, "No se pudo comprobar el stock con el servidor. Vuelve a intentarlo.") };
+  }
+}
+async function registrarAperturaServidorINV10({ empresaId, localId }) {
+  if (typeof window === "undefined" || window.__nubeActiva !== true || typeof window.getSupabaseClient !== "function") {
+    return { ok: false, error: "Conéctate al servidor para registrar el asiento de apertura." };
+  }
+  try {
+    const cliente = await window.getSupabaseClient();
+    const { data, error } = await cliente.rpc("inv10_registrar_apertura", { p_empresa_id: empresaId, p_local_id: localId });
+    if (error) {
+      const m2 = String(error.message || "");
+      if (m2.includes("no_autorizada")) return { ok: false, error: "Solo el Propietario o el Encargado pueden registrar el asiento de apertura." };
+      if (m2.includes("stock_espacial_no_soportado")) return { ok: false, error: "Este local lleva el stock por espacios: el asiento de apertura no está disponible en ese modo." };
+      return { ok: false, error: avisoSinConexionINV29(error, "No se pudo registrar el asiento de apertura. No ha cambiado nada; vuelve a intentarlo.") };
+    }
+    return { ok: true, productos: Number(data?.productos) || 0 };
+  } catch (errorINV29) {
+    return { ok: false, error: avisoSinConexionINV29(errorINV29, "No se pudo registrar el asiento de apertura. No ha cambiado nada; vuelve a intentarlo.") };
+  }
+}
+function crearLogicaReconciliacion({ productos, setProductos, movimientos, setMovimientos, registrarAuditoria, localActivoId, reconciliacionServidor = null }) {
   const { aplicarMovimientoStock, calcularStockTeorico } = crearMotorStock({ productos, setProductos, movimientos, setMovimientos, registrarAuditoria });
   function diagnosticarStock() {
     const porProducto = /* @__PURE__ */ new Map();
@@ -112027,6 +112193,7 @@ function crearLogicaReconciliacion({ productos, setProductos, movimientos, setMo
       porProducto.get(m22.productoId).push(m22);
     }
     return productos.map((p22) => {
+      if (p22._pm07Servidor) return filaDiagnosticoServidorINV09(p22, reconciliacionServidor);
       const movimientosDelProducto = porProducto.get(p22.id) || [];
       const stockCache = Number(p22.stock) || 0;
       const deficitCache = Number(p22.deficitPendiente) || 0;
@@ -112265,14 +112432,60 @@ function usarEnvioSalidaPM19(registrarSalida) {
   return { enviar, procesando };
 }
 
-function crearLogicaProductos({ productos, setProductos, movimientos, setMovimientos, registrarAuditoria, almacenCongelado, addGasto, localActivoId, locales = [], empresaId = null, esContextoVigente = () => true }) {
+function mensajeErrorAjusteINV08(error, productos) {
+  const mensaje = String(error?.message || "");
+  const nombreDe = (id) => (productos || []).find((p22) => p22.id === id)?.nombre || "ese producto";
+  const insuf = mensaje.match(/stock_insuficiente:([^\s]+)/);
+  if (insuf) return { codigo: "stock_insuficiente", error: `No hay tanto stock de ${nombreDe(insuf[1])} en el servidor. No se ha hecho el ajuste.` };
+  if (mensaje.includes("cantidad_no_entera") || mensaje.includes("precision")) return { codigo: "cantidad_invalida", error: "Uno de los productos no admite decimales. En Productos, marca «¿Se cuenta con decimales?» o usa una cantidad entera." };
+  if (mensaje.includes("ajuste_no_autorizado")) return { codigo: "no_autorizado", error: "Solo el Propietario o el Encargado pueden hacer ajustes entre productos." };
+  if (mensaje.includes("contexto_no_autorizado")) return { codigo: "contexto_no_autorizado", error: "No tienes acceso a este local." };
+  if (mensaje.includes("stock_espacial_no_soportado")) return { codigo: "stock_espacial", error: "Este local lleva el stock por espacios y el ajuste entre productos todavía no está disponible en ese modo." };
+  if (mensaje.includes("producto_repetido")) return { codigo: "producto_repetido", error: "Elige dos productos distintos." };
+  if (mensaje.includes("cantidad_invalida")) return { codigo: "cantidad_invalida", error: "Indica cuánto sale y cuánto entra." };
+  if (mensaje.includes("stock_no_configurado") || mensaje.includes("local_inactivo")) return { codigo: "stock_no_operativo", error: "El stock de alguno de los productos no está operativo en este local." };
+  if (mensaje.includes("operation_id_conflict")) return { codigo: "operation_id_conflict", error: "Este ajuste ya se guardó con otros datos. Actualiza la pantalla." };
+  return { codigo: "conflicto_persistencia", error: avisoSinConexionINV29(error, "No se pudo hacer el ajuste en el servidor. No ha cambiado nada; vuelve a intentarlo.") };
+}
+async function ajustarEntreProductosServidorINV08({ empresaId, localId, operationId, origenId, cantidadOrigen, destinoId, cantidadDestino, motivo, productos, setProductos, setMovimientos, esContextoVigente = () => true }) {
+  if (typeof window === "undefined" || window.__nubeActiva !== true || typeof window.getSupabaseClient !== "function") {
+    return { ok: false, error: "Con\xE9ctate al servidor para hacer el ajuste. No ha cambiado nada." };
+  }
+  if (!empresaId || !localId) return { ok: false, error: "Elige un local antes de hacer el ajuste." };
+  let resultado;
+  try {
+    const cliente = await window.getSupabaseClient();
+    const respuesta = await cliente.rpc("inv08_ajustar_entre_productos", {
+      p_operation_id: operationId,
+      p_empresa_id: empresaId,
+      p_local_id: localId,
+      p_origen_id: origenId,
+      p_cantidad_origen: cantidadOrigen,
+      p_destino_id: destinoId,
+      p_cantidad_destino: cantidadDestino,
+      p_motivo: String(motivo || "")
+    });
+    if (respuesta.error) throw respuesta.error;
+    resultado = respuesta.data;
+    if (resultado?.ok !== true) throw new Error("ajuste_respuesta_invalida");
+  } catch (error) {
+    return { ok: false, ...mensajeErrorAjusteINV08(error, productos) };
+  }
+  try {
+    await sincronizarStockPm07({ setProductos, setMovimientos, empresaId, localActivoId: localId, esContextoVigente });
+  } catch {
+    // El ajuste ya está confirmado en el servidor; se verá al recargar.
+  }
+  return resultado;
+}
+function crearLogicaProductos({ productos, setProductos, movimientos, setMovimientos, registrarAuditoria, almacenCongelado, addGasto, localActivoId, locales = [], empresaId = null, esContextoVigente = () => true, ajustarServidor = null }) {
   function productoEsDelLocalActivo(prod) {
     if (!prod) return false;
     if (!localActivoId) return true;
     return prod.localId === localActivoId;
   }
   const { aplicarMovimientoStock } = crearMotorStock({ productos, setProductos, movimientos, setMovimientos, registrarAuditoria });
-  function ajustarProductoPorOtro({ productoOrigenId, productoDestinoId, cantidadOrigen, cantidadDestino, motivo }) {
+  async function ajustarProductoPorOtro({ productoOrigenId, productoDestinoId, cantidadOrigen, cantidadDestino, motivo }) {
     const contextoAjuste = validarContextoEscrituraPM10({ localActivoId, locales });
     if (!contextoAjuste.ok) return contextoAjuste;
     if (almacenCongelado) return { ok: false, error: "El almac\xE9n est\xE1 congelado por un conteo en curso." };
@@ -112287,6 +112500,31 @@ function crearLogicaProductos({ productos, setProductos, movimientos, setMovimie
     if (cantSale <= 0 || cantEntra <= 0) return { ok: false, error: "Indica cu\xE1nto sale y cu\xE1nto entra." };
     if (cantSale > (Number(origen.stock) || 0)) {
       return { ok: false, error: `No hay tanto stock de ${origen.nombre}: quedan ${fmt(origen.stock)}.` };
+    }
+    if (typeof window !== "undefined" && window.__nubeActiva === true && typeof ajustarServidor === "function") {
+      const operationIdServidor = `inv08-ajuste:${uid()}`;
+      const r2 = await ajustarServidor({ operationId: operationIdServidor, origenId: productoOrigenId, cantidadOrigen: cantSale, destinoId: productoDestinoId, cantidadDestino: cantEntra, motivo: motivo || "" });
+      if (!r2 || r2.ok !== true) return { ok: false, error: r2?.error || "No se pudo hacer el ajuste en el servidor. No ha cambiado nada." };
+      const diferenciaServidor = typeof r2.diferencia === "number" ? r2.diferencia : null;
+      let aviso = "";
+      if (diferenciaServidor === null) {
+        aviso = "Ajuste hecho. No se ha anotado la diferencia de valor como gasto porque falta el coste de alguno de los productos.";
+      } else if (!r2.replayed && Math.abs(diferenciaServidor) >= 0.01 && addGasto) {
+        const g2 = addGasto({
+          id: `inv08-gasto:${operationIdServidor}`,
+          operationIdAjuste: operationIdServidor,
+          concepto: `Ajuste ${origen.nombre} \u2192 ${destino.nombre}${motivo ? " \xB7 " + motivo : ""}`,
+          importe: Number((-diferenciaServidor).toFixed(2)),
+          fecha: todayISO(),
+          localId: localActivoId || origen.localId || destino.localId || null
+        });
+        if (g2 && g2.ok === false) aviso = `Ajuste hecho en el stock, pero no se pudo anotar el gasto: ${g2.error}`;
+      }
+      registrarAuditoria(
+        "Ajuste entre productos",
+        `${fmt(cantSale)} de ${origen.nombre} \u2192 ${fmt(cantEntra)} de ${destino.nombre}${diferenciaServidor === null ? " \xB7 sin coste" : " \xB7 diferencia \u20AC" + fmt(Math.abs(diferenciaServidor))}${motivo ? " \xB7 " + motivo : ""}`
+      );
+      return { ok: true, operationId: operationIdServidor, costoSale: r2.valorSale, costoEntra: r2.valorEntra, diferencia: diferenciaServidor, aviso };
     }
     const costoSale = cantSale * (Number(origen.costo) || 0);
     const costoEntra = cantEntra * (Number(destino.costo) || 0);
@@ -112809,6 +113047,7 @@ function crearLogicaPedidos({ pedidos: pedidos2, setPedidos, productos, proveedo
       return errorValidacionPM10("conflicto_persistencia", "recepcion", "Conéctate al servidor para dar entrada a la mercancía. El pedido no se ha marcado como recibido.");
     }
     const opServidor = operationIdServidorRecepcionPedidoINV04(pedido, firmaSolicitud);
+    let aplicadoLocalINV29 = false;
 
     if (!resultado) {
     const validacion = validarRecepcionPedidoPM10({ pedido, lineas, productos, localActivoId, modo: "directo" });
@@ -112842,6 +113081,7 @@ function crearLogicaPedidos({ pedidos: pedidos2, setPedidos, productos, proveedo
       operacionesRecepcionPM11Memoria.delete(opId);
       return errorValidacionPM10("conflicto_estado_previo", "recepcion", "No se pudo completar la recepción.");
     }
+    aplicadoLocalINV29 = true;
     }
 
     const servidor = await confirmarRecepcionServidor({
@@ -112853,6 +113093,7 @@ function crearLogicaPedidos({ pedidos: pedidos2, setPedidos, productos, proveedo
       origen: "pedido"
     });
     if (!servidor || servidor.ok !== true) {
+      if (aplicadoLocalINV29) deshacerRecepcionLocalINV29({ operationId: opId, lineasResueltas: resultado.lineasResueltas, setProductos, setMovimientos });
       operacionesRecepcionPM11Memoria.set(opId, { pedidoId: pedido.id, firmaSolicitud, estado: "pendiente_servidor", resultado });
       return errorValidacionPM10("conflicto_persistencia", "recepcion", `${servidor?.error || "El servidor no confirmó la entrada de stock."} El pedido no se ha marcado como recibido; vuelve a pulsar para reintentar.`);
     }
@@ -112874,7 +113115,7 @@ function crearLogicaPedidos({ pedidos: pedidos2, setPedidos, productos, proveedo
       const actualizado = aplicarRecepcionPedidoPM10(pe2, resultado.lineasResueltas);
       return { ...actualizado, recepcionesPM11: [...(Array.isArray(pe2.recepcionesPM11) ? pe2.recepcionesPM11 : []), evento] };
     }));
-    return { ok: true, replayed: false, operationId: opId, avisos: resultado.avisos || [], lineasResueltas: resultado.lineasResueltas };
+    return { ok: true, replayed: false, operationId: opId, avisos: resultado.avisos || [], lineasResueltas: resultado.lineasResueltas, avisoCoste: servidor.avisoCoste || null };
   }
   return { crearPedido, actualizarPedido, eliminarPedido, recibirPedido, cerrarPedido };
 }
@@ -113716,8 +113957,8 @@ function mensajeErrorProduccionINV01(error, productos, accion) {
   if (mensaje.includes("produccion_ya_anulada")) return { codigo: "ya_anulada", error: "Esta producción ya se anuló." };
   if (mensaje.includes("operation_id_conflict")) return { codigo: "operation_id_conflict", error: "Esta producción ya se registró con otros datos. Actualiza la pantalla." };
   return accion === "anular"
-    ? { codigo: "conflicto_persistencia", error: "No se pudo anular con el servidor. La producción sigue registrada; vuelve a intentarlo." }
-    : { codigo: "conflicto_persistencia", error: "No se pudo registrar la producción en el servidor. No se ha guardado; vuelve a pulsar para reintentar." };
+    ? { codigo: "conflicto_persistencia", error: avisoSinConexionINV29(error, "No se pudo anular con el servidor. La producción sigue registrada; vuelve a intentarlo.") }
+    : { codigo: "conflicto_persistencia", error: avisoSinConexionINV29(error, "No se pudo registrar la producción en el servidor. No se ha guardado; vuelve a pulsar para reintentar.") };
 }
 async function registrarProduccionServidorINV01({ empresaId, localId, operationId, consumos, elaborado, datos, productos, setProductos, setMovimientos, esContextoVigente = () => true }) {
   if (typeof window === "undefined" || window.__nubeActiva !== true || typeof window.getSupabaseClient !== "function") {
@@ -113935,7 +114176,7 @@ async function confirmarVentaEncargoServidorINV05({ empresaId, localId, encargo,
     if (mensaje.includes("no_autorizad")) return { ok: false, codigo: "no_autorizado", error: "Tu cargo no permite registrar esta venta en el local." };
     if (mensaje.includes("stock_no_configurado") || mensaje.includes("local_inactivo")) return { ok: false, codigo: "stock_no_operativo", error: "El stock de algún producto del encargo no está operativo en el local." };
     if (mensaje.includes("operation_id_conflict")) return { ok: false, codigo: "operation_id_conflict", error: "Esta entrega ya se registró con otros datos. Actualiza la pantalla y revisa el encargo." };
-    return { ok: false, codigo: "conflicto_persistencia", error: "No se pudo confirmar la entrega con el servidor. El encargo no se ha marcado como entregado; vuelve a pulsar para reintentar." };
+    return { ok: false, codigo: "conflicto_persistencia", error: avisoSinConexionINV29(error, "No se pudo confirmar la entrega con el servidor. El encargo no se ha marcado como entregado; vuelve a pulsar para reintentar.") };
   }
   try {
     await sincronizarStockPm07({ setProductos, setMovimientos, empresaId, localActivoId: localId, esContextoVigente });
@@ -113972,7 +114213,7 @@ async function revertirVentaEncargoServidorINV05({ empresaId, localId, encargo, 
     if (mensaje.includes("venta_stock_ya_revertida")) return { ok: true, replayed: true, movimientos: [] };
     if (mensaje.includes("no_autorizad")) return { ok: false, codigo: "no_autorizado", error: "Solo el Propietario o el Encargado pueden devolver un encargo entregado." };
     if (mensaje.includes("operation_id_conflict")) return { ok: false, codigo: "operation_id_conflict", error: "Esta devolución ya se registró con otros datos. Actualiza la pantalla y revisa el encargo." };
-    return { ok: false, codigo: "conflicto_persistencia", error: "No se pudo confirmar la devolución con el servidor. El encargo sigue entregado; vuelve a pulsar para reintentar." };
+    return { ok: false, codigo: "conflicto_persistencia", error: avisoSinConexionINV29(error, "No se pudo confirmar la devolución con el servidor. El encargo sigue entregado; vuelve a pulsar para reintentar.") };
   }
   try {
     await sincronizarStockPm07({ setProductos, setMovimientos, empresaId, localActivoId: localId, esContextoVigente });
@@ -119663,8 +119904,6 @@ function crearLogicaAlbaranes({
             avisos.push({ nombre: prod.nombre, anterior: costoAnterior, nuevo: costoUnitario, variacion });
           }
         }
-        const stockTotal = stockAnterior + unidadesTotales;
-        const costoPonderado = stockTotal > 0 ? (stockAnterior * costoAnterior + unidadesTotales * costoUnitario) / stockTotal : costoUnitario;
         const resultadoMovimientoPM10 = aplicarMovimientoStock({
           productoId: prod.id,
           cantidad: unidadesTotales,
@@ -119681,7 +119920,6 @@ function crearLogicaAlbaranes({
         if (!resultadoMovimientoPM10.yaExistia) setProductos((s22) => s22.map(
           (p22) => p22.id === prod.id ? {
             ...p22,
-            costo: costoUnitario > 0 ? Number(costoPonderado.toFixed(4)) : p22.costo,
             ivaCompra: Number(ln2.ivaPct) || p22.ivaCompra || 10,
             udsPorCaja: uds,
             proveedorId: p22.proveedorId || proveedorId,
@@ -119689,7 +119927,7 @@ function crearLogicaAlbaranes({
             unidadContenido: ln2.unidadContenido || p22.unidadContenido || ""
           } : p22
         ));
-        lineasResueltas.push({ ...ln2, productoId: prod.id, unidadesEntradas: unidadesTotales });
+        lineasResueltas.push({ ...ln2, productoId: prod.id, unidadesEntradas: unidadesTotales, costoUnitarioINV11: costoUnitario });
       } else {
         const nuevoId = `${claveEfectoRecepcionPM11}:producto-auto:${idxRecepcionPM10}`;
         const nuevoYaCreadoPM10 = productos.find((p22) => p22.id === nuevoId);
@@ -119735,7 +119973,7 @@ function crearLogicaAlbaranes({
           motivo: `${motivoDoc} · alta automática`
         });
         if (!resultadoAltaPM10.ok) return;
-        lineasResueltas.push({ ...ln2, productoId: nuevoId, unidadesEntradas: unidadesTotales });
+        lineasResueltas.push({ ...ln2, productoId: nuevoId, unidadesEntradas: unidadesTotales, costoUnitarioINV11: costoUnitario });
       }
     });
     if (lineasResueltas.length !== lineas.length) return errorValidacionPM10("conflicto_movimiento_stock", "lineas", "No se pudieron aplicar todas las líneas de la recepción.");
@@ -119780,6 +120018,31 @@ function crearLogicaAlbaranes({
     procesarRecepcion._pm10Resultados.set(claveEfectoRecepcionPM11, resultadoRecepcionPM10);
     return resultadoRecepcionPM10;
   }
+  // INV-11: el coste medio lo calcula el servidor, y solo con la entrada ya confirmada.
+  function costesRecepcionINV11(lineasResueltas) {
+    const porProducto = new Map();
+    (Array.isArray(lineasResueltas) ? lineasResueltas : []).forEach((linea) => {
+      const unidades = Number(linea?.unidadesEntradas) || 0;
+      const coste = Number(linea?.costoUnitarioINV11) || 0;
+      if (!linea?.productoId || unidades <= 0 || coste <= 0) return;
+      const acumulado = porProducto.get(linea.productoId) || { unidades: 0, importe: 0 };
+      acumulado.unidades += unidades;
+      acumulado.importe += unidades * coste;
+      porProducto.set(linea.productoId, acumulado);
+    });
+    return [...porProducto.entries()].sort((a, b) => String(a[0]).localeCompare(String(b[0]))).map(([productoId, a]) => ({ productoId, costoUnitario: Number((a.importe / a.unidades).toFixed(6)) }));
+  }
+  async function aplicarCosteRecepcionServidorINV11({ cliente, operationId, empresaId, localId, lineasResueltas }) {
+    const costes = costesRecepcionINV11(lineasResueltas);
+    if (!costes.length) return { ok: true, productos: [] };
+    try {
+      const respuesta = await cliente.rpc("inv11_aplicar_coste_recepcion", { p_operation_id: operationId, p_empresa_id: empresaId, p_local_id: localId, p_costes: costes });
+      if (respuesta.error || !respuesta.data || respuesta.data.ok !== true) throw respuesta.error || new Error("sin respuesta");
+      return { ok: true, productos: Array.isArray(respuesta.data.productos) ? respuesta.data.productos : [] };
+    } catch (error) {
+      return { ok: false, error: "La mercancía ha entrado, pero el coste medio no se ha podido actualizar en el servidor. Revisa el coste del producto." };
+    }
+  }
   async function confirmarRecepcionServidorPM10({ lineasResueltas, productosNuevos = [], operationId, documentoId, documentoNumero, origen = "albaran" }) {
     if (typeof window === "undefined" || !window.__nubeActiva || typeof window.getSupabaseClient !== "function") {
       return { ok: false, error: "La recepción necesita una sesión sincronizada para confirmar productos y stock en el servidor." };
@@ -119817,9 +120080,15 @@ function crearLogicaAlbaranes({
       });
       if (respuesta.error) throw respuesta.error;
       if (!respuesta.data || respuesta.data.ok !== true) return { ok: false, error: "El servidor no confirmó la entrada de stock." };
-      return respuesta.data;
+      // INV-11: con la entrada ya confirmada, el servidor calcula el coste medio y la pantalla usa el suyo.
+      const costeINV11 = await aplicarCosteRecepcionServidorINV11({ cliente, operationId, empresaId, localId: localActivoId, lineasResueltas });
+      if (costeINV11.ok && costeINV11.productos.length) {
+        const nuevos = new Map(costeINV11.productos.map((fila) => [fila.productoId, Number(fila.costoNuevo)]));
+        setProductos((s22) => s22.map((p22) => nuevos.has(p22.id) && Number.isFinite(nuevos.get(p22.id)) ? { ...p22, costo: nuevos.get(p22.id) } : p22));
+      }
+      return { ...respuesta.data, costesINV11: costeINV11.ok ? costeINV11.productos : [], avisoCoste: costeINV11.ok ? null : costeINV11.error };
     } catch (error) {
-      return { ok: false, error: `No se pudo confirmar la recepción en servidor: ${error?.message || "error desconocido"}` };
+      return { ok: false, error: esSinConexionINV29(error) ? "Sin conexi\xF3n con el servidor. La entrada de mercanc\xEDa no se ha registrado; vuelve a intentarlo." : `No se pudo confirmar la recepción en servidor: ${error?.message || "error desconocido"}` };
     }
   }
   async function confirmarAlbaran(alb) {
@@ -119884,6 +120153,7 @@ function crearLogicaAlbaranes({
       documentoNumero: alb.numero
     });
     if (!recepcionServidorPM10.ok) {
+      if (!replayedRecepcionPM10) deshacerRecepcionLocalINV29({ operationId: operationIdRecepcionAlbaranINV03(alb), lineasResueltas, setProductos, setMovimientos });
       return errorValidacionPM10("conflicto_persistencia", "recepcion", recepcionServidorPM10.error);
     }
     if (pedidoLigado && !replayedRecepcionPM10) {
@@ -119936,6 +120206,9 @@ function crearLogicaAlbaranes({
     salidaPM11.replayed = replayedRecepcionPM10;
     salidaPM11.operationId = `pm11-albaran:${albaranId}`;
     salidaPM11.lineasResueltas = lineasResueltas;
+    // INV-11: la entrada está confirmada; si el coste medio no se pudo actualizar, se avisa.
+    salidaPM11.avisoCoste = recepcionServidorPM10.avisoCoste || null;
+    if (salidaPM11.avisoCoste) registrarAuditoria("Coste medio sin actualizar", `Albar\xE1n ${alb.numero || "s/n"} \xB7 ${empresaId}/${localActivoId}`);
     return salidaPM11;
   }
   async function anularAlbaran(alb) {
@@ -120355,7 +120628,77 @@ function validarResponsableRegistroAceitePM19(responsable) {
   if (!limpio) return { ok: false, codigo: "responsable_obligatorio", error: "Indica qui\xE9n hace el cambio o relleno." };
   return { ok: true, responsable: limpio };
 }
-function crearLogicaAceite({ freidoras, setFreidoras, registrosAceite, setRegistrosAceite, productos, setProductos, movimientos, setMovimientos, registrarAuditoria, localActivoId, locales = [] }) {
+// INV-07: aceite de freidoras en el servidor.
+function mensajeErrorAceiteINV07(error, nombreAceite) {
+  const mensaje = String(error?.message || "");
+  const nombre = nombreAceite || "aceite";
+  if (mensaje.includes("stock_insuficiente")) return { codigo: "stock_insuficiente", error: `No queda bastante ${nombre} en el stock. Registra la entrada del aceite o haz un recuento antes. No se ha guardado.` };
+  if (mensaje.includes("cantidad_no_entera") || mensaje.includes("precision")) return { codigo: "cantidad_invalida", error: `Los litros no son una cantidad entera de ${nombre}. En Productos, marca «¿Se cuenta con decimales?» para este aceite.` };
+  if (mensaje.includes("aceite_no_autorizado")) return { codigo: "no_autorizado", error: "Solo el Propietario, el Encargado o Churrero/a pueden registrar el aceite." };
+  if (mensaje.includes("contexto_no_autorizado")) return { codigo: "contexto_no_autorizado", error: "No tienes acceso a este local." };
+  if (mensaje.includes("stock_espacial_no_soportado")) return { codigo: "stock_espacial", error: "Este local lleva el stock por espacios y el aceite todavía no está disponible en ese modo." };
+  if (mensaje.includes("stock_no_configurado") || mensaje.includes("local_inactivo")) return { codigo: "stock_no_operativo", error: `El stock de ${nombre} no está operativo en este local.` };
+  if (mensaje.includes("consumo_ya_anulado")) return { codigo: "ya_anulado", error: "Este registro ya se había anulado." };
+  if (mensaje.includes("operation_id_conflict")) return { codigo: "operation_id_conflict", error: "Este registro ya se guardó con otros datos. Actualiza la pantalla." };
+  return { codigo: "conflicto_persistencia", error: avisoSinConexionINV29(error, "No se pudo guardar en el servidor. No se ha guardado; vuelve a intentarlo.") };
+}
+async function registrarConsumoAceiteServidorINV07({ empresaId, localId, operationId, productoId, cantidad, datos, productos, setProductos, setMovimientos, esContextoVigente = () => true }) {
+  if (typeof window === "undefined" || window.__nubeActiva !== true || typeof window.getSupabaseClient !== "function") {
+    return { ok: false, error: "Con\xE9ctate al servidor para registrar el aceite. No se ha guardado." };
+  }
+  if (!empresaId || !localId) return { ok: false, error: "Elige un local antes de registrar el aceite." };
+  const nombre = (productos || []).find((p22) => p22.id === productoId)?.nombre;
+  let resultado;
+  try {
+    const cliente = await window.getSupabaseClient();
+    const respuesta = await cliente.rpc("inv07_registrar_consumo_aceite", {
+      p_operation_id: operationId,
+      p_empresa_id: empresaId,
+      p_local_id: localId,
+      p_producto_id: productoId,
+      p_cantidad: cantidad,
+      p_datos: datos || {}
+    });
+    if (respuesta.error) throw respuesta.error;
+    resultado = respuesta.data;
+    if (resultado?.ok !== true) throw new Error("aceite_respuesta_invalida");
+  } catch (error) {
+    return { ok: false, ...mensajeErrorAceiteINV07(error, nombre) };
+  }
+  try {
+    await sincronizarStockPm07({ setProductos, setMovimientos, empresaId, localActivoId: localId, esContextoVigente });
+  } catch {
+    // El stock ya está confirmado en el servidor; se verá al recargar.
+  }
+  return { ok: true, replayed: !!resultado.replayed, operationId, saldo: resultado.saldo || null };
+}
+async function anularConsumoAceiteServidorINV07({ empresaId, localId, operationId, consumoOperationId, motivo, setProductos, setMovimientos, esContextoVigente = () => true }) {
+  if (typeof window === "undefined" || window.__nubeActiva !== true || typeof window.getSupabaseClient !== "function") {
+    return { ok: false, error: "Con\xE9ctate al servidor para eliminar el registro. Sigue guardado." };
+  }
+  let resultado;
+  try {
+    const cliente = await window.getSupabaseClient();
+    const respuesta = await cliente.rpc("inv07_anular_consumo_aceite", {
+      p_operation_id: operationId,
+      p_consumo_operation_id: consumoOperationId,
+      p_motivo: String(motivo || "").trim()
+    });
+    if (respuesta.error) throw respuesta.error;
+    resultado = respuesta.data;
+    if (resultado?.ok !== true) throw new Error("anulacion_respuesta_invalida");
+  } catch (error) {
+    const m2 = mensajeErrorAceiteINV07(error);
+    return { ok: false, codigo: m2.codigo, error: m2.codigo === "conflicto_persistencia" ? avisoSinConexionINV29(error, "No se pudo devolver el aceite en el servidor. El registro sigue guardado; vuelve a intentarlo.") : m2.error };
+  }
+  try {
+    await sincronizarStockPm07({ setProductos, setMovimientos, empresaId, localActivoId: localId, esContextoVigente });
+  } catch {
+    // El stock ya está confirmado en el servidor; se verá al recargar.
+  }
+  return { ok: true, replayed: !!resultado.replayed };
+}
+function crearLogicaAceite({ freidoras, setFreidoras, registrosAceite, setRegistrosAceite, productos, setProductos, movimientos, setMovimientos, registrarAuditoria, localActivoId, locales = [], registrarConsumoServidor = null, anularConsumoServidor = null }) {
   const productoEsDelLocalActivoAceite = (p22) => !!p22 && (!localActivoId || p22.localId === localActivoId);
   const freidoraEsDelLocalActivoAceite = (f22) => !!f22 && (!localActivoId || f22.localId === localActivoId);
   const registroEsDelLocalActivoAceite = (r2) => !!r2 && (!localActivoId || r2.localId === localActivoId);
@@ -120389,14 +120732,23 @@ function crearLogicaAceite({ freidoras, setFreidoras, registrosAceite, setRegist
     registrarAuditoria("Eliminar freidora", f22 ? f22.nombre : id);
     setFreidoras((s22) => s22.filter((f222) => f222.id !== id));
   }
-  function descontarAceite(productoAceiteId, litros, motivo, referencia, registroAceiteId) {
+  // INV-07: con servidor, el aceite se descuenta allí (CONSUMO_INTERNO); sin servidor (modo local de un
+  // solo equipo) se descuenta en el equipo como antes.
+  const enServidorAceiteINV07 = () => typeof window !== "undefined" && window.__nubeActiva === true && typeof registrarConsumoServidor === "function";
+  async function descontarAceite(productoAceiteId, litros, motivo, referencia, registroAceiteId, tipoRegistro) {
     if (!productoAceiteId || !(litros > 0)) return { ok: false, error: "Falta el aceite o los litros." };
     const prod = productos.find((p22) => p22.id === productoAceiteId);
     if (!prod) return { ok: false, error: "El aceite enlazado ya no existe en el cat\xE1logo." };
     if (!productoEsDelLocalActivoAceite(prod)) return { ok: false, error: "El aceite pertenece a otro local." };
     const costoUnitario = Number(prod.costo) || 0;
     const factor = litrosPorUnidadDeStock(prod);
-    const unidadesARestar = litros / factor;
+    const unidadesARestar = Number((litros / factor).toFixed(6));
+    if (enServidorAceiteINV07()) {
+      const operationId = `inv07-aceite:${registroAceiteId}`;
+      const r3 = await registrarConsumoServidor({ operationId, productoId: productoAceiteId, cantidad: unidadesARestar, datos: { registroId: registroAceiteId, freidoraId: referencia.freidoraId, tipoRegistro, litros } });
+      if (!r3 || r3.ok !== true) return { ok: false, error: r3?.error || "No se pudo registrar el aceite en el servidor. No se ha guardado." };
+      return { ok: true, operationIdServidor: operationId, coste: unidadesARestar * costoUnitario };
+    }
     const r2 = aplicarMovimientoStock({
       productoId: productoAceiteId,
       cantidad: -unidadesARestar,
@@ -120412,7 +120764,7 @@ function crearLogicaAceite({ freidoras, setFreidoras, registrosAceite, setRegist
     const stockDespues = r2.movimiento.stockPosterior;
     return { ok: true, stockRestante: stockDespues, litrosRestantes: stockDespues * factor, coste: unidadesARestar * costoUnitario };
   }
-  function registrarCambio({ freidoraId, litros, tipoCambio, observaciones, responsable }) {
+  async function registrarCambio({ freidoraId, litros, tipoCambio, observaciones, responsable }) {
     const contextoCambio = validarContextoEscrituraPM10({ localActivoId, locales });
     if (!contextoCambio.ok) return contextoCambio;
     const f22 = freidoras.find((x3) => x3.id === freidoraId);
@@ -120423,7 +120775,7 @@ function crearLogicaAceite({ freidoras, setFreidoras, registrosAceite, setRegist
     const validacionResponsable = validarResponsableRegistroAceitePM19(responsable);
     if (!validacionResponsable.ok) return validacionResponsable;
     const registroId = uid();
-    const r2 = descontarAceite(f22.productoAceiteId, litrosUsados, "Cambio de aceite", `Cambio de aceite \xB7 ${f22.nombre}`, registroId);
+    const r2 = await descontarAceite(f22.productoAceiteId, litrosUsados, "Cambio de aceite", { freidoraId, texto: `Cambio de aceite \xB7 ${f22.nombre}` }, registroId, "cambio");
     if (!r2.ok) return r2;
     const registro = {
       id: registroId,
@@ -120438,13 +120790,14 @@ function crearLogicaAceite({ freidoras, setFreidoras, registrosAceite, setRegist
       responsable: validacionResponsable.responsable,
       fecha: todayISO(),
       hora: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 5),
-      coste: r2.coste
+      coste: r2.coste,
+      ...(r2.operationIdServidor ? { operationIdServidor: r2.operationIdServidor } : {})
     };
     setRegistrosAceite((s22) => [registro, ...s22]);
     registrarAuditoria("Cambio de aceite", `${f22.nombre} \xB7 ${litrosUsados} L${observaciones ? " \xB7 " + observaciones : ""} \xB7 responsable: ${validacionResponsable.responsable}`);
     return { ok: true, registro, stockRestante: r2.stockRestante };
   }
-  function registrarRelleno({ freidoraId, litros, responsable }) {
+  async function registrarRelleno({ freidoraId, litros, responsable }) {
     const contextoRelleno = validarContextoEscrituraPM10({ localActivoId, locales });
     if (!contextoRelleno.ok) return contextoRelleno;
     const f22 = freidoras.find((x3) => x3.id === freidoraId);
@@ -120455,7 +120808,7 @@ function crearLogicaAceite({ freidoras, setFreidoras, registrosAceite, setRegist
     const validacionResponsable = validarResponsableRegistroAceitePM19(responsable);
     if (!validacionResponsable.ok) return validacionResponsable;
     const registroId = uid();
-    const r2 = descontarAceite(f22.productoAceiteId, litrosUsados, "Relleno de aceite", `Relleno \xB7 ${f22.nombre}`, registroId);
+    const r2 = await descontarAceite(f22.productoAceiteId, litrosUsados, "Relleno de aceite", { freidoraId, texto: `Relleno \xB7 ${f22.nombre}` }, registroId, "relleno");
     if (!r2.ok) return r2;
     const registro = {
       id: registroId,
@@ -120468,18 +120821,31 @@ function crearLogicaAceite({ freidoras, setFreidoras, registrosAceite, setRegist
       responsable: validacionResponsable.responsable,
       fecha: todayISO(),
       hora: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 5),
-      coste: r2.coste
+      coste: r2.coste,
+      ...(r2.operationIdServidor ? { operationIdServidor: r2.operationIdServidor } : {})
     };
     setRegistrosAceite((s22) => [registro, ...s22]);
     registrarAuditoria("Relleno de aceite", `${f22.nombre} \xB7 ${litrosUsados} L \xB7 responsable: ${validacionResponsable.responsable}`);
     return { ok: true, registro, stockRestante: r2.stockRestante };
   }
-  function eliminarRegistroAceite(registro) {
+  async function eliminarRegistroAceite(registro) {
     const contextoEliminar = validarContextoEscrituraPM10({ localActivoId, locales });
     if (!contextoEliminar.ok) return contextoEliminar;
     if (!registroEsDelLocalActivoAceite(registro)) return { ok: false, error: "El registro pertenece a otro local." };
     const freidoraDelRegistro = freidoras.find((f22) => f22.id === registro.freidoraId && freidoraEsDelLocalActivoAceite(f22));
     const productoAceiteId = registro.productoAceiteId || (freidoraDelRegistro ? freidoraDelRegistro.productoAceiteId : null);
+    if (enServidorAceiteINV07()) {
+      // INV-07: el aceite vuelve en el servidor; un registro antiguo nunca lo descontó allí.
+      if (registro.operationIdServidor) {
+        const r3 = typeof anularConsumoServidor === "function"
+          ? await anularConsumoServidor({ operationId: `inv07-anular:${registro.id}`, consumoOperationId: registro.operationIdServidor, motivo: "Eliminaci\xF3n de registro de aceite" })
+          : null;
+        if (!r3 || r3.ok !== true) return { ok: false, error: r3?.error || "No se pudo devolver el aceite en el servidor. El registro sigue guardado." };
+      }
+      setRegistrosAceite((s22) => s22.filter((r2) => r2.id !== registro.id));
+      registrarAuditoria("Eliminar registro de aceite", `${registro.freidoraNombre || "\u2014"} \xB7 ${registro.tipo === "cambio" ? "Cambio" : "Relleno"} de ${registro.litros} L`);
+      return { ok: true, stockDevuelto: !!registro.operationIdServidor, sinStockServidor: !registro.operationIdServidor };
+    }
     if (productoAceiteId) {
       const movimientoOriginal = movimientos.find(
         (m22) => (!localActivoId || m22.localId === localActivoId) && (m22.documentoOrigenId === registro.id || m22.registroAceiteId === registro.id)
@@ -122666,6 +123032,8 @@ function Productos({ productos, proveedores, proveedorPorId, addProducto, update
   const [showAjusteCruce, setShowAjusteCruce] = (0, import_react4.useState)(false);
   const [cruce, setCruce] = (0, import_react4.useState)({ origenId: "", destinoId: "", cantOrigen: "", cantDestino: "", motivo: "" });
   const [errorCruce, setErrorCruce] = (0, import_react4.useState)("");
+  const [guardandoCruceINV08, setGuardandoCruceINV08] = (0, import_react4.useState)(false);
+  const [avisoCruceINV08, setAvisoCruceINV08] = (0, import_react4.useState)("");
   const [verEliminados, setVerEliminados] = (0, import_react4.useState)(false);
   const [soloStockBajo, setSoloStockBajo] = (0, import_react4.useState)(false);
   const [ordenS4, setOrdenS4] = (0, import_react4.useState)("");
@@ -122685,22 +123053,30 @@ function Productos({ productos, proveedores, proveedorPorId, addProducto, update
       valorEntra,
       diferencia: valorEntra - valorSale,
       mismoCosto: (Number(o22.costo) || 0) === (Number(d2.costo) || 0),
+      faltaCoste: !((Number(o22.costo) || 0) > 0) || !((Number(d2.costo) || 0) > 0),
       stockInsuficiente: cs > (Number(o22.stock) || 0)
     };
   }, [productos, cruce]);
-  function confirmarCruce() {
-    if (!ajustarProductoPorOtro) return;
-    const r2 = ajustarProductoPorOtro({
+  async function confirmarCruce() {
+    if (!ajustarProductoPorOtro || guardandoCruceINV08) return;
+    setGuardandoCruceINV08(true);
+    let r2;
+    try {
+    r2 = await ajustarProductoPorOtro({
       productoOrigenId: cruce.origenId,
       productoDestinoId: cruce.destinoId,
       cantidadOrigen: cruce.cantOrigen,
       cantidadDestino: cruce.cantDestino,
       motivo: cruce.motivo.trim()
     });
+    } finally {
+      setGuardandoCruceINV08(false);
+    }
     if (!r2.ok) {
       setErrorCruce(r2.error);
       return;
     }
+    setAvisoCruceINV08(r2.aviso || "");
     setShowAjusteCruce(false);
     setCruce({ origenId: "", destinoId: "", cantOrigen: "", cantDestino: "", motivo: "" });
     setErrorCruce("");
@@ -122893,7 +123269,7 @@ function Productos({ productos, proveedores, proveedorPorId, addProducto, update
   return /* @__PURE__ */ import_react4.default.createElement("div", { className: "la-productos-vista" }, /* @__PURE__ */ import_react4.default.createElement(SectionTitle, { action: /* @__PURE__ */ import_react4.default.createElement("div", { className: "la-productos-acciones flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => {
     setShowAjusteCruce(true);
     setErrorCruce("");
-  } }, /* @__PURE__ */ import_react4.default.createElement(ArrowLeftRight, { size: 15 }), " Ajuste entre productos"), /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: () => setShowForm((s22) => !s22) }, /* @__PURE__ */ import_react4.default.createElement(Plus, { size: 15 }), " Nuevo producto")) }, "Productos"), almacenCongelado && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: C2.amberSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-start gap-2 text-[12.5px]" }, /* @__PURE__ */ import_react4.default.createElement(TriangleAlert, { size: 16, color: C2.amber, style: { marginTop: 2, flexShrink: 0 } }), /* @__PURE__ */ import_react4.default.createElement("span", null, /* @__PURE__ */ import_react4.default.createElement("b", null, "Almac\xE9n congelado por conteo en curso."), " Las entradas y salidas est\xE1n bloqueadas hasta que finalices el conteo en Inventario ciego."))), showForm && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => {
+  } }, /* @__PURE__ */ import_react4.default.createElement(ArrowLeftRight, { size: 15 }), " Ajuste entre productos"), /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: () => setShowForm((s22) => !s22) }, /* @__PURE__ */ import_react4.default.createElement(Plus, { size: 15 }), " Nuevo producto")) }, "Productos"), avisoCruceINV08 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-3", role: "status", style: { color: C2.amber } }, avisoCruceINV08), almacenCongelado && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: C2.amberSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-start gap-2 text-[12.5px]" }, /* @__PURE__ */ import_react4.default.createElement(TriangleAlert, { size: 16, color: C2.amber, style: { marginTop: 2, flexShrink: 0 } }), /* @__PURE__ */ import_react4.default.createElement("span", null, /* @__PURE__ */ import_react4.default.createElement("b", null, "Almac\xE9n congelado por conteo en curso."), " Las entradas y salidas est\xE1n bloqueadas hasta que finalices el conteo en Inventario ciego."))), showForm && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => {
     setShowForm(false);
     setError("");
   }, title: "Nuevo producto", ancho: "max-w-3xl" }, /* @__PURE__ */ import_react4.default.createElement(Bloque, { titulo: "1 \xB7 Identificaci\xF3n" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid md:grid-cols-3 gap-x-4" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Nombre" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: form.nombre, onChange: (e2) => setForm({ ...form, nombre: e2.target.value }) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "C\xF3digo / SKU (opcional)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: form.codigo, onChange: (e2) => setForm({ ...form, codigo: e2.target.value }), placeholder: "Interno o de proveedor" })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Categor\xEDa" }, /* @__PURE__ */ import_react4.default.createElement(CampoCategoria, { value: form.categoria, onChange: (v22) => setForm({ ...form, categoria: v22 }), enUso: productos.map((p3) => p3.categoria) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Departamento" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: form.departamento, onChange: (e2) => setForm({ ...form, departamento: e2.target.value }), className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } }, DEPARTAMENTOS.map((d2) => /* @__PURE__ */ import_react4.default.createElement("option", { key: d2, value: d2 }, d2)))), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Unidad de medida (c\xF3mo lo cuentas)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: form.unidad, onChange: (e2) => setForm({ ...form, unidad: e2.target.value, fraccionable: fraccTocadoINV02 ? form.fraccionable === true : unidadAdmiteDecimalesINV02(e2.target.value) }), placeholder: "unidad, kg, botella\u2026" })), /* INV-02 */ /* @__PURE__ */ import_react4.default.createElement(Field, { label: "\xBFSe cuenta con decimales?" }, /* @__PURE__ */ import_react4.default.createElement("label", { className: "flex items-center gap-2 text-[13px] py-2" }, /* @__PURE__ */ import_react4.default.createElement("input", { type: "checkbox", checked: form.fraccionable === true, onChange: (e2) => {
@@ -123122,7 +123498,7 @@ function Productos({ productos, proveedores, proveedorPorId, addProducto, update
     },
     /* @__PURE__ */ import_react4.default.createElement("option", { value: "" }, "\u2014 Elige \u2014"),
     productos.slice().sort((a22, b2) => a22.nombre.localeCompare(b2.nombre, "es")).map((p22) => /* @__PURE__ */ import_react4.default.createElement("option", { key: p22.id, value: p22.id }, p22.nombre, " (quedan ", fmt(p22.stock), ")"))
-  )), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Cantidad que entra" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", value: cruce.cantDestino, onChange: (e2) => setCruce({ ...cruce, cantDestino: e2.target.value }) }))), previoCruce && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-3", style: { background: C2.bg, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-1" }, "Sale: ", /* @__PURE__ */ import_react4.default.createElement("b", { className: "mono" }, "\u20AC", fmt(previoCruce.valorSale)), " de ", previoCruce.origen.nombre, /* @__PURE__ */ import_react4.default.createElement("span", { style: { color: C2.inkSoft } }, " (\u20AC", fmt(previoCruce.origen.costo), "/ud)")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2" }, "Entra: ", /* @__PURE__ */ import_react4.default.createElement("b", { className: "mono" }, "\u20AC", fmt(previoCruce.valorEntra)), " de ", previoCruce.destino.nombre, /* @__PURE__ */ import_react4.default.createElement("span", { style: { color: C2.inkSoft } }, " (\u20AC", fmt(previoCruce.destino.costo), "/ud)")), previoCruce.mismoCosto && Math.abs(previoCruce.diferencia) < 0.01 ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]", style: { color: C2.accent } }, "\u2713 Mismo coste: el ajuste no genera ninguna diferencia de dinero.") : /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]", style: { color: previoCruce.diferencia < 0 ? C2.red : C2.accent } }, previoCruce.diferencia < 0 ? `Diferencia: se pierden \u20AC${fmt(Math.abs(previoCruce.diferencia))} \u2014 ir\xE1 a gastos generales.` : `Diferencia: se ganan \u20AC${fmt(previoCruce.diferencia)} \u2014 restar\xE1 de gastos generales.`), previoCruce.stockInsuficiente && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mt-2", style: { color: C2.red } }, "\u26A0 No hay tanto stock de ", previoCruce.origen.nombre, ": quedan ", fmt(previoCruce.origen.stock), ".")), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Motivo (opcional)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: cruce.motivo, onChange: (e2) => setCruce({ ...cruce, motivo: e2.target.value }), placeholder: "Se confundieron en el conteo\u2026" })), errorCruce && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2", role: "alert", style: { color: C2.red } }, errorCruce), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: confirmarCruce, disabled: !previoCruce || previoCruce.stockInsuficiente }, "Hacer el ajuste"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setShowAjusteCruce(false) }, "Cancelar"))), avisoContenido && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => setAvisoContenido(null), title: "Ojo: has cambiado el contenido del envase" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-3" }, /* @__PURE__ */ import_react4.default.createElement("b", null, avisoContenido.nombre), " pas\xF3 de ", fmt(avisoContenido.contenidoAntes), " a", " ", fmt(avisoContenido.contenidoAhora), " ", avisoContenido.unidadContenido, " por envase."), /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-3", style: { background: C2.amberSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px]" }, avisoContenido.fichas.length === 1 ? "Hay 1 ficha de costo que usa este producto." : "Hay " + avisoContenido.fichas.length + " fichas de costo que usan este producto.", " Sus cantidades est\xE1n guardadas por envase, as\xED que ahora significan una cantidad real distinta \u2014 y el coste no cambia, as\xED que no se notar\xEDa en ning\xFAn informe.")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-1 mb-3" }, avisoContenido.fichas.map((f22) => {
+  )), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Cantidad que entra" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", value: cruce.cantDestino, onChange: (e2) => setCruce({ ...cruce, cantDestino: e2.target.value }) }))), previoCruce && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-3", style: { background: C2.bg, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-1" }, "Sale: ", /* @__PURE__ */ import_react4.default.createElement("b", { className: "mono" }, "\u20AC", fmt(previoCruce.valorSale)), " de ", previoCruce.origen.nombre, /* @__PURE__ */ import_react4.default.createElement("span", { style: { color: C2.inkSoft } }, " (\u20AC", fmt(previoCruce.origen.costo), "/ud)")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2" }, "Entra: ", /* @__PURE__ */ import_react4.default.createElement("b", { className: "mono" }, "\u20AC", fmt(previoCruce.valorEntra)), " de ", previoCruce.destino.nombre, /* @__PURE__ */ import_react4.default.createElement("span", { style: { color: C2.inkSoft } }, " (\u20AC", fmt(previoCruce.destino.costo), "/ud)")), previoCruce.faltaCoste ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]", style: { color: C2.amber } }, "Falta el coste de alg\xFAn producto: se har\xE1 el ajuste de stock, pero la diferencia de valor no se anotar\xE1 como gasto.") : previoCruce.mismoCosto && Math.abs(previoCruce.diferencia) < 0.01 ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]", style: { color: C2.accent } }, "\u2713 Mismo coste: el ajuste no genera ninguna diferencia de dinero.") : /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]", style: { color: previoCruce.diferencia < 0 ? C2.red : C2.accent } }, previoCruce.diferencia < 0 ? `Diferencia: se pierden \u20AC${fmt(Math.abs(previoCruce.diferencia))} \u2014 ir\xE1 a gastos generales.` : `Diferencia: se ganan \u20AC${fmt(previoCruce.diferencia)} \u2014 restar\xE1 de gastos generales.`), previoCruce.stockInsuficiente && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mt-2", style: { color: C2.red } }, "\u26A0 No hay tanto stock de ", previoCruce.origen.nombre, ": quedan ", fmt(previoCruce.origen.stock), ".")), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Motivo (opcional)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: cruce.motivo, onChange: (e2) => setCruce({ ...cruce, motivo: e2.target.value }), placeholder: "Se confundieron en el conteo\u2026" })), errorCruce && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2", role: "alert", style: { color: C2.red } }, errorCruce), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: confirmarCruce, disabled: !previoCruce || previoCruce.stockInsuficiente || guardandoCruceINV08 }, guardandoCruceINV08 ? "Guardando\u2026" : "Hacer el ajuste"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setShowAjusteCruce(false) }, "Cancelar"))), avisoContenido && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => setAvisoContenido(null), title: "Ojo: has cambiado el contenido del envase" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-3" }, /* @__PURE__ */ import_react4.default.createElement("b", null, avisoContenido.nombre), " pas\xF3 de ", fmt(avisoContenido.contenidoAntes), " a", " ", fmt(avisoContenido.contenidoAhora), " ", avisoContenido.unidadContenido, " por envase."), /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-3", style: { background: C2.amberSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px]" }, avisoContenido.fichas.length === 1 ? "Hay 1 ficha de costo que usa este producto." : "Hay " + avisoContenido.fichas.length + " fichas de costo que usan este producto.", " Sus cantidades est\xE1n guardadas por envase, as\xED que ahora significan una cantidad real distinta \u2014 y el coste no cambia, as\xED que no se notar\xEDa en ning\xFAn informe.")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-1 mb-3" }, avisoContenido.fichas.map((f22) => {
     const factorAviso = avisoContenido.contenidoAntes / avisoContenido.contenidoAhora;
     const usos = (f22.componentes || []).filter((c22) => c22.productoId === avisoContenido.productoId);
     const cantAntes = usos.reduce((s22, c22) => s22 + (Number(c22.cantidad) || 0), 0);
@@ -123637,7 +124013,7 @@ function Recepcion({ pedidos: pedidos2, proveedorPorId, productoPorId, recibirPe
         setErroresRecepcion((s22) => ({ ...s22, [pe2.id]: resultado?.error || "No se pudo registrar la recepción." }));
         return;
       }
-      setErroresRecepcion((s22) => ({ ...s22, [pe2.id]: "" }));
+      setErroresRecepcion((s22) => ({ ...s22, [pe2.id]: resultado.avisoCoste || "" }));
       setActivos((s22) => ({ ...s22, [pe2.id]: {} }));
     } }, /* @__PURE__ */ import_react4.default.createElement(CircleCheck, { size: 14 }), " Recibir sin albarán")), cerrarPedido && /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setCerrando(pe2) }, "Cerrar pedido")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px] mt-2", style: { color: C2.inkSoft } }, "Con albar\xE1n registras adem\xE1s precios, descuentos, lotes y caducidades, y el pedido se cierra solo. Con foto IA, haces una foto del papel del proveedor y ella rellena el borrador por ti. La otra opci\xF3n solo suma stock, sin dejar rastro del papel."));
   })), cerrando && (() => {
@@ -124114,7 +124490,7 @@ function cssPantallaReportesH60() {
     ".la-reportes-h60 table.solo-papel-h60 td.text-right,.la-reportes-h60 table.solo-papel-h60 th.text-right{text-align:right!important}" +
     ".la-reportes-h60 table.solo-papel-h60 th{letter-spacing:0!important;text-transform:none!important}}";
 }
-function Reportes({ rotacionPorProducto, gastoPorProveedor, productosSinMovimiento, valorInventario, margenPorProducto = [], patronesDesviacionConteo = [], empresa = null, ambito = "" }) {
+function Reportes({ rotacionPorProducto, gastoPorProveedor, productosSinMovimiento, valorInventario, margenPorProducto = [], patronesDesviacionConteo = [], empresa = null, ambito = "", avisoConsumo = "" }) {
   const h = import_react4.default.createElement;
   const rotacion = rotacionPorProducto || [];
   const porEstado = (id) => rotacion.filter((p22) => estadoRotacionH60(p22.dias).id === id);
@@ -124229,6 +124605,7 @@ function Reportes({ rotacionPorProducto, gastoPorProveedor, productosSinMovimien
         Card,
         { className: "mb-4", style: { minWidth: 0 } },
         h("div", { className: "text-[14px] font-semibold" }, "Rotaci\xF3n del inventario"),
+        avisoConsumo && h("div", { className: "text-[12px] mt-1", role: "status", "data-aviso": "consumo-inv17", style: { color: /corto/.test(avisoConsumo) ? C2.amber : C2.inkSoft } }, avisoConsumo),
         h(
           "details",
           { className: "mt-1 mb-3" },
@@ -126563,7 +126940,7 @@ function Albaranes({
         setAvisoAltaProveedor(`Se ha dado de alta el proveedor «${asegurado.creado.nombre}» a partir del albarán. Está en Proveedores marcado como «pendiente de revisar»: completa sus datos cuando puedas.`);
       }
       const nombresRecibidos = lineasRecibidas.map((ln2) => ln2.descripcion || productos.find((producto) => producto.id === ln2.productoId)?.nombre || "producto").join(", ");
-      setAvisoAltaProveedor((actual) => `${actual ? actual + " " : ""}Entrada registrada: ${nombresRecibidos}. El stock queda en almacén. Para venderlo: configura el precio con IVA en Productos y después pásalo de Almacén a Piso de venta desde Traspasos. El TPV no muestra artículos sin precio ni sin stock en el piso.`);
+      setAvisoAltaProveedor((actual) => `${actual ? actual + " " : ""}${resultado?.avisoCoste ? `${resultado.avisoCoste} ` : ""}Entrada registrada: ${nombresRecibidos}. El stock queda en almacén. Para venderlo: configura el precio con IVA en Productos y después pásalo de Almacén a Piso de venta desde Traspasos. El TPV no muestra artículos sin precio ni sin stock en el piso.`);
       setModo("lista");
       setAlb(null);
       setFotoRevisionIA("");
@@ -131639,9 +132016,23 @@ var ESTADO_RECONCILIACION = {
   OK: { texto: "OK", color: C2.accent, fondo: C2.accentSoft },
   DEFICIT: { texto: "D\xE9ficit", color: C2.amber, fondo: C2.amberSoft },
   DISCREPANCIA: { texto: "Discrepancia", color: C2.red, fondo: C2.redSoft },
-  DEFICIT_Y_DISCREPANCIA: { texto: "D\xE9ficit + discrepancia", color: C2.red, fondo: C2.redSoft }
+  DEFICIT_Y_DISCREPANCIA: { texto: "D\xE9ficit + discrepancia", color: C2.red, fondo: C2.redSoft },
+  SIN_COMPROBAR: { texto: "Sin comprobar", color: C2.inkSoft, fondo: C2.bg }
 };
-function DiagnosticoStock({ diagnostico, corregirProducto, movimientosParaReconciliar }) {
+function DiagnosticoStock({ diagnostico, corregirProducto, movimientosParaReconciliar, reconciliacionServidor = null, registrarApertura = null }) {
+  const [aperturaPendiente, setAperturaPendiente] = (0, import_react4.useState)(false);
+  const [aperturaEnCurso, setAperturaEnCurso] = (0, import_react4.useState)(false);
+  const [mensajeApertura, setMensajeApertura] = (0, import_react4.useState)("");
+  const descuadresServidor = diagnostico.filter((d2) => d2.origen === "SERVIDOR" && !d2.coincide);
+  const sinComprobar = diagnostico.filter((d2) => d2.estado === "SIN_COMPROBAR").length;
+  async function confirmarApertura() {
+    if (aperturaEnCurso || !registrarApertura) return;
+    setAperturaEnCurso(true);
+    const r2 = await registrarApertura();
+    setAperturaEnCurso(false);
+    setAperturaPendiente(false);
+    setMensajeApertura(r2.ok ? `Asiento de apertura registrado: ${r2.productos} producto(s) cuadrados. El stock no ha cambiado.` : r2.error);
+  }
   const [filtro, setFiltro] = (0, import_react4.useState)("discrepancias");
   const [verMovimientosDe, setVerMovimientosDe] = (0, import_react4.useState)(null);
   const [confirmarCorreccion, setConfirmarCorreccion] = (0, import_react4.useState)(null);
@@ -131651,6 +132042,7 @@ function DiagnosticoStock({ diagnostico, corregirProducto, movimientosParaReconc
     const r2 = { revisados: diagnostico.length, ok: 0, deficit: 0, discrepancia: 0, diferenciaTotal: 0 };
     diagnostico.forEach((d2) => {
       if (d2.estado === "OK") r2.ok++;
+      else if (d2.estado === "SIN_COMPROBAR") r2.sinComprobar = (r2.sinComprobar || 0) + 1;
       else if (d2.estado === "DEFICIT") r2.deficit++;
       else r2.discrepancia++;
       if (!d2.coincide) r2.diferenciaTotal += d2.diferencia;
@@ -131677,7 +132069,7 @@ function DiagnosticoStock({ diagnostico, corregirProducto, movimientosParaReconc
     );
     setProcesandoCorreccion(false);
   }
-  return /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement(SectionTitle, null, "Reconciliaci\xF3n de stock"), /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: C2.accentSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]" }, "Compara, producto a producto, lo que dice la pantalla contra lo que dicen de verdad todos sus movimientos sumados desde cero. Si no coinciden, algo desincroniz\xF3 la cach\xE9 \u2014 normalmente, dos dispositivos tocando el mismo producto casi a la vez. Un d\xE9ficit por s\xED solo no es un descuadre: se resuelve solo con la siguiente entrada, sin que hagas nada aqu\xED.")), ultimaCorreccion && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: C2.accentSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]" }, ultimaCorreccion)), /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid grid-cols-4 gap-2 mb-4" }, /* @__PURE__ */ import_react4.default.createElement(Card, { className: "text-center py-2" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[16px] font-semibold" }, resumen.revisados), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px]", style: { color: C2.inkSoft } }, "Revisados")), /* @__PURE__ */ import_react4.default.createElement(Card, { className: "text-center py-2" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[16px] font-semibold", style: { color: "#16a34a" } }, resumen.ok), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px]", style: { color: C2.inkSoft } }, "Correctos")), /* @__PURE__ */ import_react4.default.createElement(Card, { className: "text-center py-2" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[16px] font-semibold", style: { color: "#d97706" } }, resumen.deficit), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px]", style: { color: C2.inkSoft } }, "Con d\xE9ficit")), /* @__PURE__ */ import_react4.default.createElement(Card, { className: "text-center py-2" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[16px] font-semibold", style: { color: "#dc2626" } }, resumen.discrepancia), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px]", style: { color: C2.inkSoft } }, "Discrepancias"))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-1.5 mb-3 flex-wrap" }, [
+  return /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement(SectionTitle, null, "Reconciliaci\xF3n de stock"), reconciliacionServidor && reconciliacionServidor.ok === false && sinComprobar > 0 && /* @__PURE__ */ import_react4.default.createElement("div", { role: "status", className: "text-[12.5px] mb-3", style: { color: C2.inkSoft } }, reconciliacionServidor.error, " ", sinComprobar, " producto(s) quedan \u201CSin comprobar\u201D."), descuadresServidor.length > 0 && registrarApertura && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-2" }, descuadresServidor.length, " producto(s) tienen un stock que sus movimientos no explican. Suele ser stock cargado antes de que el programa registrara cada movimiento. Si el stock actual es correcto, registra un asiento de apertura: anota la diferencia como saldo inicial y no cambia ninguna cantidad. Si no est\xE1s seguro, haz antes un recuento."), aperturaPendiente ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex flex-wrap gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, disabled: aperturaEnCurso, onClick: confirmarApertura }, aperturaEnCurso ? "Registrando\u2026" : "S\xED, registrar el asiento"), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", disabled: aperturaEnCurso, onClick: () => setAperturaPendiente(false) }, "Cancelar")) : /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => { setMensajeApertura(""); setAperturaPendiente(true); } }, "Registrar asiento de apertura")), mensajeApertura && /* @__PURE__ */ import_react4.default.createElement("div", { role: "status", "aria-live": "polite", className: "text-[12.5px] mb-3" }, mensajeApertura), /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: C2.accentSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]" }, "Compara, producto a producto, lo que dice la pantalla contra lo que dicen de verdad todos sus movimientos sumados desde cero. Si no coinciden, algo desincroniz\xF3 la cach\xE9 \u2014 normalmente, dos dispositivos tocando el mismo producto casi a la vez. Un d\xE9ficit por s\xED solo no es un descuadre: se resuelve solo con la siguiente entrada, sin que hagas nada aqu\xED.")), ultimaCorreccion && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: C2.accentSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]" }, ultimaCorreccion)), /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid grid-cols-4 gap-2 mb-4" }, /* @__PURE__ */ import_react4.default.createElement(Card, { className: "text-center py-2" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[16px] font-semibold" }, resumen.revisados), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px]", style: { color: C2.inkSoft } }, "Revisados")), /* @__PURE__ */ import_react4.default.createElement(Card, { className: "text-center py-2" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[16px] font-semibold", style: { color: "#16a34a" } }, resumen.ok), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px]", style: { color: C2.inkSoft } }, "Correctos")), /* @__PURE__ */ import_react4.default.createElement(Card, { className: "text-center py-2" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[16px] font-semibold", style: { color: "#d97706" } }, resumen.deficit), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px]", style: { color: C2.inkSoft } }, "Con d\xE9ficit")), /* @__PURE__ */ import_react4.default.createElement(Card, { className: "text-center py-2" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[16px] font-semibold", style: { color: "#dc2626" } }, resumen.discrepancia), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px]", style: { color: C2.inkSoft } }, "Discrepancias"))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-1.5 mb-3 flex-wrap" }, [
     ["discrepancias", "Discrepancias"],
     ["deficit", "Con d\xE9ficit"],
     ["correctos", "Correctos"],
@@ -131698,7 +132090,7 @@ function DiagnosticoStock({ diagnostico, corregirProducto, movimientosParaReconc
       style: { background: ESTADO_RECONCILIACION[d2.estado].color + "22", color: ESTADO_RECONCILIACION[d2.estado].color }
     },
     ESTADO_RECONCILIACION[d2.estado].texto
-  )), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px] mt-0.5", style: { color: C2.inkSoft } }, "Stock ", fmt(d2.stockCache), " \xB7 D\xE9ficit ", fmt(d2.deficitCache), " \xB7 Cach\xE9 ", fmt(d2.teoricoCache), " \xB7 Hist\xF3rico ", fmt(d2.teoricoReal), !d2.coincide && /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, " \xB7 dif. ", d2.diferencia > 0 ? "+" : "", fmt(d2.diferencia))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] mt-0.5", style: { color: C2.inkSoft } }, d2.numMovimientos, " movimiento(s) \xB7 \xFAltimo ", d2.ultimoMovimiento || "\u2014")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex flex-col gap-1 shrink-0" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => setVerMovimientosDe(d2) }, "Ver movimientos"), !d2.coincide && /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, onClick: () => pedirConfirmacion(d2) }, "Corregir cach\xE9")))))), verMovimientosDe && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => setVerMovimientosDe(null), title: `Movimientos \xB7 ${verMovimientosDe.nombre}` }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mb-3", style: { color: C2.inkSoft } }, "Estos son los movimientos que se han sumado para calcular el hist\xF3rico de este producto \u2014 el m\xE1s reciente primero. Nada de esto se puede editar desde aqu\xED."), /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-2 max-h-[60vh] overflow-y-auto" }, movimientosParaReconciliar(verMovimientosDe.productoId).map((m22) => /* @__PURE__ */ import_react4.default.createElement("div", { key: m22.id, className: "text-[11px] p-2 rounded-lg", style: { background: C2.surfaceSoft, border: `1px solid ${C2.line}` } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex justify-between font-medium" }, /* @__PURE__ */ import_react4.default.createElement("span", null, m22.fecha || "\u2014", " \xB7 ", m22.tipo || "SIN_CLASIFICAR"), /* @__PURE__ */ import_react4.default.createElement("span", { style: { color: cantidadConSigno(m22) < 0 ? "#dc2626" : "#16a34a" } }, cantidadConSigno(m22) > 0 ? "+" : "", fmt(cantidadConSigno(m22)))), /* @__PURE__ */ import_react4.default.createElement("div", { style: { color: C2.inkSoft } }, "origen: ", m22.origen || "\u2014", " \xB7 afectaStockTotal: ", String(!!m22.afectaStockTotal)), /* @__PURE__ */ import_react4.default.createElement("div", { style: { color: C2.inkSoft } }, "operationId: ", m22.operationId || "\u2014", " \xB7 movimientoId: ", m22.id), m22.documentoOrigenId && /* @__PURE__ */ import_react4.default.createElement("div", { style: { color: C2.inkSoft } }, "documento: ", m22.documentoOrigenId), m22.revierteMovimientoId && /* @__PURE__ */ import_react4.default.createElement("div", { style: { color: C2.inkSoft } }, "revierte a: ", m22.revierteMovimientoId), /* @__PURE__ */ import_react4.default.createElement("div", { style: { color: C2.inkSoft } }, "usuario: ", m22.usuario || "\u2014", " \xB7 dispositivo: ", m22.dispositivo || "\u2014"))))), confirmarCorreccion && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => setConfirmarCorreccion(null), title: "Confirmar correcci\xF3n" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] mb-3" }, "Vas a corregir ", /* @__PURE__ */ import_react4.default.createElement("b", null, confirmarCorreccion.nombre), "."), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] space-y-1 mb-4 p-3 rounded-lg", style: { background: C2.surfaceSoft } }, /* @__PURE__ */ import_react4.default.createElement("div", null, "Valor actual de la cach\xE9: ", /* @__PURE__ */ import_react4.default.createElement("b", null, fmt(confirmarCorreccion.teoricoCache))), /* @__PURE__ */ import_react4.default.createElement("div", null, "Valor calculado desde el hist\xF3rico: ", /* @__PURE__ */ import_react4.default.createElement("b", null, fmt(confirmarCorreccion.teoricoReal))), /* @__PURE__ */ import_react4.default.createElement("div", null, "Diferencia: ", /* @__PURE__ */ import_react4.default.createElement("b", null, confirmarCorreccion.diferencia > 0 ? "+" : "", fmt(confirmarCorreccion.diferencia))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "pt-1", style: { color: C2.inkSoft } }, "Se va a generar un movimiento nuevo de tipo INVENTARIO por ", confirmarCorreccion.diferencia > 0 ? "+" : "", fmt(confirmarCorreccion.diferencia), " \u2014 ning\xFAn movimiento anterior se modifica ni se borra."), /* @__PURE__ */ import_react4.default.createElement("div", { className: "pt-1" }, "Resultado esperado: el stock quedar\xE1 en ", /* @__PURE__ */ import_react4.default.createElement("b", null, fmt(Math.max(0, confirmarCorreccion.teoricoReal))), confirmarCorreccion.teoricoReal < 0 && /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, " con un d\xE9ficit de ", /* @__PURE__ */ import_react4.default.createElement("b", null, fmt(-confirmarCorreccion.teoricoReal))), ".")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setConfirmarCorreccion(null), disabled: procesandoCorreccion }, "Cancelar"), /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: confirmarYCorregir, disabled: procesandoCorreccion }, procesandoCorreccion ? "Corrigiendo\u2026" : "Confirmar correcci\xF3n"))));
+  )), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px] mt-0.5", style: { color: C2.inkSoft } }, "Stock ", fmt(d2.stockCache), " \xB7 D\xE9ficit ", fmt(d2.deficitCache), " \xB7 Cach\xE9 ", fmt(d2.teoricoCache), " \xB7 Hist\xF3rico ", fmt(d2.teoricoReal), !d2.coincide && /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, " \xB7 dif. ", d2.diferencia > 0 ? "+" : "", fmt(d2.diferencia)), !d2.coincide && d2.importe ? /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, " \xB7 importe ", fmt(d2.importe), " \u20AC") : null), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] mt-0.5", style: { color: C2.inkSoft } }, d2.numMovimientos, " movimiento(s) \xB7 \xFAltimo ", d2.ultimoMovimiento || "\u2014")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex flex-col gap-1 shrink-0" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => setVerMovimientosDe(d2) }, "Ver movimientos"), !d2.coincide && d2.origen !== "SERVIDOR" && /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, onClick: () => pedirConfirmacion(d2) }, "Corregir cach\xE9")))))), verMovimientosDe && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => setVerMovimientosDe(null), title: `Movimientos \xB7 ${verMovimientosDe.nombre}` }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mb-3", style: { color: C2.inkSoft } }, "Estos son los movimientos que se han sumado para calcular el hist\xF3rico de este producto \u2014 el m\xE1s reciente primero. Nada de esto se puede editar desde aqu\xED."), /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-2 max-h-[60vh] overflow-y-auto" }, movimientosParaReconciliar(verMovimientosDe.productoId).map((m22) => /* @__PURE__ */ import_react4.default.createElement("div", { key: m22.id, className: "text-[11px] p-2 rounded-lg", style: { background: C2.surfaceSoft, border: `1px solid ${C2.line}` } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex justify-between font-medium" }, /* @__PURE__ */ import_react4.default.createElement("span", null, m22.fecha || "\u2014", " \xB7 ", m22.tipo || "SIN_CLASIFICAR"), /* @__PURE__ */ import_react4.default.createElement("span", { style: { color: cantidadConSigno(m22) < 0 ? "#dc2626" : "#16a34a" } }, cantidadConSigno(m22) > 0 ? "+" : "", fmt(cantidadConSigno(m22)))), /* @__PURE__ */ import_react4.default.createElement("div", { style: { color: C2.inkSoft } }, "origen: ", m22.origen || "\u2014", " \xB7 afectaStockTotal: ", String(!!m22.afectaStockTotal)), /* @__PURE__ */ import_react4.default.createElement("div", { style: { color: C2.inkSoft } }, "operationId: ", m22.operationId || "\u2014", " \xB7 movimientoId: ", m22.id), m22.documentoOrigenId && /* @__PURE__ */ import_react4.default.createElement("div", { style: { color: C2.inkSoft } }, "documento: ", m22.documentoOrigenId), m22.revierteMovimientoId && /* @__PURE__ */ import_react4.default.createElement("div", { style: { color: C2.inkSoft } }, "revierte a: ", m22.revierteMovimientoId), /* @__PURE__ */ import_react4.default.createElement("div", { style: { color: C2.inkSoft } }, "usuario: ", m22.usuario || "\u2014", " \xB7 dispositivo: ", m22.dispositivo || "\u2014"))))), confirmarCorreccion && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => setConfirmarCorreccion(null), title: "Confirmar correcci\xF3n" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] mb-3" }, "Vas a corregir ", /* @__PURE__ */ import_react4.default.createElement("b", null, confirmarCorreccion.nombre), "."), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] space-y-1 mb-4 p-3 rounded-lg", style: { background: C2.surfaceSoft } }, /* @__PURE__ */ import_react4.default.createElement("div", null, "Valor actual de la cach\xE9: ", /* @__PURE__ */ import_react4.default.createElement("b", null, fmt(confirmarCorreccion.teoricoCache))), /* @__PURE__ */ import_react4.default.createElement("div", null, "Valor calculado desde el hist\xF3rico: ", /* @__PURE__ */ import_react4.default.createElement("b", null, fmt(confirmarCorreccion.teoricoReal))), /* @__PURE__ */ import_react4.default.createElement("div", null, "Diferencia: ", /* @__PURE__ */ import_react4.default.createElement("b", null, confirmarCorreccion.diferencia > 0 ? "+" : "", fmt(confirmarCorreccion.diferencia))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "pt-1", style: { color: C2.inkSoft } }, "Se va a generar un movimiento nuevo de tipo INVENTARIO por ", confirmarCorreccion.diferencia > 0 ? "+" : "", fmt(confirmarCorreccion.diferencia), " \u2014 ning\xFAn movimiento anterior se modifica ni se borra."), /* @__PURE__ */ import_react4.default.createElement("div", { className: "pt-1" }, "Resultado esperado: el stock quedar\xE1 en ", /* @__PURE__ */ import_react4.default.createElement("b", null, fmt(Math.max(0, confirmarCorreccion.teoricoReal))), confirmarCorreccion.teoricoReal < 0 && /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, " con un d\xE9ficit de ", /* @__PURE__ */ import_react4.default.createElement("b", null, fmt(-confirmarCorreccion.teoricoReal))), ".")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setConfirmarCorreccion(null), disabled: procesandoCorreccion }, "Cancelar"), /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: confirmarYCorregir, disabled: procesandoCorreccion }, procesandoCorreccion ? "Corrigiendo\u2026" : "Confirmar correcci\xF3n"))));
 }
 function Produccion({ fichasCosto, productos, ordenesProduccion, producir, anularProduccion, traspasarStock }) {
   const [fichaId, setFichaId] = (0, import_react4.useState)(fichasCosto[0]?.id || "");
@@ -138053,6 +138445,7 @@ function AceiteFreidoras({ freidoras = [], registrosAceite = [], productos, addF
   const [observaciones, setObservaciones] = (0, import_react4.useState)("");
   const [responsable, setResponsable] = (0, import_react4.useState)("");
   const [errorAccion, setErrorAccion] = (0, import_react4.useState)("");
+  const [guardandoAceiteINV07, setGuardandoAceiteINV07] = (0, import_react4.useState)(false);
   const [confirmacionFaltanteAceite, setConfirmacionFaltanteAceite] = (0, import_react4.useState)("");
   const [confirmDeleteId, setConfirmDeleteId] = (0, import_react4.useState)(null);
   const [confirmEliminarRegistro, setConfirmEliminarRegistro] = (0, import_react4.useState)(null);
@@ -138106,10 +138499,17 @@ function AceiteFreidoras({ freidoras = [], registrosAceite = [], productos, addF
     setConfirmacionFaltanteAceite("");
   }
   const FRASE_CONFIRMACION_ACEITE = "CONFIRMO";
-  function confirmarAccion() {
+  async function confirmarAccion() {
+    if (guardandoAceiteINV07) return;
     const litrosNumero = Number(litros);
     const aceiteEnlazado = productos.find((p22) => p22.id === accion.freidora.productoAceiteId);
     const stockDisponible = litrosDisponibles(aceiteEnlazado);
+    // INV-07: con servidor el stock no puede quedar en negativo; hay que registrar la entrada o contar antes.
+    const conServidorINV07 = typeof window !== "undefined" && window.__nubeActiva === true;
+    if (aceiteEnlazado && litrosNumero > stockDisponible && conServidorINV07) {
+      setErrorAccion(`Solo quedan ${fmt(stockDisponible)} L de ${aceiteEnlazado.nombre}, y est\xE1s registrando ${fmt(litrosNumero)} L. Registra la entrada del aceite o haz un recuento antes.`);
+      return;
+    }
     if (aceiteEnlazado && litrosNumero > stockDisponible) {
       if (confirmacionFaltanteAceite.trim().toUpperCase() !== FRASE_CONFIRMACION_ACEITE) {
         setErrorAccion(
@@ -138119,7 +138519,9 @@ function AceiteFreidoras({ freidoras = [], registrosAceite = [], productos, addF
       }
     }
     const datos = { freidoraId: accion.freidora.id, litros: Number(litros), responsable };
-    const r2 = accion.tipo === "cambio" ? registrarCambio({ ...datos, tipoCambio, observaciones }) : registrarRelleno(datos);
+    setGuardandoAceiteINV07(true);
+    const r2 = await (accion.tipo === "cambio" ? registrarCambio({ ...datos, tipoCambio, observaciones }) : registrarRelleno(datos));
+    setGuardandoAceiteINV07(false);
     if (!r2.ok) {
       setErrorAccion(r2.error);
       return;
@@ -138181,10 +138583,15 @@ function AceiteFreidoras({ freidoras = [], registrosAceite = [], productos, addF
     Btn,
     {
       variant: "danger",
-      onClick: () => {
-        const r2 = eliminarRegistroAceite(confirmEliminarRegistro);
+      onClick: async () => {
+        const r2 = await eliminarRegistroAceite(confirmEliminarRegistro);
+        if (r2 && r2.ok === false) {
+          setAvisoStockNoDevuelto(r2.error || "No se pudo eliminar el registro.");
+          setConfirmEliminarRegistro(null);
+          return;
+        }
         setAvisoStockNoDevuelto(
-          r2 && r2.stockDevuelto === false ? "Se ha borrado el registro, pero no se ha podido devolver el stock: ni el registro ni la freidora ya existente sab\xEDan a qu\xE9 aceite pertenec\xEDa. Rev\xEDsalo a mano en Productos." : ""
+          r2 && r2.sinStockServidor ? "Se ha borrado el registro. Era anterior a que el aceite se descontara en el servidor, as\xED que no hab\xEDa stock que devolver." : r2 && r2.stockDevuelto === false ? "Se ha borrado el registro, pero no se ha podido devolver el stock: ni el registro ni la freidora ya existente sab\xEDan a qu\xE9 aceite pertenec\xEDa. Rev\xEDsalo a mano en Productos." : ""
         );
         setConfirmEliminarRegistro(null);
       }
