@@ -5,6 +5,7 @@ on:
     branches: [pm13-p03-fichajes]
     paths:
       - 'fuente.js'
+      - 'inventario-motor-stock-v1.js'
       - 'tools/corregir_pm13_p03_fichajes.py'
       - 'tests/pm13/p03-*'
       - 'tests/pm13/P03_*'

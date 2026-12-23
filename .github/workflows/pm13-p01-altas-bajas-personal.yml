@@ -5,6 +5,7 @@ on:
     branches: [pm13-p01-altas-bajas-personal]
     paths:
       - 'fuente.js'
+      - 'inventario-motor-stock-v1.js'
       - 'tools/corregir_pm13_p01_altas_bajas_personal.py'
       - 'tools/corregir_pm13_p01_compat_sync.py'
       - 'tests/pm10/p07-personal-contract.mjs'

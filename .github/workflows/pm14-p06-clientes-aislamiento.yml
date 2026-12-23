@@ -5,6 +5,7 @@ on:
     branches: [claude/pm14-encargos-anticipos-i8ye52]
     paths:
       - 'fuente.js'
+      - 'inventario-motor-stock-v1.js'
       - 'tests/pm14/**'
       - 'tests/pm10/p08-encargos-contract.mjs'
       - '.github/workflows/pm14-p06-clientes-aislamiento.yml'

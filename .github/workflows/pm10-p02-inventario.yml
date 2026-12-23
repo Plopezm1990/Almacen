@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/pm10-p02-inventario.yml'
       - 'fuente.js'
+      - 'inventario-motor-stock-v1.js'
 permissions:
   contents: read
 jobs:

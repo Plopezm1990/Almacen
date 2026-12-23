@@ -8,6 +8,7 @@ on:
     paths:
       - 'source-recovery/fuente-recuperado.js'
       - 'fuente.js'
+      - 'inventario-motor-stock-v1.js'
       - 'scripts/f3/a09-1-7-materialize.mjs'
       - 'tests/f3/a09/discount-command.test.mjs'
       - 'supabase/migrations/20260924160739_abc_f3_a09_descuentos_cortesias.sql'

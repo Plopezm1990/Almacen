@@ -9,6 +9,7 @@ on:
       - "supabase/migrations/20260924001000_abc_f2_m04a_caja_sesiones.sql"
       - "source-recovery/fuente-recuperado.js"
       - "fuente.js"
+      - "inventario-motor-stock-v1.js"
       - ".github/workflows/abc-f5-c01-session-contract.yml"
   pull_request:
     paths:
@@ -17,6 +18,7 @@ on:
       - "supabase/migrations/20260924001000_abc_f2_m04a_caja_sesiones.sql"
       - "source-recovery/fuente-recuperado.js"
       - "fuente.js"
+      - "inventario-motor-stock-v1.js"
       - ".github/workflows/abc-f5-c01-session-contract.yml"
 
 jobs:

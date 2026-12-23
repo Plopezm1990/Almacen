@@ -6,6 +6,7 @@
 // V8: un botón desactivado se ve gris, no como un botón activo un poco apagado.
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { fuenteConMotorINV31 } from '../helpers/motor-stock-inv31.mjs'; // INV-31: el motor de stock vive en su propio archivo
 
 const extraer = (src, firma) => {
   const i = src.indexOf(firma);
@@ -19,7 +20,7 @@ const extraer = (src, firma) => {
 };
 
 for (const archivo of ["fuente.js", "source-recovery/fuente-recuperado.js"]) {
-  const src = fs.readFileSync(archivo, "utf8");
+  const src = fuenteConMotorINV31(fs.readFileSync(archivo, "utf8"));
 
   // V1
   const iEdit = src.indexOf('title: "Editar producto"');

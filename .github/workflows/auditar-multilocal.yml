@@ -6,6 +6,7 @@ on:
       - la-suite-identidad
     paths:
       - fuente.js
+      - inventario-motor-stock-v1.js
       - .github/workflows/auditar-multilocal.yml
   workflow_dispatch:
 

@@ -21,6 +21,7 @@
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { cargarMotorStockINV31 } from '../helpers/motor-stock-inv31.mjs';
 
 const REPO = resolve(fileURLToPath(new URL('../../', import.meta.url)));
 const origen = process.env.INV03_FUENTE || join(REPO, 'source-recovery/fuente-recuperado.js');
@@ -38,6 +39,7 @@ const iconos = lineas.slice(ini, fin + 1).find((l) => l.includes('lucide-react')
 class ComponenteFalso {}
 const ReactFalso = new Proxy(function () {}, { get: (t, k) => (k === 'default' ? ReactFalso : (k === 'Component' || k === 'PureComponent' ? ComponenteFalso : (k === 'createContext' ? () => ({ Provider: () => null }) : (() => ({}))))), apply: () => ({}) });
 globalThis.window = globalThis.window || { addEventListener() {}, removeEventListener() {}, location: { href: 'https://preview.test/' } };
+cargarMotorStockINV31(globalThis.window); // INV-31: el motor de stock va en su propio archivo, como en index.html
 globalThis.document = globalThis.document || { addEventListener() {}, getElementById: () => null, createElement: () => ({ style: {} }) };
 const stubs = { React: ReactFalso, ReactNS: ReactFalso, import_client2: { createRoot: () => ({ render() {}, unmount() {} }) }, createRoot: () => ({ render() {}, unmount() {} }), createClient: () => ({}), E: function () {}, autoTable: () => {}, XLSX: { utils: {}, writeFile() {}, writeFileSync() {} } };
 let mod;

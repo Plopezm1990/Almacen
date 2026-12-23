@@ -7,6 +7,7 @@ on:
       - pm11-compra-recepcion-pago-e2e
     paths:
       - 'fuente.js'
+      - 'inventario-motor-stock-v1.js'
       - 'tools/corregir_pm11_compra_p04_albaran.py'
       - 'tests/pm11-compra/p04-albaran-trazabilidad-contract.mjs'
       - 'tests/pm11-compra/P04_ALBARAN_TRAZABILIDAD.md'

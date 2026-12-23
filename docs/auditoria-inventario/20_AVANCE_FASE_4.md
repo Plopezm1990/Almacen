@@ -1,11 +1,11 @@
 # Avance de la fase 4 del inventario
 
-Empezada el 23/12/2026. Nada de esta fase está en producción. Plan:
+Empezada el 23/12/2026. La entrega 1 está publicada en producción (23/12/2026). Plan:
 [19_PLAN_FASE_4.md](19_PLAN_FASE_4.md).
 
 | Entrega | Tarea | Qué cambia | Estado | Pruebas |
 |---|---|---|---|---|
-| 1 | [INV-25](11_ERRORES_Y_RIESGOS.md#inv-25) | Importar y exportar productos en CSV, con vista previa fila a fila. | Solo pantalla, sin migración. Probada en QA-A2 | Pantalla (43 comprobaciones) y navegador en QA-A2 |
+| 1 | [INV-25](11_ERRORES_Y_RIESGOS.md#inv-25) | Importar y exportar productos en CSV, con vista previa fila a fila. | Solo pantalla, sin migración. Probada en QA-A2 y publicada en producción el 23/12 | Pantalla (43 comprobaciones) y navegador en QA-A2 |
 
 ## Entrega 1 · INV-25: importar y exportar productos
 
@@ -84,5 +84,66 @@ cuenta de pruebas quedó desactivada.
 
 ### Producción
 
-Solo programa. No necesita migración. Se publica con la próxima subida de la web, cuando el
-propietario la autorice.
+Solo programa, sin migración. Publicada el 23/12/2026 con autorización del propietario: PR 291
+(rama → main) y PR 292 (main → release). La web de producción sirve
+`fuente.js?v=inventario-f4e1-20261223`.
+
+## Entrega 2 — INV-31: el motor de stock en su propio archivo
+
+Estado: **hecha y probada en QA-A2. Falta la autorización para publicarla.**
+
+### Qué cambia
+
+El motor de stock (`crearMotorStock`) y la sincronización con el servidor
+(`sincronizarStockPm07`) pasan de `fuente.js` a un archivo propio, `inventario-motor-stock-v1.js`.
+`index.html` lo carga justo antes que `fuente.js`. El código se ha copiado sin cambiar nada.
+En `fuente.js` y en su copia legible quedan dos funciones del mismo nombre que delegan en el archivo
+nuevo. Así no cambia ninguna de las llamadas que ya existían.
+
+Las funciones pequeñas que clasifican movimientos (signo de la cantidad, movimiento nuevo o antiguo,
+etc.) siguen en `fuente.js`, porque las usa mucho código. El archivo nuevo las recibe al crearse.
+
+Si el archivo del motor no llegara a cargarse, la aplicación arrancaría igual: solo fallarían las
+operaciones de stock, con el error `motor_stock_no_cargado`. La construcción de la web también se
+detiene si falta el archivo, así que no se puede publicar una web sin motor.
+
+La versión de caché de `fuente.js` pasa a `inventario-f4e2-20261223`.
+
+### Cómo se ha comprobado que el comportamiento no cambia
+
+- **Prueba propia** `tests/inventario/inv31-motor-stock-modulo-runtime.mjs`. Comprueba cómo se
+  carga el archivo y que en `fuente.js` solo queden las funciones que delegan. También comprueba el
+  comportamiento del motor y de la sincronización: sin conexión, hora de Madrid, responsable y
+  aprobación de la merma, sustitución de operaciones, contexto caducado y errores. Primero falló
+  porque el archivo no existía; ahora pasa entera.
+- **Mismo texto que antes.** Si se pone el código del archivo nuevo en lugar de las dos funciones
+  que delegan, y se quita el puente añadido, `fuente.js` queda idéntico, byte a byte, al anterior.
+- **Comparación con el motor anterior.** Una prueba aparte ejecutó el motor anterior y el nuevo con
+  las mismas operaciones al azar: 200 rondas de 100 operaciones. No hubo ninguna diferencia en
+  20.000 pasos. Para comprobar que la comparación detecta errores, se metió a propósito un error en
+  una copia del motor nuevo y salieron 4.846 diferencias.
+- **Pruebas que ya existían.** 32 pruebas leían el motor dentro de `fuente.js`. Ahora lo leen del
+  archivo nuevo con el ayudante `tests/helpers/motor-stock-inv31.mjs`, y comprueban exactamente lo
+  mismo que antes. Al estropear a propósito el motor nuevo, estas pruebas siguen detectando el fallo.
+- **Batería completa.** El resultado es el mismo de siempre: solo falla
+  `tests/netlify-publish-boundary.mjs`, que ya fallaba antes y falla igual.
+- **Flujos de CI.** Los 82 flujos que se lanzan cuando cambia `fuente.js` ahora se lanzan también
+  cuando cambia el archivo del motor.
+
+### Prueba en el navegador (QA-A2, 23/12/2026)
+
+Con la web construida y la cuenta de pruebas, reactivada solo para la prueba:
+
+- El navegador carga el motor antes que `fuente.js`, y el motor queda listo para usarse.
+- Se registró una merma de 1 croissant por caducidad. Aparece en el informe de Mermas.
+- En el servidor, el almacén del croissant pasó de 93 a 92 y se registró un movimiento nuevo
+  (de 85 a 86 en QA-A2).
+- QA-A1 no cambió (1588 movimientos).
+- No hubo errores en la página y no salió ninguna petición a producción.
+
+La merma de prueba se deja en QA-A2, igual que las de entregas anteriores. Después la cuenta de
+pruebas quedó desactivada (bloqueada, sin sesiones abiertas, perfil y membresía inactivos).
+
+### Producción
+
+Solo programa, sin migración. Para volver atrás basta con publicar la versión anterior.

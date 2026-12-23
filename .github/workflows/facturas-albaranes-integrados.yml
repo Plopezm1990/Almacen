@@ -5,6 +5,7 @@ on:
     branches: [release]
     paths:
       - fuente.js
+      - inventario-motor-stock-v1.js
       - source-recovery/fuente-recuperado.js
       - scripts/facturas-albaranes-integrados-contract.mjs
       - scripts/facturas-multipagina-contract.mjs
@@ -14,6 +15,7 @@ on:
     branches: [release]
     paths:
       - fuente.js
+      - inventario-motor-stock-v1.js
       - source-recovery/fuente-recuperado.js
       - scripts/facturas-albaranes-integrados-contract.mjs
       - scripts/facturas-multipagina-contract.mjs

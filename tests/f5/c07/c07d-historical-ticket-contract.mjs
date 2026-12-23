@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { fuenteConMotorINV31 } from '../../helpers/motor-stock-inv31.mjs'; // INV-31: el motor de stock vive en su propio archivo
 
-const runtime = readFileSync(new URL("../../../fuente.js", import.meta.url), "utf8");
-const recovered = readFileSync(new URL("../../../source-recovery/fuente-recuperado.js", import.meta.url), "utf8");
+const runtime = fuenteConMotorINV31(readFileSync(new URL("../../../fuente.js", import.meta.url), "utf8"));
+const recovered = fuenteConMotorINV31(readFileSync(new URL("../../../source-recovery/fuente-recuperado.js", import.meta.url), "utf8"));
 
 for (const [name, source] of [["RUNTIME", runtime], ["RECOVERED", recovered]]) {
   for (const marker of [

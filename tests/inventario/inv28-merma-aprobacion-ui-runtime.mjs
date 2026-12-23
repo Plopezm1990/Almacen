@@ -13,6 +13,7 @@ import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { fuenteConMotorINV31 } from '../helpers/motor-stock-inv31.mjs'; // INV-31: el motor de stock vive en su propio archivo
 
 const depsDir = process.env.CFG6E_UI_DEPS || process.env.CFG6_UI_DEPS;
 if (!depsDir) {
@@ -33,8 +34,8 @@ const act = React.act;
 
 const REPO = fileURLToPath(new URL('../../', import.meta.url));
 const leer = (f) => readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
-const fuente = leer(join(REPO, 'fuente.js'));
-const espejo = leer(join(REPO, 'source-recovery/fuente-recuperado.js'));
+const fuente = fuenteConMotorINV31(leer(join(REPO, 'fuente.js')));
+const espejo = fuenteConMotorINV31(leer(join(REPO, 'source-recovery/fuente-recuperado.js')));
 const migracion = leer(join(REPO, 'supabase/migrations/20261224100000_inv28_merma_aprobacion.sql'));
 
 let fallos = 0;

@@ -5,6 +5,7 @@ on:
     branches: [claude/pm20-cobertura-modulos]
     paths:
       - 'fuente.js'
+      - 'inventario-motor-stock-v1.js'
       - 'tests/pm20/**'
       - '.github/workflows/pm20-p04-tesoreria-estacionalidad-saldo-mapa.yml'
   workflow_dispatch:

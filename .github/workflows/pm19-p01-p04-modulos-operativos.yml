@@ -5,6 +5,7 @@ on:
     branches: [claude/pm19-pendiente]
     paths:
       - 'fuente.js'
+      - 'inventario-motor-stock-v1.js'
       - 'tests/pm19/**'
       - '.github/workflows/pm19-p01-p04-modulos-operativos.yml'
   workflow_dispatch:

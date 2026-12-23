@@ -5,6 +5,7 @@ on:
     branches: [claude/pm19-movimientos-nr07]
     paths:
       - 'fuente.js'
+      - 'inventario-motor-stock-v1.js'
       - 'tests/pm19/**'
       - '.github/workflows/pm19-p05-contexto-escritura-unico.yml'
   workflow_dispatch:

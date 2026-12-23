@@ -6,6 +6,7 @@ on:
     paths:
       - 'index.html'
       - 'fuente.js'
+      - 'inventario-motor-stock-v1.js'
       - 'source-recovery/fuente-recuperado.js'
       - 'tests/pm05/**'
       - 'docs/plan-maestro/PM05_*'
@@ -14,6 +15,7 @@ on:
     paths:
       - 'index.html'
       - 'fuente.js'
+      - 'inventario-motor-stock-v1.js'
       - 'source-recovery/fuente-recuperado.js'
       - 'tests/pm05/**'
       - 'docs/plan-maestro/PM05_*'
