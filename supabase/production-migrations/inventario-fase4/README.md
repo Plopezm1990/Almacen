@@ -62,3 +62,28 @@ la tabla.
 
 `R16B_deshacer_inv16_lectura_doble.sql` quita la función, el registro y la columna `orden`, y deja el
 espejo y la comparación como en el paso 1. La pantalla sigue funcionando sin la función.
+
+## Entrega 3, paso 3a · Leer el catálogo de la tabla (INV-16)
+
+**Estado: preparado. No aplicado en QA ni en producción.** Requiere los pasos 1 y 2.
+
+| Paso | Archivo | md5 |
+|---|---|---|
+| Migración | `supabase/migrations/20261226120000_inv16_lectura_tabla.sql` | `b7afb179cb998926fea8792e589ce9d7` |
+| Deshacer | `R16C_deshacer_inv16_lectura_tabla.sql` | `82cb26cc8d9ea8e31380d0c3ce94f277` |
+
+### Qué cambia en la base
+
+- Función `public.inv16_catalogo_leer(empresa, local)`, solo para authenticated y con el mismo
+  permiso que leer la lista. Devuelve la lista, o la tabla si el interruptor de ese local está
+  encendido.
+- Tabla interna `private.inv16_lectura_tabla` (interruptor por empresa y local) y función interna
+  `private.inv16_fijar_lectura_tabla`. Nadie las usa desde la web. Al aplicar, todos los
+  interruptores quedan apagados.
+
+### Encender y apagar (solo con autorización, local a local)
+
+```sql
+select private.inv16_fijar_lectura_tabla('<empresa>', '<local>', true);   -- solo si coinciden
+select private.inv16_fijar_lectura_tabla('<empresa>', '<local>', false);  -- marcha atrás inmediata
+```

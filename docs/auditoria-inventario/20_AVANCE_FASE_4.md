@@ -167,8 +167,9 @@ por separado.
 | Paso | Qué | Estado |
 |---|---|---|
 | 1 | Tabla `catalogo_productos`, copia inicial y doble escritura (espejo de la lista) | Aplicado en QA (23/12/2026); sin aplicar en producción |
-| 2 | Lectura doble: la pantalla compara lista y tabla y avisa si no coinciden | Pendiente |
-| 3 | Interruptor por local para leer solo de la tabla; guardar un producto sin reescribir la lista | Pendiente |
+| 2 | Lectura doble: la pantalla compara lista y tabla y avisa si no coinciden | Aplicado en QA (23/12/2026); sin aplicar en producción |
+| 3a | Interruptor por local para leer el catálogo de la tabla | Preparado; sin aplicar |
+| 3b | Guardar un producto sin enviar la lista entera | Pendiente |
 | 4 | Claves foráneas (INV-30) y aviso de duplicados con «Fusionar» (INV-35) | Pendiente |
 | 5 | La lista queda solo como copia de seguridad | Pendiente |
 
@@ -316,3 +317,46 @@ Web construida desde la rama (`fuente.js?v=inventario-f4e3b-20261223`), con la c
    prueba. No hubo errores de INV-16 en la consola del navegador.
 
 Queda en QA-EMP-A el producto de prueba «QA Importación aceite» (local QA-A2, coste 3,55).
+
+### Paso 3a: interruptor por local para leer de la tabla (preparado, sin aplicar)
+
+El paso 3 se divide en dos partes que se pueden parar por separado: 3a (leer de la tabla) y 3b
+(guardar un producto sin enviar la lista entera).
+
+- **Base** (`20261226120000_inv16_lectura_tabla.sql`):
+  - Función `public.inv16_catalogo_leer(empresa, local)`. Pide el mismo permiso que leer la lista.
+    Con el interruptor de ese local apagado, que es lo normal, devuelve la lista tal cual. Encendido,
+    devuelve el catálogo de la tabla en el orden de la lista.
+  - El interruptor se guarda por empresa y local en `private.inv16_lectura_tabla`. Solo se enciende o
+    apaga desde la base (`private.inv16_fijar_lectura_tabla`), nunca desde la web. Además, solo se
+    enciende si lista y tabla coinciden en ese momento.
+  - Si, después de encenderlo, el espejo apunta una incidencia en esa empresa, la función vuelve a
+    dar la lista sin apagar nada y explica por qué. Si la lista no existe, tampoco lee la tabla.
+  - Los guardados no cambian: siguen escribiendo la lista, y el espejo del paso 1 pone la tabla
+    igual en la misma operación.
+- **Pantalla** (`index-storage-bootstrap.js`): carga el catálogo con esa función y apunta de dónde
+  salió en `window.__catalogoFuenteINV16` (`tabla`, `lista` o `lista-directa`). Si la función no
+  existe (como en producción hoy), da error o responde algo inesperado, lee la lista como siempre.
+  Si la función no existe, no la vuelve a pedir en esa sesión.
+- **Deshacer**: apagar el interruptor basta. `R16C_deshacer_inv16_lectura_tabla.sql` quita además
+  la función y el interruptor, y vuelve al paso 2.
+
+Pruebas:
+
+- `tests/inventario/inv16c-lectura-tabla-pglite-contract.mjs` cubre:
+  - con el interruptor apagado, la lista tal cual;
+  - encendido, la tabla idéntica y en el mismo orden, también tras guardar y con 5.000 productos;
+  - que otro local de la misma empresa siga leyendo la lista;
+  - que no se encienda si hay diferencias o si no hay lista;
+  - que vuelva a la lista si hay una incidencia del espejo;
+  - los permisos;
+  - aplicar dos veces, deshacer y volver a aplicar.
+
+  Falló antes de escribir la migración. Además, quitar la protección por incidencia o la condición
+  de que coincidan la hace fallar.
+- `tests/inventario/inv16c-lectura-tabla-cliente-runtime.mjs` ejecuta el `index-storage-bootstrap.js`
+  real con una nube simulada. Cubre la carga por la función, de dónde sale el catálogo, la vuelta a
+  la lista si la función no existe, falla, no responde o responde algo raro, y que las demás claves
+  no cambian. Falló antes de escribir el código.
+- La versión de caché del archivo pasa a `inv16c-20261223`. Se actualizaron las tres pruebas que la
+  fijan, y `tests/rediseno/fixtures/arranque-rpc.json` clasifica la llamada nueva como `tras_validar`.
