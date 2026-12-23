@@ -12,7 +12,7 @@ INV-12 (el stock mínimo se conserva) ya se resolvió en la fase 1 junto con INV
 | [INV-10](11_ERRORES_Y_RIESGOS.md#inv-10) | Un producto que nace con stock deja un movimiento «Saldo inicial». Para lo que ya existía, el Propietario o el Encargado puede registrar un asiento de apertura por local. | Migración `20261223100000_inv10_saldo_inicial` aplicada en QA el 23/12 | PGlite (32) y pantalla |
 | [INV-09](11_ERRORES_Y_RIESGOS.md#inv-09) | La «Reconciliación» compara en el servidor el stock con la suma de sus movimientos y muestra cada descuadre con su importe. Desde ahí se puede registrar el asiento de apertura. | Migración `20261223110000_inv09_reconciliacion_servidor` aplicada en QA el 23/12 | PGlite (21) y pantalla |
 | [INV-11](11_ERRORES_Y_RIESGOS.md#inv-11) | El coste medio lo calcula el servidor, y solo cuando la entrada de mercancía ya está confirmada. Repetir no vuelve a mezclar el precio. | Migración `20261223120000_inv11_coste_recepcion` aplicada en QA el 23/12 | PGlite (24) y pantalla |
-| [INV-07](11_ERRORES_Y_RIESGOS.md#inv-07) | El aceite de freidoras descuenta stock en el servidor | Pendiente | |
+| [INV-07](11_ERRORES_Y_RIESGOS.md#inv-07) | El cambio y el relleno de aceite descuentan el stock en el servidor. Al eliminar el registro, el aceite vuelve. | Migración `20261223130000_inv07_aceite_servidor` aplicada en QA el 23/12 | PGlite (28) y pantalla |
 | [INV-08](11_ERRORES_Y_RIESGOS.md#inv-08) | Ajuste entre productos en una sola operación | Pendiente | |
 | [INV-17](11_ERRORES_Y_RIESGOS.md#inv-17) | Resumen de consumo calculado en el servidor | Pendiente | |
 | [INV-29](11_ERRORES_Y_RIESGOS.md#inv-29) | Sin conexión: rechazo claro | Pendiente | |
@@ -141,3 +141,54 @@ quita la función y su registro. Los costes ya guardados se quedan como están.
   permisos, espacios, deshacer).
 - `tests/inventario/inv11-coste-recepcion-ui-runtime.mjs`: costes por producto, llamada al
   servidor después de la entrada y aviso en las dos pantallas de recepción.
+
+## INV-07: aceite de freidoras
+
+**Antes.** El cambio y el relleno de aceite solo descontaban el stock en el equipo. Al recargar
+volvía la cifra del servidor (simulación S08: de 5 a 6 garrafas), así que el aceite nunca bajaba
+y no avisaba de reponer.
+
+**Ahora.**
+
+- Hay un tipo de movimiento nuevo, «Consumo interno», que en el Kardex aparece con ese nombre.
+- `inv07_registrar_consumo_aceite` descuenta el aceite en el servidor: primero del almacén y
+  después del piso.
+  - La cantidad se pasa a unidades de stock: 25 L de una garrafa de 25 L es 1 garrafa, y 5 L
+    son 0,2.
+  - Cada registro se aplica una sola vez, aunque se repita la llamada.
+- Pueden registrarlo el Propietario, el Encargado y Churrero/a, los cargos que ven por defecto
+  la pantalla del aceite. Cajero/a no puede.
+- `inv07_anular_consumo_aceite`: al eliminar un registro de aceite, el aceite vuelve tal como
+  salió, con un movimiento de anulación enlazado. Solo se puede anular una vez.
+- La pantalla espera al servidor:
+  - si el servidor rechaza el registro, no se guarda y se explica por qué;
+  - si falla la eliminación, el registro sigue guardado;
+  - los registros anteriores a este cambio nunca descontaron en el servidor, así que se borran
+    sin tocar el stock y la pantalla lo dice.
+- En modo local, con un solo equipo y sin servidor, todo funciona como antes.
+
+**Decisiones.**
+
+- **No se puede registrar más aceite del que hay.** El servidor no admite stock negativo. Antes
+  se podía forzar escribiendo «CONFIRMO»; ahora, con servidor, la pantalla pide registrar antes la
+  entrada del aceite o hacer un recuento. En modo local, la opción de forzar sigue igual.
+- **El aceite tiene que admitir decimales** para registrar rellenos parciales. Si no los admite,
+  el mensaje indica que se marque «¿Se cuenta con decimales?» en Productos.
+- **Locales con stock por espacios:** todavía no están soportados, igual que Producción
+  (INV-01). Se avisa y no se guarda nada.
+
+**En QA (23/12).** Migración aplicada. anon sin permiso, authenticated con permiso. No se ha
+registrado aceite de prueba. QA-A1 sigue igual.
+
+**Marcha atrás.** `supabase/production-migrations/inventario-fase2/R07_deshacer_inv07_aceite_servidor.sql`
+quita las funciones. Los consumos ya registrados no se borran, porque el aceite se gastó de verdad
+y explican el stock. Si hay alguno, también se conserva su tipo de movimiento.
+
+**Pruebas.**
+
+- `tests/inventario/inv07-aceite-servidor-pglite-contract.mjs`: 28 comprobaciones (cambio, relleno
+  con decimales, repetición, falta de aceite, permisos por cargo, espacios, anulación, deshacer).
+- `tests/inventario/inv07-aceite-ui-runtime.mjs`: llamada al servidor sin tocar el stock local,
+  errores, eliminación, registros antiguos y modo local.
+- Se ajustó `tests/pm19/p05-comportamiento-guardia-contract.mjs`: el relleno ahora es asíncrono y
+  la prueba espera su resultado.

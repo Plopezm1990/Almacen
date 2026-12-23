@@ -135,7 +135,7 @@ function nuevoContexto(codigoExtra) {
   const ctxNeg = nuevoContexto(codigoBase);
   const llamadasNeg = [];
   const logicaNeg = ctxNeg.crearLogicaAceite({ freidoras: [freidora], setFreidoras: () => {}, registrosAceite: [], setRegistrosAceite: (fn) => llamadasNeg.push(fn), productos: [aceite], setProductos: () => {}, movimientos: [], setMovimientos: () => {}, registrarAuditoria: () => {}, localActivoId: null, locales: LOCALES });
-  const resNeg = logicaNeg.registrarRelleno({ freidoraId: 'fr1', litros: 5, responsable: 'Ana' });
+  const resNeg = await logicaNeg.registrarRelleno({ freidoraId: 'fr1', litros: 5, responsable: 'Ana' });
   assert.equal(resNeg.ok, false);
   assert.equal(llamadasNeg.length, 0, 'sin local activo (Todos), registrarRelleno no debe tocar stock ni registrar nada');
   assert.equal(ctxNeg.llamadas.mutaciones, 0);
@@ -143,7 +143,7 @@ function nuevoContexto(codigoExtra) {
   const ctxPos = nuevoContexto(codigoBase);
   const llamadasPos = [];
   const logicaPos = ctxPos.crearLogicaAceite({ freidoras: [freidora], setFreidoras: () => {}, registrosAceite: [], setRegistrosAceite: (fn) => llamadasPos.push(fn), productos: [aceite], setProductos: () => {}, movimientos: [], setMovimientos: () => {}, registrarAuditoria: () => {}, localActivoId: 'l1', locales: LOCALES });
-  const resPos = logicaPos.registrarRelleno({ freidoraId: 'fr1', litros: 5, responsable: 'Ana' });
+  const resPos = await logicaPos.registrarRelleno({ freidoraId: 'fr1', litros: 5, responsable: 'Ana' });
   assert.equal(resPos.ok, true, resPos.error);
   assert.equal(llamadasPos.length, 1, 'con local activo real, registrarRelleno debe registrar el relleno');
   assert.ok(ctxPos.llamadas.mutaciones > 0, 'con local activo real, registrarRelleno debe descontar aceite');

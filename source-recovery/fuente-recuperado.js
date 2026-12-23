@@ -605,7 +605,7 @@ function motivoKardexV6(m22) {
     MERMA_COMANDA: "Merma de comanda",
     SALIDA_MANUAL: "Salida manual",
     PRODUCCION: "Producci\xF3n",
-    SALDO_INICIAL: "Saldo inicial",
+    SALDO_INICIAL: "Saldo inicial", CONSUMO_INTERNO: "Consumo interno",
     DEVOLUCION_CLIENTE: "Devoluci\xF3n de cliente"
   };
   const crudo = String(m22?.motivo || m22?.referencia || m22?.tipo || "").trim();
@@ -6513,7 +6513,7 @@ function GestionAlmacen() {
   const { activarModoEmpleado, entrarComoEmpleado, salirModoEmpleado, establecerPin } = crearLogicaSeguridad({ pinPropietario, setPinPropietario, empleados, setModoEmpleado, setUsuarioActivoId, empleadoSesionToken, setEmpleadoSesionToken, empresaId: empresaDelLocalActivo?.id || null, localId: localActivoId || null });
   const { addPuntoControl, updatePuntoControl, deletePuntoControl, registrarAppcc, cancelarRegistroAppcc } = crearLogicaAppcc({ puntosControl, registrosAppcc, setPuntosControl, setRegistrosAppcc, localActivoId, registrarAuditoria, locales, empresaId: empresaDelLocalActivo?.id || null });
   const { fichar, addFichajeManual, updateFichaje, eliminarFichaje } = crearLogicaFichaje({ fichajes, setFichajes, empleados, localActivoId });
-  const { addFreidora, updateFreidora, deleteFreidora, registrarCambio, registrarRelleno, eliminarRegistroAceite, consumoPorCiclo } = crearLogicaAceite({ freidoras, setFreidoras, registrosAceite, setRegistrosAceite, productos, setProductos, movimientos, setMovimientos, registrarAuditoria, localActivoId, locales });
+  const { addFreidora, updateFreidora, deleteFreidora, registrarCambio, registrarRelleno, eliminarRegistroAceite, consumoPorCiclo } = crearLogicaAceite({ freidoras, setFreidoras, registrosAceite, setRegistrosAceite, productos, setProductos, movimientos, setMovimientos, registrarAuditoria, localActivoId, locales, registrarConsumoServidor: (datos) => registrarConsumoAceiteServidorINV07({ ...datos, empresaId: empresaDelLocalActivo?.id || null, localId: localActivoId, productos, setProductos, setMovimientos }), anularConsumoServidor: (datos) => anularConsumoAceiteServidorINV07({ ...datos, empresaId: empresaDelLocalActivo?.id || null, localId: localActivoId, setProductos, setMovimientos }) });
   const { addFichaCosto, updateFichaCosto, deleteFichaCosto, alergenosDeFicha } = crearLogicaFichasCosto({ productos, setFichasCosto, localActivoId, locales });
   function obtenerContextoAjusteConteo() {
     const empleadoActivo = usuarioActivoId ? empleados.find((e) => e.id === usuarioActivoId) : null;
@@ -19300,7 +19300,77 @@ function validarResponsableRegistroAceitePM19(responsable) {
   if (!limpio) return { ok: false, codigo: "responsable_obligatorio", error: "Indica qui\xE9n hace el cambio o relleno." };
   return { ok: true, responsable: limpio };
 }
-function crearLogicaAceite({ freidoras, setFreidoras, registrosAceite, setRegistrosAceite, productos, setProductos, movimientos, setMovimientos, registrarAuditoria, localActivoId, locales = [] }) {
+// INV-07: aceite de freidoras en el servidor.
+function mensajeErrorAceiteINV07(error, nombreAceite) {
+  const mensaje = String(error?.message || "");
+  const nombre = nombreAceite || "aceite";
+  if (mensaje.includes("stock_insuficiente")) return { codigo: "stock_insuficiente", error: `No queda bastante ${nombre} en el stock. Registra la entrada del aceite o haz un recuento antes. No se ha guardado.` };
+  if (mensaje.includes("cantidad_no_entera") || mensaje.includes("precision")) return { codigo: "cantidad_invalida", error: `Los litros no son una cantidad entera de ${nombre}. En Productos, marca «¿Se cuenta con decimales?» para este aceite.` };
+  if (mensaje.includes("aceite_no_autorizado")) return { codigo: "no_autorizado", error: "Solo el Propietario, el Encargado o Churrero/a pueden registrar el aceite." };
+  if (mensaje.includes("contexto_no_autorizado")) return { codigo: "contexto_no_autorizado", error: "No tienes acceso a este local." };
+  if (mensaje.includes("stock_espacial_no_soportado")) return { codigo: "stock_espacial", error: "Este local lleva el stock por espacios y el aceite todavía no está disponible en ese modo." };
+  if (mensaje.includes("stock_no_configurado") || mensaje.includes("local_inactivo")) return { codigo: "stock_no_operativo", error: `El stock de ${nombre} no está operativo en este local.` };
+  if (mensaje.includes("consumo_ya_anulado")) return { codigo: "ya_anulado", error: "Este registro ya se había anulado." };
+  if (mensaje.includes("operation_id_conflict")) return { codigo: "operation_id_conflict", error: "Este registro ya se guardó con otros datos. Actualiza la pantalla." };
+  return { codigo: "conflicto_persistencia", error: "No se pudo guardar en el servidor. Vuelve a intentarlo." };
+}
+async function registrarConsumoAceiteServidorINV07({ empresaId, localId, operationId, productoId, cantidad, datos, productos, setProductos, setMovimientos, esContextoVigente = () => true }) {
+  if (typeof window === "undefined" || window.__nubeActiva !== true || typeof window.getSupabaseClient !== "function") {
+    return { ok: false, error: "Con\xE9ctate al servidor para registrar el aceite. No se ha guardado." };
+  }
+  if (!empresaId || !localId) return { ok: false, error: "Elige un local antes de registrar el aceite." };
+  const nombre = (productos || []).find((p22) => p22.id === productoId)?.nombre;
+  let resultado;
+  try {
+    const cliente = await window.getSupabaseClient();
+    const respuesta = await cliente.rpc("inv07_registrar_consumo_aceite", {
+      p_operation_id: operationId,
+      p_empresa_id: empresaId,
+      p_local_id: localId,
+      p_producto_id: productoId,
+      p_cantidad: cantidad,
+      p_datos: datos || {}
+    });
+    if (respuesta.error) throw respuesta.error;
+    resultado = respuesta.data;
+    if (resultado?.ok !== true) throw new Error("aceite_respuesta_invalida");
+  } catch (error) {
+    return { ok: false, ...mensajeErrorAceiteINV07(error, nombre) };
+  }
+  try {
+    await sincronizarStockPm07({ setProductos, setMovimientos, empresaId, localActivoId: localId, esContextoVigente });
+  } catch {
+    // El stock ya está confirmado en el servidor; se verá al recargar.
+  }
+  return { ok: true, replayed: !!resultado.replayed, operationId, saldo: resultado.saldo || null };
+}
+async function anularConsumoAceiteServidorINV07({ empresaId, localId, operationId, consumoOperationId, motivo, setProductos, setMovimientos, esContextoVigente = () => true }) {
+  if (typeof window === "undefined" || window.__nubeActiva !== true || typeof window.getSupabaseClient !== "function") {
+    return { ok: false, error: "Con\xE9ctate al servidor para eliminar el registro. Sigue guardado." };
+  }
+  let resultado;
+  try {
+    const cliente = await window.getSupabaseClient();
+    const respuesta = await cliente.rpc("inv07_anular_consumo_aceite", {
+      p_operation_id: operationId,
+      p_consumo_operation_id: consumoOperationId,
+      p_motivo: String(motivo || "").trim()
+    });
+    if (respuesta.error) throw respuesta.error;
+    resultado = respuesta.data;
+    if (resultado?.ok !== true) throw new Error("anulacion_respuesta_invalida");
+  } catch (error) {
+    const m2 = mensajeErrorAceiteINV07(error);
+    return { ok: false, codigo: m2.codigo, error: m2.codigo === "conflicto_persistencia" ? "No se pudo devolver el aceite en el servidor. El registro sigue guardado; vuelve a intentarlo." : m2.error };
+  }
+  try {
+    await sincronizarStockPm07({ setProductos, setMovimientos, empresaId, localActivoId: localId, esContextoVigente });
+  } catch {
+    // El stock ya está confirmado en el servidor; se verá al recargar.
+  }
+  return { ok: true, replayed: !!resultado.replayed };
+}
+function crearLogicaAceite({ freidoras, setFreidoras, registrosAceite, setRegistrosAceite, productos, setProductos, movimientos, setMovimientos, registrarAuditoria, localActivoId, locales = [], registrarConsumoServidor = null, anularConsumoServidor = null }) {
   const productoEsDelLocalActivoAceite = (p22) => !!p22 && (!localActivoId || p22.localId === localActivoId);
   const freidoraEsDelLocalActivoAceite = (f22) => !!f22 && (!localActivoId || f22.localId === localActivoId);
   const registroEsDelLocalActivoAceite = (r2) => !!r2 && (!localActivoId || r2.localId === localActivoId);
@@ -19334,14 +19404,23 @@ function crearLogicaAceite({ freidoras, setFreidoras, registrosAceite, setRegist
     registrarAuditoria("Eliminar freidora", f22 ? f22.nombre : id);
     setFreidoras((s22) => s22.filter((f222) => f222.id !== id));
   }
-  function descontarAceite(productoAceiteId, litros, motivo, referencia, registroAceiteId) {
+  // INV-07: con servidor, el aceite se descuenta allí (CONSUMO_INTERNO); sin servidor (modo local de un
+  // solo equipo) se descuenta en el equipo como antes.
+  const enServidorAceiteINV07 = () => typeof window !== "undefined" && window.__nubeActiva === true && typeof registrarConsumoServidor === "function";
+  async function descontarAceite(productoAceiteId, litros, motivo, referencia, registroAceiteId, tipoRegistro) {
     if (!productoAceiteId || !(litros > 0)) return { ok: false, error: "Falta el aceite o los litros." };
     const prod = productos.find((p22) => p22.id === productoAceiteId);
     if (!prod) return { ok: false, error: "El aceite enlazado ya no existe en el cat\xE1logo." };
     if (!productoEsDelLocalActivoAceite(prod)) return { ok: false, error: "El aceite pertenece a otro local." };
     const costoUnitario = Number(prod.costo) || 0;
     const factor = litrosPorUnidadDeStock(prod);
-    const unidadesARestar = litros / factor;
+    const unidadesARestar = Number((litros / factor).toFixed(6));
+    if (enServidorAceiteINV07()) {
+      const operationId = `inv07-aceite:${registroAceiteId}`;
+      const r3 = await registrarConsumoServidor({ operationId, productoId: productoAceiteId, cantidad: unidadesARestar, datos: { registroId: registroAceiteId, freidoraId: referencia.freidoraId, tipoRegistro, litros } });
+      if (!r3 || r3.ok !== true) return { ok: false, error: r3?.error || "No se pudo registrar el aceite en el servidor. No se ha guardado." };
+      return { ok: true, operationIdServidor: operationId, coste: unidadesARestar * costoUnitario };
+    }
     const r2 = aplicarMovimientoStock({
       productoId: productoAceiteId,
       cantidad: -unidadesARestar,
@@ -19357,7 +19436,7 @@ function crearLogicaAceite({ freidoras, setFreidoras, registrosAceite, setRegist
     const stockDespues = r2.movimiento.stockPosterior;
     return { ok: true, stockRestante: stockDespues, litrosRestantes: stockDespues * factor, coste: unidadesARestar * costoUnitario };
   }
-  function registrarCambio({ freidoraId, litros, tipoCambio, observaciones, responsable }) {
+  async function registrarCambio({ freidoraId, litros, tipoCambio, observaciones, responsable }) {
     const contextoCambio = validarContextoEscrituraPM10({ localActivoId, locales });
     if (!contextoCambio.ok) return contextoCambio;
     const f22 = freidoras.find((x3) => x3.id === freidoraId);
@@ -19368,7 +19447,7 @@ function crearLogicaAceite({ freidoras, setFreidoras, registrosAceite, setRegist
     const validacionResponsable = validarResponsableRegistroAceitePM19(responsable);
     if (!validacionResponsable.ok) return validacionResponsable;
     const registroId = uid();
-    const r2 = descontarAceite(f22.productoAceiteId, litrosUsados, "Cambio de aceite", `Cambio de aceite \xB7 ${f22.nombre}`, registroId);
+    const r2 = await descontarAceite(f22.productoAceiteId, litrosUsados, "Cambio de aceite", { freidoraId, texto: `Cambio de aceite \xB7 ${f22.nombre}` }, registroId, "cambio");
     if (!r2.ok) return r2;
     const registro = {
       id: registroId,
@@ -19383,13 +19462,14 @@ function crearLogicaAceite({ freidoras, setFreidoras, registrosAceite, setRegist
       responsable: validacionResponsable.responsable,
       fecha: todayISO(),
       hora: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 5),
-      coste: r2.coste
+      coste: r2.coste,
+      ...(r2.operationIdServidor ? { operationIdServidor: r2.operationIdServidor } : {})
     };
     setRegistrosAceite((s22) => [registro, ...s22]);
     registrarAuditoria("Cambio de aceite", `${f22.nombre} \xB7 ${litrosUsados} L${observaciones ? " \xB7 " + observaciones : ""} \xB7 responsable: ${validacionResponsable.responsable}`);
     return { ok: true, registro, stockRestante: r2.stockRestante };
   }
-  function registrarRelleno({ freidoraId, litros, responsable }) {
+  async function registrarRelleno({ freidoraId, litros, responsable }) {
     const contextoRelleno = validarContextoEscrituraPM10({ localActivoId, locales });
     if (!contextoRelleno.ok) return contextoRelleno;
     const f22 = freidoras.find((x3) => x3.id === freidoraId);
@@ -19400,7 +19480,7 @@ function crearLogicaAceite({ freidoras, setFreidoras, registrosAceite, setRegist
     const validacionResponsable = validarResponsableRegistroAceitePM19(responsable);
     if (!validacionResponsable.ok) return validacionResponsable;
     const registroId = uid();
-    const r2 = descontarAceite(f22.productoAceiteId, litrosUsados, "Relleno de aceite", `Relleno \xB7 ${f22.nombre}`, registroId);
+    const r2 = await descontarAceite(f22.productoAceiteId, litrosUsados, "Relleno de aceite", { freidoraId, texto: `Relleno \xB7 ${f22.nombre}` }, registroId, "relleno");
     if (!r2.ok) return r2;
     const registro = {
       id: registroId,
@@ -19413,18 +19493,31 @@ function crearLogicaAceite({ freidoras, setFreidoras, registrosAceite, setRegist
       responsable: validacionResponsable.responsable,
       fecha: todayISO(),
       hora: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 5),
-      coste: r2.coste
+      coste: r2.coste,
+      ...(r2.operationIdServidor ? { operationIdServidor: r2.operationIdServidor } : {})
     };
     setRegistrosAceite((s22) => [registro, ...s22]);
     registrarAuditoria("Relleno de aceite", `${f22.nombre} \xB7 ${litrosUsados} L \xB7 responsable: ${validacionResponsable.responsable}`);
     return { ok: true, registro, stockRestante: r2.stockRestante };
   }
-  function eliminarRegistroAceite(registro) {
+  async function eliminarRegistroAceite(registro) {
     const contextoEliminar = validarContextoEscrituraPM10({ localActivoId, locales });
     if (!contextoEliminar.ok) return contextoEliminar;
     if (!registroEsDelLocalActivoAceite(registro)) return { ok: false, error: "El registro pertenece a otro local." };
     const freidoraDelRegistro = freidoras.find((f22) => f22.id === registro.freidoraId && freidoraEsDelLocalActivoAceite(f22));
     const productoAceiteId = registro.productoAceiteId || (freidoraDelRegistro ? freidoraDelRegistro.productoAceiteId : null);
+    if (enServidorAceiteINV07()) {
+      // INV-07: el aceite vuelve en el servidor; un registro antiguo nunca lo descontó allí.
+      if (registro.operationIdServidor) {
+        const r3 = typeof anularConsumoServidor === "function"
+          ? await anularConsumoServidor({ operationId: `inv07-anular:${registro.id}`, consumoOperationId: registro.operationIdServidor, motivo: "Eliminaci\xF3n de registro de aceite" })
+          : null;
+        if (!r3 || r3.ok !== true) return { ok: false, error: r3?.error || "No se pudo devolver el aceite en el servidor. El registro sigue guardado." };
+      }
+      setRegistrosAceite((s22) => s22.filter((r2) => r2.id !== registro.id));
+      registrarAuditoria("Eliminar registro de aceite", `${registro.freidoraNombre || "\u2014"} \xB7 ${registro.tipo === "cambio" ? "Cambio" : "Relleno"} de ${registro.litros} L`);
+      return { ok: true, stockDevuelto: !!registro.operationIdServidor, sinStockServidor: !registro.operationIdServidor };
+    }
     if (productoAceiteId) {
       const movimientoOriginal = movimientos.find(
         (m22) => (!localActivoId || m22.localId === localActivoId) && (m22.documentoOrigenId === registro.id || m22.registroAceiteId === registro.id)
@@ -37013,6 +37106,7 @@ function AceiteFreidoras({ freidoras = [], registrosAceite = [], productos, addF
   const [observaciones, setObservaciones] = (0, import_react4.useState)("");
   const [responsable, setResponsable] = (0, import_react4.useState)("");
   const [errorAccion, setErrorAccion] = (0, import_react4.useState)("");
+  const [guardandoAceiteINV07, setGuardandoAceiteINV07] = (0, import_react4.useState)(false);
   const [confirmacionFaltanteAceite, setConfirmacionFaltanteAceite] = (0, import_react4.useState)("");
   const [confirmDeleteId, setConfirmDeleteId] = (0, import_react4.useState)(null);
   const [confirmEliminarRegistro, setConfirmEliminarRegistro] = (0, import_react4.useState)(null);
@@ -37066,10 +37160,17 @@ function AceiteFreidoras({ freidoras = [], registrosAceite = [], productos, addF
     setConfirmacionFaltanteAceite("");
   }
   const FRASE_CONFIRMACION_ACEITE = "CONFIRMO";
-  function confirmarAccion() {
+  async function confirmarAccion() {
+    if (guardandoAceiteINV07) return;
     const litrosNumero = Number(litros);
     const aceiteEnlazado = productos.find((p22) => p22.id === accion.freidora.productoAceiteId);
     const stockDisponible = litrosDisponibles(aceiteEnlazado);
+    // INV-07: con servidor el stock no puede quedar en negativo; hay que registrar la entrada o contar antes.
+    const conServidorINV07 = typeof window !== "undefined" && window.__nubeActiva === true;
+    if (aceiteEnlazado && litrosNumero > stockDisponible && conServidorINV07) {
+      setErrorAccion(`Solo quedan ${fmt(stockDisponible)} L de ${aceiteEnlazado.nombre}, y est\xE1s registrando ${fmt(litrosNumero)} L. Registra la entrada del aceite o haz un recuento antes.`);
+      return;
+    }
     if (aceiteEnlazado && litrosNumero > stockDisponible) {
       if (confirmacionFaltanteAceite.trim().toUpperCase() !== FRASE_CONFIRMACION_ACEITE) {
         setErrorAccion(
@@ -37079,7 +37180,9 @@ function AceiteFreidoras({ freidoras = [], registrosAceite = [], productos, addF
       }
     }
     const datos = { freidoraId: accion.freidora.id, litros: Number(litros), responsable };
-    const r2 = accion.tipo === "cambio" ? registrarCambio({ ...datos, tipoCambio, observaciones }) : registrarRelleno(datos);
+    setGuardandoAceiteINV07(true);
+    const r2 = await (accion.tipo === "cambio" ? registrarCambio({ ...datos, tipoCambio, observaciones }) : registrarRelleno(datos));
+    setGuardandoAceiteINV07(false);
     if (!r2.ok) {
       setErrorAccion(r2.error);
       return;
@@ -37141,10 +37244,15 @@ function AceiteFreidoras({ freidoras = [], registrosAceite = [], productos, addF
     Btn,
     {
       variant: "danger",
-      onClick: () => {
-        const r2 = eliminarRegistroAceite(confirmEliminarRegistro);
+      onClick: async () => {
+        const r2 = await eliminarRegistroAceite(confirmEliminarRegistro);
+        if (r2 && r2.ok === false) {
+          setAvisoStockNoDevuelto(r2.error || "No se pudo eliminar el registro.");
+          setConfirmEliminarRegistro(null);
+          return;
+        }
         setAvisoStockNoDevuelto(
-          r2 && r2.stockDevuelto === false ? "Se ha borrado el registro, pero no se ha podido devolver el stock: ni el registro ni la freidora ya existente sab\xEDan a qu\xE9 aceite pertenec\xEDa. Rev\xEDsalo a mano en Productos." : ""
+          r2 && r2.sinStockServidor ? "Se ha borrado el registro. Era anterior a que el aceite se descontara en el servidor, as\xED que no hab\xEDa stock que devolver." : r2 && r2.stockDevuelto === false ? "Se ha borrado el registro, pero no se ha podido devolver el stock: ni el registro ni la freidora ya existente sab\xEDan a qu\xE9 aceite pertenec\xEDa. Rev\xEDsalo a mano en Productos." : ""
         );
         setConfirmEliminarRegistro(null);
       }
