@@ -451,6 +451,21 @@ const EXCLUIDAS = new Set([
   // Tarjeta con datáfono independiente (21/12, decisiones D20 y D23): cobro y devolución declarados. Lo prueba:
   //   tests/rediseno/datafono-independiente-pglite-contract.mjs
   '20261221180000_abc_datafono_independiente.sql',
+  // Historial de cambios de precio y coste de Productos (auditoría 22/12); ventana QA posterior a F7.
+  '20261222200000_producto_precio_historial.sql',
+  // Guardado de productos: la normalización de stock compara con el producto del servidor (22/12).
+  '20261222210000_productos_guardar_lista_remoto_correcto.sql',
+  // Foto del producto: espacio privado productos-fotos y sus reglas (22/12).
+  '20261222220000_producto_fotos.sql',
+  // INV-15: proveedores solo los gestiona Propietario o Encargado (22/12).
+  '20261222230000_inv15_proveedores_permisos.sql',
+  '20261222231000_inv02_cantidades_producto.sql',
+  // INV-03: anular la entrada de un albarán en el servidor (22/12).
+  '20261222232000_inv03_revertir_recepcion.sql',
+  // INV-06: el conteo respeta las ventas hechas entre contar y aplicar (22/12).
+  '20261222233000_inv06_conteo_ventas_intermedias.sql',
+  // INV-01: la producción descuenta ingredientes y suma el elaborado en el servidor (22/12).
+  '20261222234000_inv01_produccion_servidor.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -748,6 +763,30 @@ const JUSTIFICACION = {
   ],
   '20261221180000_abc_datafono_independiente.sql': [
     'tests/rediseno/datafono-independiente-pglite-contract.mjs',
+  ],
+  '20261222200000_producto_precio_historial.sql': [
+    'tests/rediseno/producto-precio-historial-pglite-contract.mjs',
+  ],
+  '20261222210000_productos_guardar_lista_remoto_correcto.sql': [
+    'tests/rediseno/productos-guardar-lista-remoto-pglite-contract.mjs',
+  ],
+  '20261222220000_producto_fotos.sql': [
+    'tests/rediseno/producto-fotos-pglite-contract.mjs',
+  ],
+  '20261222230000_inv15_proveedores_permisos.sql': [
+    'tests/inventario/inv15-proveedores-permisos-pglite-contract.mjs',
+  ],
+  '20261222231000_inv02_cantidades_producto.sql': [
+    'tests/inventario/inv02-cantidades-producto-pglite-contract.mjs',
+  ],
+  '20261222232000_inv03_revertir_recepcion.sql': [
+    'tests/inventario/inv03-revertir-recepcion-pglite-contract.mjs',
+  ],
+  '20261222233000_inv06_conteo_ventas_intermedias.sql': [
+    'tests/inventario/inv06-conteo-ventas-intermedias-pglite-contract.mjs',
+  ],
+  '20261222234000_inv01_produccion_servidor.sql': [
+    'tests/inventario/inv01-produccion-servidor-pglite-contract.mjs',
   ],
 };
 

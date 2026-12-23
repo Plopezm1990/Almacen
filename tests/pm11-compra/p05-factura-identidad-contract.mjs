@@ -96,7 +96,7 @@ assert.ok((src.match(/esFactura: false,/g) || []).length >= 4, 'flujos de alta n
 assert.doesNotMatch(src, /esFactura !== false/);
 
 const confirmarIni = Math.max(src.indexOf('  function confirmarAlbaran(alb) {', albIni), src.indexOf('  async function confirmarAlbaran(alb) {', albIni));
-const confirmarFin = src.indexOf('  function anularAlbaran(alb) {', confirmarIni);
+const confirmarFin = src.indexOf('function anularAlbaran(alb) {', confirmarIni);
 assert.ok(confirmarIni >= 0 && confirmarFin > confirmarIni);
 const confirmar = src.slice(confirmarIni, confirmarFin);
 for (const patron of [
@@ -134,6 +134,6 @@ assert.ok((src.match(/albaranEsFacturaOperativaPM11\(a22\)/g) || []).length >= 2
 // Regresiones estructurales de los puntos ya cerrados.
 assert.match(src, /function firmaSolicitudRecepcionPM11/);
 assert.match(src, /function resolverConfirmacionAlbaranPM11/);
-assert.match(src, /operationId: `pm10-recepcion-albaran:\$\{alb\.id\}`/);
+assert.match(src, /operationId: (?:`pm10-recepcion-albaran:\$\{alb\.id\}`|operationIdRecepcionAlbaranINV03\(alb\))/);
 
 console.log('PM11_COMPRA_P05_FACTURA_IDENTIDAD=PASS');

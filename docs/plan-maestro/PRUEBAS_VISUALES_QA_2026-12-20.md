@@ -91,3 +91,29 @@ Pasada la medianoche, con la cuenta de pruebas reactivada solo para esta ronda:
 Detalle visto: el primer «Finalizar cierre» dejó la sesión en cierre provisional sin mensaje en pantalla. Al repetirlo, el servidor respondió CERRADA_FINAL. Lo más probable es que la pantalla aún no hubiera cargado la comprobación cuando el guion pulsó; se vigila en la próxima prueba.
 
 **Detalle.** El movimiento de caja del cobro va en la sesión del 22/12, pero lleva como día operativo el 21/12, el de la cuenta. El arqueo del 22/12 lo cuenta bien. Hay que revisar que los informes por día no lo atribuyan al 21/12.
+
+## D-28b: prueba del arreglo en QA-A2 (23/12)
+
+Pasada la medianoche del 23/12 (hora de Madrid), con el programa del commit `953ba178` (D-28b, F1 y F3)
+y la cuenta de pruebas reactivada solo para esta ronda:
+
+1. Caja de QA-A2 abierta con €50 de fondo. El servidor le puso el día 23/12; efectivo esperado €50,00.
+2. En «Cuentas abiertas y aparcadas», «Día cerrado · Cobrar o anular» en la mesa del 22/12 (un agua,
+   €0,99, pedido «Enviado a cocina»). El aviso dice: «Al cobrarla, el pedido se da por servido y la
+   cuenta se cierra.»
+3. Cobro de €0,99 en efectivo, **sin pulsar preparar ni servir a mano**. El programa llamó, todas con
+   respuesta 200: preparar el cobro, iniciar el cobro, iniciar preparación, marcar preparada, servir,
+   `abc_cerrar_cuenta_pagada` (CERRADA) y emitir el documento.
+4. En la base: cuenta CERRADA, pedido CERRADO, pago CONFIRMADO de €0,99 en efectivo en QA-A2.
+5. La lista bajó de 3 a 2 cuentas abiertas: quedan las 2 de septiembre, que no se tocaron.
+6. Caja cerrada con €50,99 contados: apta para cierre, diferencia €0,00. El primer «Finalizar cierre»
+   respondió `CERRADA_FINAL` (el 22/12 hizo falta repetirlo); la base lo confirma.
+7. Cuenta de pruebas desactivada otra vez (bloqueada, sin sesiones, membresía y perfil inactivos).
+   QA-A1 sin cambios (98 pagos, misma huella).
+
+Detalle visto, sin efecto en el cobro: al terminar, la pantalla pidió dos veces el ticket con QR de
+pruebas (`abc_preparar_ticket_fiscal_qa`) y el servidor respondió `qr_fiscal_qa_only` (400). El
+documento se emitió bien; queda anotado para revisar el ticket con QR en cuentas de días cerrados.
+
+**Resultado: D-28b funciona.**
+

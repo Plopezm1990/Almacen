@@ -89,7 +89,7 @@ assert.equal(replay.replayed, true);
 assert.equal(replay.operationId, 'pm11-albaran:alb-1');
 
 const confirmarIni = Math.max(src.indexOf('  function confirmarAlbaran(alb) {', albIni), src.indexOf('  async function confirmarAlbaran(alb) {', albIni));
-const confirmarFin = src.indexOf('  function anularAlbaran(alb) {', confirmarIni);
+const confirmarFin = src.indexOf('function anularAlbaran(alb) {', confirmarIni);
 assert.ok(confirmarIni >= 0 && confirmarFin > confirmarIni, 'confirmarAlbaran localizado');
 const confirmar = src.slice(confirmarIni, confirmarFin);
 
@@ -101,7 +101,7 @@ for (const patron of [
   /proveedor del albarán no coincide con el proveedor del pedido enlazado/,
   /pedidoLigado\.localId/,
   /validarRecepcionPedidoPM10/,
-  /operationId: `pm10-recepcion-albaran:\$\{alb\.id\}`/,
+  /operationId: (?:`pm10-recepcion-albaran:\$\{alb\.id\}`|operationIdRecepcionAlbaranINV03\(alb\))/,
   /replayedRecepcionPM10/,
   /confirmacionPM11/,
   /firma: guardiaPM11\.firma/,

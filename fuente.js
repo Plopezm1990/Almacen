@@ -101515,7 +101515,285 @@ function precioNeto(p22) {
 function margenDe(p22) {
   const neto = precioNeto(p22);
   if (neto <= 0) return null;
-  return (neto - (Number(p22.costo) || 0)) / neto * 100;
+  // F4 (22/12/2026): sin coste no hay margen; antes salía «100 %» y subía las medias.
+  const costo = Number(p22.costo) || 0;
+  if (costo <= 0) return null;
+  return (neto - costo) / neto * 100;
+}
+// F5 (22/12/2026): saldo del Kardex hacia atrás desde el stock actual. Lo que los
+// movimientos no explican (stock cargado sin movimiento) es el «Saldo inicial».
+function kardexFilasD5(movimientos, stockActual) {
+  const redondear = (x) => Math.round(x * 1e6) / 1e6;
+  const filas = (movimientos || []).map((m22) => ({ ...m22, delta: cantidadConSigno(m22) }));
+  const inicial = redondear((Number(stockActual) || 0) - filas.reduce((a22, f22) => a22 + f22.delta, 0));
+  let saldo = inicial;
+  const conSaldo = filas.map((f22) => {
+    saldo = redondear(saldo + f22.delta);
+    return { ...f22, saldo };
+  });
+  if (inicial === 0) return conSaldo;
+  return [{ id: "kardex-saldo-inicial", inicial: true, fecha: conSaldo[0]?.fecha || "", delta: inicial, saldo: inicial }, ...conSaldo];
+}
+// V6 (22/12/2026): motivos del Kardex legibles en vez de códigos internos.
+// Sección 4 (22/12/2026): historial de cambios de precio y coste (public.abc_producto_precio_historial).
+function textoCambioPrecioS4(c22) {
+  const esIva = c22.campo === "ivaVenta" || c22.campo === "ivaCompra";
+  const valor = (v22) => v22 === null || v22 === void 0 || v22 === "" ? "\u2014" : esIva ? `${Number(v22)} %` : `\u20AC${fmt(Number(v22))}`;
+  const etiquetas = { precioVenta: "Precio de venta (con IVA)", costo: "Coste (sin IVA)", ivaVenta: "IVA de venta", ivaCompra: "IVA de compra" };
+  return { etiqueta: etiquetas[c22.campo] || c22.campo, antes: valor(c22.anterior), despues: valor(c22.nuevo) };
+}
+async function leerHistorialPreciosS4(empresaId, productoId) {
+  const hayConexion = typeof window !== "undefined" && window.__nubeActiva && typeof window.getSupabaseClient === "function";
+  if (!hayConexion || !empresaId || !productoId) return { ok: false, error: "Sin conexi\xF3n con el servidor." };
+  try {
+    const supabase = await window.getSupabaseClient();
+    const { data, error } = await supabase.rpc("abc_producto_precio_historial", { p_empresa_id: empresaId, p_producto_id: productoId, p_limite: 100 });
+    if (error) {
+      const msg = String(error.message || "") + " " + String(error.code || "");
+      if (/PGRST202|Could not find the function|does not exist/i.test(msg)) return { ok: false, noDisponible: true };
+      return { ok: false, error: "No se pudo cargar el historial de precios." };
+    }
+    return { ok: true, cambios: Array.isArray(data?.cambios) ? data.cambios : [] };
+  } catch (_e) {
+    return { ok: false, error: "No se pudo cargar el historial de precios." };
+  }
+}
+// INV-02 (22/12/2026): decimales y stock mínimo del producto confirmados en el servidor.
+// La ficha llama aquí antes de guardar; sin conexión (modo local) solo se guarda en el equipo.
+function unidadAdmiteDecimalesINV02(unidad) {
+  const u = String(unidad ?? "").trim().toLowerCase().replace(/\.$/, "");
+  return ["kg", "kgs", "kilo", "kilos", "kilogramo", "kilogramos", "g", "gr", "grs", "gramo", "gramos", "l", "lt", "lts", "litro", "litros", "ml", "cl", "mililitro", "mililitros"].includes(u);
+}
+async function configurarCantidadesProductoINV02(empresaId, localId, productoId, { fraccionable, minimo = null } = {}) {
+  const hayConexion = typeof window !== "undefined" && window.__nubeActiva === true && typeof window.getSupabaseClient === "function";
+  if (!hayConexion) return { ok: true, local: true };
+  if (!empresaId || !localId || !productoId) return { ok: false, error: "Elige un local antes de cambiar el producto." };
+  const textoMinimo = minimo === null || minimo === void 0 ? "" : String(minimo).trim().replace(",", ".");
+  const minimoNumero = textoMinimo === "" ? null : Number(textoMinimo);
+  try {
+    const supabase = await window.getSupabaseClient();
+    const { data, error } = await supabase.rpc("inv02_configurar_cantidades_producto", {
+      p_empresa_id: empresaId,
+      p_local_id: localId,
+      p_producto_id: productoId,
+      p_fraccionable: fraccionable === true,
+      p_minimo: Number.isFinite(minimoNumero) ? minimoNumero : null
+    });
+    if (error) {
+      const msg = String(error.message || "") + " " + String(error.code || "");
+      if (/stock_con_decimales/.test(msg)) return { ok: false, error: "El stock actual tiene decimales. Ajústalo a una cantidad entera antes de quitar los decimales." };
+      if (/no_autorizado|42501/.test(msg)) return { ok: false, error: "Solo el Propietario o el Encargado pueden cambiar los decimales y el stock mínimo." };
+      if (/producto_no_encontrado/.test(msg)) return { ok: false, error: "Este producto aún no se ha guardado en el servidor. Espera unos segundos y vuelve a intentarlo." };
+      if (/minimo_invalido/.test(msg)) return { ok: false, error: "El stock mínimo no puede ser negativo." };
+      if (/PGRST202|Could not find the function|does not exist/i.test(msg)) return { ok: false, error: "Esta opción todavía no está disponible en el servidor." };
+      return { ok: false, error: "No se pudo guardar en el servidor. Revisa la conexión e inténtalo de nuevo." };
+    }
+    return {
+      ok: true,
+      fraccionable: data?.fraccionable === true,
+      precisionCantidad: Number(data?.precision_cantidad) || 0,
+      stockMinimo: data?.minimo === null || data?.minimo === void 0 ? null : Number(data.minimo)
+    };
+  } catch (_e) {
+    return { ok: false, error: "No se pudo guardar en el servidor. Revisa la conexión e inténtalo de nuevo." };
+  }
+}
+// FIN INV-02 cantidades
+// Sección 4 (22/12/2026): foto del producto en el espacio privado «productos-fotos»
+// (<empresa>/<local>/<producto>.jpg). En el producto solo se guarda la ruta (fotoRuta).
+const FOTOS_ESPACIO_S4 = "productos-fotos";
+const urlsFotoS4 = /* @__PURE__ */ new Map();
+function rutaFotoProductoS4(empresaId, localId, productoId) {
+  if (!empresaId || !localId || !productoId) return null;
+  const carpeta = (t) => String(t).replace(/\//g, "_");
+  return `${carpeta(empresaId)}/${carpeta(localId)}/${String(productoId).replace(/[^A-Za-z0-9._-]/g, "_")}.jpg`;
+}
+function hayNubeFotosS4() {
+  return typeof window !== "undefined" && window.__nubeActiva && typeof window.getSupabaseClient === "function";
+}
+async function reducirFotoS4(archivo, { lado = 800, maxBytes = 300 * 1024 } = {}) {
+  if (!archivo || !/^image\//.test(archivo.type || "")) throw new Error("El archivo no es una imagen.");
+  const url = URL.createObjectURL(archivo);
+  try {
+    const img = await new Promise((ok, mal) => {
+      const i = new Image();
+      i.onload = () => ok(i);
+      i.onerror = () => mal(new Error("No se pudo leer la imagen."));
+      i.src = url;
+    });
+    const anchoOriginal = img.naturalWidth || 1;
+    const altoOriginal = img.naturalHeight || 1;
+    const escala = Math.min(1, lado / Math.max(anchoOriginal, altoOriginal));
+    const lienzo = document.createElement("canvas");
+    lienzo.width = Math.max(1, Math.round(anchoOriginal * escala));
+    lienzo.height = Math.max(1, Math.round(altoOriginal * escala));
+    const ctx = lienzo.getContext("2d");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, lienzo.width, lienzo.height);
+    ctx.drawImage(img, 0, 0, lienzo.width, lienzo.height);
+    for (const calidad of [0.85, 0.75, 0.65, 0.55, 0.45]) {
+      const blob = await new Promise((ok) => lienzo.toBlob(ok, "image/jpeg", calidad));
+      if (blob && blob.size <= maxBytes) return blob;
+    }
+    throw new Error("La foto pesa demasiado incluso reducida.");
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+async function subirFotoProductoS4(empresaId, localId, productoId, archivo) {
+  const ruta = rutaFotoProductoS4(empresaId, localId, productoId);
+  if (!hayNubeFotosS4() || !ruta) return { ok: false, error: "Con\xE9ctate al servidor para guardar la foto." };
+  let foto;
+  try {
+    foto = await reducirFotoS4(archivo);
+  } catch (e) {
+    return { ok: false, error: e?.message || "No se pudo preparar la foto." };
+  }
+  try {
+    const supabase = await window.getSupabaseClient();
+    const { error } = await supabase.storage.from(FOTOS_ESPACIO_S4).upload(ruta, foto, { upsert: true, contentType: "image/jpeg", cacheControl: "3600" });
+    if (error) {
+      const sinPermiso = /row-level|policy|unauthori|403/i.test(String(error.message || "") + " " + String(error.statusCode || ""));
+      return { ok: false, error: sinPermiso ? "No tienes permiso para cambiar la foto de este producto." : "No se pudo subir la foto." };
+    }
+    urlsFotoS4.delete(ruta);
+    return { ok: true, ruta, version: Date.now() };
+  } catch (_e) {
+    return { ok: false, error: "No se pudo subir la foto." };
+  }
+}
+async function urlFotoProductoS4(ruta) {
+  if (!ruta) return null;
+  const guardada = urlsFotoS4.get(ruta);
+  if (guardada && guardada.caduca > Date.now()) return guardada.url;
+  if (!hayNubeFotosS4()) return null;
+  try {
+    const supabase = await window.getSupabaseClient();
+    const { data, error } = await supabase.storage.from(FOTOS_ESPACIO_S4).createSignedUrl(ruta, 3600);
+    if (error || !data?.signedUrl) return null;
+    urlsFotoS4.set(ruta, { url: data.signedUrl, caduca: Date.now() + 50 * 60 * 1e3 });
+    return data.signedUrl;
+  } catch (_e) {
+    return null;
+  }
+}
+async function quitarFotoProductoS4(ruta) {
+  if (!ruta) return { ok: true };
+  if (!hayNubeFotosS4()) return { ok: false, error: "Con\xE9ctate al servidor para quitar la foto." };
+  try {
+    const supabase = await window.getSupabaseClient();
+    const { error } = await supabase.storage.from(FOTOS_ESPACIO_S4).remove([ruta]);
+    if (error) return { ok: false, error: "No se pudo quitar la foto." };
+    urlsFotoS4.delete(ruta);
+    return { ok: true };
+  } catch (_e) {
+    return { ok: false, error: "No se pudo quitar la foto." };
+  }
+}
+function MiniaturaFotoS4({ ruta, version, nombre, tam = 32, carga = "lazy" }) {
+  const [url, setUrl] = (0, import_react4.useState)(null);
+  (0, import_react4.useEffect)(() => {
+    let vivo = true;
+    setUrl(null);
+    urlFotoProductoS4(ruta).then((u22) => {
+      if (vivo) setUrl(u22);
+    });
+    return () => {
+      vivo = false;
+    };
+  }, [ruta, version]);
+  const caja = { width: tam, height: tam, borderRadius: tam > 48 ? 12 : 6, flex: `0 0 ${tam}px`, background: C2.surface2 || C2.surface, border: `1px solid ${C2.line}`, objectFit: "cover", display: "inline-block" };
+  if (!url) return /* @__PURE__ */ import_react4.default.createElement("span", { "aria-hidden": "true", style: caja });
+  const src = version ? `${url}${url.includes("?") ? "&" : "?"}v=${encodeURIComponent(version)}` : url;
+  return /* @__PURE__ */ import_react4.default.createElement("img", { src, alt: tam > 48 ? `Foto de ${nombre || "el producto"}` : "", loading: carga, style: caja, onError: () => setUrl(null) });
+}
+function FotoProductoS4({ producto, acciones, onCambio }) {
+  const [ocupado, setOcupado] = (0, import_react4.useState)(false);
+  const [mensaje, setMensaje] = (0, import_react4.useState)("");
+  const [error, setError] = (0, import_react4.useState)("");
+  const entrada = (0, import_react4.useRef)(null);
+  if (!producto) return null;
+  const tieneFoto = !!producto.fotoRuta;
+  const elegir = async (e2) => {
+    const archivo = e2.target.files && e2.target.files[0];
+    e2.target.value = "";
+    if (!archivo || !acciones) return;
+    setOcupado(true);
+    setError("");
+    setMensaje("Subiendo la foto\u2026");
+    const r22 = await acciones.subir(producto.id, archivo);
+    if (!r22.ok) {
+      setOcupado(false);
+      setMensaje("");
+      setError(r22.error || "No se pudo subir la foto.");
+      return;
+    }
+    const g22 = onCambio({ fotoRuta: r22.ruta, fotoVersion: r22.version });
+    setOcupado(false);
+    if (g22 && g22.ok === false) {
+      setMensaje("");
+      setError(g22.error || "La foto se ha subido, pero no se ha podido guardar en el producto.");
+      return;
+    }
+    setMensaje("Foto guardada.");
+  };
+  const quitar = async () => {
+    if (!acciones || !tieneFoto) return;
+    setOcupado(true);
+    setError("");
+    setMensaje("Quitando la foto\u2026");
+    const r22 = await acciones.quitar(producto.fotoRuta);
+    if (!r22.ok) {
+      setOcupado(false);
+      setMensaje("");
+      setError(r22.error || "No se pudo quitar la foto.");
+      return;
+    }
+    onCambio({ fotoRuta: null, fotoVersion: null });
+    setOcupado(false);
+    setMensaje("Foto quitada.");
+  };
+  return /* @__PURE__ */ import_react4.default.createElement(Bloque, { titulo: "Foto" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex flex-wrap items-center gap-3" }, tieneFoto ? /* @__PURE__ */ import_react4.default.createElement(MiniaturaFotoS4, { ruta: producto.fotoRuta, version: producto.fotoVersion, nombre: producto.nombre, tam: 96 }) : /* @__PURE__ */ import_react4.default.createElement("span", { className: "text-[12px] flex items-center justify-center text-center", style: { width: 96, height: 96, borderRadius: 12, border: `1px dashed ${C2.line}`, color: C2.inkSoft } }, "Sin foto"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex flex-col gap-2", style: { minWidth: 0, flex: "1 1 200px" } }, acciones ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex flex-wrap gap-2" }, /* @__PURE__ */ import_react4.default.createElement("input", { ref: entrada, type: "file", accept: "image/*", style: { display: "none" }, tabIndex: -1, "aria-hidden": "true", onChange: elegir }), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", small: true, disabled: ocupado, onClick: () => entrada.current && entrada.current.click() }, tieneFoto ? "Cambiar foto" : "A\xF1adir foto"), tieneFoto && /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", small: true, disabled: ocupado, onClick: quitar }, "Quitar foto")) : /* @__PURE__ */ import_react4.default.createElement("p", { className: "text-[12px]", style: { color: C2.inkSoft } }, "Para a\xF1adir una foto, con\xE9ctate al servidor."), /* @__PURE__ */ import_react4.default.createElement("p", { className: "text-[11.5px]", style: { color: C2.inkSoft } }, "Se reduce antes de subirla y se guarda al momento."), /* @__PURE__ */ import_react4.default.createElement("p", { "aria-live": "polite", className: "text-[12px]", style: { color: error ? C2.red || C2.ink : C2.inkSoft } }, error || mensaje))));
+}
+function motivoKardexV6(m22) {
+  const MAPA = {
+    VENTA: "Venta",
+    CONFIRMACION_VENTA: "Venta confirmada",
+    INICIO_PREPARACION: "Preparaci\xF3n en cocina",
+    CANCELACION_TRAS_PREPARACION: "Cancelado despu\xE9s de preparar",
+    CANCELACION_RECUPERABLE: "Cancelado (vuelve al stock)",
+    INVENTARIO: "Recuento de inventario",
+    INVENTARIO_PM12: "Recuento de inventario",
+    TRASLADO_INTERNO: "Traslado entre almac\xE9n y piso",
+    TRASLADO_ENTRE_LOCALES: "Traslado entre locales",
+    RECEPCION: "Entrada de mercanc\xEDa",
+    REVERSO: "Anulaci\xF3n",
+    MERMA: "Merma",
+    MERMA_COMANDA: "Merma de comanda",
+    SALIDA_MANUAL: "Salida manual",
+    DEVOLUCION_CLIENTE: "Devoluci\xF3n de cliente"
+  };
+  const crudo = String(m22?.motivo || m22?.referencia || m22?.tipo || "").trim();
+  if (MAPA[crudo]) return MAPA[crudo];
+  if (/^[A-Z0-9_]+$/.test(crudo)) {
+    const t22 = crudo.toLowerCase().replace(/_/g, " ");
+    return t22.charAt(0).toUpperCase() + t22.slice(1);
+  }
+  return crudo;
+}
+// V6 (22/12/2026): fecha y hora en formato español; la hora del servidor, en hora de Madrid.
+function fechaKardexV6(m22) {
+  if (m22?.creadoEn) {
+    const d22 = new Date(m22.creadoEn);
+    if (!Number.isNaN(d22.getTime())) {
+      const p22 = Object.fromEntries(new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(d22).map((x3) => [x3.type, x3.value]));
+      return `${p22.day}/${p22.month}/${p22.year} ${p22.hour}:${p22.minute}`;
+    }
+  }
+  const f22 = String(m22?.fecha || "").slice(0, 10);
+  const r22 = f22.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!r22) return f22;
+  return `${r22[3]}/${r22[2]}/${r22[1]}${m22.hora ? " " + m22.hora : ""}`;
 }
 var uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 function valorCF(item) {
@@ -101893,6 +102171,40 @@ const NOMBRES_COLECCION_AVISO_F101 = {
 function nombreColeccionAvisoF101(key) {
   return NOMBRES_COLECCION_AVISO_F101[key] || "datos de la aplicación";
 }
+// ==== CAMPOS VACIOS NUEVOS (auditoría Productos 22/12) ====
+// «Editar producto» carga como "" los campos que el producto no tiene; al guardar no se añaden.
+// Vaciar un campo que sí tenía valor se sigue enviando. Contrato: tests/rediseno/productos-campos-vacios-contract.mjs
+function quitarVaciosNuevosS4(datos, anterior) {
+  if (!anterior || !datos) return datos;
+  const salida = {};
+  Object.keys(datos).forEach((k) => {
+    if (datos[k] === "" && (anterior[k] === void 0 || anterior[k] === null)) return;
+    salida[k] = datos[k];
+  });
+  return salida;
+}
+// ==== FIN CAMPOS VACIOS NUEVOS ====
+// ==== AVISO RECHAZO PRODUCTOS (auditoría 22/12) ====
+// Cuando el servidor rechaza un guardado de productos por conflicto, se dice qué producto y qué
+// dato, y se ofrece descartar el cambio. Contrato: tests/rediseno/productos-rechazo-aviso-contract.mjs
+function textoRechazoProductosS4(rechazo, nombre) {
+  const CAMPOS = {
+    precioVenta: "el precio de venta", costo: "el coste", ivaVenta: "el IVA de venta", ivaCompra: "el IVA de compra",
+    nombre: "el nombre", categoria: "la categor\xEDa", unidad: "la unidad", proveedor: "el proveedor",
+    stockMinimo: "el stock m\xEDnimo", stockMinimoPisoVenta: "el stock m\xEDnimo en piso",
+    codigoBarras: "el c\xF3digo de barras", activo: "si est\xE1 activo", archivado: "si est\xE1 archivado"
+  };
+  const quien = nombre ? `\xAB${nombre}\xBB` : "un producto";
+  const r = rechazo || {};
+  let motivo = "el servidor no lo ha aceptado";
+  if (r.tipo === "campo") motivo = `${CAMPOS[r.campo] || "uno de sus datos"} se cambi\xF3 a la vez en otro equipo`;
+  else if (r.tipo === "alta") motivo = "otro equipo ya cre\xF3 un producto con el mismo c\xF3digo interno";
+  else if (r.tipo === "ausente") motivo = "ese producto ya no est\xE1 en el servidor";
+  else if (r.tipo === "contexto") motivo = "no se puede pasar a otra empresa u otro local un producto ya creado";
+  else if (r.tipo === "borrado") motivo = "los productos no se borran: se archivan";
+  return `El servidor no ha aceptado tu cambio en ${quien}: ${motivo}. Tu cambio solo est\xE1 en este equipo: desc\xE1rtalo para ver lo guardado.`;
+}
+// ==== FIN AVISO RECHAZO PRODUCTOS ====
 async function saveKey(key, value) {
   // PM12 espacios: plantas y espacios tienen una fuente de verdad propia en
   // Supabase y se modifican mediante RPC. No vuelvas a enviarlos a
@@ -101920,7 +102232,11 @@ async function saveKey(key, value) {
   }
   try {
     const resultado = await window.storage.set(key, JSON.stringify(value), false);
-    if (resultado?.pendienteSincronizacion && typeof window !== "undefined" && window.dispatchEvent) {
+    if (resultado?.rechazoProductos && typeof window !== "undefined" && window.dispatchEvent) {
+      const rechazo = resultado.rechazoProductos;
+      const producto = Array.isArray(value) ? value.find((p22) => p22 && String(p22.id) === String(rechazo.productoId)) : null;
+      window.dispatchEvent(new CustomEvent("fallo-guardado", { detail: { key, pendiente: true, rechazo, mensaje: textoRechazoProductosS4(rechazo, producto && producto.nombre || "") } }));
+    } else if (resultado?.pendienteSincronizacion && typeof window !== "undefined" && window.dispatchEvent) {
       window.dispatchEvent(new CustomEvent("fallo-guardado", { detail: { key, pendiente: true, mensaje: "Guardado en este equipo; pendiente de confirmación del servidor." } }));
     } else if (resultado?.confirmadoServidor && typeof window !== "undefined" && window.dispatchEvent) {
       window.dispatchEvent(new CustomEvent("guardado-confirmado", { detail: { key } }));
@@ -102002,7 +102318,7 @@ async function sincronizarStockPm07({ setProductos, setMovimientos, empresaId = 
       const activo = !exacto && localActivoId ? stocks.find((x3) => x3.producto_id === prod.id && x3.local_id === localActivoId) : null;
       const st2 = exacto || activo;
       if (!st2) return prod;
-      return { ...prod, stock: Number(st2.total) || 0, stockPisoVenta: Number(st2.piso) || 0, stockMinimo: Number(st2.minimo) || 0, _pm07BajoMinimo: !!st2.bajo_minimo, _pm07Servidor: true, _pm07LocalOperable: st2.local_operable !== false };
+      return { ...prod, stock: Number(st2.total) || 0, stockPisoVenta: Number(st2.piso) || 0, stockMinimo: Number(st2.minimo) || 0, fraccionable: st2.fraccionable === true, precisionCantidad: Number(st2.precision_cantidad) || 0, _pm07BajoMinimo: !!st2.bajo_minimo, _pm07Servidor: true, _pm07LocalOperable: st2.local_operable !== false };
     }));
   }
   const lineaIds = [...new Set(movs.map((m4) => m4?.datos?.linea_id || m4?.datos?.lineaId).filter(Boolean))];
@@ -102185,6 +102501,7 @@ async function sincronizarStockPm07({ setProductos, setMovimientos, empresaId = 
         datos: lineaEconomica ? { ...datosEnriquecidos, ingresoUnitario: Number.isFinite(precioEnDatos) ? precioEnDatos : 0, ivaVentaAplicado: Number.isFinite(ivaEnDatos) ? ivaEnDatos : 0, baseLinea: Number.isFinite(baseLinea) ? baseLinea : 0, impuestosLinea: Number.isFinite(impuestosLinea) ? impuestosLinea : 0, importeLinea: Number.isFinite(importeLinea) ? importeLinea : 0 } : datosEnriquecidos,
         fecha: d2.fechaOperacion || (creado ? creado.slice(0, 10) : todayISO()),
         hora: creado ? creado.slice(11, 16) : (/* @__PURE__ */ new Date()).toTimeString().slice(0, 5),
+        creadoEn: creado || null,
         afectaStockTotal: delta !== 0,
         afectaStockPisoVenta: Number(m4.delta_piso) !== 0,
         movimientoOriginalId: m4.movimiento_original_id || null,
@@ -106053,7 +106370,7 @@ function GestionAlmacen() {
   (0, import_react4.useEffect)(() => {
     function onFalloGuardado(e2) {
       setFallosGuardado((s22) => [
-        { id: uid(), key: e2.detail.key, mensaje: e2.detail.mensaje || "", fecha: (/* @__PURE__ */ new Date()).toISOString() },
+        { id: uid(), key: e2.detail.key, mensaje: e2.detail.mensaje || "", rechazo: e2.detail.rechazo || null, fecha: (/* @__PURE__ */ new Date()).toISOString() },
         ...s22
       ].slice(0, 20));
     }
@@ -107307,7 +107624,7 @@ function GestionAlmacen() {
   const { addGasto, deleteGasto } = crearLogicaGastos({ setGastosGenerales, localActivoId, empresaId: empresaDelLocalActivo?.id || null });
   const { addEmpleado, updateEmpleado, deleteEmpleado, reactivarEmpleado, anonimizarEmpleado, registrarAusencia, eliminarAusencia, registrarEpi, eliminarEpi, crearCuentaEmpleado } = crearLogicaPersonal({ empleados, setEmpleados, registrarAuditoria, setNominas, setEstadoCuentasPM11, localActivoId, locales, empresaId: empresaDelLocalActivo?.id || null });
   const { addTurno, updateTurno, deleteTurno, copiarSemana } = crearLogicaTurnos({ turnos, setTurnos, empleados, localActivoId });
-  const { producir, anularProduccion } = crearLogicaProduccion({ fichasCosto, productos, setProductos, movimientos, setMovimientos, setOrdenesProduccion, registrarAuditoria, localActivoId, locales });
+  const { producir, anularProduccion } = crearLogicaProduccion({ fichasCosto, productos, setProductos, movimientos, setMovimientos, setOrdenesProduccion, registrarAuditoria, localActivoId, locales, registrarProduccionServidor: (datos) => registrarProduccionServidorINV01({ ...datos, empresaId: empresaDelLocalActivo?.id || null, localId: localActivoId, setProductos, setMovimientos }), anularProduccionServidor: (datos) => anularProduccionServidorINV01({ ...datos, empresaId: empresaDelLocalActivo?.id || null, localId: localActivoId, setProductos, setMovimientos }) });
   const { listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, venderCarrito, venderLocal, anularVenta, cerrarCuentasSinActividadA06, venderLineas, venderLote, devolverLote, venderCarritoA02, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, cargarMapaConfiguracionSalaA07, asignarMesaCuentaA07, listarResponsablesCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, listarEstacionesA10, listarComandasA10, crearEstacionA10, actualizarEstacionA10, asignarProductoEstacionA10, enviarCambioComandaA10, reimprimirComandaA10, confirmarRecepcionComandaA10, resolverMermaComandaA10, iniciarCobroCuentaF4, reintentarCobroF4, reanudarEmisionesPendientesF4, venderRapidoEfectivoA02, leerEstadoCobroF4, emitirCheckoutFiscalC07D, cerrarCuentaPagadaF4, resolverTarjetaSimuladaQa, prepararTicketFiscalQa, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, declararDatafonoF4, procesarColaFiscalQaC07D, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCategoriasTpv, configurarCategoriasTpv, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, listarCuentasAparcadasA06, unirCuentasA08 } = crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos, arqueos, localActivoId, empresaDelLocalActivo, registrarAuditoria });
   const { abrirSesionCajaA10, consultarEsperadoCajaA24, iniciarCierreSesionCajaA10, confirmarCierreProvisionalA10, finalizarCierreSesionCajaA10, reabrirCierreProvisionalA10, consultarCierreCajaA10: consultarCierreCajaA10Directo, listarEstacionesA10: estacionesCierreCajaPM5, registrarDiferenciaCajaA10, decidirDiferenciaCajaA10 } = crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos, arqueos, localActivoId, empresaDelLocalActivo, registrarAuditoria });
   // PM-5 (ronda 3): crearLogicaVenta no devuelve consultarCierreCajaA10 en su objeto: lo cuelga de
@@ -107316,7 +107633,7 @@ function GestionAlmacen() {
   // Solo se conecta la CONSULTA: las acciones de cierre siguen sin pasarse a esta pantalla, como hasta ahora.
   const consultarCierreCajaA10 = typeof consultarCierreCajaA10Directo === "function" ? consultarCierreCajaA10Directo : typeof estacionesCierreCajaPM5?.consultarCierreCajaA10 === "function" ? estacionesCierreCajaPM5.consultarCierreCajaA10 : null;
   const { addCliente, updateCliente, deleteCliente, anonimizarCliente } = crearLogicaClientes({ clientes, setClientes, registrarAuditoria, empresaId: empresaDelLocalActivo?.id || null, actorNombre: nombreActivoEmpleado || "Propietario/a" });
-  const { addEncargo, updateEncargo, deleteEncargo, cancelarEncargo, entregarEncargo, devolverEncargo, registrarAnticipoEncargo, revertirAnticipoEncargo, devolverAnticipoEncargo } = crearLogicaEncargos({ encargos, setEncargos, registrarAuditoria, productos, clientes, setProductos, setMovimientos, venderLote, devolverLote, localActivoId, empresaId: empresaDelLocalActivo?.id || null, locales });
+  const { addEncargo, updateEncargo, deleteEncargo, cancelarEncargo, entregarEncargo, devolverEncargo, registrarAnticipoEncargo, revertirAnticipoEncargo, devolverAnticipoEncargo } = crearLogicaEncargos({ encargos, setEncargos, registrarAuditoria, productos, clientes, setProductos, setMovimientos, venderLote, devolverLote, localActivoId, empresaId: empresaDelLocalActivo?.id || null, locales, confirmarVentaEncargoServidor: (datos) => confirmarVentaEncargoServidorINV05({ ...datos, empresaId: empresaDelLocalActivo?.id || null, localId: localActivoId, setProductos, setMovimientos }), revertirVentaEncargoServidor: (datos) => revertirVentaEncargoServidorINV05({ ...datos, empresaId: empresaDelLocalActivo?.id || null, localId: localActivoId, setProductos, setMovimientos }) });
   const { traspasarStock, traspasarEntreLocales } = crearLogicaTraspasos({ productos, setProductos, movimientos, setMovimientos, setTraspasos, registrarAuditoria, localActivoId, locales });
   const { addArqueo, deleteArqueo, leerBorradorArqueo } = crearLogicaCaja({ arqueos, setArqueos, movimientosCaja, setMovimientosCaja, localActivoId, empresaId: empresaDelLocalActivo?.id || null });
   const { registrarMovimientoCaja, eliminarMovimientoCaja, leerBorradorMovimientoCaja } = crearLogicaMovimientosCaja({ movimientosCaja, setMovimientosCaja, arqueos, setArqueos, registrarAuditoria, localActivoId, empresaId: empresaDelLocalActivo?.id || null });
@@ -107394,7 +107711,7 @@ function GestionAlmacen() {
   const almacenCongelado = !!conteoAbierto;
   const { addProducto, updateProducto, deleteProducto, reactivarProducto, registrarSalida, ajustarProductoPorOtro } = crearLogicaProductos({ productos, setProductos, movimientos, setMovimientos, registrarAuditoria, almacenCongelado, addGasto, localActivoId, locales, empresaId: empresaDelLocalActivo?.id || null, esContextoVigente: () => localActivoIdRefPm07.current === localActivoId });
   const { diagnosticarStock, corregirProducto, movimientosParaReconciliar } = crearLogicaReconciliacion({ productos, setProductos, movimientos, setMovimientos, registrarAuditoria, localActivoId });
-  const { buscarEnCatalogo, aprenderReferencia, guardarAlbaran, eliminarAlbaran, marcarPagada, confirmarAlbaran, anularAlbaran, recibirConAlbaran, recibirConFotoIA, duplicadosDe, desviacionesDePrecio, procesarRecepcion } = crearLogicaAlbaranes({
+  const { buscarEnCatalogo, aprenderReferencia, guardarAlbaran, eliminarAlbaran, marcarPagada, confirmarAlbaran, anularAlbaran, recibirConAlbaran, recibirConFotoIA, duplicadosDe, desviacionesDePrecio, procesarRecepcion, confirmarRecepcionServidorPM10 } = crearLogicaAlbaranes({
     catalogoProv,
     setCatalogoProv,
     albaranes,
@@ -107416,7 +107733,7 @@ function GestionAlmacen() {
     pagosFacturas,
     setPagosFacturas
   });
-  const { crearPedido, actualizarPedido, eliminarPedido, recibirPedido, cerrarPedido } = crearLogicaPedidos({ pedidos: pedidos2, setPedidos, productos, proveedores, setProductos, setMovimientos, almacenCongelado, procesarRecepcion, localActivoId, locales, empresaId: empresaDelLocalActivo?.id || null });
+  const { crearPedido, actualizarPedido, eliminarPedido, recibirPedido, cerrarPedido } = crearLogicaPedidos({ pedidos: pedidos2, setPedidos, productos, proveedores, setProductos, setMovimientos, almacenCongelado, procesarRecepcion, confirmarRecepcionServidor: confirmarRecepcionServidorPM10, localActivoId, locales, empresaId: empresaDelLocalActivo?.id || null });
   const { addFacturaDirecta, updateFacturaDirecta, deleteFacturaDirecta, marcarPagadaFacturaDirecta, confirmarFacturaConAlbaranes } = crearLogicaFacturasDirectas({ facturasDirectas, setFacturasDirectas, registrarAuditoria, proveedores, proveedorPorId, pagosFacturas, setPagosFacturas, albaranes, setAlbaranes, guardarAlbaran, confirmarAlbaran, almacenCongelado, localActivoId, empresaId: empresaDelLocalActivo?.id || null });
   const { addNomina, updateNomina, deleteNomina } = crearLogicaNominas({ nominas, setNominas, registrarAuditoria, empleados, localActivoId });
   const { crearEntrevista, actualizarEntrevista, finalizarEntrevista, eliminarEntrevista } = crearLogicaEntrevistas({ entrevistas, setEntrevistas, registrarAuditoria });
@@ -107646,7 +107963,7 @@ function GestionAlmacen() {
   const clasificacionABCDelLocalActivo = analisisABCDelLocalActivo.mapa;
   const pedidosPendientes = (0, import_react4.useMemo)(() => pedidos2.filter((p22) => p22.estado !== "Recibido"), [pedidos2]);
   const margenPromedio = (0, import_react4.useMemo)(() => {
-    const conPrecio = productos.filter((p22) => Number(p22.precioVenta) > 0);
+    const conPrecio = productos.filter((p22) => Number(p22.precioVenta) > 0 && margenDe(p22) !== null);
     if (!conPrecio.length) return 0;
     const total = conPrecio.reduce((acc, p22) => acc + (margenDe(p22) || 0), 0);
     return total / conPrecio.length;
@@ -108179,7 +108496,7 @@ function GestionAlmacen() {
   const valorInventarioInforme = productosInforme.filter((p22) => !esUtillaje(p22)).reduce((acc, p22) => acc + (Number(p22.stock) || 0) * Number(p22.costo || 0), 0);
   const valorUtillajeInforme = productosInforme.filter(esUtillaje).reduce((acc, p22) => acc + (Number(p22.stock) || 0) * Number(p22.costo || 0), 0);
   const stockBajoInforme = productosInforme.filter((p22) => p22.tipo !== "elaborado" && (p22._pm07Servidor ? p22._pm07BajoMinimo === true : Number(p22.stock) < Number(p22.stockMinimo || 0)));
-  const productosConPrecioInforme = productosInforme.filter((p22) => Number(p22.precioVenta) > 0);
+  const productosConPrecioInforme = productosInforme.filter((p22) => Number(p22.precioVenta) > 0 && margenDe(p22) !== null);
   const margenPromedioInforme = productosConPrecioInforme.length ? productosConPrecioInforme.reduce((acc, p22) => acc + (margenDe(p22) || 0), 0) / productosConPrecioInforme.length : 0;
   const pedidosPendientesInforme = pedidosInforme.filter((p22) => p22.estado !== "Recibido");
   const caducanProntoInforme = localInformeId ? caducanPronto.filter((l22) => localPorProductoInforme.get(l22.productoId) === localInformeId) : caducanPronto.filter((l22) => localEsDeEmpresaInforme(localPorProductoInforme.get(l22.productoId)));
@@ -108266,7 +108583,13 @@ function GestionAlmacen() {
       movimientos: movimientosDelLocalActivo,
       fichasCosto: fichasCostoDelLocalActivo,
       updateFichaCosto,
-      ajustarProductoPorOtro
+      ajustarProductoPorOtro,
+      leerHistorialPrecios: (productoId) => leerHistorialPreciosS4(empresaDelLocalActivo?.id || null, productoId),
+      configurarCantidadesProducto: (productoId, datos) => configurarCantidadesProductoINV02(empresaDelLocalActivo?.id || null, localActivoId, productoId, datos),
+      fotosProducto: empresaDelLocalActivo?.id && localActivoId ? {
+        subir: (productoId, archivo) => subirFotoProductoS4(empresaDelLocalActivo.id, localActivoId, productoId, archivo),
+        quitar: (ruta) => quitarFotoProductoS4(ruta)
+      } : null
     }
   ), tab === "historial_producto" && /* @__PURE__ */ import_react4.default.createElement(
     HistorialProducto,
@@ -108732,11 +109055,19 @@ function GestionAlmacen() {
   return /* @__PURE__ */ import_react4.default.createElement("div", { "data-tema": temaOscuro ? "oscuro" : "claro", "data-la-contenedor": disenoNavegacion || undefined, style: { background: C2.bg, color: C2.ink, fontFamily: "'IBM Plex Sans', ui-sans-serif, system-ui" }, className: "w-full min-h-[700px] flex flex-col md:flex-row text-[14px]" }, fallosGuardado.length > 0 && /* @__PURE__ */ import_react4.default.createElement(
     "div",
     {
-      className: "text-[12.5px] px-3 py-2 flex items-center justify-between gap-2",
+      className: "text-[12.5px] px-3 py-2 flex flex-wrap items-center justify-between gap-2",
       style: { background: C2.red, color: "#fff", position: "sticky", top: 0, zIndex: 40 }
     },
-    /* @__PURE__ */ import_react4.default.createElement("span", null, "\u26A0 Un cambio no se ha podido guardar (", nombreColeccionAvisoF101(fallosGuardado[0].key), "). Comprueba tu conexi\xF3n o reintenta ahora; mientras tanto queda guardado en este equipo."),
+    fallosGuardado[0].rechazo
+      ? /* @__PURE__ */ import_react4.default.createElement("span", { "aria-live": "assertive", style: { minWidth: 0, flex: "1 1 260px" } }, "\u26A0 ", fallosGuardado[0].mensaje, fallosGuardado[0].errorDescartar ? " No se ha podido descartar ahora: no hay conexi\xF3n con el servidor." : "")
+      : /* @__PURE__ */ import_react4.default.createElement("span", null, "\u26A0 Un cambio no se ha podido guardar (", nombreColeccionAvisoF101(fallosGuardado[0].key), "). Comprueba tu conexi\xF3n o reintenta ahora; mientras tanto queda guardado en este equipo."),
     /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2 items-center" },
+      fallosGuardado[0].rechazo && /* @__PURE__ */ import_react4.default.createElement("button", { onClick: async () => {
+        // Auditoría de Productos (22/12): vuelve a lo que guarda el servidor y recarga la lista.
+        const r = typeof window.__descartarCambiosProductos === "function" ? await window.__descartarCambiosProductos() : null;
+        if (r && r.ok) { window.location.reload(); return; }
+        setFallosGuardado((s22) => s22.map((f22, i22) => i22 === 0 ? { ...f22, errorDescartar: true } : f22));
+      }, style: { color: "#fff", fontWeight: 600, textDecoration: "underline" } }, "Descartar mi cambio"),
       /* @__PURE__ */ import_react4.default.createElement("button", { onClick: async () => {
         const key = fallosGuardado[0] && fallosGuardado[0].key;
         if (typeof window.reintentarSincronizacion === "function") await window.reintentarSincronizacion(key);
@@ -112361,6 +112692,22 @@ function snapshotRecepcionPedidoPM11(pedido) {
     Number(it2?.cantidadRecibida) || 0
   ]);
 }
+// INV-04: identidad de la recepción directa en el servidor. Depende solo del pedido (lo ya recibido)
+// y del contenido pedido ahora, así que tras recargar la página se repite igual y el servidor no la
+// cuenta dos veces aunque se hubiera perdido su respuesta.
+function huellaCortaINV04(texto) {
+  let h1 = 2166136261, h2 = 2246822519;
+  const t = String(texto || "");
+  for (let i = 0; i < t.length; i++) {
+    const c = t.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 16777619) >>> 0;
+    h2 = Math.imul(h2 ^ c, 3266489917) >>> 0;
+  }
+  return h1.toString(16).padStart(8, "0") + h2.toString(16).padStart(8, "0");
+}
+function operationIdServidorRecepcionPedidoINV04(pedido, firmaSolicitud) {
+  return `inv04-recepcion-pedido:${String(pedido?.id || "sin-id")}:${huellaCortaINV04(JSON.stringify(snapshotRecepcionPedidoPM11(pedido)) + "|" + String(firmaSolicitud || ""))}`;
+}
 function operationIdEfectoRecepcionPedidoPM11(pedido) {
   return `pm11-efecto-recepcion-pedido:${String(pedido?.id || "sin-id")}:${JSON.stringify(snapshotRecepcionPedidoPM11(pedido))}`;
 }
@@ -112381,7 +112728,7 @@ function firmaEfectoRecepcionPM11({ lineas, proveedorId, fecha, documentoTipo, d
     }))
   });
 }
-function crearLogicaPedidos({ pedidos: pedidos2, setPedidos, productos, proveedores, setProductos, setMovimientos, almacenCongelado, procesarRecepcion, localActivoId, locales = [], empresaId = null }) {
+function crearLogicaPedidos({ pedidos: pedidos2, setPedidos, productos, proveedores, setProductos, setMovimientos, almacenCongelado, procesarRecepcion, confirmarRecepcionServidor = null, localActivoId, locales = [], empresaId = null }) {
   function pedidoEsDelLocalActivo(pedido) {
     if (!pedido) return false;
     if (!localActivoId) return false;
@@ -112428,7 +112775,7 @@ function crearLogicaPedidos({ pedidos: pedidos2, setPedidos, productos, proveedo
     setPedidos((s22) => s22.map((pe2) => pe2.id === pedidoId ? { ...pe2, estado: "Recibido", cerradoManualmente: true } : pe2));
     return true;
   }
-  function recibirPedido(pedidoId, lineas, operationId = null) {
+  async function recibirPedido(pedidoId, lineas, operationId = null) {
     if (almacenCongelado) return errorValidacionPM10("conflicto_estado_previo", "almacen", "El almacén está congelado por un conteo en curso.");
     const pedido = pedidos2.find((pe2) => pe2.id === pedidoId);
     if (!pedidoEsDelLocalActivo(pedido)) return errorValidacionPM10("contexto_no_autorizado", "pedidoId", "Pedido fuera del local activo.");
@@ -112447,18 +112794,27 @@ function crearLogicaPedidos({ pedidos: pedidos2, setPedidos, productos, proveedo
     }
 
     const memoria = operacionesRecepcionPM11Memoria.get(opId);
+    let resultado = null;
     if (memoria) {
       if (memoria.pedidoId !== pedido.id || memoria.firmaSolicitud !== firmaSolicitud) {
         return errorValidacionPM10("operation_id_conflict", "operationId", "La identidad de recepción ya pertenece a otra operación.");
       }
-      return { ok: true, replayed: true, operationId: opId, lineasResueltas: memoria.lineasResueltas || [], avisos: memoria.avisos || [] };
+      // INV-04: la entrada ya se preparó, pero el servidor no la confirmó: solo se reintenta el servidor.
+      if (memoria.estado === "procesando") return errorValidacionPM10("conflicto_estado_previo", "recepcion", "Esta recepción se está confirmando. Espera un momento.");
+      if (memoria.estado === "pendiente_servidor" && memoria.resultado) resultado = memoria.resultado;
+      else return { ok: true, replayed: true, operationId: opId, lineasResueltas: memoria.lineasResueltas || [], avisos: memoria.avisos || [] };
     }
+    // INV-04: sin servidor no se da nada por recibido (antes el stock solo cambiaba en este dispositivo).
+    if (typeof confirmarRecepcionServidor !== "function" || typeof window === "undefined" || window.__nubeActiva !== true) {
+      return errorValidacionPM10("conflicto_persistencia", "recepcion", "Conéctate al servidor para dar entrada a la mercancía. El pedido no se ha marcado como recibido.");
+    }
+    const opServidor = operationIdServidorRecepcionPedidoINV04(pedido, firmaSolicitud);
 
+    if (!resultado) {
     const validacion = validarRecepcionPedidoPM10({ pedido, lineas, productos, localActivoId, modo: "directo" });
     if (!validacion.ok) return validacion;
 
     operacionesRecepcionPM11Memoria.set(opId, { pedidoId: pedido.id, firmaSolicitud, estado: "procesando" });
-    let resultado;
     try {
       resultado = procesarRecepcion({
         lineas: validacion.lineas,
@@ -112485,6 +112841,20 @@ function crearLogicaPedidos({ pedidos: pedidos2, setPedidos, productos, proveedo
     if (!resultado || !Array.isArray(resultado.lineasResueltas)) {
       operacionesRecepcionPM11Memoria.delete(opId);
       return errorValidacionPM10("conflicto_estado_previo", "recepcion", "No se pudo completar la recepción.");
+    }
+    }
+
+    const servidor = await confirmarRecepcionServidor({
+      lineasResueltas: resultado.lineasResueltas,
+      productosNuevos: resultado.productosNuevos || [],
+      operationId: opServidor,
+      documentoId: pedido.id,
+      documentoNumero: pedido.id.slice(-6),
+      origen: "pedido"
+    });
+    if (!servidor || servidor.ok !== true) {
+      operacionesRecepcionPM11Memoria.set(opId, { pedidoId: pedido.id, firmaSolicitud, estado: "pendiente_servidor", resultado });
+      return errorValidacionPM10("conflicto_persistencia", "recepcion", `${servidor?.error || "El servidor no confirmó la entrada de stock."} El pedido no se ha marcado como recibido; vuelve a pulsar para reintentar.`);
     }
 
     const fecha = todayISO();
@@ -112538,6 +112908,29 @@ function crearLogicaConteos({ productos, setProductos, conteos, setConteos, movi
   const espacios = arguments[0].espacios || [];
   const { aplicarMovimientoStock, aplicarLoteMovimientosStock, recuperarOperacionStock } = crearMotorStock({ productos, setProductos, movimientos, setMovimientos, registrarAuditoria });
   function remotoAtomico() { return typeof window !== "undefined" && window.__nubeActiva === true; }
+  // INV-06 (22/12/2026): cada línea guarda cuándo se contó y el stock que había entonces. El ajuste se
+  // calcula contra esa base, así lo vendido o recibido después de contar no se deshace. El servidor
+  // reconstruye la base (stock actual menos movimientos posteriores) y rechaza si no coincide.
+  function conMarcaConteoINV06(item, conteo, campo, valor) {
+    if (campo !== "conteo" || !conteo || conteo.modeloStock === "ESPACIOS") return item;
+    const { contadoEn: _c, stockAlContar: _s, pisoAlContar: _p, deficitAlContar: _d, ...sinMarca } = item;
+    if (valor === "" || valor == null) return sinMarca;
+    const producto = productos.find((p22) => p22.id === item.productoId);
+    if (!producto) return sinMarca;
+    return {
+      ...sinMarca,
+      contadoEn: (/* @__PURE__ */ new Date()).toISOString(),
+      stockAlContar: Number(producto.stock) || 0,
+      pisoAlContar: Number(producto.stockPisoVenta) || 0,
+      deficitAlContar: Number(producto.deficitPendiente) || 0
+    };
+  }
+  function baseAlContarINV06(item) {
+    if (!item || typeof item.contadoEn !== "string" || Number.isNaN(Date.parse(item.contadoEn))) return null;
+    if (item.stockAlContar == null || item.pisoAlContar == null) return null;
+    const base = { stock: Number(item.stockAlContar), stockPisoVenta: Number(item.pisoAlContar), deficitPendiente: Number(item.deficitAlContar || 0), contadoEn: item.contadoEn };
+    return [base.stock, base.stockPisoVenta, base.deficitPendiente].every(Number.isFinite) ? base : null;
+  }
   function sinConexionAtomica() { return { ok: false, codigo: "conexion_atomica_requerida", error: "Conecta para confirmar el ajuste completo. El conteo se conserva sin aplicar stock.", ajustados: 0, traspasados: [] }; }
   async function publicarResultadoRemoto(promesa) {
     const r = await promesa;
@@ -112706,7 +113099,7 @@ function crearLogicaConteos({ productos, setProductos, conteos, setConteos, movi
     if (!conteoEsDelLocalActivo(conteo)) return false;
     setConteos(
       (s22) => s22.map(
-        (c22) => c22.id === conteoId ? { ...c22, items: c22.items.map((it2) => it2.productoId === productoId ? { ...it2, [campo]: valor } : it2) } : c22
+        (c22) => c22.id === conteoId ? { ...c22, items: c22.items.map((it2) => it2.productoId === productoId ? conMarcaConteoINV06({ ...it2, [campo]: valor }, c22, campo, valor) : it2) } : c22
       )
     );
   }
@@ -113005,12 +113398,14 @@ function crearLogicaConteos({ productos, setProductos, conteos, setConteos, movi
         camposExtra: { ...(datos.camposExtra || {}), pm12PlanVersion: 1, pm12PlanLeg: leg, pm12ConteoId: conteoId, pm12BaseStock: { stock: p22.stock, stockPisoVenta: p22.stockPisoVenta, deficitPendiente: p22.deficitPendiente } }
       });
     };
-    for (const { producto: p22, valorFinal } of preparados) {
-      const stockActual = Number(p22.stock) || 0;
-      const deficitActual = Number(p22.deficitPendiente) || 0;
+    for (const { item: itemConteoINV06, producto: p22, valorFinal } of preparados) {
+      const baseINV06 = baseAlContarINV06(itemConteoINV06);
+      const stockActual = baseINV06 ? baseINV06.stock : Number(p22.stock) || 0;
+      const deficitActual = baseINV06 ? baseINV06.deficitPendiente : Number(p22.deficitPendiente) || 0;
+      const pisoBaseINV06 = baseINV06 ? baseINV06.stockPisoVenta : Number(p22.stockPisoVenta) || 0;
       const stockTeoricoTotal = stockActual - deficitActual;
       if (esAlmacen) {
-        const enPisoAntes = Number(p22.stockPisoVenta) || 0;
+        const enPisoAntes = pisoBaseINV06;
         const anteriorAlmacenTeoricoFalta = stockTeoricoTotal - enPisoAntes;
         const difAlmacen = valorFinal - anteriorAlmacenTeoricoFalta;
         if (difAlmacen < 0) {
@@ -113028,12 +113423,12 @@ continue;
       }
       let dif, motivoTexto, afectaStockPisoVenta = false;
       if (esPisoVenta) {
-        const anteriorPiso = Number(p22.stockPisoVenta) || 0;
+        const anteriorPiso = pisoBaseINV06;
         dif = valorFinal - anteriorPiso;
         motivoTexto = `Ajuste por inventario (piso de venta) · ${motivos[p22.id] || "Sin especificar"}`;
         afectaStockPisoVenta = true;
       } else if (esAlmacen) {
-        const enPiso = Number(p22.stockPisoVenta) || 0;
+        const enPiso = pisoBaseINV06;
         const anteriorAlmacenTeorico = stockTeoricoTotal - enPiso;
         dif = valorFinal - anteriorAlmacenTeorico;
         motivoTexto = `Ajuste por inventario (almacén) · ${motivos[p22.id] || "Sin especificar"}`;
@@ -113060,7 +113455,7 @@ motivo: `Sobrante de inventario trasladado al piso de venta · ${motivos[p22.id]
         traspasados.push({ productoId: p22.id, nombre: p22.nombre, cantidad: dif, tipoTraspaso: "sobra" });
       }
       if (!esPisoVenta && !esAlmacen) {
-        const pisoActual = Number(p22.stockPisoVenta) || 0;
+        const pisoActual = pisoBaseINV06;
         if (pisoActual > valorFinal) {
 agregarPlan(p22, "total-limite-piso", {
   cantidad: -(pisoActual - valorFinal),
@@ -113078,7 +113473,10 @@ agregarPlan(p22, "total-limite-piso", {
     if (typeof window !== "undefined" && window.__nubeActiva === false) return sinConexionAtomica();
     if (remotoAtomico()) {
       if (!window.__pm12StockAtomico) return sinConexionAtomica();
-      const bases = preparados.map(({ producto: p, valorFinal }) => ({ productoId: p.id, conteo: valorFinal, stock: Number(p.stock) || 0, stockPisoVenta: Number(p.stockPisoVenta) || 0, deficitPendiente: Number(p.deficitPendiente) || 0 }));
+      const bases = preparados.map(({ item: itemBaseINV06, producto: p, valorFinal }) => {
+        const baseINV06 = baseAlContarINV06(itemBaseINV06);
+        return baseINV06 ? { productoId: p.id, conteo: valorFinal, stock: baseINV06.stock, stockPisoVenta: baseINV06.stockPisoVenta, deficitPendiente: baseINV06.deficitPendiente, contadoEn: baseINV06.contadoEn } : { productoId: p.id, conteo: valorFinal, stock: Number(p.stock) || 0, stockPisoVenta: Number(p.stockPisoVenta) || 0, deficitPendiente: Number(p.deficitPendiente) || 0 };
+      });
       return publicarResultadoRemoto(window.__pm12StockAtomico.aplicar(conteo, planAjustes, bases, permisoAjuste, operationIdDeEsteAjuste));
     }
     let resultadoLote = { ok: true, replayed: false, movimientos: [] };
@@ -113096,11 +113494,11 @@ agregarPlan(p22, "total-limite-piso", {
   }
   return { crearProductoEnConteo, iniciarConteo, iniciarConteoEspacial, actualizarConteoItem, actualizarResponsable, finalizarConteo, aplicarAjustes, eliminarConteo, revertirUltimaAplicacion };
 }
-function crearLogicaProduccion({ fichasCosto, productos, setProductos, movimientos, setMovimientos, setOrdenesProduccion, registrarAuditoria, localActivoId, locales = [] }) {
+function crearLogicaProduccion({ fichasCosto, productos, setProductos, movimientos, setMovimientos, setOrdenesProduccion, registrarAuditoria, localActivoId, locales = [], registrarProduccionServidor = null, anularProduccionServidor = null }) {
   const productoEsDelLocalActivoProduccion = (p22) => !!p22 && (!localActivoId || p22.localId === localActivoId);
   const ordenEsDelLocalActivoProduccion = (o22) => !!o22 && (!localActivoId || o22.localId === localActivoId);
   const { aplicarMovimientoStock } = crearMotorStock({ productos, setProductos, movimientos, setMovimientos, registrarAuditoria });
-  function producir({ fichaId, unidadesDeseadas, unidadesBuenas, ingredientesReales, empaqueReal, manoObraReal, gastosGeneralesReal, notas }) {
+  async function producir({ fichaId, unidadesDeseadas, unidadesBuenas, ingredientesReales, empaqueReal, manoObraReal, gastosGeneralesReal, notas }) {
     const contextoProduccion = validarContextoEscrituraPM10({ localActivoId, locales });
     if (!contextoProduccion.ok) return contextoProduccion;
     const ficha = fichasCosto.find((f22) => f22.id === fichaId);
@@ -113116,9 +113514,37 @@ function crearLogicaProduccion({ fichasCosto, productos, setProductos, movimient
     }
     const buenas = Number(unidadesBuenas) || 0;
     if (buenas <= 0) return { ok: false, error: "Indica cu\xE1ntas unidades buenas salieron." };
-    const ordenId = uid();
     const ingredienteFueraDeLocal = ingredientesReales.find((ing) => ing.productoId && Number(ing.cantidadReal) > 0 && !productoEsDelLocalActivoProduccion(productos.find((p22) => p22.id === ing.productoId)));
     if (ingredienteFueraDeLocal) return { ok: false, error: "La producci\xF3n incluye un ingrediente inexistente o de otro local." };
+    const elaboradoPrevio = productos.find((p22) => p22.id === ficha.productoVinculadoId);
+    if (elaboradoPrevio && !productoEsDelLocalActivoProduccion(elaboradoPrevio)) return { ok: false, error: "El producto elaborado pertenece a otro local." };
+    // INV-01: con conexión, la producción se registra primero en el servidor (ingredientes y elaborado
+    // en una sola operación). Solo si la confirma se guarda la orden; el stock llega al sincronizar.
+    const enServidorINV01 = typeof window !== "undefined" && window.__nubeActiva === true;
+    let ordenId = uid();
+    let operationIdServidor = null;
+    if (enServidorINV01) {
+      if (typeof registrarProduccionServidor !== "function") return { ok: false, error: "No se pudo registrar la producción en el servidor. No se ha guardado." };
+      const sumas = /* @__PURE__ */ new Map();
+      ingredientesReales.forEach((ing) => {
+        if (!ing.productoId || !(Number(ing.cantidadReal) > 0)) return;
+        sumas.set(ing.productoId, (sumas.get(ing.productoId) || 0) + Number(ing.cantidadReal));
+      });
+      const consumos = [...sumas.entries()].sort((a22, b22) => a22[0] < b22[0] ? -1 : a22[0] > b22[0] ? 1 : 0).map(([productoId, cantidad]) => ({ productoId, cantidad: Number(cantidad.toFixed(6)) }));
+      const firma = JSON.stringify([localActivoId, fichaId, buenas, consumos]);
+      ordenId = identidadesProduccionPendientesINV01.get(firma) || ordenId;
+      identidadesProduccionPendientesINV01.set(firma, ordenId);
+      operationIdServidor = `produccion:${ordenId}`;
+      const respuestaServidor = await registrarProduccionServidor({
+        operationId: operationIdServidor,
+        consumos,
+        elaborado: { productoId: ficha.productoVinculadoId, cantidad: buenas },
+        datos: { origen: "producir", fichaId, ordenId },
+        productos
+      });
+      if (!respuestaServidor || respuestaServidor.ok !== true) return { ok: false, codigo: respuestaServidor?.codigo, error: respuestaServidor?.error || "No se pudo registrar la producción en el servidor. No se ha guardado." };
+      identidadesProduccionPendientesINV01.delete(firma);
+    }
     let costoIngredientes = 0;
     ingredientesReales.forEach((ing) => {
       if (!ing.productoId || !(Number(ing.cantidadReal) > 0)) return;
@@ -113126,6 +113552,7 @@ function crearLogicaProduccion({ fichasCosto, productos, setProductos, movimient
       if (!prod) return;
       const costoUnitario = Number(prod.costo) || 0;
       costoIngredientes += Number(ing.cantidadReal) * costoUnitario;
+      if (enServidorINV01) return;
       aplicarMovimientoStock({
         productoId: ing.productoId,
         cantidad: -Number(ing.cantidadReal),
@@ -113148,7 +113575,7 @@ function crearLogicaProduccion({ fichasCosto, productos, setProductos, movimient
       const costoAnterior = Number(elaborado.costo) || 0;
       const stockTotal = stockAnterior + buenas;
       const costoPonderado = stockTotal > 0 ? (stockAnterior * costoAnterior + buenas * costoUnitarioLote) / stockTotal : costoUnitarioLote;
-      aplicarMovimientoStock({
+      if (!enServidorINV01) aplicarMovimientoStock({
         productoId: elaborado.id,
         cantidad: buenas,
         tipo: "PRODUCCION_ENTRADA",
@@ -113169,6 +113596,7 @@ function crearLogicaProduccion({ fichasCosto, productos, setProductos, movimient
       fecha: todayISO(),
       hora: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 5),
       fichaId,
+      operationIdServidor,
       fichaNombre: ficha.nombre,
       productoVinculadoId: ficha.productoVinculadoId,
       unidadesDeseadas: Number(unidadesDeseadas) || 0,
@@ -113185,18 +113613,32 @@ function crearLogicaProduccion({ fichasCosto, productos, setProductos, movimient
     registrarAuditoria("Producci\xF3n registrada", `${ficha.nombre} \xB7 ${buenas} unidad(es) \xB7 coste \u20AC${costoUnitarioLote.toFixed(4)}/ud`);
     return { ok: true, orden };
   }
-  function anularProduccion(orden) {
+  async function anularProduccion(orden) {
     const contextoAnulacion = validarContextoEscrituraPM10({ localActivoId, locales });
     if (!contextoAnulacion.ok) return contextoAnulacion;
     if (!ordenEsDelLocalActivoProduccion(orden)) return { ok: false, error: "La producci\xF3n pertenece a otro local." };
     const idsProductosOrden = [...(orden.ingredientes || []).map((ing) => ing.productoId), orden.productoVinculadoId].filter(Boolean);
     if (idsProductosOrden.some((id) => !productoEsDelLocalActivoProduccion(productos.find((p22) => p22.id === id)))) return { ok: false, error: "La producci\xF3n contiene productos de otro local." };
+    // INV-01: una producción registrada en el servidor se anula allí (devuelve ingredientes y retira el
+    // elaborado); si falla, la orden sigue. Las órdenes anteriores a este cambio se anulan como antes.
+    const anularEnServidorINV01 = !!orden.operationIdServidor;
+    if (anularEnServidorINV01) {
+      if (typeof anularProduccionServidor !== "function") return { ok: false, error: "No se pudo anular con el servidor. La producción sigue registrada; vuelve a intentarlo." };
+      const respuestaAnulacion = await anularProduccionServidor({
+        operationId: `anular-produccion:${orden.id}`,
+        produccionOperationId: orden.operationIdServidor,
+        motivo: `Anulación de producción: ${orden.fichaNombre || ""}`.trim(),
+        productos
+      });
+      if (!respuestaAnulacion || respuestaAnulacion.ok !== true) return { ok: false, codigo: respuestaAnulacion?.codigo, error: respuestaAnulacion?.error || "No se pudo anular con el servidor. La producción sigue registrada; vuelve a intentarlo." };
+    }
     function movimientoOriginalDe(productoId, tipo) {
       return movimientos.find(
         (m22) => (!localActivoId || m22.localId === localActivoId) && (m22.documentoOrigenId === orden.id || m22.ordenId === orden.id) && m22.productoId === productoId && (m22.tipo === tipo || m22.tipo === "salida" || m22.tipo === "entrada")
       );
     }
     (orden.ingredientes || []).forEach((ing) => {
+      if (anularEnServidorINV01) return;
       if (!ing.productoId || !(Number(ing.cantidadReal) > 0)) return;
       const original = movimientoOriginalDe(ing.productoId, "PRODUCCION_CONSUMO");
       aplicarMovimientoStock({
@@ -113223,7 +113665,7 @@ function crearLogicaProduccion({ fichasCosto, productos, setProductos, movimient
         const costoLote = Number(orden.costoUnitarioLote) || 0;
         const stockRestante = stockActual - buenas;
         const original = movimientoOriginalDe(elaboradoId, "PRODUCCION_ENTRADA");
-        aplicarMovimientoStock({
+        if (!anularEnServidorINV01) aplicarMovimientoStock({
           productoId: elaboradoId,
           cantidad: -buenas,
           tipo: "PRODUCCION_ENTRADA",
@@ -113252,6 +113694,86 @@ function crearLogicaProduccion({ fichasCosto, productos, setProductos, movimient
   }
   return { producir, anularProduccion };
 }
+// INV-01 (auditoría de Inventario, 22/12/2026): la producción se registra en el servidor.
+// Antes solo cambiaba el stock del equipo; al sincronizar volvían las cifras del servidor.
+// La identidad de una producción se reutiliza si se reintenta con los mismos datos (el servidor no la
+// cuenta dos veces) y se libera cuando el servidor la confirma.
+const identidadesProduccionPendientesINV01 = /* @__PURE__ */ new Map();
+function mensajeErrorProduccionINV01(error, productos, accion) {
+  const mensaje = String(error?.message || "");
+  const nombreDe = (id) => (productos || []).find((p22) => p22.id === id)?.nombre || "un ingrediente";
+  const faltante = mensaje.match(/stock_insuficiente:([^\s"]+)/);
+  if (faltante) {
+    return accion === "anular"
+      ? { codigo: "stock_insuficiente", error: `No se puede anular: parte de ${nombreDe(faltante[1])} ya se ha vendido o usado. Ajusta el stock con un conteo.` }
+      : { codigo: "stock_insuficiente", error: `No hay stock suficiente de ${nombreDe(faltante[1])} en el servidor. Registra la entrada o ajusta el stock antes de producir.` };
+  }
+  if (mensaje.includes("stock_espacial_no_soportado")) return { codigo: "stock_espacial", error: "Este local lleva el stock por espacios y la producción todavía no está disponible en ese modo." };
+  if (mensaje.includes("no_autorizad")) return { codigo: "no_autorizado", error: "Solo el Propietario o el Encargado pueden registrar o anular producciones." };
+  if (mensaje.includes("cantidad_no_entera") || mensaje.includes("precision") || mensaje.includes("cantidad_invalida")) return { codigo: "cantidad_invalida", error: "Alguna cantidad no es válida para su unidad (por ejemplo, decimales en un producto por unidades)." };
+  if (mensaje.includes("producto_repetido")) return { codigo: "producto_repetido", error: "El producto elaborado no puede ser también ingrediente de la receta." };
+  if (mensaje.includes("stock_no_configurado") || mensaje.includes("local_inactivo")) return { codigo: "stock_no_operativo", error: "El stock de algún producto no está operativo en este local." };
+  if (mensaje.includes("produccion_ya_anulada")) return { codigo: "ya_anulada", error: "Esta producción ya se anuló." };
+  if (mensaje.includes("operation_id_conflict")) return { codigo: "operation_id_conflict", error: "Esta producción ya se registró con otros datos. Actualiza la pantalla." };
+  return accion === "anular"
+    ? { codigo: "conflicto_persistencia", error: "No se pudo anular con el servidor. La producción sigue registrada; vuelve a intentarlo." }
+    : { codigo: "conflicto_persistencia", error: "No se pudo registrar la producción en el servidor. No se ha guardado; vuelve a pulsar para reintentar." };
+}
+async function registrarProduccionServidorINV01({ empresaId, localId, operationId, consumos, elaborado, datos, productos, setProductos, setMovimientos, esContextoVigente = () => true }) {
+  if (typeof window === "undefined" || window.__nubeActiva !== true || typeof window.getSupabaseClient !== "function") {
+    return { ok: false, error: "Conéctate al servidor para registrar la producción. No se ha guardado." };
+  }
+  if (!empresaId || !localId) return { ok: false, error: "Elige un local antes de producir." };
+  let resultado;
+  try {
+    const cliente = await window.getSupabaseClient();
+    const respuesta = await cliente.rpc("inv01_registrar_produccion", {
+      p_operation_id: operationId,
+      p_empresa_id: empresaId,
+      p_local_id: localId,
+      p_consumos: consumos,
+      p_elaborado: elaborado,
+      p_datos: datos || {}
+    });
+    if (respuesta.error) throw respuesta.error;
+    resultado = respuesta.data;
+    if (resultado?.ok !== true) throw new Error("produccion_respuesta_invalida");
+  } catch (error) {
+    return { ok: false, ...mensajeErrorProduccionINV01(error, productos, "producir") };
+  }
+  try {
+    await sincronizarStockPm07({ setProductos, setMovimientos, empresaId, localActivoId: localId, esContextoVigente });
+  } catch {
+    // El stock ya está confirmado en el servidor; se verá al recargar.
+  }
+  return { ok: true, replayed: !!resultado.replayed, operationId, movimientos: Array.isArray(resultado.movimientos) ? resultado.movimientos : [] };
+}
+async function anularProduccionServidorINV01({ empresaId, localId, operationId, produccionOperationId, motivo, productos, setProductos, setMovimientos, esContextoVigente = () => true }) {
+  if (typeof window === "undefined" || window.__nubeActiva !== true || typeof window.getSupabaseClient !== "function") {
+    return { ok: false, error: "Conéctate al servidor para anular la producción. Sigue registrada." };
+  }
+  let resultado;
+  try {
+    const cliente = await window.getSupabaseClient();
+    const respuesta = await cliente.rpc("inv01_anular_produccion", {
+      p_operation_id: operationId,
+      p_produccion_operation_id: produccionOperationId,
+      p_motivo: String(motivo || "").trim()
+    });
+    if (respuesta.error) throw respuesta.error;
+    resultado = respuesta.data;
+    if (resultado?.ok !== true) throw new Error("anulacion_respuesta_invalida");
+  } catch (error) {
+    return { ok: false, ...mensajeErrorProduccionINV01(error, productos, "anular") };
+  }
+  try {
+    await sincronizarStockPm07({ setProductos, setMovimientos, empresaId, localActivoId: localId, esContextoVigente });
+  } catch {
+    // El stock ya está confirmado en el servidor; se verá al recargar.
+  }
+  return { ok: true, replayed: !!resultado.replayed };
+}
+// FIN INV-01
 function sincronizarCobroSe\u00F1al(cobros, se\u00F1al, se\u00F1alMedioPago, fecha) {
   const resto = (cobros || []).filter((c22) => c22.concepto !== "Se\xF1al");
   const importe = Number(se\u00F1al) || 0;
@@ -113369,7 +113891,98 @@ function historialEncargosPM14(encargos) {
     return { ...e2, total, fechaHistorial, motivoHistorial };
   }).sort((a22, b2) => String(b2.fechaHistorial || "").localeCompare(String(a22.fechaHistorial || "")));
 }
-function crearLogicaEncargos({ encargos, setEncargos, registrarAuditoria, productos, clientes = [], setProductos, setMovimientos, venderLote, devolverLote, localActivoId, empresaId = null, locales = [] }) {
+// INV-05 (22/12/2026): la entrega de un encargo descuenta el stock en el servidor en una sola
+// operación (registrar_venta_stock_carrito_pm09, también con stock por espacios). La identidad es
+// «entrega-encargo:<id>» y la fecha del primer intento se conserva para que un reintento no cuente dos veces.
+const fechasEntregaEncargoINV05 = /* @__PURE__ */ new Map();
+async function confirmarVentaEncargoServidorINV05({ empresaId, localId, encargo, lineas, setProductos, setMovimientos, esContextoVigente = () => true }) {
+  if (typeof window === "undefined" || window.__nubeActiva !== true || typeof window.getSupabaseClient !== "function") {
+    return { ok: false, error: "Conéctate al servidor para entregar el encargo. No se ha marcado como entregado." };
+  }
+  if (!empresaId || !localId || !encargo?.id) return { ok: false, error: "Elige un local antes de entregar el encargo." };
+  const operationId = `entrega-encargo:${encargo.id}`;
+  if (!fechasEntregaEncargoINV05.has(operationId)) fechasEntregaEncargoINV05.set(operationId, todayISO());
+  const referencia = `Encargo ${encargo.numero || ""}`.trim();
+  let resultado;
+  try {
+    const cliente = await window.getSupabaseClient();
+    const respuesta = await cliente.rpc("registrar_venta_stock_carrito_pm09", {
+      p_operation_id: operationId,
+      p_empresa_id: empresaId,
+      p_local_id: localId,
+      p_lineas: (lineas || []).map((ln2) => ({
+        productoId: ln2.productoId,
+        localId,
+        cantidad: Number(ln2.cantidad),
+        motivo: "Venta",
+        referencia,
+        costoUnitario: Number(ln2.costoUnitario) || 0,
+        ingresoUnitario: Number(ln2.precioUnitario) || 0,
+        encargoId: encargo.id,
+        clienteId: encargo.clienteId || null,
+        ventaId: operationId
+      })),
+      p_fecha: fechasEntregaEncargoINV05.get(operationId),
+      p_datos: { origen: "entregarEncargo", encargoId: encargo.id }
+    });
+    if (respuesta.error) throw respuesta.error;
+    resultado = respuesta.data;
+    if (resultado?.ok !== true) throw new Error("venta_respuesta_invalida");
+  } catch (error) {
+    const mensaje = String(error?.message || "");
+    if (mensaje.includes("stock_insuficiente")) return { ok: false, codigo: "stock_insuficiente", error: "No hay stock suficiente para entregar el encargo. Revisa el stock antes de entregarlo." };
+    if (mensaje.includes("unidad_indivisible") || mensaje.includes("precision_cantidad_excedida")) return { ok: false, codigo: "cantidad_invalida", error: "Alguna cantidad del encargo no coincide con la unidad o los decimales del producto." };
+    if (mensaje.includes("no_autorizad")) return { ok: false, codigo: "no_autorizado", error: "Tu cargo no permite registrar esta venta en el local." };
+    if (mensaje.includes("stock_no_configurado") || mensaje.includes("local_inactivo")) return { ok: false, codigo: "stock_no_operativo", error: "El stock de algún producto del encargo no está operativo en el local." };
+    if (mensaje.includes("operation_id_conflict")) return { ok: false, codigo: "operation_id_conflict", error: "Esta entrega ya se registró con otros datos. Actualiza la pantalla y revisa el encargo." };
+    return { ok: false, codigo: "conflicto_persistencia", error: "No se pudo confirmar la entrega con el servidor. El encargo no se ha marcado como entregado; vuelve a pulsar para reintentar." };
+  }
+  try {
+    await sincronizarStockPm07({ setProductos, setMovimientos, empresaId, localActivoId: localId, esContextoVigente });
+  } catch {
+    // El stock ya está confirmado en el servidor; se verá al recargar.
+  }
+  return { ok: true, replayed: !!resultado.replayed, ventaId: operationId, movimientos: Array.isArray(resultado.movimientos) ? resultado.movimientos : [], n: (lineas || []).length };
+}
+// Devolución de un encargo entregado: revierte en el servidor la venta de la entrega. Si la entrega
+// es anterior a INV-05 (el servidor no tiene esa venta), el stock del servidor nunca bajó y no se toca.
+const fechasDevolucionEncargoINV05 = /* @__PURE__ */ new Map();
+async function revertirVentaEncargoServidorINV05({ empresaId, localId, encargo, motivo, setProductos, setMovimientos, esContextoVigente = () => true }) {
+  if (typeof window === "undefined" || window.__nubeActiva !== true || typeof window.getSupabaseClient !== "function") {
+    return { ok: false, error: "Conéctate al servidor para devolver el encargo. No se ha marcado como devuelto." };
+  }
+  if (!empresaId || !localId || !encargo?.id) return { ok: false, error: "Elige un local antes de devolver el encargo." };
+  const operationId = `devolucion-encargo:${encargo.id}`;
+  if (!fechasDevolucionEncargoINV05.has(operationId)) fechasDevolucionEncargoINV05.set(operationId, todayISO());
+  let resultado;
+  try {
+    const cliente = await window.getSupabaseClient();
+    const respuesta = await cliente.rpc("revertir_venta_stock_carrito_pm09", {
+      p_operation_id: operationId,
+      p_venta_operation_id: `entrega-encargo:${encargo.id}`,
+      p_fecha: fechasDevolucionEncargoINV05.get(operationId),
+      p_motivo: String(motivo || "").trim()
+    });
+    if (respuesta.error) throw respuesta.error;
+    resultado = respuesta.data;
+    if (resultado?.ok !== true) throw new Error("reverso_respuesta_invalida");
+  } catch (error) {
+    const mensaje = String(error?.message || "");
+    if (mensaje.includes("venta_stock_no_encontrada")) return { ok: true, sinVentaServidor: true, movimientos: [] };
+    if (mensaje.includes("venta_stock_ya_revertida")) return { ok: true, replayed: true, movimientos: [] };
+    if (mensaje.includes("no_autorizad")) return { ok: false, codigo: "no_autorizado", error: "Solo el Propietario o el Encargado pueden devolver un encargo entregado." };
+    if (mensaje.includes("operation_id_conflict")) return { ok: false, codigo: "operation_id_conflict", error: "Esta devolución ya se registró con otros datos. Actualiza la pantalla y revisa el encargo." };
+    return { ok: false, codigo: "conflicto_persistencia", error: "No se pudo confirmar la devolución con el servidor. El encargo sigue entregado; vuelve a pulsar para reintentar." };
+  }
+  try {
+    await sincronizarStockPm07({ setProductos, setMovimientos, empresaId, localActivoId: localId, esContextoVigente });
+  } catch {
+    // El stock ya está confirmado en el servidor; se verá al recargar.
+  }
+  return { ok: true, replayed: !!resultado.replayed, movimientos: Array.isArray(resultado.movimientos) ? resultado.movimientos : [] };
+}
+// FIN INV-05
+function crearLogicaEncargos({ encargos, setEncargos, registrarAuditoria, productos, clientes = [], setProductos, setMovimientos, venderLote, devolverLote, localActivoId, empresaId = null, locales = [], confirmarVentaEncargoServidor = null, revertirVentaEncargoServidor = null }) {
   function localDeEncargo(e2) {
     if (!e2) return null;
     if (e2.localId) return e2.localId;
@@ -113442,7 +114055,7 @@ function crearLogicaEncargos({ encargos, setEncargos, registrarAuditoria, produc
     registrarAuditoria("Cancelar encargo", `${actual.numero || actual.id} \xB7 ${motivoTexto}`);
     return { ok: true, tieneCobrosPendientesDeResolver: cobrosConfirmados.length > 0, cobros: cobrosConfirmados };
   }
-  function entregarEncargo(encargoOrId, medioPago = "Efectivo") {
+  async function entregarEncargo(encargoOrId, medioPago = "Efectivo") {
     if (!localActivoId) return { ok: false, codigo: "contexto_no_autorizado", error: "Selecciona un local para gestionar la entrega de encargos." };
     const id = typeof encargoOrId === "string" ? encargoOrId : encargoOrId && encargoOrId.id;
     const actual = encargos.find((e2) => e2.id === id);
@@ -113459,7 +114072,14 @@ function crearLogicaEncargos({ encargos, setEncargos, registrarAuditoria, produc
       precioUnitario: ln2.precioUnitario
     }));
     let resultadoVenta = { ok: true, n: 0, ventaId: operationId, movimientos: [] };
-    if (lineasParaVender.length > 0) {
+    const conServidorINV05 = typeof window !== "undefined" && window.__nubeActiva === true;
+    if (lineasParaVender.length > 0 && conServidorINV05) {
+      if (typeof confirmarVentaEncargoServidor !== "function") {
+        return { ok: false, codigo: "conflicto_persistencia", error: "Conéctate al servidor para entregar el encargo. No se ha marcado como entregado." };
+      }
+      resultadoVenta = await confirmarVentaEncargoServidor({ encargo: actual, lineas: lineasParaVender.map((ln2) => ({ ...ln2, costoUnitario: Number((productos || []).find((p22) => p22.id === ln2.productoId)?.costo) || 0 })) });
+      if (!resultadoVenta || !resultadoVenta.ok) return resultadoVenta || { ok: false, codigo: "conflicto_persistencia", error: "No se pudo confirmar la entrega con el servidor." };
+    } else if (lineasParaVender.length > 0) {
       resultadoVenta = venderLote(lineasParaVender, {
         tipo: "VENTA_ENCARGO",
         medioPago,
@@ -113483,7 +114103,7 @@ function crearLogicaEncargos({ encargos, setEncargos, registrarAuditoria, produc
     }
     return { ok: true, replayed: !!resultadoVenta.replayed, ventaId: resultadoVenta.ventaId, movimientos: resultadoVenta.movimientos, n: resultadoVenta.n };
   }
-  function devolverEncargo(encargoOrId, { motivo } = {}) {
+  async function devolverEncargo(encargoOrId, { motivo } = {}) {
     const id = typeof encargoOrId === "string" ? encargoOrId : encargoOrId && encargoOrId.id;
     const actual = encargos.find((e2) => e2.id === id);
     if (!actual) return { ok: false, codigo: "referencia_inexistente", error: "El encargo no existe o ya no est\xE1 disponible." };
@@ -113497,7 +114117,14 @@ function crearLogicaEncargos({ encargos, setEncargos, registrarAuditoria, produc
     const operationId = `devolucion-encargo:${actual.id}`;
     const lineasConProducto = (actual.lineas || []).filter((ln2) => ln2.productoId);
     let resultadoStock = { ok: true, n: 0, movimientos: [] };
-    if (lineasConProducto.length > 0) {
+    const conServidorINV05 = typeof window !== "undefined" && window.__nubeActiva === true;
+    if (lineasConProducto.length > 0 && conServidorINV05) {
+      if (typeof revertirVentaEncargoServidor !== "function") {
+        return { ok: false, codigo: "conflicto_persistencia", error: "Conéctate al servidor para devolver el encargo. No se ha marcado como devuelto." };
+      }
+      resultadoStock = await revertirVentaEncargoServidor({ encargo: actual, motivo: motivoTexto });
+      if (!resultadoStock || !resultadoStock.ok) return resultadoStock || { ok: false, codigo: "conflicto_persistencia", error: "No se pudo confirmar la devolución con el servidor." };
+    } else if (lineasConProducto.length > 0) {
       resultadoStock = devolverLote(lineasConProducto.map((ln2) => ({
         productoId: ln2.productoId,
         cantidad: ln2.cantidad,
@@ -118659,8 +119286,18 @@ function firmaConfirmacionAlbaranPM11(alb, empresaIdEfectiva = null, localIdEfec
     }))
   });
 }
+// INV-03 (22/12/2026): cada vez que se anula la entrada de un albarán sube su revisión de recepción.
+// Al reconfirmarlo, el servidor lo trata como una recepción nueva y no como una repetición.
+function revisionRecepcionAlbaranINV03(alb) {
+  return Math.max(0, Math.trunc(Number(alb?.revisionRecepcion) || 0));
+}
+function operationIdRecepcionAlbaranINV03(alb) {
+  const revision = revisionRecepcionAlbaranINV03(alb);
+  return revision > 0 ? `pm10-recepcion-albaran:${alb.id}:r${revision}` : `pm10-recepcion-albaran:${alb.id}`;
+}
 function claveConfirmacionAlbaranPM11(alb, empresaIdEfectiva = null, localIdEfectivo = null) {
-  return `${String(alb?.empresaId || empresaIdEfectiva || "sin-empresa")}:${String(alb?.localId || localIdEfectivo || "sin-local")}:${String(alb?.id || "sin-id")}`;
+  const revisionINV03 = revisionRecepcionAlbaranINV03(alb);
+  return `${String(alb?.empresaId || empresaIdEfectiva || "sin-empresa")}:${String(alb?.localId || localIdEfectivo || "sin-local")}:${String(alb?.id || "sin-id")}${revisionINV03 > 0 ? `:r${revisionINV03}` : ""}`;
 }
 function resolverConfirmacionAlbaranPM11({ alb, existente = null, memoria = null, empresaId = null, localActivoId = null } = {}) {
   const id = String(alb?.id || "").trim();
@@ -118873,12 +119510,45 @@ function crearLogicaAlbaranes({
     });
     return avisos.sort((a22, b2) => Math.abs(b2.variacion) - Math.abs(a22.variacion));
   }
-  function eliminarAlbaran(id) {
+  // INV-03 (22/12/2026): con servidor, anular o eliminar un albarán confirmado revierte primero su
+  // recepción en el servidor; si el servidor no lo acepta, no se cambia nada en el dispositivo.
+  async function revertirRecepcionAlbaranServidorINV03(alb, motivo) {
+    if (typeof window === "undefined" || typeof window.getSupabaseClient !== "function") {
+      return { ok: false, error: "Conéctate al servidor para anular la entrada del albarán. No se ha cambiado nada." };
+    }
+    const recepcionOperationId = operationIdRecepcionAlbaranINV03(alb);
+    try {
+      const cliente = await window.getSupabaseClient();
+      const respuesta = await cliente.rpc("inv03_revertir_recepcion_stock", {
+        p_operation_id: `inv03-anular:${recepcionOperationId}`,
+        p_recepcion_operation_id: recepcionOperationId,
+        p_motivo: motivo
+      });
+      if (respuesta.error) throw respuesta.error;
+      if (respuesta.data?.ok !== true) throw new Error("reverso_respuesta_invalida");
+      return { ok: true, replayed: !!respuesta.data.replayed };
+    } catch (error) {
+      const mensaje = String(error?.message || "");
+      if (mensaje.includes("recepcion_no_encontrada")) return { ok: true, sinRecepcionServidor: true };
+      if (mensaje.includes("recepcion_ya_revertida")) return { ok: true, replayed: true };
+      if (mensaje.includes("stock_insuficiente")) return { ok: false, error: "Parte de lo que entró con este albarán ya se ha vendido o usado. No se puede anular la entrada; ajusta el stock con un conteo." };
+      if (mensaje.includes("recepcion_por_espacios")) return { ok: false, error: "Este albarán entró por espacios del almacén. Anula la entrada desde el stock por espacios." };
+      if (mensaje.includes("no_autorizad")) return { ok: false, error: "Solo el Propietario o el Encargado pueden anular la entrada de un albarán." };
+      return { ok: false, error: "No se pudo anular la entrada en el servidor. El albarán sigue confirmado; vuelve a intentarlo." };
+    }
+  }
+  async function eliminarAlbaran(id) {
     const a22 = albaranes.find((x3) => x3.id === id);
     if (!a22 || !albaranEsDelLocalActivo(a22)) return false;
+    let aplicarLocalINV03 = true;
+    if (a22.estado === "confirmado" && typeof window !== "undefined" && window.__nubeActiva === true) {
+      const reversoINV03 = await revertirRecepcionAlbaranServidorINV03(a22, `Eliminaci\xF3n del albar\xE1n ${a22.numero || "s/n"}`);
+      if (!reversoINV03.ok) return { ok: false, error: reversoINV03.error };
+      aplicarLocalINV03 = !reversoINV03.sinRecepcionServidor && !reversoINV03.replayed;
+    }
     registrarAuditoria("Eliminar albar\xE1n", `${proveedorPorId(a22.proveedorId)?.nombre || "\u2014"} \xB7 ${a22.numero || "s/n"}`);
     if (a22.estado === "confirmado") {
-      a22.lineas.forEach((ln2) => {
+      if (aplicarLocalINV03) a22.lineas.forEach((ln2) => {
         const restar = Number(ln2.unidadesEntradas) || 0;
         if (!ln2.productoId || restar <= 0) return;
         const original = movimientos.find(
@@ -118916,6 +119586,7 @@ function crearLogicaAlbaranes({
       }
     }
     setAlbaranes((s22) => s22.filter((x3) => x3.id !== id));
+    return { ok: true };
   }
   async function marcarPagada(id, pagada, importe) {
     const a22 = albaranes.find((x3) => x3.id === id);
@@ -119109,7 +119780,7 @@ function crearLogicaAlbaranes({
     procesarRecepcion._pm10Resultados.set(claveEfectoRecepcionPM11, resultadoRecepcionPM10);
     return resultadoRecepcionPM10;
   }
-  async function confirmarRecepcionServidorPM10({ lineasResueltas, productosNuevos = [], operationId, documentoId, documentoNumero }) {
+  async function confirmarRecepcionServidorPM10({ lineasResueltas, productosNuevos = [], operationId, documentoId, documentoNumero, origen = "albaran" }) {
     if (typeof window === "undefined" || !window.__nubeActiva || typeof window.getSupabaseClient !== "function") {
       return { ok: false, error: "La recepción necesita una sesión sincronizada para confirmar productos y stock en el servidor." };
     }
@@ -119142,7 +119813,7 @@ function crearLogicaAlbaranes({
         p_local_id: localActivoId,
         p_lineas: lineasStock,
         ...(usaStockEspacial ? { p_espacio_id: null } : {}),
-        p_datos: { origen: "albaran", documentoId, documentoNumero: documentoNumero || "", version: 1 }
+        p_datos: { origen: origen === "pedido" ? "pedido" : "albaran", documentoId, documentoNumero: documentoNumero || "", version: 1 }
       });
       if (respuesta.error) throw respuesta.error;
       if (!respuesta.data || respuesta.data.ok !== true) return { ok: false, error: "El servidor no confirmó la entrada de stock." };
@@ -119194,7 +119865,7 @@ function crearLogicaAlbaranes({
       documentoTipo: "albaran",
       documentoId: alb.id,
       documentoNumero: alb.numero,
-      operationId: `pm10-recepcion-albaran:${alb.id}`,
+      operationId: operationIdRecepcionAlbaranINV03(alb),
       concurrencyKey: pedidoLigado ? operationIdEfectoRecepcionPedidoPM11(pedidoLigado) : null
     });
     if (resultadoRecepcionPM11?.ok === false) {
@@ -119208,7 +119879,7 @@ function crearLogicaAlbaranes({
     const recepcionServidorPM10 = await confirmarRecepcionServidorPM10({
       lineasResueltas,
       productosNuevos,
-      operationId: `pm10-recepcion-albaran:${albaranId}`,
+      operationId: operationIdRecepcionAlbaranINV03(alb),
       documentoId: albaranId,
       documentoNumero: alb.numero
     });
@@ -119267,10 +119938,16 @@ function crearLogicaAlbaranes({
     salidaPM11.lineasResueltas = lineasResueltas;
     return salidaPM11;
   }
-  function anularAlbaran(alb) {
+  async function anularAlbaran(alb) {
     if (!albaranEsDelLocalActivo(alb)) return false;
+    let aplicarLocalINV03 = true;
+    if (typeof window !== "undefined" && window.__nubeActiva === true) {
+      const reversoINV03 = await revertirRecepcionAlbaranServidorINV03(alb, `Anulaci\xF3n del albar\xE1n ${alb.numero || "s/n"}`);
+      if (!reversoINV03.ok) return { ok: false, error: reversoINV03.error };
+      aplicarLocalINV03 = !reversoINV03.sinRecepcionServidor && !reversoINV03.replayed;
+    }
     registrarAuditoria("Anular entrada de albar\xE1n", `${proveedorPorId(alb.proveedorId)?.nombre || "\u2014"} \xB7 ${alb.numero || "s/n"}`);
-    alb.lineas.forEach((ln2) => {
+    if (aplicarLocalINV03) alb.lineas.forEach((ln2) => {
       const restar = Number(ln2.unidadesEntradas) || 0;
       if (!ln2.productoId || restar <= 0) return;
       const original = movimientos.find(
@@ -119290,7 +119967,9 @@ function crearLogicaAlbaranes({
         motivo: `Anulaci\xF3n del albar\xE1n ${alb.numero || "s/n"}`
       });
     });
-    guardarAlbaran({ ...alb, estado: "borrador", avisosPrecio: [] });
+    confirmacionesAlbaranPM11Memoria.delete(claveConfirmacionAlbaranPM11(alb, empresaId, localActivoId));
+    guardarAlbaran({ ...alb, estado: "borrador", avisosPrecio: [], confirmacionPM11: null, revisionRecepcion: revisionRecepcionAlbaranINV03(alb) + 1 });
+    return { ok: true };
   }
   function recibirConAlbaran(pedido) {
     if (!pedidoEsDelLocalActivoAlbaran(pedido)) return false;
@@ -119344,7 +120023,7 @@ function crearLogicaAlbaranes({
     setPedidoParaFotoIA(pedido);
     setTab("albaranes");
   }
-  return { buscarEnCatalogo, aprenderReferencia, guardarAlbaran, eliminarAlbaran, marcarPagada, confirmarAlbaran, anularAlbaran, recibirConAlbaran, recibirConFotoIA, duplicadosDe, desviacionesDePrecio, procesarRecepcion };
+  return { buscarEnCatalogo, aprenderReferencia, guardarAlbaran, eliminarAlbaran, marcarPagada, confirmarAlbaran, anularAlbaran, recibirConAlbaran, recibirConFotoIA, duplicadosDe, desviacionesDePrecio, procesarRecepcion, confirmarRecepcionServidorPM10 };
 }
 function crearLogicaRespaldos({
   // datos actuales, para leer y para meter en el respaldo
@@ -121055,7 +121734,7 @@ function Btn({ children, onClick, variant = "primary", type = "button", small, d
       "aria-controls": ariaControls,
       className: `la-ui-button la-ui-button-${variant} inline-flex items-center gap-1.5 rounded-lg font-medium ${small ? "la-ui-button-small px-2.5 py-1.5 text-[12px]" : "px-3.5 py-2 text-[13px]"}${claseExtra ? " " + claseExtra : ""}`,
       "data-ui-variant": variant,
-      style: { ...styles[variant], minHeight: small ? void 0 : 44, opacity: disabled ? 0.45 : 1, cursor: disabled ? "not-allowed" : "pointer" }
+      style: { ...styles[variant], minHeight: small ? void 0 : 44, opacity: disabled ? 0.45 : 1, cursor: disabled ? "not-allowed" : "pointer", filter: disabled ? "grayscale(1)" : void 0 }
     },
     children
   );
@@ -121142,8 +121821,53 @@ var CATEGORIAS_GASTO = [
   "Limpieza y qu\xEDmicos",
   "Otra"
 ];
-function CampoCategoria({ value, onChange, opciones = CATEGORIAS_PRODUCTO }) {
-  const [modoLibre, setModoLibre] = (0, import_react4.useState)(() => !!value && !opciones.includes(value));
+// F6 (22/12/2026): una sola lista de categorías de producto. El TPV agrupa por la categoría
+// que lleva cada producto; el formulario ofrecía otra lista fija y lo que no estaba en ella
+// salía como «Otra…». Ahora se ofrecen primero las que ya usa la empresa y luego las sugeridas.
+function claveCategoriaF6(texto) {
+  return String(texto || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+}
+function opcionesCategoriaF6(sugeridas, enUso) {
+  const cuentas = /* @__PURE__ */ new Map();
+  for (const bruto of enUso || []) {
+    const nombre = String(bruto || "").replace(/\s+/g, " ").trim();
+    const clave = claveCategoriaF6(nombre);
+    if (!clave || clave === "otra") continue;
+    const grupo = cuentas.get(clave) || /* @__PURE__ */ new Map();
+    grupo.set(nombre, (grupo.get(nombre) || 0) + 1);
+    cuentas.set(clave, grupo);
+  }
+  const usadas = [...cuentas.values()].map((grupo) => [...grupo.entries()].reduce((a22, b22) => b22[1] > a22[1] ? b22 : a22)[0]).sort((a22, b22) => a22.localeCompare(b22, "es"));
+  const resto = (sugeridas || []).filter((c22) => c22 && claveCategoriaF6(c22) !== "otra" && !cuentas.has(claveCategoriaF6(c22)));
+  return [...usadas, ...resto];
+}
+function ajustarCategoriaF6(texto, lista) {
+  const limpio = String(texto || "").replace(/\s+/g, " ").trim();
+  const clave = claveCategoriaF6(limpio);
+  if (!clave) return "";
+  return (lista || []).find((c22) => claveCategoriaF6(c22) === clave) || limpio;
+}
+// Sección 4 de la auditoría de Productos (22/12/2026): filtro de stock bajo (misma regla que
+// los avisos de stock bajo) y orden de la lista.
+function bajoMinimoS4(p22) {
+  if (!p22 || p22.tipo === "elaborado") return false;
+  return p22._pm07Servidor ? p22._pm07BajoMinimo === true : Number(p22.stock) < Number(p22.stockMinimo || 0);
+}
+function ordenarProductosS4(lista, orden, margen = margenDe) {
+  const porNombre = (a22, b22) => String(a22.nombre || "").localeCompare(String(b22.nombre || ""), "es", { sensitivity: "base" });
+  const porNumero = (valor, ascendente) => (a22, b22) => {
+    const x22 = valor(a22), y22 = valor(b22);
+    if (x22 == null && y22 == null) return porNombre(a22, b22);
+    if (x22 == null) return 1;
+    if (y22 == null) return -1;
+    return (ascendente ? x22 - y22 : y22 - x22) || porNombre(a22, b22);
+  };
+  const comparar = orden === "nombre" ? porNombre : orden === "stock" ? porNumero((p22) => Number(p22.stock) || 0, true) : orden === "pvp" ? porNumero((p22) => Number(p22.precioVenta) || 0, false) : orden === "margen" ? porNumero((p22) => margen(p22), true) : null;
+  return comparar ? [...lista].sort(comparar) : lista;
+}
+function CampoCategoria({ value, onChange, opciones = CATEGORIAS_PRODUCTO, enUso = null }) {
+  const lista = enUso ? opcionesCategoriaF6(opciones, enUso) : opciones.filter((c22) => c22 !== "Otra");
+  const [modoLibre, setModoLibre] = (0, import_react4.useState)(() => !!value && !lista.includes(value));
   const seleccionado = modoLibre ? "Otra" : value || "";
   return /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement(
     "select",
@@ -121162,7 +121886,7 @@ function CampoCategoria({ value, onChange, opciones = CATEGORIAS_PRODUCTO }) {
       style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink }
     },
     /* @__PURE__ */ import_react4.default.createElement("option", { value: "" }, "Sin categor\xEDa"),
-    opciones.filter((c22) => c22 !== "Otra").map((c22) => /* @__PURE__ */ import_react4.default.createElement("option", { key: c22, value: c22 }, c22)),
+    lista.map((c22) => /* @__PURE__ */ import_react4.default.createElement("option", { key: c22, value: c22 }, c22)),
     /* @__PURE__ */ import_react4.default.createElement("option", { value: "Otra" }, "Otra\u2026")
   ), modoLibre && /* @__PURE__ */ import_react4.default.createElement(
     Input,
@@ -121170,6 +121894,12 @@ function CampoCategoria({ value, onChange, opciones = CATEGORIAS_PRODUCTO }) {
       className: "mt-1.5",
       value,
       onChange: (e2) => onChange(e2.target.value),
+      onBlur: () => {
+        if (!enUso) return;
+        const ajustada = ajustarCategoriaF6(value, lista);
+        if (ajustada !== value) onChange(ajustada);
+        if (ajustada && lista.includes(ajustada)) setModoLibre(false);
+      },
       placeholder: "Escribe la categor\xEDa"
     }
   ));
@@ -121930,13 +122660,15 @@ function Proveedores({ proveedores, addProveedor, updateProveedor, deleteProveed
     setConfirmDeleteId(null);
   } }, "S\xED, eliminar"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setConfirmDeleteId(null) }, "Cancelar"))));
 }
-function Productos({ productos, proveedores, proveedorPorId, addProducto, updateProducto, deleteProducto, reactivarProducto, registrarSalida, clasificacionABC, almacenCongelado, movimientos = [], fichasCosto = [], updateFichaCosto, ajustarProductoPorOtro }) {
+function Productos({ productos, proveedores, proveedorPorId, addProducto, updateProducto, deleteProducto, reactivarProducto, registrarSalida, clasificacionABC, almacenCongelado, movimientos = [], fichasCosto = [], updateFichaCosto, ajustarProductoPorOtro, leerHistorialPrecios = null, fotosProducto = null, configurarCantidadesProducto = null }) {
   const submitBloqueadoProductoPM10 = import_react4.default.useRef(false);
   const [showForm, setShowForm] = (0, import_react4.useState)(false);
   const [showAjusteCruce, setShowAjusteCruce] = (0, import_react4.useState)(false);
   const [cruce, setCruce] = (0, import_react4.useState)({ origenId: "", destinoId: "", cantOrigen: "", cantDestino: "", motivo: "" });
   const [errorCruce, setErrorCruce] = (0, import_react4.useState)("");
   const [verEliminados, setVerEliminados] = (0, import_react4.useState)(false);
+  const [soloStockBajo, setSoloStockBajo] = (0, import_react4.useState)(false);
+  const [ordenS4, setOrdenS4] = (0, import_react4.useState)("");
   const [confirmarEliminarProducto, setConfirmarEliminarProducto] = (0, import_react4.useState)(null);
   const previoCruce = (0, import_react4.useMemo)(() => {
     const o22 = productos.find((p22) => p22.id === cruce.origenId);
@@ -121973,7 +122705,7 @@ function Productos({ productos, proveedores, proveedorPorId, addProducto, update
     setCruce({ origenId: "", destinoId: "", cantOrigen: "", cantDestino: "", motivo: "" });
     setErrorCruce("");
   }
-  const blank = { codigo: "", codigoBarras: "", nombre: "", categoria: "", unidad: "unidad", tipo: "materia_prima", requierePreparacion: true, alergenos: [], costo: "", ivaCompra: 10, udsPorCaja: 1, nombreEmpaque: "caja", precioVenta: "", ivaVenta: 10, stock: "", stockMinimo: "", stockPisoVenta: 0, stockMinimoPisoVenta: "", zona: "", ubicacion: "", proveedorId: "", contenido: "", unidadContenido: "", departamento: "Obrador" };
+  const blank = { codigo: "", codigoBarras: "", nombre: "", categoria: "", unidad: "unidad", tipo: "materia_prima", requierePreparacion: true, alergenos: [], costo: "", ivaCompra: 10, udsPorCaja: 1, nombreEmpaque: "caja", precioVenta: "", ivaVenta: 10, stock: "", stockMinimo: "", stockPisoVenta: 0, stockMinimoPisoVenta: "", fraccionable: false, zona: "", ubicacion: "", proveedorId: "", contenido: "", unidadContenido: "", departamento: "Obrador" };
   const [form, setForm] = (0, import_react4.useState)(blank);
   const [salidaFor, setSalidaFor] = (0, import_react4.useState)(null);
   const [errorSalida, setErrorSalida] = (0, import_react4.useState)("");
@@ -121986,11 +122718,28 @@ function Productos({ productos, proveedores, proveedorPorId, addProducto, update
   const [editFor, setEditFor] = (0, import_react4.useState)(null);
   const [editForm, setEditForm] = (0, import_react4.useState)(blank);
   const [editError, setEditError] = (0, import_react4.useState)("");
+  const [editGuardandoINV02, setEditGuardandoINV02] = (0, import_react4.useState)(false);
+  const [fraccTocadoINV02, setFraccTocadoINV02] = (0, import_react4.useState)(false);
   const [busqueda, setBusqueda] = (0, import_react4.useState)("");
   const [filtroTipo, setFiltroTipo] = (0, import_react4.useState)("todos");
   const [filtroDepartamento, setFiltroDepartamento] = (0, import_react4.useState)("todos");
   const [showScanner, setShowScanner] = (0, import_react4.useState)(false);
   const [kardexId, setKardexId] = (0, import_react4.useState)(null);
+  const [historialPreciosS4, setHistorialPreciosS4] = (0, import_react4.useState)({ cargando: false, cambios: [] });
+  (0, import_react4.useEffect)(() => {
+    if (!kardexId || typeof leerHistorialPrecios !== "function") {
+      setHistorialPreciosS4({ cargando: false, cambios: [] });
+      return;
+    }
+    let vigente = true;
+    setHistorialPreciosS4({ cargando: true, cambios: [] });
+    leerHistorialPrecios(kardexId).then((r22) => {
+      if (vigente) setHistorialPreciosS4({ cargando: false, cambios: r22?.ok ? r22.cambios : [], noDisponible: !!r22?.noDisponible, error: r22?.ok ? "" : r22?.error || "" });
+    });
+    return () => {
+      vigente = false;
+    };
+  }, [kardexId]);
   const TIPOS_FILTRO = [
     { id: "todos", label: "Todos" },
     { id: "materia_prima", label: "Materias primas" },
@@ -121999,15 +122748,27 @@ function Productos({ productos, proveedores, proveedorPorId, addProducto, update
     { id: "utillaje", label: "Utillaje" },
     { id: "limpieza", label: "Limpieza" }
   ];
-  const productosFiltrados = productos.filter((p22) => {
+  const productosFiltrados = ordenarProductosS4(productos.filter((p22) => {
     if (!verEliminados && p22.activo === false) return false;
+    if (soloStockBajo && (p22.activo === false || !bajoMinimoS4(p22))) return false;
     if (filtroTipo !== "todos" && (p22.tipo || "materia_prima") !== filtroTipo) return false;
     if (filtroDepartamento !== "todos" && (p22.departamento || "Sin asignar") !== filtroDepartamento) return false;
     const q2 = busqueda.trim().toLowerCase();
     if (!q2) return true;
     return [p22.nombre, p22.codigo, p22.codigoBarras, p22.categoria, p22.ubicacion, p22.zona].filter(Boolean).some((campo) => String(campo).toLowerCase().includes(q2));
-  });
+  }), ordenS4);
   const numEliminados = (0, import_react4.useMemo)(() => productos.filter((p22) => p22.activo === false).length, [productos]);
+  const numStockBajo = (0, import_react4.useMemo)(() => productos.filter((p22) => p22.activo !== false && bajoMinimoS4(p22)).length, [productos]);
+  // Sección 4: duplicar abre «Nuevo producto» con los datos de este, sin código, EAN ni stock.
+  function duplicarProductoS4(p22) {
+    const copia = {};
+    for (const clave of Object.keys(blank)) {
+      if (p22[clave] !== void 0 && p22[clave] !== null) copia[clave] = Array.isArray(p22[clave]) ? [...p22[clave]] : p22[clave];
+    }
+    setForm({ ...blank, ...copia, nombre: `${p22.nombre || ""} (copia)`, codigo: "", codigoBarras: "", stock: "", stockPisoVenta: 0 });
+    setError("");
+    setShowForm(true);
+  }
   function submit() {
     if (submitBloqueadoProductoPM10.current) return;
     submitBloqueadoProductoPM10.current = true;
@@ -122016,13 +122777,14 @@ function Productos({ productos, proveedores, proveedorPorId, addProducto, update
       setError("Escribe el nombre del producto.");
       return;
     }
-    const creado = addProducto(form);
+    const creado = addProducto({ ...form, precisionCantidad: form.fraccionable === true ? 3 : 0 });
     if (!creado || creado.ok === false) {
       setError(creado?.error || "No se pudo guardar el producto.");
       return;
     }
     setError("");
     setForm(blank);
+    setFraccTocadoINV02(false);
     setShowForm(false);
   }
   function openEdit(p22) {
@@ -122036,6 +122798,7 @@ function Productos({ productos, proveedores, proveedorPorId, addProducto, update
       requierePreparacion: p22.requierePreparacion !== false,
       alergenos: p22.alergenos || [],
       unidad: p22.unidad || "unidad",
+      fraccionable: p22.fraccionable === true,
       costo: p22.costo ?? "",
       ivaCompra: p22.ivaCompra ?? 10,
       udsPorCaja: p22.udsPorCaja ?? 1,
@@ -122059,7 +122822,8 @@ function Productos({ productos, proveedores, proveedorPorId, addProducto, update
   function fichasQueUsan(productoId) {
     return (fichasCosto || []).filter((f22) => (f22.componentes || []).some((c22) => c22.productoId === productoId));
   }
-  function submitEdit() {
+  async function submitEdit() {
+    if (editGuardandoINV02) return;
     if (!editForm.nombre.trim()) {
       setEditError("Escribe el nombre del producto.");
       return;
@@ -122069,7 +122833,33 @@ function Productos({ productos, proveedores, proveedorPorId, addProducto, update
     const contenidoAhora = Number(editForm.contenido) || 0;
     const cambioContenido = contenidoAntes > 0 && contenidoAhora > 0 && contenidoAntes !== contenidoAhora;
     const afectadas = cambioContenido ? fichasQueUsan(editFor) : [];
-    const datosEdicion = editForm.tipo === "" ? (({ tipo, ...resto }) => resto)(editForm) : editForm;
+    // F2 (22/12/2026): el stock no se cambia desde aquí; nunca se envía al guardar.
+    // INV-02 / INV-12 (22/12/2026): los decimales y el mínimo se confirman en el servidor antes de guardar.
+    const cambiaDecimales = (editForm.fraccionable === true) !== (anterior?.fraccionable === true);
+    const minimoTexto = String(editForm.stockMinimo ?? "").trim().replace(",", ".");
+    const minimoNuevo = minimoTexto === "" ? null : Number(minimoTexto);
+    const cambiaMinimo = minimoNuevo !== null && Number.isFinite(minimoNuevo) && minimoNuevo !== (Number(anterior?.stockMinimo) || 0);
+    let extraServidor = {};
+    if ((cambiaDecimales || cambiaMinimo) && typeof configurarCantidadesProducto === "function") {
+      setEditGuardandoINV02(true);
+      let servidor;
+      try {
+        servidor = await configurarCantidadesProducto(editFor, { fraccionable: editForm.fraccionable === true, minimo: cambiaMinimo ? minimoNuevo : null });
+      } finally {
+        setEditGuardandoINV02(false);
+      }
+      if (!servidor.ok) {
+        setEditError(servidor.error);
+        return;
+      }
+      extraServidor = servidor.local ? { precisionCantidad: editForm.fraccionable === true ? 3 : 0 } : {
+        fraccionable: servidor.fraccionable,
+        precisionCantidad: servidor.precisionCantidad,
+        ...(servidor.stockMinimo === null || servidor.stockMinimo === void 0 ? {} : { stockMinimo: servidor.stockMinimo })
+      };
+    }
+    const { stock: _stockSoloLectura, ...sinStock } = editForm;
+    const datosEdicion = { ...quitarVaciosNuevosS4(sinStock.tipo === "" ? (({ tipo, ...resto }) => resto)(sinStock) : sinStock, anterior), ...extraServidor };
     const actualizado = updateProducto(editFor, datosEdicion);
     if (!actualizado || actualizado.ok === false) {
       setEditError(actualizado?.error || "No se pudo actualizar el producto.");
@@ -122103,7 +122893,13 @@ function Productos({ productos, proveedores, proveedorPorId, addProducto, update
   return /* @__PURE__ */ import_react4.default.createElement("div", { className: "la-productos-vista" }, /* @__PURE__ */ import_react4.default.createElement(SectionTitle, { action: /* @__PURE__ */ import_react4.default.createElement("div", { className: "la-productos-acciones flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => {
     setShowAjusteCruce(true);
     setErrorCruce("");
-  } }, /* @__PURE__ */ import_react4.default.createElement(ArrowLeftRight, { size: 15 }), " Ajuste entre productos"), /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: () => setShowForm((s22) => !s22) }, /* @__PURE__ */ import_react4.default.createElement(Plus, { size: 15 }), " Nuevo producto")) }, "Productos"), almacenCongelado && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: C2.amberSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-start gap-2 text-[12.5px]" }, /* @__PURE__ */ import_react4.default.createElement(TriangleAlert, { size: 16, color: C2.amber, style: { marginTop: 2, flexShrink: 0 } }), /* @__PURE__ */ import_react4.default.createElement("span", null, /* @__PURE__ */ import_react4.default.createElement("b", null, "Almac\xE9n congelado por conteo en curso."), " Las entradas y salidas est\xE1n bloqueadas hasta que finalices el conteo en Inventario ciego."))), showForm && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4" }, /* @__PURE__ */ import_react4.default.createElement(Bloque, { titulo: "1 \xB7 Identificaci\xF3n" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid md:grid-cols-3 gap-x-4" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Nombre" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: form.nombre, onChange: (e2) => setForm({ ...form, nombre: e2.target.value }) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "C\xF3digo / SKU (opcional)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: form.codigo, onChange: (e2) => setForm({ ...form, codigo: e2.target.value }), placeholder: "Interno o de proveedor" })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Categor\xEDa" }, /* @__PURE__ */ import_react4.default.createElement(CampoCategoria, { value: form.categoria, onChange: (v22) => setForm({ ...form, categoria: v22 }) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Departamento" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: form.departamento, onChange: (e2) => setForm({ ...form, departamento: e2.target.value }), className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } }, DEPARTAMENTOS.map((d2) => /* @__PURE__ */ import_react4.default.createElement("option", { key: d2, value: d2 }, d2)))), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Unidad de medida (c\xF3mo lo cuentas)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: form.unidad, onChange: (e2) => setForm({ ...form, unidad: e2.target.value }), placeholder: "unidad, kg, botella\u2026" })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Tipo de producto" }, /* @__PURE__ */ import_react4.default.createElement(
+  } }, /* @__PURE__ */ import_react4.default.createElement(ArrowLeftRight, { size: 15 }), " Ajuste entre productos"), /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: () => setShowForm((s22) => !s22) }, /* @__PURE__ */ import_react4.default.createElement(Plus, { size: 15 }), " Nuevo producto")) }, "Productos"), almacenCongelado && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: C2.amberSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-start gap-2 text-[12.5px]" }, /* @__PURE__ */ import_react4.default.createElement(TriangleAlert, { size: 16, color: C2.amber, style: { marginTop: 2, flexShrink: 0 } }), /* @__PURE__ */ import_react4.default.createElement("span", null, /* @__PURE__ */ import_react4.default.createElement("b", null, "Almac\xE9n congelado por conteo en curso."), " Las entradas y salidas est\xE1n bloqueadas hasta que finalices el conteo en Inventario ciego."))), showForm && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => {
+    setShowForm(false);
+    setError("");
+  }, title: "Nuevo producto", ancho: "max-w-3xl" }, /* @__PURE__ */ import_react4.default.createElement(Bloque, { titulo: "1 \xB7 Identificaci\xF3n" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid md:grid-cols-3 gap-x-4" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Nombre" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: form.nombre, onChange: (e2) => setForm({ ...form, nombre: e2.target.value }) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "C\xF3digo / SKU (opcional)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: form.codigo, onChange: (e2) => setForm({ ...form, codigo: e2.target.value }), placeholder: "Interno o de proveedor" })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Categor\xEDa" }, /* @__PURE__ */ import_react4.default.createElement(CampoCategoria, { value: form.categoria, onChange: (v22) => setForm({ ...form, categoria: v22 }), enUso: productos.map((p3) => p3.categoria) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Departamento" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: form.departamento, onChange: (e2) => setForm({ ...form, departamento: e2.target.value }), className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } }, DEPARTAMENTOS.map((d2) => /* @__PURE__ */ import_react4.default.createElement("option", { key: d2, value: d2 }, d2)))), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Unidad de medida (c\xF3mo lo cuentas)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: form.unidad, onChange: (e2) => setForm({ ...form, unidad: e2.target.value, fraccionable: fraccTocadoINV02 ? form.fraccionable === true : unidadAdmiteDecimalesINV02(e2.target.value) }), placeholder: "unidad, kg, botella\u2026" })), /* INV-02 */ /* @__PURE__ */ import_react4.default.createElement(Field, { label: "\xBFSe cuenta con decimales?" }, /* @__PURE__ */ import_react4.default.createElement("label", { className: "flex items-center gap-2 text-[13px] py-2" }, /* @__PURE__ */ import_react4.default.createElement("input", { type: "checkbox", checked: form.fraccionable === true, onChange: (e2) => {
+    setFraccTocadoINV02(true);
+    setForm({ ...form, fraccionable: e2.target.checked });
+  } }), "S\xED, admite cantidades como 0,250 (kg, litros\u2026)")), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Tipo de producto" }, /* @__PURE__ */ import_react4.default.createElement(
     "select",
     {
       value: form.tipo || "materia_prima",
@@ -122175,7 +122971,35 @@ function Productos({ productos, proveedores, proveedorPorId, addProducto, update
       }
     },
     d2 === "todos" ? "Todos los departamentos" : d2
-  ))), numEliminados > 0 && /* @__PURE__ */ import_react4.default.createElement(
+  ))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "la-productos-orden flex flex-wrap items-center gap-2 mb-3" }, /* @__PURE__ */ import_react4.default.createElement(
+    "button",
+    {
+      type: "button",
+      onClick: () => setSoloStockBajo((v22) => !v22),
+      "aria-pressed": soloStockBajo,
+      className: "text-[12px] font-medium px-3 py-1.5 rounded-full whitespace-nowrap",
+      style: {
+        background: soloStockBajo ? C2.amber : C2.surface,
+        color: soloStockBajo ? "#fff" : C2.inkSoft,
+        border: `1px solid ${soloStockBajo ? C2.amber : C2.line}`
+      }
+    },
+    "Solo stock bajo (", numStockBajo, ")"
+  ), /* @__PURE__ */ import_react4.default.createElement(
+    "select",
+    {
+      value: ordenS4,
+      onChange: (e2) => setOrdenS4(e2.target.value),
+      "aria-label": "Ordenar productos por",
+      className: "la-ui-select rounded-lg px-3 py-1.5 text-[12px]",
+      style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink, width: "auto" }
+    },
+    /* @__PURE__ */ import_react4.default.createElement("option", { value: "" }, "Ordenar: como se dieron de alta"),
+    /* @__PURE__ */ import_react4.default.createElement("option", { value: "nombre" }, "Ordenar: nombre (A\u2013Z)"),
+    /* @__PURE__ */ import_react4.default.createElement("option", { value: "stock" }, "Ordenar: menos stock primero"),
+    /* @__PURE__ */ import_react4.default.createElement("option", { value: "pvp" }, "Ordenar: precio m\xE1s alto primero"),
+    /* @__PURE__ */ import_react4.default.createElement("option", { value: "margen" }, "Ordenar: menos margen primero")
+  )), numEliminados > 0 && /* @__PURE__ */ import_react4.default.createElement(
     "button",
     {
       onClick: () => setVerEliminados((v22) => !v22),
@@ -122187,12 +123011,12 @@ function Productos({ productos, proveedores, proveedorPorId, addProducto, update
     numEliminados,
     " producto",
     numEliminados !== 1 ? "s" : "",
-    " eliminado",
+    " archivado",
     numEliminados !== 1 ? "s" : ""
-  ), productosFiltrados.length === 0 ? /* @__PURE__ */ import_react4.default.createElement(Empty, { text: `Ning\xFAn producto coincide con "${busqueda}".` }) : /* @__PURE__ */ import_react4.default.createElement(Card, { style: { padding: 0 } }, /* @__PURE__ */ import_react4.default.createElement("table", { className: "w-full text-[12.5px]" }, /* @__PURE__ */ import_react4.default.createElement("thead", null, /* @__PURE__ */ import_react4.default.createElement("tr", { style: { color: C2.inkSoft, borderBottom: `1px solid ${C2.line}` } }, /* @__PURE__ */ import_react4.default.createElement("th", { className: "text-left font-medium py-2.5 px-3" }, "Producto"), /* @__PURE__ */ import_react4.default.createElement("th", { className: "text-left font-medium py-2.5 px-3" }, "Stock"), /* @__PURE__ */ import_react4.default.createElement("th", { className: "text-left font-medium py-2.5 px-3" }, "Costo s/IVA"), /* @__PURE__ */ import_react4.default.createElement("th", { className: "text-left font-medium py-2.5 px-3" }, "PVP c/IVA"), /* @__PURE__ */ import_react4.default.createElement("th", { className: "text-left font-medium py-2.5 px-3" }, "Margen"), /* @__PURE__ */ import_react4.default.createElement("th", { className: "text-center font-medium py-2.5 px-3" }, "ABC"), /* @__PURE__ */ import_react4.default.createElement("th", { className: "text-left font-medium py-2.5 px-3" }))), /* @__PURE__ */ import_react4.default.createElement("tbody", null, productosFiltrados.map((p22) => {
+  ), productosFiltrados.length === 0 ? /* @__PURE__ */ import_react4.default.createElement(Empty, { text: soloStockBajo && !busqueda.trim() ? "Ning\xFAn producto est\xE1 por debajo de su stock m\xEDnimo." : `Ning\xFAn producto coincide con "${busqueda}".` }) : /* @__PURE__ */ import_react4.default.createElement(Card, { style: { padding: 0 } }, /* @__PURE__ */ import_react4.default.createElement("table", { className: "w-full text-[12.5px]" }, /* @__PURE__ */ import_react4.default.createElement("thead", null, /* @__PURE__ */ import_react4.default.createElement("tr", { style: { color: C2.inkSoft, borderBottom: `1px solid ${C2.line}` } }, /* @__PURE__ */ import_react4.default.createElement("th", { className: "text-left font-medium py-2.5 px-3" }, "Producto"), /* @__PURE__ */ import_react4.default.createElement("th", { className: "text-left font-medium py-2.5 px-3" }, "Stock"), /* @__PURE__ */ import_react4.default.createElement("th", { className: "text-left font-medium py-2.5 px-3" }, "Costo s/IVA"), /* @__PURE__ */ import_react4.default.createElement("th", { className: "text-left font-medium py-2.5 px-3" }, "PVP c/IVA"), /* @__PURE__ */ import_react4.default.createElement("th", { className: "text-left font-medium py-2.5 px-3" }, "Margen"), /* @__PURE__ */ import_react4.default.createElement("th", { className: "text-center font-medium py-2.5 px-3" }, "ABC"), /* @__PURE__ */ import_react4.default.createElement("th", { className: "text-left font-medium py-2.5 px-3" }))), /* @__PURE__ */ import_react4.default.createElement("tbody", null, productosFiltrados.map((p22) => {
     const margen = margenDe(p22);
     const bajo = p22._pm07Servidor ? p22._pm07BajoMinimo === true : Number(p22.stock) < Number(p22.stockMinimo || 0);
-    return /* @__PURE__ */ import_react4.default.createElement("tr", { key: p22.id, style: { borderBottom: `1px solid ${C2.line}`, opacity: p22.activo === false ? 0.55 : 1 } }, /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-2.5 px-3" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "font-medium flex items-center gap-1.5" }, p22.nombre, p22.activo === false && /* @__PURE__ */ import_react4.default.createElement(Pill2, { color: C2.red }, "Eliminado"), esNoMercancia(p22) && /* @__PURE__ */ import_react4.default.createElement(Pill2, { color: C2.inkSoft }, p22.tipo), p22.tipo === "consumible" && /* @__PURE__ */ import_react4.default.createElement(Pill2, { color: C2.accent }, "consumible"), p22.tipo === "elaborado" && /* @__PURE__ */ import_react4.default.createElement(Pill2, { color: C2.amber }, "elaborado")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, [p22.codigo, p22.categoria, p22.ubicacion].filter(Boolean).join(" \xB7 "), p22.proveedorId && proveedorPorId(p22.proveedorId) ? ` \xB7 ${proveedorPorId(p22.proveedorId).nombre}` : "")), /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-2.5 px-3 mono" }, p22.stock, " ", p22.unidad, bajo && /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement(Pill2, { color: C2.amber }, "bajo m\xEDnimo")), (p22.tipo === "elaborado" || Number(p22.precioVenta) > 0) && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] mt-0.5", style: { color: C2.inkSoft } }, fmt(p22.stockPisoVenta || 0), " en piso \xB7 ", fmt((Number(p22.stock) || 0) - (Number(p22.stockPisoVenta) || 0)), " en almac\xE9n")), /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-2.5 px-3 mono" }, "\u20AC", fmt(p22.costo), Number(p22.costo) > 0 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px]", style: { color: C2.inkSoft } }, "c/IVA \u20AC", fmt(costoConIva(p22)), " \xB7 ", ivaCompraDe(p22), "%", udsPorCaja(p22) > 1 && /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, " \xB7 caja ", udsPorCaja(p22), " = \u20AC", fmt(costoCaja(p22))))), /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-2.5 px-3 mono" }, "\u20AC", fmt(p22.precioVenta), Number(p22.precioVenta) > 0 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px]", style: { color: C2.inkSoft } }, "neto \u20AC", fmt(precioNeto(p22)), " \xB7 IVA ", ivaDe(p22), "%")), /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-2.5 px-3 mono", style: { color: margen == null ? C2.inkSoft : margen < 15 ? C2.red : C2.accent } }, margen == null ? "\u2014" : margen < 15 ? [/* @__PURE__ */ import_react4.default.createElement(TriangleAlert, { key: "mg1", size: 12, style: { display: "inline", verticalAlign: "-2px", marginRight: 3 } }), `${fmt(margen)}%`] : `${fmt(margen)}%`), /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-2.5 px-3 text-center" }, esNoMercancia(p22) ? /* @__PURE__ */ import_react4.default.createElement(Pill2, { color: C2.inkSoft }, "\u2014") : /* @__PURE__ */ import_react4.default.createElement(Pill2, { color: (clasificacionABC[p22.id] || "C") === "A" ? C2.red : (clasificacionABC[p22.id] || "C") === "B" ? C2.amber : C2.inkSoft }, clasificacionABC[p22.id] || "C")), /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-2.5 px-3" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2 justify-end" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => setKardexId(p22.id) }, "Kardex"), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => openEdit(p22) }, "Editar"), !almacenCongelado && /* @__PURE__ */ import_react4.default.createElement(
+    return /* @__PURE__ */ import_react4.default.createElement("tr", { key: p22.id, style: { borderBottom: `1px solid ${C2.line}`, opacity: p22.activo === false ? 0.55 : 1 } }, /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-2.5 px-3" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "font-medium flex items-center gap-1.5" }, p22.fotoRuta && /* @__PURE__ */ import_react4.default.createElement(MiniaturaFotoS4, { ruta: p22.fotoRuta, version: p22.fotoVersion, nombre: p22.nombre }), p22.nombre, p22.activo === false && /* @__PURE__ */ import_react4.default.createElement(Pill2, { color: C2.inkSoft }, "Archivado"), esNoMercancia(p22) && /* @__PURE__ */ import_react4.default.createElement(Pill2, { color: C2.inkSoft }, p22.tipo), p22.tipo === "consumible" && /* @__PURE__ */ import_react4.default.createElement(Pill2, { color: C2.accent }, "consumible"), p22.tipo === "elaborado" && /* @__PURE__ */ import_react4.default.createElement(Pill2, { color: C2.amber }, "elaborado")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, [p22.codigo, p22.categoria, p22.ubicacion].filter(Boolean).join(" \xB7 "), p22.proveedorId && proveedorPorId(p22.proveedorId) ? ` \xB7 ${proveedorPorId(p22.proveedorId).nombre}` : "")), /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-2.5 px-3 mono" }, p22.stock, " ", p22.unidad, bajo && /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement(Pill2, { color: C2.amber }, "bajo m\xEDnimo")), (p22.tipo === "elaborado" || Number(p22.precioVenta) > 0) && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] mt-0.5", style: { color: C2.inkSoft } }, fmt(p22.stockPisoVenta || 0), " en piso \xB7 ", fmt((Number(p22.stock) || 0) - (Number(p22.stockPisoVenta) || 0)), " en almac\xE9n")), /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-2.5 px-3 mono" }, "\u20AC", fmt(p22.costo), Number(p22.costo) > 0 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px]", style: { color: C2.inkSoft } }, "c/IVA \u20AC", fmt(costoConIva(p22)), " \xB7 ", ivaCompraDe(p22), "%", udsPorCaja(p22) > 1 && /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, " \xB7 caja ", udsPorCaja(p22), " = \u20AC", fmt(costoCaja(p22))))), /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-2.5 px-3 mono" }, "\u20AC", fmt(p22.precioVenta), Number(p22.precioVenta) > 0 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px]", style: { color: C2.inkSoft } }, "neto \u20AC", fmt(precioNeto(p22)), " \xB7 IVA ", ivaDe(p22), "%")), /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-2.5 px-3 mono", style: { color: margen == null ? C2.inkSoft : margen < 15 ? C2.red : C2.accent } }, margen == null ? precioNeto(p22) > 0 ? "Falta el coste" : "\u2014" : margen < 15 ? [/* @__PURE__ */ import_react4.default.createElement(TriangleAlert, { key: "mg1", size: 12, style: { display: "inline", verticalAlign: "-2px", marginRight: 3 } }), `${fmt(margen)}%`] : `${fmt(margen)}%`), /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-2.5 px-3 text-center" }, esNoMercancia(p22) ? /* @__PURE__ */ import_react4.default.createElement(Pill2, { color: C2.inkSoft }, "\u2014") : /* @__PURE__ */ import_react4.default.createElement(Pill2, { color: (clasificacionABC[p22.id] || "C") === "A" ? C2.red : (clasificacionABC[p22.id] || "C") === "B" ? C2.amber : C2.inkSoft }, clasificacionABC[p22.id] || "C")), /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-2.5 px-3" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2 justify-end" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => setKardexId(p22.id) }, "Kardex"), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => openEdit(p22) }, "Editar"), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => duplicarProductoS4(p22) }, "Duplicar"), !almacenCongelado && /* @__PURE__ */ import_react4.default.createElement(
       Btn,
       {
         small: true,
@@ -122205,12 +123029,12 @@ function Productos({ productos, proveedores, proveedorPorId, addProducto, update
         }
       },
       "Registrar salida"
-    ), p22.activo === false ? /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => reactivarProducto(p22.id) }, "Reactivar") : /* @__PURE__ */ import_react4.default.createElement("button", { onClick: () => setConfirmarEliminarProducto(p22), "aria-label": "Eliminar producto" }, /* @__PURE__ */ import_react4.default.createElement(Trash2, { size: 14, color: C2.inkSoft })))));
+    ), p22.activo === false ? /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => reactivarProducto(p22.id) }, "Reactivar") : /* @__PURE__ */ import_react4.default.createElement("button", { onClick: () => setConfirmarEliminarProducto(p22), "aria-label": "Archivar producto", title: "Archivar producto" }, /* @__PURE__ */ import_react4.default.createElement(Trash2, { size: 14, color: C2.inkSoft })))));
   }))))), salidaFor && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => {
     if (procesandoSalida) return;
     setSalidaFor(null);
     setSalidaCant("");
-  }, title: "Registrar salida de almac\xE9n" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Motivo" }, /* @__PURE__ */ import_react4.default.createElement(
+  }, title: `Registrar salida de almac\xE9n \u2014 ${productos.find((x3) => x3.id === salidaFor)?.nombre || ""}` }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Motivo" }, /* @__PURE__ */ import_react4.default.createElement(
     "select",
     {
       value: salidaMotivo,
@@ -122248,7 +123072,7 @@ function Productos({ productos, proveedores, proveedorPorId, addProducto, update
       }
     },
     procesandoSalida ? "Registrando…" : "Confirmar salida"
-  ), errorSalida && import_react4.default.createElement("p", { role: "alert", className: "text-[12px] mt-2" }, errorSalida)), editFor && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => setEditFor(null), title: "Editar producto", ancho: "max-w-2xl" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid grid-cols-2 gap-x-3" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Nombre" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: editForm.nombre, onChange: (e2) => setEditForm({ ...editForm, nombre: e2.target.value }) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "C\xF3digo / SKU" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: editForm.codigo, onChange: (e2) => setEditForm({ ...editForm, codigo: e2.target.value }) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Categor\xEDa" }, /* @__PURE__ */ import_react4.default.createElement(CampoCategoria, { value: editForm.categoria, onChange: (v22) => setEditForm({ ...editForm, categoria: v22 }) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Departamento" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: editForm.departamento, onChange: (e2) => setEditForm({ ...editForm, departamento: e2.target.value }), className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } }, DEPARTAMENTOS.map((d2) => /* @__PURE__ */ import_react4.default.createElement("option", { key: d2, value: d2 }, d2)))), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Unidad de medida" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: editForm.unidad, onChange: (e2) => setEditForm({ ...editForm, unidad: e2.target.value }) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Tipo de producto" }, /* @__PURE__ */ import_react4.default.createElement(
+  ), errorSalida && import_react4.default.createElement("p", { role: "alert", className: "text-[12px] mt-2" }, errorSalida)), editFor && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => setEditFor(null), title: "Editar producto", ancho: "max-w-2xl" }, /* @__PURE__ */ import_react4.default.createElement(FotoProductoS4, { producto: productos.find((p22) => p22.id === editFor), acciones: fotosProducto, onCambio: (datos) => updateProducto(editFor, datos) }), /* @__PURE__ */ import_react4.default.createElement(Bloque, { titulo: "1 \xB7 Identificaci\xF3n" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid md:grid-cols-2 gap-x-3" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Nombre" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: editForm.nombre, onChange: (e2) => setEditForm({ ...editForm, nombre: e2.target.value }) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "C\xF3digo / SKU" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: editForm.codigo, onChange: (e2) => setEditForm({ ...editForm, codigo: e2.target.value }) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Categor\xEDa" }, /* @__PURE__ */ import_react4.default.createElement(CampoCategoria, { value: editForm.categoria, onChange: (v22) => setEditForm({ ...editForm, categoria: v22 }), enUso: productos.map((p3) => p3.categoria) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Departamento" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: editForm.departamento, onChange: (e2) => setEditForm({ ...editForm, departamento: e2.target.value }), className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } }, DEPARTAMENTOS.map((d2) => /* @__PURE__ */ import_react4.default.createElement("option", { key: d2, value: d2 }, d2)))), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Unidad de medida" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: editForm.unidad, onChange: (e2) => setEditForm({ ...editForm, unidad: e2.target.value }) })), /* INV-02 */ /* @__PURE__ */ import_react4.default.createElement(Field, { label: "\xBFSe cuenta con decimales?" }, /* @__PURE__ */ import_react4.default.createElement("label", { className: "flex items-center gap-2 text-[13px] py-2" }, /* @__PURE__ */ import_react4.default.createElement("input", { type: "checkbox", checked: editForm.fraccionable === true, onChange: (e2) => setEditForm({ ...editForm, fraccionable: e2.target.checked }) }), "S\xED, admite cantidades como 0,250 (kg, litros\u2026)"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, "Para quitarlos, el stock tiene que ser una cantidad entera.")), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Tipo de producto" }, /* @__PURE__ */ import_react4.default.createElement(
     "select",
     {
       value: editForm.tipo,
@@ -122262,24 +123086,22 @@ function Productos({ productos, proveedores, proveedorPorId, addProducto, update
     /* @__PURE__ */ import_react4.default.createElement("option", { value: "utillaje" }, "Utillaje / menaje (no se consume)"),
     /* @__PURE__ */ import_react4.default.createElement("option", { value: "limpieza" }, "Limpieza / qu\xEDmicos (no es mercanc\xEDa)"),
     /* @__PURE__ */ import_react4.default.createElement("option", { value: "elaborado" }, "Elaborado (venta al cliente)")
-  )), !esNoMercancia(editForm) && /* @__PURE__ */ import_react4.default.createElement("div", { className: "col-span-2 mb-3" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] font-medium mb-1", style: { color: C2.inkSoft } }, "Al\xE9rgenos"), /* @__PURE__ */ import_react4.default.createElement(
+  )))), !esNoMercancia(editForm) && /* @__PURE__ */ import_react4.default.createElement(Bloque, { titulo: "2 \xB7 Al\xE9rgenos" }, /* @__PURE__ */ import_react4.default.createElement(
     SelectorAlergenos,
     {
       seleccionados: editForm.alergenos || [],
       onCambio: (lista) => setEditForm({ ...editForm, alergenos: lista }),
       nombreParaSugerir: editForm.nombre
     }
-  )), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "IVA de compra de ESTE producto (%)" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: editForm.ivaCompra, onChange: (e2) => setEditForm({ ...editForm, ivaCompra: e2.target.value }), className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: `1px solid ${C2.line}`, background: C2.surface } }, TIPOS_IVA.map((t22) => /* @__PURE__ */ import_react4.default.createElement("option", { key: t22, value: t22 }, t22, "%", t22 === 4 ? " \u2014 pan, harina, leche, huevos" : t22 === 10 ? " \u2014 resto de alimentos" : t22 === 21 ? " \u2014 general, limpieza" : "")))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "col-span-2" }, /* @__PURE__ */ import_react4.default.createElement(CompraPorCaja, { form: editForm, setForm: setEditForm })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "IVA de venta de ESTE producto (%)" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: editForm.ivaVenta, onChange: (e2) => setEditForm({ ...editForm, ivaVenta: e2.target.value }), className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: `1px solid ${C2.line}`, background: C2.surface } }, TIPOS_IVA.map((t22) => /* @__PURE__ */ import_react4.default.createElement("option", { key: t22, value: t22 }, t22, "%")))), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Precio de venta CON IVA (\u20AC)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", step: "0.01", value: editForm.precioVenta, onChange: (e2) => setEditForm({ ...editForm, precioVenta: e2.target.value }) })), /* @__PURE__ */ import_react4.default.createElement("label", { className: "flex items-start gap-2 mt-3 text-[12px]", style: { color: C2.ink } }, /* @__PURE__ */ import_react4.default.createElement("input", { type: "checkbox", checked: editForm.requierePreparacion !== false, onChange: (e2) => setEditForm({ ...editForm, requierePreparacion: e2.target.checked }) }), /* @__PURE__ */ import_react4.default.createElement("span", null, /* @__PURE__ */ import_react4.default.createElement("b", null, "Requiere preparación / comanda de cocina"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px] mt-0.5", style: { color: C2.inkSoft } }, "Desmárcalo para venta directa; así la venta no se envía a cocina."))), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Stock actual" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", value: editForm.stock, onChange: (e2) => setEditForm({ ...editForm, stock: e2.target.value }) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Stock m\xEDnimo" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", value: editForm.stockMinimo, onChange: (e2) => setEditForm({ ...editForm, stockMinimo: e2.target.value }) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Zona del almac\xE9n" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: editForm.zona, onChange: (e2) => setEditForm({ ...editForm, zona: e2.target.value }), className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } }, /* @__PURE__ */ import_react4.default.createElement("option", { value: "" }, "Sin asignar"), ZONAS_ALMACEN.filter((z2) => z2 !== "Sin asignar").map((z2) => /* @__PURE__ */ import_react4.default.createElement("option", { key: z2, value: z2 }, z2)))), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Ubicaci\xF3n" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: editForm.ubicacion, onChange: (e2) => setEditForm({ ...editForm, ubicacion: e2.target.value }) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "C\xF3digo de barras (EAN)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: editForm.codigoBarras, onChange: (e2) => setEditForm({ ...editForm, codigoBarras: e2.target.value }) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Proveedor principal" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: editForm.proveedorId, onChange: (e2) => setEditForm({ ...editForm, proveedorId: e2.target.value }), className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } }, /* @__PURE__ */ import_react4.default.createElement("option", { value: "" }, "Sin asignar"), proveedores.map((pv) => /* @__PURE__ */ import_react4.default.createElement("option", { key: pv.id, value: pv.id }, pv.nombre)))), (editForm.tipo === "elaborado" || Number(editForm.precioVenta) > 0) && /* @__PURE__ */ import_react4.default.createElement(Field, { label: "M\xEDnimo en piso de venta" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", value: editForm.stockMinimoPisoVenta, onChange: (e2) => setEditForm({ ...editForm, stockMinimoPisoVenta: e2.target.value }) })), /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid grid-cols-2 gap-x-3" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Contenido de cada bulto" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", step: "0.01", value: editForm.contenido, onChange: (e2) => setEditForm({ ...editForm, contenido: e2.target.value }), placeholder: "Ej. 300" })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Unidad del contenido" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: editForm.unidadContenido, onChange: (e2) => setEditForm({ ...editForm, unidadContenido: e2.target.value }), placeholder: "Ej. g, kg, ml" })))), editError && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2", style: { color: C2.red } }, editError), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2 mt-1" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: submitEdit }, "Guardar cambios"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setEditFor(null) }, "Cancelar"))), kardexId && (() => {
+  )), /* @__PURE__ */ import_react4.default.createElement(Bloque, { titulo: "3 \xB7 Compra" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid md:grid-cols-2 gap-x-3" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "IVA de compra de ESTE producto (%)" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: editForm.ivaCompra, onChange: (e2) => setEditForm({ ...editForm, ivaCompra: e2.target.value }), className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: `1px solid ${C2.line}`, background: C2.surface } }, TIPOS_IVA.map((t22) => /* @__PURE__ */ import_react4.default.createElement("option", { key: t22, value: t22 }, t22, "%", t22 === 4 ? " \u2014 pan, harina, leche, huevos" : t22 === 10 ? " \u2014 resto de alimentos" : t22 === 21 ? " \u2014 general, limpieza" : "")))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "col-span-2" }, /* @__PURE__ */ import_react4.default.createElement(CompraPorCaja, { form: editForm, setForm: setEditForm })))), /* @__PURE__ */ import_react4.default.createElement(Bloque, { titulo: "4 \xB7 Venta" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid md:grid-cols-2 gap-x-3" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "IVA de venta de ESTE producto (%)" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: editForm.ivaVenta, onChange: (e2) => setEditForm({ ...editForm, ivaVenta: e2.target.value }), className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: `1px solid ${C2.line}`, background: C2.surface } }, TIPOS_IVA.map((t22) => /* @__PURE__ */ import_react4.default.createElement("option", { key: t22, value: t22 }, t22, "%")))), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Precio de venta CON IVA (\u20AC)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", step: "0.01", value: editForm.precioVenta, onChange: (e2) => setEditForm({ ...editForm, precioVenta: e2.target.value }) })), /* @__PURE__ */ import_react4.default.createElement("label", { className: "flex items-start gap-2 mt-3 text-[12px]", style: { color: C2.ink } }, /* @__PURE__ */ import_react4.default.createElement("input", { type: "checkbox", checked: editForm.requierePreparacion !== false, onChange: (e2) => setEditForm({ ...editForm, requierePreparacion: e2.target.checked }) }), /* @__PURE__ */ import_react4.default.createElement("span", null, /* @__PURE__ */ import_react4.default.createElement("b", null, "Requiere preparación / comanda de cocina"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px] mt-0.5", style: { color: C2.inkSoft } }, "Desmárcalo para venta directa; así la venta no se envía a cocina."))))), /* @__PURE__ */ import_react4.default.createElement(Bloque, { titulo: "5 \xB7 Almac\xE9n" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid md:grid-cols-2 gap-x-3" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Stock actual" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "mono text-[13px] py-2" }, fmt(Number(editForm.stock) || 0), " ", editForm.unidad || ""), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, "Para cambiarlo usa «Registrar salida» (con motivo), una entrada de mercanc\xEDa o un recuento en Inventario ciego: as\xED queda en el Kardex con su motivo.")), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Stock m\xEDnimo" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", value: editForm.stockMinimo, onChange: (e2) => setEditForm({ ...editForm, stockMinimo: e2.target.value }) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Zona del almac\xE9n" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: editForm.zona, onChange: (e2) => setEditForm({ ...editForm, zona: e2.target.value }), className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } }, /* @__PURE__ */ import_react4.default.createElement("option", { value: "" }, "Sin asignar"), ZONAS_ALMACEN.filter((z2) => z2 !== "Sin asignar").map((z2) => /* @__PURE__ */ import_react4.default.createElement("option", { key: z2, value: z2 }, z2)))), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Ubicaci\xF3n" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: editForm.ubicacion, onChange: (e2) => setEditForm({ ...editForm, ubicacion: e2.target.value }) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "C\xF3digo de barras (EAN)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: editForm.codigoBarras, onChange: (e2) => setEditForm({ ...editForm, codigoBarras: e2.target.value }) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Proveedor principal" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: editForm.proveedorId, onChange: (e2) => setEditForm({ ...editForm, proveedorId: e2.target.value }), className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } }, /* @__PURE__ */ import_react4.default.createElement("option", { value: "" }, "Sin asignar"), proveedores.map((pv) => /* @__PURE__ */ import_react4.default.createElement("option", { key: pv.id, value: pv.id }, pv.nombre)))), (editForm.tipo === "elaborado" || Number(editForm.precioVenta) > 0) && /* @__PURE__ */ import_react4.default.createElement(Field, { label: "M\xEDnimo en piso de venta" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", value: editForm.stockMinimoPisoVenta, onChange: (e2) => setEditForm({ ...editForm, stockMinimoPisoVenta: e2.target.value }) })), /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid grid-cols-2 gap-x-3" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Contenido de cada bulto" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", step: "0.01", value: editForm.contenido, onChange: (e2) => setEditForm({ ...editForm, contenido: e2.target.value }), placeholder: "Ej. 300" })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Unidad del contenido" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: editForm.unidadContenido, onChange: (e2) => setEditForm({ ...editForm, unidadContenido: e2.target.value }), placeholder: "Ej. g, kg, ml" }))))), editError && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2", style: { color: C2.red } }, editError), /* @__PURE__ */ import_react4.default.createElement("div", { className: "la-productos-acciones-fijas flex gap-2 mt-1 py-3", style: { position: "sticky", bottom: 0, background: C2.surface, zIndex: 1 } }, /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: submitEdit, disabled: editGuardandoINV02 }, editGuardandoINV02 ? "Guardando\u2026" : "Guardar cambios"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setEditFor(null) }, "Cancelar"))), kardexId && (() => {
     const p22 = productos.find((x3) => x3.id === kardexId);
     if (!p22) return null;
     const suyos = [...movimientos.filter((m22) => m22.productoId === kardexId)].sort((a22, b2) => (a22.fecha + (a22.id || "")).localeCompare(b2.fecha + (b2.id || "")));
-    let saldo = 0;
-    const filas = suyos.map((m22) => {
-      const delta = cantidadConSigno(m22);
-      saldo += delta;
-      return { ...m22, delta, saldo };
-    });
-    return /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => setKardexId(null), title: `Kardex \u2014 ${p22.nombre}`, ancho: "max-w-2xl" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-3", style: { color: C2.inkSoft } }, "Stock actual: ", /* @__PURE__ */ import_react4.default.createElement("b", { className: "mono" }, p22.stock, " ", p22.unidad), " \xB7 Hist\xF3rico de ", filas.length, " movimiento(s)"), filas.length === 0 ? /* @__PURE__ */ import_react4.default.createElement(Empty, { text: "Sin movimientos registrados todav\xEDa." }) : /* @__PURE__ */ import_react4.default.createElement("div", { style: { maxHeight: 400, overflowY: "auto" } }, /* @__PURE__ */ import_react4.default.createElement("table", { className: "w-full text-[12px]" }, /* @__PURE__ */ import_react4.default.createElement("thead", null, /* @__PURE__ */ import_react4.default.createElement("tr", { style: { color: C2.inkSoft, borderBottom: `1px solid ${C2.line}` } }, /* @__PURE__ */ import_react4.default.createElement("th", { className: "text-left font-medium py-1.5 px-2" }, "Fecha"), /* @__PURE__ */ import_react4.default.createElement("th", { className: "text-left font-medium py-1.5 px-2" }, "Motivo"), /* @__PURE__ */ import_react4.default.createElement("th", { className: "text-right font-medium py-1.5 px-2" }, "Movimiento"), /* @__PURE__ */ import_react4.default.createElement("th", { className: "text-right font-medium py-1.5 px-2" }, "Saldo"))), /* @__PURE__ */ import_react4.default.createElement("tbody", null, [...filas].reverse().map((m22, i33) => /* @__PURE__ */ import_react4.default.createElement("tr", { key: m22.id, style: { background: i33 % 2 ? C2.bg : C2.surface } }, /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-1.5 px-2 mono", style: { border: `1px solid ${C2.line}` } }, m22.fecha), /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-1.5 px-2", style: { border: `1px solid ${C2.line}` } }, m22.motivo || m22.referencia || m22.tipo), /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-1.5 px-2 text-right mono", style: { border: `1px solid ${C2.line}`, color: m22.delta >= 0 ? C2.accent : C2.red } }, m22.delta >= 0 ? "+" : "", fmt(m22.delta)), /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-1.5 px-2 text-right mono font-semibold", style: { border: `1px solid ${C2.line}` } }, fmt(m22.saldo))))))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "mt-3" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setKardexId(null) }, "Cerrar")));
+    const filas = kardexFilasD5(suyos, p22.stock);
+    return /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => setKardexId(null), title: `Kardex \u2014 ${p22.nombre}`, ancho: "max-w-2xl" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-3", style: { color: C2.inkSoft } }, "Stock actual: ", /* @__PURE__ */ import_react4.default.createElement("b", { className: "mono" }, p22.stock, " ", p22.unidad), " \xB7 Hist\xF3rico de ", filas.filter((f22) => !f22.inicial).length, " movimiento(s)"), filas.length === 0 ? /* @__PURE__ */ import_react4.default.createElement(Empty, { text: "Sin movimientos registrados todav\xEDa." }) : /* @__PURE__ */ import_react4.default.createElement("div", { style: { maxHeight: 400, overflowY: "auto" } }, /* @__PURE__ */ import_react4.default.createElement("table", { className: "la-kardex-tabla w-full text-[12px]" }, /* @__PURE__ */ import_react4.default.createElement("thead", null, /* @__PURE__ */ import_react4.default.createElement("tr", { style: { color: C2.inkSoft, borderBottom: `1px solid ${C2.line}` } }, /* @__PURE__ */ import_react4.default.createElement("th", { className: "text-left font-medium py-1.5 px-2" }, "Fecha"), /* @__PURE__ */ import_react4.default.createElement("th", { className: "text-left font-medium py-1.5 px-2" }, "Motivo"), /* @__PURE__ */ import_react4.default.createElement("th", { className: "text-right font-medium py-1.5 px-2" }, "Movimiento"), /* @__PURE__ */ import_react4.default.createElement("th", { className: "text-right font-medium py-1.5 px-2" }, "Saldo"))), /* @__PURE__ */ import_react4.default.createElement("tbody", null, [...filas].reverse().map((m22, i33) => /* @__PURE__ */ import_react4.default.createElement("tr", { key: m22.id, style: { background: i33 % 2 ? C2.bg : C2.surface } }, /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-1.5 px-2 mono", style: { border: `1px solid ${C2.line}` } }, fechaKardexV6(m22)), /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-1.5 px-2", style: { border: `1px solid ${C2.line}` } }, m22.inicial ? "Saldo inicial (sin movimiento registrado)" : motivoKardexV6(m22)), /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-1.5 px-2 text-right mono", style: { border: `1px solid ${C2.line}`, color: m22.delta >= 0 ? C2.accent : C2.red } }, m22.delta >= 0 ? "+" : "", fmt(m22.delta)), /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-1.5 px-2 text-right mono font-semibold", style: { border: `1px solid ${C2.line}` } }, fmt(m22.saldo))))))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "mt-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px] font-semibold uppercase tracking-wider mb-2 pb-1", style: { color: C2.accent, borderBottom: `1px solid ${C2.line}` } }, "Cambios de precio y coste"), historialPreciosS4.cargando ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px]", style: { color: C2.inkSoft } }, "Cargando\u2026") : historialPreciosS4.noDisponible ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px]", style: { color: C2.inkSoft } }, "El historial de precios a\xFAn no est\xE1 activado en este servidor.") : historialPreciosS4.error ? /* @__PURE__ */ import_react4.default.createElement("div", { role: "alert", className: "text-[12px]", style: { color: C2.red } }, historialPreciosS4.error) : historialPreciosS4.cambios.length === 0 ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px]", style: { color: C2.inkSoft } }, "Todav\xEDa no hay cambios de precio registrados. Se apuntan desde que se activ\xF3 el historial.") : /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid gap-1.5", style: { maxHeight: 220, overflowY: "auto" } }, historialPreciosS4.cambios.map((c22, i33) => {
+      const t22 = textoCambioPrecioS4(c22);
+      return /* @__PURE__ */ import_react4.default.createElement("div", { key: i33, className: "flex flex-wrap items-baseline justify-between gap-x-3 text-[12px] py-1", style: { borderBottom: `1px solid ${C2.line}` } }, /* @__PURE__ */ import_react4.default.createElement("span", { className: "font-medium" }, t22.etiqueta), /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono" }, t22.antes, " \u2192 ", /* @__PURE__ */ import_react4.default.createElement("b", null, t22.despues)), /* @__PURE__ */ import_react4.default.createElement("span", { className: "w-full text-[11px]", style: { color: C2.inkSoft } }, fechaKardexV6({ creadoEn: c22.en })));
+    }))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "mt-3" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setKardexId(null) }, "Cerrar")));
   })(), showAjusteCruce && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => setShowAjusteCruce(false), title: "Ajuste entre productos", ancho: "max-w-2xl" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-3", style: { color: C2.inkSoft } }, "Para cuando en el conteo sobra de uno y falta de otro porque se confundieron entre s\xED. Se descuenta de uno y se suma al otro en la misma operaci\xF3n."), /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid md:grid-cols-2 gap-x-3" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Sale de este producto" }, /* @__PURE__ */ import_react4.default.createElement(
     "select",
     {
@@ -122307,7 +123129,7 @@ function Productos({ productos, proveedores, proveedorPorId, addProducto, update
     const costeAntes = usos.reduce((s22, c22) => s22 + (Number(c22.cantidad) || 0) * (Number(c22.costoUnitario) || 0), 0);
     const unidadUso = usos[0] && usos[0].unidad || "";
     return /* @__PURE__ */ import_react4.default.createElement("div", { key: f22.id, className: "text-[12px]", style: { color: C2.inkSoft } }, "\xB7 ", f22.nombre, " \u2014 ", fmt(cantAntes), " \u2192 ", fmt(cantAntes * factorAviso), unidadUso ? " " + unidadUso : "", costeAntes > 0 ? ", coste \u20AC" + fmt(costeAntes) + " \u2192 \u20AC" + fmt(costeAntes * factorAviso) : "");
-  })), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mb-3", style: { color: C2.inkSoft } }, "Si el envase cambi\xF3 de formato de verdad, convierte para que las recetas sigan usando la misma cantidad real de siempre. Si solo estabas corrigiendo un dato mal metido, deja las fichas como est\xE1n. Convertir sube o baja el coste de esas fichas, porque el precio sigue siendo por envase: si el envase cambi\xF3 de tama\xF1o de verdad, repasa tambi\xE9n su precio de compra."), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: convertirFichasAfectadas }, "Convertir las fichas"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setAvisoContenido(null) }, "Dejarlas como est\xE1n"))), confirmarEliminarProducto && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => setConfirmarEliminarProducto(null), title: "Eliminar producto" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] mb-3" }, "Vas a eliminar ", /* @__PURE__ */ import_react4.default.createElement("b", null, confirmarEliminarProducto.nombre), "."), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-4 p-3 rounded-lg", style: { background: C2.surfaceSoft, color: C2.inkSoft } }, movimientos.some((m22) => m22.productoId === confirmarEliminarProducto.id) ? /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, 'Este producto tiene movimientos en su historial (compras, ventas, ajustes...) \u2014 no se pierden: el producto deja de aparecer en las pantallas normales, pero se conserva para que ese hist\xF3rico siga mostrando su nombre correctamente. Puedes reactivarlo cuando quieras desde "Ver eliminados".') : 'Este producto no tiene ning\xFAn movimiento registrado todav\xEDa. Se puede reactivar en cualquier momento desde "Ver eliminados".'), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setConfirmarEliminarProducto(null) }, "Cancelar"), /* @__PURE__ */ import_react4.default.createElement(
+  })), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mb-3", style: { color: C2.inkSoft } }, "Si el envase cambi\xF3 de formato de verdad, convierte para que las recetas sigan usando la misma cantidad real de siempre. Si solo estabas corrigiendo un dato mal metido, deja las fichas como est\xE1n. Convertir sube o baja el coste de esas fichas, porque el precio sigue siendo por envase: si el envase cambi\xF3 de tama\xF1o de verdad, repasa tambi\xE9n su precio de compra."), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: convertirFichasAfectadas }, "Convertir las fichas"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setAvisoContenido(null) }, "Dejarlas como est\xE1n"))), confirmarEliminarProducto && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => setConfirmarEliminarProducto(null), title: "Archivar producto" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] mb-3" }, "Vas a archivar ", /* @__PURE__ */ import_react4.default.createElement("b", null, confirmarEliminarProducto.nombre), "."), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-4 p-3 rounded-lg", style: { background: C2.surfaceSoft, color: C2.inkSoft } }, movimientos.some((m22) => m22.productoId === confirmarEliminarProducto.id) ? /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, 'Este producto tiene movimientos en su historial (compras, ventas, ajustes...) \u2014 no se pierden: el producto deja de aparecer en las pantallas normales, pero se conserva para que ese hist\xF3rico siga mostrando su nombre correctamente. Puedes reactivarlo cuando quieras desde "Ver archivados".') : 'Este producto no tiene ning\xFAn movimiento registrado todav\xEDa. Se puede reactivar en cualquier momento desde "Ver archivados".'), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setConfirmarEliminarProducto(null) }, "Cancelar"), /* @__PURE__ */ import_react4.default.createElement(
     Btn,
     {
       onClick: () => {
@@ -122315,7 +123137,7 @@ function Productos({ productos, proveedores, proveedorPorId, addProducto, update
         setConfirmarEliminarProducto(null);
       }
     },
-    "Confirmar eliminaci\xF3n"
+    "Archivar"
   ))));
 }
 function InputCalc({ valor, onEscribir, decimales = 2, ...props }) {
@@ -122782,7 +123604,7 @@ function Recepcion({ pedidos: pedidos2, proveedorPorId, productoPorId, recibirPe
           onChange: (e2) => setCampo(pe2.id, it2.productoId, "iva", e2.target.value)
         }
       )));
-    }), erroresRecepcion[pe2.id] && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mt-2", style: { color: C2.red } }, erroresRecepcion[pe2.id]), /* @__PURE__ */ import_react4.default.createElement("div", { className: "mt-3 flex flex-wrap gap-2" }, !almacenCongelado && /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: () => recibirConAlbaran(pe2) }, /* @__PURE__ */ import_react4.default.createElement(FileText, { size: 14 }), " Recibir con albar\xE1n"), /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: () => recibirConFotoIA(pe2) }, /* @__PURE__ */ import_react4.default.createElement(Camera, { size: 14 }), " Recibir con foto IA"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => {
+    }), erroresRecepcion[pe2.id] && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mt-2", style: { color: C2.red } }, erroresRecepcion[pe2.id]), /* @__PURE__ */ import_react4.default.createElement("div", { className: "mt-3 flex flex-wrap gap-2" }, !almacenCongelado && /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: () => recibirConAlbaran(pe2) }, /* @__PURE__ */ import_react4.default.createElement(FileText, { size: 14 }), " Recibir con albar\xE1n"), /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: () => recibirConFotoIA(pe2) }, /* @__PURE__ */ import_react4.default.createElement(Camera, { size: 14 }), " Recibir con foto IA"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: async () => {
       if (recepcionesEnCursoPM10.current.has(pe2.id)) return;
       recepcionesEnCursoPM10.current.add(pe2.id);
       setTimeout(() => recepcionesEnCursoPM10.current.delete(pe2.id), 900);
@@ -122810,7 +123632,7 @@ function Recepcion({ pedidos: pedidos2, proveedorPorId, productoPorId, recibirPe
         intento = { firma: firmaIntento, operationId: `rx-ui-${uid()}` };
         operacionesRecepcionRef.current.set(pe2.id, intento);
       }
-      const resultado = recibirPedido(pe2.id, lineasIntento, intento.operationId);
+      const resultado = await recibirPedido(pe2.id, lineasIntento, intento.operationId);
       if (!resultado || resultado.ok === false) {
         setErroresRecepcion((s22) => ({ ...s22, [pe2.id]: resultado?.error || "No se pudo registrar la recepción." }));
         return;
@@ -122962,6 +123784,15 @@ function InventarioCiego({ productos, proveedores, conteos, iniciarConteo, inici
       const baseEspacial = item || (activo.items || []).find((fila) => fila.productoId === p22.id);
       return Number(baseEspacial?.cantidadBase) || 0;
     }
+    // INV-06: si la línea guarda el stock del momento de contar, la diferencia se muestra contra él
+    // (es la que se aplicará; lo vendido después de contar no cuenta como descuadre).
+    if (item && typeof item.contadoEn === "string" && item.stockAlContar != null && item.pisoAlContar != null) {
+      const stockAlContar = Number(item.stockAlContar) || 0;
+      const pisoAlContar = Number(item.pisoAlContar) || 0;
+      if (esPisoVenta) return pisoAlContar;
+      if (esAlmacen) return Math.max(0, stockAlContar - pisoAlContar);
+      return stockAlContar;
+    }
     if (esPisoVenta) return Number(p22.stockPisoVenta) || 0;
     if (esAlmacen) return Math.max(0, (Number(p22.stock) || 0) - (Number(p22.stockPisoVenta) || 0));
     return Number(p22.stock) || 0;
@@ -123006,7 +123837,7 @@ ${bloques.join("\n\n")}`;
     const ambito = esPisoVenta ? "Piso de venta" : esAlmacen ? "Almac\xE9n (trastienda)" : "Todo el local";
     const lineas = diferencias.filter((d2) => d2.dif !== 0).map((d2) => {
       const motivo = motivos[d2.producto.id] ? ` \xB7 ${motivos[d2.producto.id]}` : "";
-      return `${d2.producto.nombre}: sistema ${fmt(referenciaSistema(d2.producto))}, contado ${d2.cf} (${d2.dif > 0 ? "+" : ""}${d2.dif}) \xB7 \u20AC${fmt(Math.abs(d2.impacto))}${motivo}`;
+      return `${d2.producto.nombre}: sistema ${fmt(referenciaSistema(d2.producto, d2.item))}, contado ${d2.cf} (${d2.dif > 0 ? "+" : ""}${d2.dif}) \xB7 \u20AC${fmt(Math.abs(d2.impacto))}${motivo}`;
     });
     const cuerpo = lineas.length > 0 ? lineas.join("\n") : "Sin descuadres \u2014 todo cuadraba.";
     return `RESULTADO DE INVENTARIO \u2014 ${activo.fecha}
@@ -123137,10 +123968,10 @@ ${cuerpo}`;
         ));
       })()));
     })));
-  })()))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "mt-3 p-3 rounded-lg", style: { background: C2.surfaceSoft, border: `1px solid ${C2.line}` } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between gap-2 text-[12.5px]" }, /* @__PURE__ */ import_react4.default.createElement("b", null, coberturaActivo.contados, " de ", coberturaActivo.total, " productos contados"), /* @__PURE__ */ import_react4.default.createElement(Pill2, { color: coberturaActivo.pendientes > 0 ? C2.amber : C2.accent }, coberturaActivo.pendientes > 0 ? "En curso" : "Completo")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mt-1", style: { color: C2.inkSoft } }, coberturaActivo.pendientes, " pendiente(s) · ", coberturaActivo.porcentaje, "% completado")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mt-2", style: { color: C2.inkSoft } }, "Las casillas en verde ya tienen conteo capturado. Las que quedan en blanco están pendientes. El valor 0 cuenta como cantidad válida."), errorCierre && /* @__PURE__ */ import_react4.default.createElement("div", { role: "alert", className: "text-[12px] mt-3 p-3 rounded-lg", style: { color: C2.red, background: C2.redSoft } }, errorCierre), /* @__PURE__ */ import_react4.default.createElement("div", { className: "mt-4 flex gap-2 items-center flex-wrap" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: solicitarFinalizacion }, coberturaActivo.pendientes > 0 ? "Revisar y finalizar" : "Finalizar conteo"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setShowNuevo((s22) => !s22) }, /* @__PURE__ */ import_react4.default.createElement(Plus, { size: 14 }), " Encontr\xE9 un producto que no est\xE1 en el sistema")), showNuevo && /* @__PURE__ */ import_react4.default.createElement("div", { className: "mt-4 pt-4", style: { borderTop: `1px solid ${C2.line}` } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] font-medium mb-3", style: { color: C2.inkSoft } }, "Da de alta el producto encontrado y captura la cantidad contada. Se a\xF1adir\xE1 al cat\xE1logo y a este conteo."), /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid md:grid-cols-3 gap-x-4" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Nombre" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: nuevo.nombre, onChange: (e2) => setNuevo({ ...nuevo, nombre: e2.target.value }) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "C\xF3digo / SKU (opcional)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: nuevo.codigo, onChange: (e2) => setNuevo({ ...nuevo, codigo: e2.target.value }) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Categor\xEDa" }, /* @__PURE__ */ import_react4.default.createElement(CampoCategoria, { value: nuevo.categoria, onChange: (v22) => setNuevo({ ...nuevo, categoria: v22 }) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Unidad de medida" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: nuevo.unidad, onChange: (e2) => setNuevo({ ...nuevo, unidad: e2.target.value }), placeholder: "unidad, kg, caja\u2026" })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Costo de compra (\u20AC)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", step: "0.01", value: nuevo.costo, onChange: (e2) => setNuevo({ ...nuevo, costo: e2.target.value }) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Precio de venta (\u20AC)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", step: "0.01", value: nuevo.precioVenta, onChange: (e2) => setNuevo({ ...nuevo, precioVenta: e2.target.value }) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Stock m\xEDnimo (reorden)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", value: nuevo.stockMinimo, onChange: (e2) => setNuevo({ ...nuevo, stockMinimo: e2.target.value }) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Ubicaci\xF3n en almac\xE9n (opcional)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: nuevo.ubicacion, onChange: (e2) => setNuevo({ ...nuevo, ubicacion: e2.target.value }) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Proveedor principal (opcional)" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: nuevo.proveedorId, onChange: (e2) => setNuevo({ ...nuevo, proveedorId: e2.target.value }), className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } }, /* @__PURE__ */ import_react4.default.createElement("option", { value: "" }, "Sin asignar"), proveedores.map((p22) => /* @__PURE__ */ import_react4.default.createElement("option", { key: p22.id, value: p22.id }, p22.nombre)))), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Cantidad contada f\xEDsicamente" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", value: nuevo.cantidadContada, onChange: (e2) => setNuevo({ ...nuevo, cantidadContada: e2.target.value }) }))), errorNuevo && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2", role: "alert", style: { color: C2.red } }, errorNuevo), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2 mt-1" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: submitNuevo }, "A\xF1adir al conteo"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => {
+  })()))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "mt-3 p-3 rounded-lg", style: { background: C2.surfaceSoft, border: `1px solid ${C2.line}` } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between gap-2 text-[12.5px]" }, /* @__PURE__ */ import_react4.default.createElement("b", null, coberturaActivo.contados, " de ", coberturaActivo.total, " productos contados"), /* @__PURE__ */ import_react4.default.createElement(Pill2, { color: coberturaActivo.pendientes > 0 ? C2.amber : C2.accent }, coberturaActivo.pendientes > 0 ? "En curso" : "Completo")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mt-1", style: { color: C2.inkSoft } }, coberturaActivo.pendientes, " pendiente(s) · ", coberturaActivo.porcentaje, "% completado")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mt-2", style: { color: C2.inkSoft } }, "Las casillas en verde ya tienen conteo capturado. Las que quedan en blanco están pendientes. El valor 0 cuenta como cantidad válida."), errorCierre && /* @__PURE__ */ import_react4.default.createElement("div", { role: "alert", className: "text-[12px] mt-3 p-3 rounded-lg", style: { color: C2.red, background: C2.redSoft } }, errorCierre), /* @__PURE__ */ import_react4.default.createElement("div", { className: "mt-4 flex gap-2 items-center flex-wrap" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: solicitarFinalizacion }, coberturaActivo.pendientes > 0 ? "Revisar y finalizar" : "Finalizar conteo"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setShowNuevo((s22) => !s22) }, /* @__PURE__ */ import_react4.default.createElement(Plus, { size: 14 }), " Encontr\xE9 un producto que no est\xE1 en el sistema")), showNuevo && /* @__PURE__ */ import_react4.default.createElement("div", { className: "mt-4 pt-4", style: { borderTop: `1px solid ${C2.line}` } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] font-medium mb-3", style: { color: C2.inkSoft } }, "Da de alta el producto encontrado y captura la cantidad contada. Se a\xF1adir\xE1 al cat\xE1logo y a este conteo."), /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid md:grid-cols-3 gap-x-4" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Nombre" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: nuevo.nombre, onChange: (e2) => setNuevo({ ...nuevo, nombre: e2.target.value }) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "C\xF3digo / SKU (opcional)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: nuevo.codigo, onChange: (e2) => setNuevo({ ...nuevo, codigo: e2.target.value }) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Categor\xEDa" }, /* @__PURE__ */ import_react4.default.createElement(CampoCategoria, { value: nuevo.categoria, onChange: (v22) => setNuevo({ ...nuevo, categoria: v22 }), enUso: productos.map((p3) => p3.categoria) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Unidad de medida" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: nuevo.unidad, onChange: (e2) => setNuevo({ ...nuevo, unidad: e2.target.value }), placeholder: "unidad, kg, caja\u2026" })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Costo de compra (\u20AC)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", step: "0.01", value: nuevo.costo, onChange: (e2) => setNuevo({ ...nuevo, costo: e2.target.value }) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Precio de venta (\u20AC)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", step: "0.01", value: nuevo.precioVenta, onChange: (e2) => setNuevo({ ...nuevo, precioVenta: e2.target.value }) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Stock m\xEDnimo (reorden)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", value: nuevo.stockMinimo, onChange: (e2) => setNuevo({ ...nuevo, stockMinimo: e2.target.value }) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Ubicaci\xF3n en almac\xE9n (opcional)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: nuevo.ubicacion, onChange: (e2) => setNuevo({ ...nuevo, ubicacion: e2.target.value }) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Proveedor principal (opcional)" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: nuevo.proveedorId, onChange: (e2) => setNuevo({ ...nuevo, proveedorId: e2.target.value }), className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } }, /* @__PURE__ */ import_react4.default.createElement("option", { value: "" }, "Sin asignar"), proveedores.map((p22) => /* @__PURE__ */ import_react4.default.createElement("option", { key: p22.id, value: p22.id }, p22.nombre)))), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Cantidad contada f\xEDsicamente" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", value: nuevo.cantidadContada, onChange: (e2) => setNuevo({ ...nuevo, cantidadContada: e2.target.value }) }))), errorNuevo && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2", role: "alert", style: { color: C2.red } }, errorNuevo), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2 mt-1" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: submitNuevo }, "A\xF1adir al conteo"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => {
     setShowNuevo(false);
     setErrorNuevo("");
-  } }, "Cancelar")))), activo && activo.completado && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between flex-wrap gap-2 mb-1 no-imprimir" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] font-semibold" }, "Resultado del conteo \u2014 ", activo.fecha), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, onClick: () => window.print() }, "Imprimir / Guardar PDF"), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, onClick: compartirPdfWhatsApp }, /* @__PURE__ */ import_react4.default.createElement(FileText, { size: 13 }), " Enviar PDF por WhatsApp"), /* @__PURE__ */ import_react4.default.createElement(LinkBtn, { href: `https://wa.me/?text=${encodeURIComponent(textoResultadoConteo())}` }, /* @__PURE__ */ import_react4.default.createElement(MessageCircle, { size: 13 }), " WhatsApp (solo texto)"))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mb-3 no-imprimir", style: { color: C2.inkSoft } }, "Ordenado por impacto econ\xF3mico: lo que m\xE1s dinero mueve aparece primero."), /* @__PURE__ */ import_react4.default.createElement("div", { className: "zona-impresion", style: ESTILO_IMPRESION_CLARO }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-end justify-between mb-3 pb-3", style: { borderBottom: "2px solid #9C7A34" } }, /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[16px] font-semibold" }, "Resultado del conteo"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px]", style: { color: "#6B7A6E" } }, activo.fecha, " \xB7 ", esPisoVenta ? "Piso de venta" : esAlmacen ? "Almac\xE9n (trastienda)" : "Todo el local")), /* @__PURE__ */ import_react4.default.createElement("img", { src: (empresa && empresa.logo) || LOGO_PROYECTO, alt: "", style: { height: 48, width: "auto" } })), /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid grid-cols-2 gap-3 mb-4" }, /* @__PURE__ */ import_react4.default.createElement(Card, { style: { background: C2.bg } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, "Productos descuadrados"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-xl font-semibold mono mt-1", style: { color: conDescuadre.length ? C2.amber : C2.accent } }, conDescuadre.length)), /* @__PURE__ */ import_react4.default.createElement(Card, { style: { background: C2.bg } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, "Impacto econ\xF3mico neto"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-xl font-semibold mono mt-1", style: { color: impactoTotal < 0 ? C2.red : impactoTotal > 0 ? C2.accent : C2.ink } }, impactoTotal >= 0 ? "+" : "\u2212", "\u20AC", fmt(Math.abs(impactoTotal))))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-2" }, diferencias.length === 0 ? /* @__PURE__ */ import_react4.default.createElement(Empty, { text: "No se captur\xF3 ning\xFAn conteo." }) : diferencias.map((d2) => /* @__PURE__ */ import_react4.default.createElement(Card, { key: d2.producto.id, style: { background: d2.dif === 0 ? C2.surface : C2.bg } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-start justify-between mb-1" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] font-medium" }, d2.producto.nombre), /* @__PURE__ */ import_react4.default.createElement(Pill2, { color: abcColor[esNoMercancia(d2.producto) ? "\u2014" : clasificacionABC[d2.producto.id] || "C"] || C2.inkSoft }, esNoMercancia(d2.producto) ? "\u2014" : clasificacionABC[d2.producto.id] || "C")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid grid-cols-4 gap-2 text-[12px] mb-2" }, /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("div", { style: { color: C2.inkSoft }, className: "text-[10.5px]" }, esPisoVenta ? "Sistema (piso)" : esAlmacen ? "Sistema (almac\xE9n)" : "Sistema"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "mono" }, fmt(referenciaSistema(d2.producto)))), /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("div", { style: { color: C2.inkSoft }, className: "text-[10.5px]" }, "Conteo final"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "mono font-semibold" }, d2.cf)), /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("div", { style: { color: C2.inkSoft }, className: "text-[10.5px]" }, "Diferencia"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "mono font-semibold", style: { color: d2.dif === 0 ? C2.inkSoft : d2.dif < 0 ? C2.red : C2.accent } }, d2.dif > 0 ? `+${d2.dif}` : d2.dif)), /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("div", { style: { color: C2.inkSoft }, className: "text-[10.5px]" }, "Impacto"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "mono font-semibold", style: { color: d2.impacto === 0 ? C2.inkSoft : d2.impacto < 0 ? C2.red : C2.accent } }, d2.impacto >= 0 ? "" : "\u2212", "\u20AC", fmt(Math.abs(d2.impacto))))), d2.dif !== 0 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "no-imprimir" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Motivo del descuadre" }, /* @__PURE__ */ import_react4.default.createElement(
+  } }, "Cancelar")))), activo && activo.completado && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between flex-wrap gap-2 mb-1 no-imprimir" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] font-semibold" }, "Resultado del conteo \u2014 ", activo.fecha), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, onClick: () => window.print() }, "Imprimir / Guardar PDF"), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, onClick: compartirPdfWhatsApp }, /* @__PURE__ */ import_react4.default.createElement(FileText, { size: 13 }), " Enviar PDF por WhatsApp"), /* @__PURE__ */ import_react4.default.createElement(LinkBtn, { href: `https://wa.me/?text=${encodeURIComponent(textoResultadoConteo())}` }, /* @__PURE__ */ import_react4.default.createElement(MessageCircle, { size: 13 }), " WhatsApp (solo texto)"))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mb-3 no-imprimir", style: { color: C2.inkSoft } }, "Ordenado por impacto econ\xF3mico: lo que m\xE1s dinero mueve aparece primero."), /* @__PURE__ */ import_react4.default.createElement("div", { className: "zona-impresion", style: ESTILO_IMPRESION_CLARO }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-end justify-between mb-3 pb-3", style: { borderBottom: "2px solid #9C7A34" } }, /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[16px] font-semibold" }, "Resultado del conteo"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px]", style: { color: "#6B7A6E" } }, activo.fecha, " \xB7 ", esPisoVenta ? "Piso de venta" : esAlmacen ? "Almac\xE9n (trastienda)" : "Todo el local")), /* @__PURE__ */ import_react4.default.createElement("img", { src: (empresa && empresa.logo) || LOGO_PROYECTO, alt: "", style: { height: 48, width: "auto" } })), /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid grid-cols-2 gap-3 mb-4" }, /* @__PURE__ */ import_react4.default.createElement(Card, { style: { background: C2.bg } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, "Productos descuadrados"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-xl font-semibold mono mt-1", style: { color: conDescuadre.length ? C2.amber : C2.accent } }, conDescuadre.length)), /* @__PURE__ */ import_react4.default.createElement(Card, { style: { background: C2.bg } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, "Impacto econ\xF3mico neto"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-xl font-semibold mono mt-1", style: { color: impactoTotal < 0 ? C2.red : impactoTotal > 0 ? C2.accent : C2.ink } }, impactoTotal >= 0 ? "+" : "\u2212", "\u20AC", fmt(Math.abs(impactoTotal))))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-2" }, diferencias.length === 0 ? /* @__PURE__ */ import_react4.default.createElement(Empty, { text: "No se captur\xF3 ning\xFAn conteo." }) : diferencias.map((d2) => /* @__PURE__ */ import_react4.default.createElement(Card, { key: d2.producto.id, style: { background: d2.dif === 0 ? C2.surface : C2.bg } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-start justify-between mb-1" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] font-medium" }, d2.producto.nombre), /* @__PURE__ */ import_react4.default.createElement(Pill2, { color: abcColor[esNoMercancia(d2.producto) ? "\u2014" : clasificacionABC[d2.producto.id] || "C"] || C2.inkSoft }, esNoMercancia(d2.producto) ? "\u2014" : clasificacionABC[d2.producto.id] || "C")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid grid-cols-4 gap-2 text-[12px] mb-2" }, /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("div", { style: { color: C2.inkSoft }, className: "text-[10.5px]" }, esPisoVenta ? "Sistema (piso)" : esAlmacen ? "Sistema (almac\xE9n)" : "Sistema"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "mono" }, fmt(referenciaSistema(d2.producto, d2.item)))), /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("div", { style: { color: C2.inkSoft }, className: "text-[10.5px]" }, "Conteo final"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "mono font-semibold" }, d2.cf)), /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("div", { style: { color: C2.inkSoft }, className: "text-[10.5px]" }, "Diferencia"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "mono font-semibold", style: { color: d2.dif === 0 ? C2.inkSoft : d2.dif < 0 ? C2.red : C2.accent } }, d2.dif > 0 ? `+${d2.dif}` : d2.dif)), /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("div", { style: { color: C2.inkSoft }, className: "text-[10.5px]" }, "Impacto"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "mono font-semibold", style: { color: d2.impacto === 0 ? C2.inkSoft : d2.impacto < 0 ? C2.red : C2.accent } }, d2.impacto >= 0 ? "" : "\u2212", "\u20AC", fmt(Math.abs(d2.impacto))))), d2.dif !== 0 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "no-imprimir" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Motivo del descuadre" }, /* @__PURE__ */ import_react4.default.createElement(
     "select",
     {
       value: motivos[d2.producto.id] || "",
@@ -125288,6 +126119,7 @@ function Albaranes({
   const [modo, setModo] = (0, import_react4.useState)("lista");
   const [alb, setAlb] = (0, import_react4.useState)(null);
   const [error, setError] = (0, import_react4.useState)("");
+  const [errorAnulacionINV03, setErrorAnulacionINV03] = (0, import_react4.useState)("");
   const [avisos, setAvisos] = (0, import_react4.useState)(null);
   const [entradaResumen, setEntradaResumen] = (0, import_react4.useState)(null);
   const [filtroMes, setFiltroMes] = (0, import_react4.useState)("");
@@ -125741,14 +126573,19 @@ function Albaranes({
       setProcesandoEntrada(false);
     }
   }
-  const modalAnular = anularId && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => setAnularId(null), title: "Anular entrada para poder editar" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-4" }, "Se restar\xE1 del stock lo que entr\xF3 con este albar\xE1n y se borrar\xE1n sus movimientos. El albar\xE1n volver\xE1 a estado borrador para que puedas corregirlo y darle entrada otra vez.", /* @__PURE__ */ import_react4.default.createElement("br", null), /* @__PURE__ */ import_react4.default.createElement("br", null), "Los costes de los productos ", /* @__PURE__ */ import_react4.default.createElement("b", null, "no se revierten"), ": quedar\xE1n con el \xFAltimo valor introducido hasta que vuelvas a confirmar el albar\xE1n corregido."), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: () => {
+  const modalAnular = anularId && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => { setErrorAnulacionINV03(""); setAnularId(null); }, title: "Anular entrada para poder editar" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-4" }, "Se restar\xE1 del stock lo que entr\xF3 con este albar\xE1n y se borrar\xE1n sus movimientos. El albar\xE1n volver\xE1 a estado borrador para que puedas corregirlo y darle entrada otra vez.", /* @__PURE__ */ import_react4.default.createElement("br", null), /* @__PURE__ */ import_react4.default.createElement("br", null), "Los costes de los productos ", /* @__PURE__ */ import_react4.default.createElement("b", null, "no se revierten"), ": quedar\xE1n con el \xFAltimo valor introducido hasta que vuelvas a confirmar el albar\xE1n corregido."), errorAnulacionINV03 && /* @__PURE__ */ import_react4.default.createElement("div", { role: "alert", className: "text-[12.5px] mb-3", style: { color: C2.red } }, errorAnulacionINV03), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: async () => {
       const a22 = albaranes.find((x3) => x3.id === anularId);
       if (a22) {
-        anularAlbaran(a22);
+        const resultadoINV03 = await anularAlbaran(a22);
+        if (resultadoINV03 && resultadoINV03.ok === false) {
+          setErrorAnulacionINV03(resultadoINV03.error || "No se pudo anular la entrada.");
+          return;
+        }
       }
-      setAlb((previo) => previo && previo.id === anularId ? { ...previo, estado: "borrador" } : previo);
+      setErrorAnulacionINV03("");
+      setAlb((previo) => previo && previo.id === anularId ? { ...previo, estado: "borrador", avisosPrecio: [], confirmacionPM11: null, revisionRecepcion: revisionRecepcionAlbaranINV03(previo) + 1 } : previo);
       setAnularId(null);
-    } }, "S\xED, anular y editar"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setAnularId(null) }, "Cancelar")));
+    } }, "S\xED, anular y editar"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => { setErrorAnulacionINV03(""); setAnularId(null); } }, "Cancelar")));
   if (modo === "lista") {
     return /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement(SectionTitle, { action: /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => {
       setMostrarPegar(true);
@@ -125856,10 +126693,15 @@ function Albaranes({
     })(), modalAnular, confirmarId && (() => {
       const a22 = albaranes.find((x3) => x3.id === confirmarId);
       const yaEntrado = a22 && a22.estado === "confirmado";
-      return /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => setConfirmarId(null), title: "Eliminar albar\xE1n" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-4" }, yaEntrado ? /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, "Este albar\xE1n ya dio entrada. Al eliminarlo se ", /* @__PURE__ */ import_react4.default.createElement("b", null, "restar\xE1 del stock"), " lo que trajo, se borrar\xE1n sus movimientos, y si ven\xEDa de un pedido, ese pedido volver\xE1 a quedar pendiente de lo que falte.") : /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, "Se borrar\xE1 este borrador. No lleg\xF3 a afectar al stock, as\xED que no hay nada que revertir.")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "danger", onClick: () => {
-        eliminarAlbaran(confirmarId);
+      return /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => { setErrorAnulacionINV03(""); setConfirmarId(null); }, title: "Eliminar albar\xE1n" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-4" }, yaEntrado ? /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, "Este albar\xE1n ya dio entrada. Al eliminarlo se ", /* @__PURE__ */ import_react4.default.createElement("b", null, "restar\xE1 del stock"), " lo que trajo, se borrar\xE1n sus movimientos, y si ven\xEDa de un pedido, ese pedido volver\xE1 a quedar pendiente de lo que falte.") : /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, "Se borrar\xE1 este borrador. No lleg\xF3 a afectar al stock, as\xED que no hay nada que revertir.")), errorAnulacionINV03 && /* @__PURE__ */ import_react4.default.createElement("div", { role: "alert", className: "text-[12.5px] mb-3", style: { color: C2.red } }, errorAnulacionINV03), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "danger", onClick: async () => {
+        const resultadoINV03 = await eliminarAlbaran(confirmarId);
+        if (resultadoINV03 && resultadoINV03.ok === false) {
+          setErrorAnulacionINV03(resultadoINV03.error || "No se pudo eliminar el albar\xE1n.");
+          return;
+        }
+        setErrorAnulacionINV03("");
         setConfirmarId(null);
-      } }, "S\xED, eliminar"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setConfirmarId(null) }, "Cancelar")));
+      } }, "S\xED, eliminar"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => { setErrorAnulacionINV03(""); setConfirmarId(null); } }, "Cancelar")));
     })());
   }
   const bloqueado = alb.estado === "confirmado";
@@ -126364,7 +127206,7 @@ function calcularResultadosPeriodoH59({ movimientos, productos, productoPorId, g
   const gastosPeriodo = gastosFijosPeriodo + costePersonalPeriodo + gastosPuntualesPeriodo;
   const costeInventarioSinVenta = valorMermas + valorAutoconsumo + valorRoturas + valorAceite;
   const resultadoNeto = margenBruto - gastosPeriodo - costeInventarioSinVenta;
-  const conPrecio = (productos || []).filter((p22) => Number(p22.precioVenta) > 0);
+  const conPrecio = (productos || []).filter((p22) => Number(p22.precioVenta) > 0 && margenDe(p22) !== null);
   const margenTeorico = conPrecio.length ? conPrecio.reduce((a22, p22) => a22 + (margenDe(p22) || 0), 0) / conPrecio.length : null;
   const margenParaPE = ingresos > 0 ? margenPct : margenTeorico;
   const esTeorico = !(ingresos > 0);
@@ -127931,7 +128773,7 @@ function Encargos({ encargosPendientes, encargos, clientes, productos, addEncarg
     const e2 = encargos.find((x3) => x3.id === devolverId);
     if (!e2) return null;
     return /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => setDevolverId(null), title: "Devolver encargo" }, contextoActivoPM15 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px] mb-2", style: { color: C2.inkSoft } }, "Local: ", contextoActivoPM15), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-3" }, "Se devuelve el stock de los productos del cat\xE1logo. El encargo no se borra: queda marcado como devuelto."), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Motivo de la devoluci\xF3n" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: motivoDevolver, onChange: (ev) => setMotivoDevolver(ev.target.value), placeholder: "Producto defectuoso, cliente insatisfecho…" })), errorDevolver && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2", role: "alert", style: { color: C2.red } }, errorDevolver), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2 mt-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "danger", onClick: async () => {
-      const resultado = devolverEncargo(devolverId, { motivo: motivoDevolver });
+      const resultado = await devolverEncargo(devolverId, { motivo: motivoDevolver });
       if (!resultado || resultado.ok === false) {
         setErrorDevolver(resultado?.error || "No se pudo devolver el encargo.");
         return;
@@ -127963,7 +128805,7 @@ function Encargos({ encargosPendientes, encargos, clientes, productos, addEncarg
     )), errorEntrega && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2", role: "alert", style: { color: C2.red } }, errorEntrega), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: async () => {
       if (entregaBloqueadaPM14.current) return;
       entregaBloqueadaPM14.current = true;
-      const resultado = entregarEncargo(e2.id, medioPagoEntrega);
+      const resultado = await entregarEncargo(e2.id, medioPagoEntrega);
       setTimeout(() => { entregaBloqueadaPM14.current = false; }, 750);
       if (!resultado || resultado.ok === false) {
         setErrorEntrega(resultado?.error || "No se pudo entregar el encargo.");
@@ -130872,6 +131714,7 @@ function Produccion({ fichasCosto, productos, ordenesProduccion, producir, anula
   const [resultado, setResultado] = (0, import_react4.useState)(null);
   const [verHistorial, setVerHistorial] = (0, import_react4.useState)(false);
   const [anulando, setAnulando] = (0, import_react4.useState)(null);
+  const [errorAnulacionINV01, setErrorAnulacionINV01] = (0, import_react4.useState)("");
   const [procesandoProduccion, setProcesandoProduccion] = (0, import_react4.useState)(false);
   const [enviadoAPiso, setEnviadoAPiso] = (0, import_react4.useState)(false);
   const [errorEnvio, setErrorEnvio] = (0, import_react4.useState)("");
@@ -130889,8 +131732,13 @@ function Produccion({ fichasCosto, productos, ordenesProduccion, producir, anula
     setErrorEnvio("");
     setEnviadoAPiso(true);
   }
-  function rehacer(orden) {
-    anularProduccion(orden);
+  async function rehacer(orden) {
+    const anulada = await anularProduccion(orden);
+    if (!anulada || anulada.ok !== true) {
+      setError(anulada?.error || "No se pudo anular la producci\xF3n para rehacerla.");
+      setVerHistorial(false);
+      return;
+    }
     setFichaId(orden.fichaId);
     setUnidadesDeseadas(String(orden.unidadesDeseadas || ""));
     setUnidadesBuenas(String(orden.unidadesBuenas || ""));
@@ -130967,7 +131815,7 @@ function Produccion({ fichasCosto, productos, ordenesProduccion, producir, anula
   const costoPorUnidadPrevisto = Number(unidadesBuenas) > 0 ? costoTotalPrevisto / Number(unidadesBuenas) : 0;
   const faltantes = ingredientesReales.filter((ing) => Number(ing.cantidadReal) > ing.stockDisponible);
   const FRASE_CONFIRMACION_FALTANTES = "CONFIRMO";
-  function submit() {
+  async function submit() {
     if (procesandoProduccion) return;
     if (!ficha) {
       setError("Elige una ficha de costo.");
@@ -130990,7 +131838,7 @@ function Produccion({ fichasCosto, productos, ordenesProduccion, producir, anula
     setError("");
     setProcesandoProduccion(true);
     try {
-      const res = producir({
+      const res = await producir({
         fichaId,
         unidadesDeseadas,
         unidadesBuenas,
@@ -131040,10 +131888,15 @@ function Produccion({ fichasCosto, productos, ordenesProduccion, producir, anula
   }, title: "Producci\xF3n registrada" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-3" }, resultado.fichaNombre, ": ", fmt(resultado.unidadesBuenas), " unidad(es) a \u20AC", fmt(resultado.costoUnitarioLote), "/ud. Ya se ha descontado el stock de ingredientes y dado entrada al producto elaborado."), enviadoAPiso ? /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-3", style: { background: C2.accentSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]" }, "Enviadas al piso de venta. Ya aparecen en ", /* @__PURE__ */ import_react4.default.createElement("b", null, "TPV"), " para cobrarlas.")) : /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-3", style: { background: C2.amberSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]" }, "Est\xE1n en el almac\xE9n, todav\xEDa no en el mostrador. Para poder venderlas en Venta r\xE1pida hay que pasarlas al piso de venta.")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2 mb-3" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: () => enviarAPisoDeVenta(resultado) }, "Enviar las ", fmt(resultado.unidadesBuenas), " al piso de venta")), errorEnvio && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2", role: "alert", style: { color: C2.red } }, errorEnvio)), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => {
     setResultado(null);
     setEnviadoAPiso(false);
-  } }, "Cerrar")), /* @__PURE__ */ import_react4.default.createElement("button", { onClick: () => setVerHistorial((s22) => !s22), className: "text-[12.5px] font-medium mt-4 mb-2", style: { color: C2.accent } }, verHistorial ? "Ocultar" : "Ver", " historial de producci\xF3n (", ordenesProduccion.length, ")"), verHistorial && /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-1.5" }, ordenesProduccion.length === 0 ? /* @__PURE__ */ import_react4.default.createElement(Empty, { text: "Todav\xEDa no has registrado ninguna producci\xF3n." }) : ordenesProduccion.map((o22) => /* @__PURE__ */ import_react4.default.createElement(Card, { key: o22.id }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between text-[12.5px]" }, /* @__PURE__ */ import_react4.default.createElement("span", null, o22.fechaHora || `${o22.fecha} ${o22.hora}`, " \xB7 ", o22.fichaNombre), /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono" }, fmt(o22.unidadesBuenas), " ud \xB7 \u20AC", fmt(o22.costoUnitarioLote), "/ud")), o22.notas && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mt-1", style: { color: C2.inkSoft } }, o22.notas), /* @__PURE__ */ import_react4.default.createElement("div", { className: "mt-2 flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => setAnulando(o22) }, /* @__PURE__ */ import_react4.default.createElement(Trash2, { size: 13 }), " Anular"), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => rehacer(o22) }, "Corregir"))))), anulando && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => setAnulando(null), title: "\xBFAnular esta producci\xF3n?" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-3" }, /* @__PURE__ */ import_react4.default.createElement("b", null, anulando.fichaNombre), " \xB7 ", fmt(anulando.unidadesBuenas), " unidad(es) del ", anulando.fecha), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-3" }, "Se devolver\xE1n los ingredientes al almac\xE9n y se quitar\xE1n las unidades elaboradas. Se borran tambi\xE9n sus movimientos, para que no cuenten dos veces en los informes."), /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-3", style: { background: C2.amberSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px]" }, "El coste del producto elaborado vuelve al que ten\xEDa antes de esta tanda. Ese c\xE1lculo es exacto si no has producido ni recibido m\xE1s de ese producto desde entonces; si s\xED, quedar\xE1 aproximado \u2014 conviene revisar su coste en Productos despu\xE9s de anular.")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "danger", onClick: () => {
-    anularProduccion(anulando);
+  } }, "Cerrar")), /* @__PURE__ */ import_react4.default.createElement("button", { onClick: () => setVerHistorial((s22) => !s22), className: "text-[12.5px] font-medium mt-4 mb-2", style: { color: C2.accent } }, verHistorial ? "Ocultar" : "Ver", " historial de producci\xF3n (", ordenesProduccion.length, ")"), verHistorial && /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-1.5" }, ordenesProduccion.length === 0 ? /* @__PURE__ */ import_react4.default.createElement(Empty, { text: "Todav\xEDa no has registrado ninguna producci\xF3n." }) : ordenesProduccion.map((o22) => /* @__PURE__ */ import_react4.default.createElement(Card, { key: o22.id }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between text-[12.5px]" }, /* @__PURE__ */ import_react4.default.createElement("span", null, o22.fechaHora || `${o22.fecha} ${o22.hora}`, " \xB7 ", o22.fichaNombre), /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono" }, fmt(o22.unidadesBuenas), " ud \xB7 \u20AC", fmt(o22.costoUnitarioLote), "/ud")), o22.notas && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mt-1", style: { color: C2.inkSoft } }, o22.notas), /* @__PURE__ */ import_react4.default.createElement("div", { className: "mt-2 flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => setAnulando(o22) }, /* @__PURE__ */ import_react4.default.createElement(Trash2, { size: 13 }), " Anular"), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => rehacer(o22) }, "Corregir"))))), anulando && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => { setErrorAnulacionINV01(""); setAnulando(null); }, title: "\xBFAnular esta producci\xF3n?" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-3" }, /* @__PURE__ */ import_react4.default.createElement("b", null, anulando.fichaNombre), " \xB7 ", fmt(anulando.unidadesBuenas), " unidad(es) del ", anulando.fecha), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-3" }, "Se devolver\xE1n los ingredientes al almac\xE9n y se quitar\xE1n las unidades elaboradas. Se borran tambi\xE9n sus movimientos, para que no cuenten dos veces en los informes."), /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-3", style: { background: C2.amberSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px]" }, "El coste del producto elaborado vuelve al que ten\xEDa antes de esta tanda. Ese c\xE1lculo es exacto si no has producido ni recibido m\xE1s de ese producto desde entonces; si s\xED, quedar\xE1 aproximado \u2014 conviene revisar su coste en Productos despu\xE9s de anular.")), errorAnulacionINV01 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2", role: "alert", style: { color: C2.red } }, errorAnulacionINV01), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "danger", onClick: async () => {
+    const anulada = await anularProduccion(anulando);
+    if (!anulada || anulada.ok !== true) {
+      setErrorAnulacionINV01(anulada?.error || "No se pudo anular la producci\xF3n.");
+      return;
+    }
+    setErrorAnulacionINV01("");
     setAnulando(null);
-  } }, "S\xED, anular"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setAnulando(null) }, "Cancelar"))));
+  } }, "S\xED, anular"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => { setErrorAnulacionINV01(""); setAnulando(null); } }, "Cancelar"))));
 }
 var MOTIVOS_MERMA_FORMULARIO = [
   "Merma",
@@ -131180,7 +132033,7 @@ function EtiquetasCatalogo({ productos, fichasCosto, alergenosDeFicha, empresa =
       className: "rounded-lg p-3 flex flex-col justify-between",
       style: { border: "1px dashed #999", minHeight: 130 }
     },
-    /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] font-semibold leading-tight mb-1" }, v22.producto.nombre), v22.producto.categoria && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10px]", style: { color: "#666" } }, v22.producto.categoria)),
+    /* @__PURE__ */ import_react4.default.createElement("div", null, v22.producto.fotoRuta && /* @__PURE__ */ import_react4.default.createElement("div", { className: "mb-1", "data-etiqueta-foto": "1" }, /* @__PURE__ */ import_react4.default.createElement(MiniaturaFotoS4, { ruta: v22.producto.fotoRuta, version: v22.producto.fotoVersion, nombre: v22.producto.nombre, tam: 56, carga: "eager" })), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] font-semibold leading-tight mb-1" }, v22.producto.nombre), v22.producto.categoria && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10px]", style: { color: "#666" } }, v22.producto.categoria)),
     /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[20px] font-bold mono", style: { color: "#8C6D2A" } }, "\u20AC", fmt(precioNeto(v22.producto) * (1 + ivaDe(v22.producto) / 100))), v22.alergenos.length > 0 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] mt-1" }, v22.alergenos.map((id) => {
       const a22 = alergenoPorId(id);
       return a22 ? `${a22.icono} ${a22.nombre}` : "";
@@ -135738,7 +136591,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
         className: "rounded-xl p-3 text-left relative",
         style: { background: C2.surface, border: `1px solid ${cantidadEnCarrito > 0 ? C2.accent : C2.line}`, borderLeft: `4px solid ${colorCategoriaTpv(p22.categoria, colorPorCategoriaTpv)}`, minHeight: 104, opacity: cargandoA04 ? 0.7 : 1 }
       },
-      /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] font-medium leading-tight mb-1" }, p22.nombre),
+      p22.fotoRuta ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center gap-2 mb-1", "data-tpv-foto": "1" }, /* @__PURE__ */ import_react4.default.createElement(MiniaturaFotoS4, { ruta: p22.fotoRuta, version: p22.fotoVersion, nombre: p22.nombre, tam: 40 }), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] font-medium leading-tight", style: { minWidth: 0 } }, p22.nombre)) : /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] font-medium leading-tight mb-1" }, p22.nombre),
       /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[14px] font-bold mono", style: { color: C2.accent } }, "\u20AC", fmt(precioConIva)),
       sinStock && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10px] mt-0.5", style: { color: p22._pm07Servidor && (Number(p22.stock) || 0) > 0 ? C2.amber : C2.red } }, p22._pm07Servidor && (Number(p22.stock) || 0) > 0 ? "sin piso · sale del almac\u00e9n" : "sin stock"),
       cantidadEnCarrito > 0 && /* @__PURE__ */ import_react4.default.createElement(

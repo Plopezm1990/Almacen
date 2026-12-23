@@ -153,18 +153,21 @@ function harness(pedidoInicial) {
       ultimaEntrada = structuredClone(lineas);
       return { lineasResueltas: lineas.map(x => ({ ...x, unidadesEntradas: x.cantidad })), avisos: [] };
     },
+    // INV-04 (22/12/2026): la recepción directa se confirma en el servidor antes de tocar el pedido.
+    confirmarRecepcionServidor: async () => ({ ok: true }),
     localActivoId: 'L1'
   });
   return { logica, estado: () => estado, llamadasProcesar: () => llamadasProcesar, mutacionesPedidos: () => mutacionesPedidos, ultimaEntrada: () => ultimaEntrada };
 }
 
 let h = harness(pedidoBase);
-let res = h.logica.recibirPedido('ped-1', [{ productoId: 'p1', cantidad: 7 }]);
+ctx.window = { __nubeActiva: true };
+let res = await h.logica.recibirPedido('ped-1', [{ productoId: 'p1', cantidad: 7 }]);
 assert.equal(res.ok, false);
 assert.equal(res.codigo, 'exceso_sobre_cantidad_pendiente');
 assert.equal(h.llamadasProcesar(), 0, 'sobre-recepción no toca procesarRecepcion');
 assert.equal(h.mutacionesPedidos(), 0, 'sobre-recepción no toca pedido');
-res = h.logica.recibirPedido('ped-1', [{ productoId: 'p1', cantidad: 2 }]);
+res = await h.logica.recibirPedido('ped-1', [{ productoId: 'p1', cantidad: 2 }]);
 assert.equal(res.ok, true, JSON.stringify(res));
 assert.equal(h.llamadasProcesar(), 1);
 assert.equal(h.mutacionesPedidos(), 1);
@@ -173,7 +176,7 @@ assert.equal(h.ultimaEntrada()[0].udsPorCaja, 1, 'la UI directa no multiplica po
 assert.equal(h.estado()[0].items[0].cantidadRecibida, 6);
 
 h = harness(pedidoBase);
-res = h.logica.recibirPedido('ped-1', [{ productoId: 'p1', cantidad: 1 }, { productoId: 'p2', cantidad: 6 }]);
+res = await h.logica.recibirPedido('ped-1', [{ productoId: 'p1', cantidad: 1 }, { productoId: 'p2', cantidad: 6 }]);
 assert.equal(res.ok, false);
 assert.equal(h.llamadasProcesar(), 0);
 assert.equal(h.mutacionesPedidos(), 0);
@@ -209,9 +212,9 @@ const recepcionFin = src.indexOf('function textoHojaConteo(', recepcionIni);
 const recepcionTxt = src.slice(recepcionIni, recepcionFin);
 assert.match(recepcionTxt, /erroresRecepcion/);
 assert.match(recepcionTxt, /const porProducto = new Map\(\)/);
-assert.match(recepcionTxt, /const resultado = recibirPedido/);
+assert.match(recepcionTxt, /const resultado = (?:await )?recibirPedido/);
 assert.match(recepcionTxt, /if \(!resultado \|\| resultado\.ok === false\)[\s\S]{0,300}setErroresRecepcion/);
-const resultadoPos = recepcionTxt.indexOf('const resultado = recibirPedido');
+const resultadoPos = recepcionTxt.search(/const resultado = (?:await )?recibirPedido/);
 const errorPos = recepcionTxt.indexOf('resultado.ok === false', resultadoPos);
 const limpiarPos = recepcionTxt.indexOf('setActivos((s22)', resultadoPos);
 assert.ok(resultadoPos >= 0 && errorPos > resultadoPos && limpiarPos > errorPos, 'no limpia captura antes de comprobar éxito');

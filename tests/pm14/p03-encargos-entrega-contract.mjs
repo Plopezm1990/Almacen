@@ -94,7 +94,7 @@ const productosBase = [{ id: 'p1', nombre: 'Tarta', localId: 'L1', empresaId: 'E
 
 // ---- Caso positivo: entrega descuenta stock, marca Entregado y liquida el resto. ----
 let m = mundo({ productos: productosBase, encargosIniciales: [encargoBase()] });
-let r = m.entregar('enc-1', 'Efectivo');
+let r = await m.entregar('enc-1', 'Efectivo');
 assert.equal(r.ok, true, JSON.stringify(r));
 assert.equal(m.productos()[0].stock, 8, 'debe descontar 2 unidades de stock');
 assert.equal(m.encargos()[0].estado, 'Entregado');
@@ -108,11 +108,11 @@ assert.equal(m.movimientos()[0].encargoId, 'enc-1');
 
 // ---- Replay/doble clic: repetir la misma entrega no debe duplicar stock ni venta. ----
 m = mundo({ productos: productosBase, encargosIniciales: [encargoBase()] });
-r = m.entregar('enc-1', 'Efectivo');
+r = await m.entregar('enc-1', 'Efectivo');
 assert.equal(r.ok, true);
 const stockTrasPrimera = m.productos()[0].stock;
 const movsTrasPrimera = m.movimientos().length;
-r = m.entregar('enc-1', 'Efectivo');
+r = await m.entregar('enc-1', 'Efectivo');
 assert.equal(r.ok, true, JSON.stringify(r));
 assert.equal(r.yaEntregado, true, 'segunda llamada debe reconocerse como ya entregado');
 assert.equal(m.productos()[0].stock, stockTrasPrimera, 'no debe volver a descontar stock');
@@ -120,27 +120,27 @@ assert.equal(m.movimientos().length, movsTrasPrimera, 'no debe crear un segundo 
 
 // ---- El identificador roto de origen (pasar el objeto completo) queda cubierto igual que pasar el id. ----
 m = mundo({ productos: productosBase, encargosIniciales: [encargoBase()] });
-r = m.entregar(encargoBase(), 'Efectivo'); // la UI real pasa el objeto completo
+r = await m.entregar(encargoBase(), 'Efectivo'); // la UI real pasa el objeto completo
 assert.equal(r.ok, true, JSON.stringify(r));
 assert.equal(m.encargos()[0].estado, 'Entregado');
 
 // ---- Caso negativo: sin local activo ("Todos los locales") no se puede entregar. ----
 m = mundo({ productos: productosBase, encargosIniciales: [encargoBase()] });
-r = m.entregar('enc-1', 'Efectivo', null);
+r = await m.entregar('enc-1', 'Efectivo', null);
 assert.equal(r.ok, false);
 assert.equal(m.encargos()[0].estado, 'Pendiente', 'no debe mutar nada sin local activo');
 assert.equal(m.productos()[0].stock, 10);
 
 // ---- Caso negativo: encargo de otro local. ----
 m = mundo({ productos: productosBase, encargosIniciales: [encargoBase({ localId: 'L2' })] });
-r = m.entregar('enc-1', 'Efectivo', 'L1');
+r = await m.entregar('enc-1', 'Efectivo', 'L1');
 assert.equal(r.ok, false);
 assert.equal(m.encargos()[0].estado, 'Pendiente');
 assert.equal(m.productos()[0].stock, 10);
 
 // ---- Caso negativo: encargo inexistente. ----
 m = mundo({ productos: productosBase, encargosIniciales: [] });
-r = m.entregar('no-existe', 'Efectivo');
+r = await m.entregar('no-existe', 'Efectivo');
 assert.equal(r.ok, false);
 
 // ---- Caso negativo: stock insuficiente bloquea TODA la entrega (atómico), no solo la línea que falla. ----
@@ -156,7 +156,7 @@ const encargoDosLineas = encargoBase({
   ]
 });
 m = mundo({ productos: productosDosLineas, encargosIniciales: [encargoDosLineas] });
-r = m.entregar('enc-1', 'Efectivo');
+r = await m.entregar('enc-1', 'Efectivo');
 assert.equal(r.ok, false, JSON.stringify(r));
 assert.equal(m.productos()[0].stock, 10, 'la primera línea no debe quedar aplicada si la segunda falla');
 assert.equal(m.productos()[1].stock, 1);
@@ -169,7 +169,7 @@ const encargoManual = encargoBase({
   lineas: [{ productoId: '', descripcion: 'Tarta personalizada', cantidad: 1, precioUnitario: 20 }]
 });
 m = mundo({ productos: productosBase, encargosIniciales: [encargoManual] });
-r = m.entregar('enc-1', 'Efectivo');
+r = await m.entregar('enc-1', 'Efectivo');
 assert.equal(r.ok, true, JSON.stringify(r));
 assert.equal(m.movimientos().length, 0, 'una línea sin producto de catálogo no genera movimiento de stock');
 assert.equal(m.productos()[0].stock, 10);
@@ -177,7 +177,7 @@ assert.equal(m.encargos()[0].estado, 'Entregado');
 
 // ---- No se puede entregar dos veces un encargo ya Cancelado/otro estado no-Pendiente. ----
 m = mundo({ productos: productosBase, encargosIniciales: [encargoBase({ estado: 'Cancelado' })] });
-r = m.entregar('enc-1', 'Efectivo');
+r = await m.entregar('enc-1', 'Efectivo');
 assert.equal(r.ok, false);
 assert.equal(m.movimientos().length, 0);
 

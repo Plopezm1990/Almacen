@@ -16,6 +16,7 @@ const ctx = {
   uid: (() => { let n = 0; return () => `id-${++n}`; })(),
   todayISO: () => '2026-09-07'
 };
+ctx.window = { __nubeActiva: true };
 vm.createContext(ctx);
 vm.runInContext(src.slice(p04Ini, p04Fin), ctx);
 vm.runInContext(src.slice(p05Ini, pedidosIni), ctx);
@@ -44,6 +45,8 @@ let mutaciones = 0;
 
 function crear(snapshot = structuredClone(estado)) {
   return crearLogicaPedidos({
+    // INV-04 (22/12/2026): la recepción directa se confirma en el servidor antes de tocar el pedido.
+    confirmarRecepcionServidor: async () => ({ ok: true }),
     pedidos: snapshot,
     setPedidos: (fn) => { mutaciones += 1; estado = fn(estado); },
     productos,
@@ -63,7 +66,7 @@ function crear(snapshot = structuredClone(estado)) {
 }
 
 let logica = crear();
-let r = logica.recibirPedido('ped-1', [{ productoId: 'p1', cantidad: 2, precioBruto: 2, ivaPct: 10 }], 'rx-1');
+let r = await logica.recibirPedido('ped-1', [{ productoId: 'p1', cantidad: 2, precioBruto: 2, ivaPct: 10 }], 'rx-1');
 assert.equal(r.ok, true, JSON.stringify(r));
 assert.equal(r.replayed, false);
 assert.equal(r.operationId, 'rx-1');
@@ -74,21 +77,21 @@ assert.equal(estado[0].recepcionesPM11.length, 1);
 assert.equal(estado[0].recepcionesPM11[0].operationId, 'rx-1');
 assert.equal(estado[0].recepcionesPM11[0].lineas[0].unidadesEntradas, 2);
 
-r = logica.recibirPedido('ped-1', [{ productoId: 'p1', cantidad: 2, precioBruto: 2, ivaPct: 10 }], 'rx-1');
+r = await logica.recibirPedido('ped-1', [{ productoId: 'p1', cantidad: 2, precioBruto: 2, ivaPct: 10 }], 'rx-1');
 assert.equal(r.ok, true);
 assert.equal(r.replayed, true);
 assert.equal(procesadas, 1, 'replay inmediato no vuelve a tocar stock');
 assert.equal(estado[0].items[0].cantidadRecibida, 2);
 assert.equal(estado[0].recepcionesPM11.length, 1);
 
-r = logica.recibirPedido('ped-1', [{ productoId: 'p1', cantidad: 3, precioBruto: 2, ivaPct: 10 }], 'rx-1');
+r = await logica.recibirPedido('ped-1', [{ productoId: 'p1', cantidad: 3, precioBruto: 2, ivaPct: 10 }], 'rx-1');
 assert.equal(r.ok, false);
 assert.equal(r.codigo, 'operation_id_conflict');
 assert.equal(procesadas, 1);
 assert.equal(estado[0].items[0].cantidadRecibida, 2);
 
 logica = crear();
-r = logica.recibirPedido('ped-1', [{ productoId: 'p1', cantidad: 2, precioBruto: 2, ivaPct: 10 }], 'rx-2');
+r = await logica.recibirPedido('ped-1', [{ productoId: 'p1', cantidad: 2, precioBruto: 2, ivaPct: 10 }], 'rx-2');
 assert.equal(r.ok, true);
 assert.equal(r.replayed, false);
 assert.equal(procesadas, 2);
@@ -97,7 +100,7 @@ assert.equal(estado[0].estado, 'Parcial');
 assert.equal(Array.from(estado[0].recepcionesPM11, x => x.operationId).join(','), 'rx-1,rx-2');
 
 logica = crear();
-r = logica.recibirPedido('ped-1', [{ productoId: 'p1', cantidad: 1, precioBruto: 2, ivaPct: 10 }], 'rx-3');
+r = await logica.recibirPedido('ped-1', [{ productoId: 'p1', cantidad: 1, precioBruto: 2, ivaPct: 10 }], 'rx-3');
 assert.equal(r.ok, true);
 assert.equal(procesadas, 3);
 assert.equal(estado[0].items[0].cantidadRecibida, 5);
@@ -106,7 +109,7 @@ assert.equal(estado[0].recepcionesPM11.length, 3);
 assert.equal(estado[0].recepcionesPM11.reduce((a, ev) => a + ev.lineas.reduce((b, ln) => b + ln.unidadesEntradas, 0), 0), 5);
 
 logica = crear();
-r = logica.recibirPedido('ped-1', [{ productoId: 'p1', cantidad: 2, precioBruto: 2, ivaPct: 10 }], 'rx-1');
+r = await logica.recibirPedido('ped-1', [{ productoId: 'p1', cantidad: 2, precioBruto: 2, ivaPct: 10 }], 'rx-1');
 assert.equal(r.ok, true);
 assert.equal(r.replayed, true);
 assert.equal(procesadas, 3, 'replay histórico no revalida como nueva recepción ni toca stock');
@@ -120,19 +123,21 @@ const estadoAnterior = estado;
 let estadoDos = [...structuredClone(estado), otro];
 const setPedidosDos = (fn) => { estadoDos = fn(estadoDos); };
 const logicaDos = crearLogicaPedidos({
+    // INV-04 (22/12/2026): la recepción directa se confirma en el servidor antes de tocar el pedido.
+    confirmarRecepcionServidor: async () => ({ ok: true }),
   pedidos: structuredClone(estadoDos), setPedidos: setPedidosDos, productos, proveedores,
   setProductos: () => {}, setMovimientos: () => {}, almacenCongelado: false,
   procesarRecepcion: ({ lineas }) => { procesadas += 1; return { lineasResueltas: lineas.map(x => ({ ...x, unidadesEntradas: x.cantidad })), avisos: [] }; },
   localActivoId: 'L1'
 });
-r = logicaDos.recibirPedido('ped-2', [{ productoId: 'p1', cantidad: 2, precioBruto: 2, ivaPct: 10 }], 'rx-1');
+r = await logicaDos.recibirPedido('ped-2', [{ productoId: 'p1', cantidad: 2, precioBruto: 2, ivaPct: 10 }], 'rx-1');
 assert.equal(r.ok, false);
 assert.equal(r.codigo, 'operation_id_conflict');
 assert.equal(procesadas, 3);
 estado = estadoAnterior;
 
 logica = crear();
-r = logica.recibirPedido('ped-1', [{ productoId: 'p1', cantidad: 0 }], 'rx-invalida');
+r = await logica.recibirPedido('ped-1', [{ productoId: 'p1', cantidad: 0 }], 'rx-invalida');
 assert.equal(r.ok, false);
 assert.equal(procesadas, 3);
 assert.equal(estado[0].recepcionesPM11.some(x => x.operationId === 'rx-invalida'), false);
