@@ -2,7 +2,11 @@
 
 > **Estado:** preparado y ensayado. **No se ha tocado producción** (solo lecturas). Cada paso en producción necesita la autorización expresa del propietario. Se empieza después de la publicación de la noche del 22 al 23/12 (F1, F3 y D-28b).
 
-**P1 autorizado por el propietario el 22/12** («Autorizo el paso P1»). Se aplica el 23/12 por la mañana, después de comprobar que la publicación de la noche salió bien. P2, P3 y P4 siguen esperando autorización.
+**Aplicado el 23/12/2026** con la autorización del propietario (P1 el 22/12; P2, P3 y P4 el 23/12).
+- **P1:** la huella pasa de `2ffe5a02…` a `0a74d9ab…`. Los permisos y la función de 4 argumentos no cambian. Se aplicó nada más confirmar que la publicación de la noche había salido bien. La tarea programada de las 09:13 quedó desactivada.
+- **P2:** disparador, función de registro y función de lectura con las mismas huellas que en QA. La tabla no se lee directamente y empieza vacía.
+- **P3:** espacio privado de 512 KB, solo JPEG y WebP. Las 4 reglas y la función tienen las mismas huellas que en QA, y `anon` no puede usarla.
+- **P4:** PR 282 a `main`, PR 283 de sincronización (sin cambios de archivos) y PR 284 a `release`. Las 40 comprobaciones del PR 284 pasaron. Producción sirve `fuente.js?v=inventario-f1-inv01-20261222` y la pantalla de entrada carga bien. La consola muestra un aviso de CSP por un script incrustado. **Revisado el 23/12:** viene de la insignia «Powered by Netlify» (`iframe#nl-badge-frame`), que Netlify mete en la página al servirla. Nuestra regla `script-src 'self'` bloquea su script, así que la insignia no se dibuja. No es código del programa y no afecta a nada. No se debe relajar la regla para dejarla pasar. Para quitar el aviso, se desactiva la insignia en Netlify (Project configuration → General → Powered by Netlify badge), si el plan lo permite.
 
 Detalle de cada cambio: `docs/plan-maestro/AUDITORIA_PRODUCTOS_2026-12-22.md`.
 
@@ -62,6 +66,12 @@ Los archivos de esta carpeta los genera `armar_paquete.py`. Cada uno se niega si
 - P4: se vuelve a la versión anterior de la web.
 
 ## 6. Publicar la pantalla (P4)
+
+**Preparado el 23/12:** PR 282 (rama `claude/publicar-inventario-productos`) abierto hacia `main`,
+**sin fusionar**. Lleva también el programa de la fase 1 del inventario, cuyas migraciones ya están
+en producción. Comprobaciones del PR en verde, batería local con 432 bien (solo falla la de Netlify,
+como siempre) y PGlite 45 de 45. Producción comprobada el 23/12 (solo lectura): P1, P2 y P3 siguen
+sin aplicar y sus comprobaciones previas coinciden.
 
 Después de la publicación de esta noche, la rama de trabajo solo lleva, respecto a main, lo de Productos y la documentación.
 

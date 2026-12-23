@@ -51,7 +51,20 @@ const ventana = {
     rpc: async (nombre, args) => { llamadas.push({ nombre, args }); if (respuesta instanceof Error) throw respuesta; return respuesta; }
   })
 };
-const mod = new Function('window', `${codigo}; return { unidadAdmiteDecimalesINV02, configurarCantidadesProductoINV02 };`)(ventana);
+// INV-29: las acciones de servidor usan la regla común sin conexión.
+function extraerINV29(src, firma) {
+  const i = src.indexOf(firma);
+  if (i < 0) return '';
+  const p = src.indexOf('{', src.indexOf(')', i));
+  let n = 0;
+  for (let j = p; j < src.length; j++) {
+    if (src[j] === '{') n++;
+    else if (src[j] === '}' && --n === 0) return src.slice(i, j + 1);
+  }
+  return '';
+}
+const reglaSinConexionINV29 = (src) => ['function esErrorTransitorioPM08(', 'function esSinConexionINV29(', 'function avisoSinConexionINV29('].map((f) => extraerINV29(src, f)).join('\n');
+const mod = new Function('window', `${reglaSinConexionINV29(fuente)}\n${codigo}; return { unidadAdmiteDecimalesINV02, configurarCantidadesProductoINV02 };`)(ventana);
 
 // 1
 const si = ['kg', 'KG', 'Kg.', 'g', 'gr', 'gramos', 'kilo', 'l', 'L', 'litro', 'litros', 'ml', 'cl'];
