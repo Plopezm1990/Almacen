@@ -16,7 +16,8 @@ check('corrige_devolucion_cliente', s.includes('m22.tipo === "DEVOLUCION_CLIENTE
 check('margen_usa_operaciones_con_signo', s.includes('const operacionesVenta = movimientos.filter') && s.includes('unidadesVentaConSignoPM09(m22) * Math.abs(Number(m22.ingresoUnitario) || 0)'));
 check('margen_usa_coste_historico', s.includes('costoUnitarioHistoricoVentaPM09(m22, movimientos)'));
 check('margen_no_depende_precio_actual', !/const margenPorProducto =[\s\S]{0,2200}margenDe\(p22\)/.test(s));
-check('rotacion_usa_familia_venta', s.includes('const resumen = resumenConsumoProductoPM09(movimientosProducto);'));
+// INV-17 (23/12/2026): con servidor manda el resumen de consumo; sin él, la familia de venta de siempre.
+check('rotacion_usa_familia_venta', s.includes('const resumen = rotacionProductoINV17(resumenConsumoINV17, p22, resumenConsumoProductoPM09(movimientosProducto));'));
 check('abc_global_y_local_con_signo', (s.match(/aporteConsumoInventarioPM09\(m22\)/g) || []).length >= 2);
 
 // Oraculo independiente del bundle: dos ramas alternativas coexistiendo solo

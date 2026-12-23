@@ -293,3 +293,5 @@ quita la función. No hay datos que conservar: la pantalla vuelve a su cálculo 
   permisos, 10.000 movimientos cuya suma coincide con la de la base de datos, deshacer).
 - `tests/inventario/inv17-resumen-consumo-ui-runtime.mjs`: carga del resumen, consumo y rotación con
   y sin servidor, aviso, y que el ABC, la rotación y Reportes lo usan.
+- Se ajustó `tests/pm09/la008-rotation-margin-contract.mjs`: la rotación sigue usando la familia de
+  venta cuando no hay servidor, ahora dentro del resumen del servidor.
