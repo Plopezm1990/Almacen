@@ -733,4 +733,58 @@ inicial, el kardex muestra esa entrada dos veces:
 
 Para que el saldo cuadre, el kardex añade al principio una línea negativa «Saldo inicial (sin
 movimiento registrado)». El stock real está bien; lo que sale mal es solo el historial. Pasa
-desde la entrega 2 de la fase 2, así que también en producción. Queda pendiente de arreglo aparte.
+desde la entrega 2 de la fase 2, así que también en producción. Arreglado en INV-10b (abajo).
+
+### INV-10b: el Kardex no repite el stock inicial del alta (probado en QA; sin publicar)
+
+**Causa:**
+
+- **Pantalla:** al dar de alta un producto con stock inicial, anota un movimiento provisional
+  («Alta de producto con stock inicial»).
+- **Servidor:** desde INV-10 anota el suyo, «Saldo inicial», con su propio identificador.
+- **Sincronización:** solo quitaba los movimientos de la pantalla que tienen el mismo
+  identificador que uno del servidor. El provisional del alta no lo tiene, así que se quedaba para
+  siempre.
+- **Efecto en el Kardex:** sumaba los dos y, para cuadrar con el stock real, añadía al principio
+  una línea negativa «Saldo inicial (sin movimiento registrado)».
+
+**Arreglo** (`inventario-motor-stock-v1.js`, función de sincronización):
+
+- cuando el servidor ya tiene el «Saldo inicial» de un producto en ese local, la pantalla quita
+  su movimiento provisional de alta;
+- vale tanto para el saldo inicial del alta como para el del asiento de apertura;
+- no toca el resto de movimientos del producto ni los de otros locales;
+- si el servidor todavía no lo tiene, el provisional se queda, para que el historial no quede
+  vacío mientras tanto;
+- como se aplica en cada sincronización, también limpia el historial ya duplicado que guardan los
+  equipos;
+- no cambia el stock, solo el historial que se ve.
+
+**Fusión en el Kardex (INV-35):** las líneas de una fusión dicen «Fusión de productos» o, con
+motivo, «Fusión de productos · <motivo>». Antes salía solo el motivo, o «Fusion productos».
+
+**Prueba:** `tests/inventario/inv10b-kardex-alta-sin-duplicar-runtime.mjs` usa el motor de verdad
+contra un servidor falso, y después el Kardex de `fuente.js` y de su espejo.
+
+- Falló antes del arreglo y pasa después.
+- Si se quita la línea nueva, falla otra vez.
+
+**En el navegador (QA-A2, 23/12/2026).** Se usó el mismo equipo de pruebas de la 4b, que aún guardaba
+los dos movimientos provisionales de alta. Al entrar con la versión arreglada, la sincronización
+los quitó.
+
+| Kardex de «QA Fusión prueba» | Antes | Después |
+|---|---|---|
+| Movimientos | 7 | 4 |
+| Altas repetidas | Sí | No |
+| Línea negativa al principio | Sí | No |
+| Saldo final | 5 | 5 |
+| Líneas de la fusión | Solo el motivo | «Fusión de productos · Prueba QA del paso 4b» |
+
+La cuenta de pruebas se reactivó solo para esto y se volvió a desactivar. No cambió nada en la base.
+
+**Versiones para que los navegadores no usen la copia vieja:** `inventario-motor-stock-v1.js`
+pasa a `?v=inv10b-20261223` y `fuente.js` a `inventario-f4e4b3-20261223`.
+
+**No necesita migración.** Es solo código de la pantalla, así que entra en producción cuando se
+publique la entrega 3.
