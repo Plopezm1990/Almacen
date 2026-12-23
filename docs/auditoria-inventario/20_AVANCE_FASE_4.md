@@ -592,9 +592,9 @@ aplicó el archivo del repositorio sin cambios (md5 `db2accf8…`).
 - actualizar la fila huérfana de QA-A2 → admitido;
 - la huella de `stock_ubicacion` es la misma al terminar.
 
-**Sin prueba en el navegador.** La web de QA todavía no sirve la `fuente.js` de esta rama, así que el
-aviso nuevo solo se puede ver en una vista previa. Una entrada de mercancía normal no cambia: es la
-misma inserción que se ha probado como admitida.
+**Sin prueba en el navegador.** El aviso nuevo solo sale cuando se registra stock de un producto
+recién creado antes de que termine de guardarse, y ese momento no se puede provocar de forma fiable.
+Una entrada de mercancía normal no cambia: es la misma inserción que se ha probado como admitida.
 
 **Marcha atrás:** `R30_deshacer_inv30_claves_stock_producto.sql`. Quita las claves, los índices y el
 informe, y devuelve el espejo del paso 2.
