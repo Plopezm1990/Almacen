@@ -101773,12 +101773,15 @@ function motivoKardexV6(m22) {
     SALIDA_MANUAL: "Salida manual",
     PRODUCCION: "Producci\xF3n",
     SALDO_INICIAL: "Saldo inicial", CONSUMO_INTERNO: "Consumo interno", AJUSTE_ENTRE_PRODUCTOS: "Ajuste entre productos",
+    FUSION_PRODUCTOS: "Fusi\xF3n de productos",
     DEVOLUCION_CLIENTE: "Devoluci\xF3n de cliente"
   };
   const crudo = String(m22?.motivo || m22?.referencia || m22?.tipo || "").trim();
   if (MAPA[crudo]) return MAPA[crudo];
   // Visto en QA (23/12/2026): el ajuste entre productos con motivo escrito no dec\xEDa qu\xE9 era.
   if (m22?.tipo === "AJUSTE_ENTRE_PRODUCTOS") return `${MAPA.AJUSTE_ENTRE_PRODUCTOS} \xB7 ${crudo}`;
+  // INV-35: la fusión con motivo escrito dice también que es una fusión.
+  if (m22?.tipo === "FUSION_PRODUCTOS") return `${MAPA.FUSION_PRODUCTOS} \xB7 ${crudo}`;
   if (/^[A-Z0-9_]+$/.test(crudo)) {
     const t22 = crudo.toLowerCase().replace(/_/g, " ");
     return t22.charAt(0).toUpperCase() + t22.slice(1);

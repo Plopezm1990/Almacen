@@ -455,8 +455,13 @@
           };
         });
         const idsServidor = new Set(server.map((movimiento) => movimiento.id));
+        // INV-10b: el alta con stock inicial deja un movimiento provisional en la pantalla (origen
+        // addProducto) y otro definitivo en el servidor (SALDO_INICIAL, del alta o de la apertura).
+        // Cuando llega el del servidor, el provisional sobra: si se queda, el Kardex lo cuenta dos veces.
+        const conSaldoInicialServidor = new Set(server.filter((movimiento) => movimiento.tipo === "SALDO_INICIAL").map((movimiento) => `${movimiento.localId}|${movimiento.productoId}`));
         setMovimientos((prev) => [...server, ...(prev || []).filter((m4) => {
           const mismoContexto = (!empresaId || m4.empresaId === empresaId) && (!localActivoId || m4.localId === localActivoId);
+          if (mismoContexto && !m4._pm07Servidor && m4.origen === "addProducto" && conSaldoInicialServidor.has(`${m4.localId}|${m4.productoId}`)) return false;
           return !mismoContexto || (!m4._pm07Servidor && !idsServidor.has(m4.id));
         })]);
       }
