@@ -6,6 +6,7 @@ on:
       - '.github/workflows/diagnosticar-syntax-fuente.yml'
       - '.github/scripts/diagnosticar-syntax-fuente.mjs'
       - 'fuente.js'
+      - 'inventario-motor-stock-v1.js'
   workflow_dispatch:
 jobs:
   diagnosticar:

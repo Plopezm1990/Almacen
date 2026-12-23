@@ -8,6 +8,7 @@ on:
       - 'tests/g1/P04_LA023_EVIDENCIA.md'
       - 'tests/g1/p04-la023-contract.mjs'
       - 'fuente.js'
+      - 'inventario-motor-stock-v1.js'
       - 'source-recovery/fuente-recuperado.js'
       - 'source-recovery/package.json'
       - 'source-recovery/package-lock.json'

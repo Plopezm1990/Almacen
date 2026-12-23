@@ -5,6 +5,7 @@ on:
     branches: [pm13-p02-turnos]
     paths:
       - 'fuente.js'
+      - 'inventario-motor-stock-v1.js'
       - 'tools/corregir_pm13_p02_turnos.py'
       - 'tests/pm13/p02-turnos-contract.mjs'
       - 'tests/pm13/P02_CIERRE_TURNOS.md'

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
+import { fuenteConMotorINV31 } from '../helpers/motor-stock-inv31.mjs'; // INV-31: el motor de stock vive en su propio archivo
 
-const source = fs.readFileSync('fuente.js','utf8');
+const source = fuenteConMotorINV31(fs.readFileSync('fuente.js','utf8'));
 const migration = fs.readFileSync('supabase/migrations/20260905115000_pm09_fecha_operacion_economica.sql','utf8');
 
 function check(name, ok) {

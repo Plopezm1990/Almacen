@@ -31,6 +31,7 @@ on:
       - 'tests/pm33/supabase-full/**'
       - 'supabase/migrations/20260919225831_pm33_p05_identidad_antes_de_actividad.sql'
       - 'fuente.js'
+      - 'inventario-motor-stock-v1.js'
       - 'tests/pm33/p03-frontend-multilocal-contract.mjs'
       - 'source-recovery/**'
       - '.github/workflows/pm33-p05-entorno-aislado.yml'

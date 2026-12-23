@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { fuenteConMotorINV31 } from '../helpers/motor-stock-inv31.mjs'; // INV-31: el motor de stock vive en su propio archivo
 
-const fuente = fs.readFileSync(new URL('../../fuente.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-const recuperada = fs.readFileSync(new URL('../../source-recovery/fuente-recuperado.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+const fuente = fuenteConMotorINV31(fs.readFileSync(new URL('../../fuente.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n'));
+const recuperada = fuenteConMotorINV31(fs.readFileSync(new URL('../../source-recovery/fuente-recuperado.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n'));
 
 assert.match(fuente, /function claveContextoPm07\(\{ empresaId = null, localId = null, periodo = null \} = \{\}\)/);
 assert.match(fuente, /empresa:\$\{empresaId \|\| "todas"\}\|local:\$\{localId \|\| "todos"\}\|periodo:\$\{periodo \|\| "todos"\}/);

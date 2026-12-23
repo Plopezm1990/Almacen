@@ -18,6 +18,7 @@
 //   node tests/inventario/inv06-conteo-ventas-intermedias-runtime.mjs
 import fs from 'node:fs';
 import vm from 'node:vm';
+import { fuenteConMotorINV31 } from '../helpers/motor-stock-inv31.mjs'; // INV-31: el motor de stock vive en su propio archivo
 
 const res = [];
 const ok = (nombre, cond, det) => res.push({ nombre, ok: !!cond, det: cond ? undefined : det });
@@ -25,7 +26,7 @@ const w = {};
 vm.runInNewContext(fs.readFileSync('pm12-conteo-estados-v1.js', 'utf8'), { globalThis: w });
 
 for (const file of ['fuente.js', 'source-recovery/fuente-recuperado.js']) {
-  const src = fs.readFileSync(file, 'utf8');
+  const src = fuenteConMotorINV31(fs.readFileSync(file, 'utf8'));
   const extract = (start, end) => src.slice(src.indexOf(start), src.indexOf(end, src.indexOf(start)));
   const block = extract('function crearMotorStock(', '\nfunction crearLogicaReconciliacion') + '\n' + extract('function crearLogicaConteos(', '\nfunction crearLogicaProduccion');
   const { crearLogicaConteos } = new Function('window', 'todayISO', 'uid', 'sincronizarStockPm07', 'sincronizarConteosPm12', block + '; return {crearLogicaConteos};')(

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
+import { fuenteConMotorINV31 } from '../helpers/motor-stock-inv31.mjs'; // INV-31: el motor de stock vive en su propio archivo
 
-const s = fs.readFileSync('fuente.js','utf8');
+const s = fuenteConMotorINV31(fs.readFileSync('fuente.js','utf8'));
 function check(name, ok) {
   console.log(`PM09_P11_${name}=${ok ? 1 : 0}`);
   if (!ok) process.exitCode = 1;

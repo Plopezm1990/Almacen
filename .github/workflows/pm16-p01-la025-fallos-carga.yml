@@ -5,6 +5,7 @@ on:
     branches: [claude/pm16-arranque-diagnostico-respaldo]
     paths:
       - 'fuente.js'
+      - 'inventario-motor-stock-v1.js'
       - 'tests/pm16/**'
       - '.github/workflows/pm16-p01-la025-fallos-carga.yml'
   workflow_dispatch:

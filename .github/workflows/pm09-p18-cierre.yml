@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/pm09-p18-cierre.yml'
       - 'fuente.js'
+      - 'inventario-motor-stock-v1.js'
       - 'tests/pm09/**'
       - 'tests/pm08/**'
       - 'tests/pm07/**'

@@ -7,6 +7,7 @@ on:
       - pm11-compra-recepcion-pago-e2e
     paths:
       - 'fuente.js'
+      - 'inventario-motor-stock-v1.js'
       - 'tools/corregir_pm11_compra_p05_factura.py'
       - 'tests/pm11-compra/p05-factura-identidad-contract.mjs'
       - 'tests/pm11-compra/P05_FACTURA_IDENTIDAD.md'

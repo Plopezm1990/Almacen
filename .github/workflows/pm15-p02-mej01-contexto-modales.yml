@@ -5,6 +5,7 @@ on:
     branches: [claude/pm15-contexto-borradores-errores]
     paths:
       - 'fuente.js'
+      - 'inventario-motor-stock-v1.js'
       - 'tests/pm15/**'
       - '.github/workflows/pm15-p02-mej01-contexto-modales.yml'
   workflow_dispatch:

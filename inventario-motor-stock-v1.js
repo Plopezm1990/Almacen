@@ -15,7 +15,7 @@
     const cantidadConSigno = (m) => d.cantidadConSigno(m);
     const esMovimientoNuevo = (m) => d.esMovimientoNuevo(m);
     const urlFuncionNubeA = (nombre) => d.urlFuncionNubeA(nombre);
-    const fetch = (...args) => (d.fetch || root.fetch)(...args);
+    const fetch = (...args) => (d.fetch || (typeof root.fetch === 'function' ? root.fetch : globalThis.fetch))(...args);
 
     function crearMotorStock({ productos, setProductos, movimientos, setMovimientos, registrarAuditoria }) {
       // Share the existing ID/result registry between consumers of the same store.

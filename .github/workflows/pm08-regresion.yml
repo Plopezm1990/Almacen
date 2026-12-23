@@ -17,6 +17,7 @@ on:
     paths:
       - 'index.html'
       - 'fuente.js'
+      - 'inventario-motor-stock-v1.js'
       - 'source-recovery/**'
       - 'supabase/migrations/20260904204500_pm08_caja_devolucion_indivisible.sql'
       - 'supabase/migrations/20260904234000_pm08_replay_scope_hardening.sql'

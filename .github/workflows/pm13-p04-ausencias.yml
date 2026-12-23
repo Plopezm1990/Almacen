@@ -5,6 +5,7 @@ on:
     branches: [pm13-p04-ausencias]
     paths:
       - 'fuente.js'
+      - 'inventario-motor-stock-v1.js'
       - 'tools/corregir_pm13_p04_ausencias.py'
       - 'tests/pm13/p04-*'
       - 'tests/pm13/P04_*'

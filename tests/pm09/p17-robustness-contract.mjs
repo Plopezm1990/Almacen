@@ -1,7 +1,8 @@
 import fs from 'node:fs';
+import { fuenteConMotorINV31 } from '../helpers/motor-stock-inv31.mjs'; // INV-31: el motor de stock vive en su propio archivo
 
-const source = fs.readFileSync('fuente.js','utf8');
-const recovered = fs.readFileSync('source-recovery/fuente-recuperado.js','utf8');
+const source = fuenteConMotorINV31(fs.readFileSync('fuente.js','utf8'));
+const recovered = fuenteConMotorINV31(fs.readFileSync('source-recovery/fuente-recuperado.js','utf8'));
 const p17 = fs.readFileSync('supabase/migrations/20260905120500_pm09_operation_id_global_hardening.sql','utf8');
 const p15 = fs.readFileSync('supabase/migrations/20260905115000_pm09_fecha_operacion_economica.sql','utf8');
 const p07 = fs.readFileSync('supabase/migrations/20260904135838_pm07_stock_ubicacion_y_reversos.sql','utf8');

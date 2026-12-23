@@ -5,6 +5,7 @@ on:
     branches: [pm13-p07-ia-nominas-revision]
     paths:
       - 'fuente.js'
+      - 'inventario-motor-stock-v1.js'
       - 'tools/corregir_pm13_p07_ia_nominas_revision.py'
       - 'tests/pm13/p07-ia-nominas-revision-contract.mjs'
       - 'tests/pm13/P07_IA_NOMINAS_REVISION.md'

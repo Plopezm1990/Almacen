@@ -1,9 +1,10 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
+import { fuenteConMotorINV31 } from '../helpers/motor-stock-inv31.mjs'; // INV-31: el motor de stock vive en su propio archivo
 const w={}; vm.runInNewContext(fs.readFileSync('pm12-conteo-estados-v1.js','utf8'),{globalThis:w});
 for(const file of ['fuente.js','source-recovery/fuente-recuperado.js']) {
- const src=fs.readFileSync(file,'utf8');
+ const src=fuenteConMotorINV31(fs.readFileSync(file,'utf8'));
  const extract=(start,end)=>src.slice(src.indexOf(start),src.indexOf(end,src.indexOf(start)));
  const block=extract('function crearMotorStock(', '\nfunction crearLogicaReconciliacion')+'\n'+extract('function crearLogicaConteos(', '\nfunction crearLogicaProduccion');
  const {crearMotorStock:create,crearLogicaConteos:counts}=new Function('window','todayISO','uid',block+'; return {crearMotorStock,crearLogicaConteos};')(w,()=> '2026-09-07',()=> 'unexpected-random');

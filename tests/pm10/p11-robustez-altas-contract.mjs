@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
+import { fuenteConMotorINV31 } from '../helpers/motor-stock-inv31.mjs'; // INV-31: el motor de stock vive en su propio archivo
 
-const src=fs.readFileSync('fuente.js','utf8');
+const src=fuenteConMotorINV31(fs.readFileSync('fuente.js','utf8'));
 function block(a,b,max=120000){
   const i=src.indexOf(a); assert.ok(i>=0,`falta ${a}`);
   let j=b?src.indexOf(b,i+a.length):-1; if(j<0||j-i>max) j=Math.min(src.length,i+max);
