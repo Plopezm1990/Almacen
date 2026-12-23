@@ -1416,6 +1416,39 @@
     return leerListaProductosDirectaINV16();
   }
 
+  // INV-16 (fase 4, entrega 3, paso 3b): el guardado del catálogo envía solo los productos que
+  // cambiaron, con su versión anterior, no la lista entera. El servidor (abc_productos_guardar_lista,
+  // ya en QA y producción) fusiona producto a producto y deja intactos los que no vienen, así que el
+  // resultado es el mismo, pero sin el límite de 2.000 productos por envío y con mucho menos peso.
+  // Viajan: los productos nuevos o distintos de su versión anterior, los que tienen un permiso de
+  // venta pendiente y los que faltan en la lista nueva (el servidor los rechaza, como antes).
+  // Contrato: tests/inventario/inv16d-guardado-parcial-cliente-runtime.mjs
+  function reducirEnvioProductosINV16(base, nuevo, venta) {
+    var porIdBase = {};
+    (base || []).forEach(function (p) { if (p && p.id) porIdBase[String(p.id)] = p; });
+    var conVenta = {};
+    (venta || []).forEach(function (p) { if (p && p.id) conVenta[String(p.id)] = true; });
+    var enNuevo = {};
+    var nuevoParcial = [];
+    var incluidos = {};
+    (nuevo || []).forEach(function (p) {
+      if (!p || !p.id) return;
+      var id = String(p.id);
+      enNuevo[id] = true;
+      var previo = porIdBase[id];
+      if (!previo || conVenta[id] || JSON.stringify(previo) !== JSON.stringify(p)) {
+        nuevoParcial.push(p);
+        incluidos[id] = true;
+      }
+    });
+    var baseParcial = (base || []).filter(function (p) {
+      if (!p || !p.id) return false;
+      var id = String(p.id);
+      return incluidos[id] || !enNuevo[id];
+    });
+    return { base: baseParcial, nuevo: nuevoParcial };
+  }
+
   async function guardarBloque(key, textoAnterior, textoNuevo) {
     var nuevo = JSON.parse(textoNuevo);
     if (key === "productos") nuevo = normalizarListaProductosParaRpc(nuevo);
@@ -1446,8 +1479,9 @@
         return producto && producto.id && idsNuevo[String(producto.id)];
       });
       var ventaEnviada = ventaPendiente;
+      var envio = reducirEnvioProductosINV16(base, nuevo, ventaPendiente);
       var rProductos = await window.__nubeCliente.rpc("abc_productos_guardar_lista", {
-        p_operation_id: nuevaOperacionProductos(), p_base: base, p_nuevo: nuevo,
+        p_operation_id: nuevaOperacionProductos(), p_base: envio.base, p_nuevo: envio.nuevo,
         p_venta: ventaPendiente, p_empresa_id: contexto.empresaId,
         p_local_id: contexto.localId
       });
@@ -1461,8 +1495,9 @@
         if (listaNube) {
           var rehecho = rebasarProductosContraNube(base, nuevo, listaNube);
           ventaEnviada = ventaCompatible(ventaPendiente, rehecho.nuevo);
+          var envioRehecho = reducirEnvioProductosINV16(rehecho.base, rehecho.nuevo, ventaEnviada);
           rProductos = await window.__nubeCliente.rpc("abc_productos_guardar_lista", {
-            p_operation_id: nuevaOperacionProductos(), p_base: rehecho.base, p_nuevo: rehecho.nuevo,
+            p_operation_id: nuevaOperacionProductos(), p_base: envioRehecho.base, p_nuevo: envioRehecho.nuevo,
             p_venta: ventaEnviada, p_empresa_id: contexto.empresaId,
             p_local_id: contexto.localId
           });
