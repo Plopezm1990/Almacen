@@ -15,7 +15,7 @@ INV-12 (el stock mínimo se conserva) ya se resolvió en la fase 1 junto con INV
 | [INV-07](11_ERRORES_Y_RIESGOS.md#inv-07) | El cambio y el relleno de aceite descuentan el stock en el servidor. Al eliminar el registro, el aceite vuelve. | Migración `20261223130000_inv07_aceite_servidor` aplicada en QA el 23/12 | PGlite (28) y pantalla |
 | [INV-08](11_ERRORES_Y_RIESGOS.md#inv-08) | El ajuste entre productos mueve los dos productos en una sola operación del servidor. El gasto por la diferencia se anota solo cuando el servidor lo confirma. | Migración `20261223140000_inv08_ajuste_entre_productos` aplicada en QA el 23/12 | PGlite (23) y pantalla |
 | [INV-17](11_ERRORES_Y_RIESGOS.md#inv-17) | El ABC y la rotación usan el consumo de los últimos 12 meses calculado en el servidor, no los últimos 2.000 movimientos descargados. | Migración `20261223150000_inv17_resumen_consumo` aplicada en QA el 23/12 | PGlite (19) y pantalla |
-| [INV-29](11_ERRORES_Y_RIESGOS.md#inv-29) | Sin conexión: rechazo claro | Pendiente | |
+| [INV-29](11_ERRORES_Y_RIESGOS.md#inv-29) | Regla única sin conexión: toda acción que mueve stock espera al servidor; si la red falla, se rechaza con «Sin conexión con el servidor.» y se dice en qué estado queda todo. La entrada de mercancía no confirmada se quita del equipo. | Solo pantalla, sin migración | Pantalla (con guardia de acciones) |
 
 ## INV-10: saldo inicial
 
@@ -295,3 +295,47 @@ quita la función. No hay datos que conservar: la pantalla vuelve a su cálculo 
   y sin servidor, aviso, y que el ABC, la rotación y Reportes lo usan.
 - Se ajustó `tests/pm09/la008-rotation-margin-contract.mjs`: la rotación sigue usando la familia de
   venta cuando no hay servidor, ahora dentro del resumen del servidor.
+
+## INV-29: sin conexión, rechazo claro
+
+**Antes.** Unas acciones del inventario exigían conexión y otras la aceptaban en el equipo y se
+perdían al recargar (producción, aceite, encargos, ajuste entre productos, recepción sin albarán).
+Las fases 1 y 2 pasaron todas al servidor, pero quedaban dos huecos:
+
+- los mensajes de error no distinguían un corte de red de cualquier otro fallo, y alguno enseñaba
+  el error técnico tal cual («Failed to fetch»);
+- al confirmar un albarán o recibir un pedido, la pantalla sumaba la mercancía al stock del equipo
+  antes de que el servidor confirmara. Si el servidor fallaba, avisaba del error, pero la cifra
+  subida y el movimiento se quedaban en pantalla hasta recargar.
+
+**Regla (la alternativa recomendada a corto plazo: exigir conexión).**
+
+- Ninguna acción que mueve stock dice «hecho» sin la confirmación del servidor. Con servidor
+  configurado, si la red falla, se rechaza y no cambia nada.
+- Cuando la causa es un corte (petición fallida, tiempo agotado o equipo sin red), el mensaje empieza
+  por «Sin conexión con el servidor.» y sigue con en qué estado queda todo: «No se ha guardado», «El
+  encargo sigue entregado», «El registro sigue guardado», etc. Un rechazo del propio servidor (sin
+  permiso, sin stock) no se confunde con un corte.
+- Se aplica a producción, aceite, encargos, ajuste entre productos, asiento de apertura,
+  reconciliación, decimales y stock mínimo, y entrada de mercancía. Las devoluciones, las salidas,
+  los traslados y el conteo ya rechazaban sin conexión y guardan su borrador; no cambian.
+- **Entrada de mercancía no confirmada:** si el servidor no confirma un albarán o la recepción de un
+  pedido, se quita del equipo lo que la pantalla había sumado: el stock (si una parte ya se había
+  gastado en el equipo, vuelve como déficit) y los movimientos sin confirmar. Al reintentar no se
+  vuelve a sumar en el equipo: se espera al servidor y luego se recarga su cifra.
+- En modo local, con un solo equipo y sin servidor, todo funciona como antes.
+
+**Guardia.** La prueba localiza cada acción que mueve stock en el equipo y comprueba que antes mira el
+servidor (o que solo se usa sin servidor). Si alguien añade una acción nueva que mueva stock solo en el
+equipo, la prueba falla hasta que se añada a la lista con su comprobación.
+
+**Límite.** No hay cola sin conexión: lo rechazado hay que repetirlo cuando vuelva la red. La cola
+completa con identificador visible es una tarea aparte (60–80 h según la auditoría).
+
+**En QA.** No necesita migración. Producción no se ha tocado.
+
+**Pruebas.**
+
+- `tests/inventario/inv29-sin-conexion-ui-runtime.mjs`: detección del corte, mensaje de cada acción
+  de servidor con la red cortada, marcha atrás de la entrada no confirmada, su uso en albarán y
+  pedido, y la guardia de acciones que mueven stock.

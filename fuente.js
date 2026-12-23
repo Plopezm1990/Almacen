@@ -101586,7 +101586,7 @@ async function configurarCantidadesProductoINV02(empresaId, localId, productoId,
       if (/producto_no_encontrado/.test(msg)) return { ok: false, error: "Este producto aún no se ha guardado en el servidor. Espera unos segundos y vuelve a intentarlo." };
       if (/minimo_invalido/.test(msg)) return { ok: false, error: "El stock mínimo no puede ser negativo." };
       if (/PGRST202|Could not find the function|does not exist/i.test(msg)) return { ok: false, error: "Esta opción todavía no está disponible en el servidor." };
-      return { ok: false, error: "No se pudo guardar en el servidor. Revisa la conexión e inténtalo de nuevo." };
+      return { ok: false, error: esSinConexionINV29(error) ? "Sin conexi\xF3n con el servidor. No se ha guardado el cambio; vuelve a intentarlo." : "No se pudo guardar en el servidor. Revisa la conexión e inténtalo de nuevo." };
     }
     return {
       ok: true,
@@ -101595,7 +101595,7 @@ async function configurarCantidadesProductoINV02(empresaId, localId, productoId,
       stockMinimo: data?.minimo === null || data?.minimo === void 0 ? null : Number(data.minimo)
     };
   } catch (_e) {
-    return { ok: false, error: "No se pudo guardar en el servidor. Revisa la conexión e inténtalo de nuevo." };
+    return { ok: false, error: esSinConexionINV29(_e) ? "Sin conexi\xF3n con el servidor. No se ha guardado el cambio; vuelve a intentarlo." : "No se pudo guardar en el servidor. Revisa la conexión e inténtalo de nuevo." };
   }
 }
 // FIN INV-02 cantidades
@@ -102605,6 +102605,35 @@ function esErrorTransitorioPM08(error) {
   const codigo = String(error?.code || "").toLowerCase();
   const mensaje = String(error?.message || error || "").toLowerCase();
   return !codigo && /failed to fetch|fetch failed|network|conexi[oó]n|timeout|load failed|offline/.test(mensaje);
+}
+// INV-29: regla única del inventario sin conexión. Toda acción que mueve stock espera al servidor;
+// si la red falla, se rechaza y el mensaje empieza por «Sin conexión con el servidor.» seguido de en qué
+// estado queda todo. Un rechazo del propio servidor (sin permiso, sin stock...) no es un corte.
+function esSinConexionINV29(error) {
+  if (typeof navigator !== "undefined" && navigator && navigator.onLine === false) return true;
+  return esErrorTransitorioPM08(error);
+}
+function avisoSinConexionINV29(error, mensaje) {
+  return esSinConexionINV29(error) ? `Sin conexi\xF3n con el servidor. ${mensaje}` : mensaje;
+}
+// INV-29: si el servidor no confirma una entrada de mercancía, se quita del equipo lo que la pantalla
+// había sumado: el stock (lo ya gastado vuelve como déficit) y los movimientos sin confirmar.
+function deshacerRecepcionLocalINV29({ operationId, lineasResueltas, setProductos, setMovimientos }) {
+  const porProducto = /* @__PURE__ */ new Map();
+  (lineasResueltas || []).forEach((l2) => {
+    if (!l2?.productoId) return;
+    porProducto.set(l2.productoId, (porProducto.get(l2.productoId) || 0) + (Number(l2.unidadesEntradas) || 0));
+  });
+  if (typeof setMovimientos === "function") {
+    setMovimientos((prev) => (prev || []).filter((m22) => !(m22 && !m22._pm07Servidor && m22.origen === "procesarRecepcion" && String(m22.operationId || "") === String(operationId || ""))));
+  }
+  if (typeof setProductos === "function" && porProducto.size) {
+    setProductos((prev) => (prev || []).map((p22) => {
+      if (!porProducto.has(p22.id)) return p22;
+      const teorico = Number(((Number(p22.stock) || 0) - (Number(p22.deficitPendiente) || 0) - porProducto.get(p22.id)).toFixed(6));
+      return { ...p22, stock: Math.max(0, teorico), deficitPendiente: Math.max(0, -teorico) };
+    }));
+  }
 }
 function mensajeErrorPM08(error, fallback = "No se ha podido confirmar la operaci\xF3n.") {
   const mensaje = String(error?.message || error || "");
@@ -112128,11 +112157,11 @@ async function consultarReconciliacionServidorINV09({ empresaId, localId }) {
   try {
     const cliente = await window.getSupabaseClient();
     const { data, error } = await cliente.rpc("inv09_reconciliar_stock", { p_empresa_id: empresaId, p_local_id: localId });
-    if (error || !data || data.ok !== true) return { ok: false, error: "No se pudo comprobar el stock con el servidor. Vuelve a intentarlo." };
+    if (error || !data || data.ok !== true) return { ok: false, error: avisoSinConexionINV29(error, "No se pudo comprobar el stock con el servidor. Vuelve a intentarlo.") };
     const porProducto = new Map((data.productos || []).map((f2) => [f2.productoId, f2]));
     return { ok: true, modelo: data.modelo, calculadoEn: data.calculadoEn || null, porProducto };
-  } catch {
-    return { ok: false, error: "No se pudo comprobar el stock con el servidor. Vuelve a intentarlo." };
+  } catch (errorINV29) {
+    return { ok: false, error: avisoSinConexionINV29(errorINV29, "No se pudo comprobar el stock con el servidor. Vuelve a intentarlo.") };
   }
 }
 async function registrarAperturaServidorINV10({ empresaId, localId }) {
@@ -112146,11 +112175,11 @@ async function registrarAperturaServidorINV10({ empresaId, localId }) {
       const m2 = String(error.message || "");
       if (m2.includes("no_autorizada")) return { ok: false, error: "Solo el Propietario o el Encargado pueden registrar el asiento de apertura." };
       if (m2.includes("stock_espacial_no_soportado")) return { ok: false, error: "Este local lleva el stock por espacios: el asiento de apertura no está disponible en ese modo." };
-      return { ok: false, error: "No se pudo registrar el asiento de apertura. No ha cambiado nada; vuelve a intentarlo." };
+      return { ok: false, error: avisoSinConexionINV29(error, "No se pudo registrar el asiento de apertura. No ha cambiado nada; vuelve a intentarlo.") };
     }
     return { ok: true, productos: Number(data?.productos) || 0 };
-  } catch {
-    return { ok: false, error: "No se pudo registrar el asiento de apertura. No ha cambiado nada; vuelve a intentarlo." };
+  } catch (errorINV29) {
+    return { ok: false, error: avisoSinConexionINV29(errorINV29, "No se pudo registrar el asiento de apertura. No ha cambiado nada; vuelve a intentarlo.") };
   }
 }
 function crearLogicaReconciliacion({ productos, setProductos, movimientos, setMovimientos, registrarAuditoria, localActivoId, reconciliacionServidor = null }) {
@@ -112414,7 +112443,7 @@ function mensajeErrorAjusteINV08(error, productos) {
   if (mensaje.includes("cantidad_invalida")) return { codigo: "cantidad_invalida", error: "Indica cuánto sale y cuánto entra." };
   if (mensaje.includes("stock_no_configurado") || mensaje.includes("local_inactivo")) return { codigo: "stock_no_operativo", error: "El stock de alguno de los productos no está operativo en este local." };
   if (mensaje.includes("operation_id_conflict")) return { codigo: "operation_id_conflict", error: "Este ajuste ya se guardó con otros datos. Actualiza la pantalla." };
-  return { codigo: "conflicto_persistencia", error: "No se pudo hacer el ajuste en el servidor. No ha cambiado nada; vuelve a intentarlo." };
+  return { codigo: "conflicto_persistencia", error: avisoSinConexionINV29(error, "No se pudo hacer el ajuste en el servidor. No ha cambiado nada; vuelve a intentarlo.") };
 }
 async function ajustarEntreProductosServidorINV08({ empresaId, localId, operationId, origenId, cantidadOrigen, destinoId, cantidadDestino, motivo, productos, setProductos, setMovimientos, esContextoVigente = () => true }) {
   if (typeof window === "undefined" || window.__nubeActiva !== true || typeof window.getSupabaseClient !== "function") {
@@ -113016,6 +113045,7 @@ function crearLogicaPedidos({ pedidos: pedidos2, setPedidos, productos, proveedo
       return errorValidacionPM10("conflicto_persistencia", "recepcion", "Conéctate al servidor para dar entrada a la mercancía. El pedido no se ha marcado como recibido.");
     }
     const opServidor = operationIdServidorRecepcionPedidoINV04(pedido, firmaSolicitud);
+    let aplicadoLocalINV29 = false;
 
     if (!resultado) {
     const validacion = validarRecepcionPedidoPM10({ pedido, lineas, productos, localActivoId, modo: "directo" });
@@ -113049,6 +113079,7 @@ function crearLogicaPedidos({ pedidos: pedidos2, setPedidos, productos, proveedo
       operacionesRecepcionPM11Memoria.delete(opId);
       return errorValidacionPM10("conflicto_estado_previo", "recepcion", "No se pudo completar la recepción.");
     }
+    aplicadoLocalINV29 = true;
     }
 
     const servidor = await confirmarRecepcionServidor({
@@ -113060,6 +113091,7 @@ function crearLogicaPedidos({ pedidos: pedidos2, setPedidos, productos, proveedo
       origen: "pedido"
     });
     if (!servidor || servidor.ok !== true) {
+      if (aplicadoLocalINV29) deshacerRecepcionLocalINV29({ operationId: opId, lineasResueltas: resultado.lineasResueltas, setProductos, setMovimientos });
       operacionesRecepcionPM11Memoria.set(opId, { pedidoId: pedido.id, firmaSolicitud, estado: "pendiente_servidor", resultado });
       return errorValidacionPM10("conflicto_persistencia", "recepcion", `${servidor?.error || "El servidor no confirmó la entrada de stock."} El pedido no se ha marcado como recibido; vuelve a pulsar para reintentar.`);
     }
@@ -113923,8 +113955,8 @@ function mensajeErrorProduccionINV01(error, productos, accion) {
   if (mensaje.includes("produccion_ya_anulada")) return { codigo: "ya_anulada", error: "Esta producción ya se anuló." };
   if (mensaje.includes("operation_id_conflict")) return { codigo: "operation_id_conflict", error: "Esta producción ya se registró con otros datos. Actualiza la pantalla." };
   return accion === "anular"
-    ? { codigo: "conflicto_persistencia", error: "No se pudo anular con el servidor. La producción sigue registrada; vuelve a intentarlo." }
-    : { codigo: "conflicto_persistencia", error: "No se pudo registrar la producción en el servidor. No se ha guardado; vuelve a pulsar para reintentar." };
+    ? { codigo: "conflicto_persistencia", error: avisoSinConexionINV29(error, "No se pudo anular con el servidor. La producción sigue registrada; vuelve a intentarlo.") }
+    : { codigo: "conflicto_persistencia", error: avisoSinConexionINV29(error, "No se pudo registrar la producción en el servidor. No se ha guardado; vuelve a pulsar para reintentar.") };
 }
 async function registrarProduccionServidorINV01({ empresaId, localId, operationId, consumos, elaborado, datos, productos, setProductos, setMovimientos, esContextoVigente = () => true }) {
   if (typeof window === "undefined" || window.__nubeActiva !== true || typeof window.getSupabaseClient !== "function") {
@@ -114142,7 +114174,7 @@ async function confirmarVentaEncargoServidorINV05({ empresaId, localId, encargo,
     if (mensaje.includes("no_autorizad")) return { ok: false, codigo: "no_autorizado", error: "Tu cargo no permite registrar esta venta en el local." };
     if (mensaje.includes("stock_no_configurado") || mensaje.includes("local_inactivo")) return { ok: false, codigo: "stock_no_operativo", error: "El stock de algún producto del encargo no está operativo en el local." };
     if (mensaje.includes("operation_id_conflict")) return { ok: false, codigo: "operation_id_conflict", error: "Esta entrega ya se registró con otros datos. Actualiza la pantalla y revisa el encargo." };
-    return { ok: false, codigo: "conflicto_persistencia", error: "No se pudo confirmar la entrega con el servidor. El encargo no se ha marcado como entregado; vuelve a pulsar para reintentar." };
+    return { ok: false, codigo: "conflicto_persistencia", error: avisoSinConexionINV29(error, "No se pudo confirmar la entrega con el servidor. El encargo no se ha marcado como entregado; vuelve a pulsar para reintentar.") };
   }
   try {
     await sincronizarStockPm07({ setProductos, setMovimientos, empresaId, localActivoId: localId, esContextoVigente });
@@ -114179,7 +114211,7 @@ async function revertirVentaEncargoServidorINV05({ empresaId, localId, encargo, 
     if (mensaje.includes("venta_stock_ya_revertida")) return { ok: true, replayed: true, movimientos: [] };
     if (mensaje.includes("no_autorizad")) return { ok: false, codigo: "no_autorizado", error: "Solo el Propietario o el Encargado pueden devolver un encargo entregado." };
     if (mensaje.includes("operation_id_conflict")) return { ok: false, codigo: "operation_id_conflict", error: "Esta devolución ya se registró con otros datos. Actualiza la pantalla y revisa el encargo." };
-    return { ok: false, codigo: "conflicto_persistencia", error: "No se pudo confirmar la devolución con el servidor. El encargo sigue entregado; vuelve a pulsar para reintentar." };
+    return { ok: false, codigo: "conflicto_persistencia", error: avisoSinConexionINV29(error, "No se pudo confirmar la devolución con el servidor. El encargo sigue entregado; vuelve a pulsar para reintentar.") };
   }
   try {
     await sincronizarStockPm07({ setProductos, setMovimientos, empresaId, localActivoId: localId, esContextoVigente });
@@ -120054,7 +120086,7 @@ function crearLogicaAlbaranes({
       }
       return { ...respuesta.data, costesINV11: costeINV11.ok ? costeINV11.productos : [], avisoCoste: costeINV11.ok ? null : costeINV11.error };
     } catch (error) {
-      return { ok: false, error: `No se pudo confirmar la recepción en servidor: ${error?.message || "error desconocido"}` };
+      return { ok: false, error: esSinConexionINV29(error) ? "Sin conexi\xF3n con el servidor. La entrada de mercanc\xEDa no se ha registrado; vuelve a intentarlo." : `No se pudo confirmar la recepción en servidor: ${error?.message || "error desconocido"}` };
     }
   }
   async function confirmarAlbaran(alb) {
@@ -120119,6 +120151,7 @@ function crearLogicaAlbaranes({
       documentoNumero: alb.numero
     });
     if (!recepcionServidorPM10.ok) {
+      if (!replayedRecepcionPM10) deshacerRecepcionLocalINV29({ operationId: operationIdRecepcionAlbaranINV03(alb), lineasResueltas, setProductos, setMovimientos });
       return errorValidacionPM10("conflicto_persistencia", "recepcion", recepcionServidorPM10.error);
     }
     if (pedidoLigado && !replayedRecepcionPM10) {
@@ -120605,7 +120638,7 @@ function mensajeErrorAceiteINV07(error, nombreAceite) {
   if (mensaje.includes("stock_no_configurado") || mensaje.includes("local_inactivo")) return { codigo: "stock_no_operativo", error: `El stock de ${nombre} no está operativo en este local.` };
   if (mensaje.includes("consumo_ya_anulado")) return { codigo: "ya_anulado", error: "Este registro ya se había anulado." };
   if (mensaje.includes("operation_id_conflict")) return { codigo: "operation_id_conflict", error: "Este registro ya se guardó con otros datos. Actualiza la pantalla." };
-  return { codigo: "conflicto_persistencia", error: "No se pudo guardar en el servidor. Vuelve a intentarlo." };
+  return { codigo: "conflicto_persistencia", error: avisoSinConexionINV29(error, "No se pudo guardar en el servidor. No se ha guardado; vuelve a intentarlo.") };
 }
 async function registrarConsumoAceiteServidorINV07({ empresaId, localId, operationId, productoId, cantidad, datos, productos, setProductos, setMovimientos, esContextoVigente = () => true }) {
   if (typeof window === "undefined" || window.__nubeActiva !== true || typeof window.getSupabaseClient !== "function") {
@@ -120654,7 +120687,7 @@ async function anularConsumoAceiteServidorINV07({ empresaId, localId, operationI
     if (resultado?.ok !== true) throw new Error("anulacion_respuesta_invalida");
   } catch (error) {
     const m2 = mensajeErrorAceiteINV07(error);
-    return { ok: false, codigo: m2.codigo, error: m2.codigo === "conflicto_persistencia" ? "No se pudo devolver el aceite en el servidor. El registro sigue guardado; vuelve a intentarlo." : m2.error };
+    return { ok: false, codigo: m2.codigo, error: m2.codigo === "conflicto_persistencia" ? avisoSinConexionINV29(error, "No se pudo devolver el aceite en el servidor. El registro sigue guardado; vuelve a intentarlo.") : m2.error };
   }
   try {
     await sincronizarStockPm07({ setProductos, setMovimientos, empresaId, localActivoId: localId, esContextoVigente });
