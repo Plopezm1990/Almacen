@@ -1,8 +1,10 @@
 # Fase 3 del inventario: paquete para producción
 
-Preparado el 23/12/2026. **Sin aplicar en producción**: espera la autorización expresa del
-propietario. Ningún `db push` ni `migration repair`: cada migración se aplica tal cual, una a una,
-con su nombre.
+Preparado el 23/12/2026. **Aplicado en producción el 23/12/2026**, con la autorización expresa del
+propietario: las dos migraciones en orden (versiones `20261223163034` y `20261223163056`); la
+comprobación previa y la posterior salieron bien (detalle en
+`docs/auditoria-inventario/18_AVANCE_FASE_3.md`). Ningún `db push` ni `migration repair`: cada
+migración se aplica tal cual, una a una, con su nombre.
 
 De las cuatro tareas de la fase 3, solo INV-28 toca la base. INV-20, INV-18 e INV-19 son solo
 pantalla y llegan con la publicación del programa.
