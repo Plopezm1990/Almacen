@@ -339,3 +339,5 @@ completa con identificador visible es una tarea aparte (60–80 h según la audi
 - `tests/inventario/inv29-sin-conexion-ui-runtime.mjs`: detección del corte, mensaje de cada acción
   de servidor con la red cortada, marcha atrás de la entrada no confirmada, su uso en albarán y
   pedido, y la guardia de acciones que mueven stock.
+- Se ajustaron `tests/inventario/inv02-decimales-producto-ui-runtime.mjs` y
+  `tests/inventario/inv09-reconciliacion-ui-runtime.mjs`: cargan también la regla común sin conexión.

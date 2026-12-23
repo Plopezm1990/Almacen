@@ -15,6 +15,19 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 
+// INV-29: las acciones de servidor usan la regla común sin conexión.
+function extraerINV29(src, firma) {
+  const i = src.indexOf(firma);
+  if (i < 0) return '';
+  const p = src.indexOf('{', src.indexOf(')', i));
+  let n = 0;
+  for (let j = p; j < src.length; j++) {
+    if (src[j] === '{') n++;
+    else if (src[j] === '}' && --n === 0) return src.slice(i, j + 1);
+  }
+  return '';
+}
+const reglaSinConexionINV29 = (src) => ['function esErrorTransitorioPM08(', 'function esSinConexionINV29(', 'function avisoSinConexionINV29('].map((f) => extraerINV29(src, f)).join('\n');
 function extraer(src, firma) {
   const i = src.indexOf(firma);
   assert.ok(i >= 0, `no se encuentra ${firma}`);
@@ -60,7 +73,7 @@ for (const archivo of ['fuente.js', 'source-recovery/fuente-recuperado.js']) {
   }
 
   // 3
-  const consultar = new Function('window', `${extraer(src, 'async function consultarReconciliacionServidorINV09(')}; return consultarReconciliacionServidorINV09;`);
+  const consultar = new Function('window', `${reglaSinConexionINV29(src)}\n${extraer(src, 'async function consultarReconciliacionServidorINV09(')}; return consultarReconciliacionServidorINV09;`);
   const llamadas = [];
   const win = { __nubeActiva: true, getSupabaseClient: async () => ({ rpc: async (fn, args) => { llamadas.push([fn, args]); return { data: { ok: true, modelo: 'UBICACION', productos: [{ productoId: 'P1', diferencia: -1 }] }, error: null }; } }) };
   const r = await consultar(win)({ empresaId: 'E1', localId: 'L1' });
