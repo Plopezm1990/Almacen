@@ -484,6 +484,7 @@ const EXCLUIDAS = new Set([
   // INV-16: catálogo en tabla (fase 4, entrega 3): paso 1 copia y paso 2 lectura doble (23/12).
   '20261226100000_inv16_catalogo_tablas.sql',
   '20261226110000_inv16_lectura_doble.sql',
+  '20261226120000_inv16_lectura_tabla.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -835,6 +836,9 @@ const JUSTIFICACION = {
   ],
   '20261226110000_inv16_lectura_doble.sql': [
     'tests/inventario/inv16b-lectura-doble-pglite-contract.mjs',
+  ],
+  '20261226120000_inv16_lectura_tabla.sql': [
+    'tests/inventario/inv16c-lectura-tabla-pglite-contract.mjs',
   ],
 };
 

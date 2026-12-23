@@ -1371,6 +1371,47 @@
     return consulta;
   }
 
+  // INV-16 (fase 4, entrega 3, paso 3a): el catálogo se carga con inv16_catalogo_leer, que lo da de
+  // la lista o, si el interruptor de este local está encendido, de la tabla catalogo_productos (con
+  // el mismo contenido). Si la función no existe (producción hoy), falla o responde algo inesperado,
+  // se lee la lista como siempre. Contrato: tests/inventario/inv16c-lectura-tabla-cliente-runtime.mjs
+  var catalogoLeerNoDisponibleINV16 = false;
+  async function leerListaProductosDirectaINV16() {
+    var r = await consultaKvPorClave("productos", "value").maybeSingle();
+    if (r.error) throw r.error;
+    window.__catalogoFuenteINV16 = "lista-directa";
+    if (!r.data) {
+      var sinDatos = new Error("sin datos en la nube para productos");
+      sinDatos.code = "NUBE_SIN_DATOS";
+      throw sinDatos;
+    }
+    return r.data.value;
+  }
+  async function leerProductosNubeINV16() {
+    var contexto = contextoKvActual();
+    if (!catalogoLeerNoDisponibleINV16 && contexto.empresaId && typeof window.__nubeCliente.rpc === "function") {
+      var rCat = null;
+      try {
+        rCat = await window.__nubeCliente.rpc("inv16_catalogo_leer", { p_empresa_id: contexto.empresaId, p_local_id: contexto.localId });
+      } catch (e) { rCat = null; }
+      if (rCat && rCat.error) {
+        var msg = String(rCat.error.message || "") + " " + String(rCat.error.code || "");
+        if (/PGRST202|Could not find the function|does not exist/i.test(msg)) catalogoLeerNoDisponibleINV16 = true;
+      } else if (rCat && rCat.data && rCat.data.ok === true && (rCat.data.fuente === "tabla" || rCat.data.fuente === "lista")
+          && (Array.isArray(rCat.data.productos) || rCat.data.productos === null)) {
+        if (rCat.data.productos === null) {
+          var sinLista = new Error("sin datos en la nube para productos");
+          sinLista.code = "NUBE_SIN_DATOS";
+          window.__catalogoFuenteINV16 = rCat.data.fuente;
+          throw sinLista;
+        }
+        window.__catalogoFuenteINV16 = rCat.data.fuente;
+        return rCat.data.productos;
+      }
+    }
+    return leerListaProductosDirectaINV16();
+  }
+
   async function guardarBloque(key, textoAnterior, textoNuevo) {
     var nuevo = JSON.parse(textoNuevo);
     if (key === "productos") nuevo = normalizarListaProductosParaRpc(nuevo);
@@ -1610,6 +1651,8 @@
             lista = await conTiempoLimite(leerColeccionEmpresaLocal(tablaEmpresaLocal), ESPERA_NUBE_MS);
           } else if (tablaEspecial) {
             lista = await conTiempoLimite(leerColeccionPorFila(tablaEspecial, key), ESPERA_NUBE_MS);
+          } else if (key === "productos") {
+            lista = await conTiempoLimite(leerProductosNubeINV16(), ESPERA_NUBE_MS);
           } else {
             var r = await conTiempoLimite(
               consultaKvPorClave(key, "value").maybeSingle(),
