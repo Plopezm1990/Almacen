@@ -371,3 +371,12 @@ Kardex), vistas fallar antes del cambio.
 **No probado en el navegador:** la marcha atrás de la entrada de mercancía no confirmada (INV-29) y el
 coste medio con la entrada (INV-11), porque exigen crear albaranes o pedidos de prueba; quedan cubiertos
 por sus pruebas automáticas.
+
+## Producción
+
+Paquete preparado el 23/12/2026 en
+[`supabase/production-migrations/inventario-fase2/`](../../supabase/production-migrations/inventario-fase2/README.md):
+orden, huellas, comprobaciones de solo lectura antes y después y un «deshacer» ensayado para cada
+migración. La comprobación previa en producción (solo lectura) salió bien. **Pendiente de la
+autorización del propietario**: primero las seis migraciones, después el programa.
+
