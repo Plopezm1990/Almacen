@@ -106503,6 +106503,25 @@ function GestionAlmacen() {
     }
     return empresas.length === 1 ? principal || configEmpresa || null : null;
   }, [empresas, locales, localActivoId, configEmpresa]);
+  // INV-16 (paso 2): tras cargar el catálogo y tras cada cambio, con una pausa y como mucho una vez
+  // por minuto, se pide al servidor que compare la lista con la tabla nueva.
+  const [lecturaDobleINV16, setLecturaDobleINV16] = (0, import_react4.useState)(null);
+  const ultimaLecturaDobleINV16 = (0, import_react4.useRef)(0);
+  (0, import_react4.useEffect)(() => {
+    if (!ready || !empresaDelLocalActivo?.id || !localActivoId) return void 0;
+    let vivo = true;
+    const espera = Math.max(4e3, 6e4 - (Date.now() - ultimaLecturaDobleINV16.current));
+    const temporizador = setTimeout(() => {
+      ultimaLecturaDobleINV16.current = Date.now();
+      comprobarCatalogoINV16(empresaDelLocalActivo?.id || null, localActivoId).then((r) => {
+        if (vivo) setLecturaDobleINV16(r);
+      }).catch(() => {});
+    }, espera);
+    return () => {
+      vivo = false;
+      clearTimeout(temporizador);
+    };
+  }, [ready, productos, empresaDelLocalActivo?.id, localActivoId]);
   const [permisosPM12, setPermisosPM12] = (0, import_react4.useState)(null);
   (0, import_react4.useEffect)(() => {
     let activo = true;
@@ -108468,6 +108487,7 @@ function GestionAlmacen() {
       leerHistorialPrecios: (productoId) => leerHistorialPreciosS4(empresaDelLocalActivo?.id || null, productoId),
       configurarCantidadesProducto: (productoId, datos) => configurarCantidadesProductoINV02(empresaDelLocalActivo?.id || null, localActivoId, productoId, datos),
       totalCatalogoEmpresa: productos.length,
+      avisoCatalogoINV16: lecturaDobleINV16,
       fotosProducto: empresaDelLocalActivo?.id && localActivoId ? {
         subir: (productoId, archivo) => subirFotoProductoS4(empresaDelLocalActivo.id, localActivoId, productoId, archivo),
         quitar: (ruta) => quitarFotoProductoS4(ruta)
@@ -122887,7 +122907,42 @@ function ImportarProductosINV25({ productos = [], totalCatalogoEmpresa = null, a
       aImportar > 0 ? h(Btn, { onClick: importar }, `Importar ${plural(aImportar, "producto", "productos")}`)
         : h("p", { className: "text-[12.5px]", style: { color: C2.inkSoft } }, "No hay nada que importar.")));
 }
-function Productos({ productos, proveedores, proveedorPorId, addProducto, updateProducto, deleteProducto, reactivarProducto, registrarSalida, clasificacionABC, almacenCongelado, movimientos = [], fichasCosto = [], updateFichaCosto, ajustarProductoPorOtro, leerHistorialPrecios = null, fotosProducto = null, configurarCantidadesProducto = null, totalCatalogoEmpresa = null }) {
+// INV-16 (fase 4, entrega 3, paso 2): lectura doble del catálogo. El servidor compara en el mismo
+// instante la lista de productos con la tabla nueva (catalogo_productos); aquí solo se pide el
+// resultado y se avisa si no coinciden. La lista sigue mandando: nada de esto cambia lo que se vende.
+async function comprobarCatalogoINV16(empresaId, localId) {
+  const hayConexion = typeof window !== "undefined" && window.__nubeActiva && typeof window.getSupabaseClient === "function";
+  if (!hayConexion) return { ok: false, sinConexion: true };
+  if (!empresaId) return { ok: false, sinContexto: true };
+  try {
+    const supabase = await window.getSupabaseClient();
+    const { data, error } = await supabase.rpc("inv16_catalogo_lectura_doble", { p_empresa_id: empresaId, p_local_id: localId || null });
+    if (error) {
+      const msg = String(error.message || "") + " " + String(error.code || "");
+      if (/PGRST202|Could not find the function|does not exist/i.test(msg)) return { ok: false, noDisponible: true };
+      return { ok: false, error: "No se pudo comprobar el cat\xE1logo." };
+    }
+    if (!data || data.ok !== true) return { ok: false, error: "No se pudo comprobar el cat\xE1logo." };
+    return {
+      ok: true,
+      coincide: data.coincide === true,
+      diferencias: Number(data.diferencias) || 0,
+      productosLista: Number(data.productos_lista) || 0,
+      filasTabla: Number(data.filas_tabla) || 0,
+      detalle: Array.isArray(data.detalle) ? data.detalle : []
+    };
+  } catch (_e) {
+    return { ok: false, error: "No se pudo comprobar el cat\xE1logo." };
+  }
+}
+function AvisoCatalogoINV16({ resultado }) {
+  if (!resultado || resultado.ok !== true || resultado.coincide) return null;
+  const n = Number(resultado.diferencias) || 0;
+  return import_react4.default.createElement("div", { className: "text-[12.5px] mb-3", role: "status", style: { color: C2.amber } },
+    "Comprobaci\xF3n del cat\xE1logo nuevo: ", n, n === 1 ? " diferencia" : " diferencias",
+    " con el cat\xE1logo actual. La venta no se ve afectada: se sigue usando el cat\xE1logo actual.");
+}
+function Productos({ productos, proveedores, proveedorPorId, addProducto, updateProducto, deleteProducto, reactivarProducto, registrarSalida, clasificacionABC, almacenCongelado, movimientos = [], fichasCosto = [], updateFichaCosto, ajustarProductoPorOtro, leerHistorialPrecios = null, fotosProducto = null, configurarCantidadesProducto = null, totalCatalogoEmpresa = null, avisoCatalogoINV16 = null }) {
   const submitBloqueadoProductoPM10 = import_react4.default.useRef(false);
   const [showForm, setShowForm] = (0, import_react4.useState)(false);
   const [showAjusteCruce, setShowAjusteCruce] = (0, import_react4.useState)(false);
@@ -123131,7 +123186,7 @@ function Productos({ productos, proveedores, proveedorPorId, addProducto, update
   return /* @__PURE__ */ import_react4.default.createElement("div", { className: "la-productos-vista" }, /* @__PURE__ */ import_react4.default.createElement(SectionTitle, { action: /* @__PURE__ */ import_react4.default.createElement("div", { className: "la-productos-acciones flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => {
     setShowAjusteCruce(true);
     setErrorCruce("");
-  } }, /* @__PURE__ */ import_react4.default.createElement(ArrowLeftRight, { size: 15 }), " Ajuste entre productos"), /* INV-25 */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setShowImportINV25(true) }, import_react4.default.createElement(Upload, { size: 15 }), " Importar / exportar"), /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: () => setShowForm((s22) => !s22) }, /* @__PURE__ */ import_react4.default.createElement(Plus, { size: 15 }), " Nuevo producto")) }, "Productos"), showImportINV25 && import_react4.default.createElement(Modal, { onClose: () => setShowImportINV25(false), title: "Importar y exportar productos", ancho: "max-w-3xl" }, import_react4.default.createElement(ImportarProductosINV25, { productos, totalCatalogoEmpresa, addProducto, updateProducto, onCerrar: () => setShowImportINV25(false) })), avisoCruceINV08 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-3", role: "status", style: { color: C2.amber } }, avisoCruceINV08), almacenCongelado && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: C2.amberSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-start gap-2 text-[12.5px]" }, /* @__PURE__ */ import_react4.default.createElement(TriangleAlert, { size: 16, color: C2.amber, style: { marginTop: 2, flexShrink: 0 } }), /* @__PURE__ */ import_react4.default.createElement("span", null, /* @__PURE__ */ import_react4.default.createElement("b", null, "Almac\xE9n congelado por conteo en curso."), " Las entradas y salidas est\xE1n bloqueadas hasta que finalices el conteo en Inventario ciego."))), showForm && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => {
+  } }, /* @__PURE__ */ import_react4.default.createElement(ArrowLeftRight, { size: 15 }), " Ajuste entre productos"), /* INV-25 */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setShowImportINV25(true) }, import_react4.default.createElement(Upload, { size: 15 }), " Importar / exportar"), /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: () => setShowForm((s22) => !s22) }, /* @__PURE__ */ import_react4.default.createElement(Plus, { size: 15 }), " Nuevo producto")) }, "Productos"), showImportINV25 && import_react4.default.createElement(Modal, { onClose: () => setShowImportINV25(false), title: "Importar y exportar productos", ancho: "max-w-3xl" }, import_react4.default.createElement(ImportarProductosINV25, { productos, totalCatalogoEmpresa, addProducto, updateProducto, onCerrar: () => setShowImportINV25(false) })), /* INV-16 */ import_react4.default.createElement(AvisoCatalogoINV16, { resultado: avisoCatalogoINV16 }), avisoCruceINV08 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-3", role: "status", style: { color: C2.amber } }, avisoCruceINV08), almacenCongelado && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: C2.amberSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-start gap-2 text-[12.5px]" }, /* @__PURE__ */ import_react4.default.createElement(TriangleAlert, { size: 16, color: C2.amber, style: { marginTop: 2, flexShrink: 0 } }), /* @__PURE__ */ import_react4.default.createElement("span", null, /* @__PURE__ */ import_react4.default.createElement("b", null, "Almac\xE9n congelado por conteo en curso."), " Las entradas y salidas est\xE1n bloqueadas hasta que finalices el conteo en Inventario ciego."))), showForm && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => {
     setShowForm(false);
     setError("");
   }, title: "Nuevo producto", ancho: "max-w-3xl" }, /* @__PURE__ */ import_react4.default.createElement(Bloque, { titulo: "1 \xB7 Identificaci\xF3n" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid md:grid-cols-3 gap-x-4" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Nombre" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: form.nombre, onChange: (e2) => setForm({ ...form, nombre: e2.target.value }) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "C\xF3digo / SKU (opcional)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: form.codigo, onChange: (e2) => setForm({ ...form, codigo: e2.target.value }), placeholder: "Interno o de proveedor" })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Categor\xEDa" }, /* @__PURE__ */ import_react4.default.createElement(CampoCategoria, { value: form.categoria, onChange: (v22) => setForm({ ...form, categoria: v22 }), enUso: productos.map((p3) => p3.categoria) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Departamento" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: form.departamento, onChange: (e2) => setForm({ ...form, departamento: e2.target.value }), className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } }, DEPARTAMENTOS.map((d2) => /* @__PURE__ */ import_react4.default.createElement("option", { key: d2, value: d2 }, d2)))), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Unidad de medida (c\xF3mo lo cuentas)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: form.unidad, onChange: (e2) => setForm({ ...form, unidad: e2.target.value, fraccionable: fraccTocadoINV02 ? form.fraccionable === true : unidadAdmiteDecimalesINV02(e2.target.value) }), placeholder: "unidad, kg, botella\u2026" })), /* INV-02 */ /* @__PURE__ */ import_react4.default.createElement(Field, { label: "\xBFSe cuenta con decimales?" }, /* @__PURE__ */ import_react4.default.createElement("label", { className: "flex items-center gap-2 text-[13px] py-2" }, /* @__PURE__ */ import_react4.default.createElement("input", { type: "checkbox", checked: form.fraccionable === true, onChange: (e2) => {
