@@ -166,7 +166,7 @@ por separado.
 
 | Paso | Qué | Estado |
 |---|---|---|
-| 1 | Tabla `catalogo_productos`, copia inicial y doble escritura (espejo de la lista) | Preparado y probado en PGlite; sin aplicar en QA |
+| 1 | Tabla `catalogo_productos`, copia inicial y doble escritura (espejo de la lista) | Aplicado en QA (23/12/2026); sin aplicar en producción |
 | 2 | Lectura doble: la pantalla compara lista y tabla y avisa si no coinciden | Pendiente |
 | 3 | Interruptor por local para leer solo de la tabla; guardar un producto sin reescribir la lista | Pendiente |
 | 4 | Claves foráneas (INV-30) y aviso de duplicados con «Fusionar» (INV-35) | Pendiente |
@@ -212,3 +212,24 @@ error bloquee el guardado y olvidar quitar los permisos. La prueba detectó las 
 PGlite completa pasa.
 
 Paquete de producción en `supabase/production-migrations/inventario-fase4/`.
+
+### Aplicación en QA (23/12/2026)
+
+Con la autorización del propietario. La migración se aplicó tal cual (md5
+`a717ea86cf7f0b207fcd82584fc98d63`); QA la registró con la versión `20261223193711`.
+
+| Comprobación | Antes | Después |
+|---|---|---|
+| Tabla, incidencias y disparador | No existían | Creados; disparador activo |
+| Empresas con catálogo / productos | 12 / 420 | 420 filas en la tabla |
+| Ids repetidos / productos sin id | 0 / 0 | — |
+| Diferencias entre lista y tabla | — | 0 |
+| Incidencias del espejo | — | 0 |
+| RLS de la tabla | — | Activa |
+| Permisos web sobre tablas y funciones nuevas | — | 0 |
+| Huella de la lista de QA-EMP-A | `9a0f5542…` | `9a0f5542…` (sin cambios) |
+| Movimientos de QA-A1 | 1588 | 1588 |
+
+La doble escritura con un guardado real desde la pantalla se comprobará en la prueba en el
+navegador del paso 2.
+

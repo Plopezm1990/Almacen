@@ -8,7 +8,7 @@ Las entregas 1 (INV-25) y 2 (INV-31) no tocan la base.
 
 ## Entrega 3, paso 1 · Catálogo en tabla (INV-16)
 
-**Estado: preparado. No aplicado en QA ni en producción.**
+**Estado: aplicado en QA el 23/12/2026 (versión `20261223193711`; comprobación posterior correcta). No aplicado en producción.**
 
 | Paso | Archivo | md5 |
 |---|---|---|
