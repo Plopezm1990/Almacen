@@ -168,7 +168,7 @@ por separado.
 |---|---|---|
 | 1 | Tabla `catalogo_productos`, copia inicial y doble escritura (espejo de la lista) | Aplicado en QA (23/12/2026); sin aplicar en producción |
 | 2 | Lectura doble: la pantalla compara lista y tabla y avisa si no coinciden | Aplicado en QA (23/12/2026); sin aplicar en producción |
-| 3a | Interruptor por local para leer el catálogo de la tabla | Preparado; sin aplicar |
+| 3a | Interruptor por local para leer el catálogo de la tabla | Aplicado en QA (23/12/2026), interruptores apagados; sin aplicar en producción |
 | 3b | Guardar un producto sin enviar la lista entera | Pendiente |
 | 4 | Claves foráneas (INV-30) y aviso de duplicados con «Fusionar» (INV-35) | Pendiente |
 | 5 | La lista queda solo como copia de seguridad | Pendiente |
@@ -318,7 +318,7 @@ Web construida desde la rama (`fuente.js?v=inventario-f4e3b-20261223`), con la c
 
 Queda en QA-EMP-A el producto de prueba «QA Importación aceite» (local QA-A2, coste 3,55).
 
-### Paso 3a: interruptor por local para leer de la tabla (preparado, sin aplicar)
+### Paso 3a: interruptor por local para leer de la tabla (aplicado en QA)
 
 El paso 3 se divide en dos partes que se pueden parar por separado: 3a (leer de la tabla) y 3b
 (guardar un producto sin enviar la lista entera).
@@ -360,3 +360,48 @@ Pruebas:
   no cambian. Falló antes de escribir el código.
 - La versión de caché del archivo pasa a `inv16c-20261223`. Se actualizaron las tres pruebas que la
   fijan, y `tests/rediseno/fixtures/arranque-rpc.json` clasifica la llamada nueva como `tras_validar`.
+
+### Aplicación del paso 3a en QA y prueba en el navegador (23/12/2026)
+
+Con la autorización del propietario. La migración se aplicó tal cual (md5
+`b7afb179cb998926fea8792e589ce9d7`); QA la registró con la versión `20261223202853`.
+
+- **Antes:** 421 filas, 0 diferencias y 0 incidencias.
+- **Después:** 0 interruptores. authenticated puede ejecutar la lectura, pero no encender el
+  interruptor ni leer su tabla; anon no puede nada. Siguen sin haber diferencias.
+
+**Lo que encontró la prueba y se corrigió.** En la primera carga del Propietario la pantalla no
+llamó a la función. El catálogo que de verdad llega a la pantalla no lo trae la carga del arranque,
+que aún no conoce la empresa y usa la copia del equipo. Lo trae `sincronizarContextoPm07` en
+`fuente.js`, que leía la lista directamente.
+
+Ahora esa función también pasa por `inv16_catalogo_leer`, y vuelve a la lista si la función no
+existe o falla. Prueba nueva: `tests/inventario/inv16c-sincronizar-contexto-runtime.mjs`, que
+ejecuta la función real de `fuente.js` y comprueba que el espejo es idéntico. Falló antes del
+cambio. La versión de caché de `fuente.js` pasa a `inventario-f4e3c-20261223`.
+
+Los empleados no pasan por ahí: reciben el catálogo de su local del contexto que prepara el servidor
+(`edge-auth-patch.js`). Ese camino se cambiará en el paso 5, antes de dejar la lista solo como copia.
+
+**Prueba en el navegador.** QA-A2, Propietario (cuenta de pruebas reactivada solo para la prueba),
+web construida desde la rama, ninguna petición a producción:
+
+| Prueba | Resultado |
+|---|---|
+| Interruptor apagado | La pantalla carga por la función: lista, 41 productos |
+| Interruptor encendido solo en QA-EMP-A / QA-A2 | Carga de la tabla: 41 productos, idénticos |
+| Guardar con el interruptor encendido | Importación «1 actualizado» (coste del aceite de prueba 3,55 → 3,60). Al recargar, llega 3,60 desde la tabla |
+| TPV con el interruptor encendido | El catálogo sale de la tabla y «Agua 50 cl (QA)» se añade al carrito |
+| Interruptor apagado otra vez | Vuelve a cargar la lista (41 productos, coste 3,60) |
+
+No se cobró ninguna venta: en QA-A2 no había caja abierta y abrir y cerrar una deja un día de caja
+registrado. Como el TPV trabaja con el catálogo ya cargado, que es idéntico venga de donde venga,
+se comprobó que se carga de la tabla y que se puede añadir al carrito. El carrito quedó vacío.
+
+**Al terminar:**
+
+- interruptores encendidos: 0;
+- diferencias e incidencias: 0;
+- huella de la lista de QA-EMP-B sin cambios;
+- movimientos de QA-A1 / QA-A2: 1588 / 86, sin cambios;
+- cuenta de pruebas bloqueada, sin sesiones, con perfil y membresía inactivos.

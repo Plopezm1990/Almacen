@@ -65,7 +65,7 @@ espejo y la comparación como en el paso 1. La pantalla sigue funcionando sin la
 
 ## Entrega 3, paso 3a · Leer el catálogo de la tabla (INV-16)
 
-**Estado: preparado. No aplicado en QA ni en producción.** Requiere los pasos 1 y 2.
+**Estado: aplicado en QA el 23/12/2026 (versión `20261223202853`; interruptores apagados). No aplicado en producción.** Requiere los pasos 1 y 2. La pantalla necesita además la versión de `fuente.js` `inventario-f4e3c-20261223` o posterior.
 
 | Paso | Archivo | md5 |
 |---|---|---|
