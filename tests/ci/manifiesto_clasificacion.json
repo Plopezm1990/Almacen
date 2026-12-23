@@ -1,8 +1,8 @@
 {
   "schema": "la-suite-puerta-ci-inventario-v1",
-  "total_inventory": 531,
+  "total_inventory": 532,
   "expected_counts": {
-    "active_contract": 514,
+    "active_contract": 515,
     "historical_expected_fail": 1,
     "utility": 11,
     "diagnostic": 5
@@ -21,7 +21,7 @@
       "diagnostic": 0
     },
     "pglite": {
-      "active_contract": 50,
+      "active_contract": 51,
       "historical_expected_fail": 0,
       "utility": 1,
       "diagnostic": 0
@@ -2689,6 +2689,11 @@
       "path": "tests/inventario/inv19-mermas-cocina-ui-runtime.mjs",
       "classification": "active_contract",
       "environment": "node"
+    },
+    {
+      "path": "tests/inventario/inv28-merma-aprobacion-pglite-contract.mjs",
+      "classification": "active_contract",
+      "environment": "pglite"
     }
   ]
 }
