@@ -169,7 +169,7 @@ por separado.
 | 1 | Tabla `catalogo_productos`, copia inicial y doble escritura (espejo de la lista) | Aplicado en QA (23/12/2026); sin aplicar en producción |
 | 2 | Lectura doble: la pantalla compara lista y tabla y avisa si no coinciden | Aplicado en QA (23/12/2026); sin aplicar en producción |
 | 3a | Interruptor por local para leer el catálogo de la tabla | Aplicado en QA (23/12/2026), interruptores apagados; sin aplicar en producción |
-| 3b | Guardar un producto sin enviar la lista entera | Preparado (solo pantalla, sin migración); sin probar en QA ni publicar |
+| 3b | Guardar un producto sin enviar la lista entera | Probado en QA-A2 (23/12/2026); solo pantalla, sin migración; sin publicar |
 | 4 | Claves foráneas (INV-30) y aviso de duplicados con «Fusionar» (INV-35) | Pendiente |
 | 5 | La lista queda solo como copia de seguridad | Pendiente |
 
@@ -406,7 +406,7 @@ se comprobó que se carga de la tabla y que se puede añadir al carrito. El carr
 - movimientos de QA-A1 / QA-A2: 1588 / 86, sin cambios;
 - cuenta de pruebas bloqueada, sin sesiones, con perfil y membresía inactivos.
 
-### Paso 3b: guardar un producto sin enviar la lista entera (preparado)
+### Paso 3b: guardar un producto sin enviar la lista entera (probado en QA)
 
 **Qué cambia.** Hasta ahora, al guardar el catálogo la pantalla enviaba al servidor la lista entera
 dos veces: como estaba antes y como queda. Ahora envía solo:
@@ -456,3 +456,35 @@ envío y en el reintento tras un conflicto). Versión de caché `inv16d-20261223
 
 **Deshacer.** Volver a publicar la versión anterior de `index-storage-bootstrap.js`. No hay nada en la
 base que deshacer.
+
+### Prueba del paso 3b en el navegador (23/12/2026)
+
+QA-A2, como Propietario. La cuenta de pruebas se reactivó solo para la prueba. Se usó la web
+construida desde la rama (`index-storage-bootstrap.js?v=inv16d-20261223`) y no se hizo ninguna
+petición a producción. Se apuntó lo que viajaba en cada guardado.
+
+- **Al abrir la pantalla** hubo dos guardados automáticos:
+  - uno con un producto antiguo;
+  - otro vacío.
+
+  El servidor no cambió nada y devolvió los 41 productos.
+- **Importación** del aceite de prueba, con el coste de 3,60 a 3,65: «1 actualizado».
+  - Viajaron 4 productos en unos 3,5 KB: el aceite y tres con diferencias solo en campos que
+    calcula el servidor. Con el envío anterior habrían viajado los 41 dos veces (unos 41 KB, porque
+    la lista ocupa 20,6 KB).
+  - El servidor cambió solo el aceite y devolvió la lista entera.
+- **Al recargar** llega 3,65.
+
+En la base:
+
+- **Catálogo:**
+  - 41 productos;
+  - los otros 40 idénticos a antes de la prueba (misma huella);
+  - el aceite a 3,65 en la lista y en la tabla.
+- **Espejo:** 0 diferencias y 0 incidencias.
+- **Sin cambios:**
+  - huella de la lista de QA-EMP-B;
+  - movimientos de QA-A1 / QA-A2 (1588 / 86).
+- **Cuenta de pruebas:** bloqueada, sin sesiones, con perfil y membresía inactivos.
+
+Queda en QA-EMP-A el producto de prueba «QA Importación aceite», ahora con coste 3,65.
