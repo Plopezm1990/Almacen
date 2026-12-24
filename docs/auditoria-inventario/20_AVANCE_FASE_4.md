@@ -1400,10 +1400,10 @@ resumen del servidor fallando a propósito. Lo cubre la prueba con el motor real
 | Paso | Qué | Estado |
 |---|---|---|
 | 1 | Recetas en el servidor e interruptor por local (apagado) | Aplicado en QA (24/12/2026); sin publicar |
-| 2 | Pantalla de Fichas: «se fabrica antes» o «se prepara al momento»; interruptor del local en Fichas | Hecho en local (24/12/2026); sin probar en QA-A2 y sin publicar |
-| 3 | Al vender, descontar los ingredientes en el servidor, sin impedir cobrar (opción A) | Aplicado en QA (24/12/2026); sin probar en QA-A2 y sin publicar |
-| 4 | La venta con receta se ve en tickets, resultados y caja; aviso de lo que faltó al vender | Aplicado en QA (24/12/2026); sin probar en QA-A2 y sin publicar |
-| 5 | Prueba en QA-A2 y paquete para producción con el interruptor apagado | Pendiente |
+| 2 | Pantalla de Fichas: «se fabrica antes» o «se prepara al momento»; interruptor del local en Fichas | Probado en QA-A2 (24/12/2026); sin publicar |
+| 3 | Al vender, descontar los ingredientes en el servidor, sin impedir cobrar (opción A) | Aplicado en QA y probado en QA-A2 (24/12/2026); sin publicar |
+| 4 | La venta con receta se ve en tickets, resultados y caja; aviso de lo que faltó al vender | Aplicado en QA y probado en QA-A2 (24/12/2026); sin publicar |
+| 5 | Prueba en QA-A2 y paquete para producción con el interruptor apagado | Prueba hecha (24/12/2026): vender funciona; quedan 3 fallos por arreglar (abajo). Paquete pendiente |
 
 ### Punto de partida (24/12/2026, solo lectura)
 
@@ -1667,6 +1667,7 @@ de pruebas una sola vez.
   producto.
 - Una venta con receta no se puede devolver ni anular desde el historial antiguo: esas funciones solo
   aceptan ventas del propio producto y responden «venta no encontrada». Se anula desde el TPV.
+  *(La prueba del paso 5 vio que esto no vale para una venta ya cobrada: ver su punto 1.)*
 - Si un local pasa a stock por espacios después de vender con receta, anular esas ventas solo
   corrige el stock del local.
 - El aviso de lo que faltó al vender es el paso 4. Hasta entonces, los faltantes se guardan pero no se
@@ -1863,3 +1864,116 @@ servidor, con receta o sin ella. Conviene tratarlo en una entrega propia.
 
 **Siguiente:** el paso 5. Es la prueba de los pasos 2, 3 y 4 juntos en QA-A2 con la cuenta de pruebas,
 que hay que reactivar con tu permiso. Incluye medir el tiempo de cobro y las ventas simultáneas.
+
+### Paso 5: prueba de los pasos 2, 3 y 4 juntos en QA-A2 (24/12/2026)
+
+QA-A2, como Propietario, con la web construida desde la rama (`fuente.js?v=inv13c-20261224`). No hubo
+peticiones a producción ni errores de la página. La cuenta de pruebas se reactivó solo para la prueba,
+con tu permiso, y queda desactivada al final.
+
+**Preparación:**
+- Ficha «Tostada con tomate (QA)», enlazada al producto, marcada «Se prepara al momento».
+  - Ingredientes: queso al corte 0,05 kg y aceite 0,01 l.
+  - El aceite tenía stock 0 a propósito, para ver el aviso de lo que falta.
+  - Se guardó en el servidor en 0,3 s.
+- Interruptor «Recetas al vender» encendido solo en QA-A2. Se enciende sin ventana de confirmación.
+- Ruta de cocina para la tostada. Cualquier producto «que se prepara» la necesita para venderse, con
+  receta o sin ella; sin ruta, el cobro rápido falla con «producto sin ruta de preparación».
+
+**Lo que se vendió y lo que pasó** (todo en efectivo):
+
+| Caso | Qué bajó | Correcto |
+|---|---|---|
+| Mesa: guardar y enviar | Nada | Sí |
+| Mesa: iniciar preparación | Queso −0,05. La tostada queda como venta de 2,20 € sin tocar su stock. Se apunta que faltó 0,01 l de aceite | Sí |
+| Mesa: cancelar la línea ya preparada | Merma de comanda del queso (no vuelve: se usó). Lo que faltó se queda apuntado | Sí |
+| Barra: enviar y cobrar 2,20 € | Queso −0,05 al enviar. Preparar, servir y cerrar la cuenta no lo vuelven a bajar | Sí |
+| Barra: pedido en borrador cancelado | Nada | Sí |
+| 5 ventas rápidas de la tostada | Queso −0,05 cada una | Sí |
+| 2 de esas 5 a la vez, desde dos navegadores | Se cobraron las dos. La segunda esperó 0,2 s a la primera. Queso −0,10 y dos faltantes | Sí |
+
+- Al terminar:
+  - el queso pasó de 5 a 4,65 kg en el piso: 7 platos × 0,05;
+  - la tostada siguió con 150 unidades;
+  - quedaron 7 faltantes de aceite.
+- **Caja:** esperaba 67,16 €, que son 50 € de fondo más 6 tostadas cobradas (13,20 €) y 4 aguas
+  (3,96 €). La mesa cancelada no entra. Se contó 67,16 € y se cerró la sesión con diferencia 0.
+- **Pantallas:**
+  - el Resumen de almacén enseña «Faltó al vender con receta» con el aceite, lo que faltó y en
+    cuántas ventas;
+  - Devoluciones avisa de que las ventas con receta no salen en su lista y manda al reembolso
+    económico.
+
+**Tiempo de la venta rápida en el servidor** (`abc_venta_rapida_efectivo`):
+
+| | Muestras | Lo normal |
+|---|---|---|
+| Con receta (tostada) | 1,13 · 2,01 · 1,13 · 1,25 · 1,20 s | unos 1,2 s |
+| Sin receta (agua) | 0,82 · 0,97 · 0,65 · 1,20 s | unos 0,9 s |
+
+- La receta añade unos 0,3 s por venta. Los 2,0 s fueron la primera venta de una tanda.
+- Después, el ticket (`abc_c07d_emitir_checkout`) tarda entre 0,3 y 0,56 s, con receta o sin ella.
+
+**Lo que enseñó la prueba:**
+
+1. **Una venta con receta ya cobrada no se puede anular** (de esta entrega; hay que arreglarlo antes de
+   encender el interruptor en un local real).
+   - En el «Historial de ventas» del TPV, «Anular venta» falla con «No se pudo confirmar la anulación con
+     el servidor».
+   - El servidor responde «venta no encontrada». La función de anular (`revertir_venta_stock_carrito`)
+     busca una venta del propio producto, y la de receta es un consumo de ingredientes.
+   - El paso 3 decía «se anula desde el TPV». Una venta rápida o una cuenta ya cobrada no tienen línea
+     que cancelar, así que hoy no hay forma de anularlas. Solo queda el reembolso económico, y los
+     ingredientes no vuelven.
+2. **La ventana «Anular esta venta» sale detrás del historial** (ya pasaba antes; afecta a todas las
+   ventas).
+   - Desde la pantalla «Historial de ventas» del TPV, la ventana de confirmación no se ve y no se puede
+     pulsar «Sí, anular la venta». Solo aparece al volver al TPV.
+   - Viene del cambio del 18/11/2026 que separó el historial de la pantalla de cobro (`ba449c3e`). Está
+     también en producción.
+3. **«Historial de producto» no entiende las ventas con receta** (de esta entrega; es de pantalla).
+   - Enseña cada venta del plato como «−1,00 CONFIRMACION_VENTA», aunque su stock no se mueve.
+   - Los ingredientes salen con el código «RECETA_AL_VENDER».
+   - Las etiquetas claras del paso 4 solo están en el Kardex de Productos.
+   - El bloque «Movimiento reciente de almacén» del Resumen hace lo mismo, y suma esas ventas a
+     «Salidas totales».
+4. **Una línea cancelada después de prepararla sigue contando como venta** (ya pasaba antes; afecta a
+   todos los productos).
+   - En el historial de ventas del TPV queda como «ACTIVA» y suma en «Total vigente» y en «Ventas
+     registradas» de Inicio, aunque no se cobró.
+   - Pasa igual con un agua de QA-A2 del 12/12 (V-20261212-FA769B).
+   - La caja sí está bien. Por la misma razón, el aviso de Devoluciones cuenta esa tostada entre las
+     ventas con receta.
+5. **Guardar una ficha enlazada cambia el precio y el coste del producto** (ya pasaba antes).
+   - La ficha avisa antes de guardar, pero, si no se rellena el precio de carta, se queda el precio
+     calculado.
+   - En la prueba la tostada pasó de 2,20 € a 0,20 €. Se corrigió en la ficha.
+6. **Detalles menores:**
+   - Para dar ruta de cocina a un producto hay que tener antes una cuenta abierta en ese navegador. Si
+     no, la pantalla avisa y no guarda. Tampoco hay forma de quitar una ruta.
+   - El importe de la venta del plato se guarda como texto («2.20000000») en barra y venta rápida, y
+     como número en mesa. La pantalla lee bien los dos.
+
+**Cómo queda QA:**
+- Interruptor apagado en QA-A2. Ficha borrada (la lista de fichas tiene la misma huella que al empezar,
+  `8db544da…`). No hay recetas guardadas.
+- La tostada vuelve a 2,20 € y coste 0. El coste lo había puesto la ficha (0,04 €) y se devolvió a mano
+  en la lista de productos.
+  - La huella de esa lista no coincide con la de partida (`399dd049…`). La foto de partida guardó solo
+    la huella, así que no se puede saber qué más cambió. El precio del catálogo del TPV sí es el de
+    antes (2,00 € sin IVA, 2,20 € con IVA).
+- Quedan en QA-A2, como en otras pruebas:
+  - las ventas y movimientos de la prueba;
+  - los 7 faltantes de aceite, que se ven en el Resumen durante 7 días;
+  - la ruta de cocina de la tostada.
+- La sesión de caja de la prueba está cerrada con diferencia 0.
+- Cuentas:
+  - las dos de barra están cerradas;
+  - la de mesa queda abierta sin nada por cobrar. «Cerrar cuentas sin actividad» solo la cierra cuando
+    lleva una hora sin pedidos.
+- QA-A1 sin cambios: la misma huella de stock, 1.588 movimientos y 157 líneas de pedido.
+- Producción no se ha tocado.
+
+**Siguiente:** arreglar los puntos 1, 2 y 3 (paso 5b, con pruebas primero) y repetir la prueba en
+QA-A2. Después, el paquete para producción con el interruptor apagado. Los puntos 4 y 5 son anteriores y
+afectan a todo; conviene tratarlos aparte.
