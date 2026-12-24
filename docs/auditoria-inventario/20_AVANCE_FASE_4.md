@@ -1403,7 +1403,7 @@ resumen del servidor fallando a propósito. Lo cubre la prueba con el motor real
 | 2 | Pantalla de Fichas: «se fabrica antes» o «se prepara al momento»; interruptor del local en Fichas | Probado en QA-A2 (24/12/2026); sin publicar |
 | 3 | Al vender, descontar los ingredientes en el servidor, sin impedir cobrar (opción A) | Aplicado en QA y probado en QA-A2 (24/12/2026); sin publicar |
 | 4 | La venta con receta se ve en tickets, resultados y caja; aviso de lo que faltó al vender | Aplicado en QA y probado en QA-A2 (24/12/2026); sin publicar |
-| 5 | Prueba en QA-A2 y paquete para producción con el interruptor apagado | Prueba hecha (24/12/2026): vender funciona. Los 3 fallos, arreglados (pasos 5b y 5c, sin publicar). Paquete pendiente |
+| 5 | Prueba en QA-A2 y paquete para producción con el interruptor apagado | Prueba hecha (24/12/2026): vender funciona. Los 3 fallos, arreglados y repetidos en QA-A2 (pasos 5b, 5c y 5d, sin publicar). Paquete pendiente |
 
 ### Punto de partida (24/12/2026, solo lectura)
 
@@ -2104,3 +2104,70 @@ Solo pantalla, sin migración. `fuente.js` pasa a la versión `inv13p6-20261224`
 **Siguiente:** repetir en QA-A2 la prueba de los pasos 5b y 5c con una venta real con ticket. Hace falta
 reactivar la cuenta de pruebas. Después, el paquete para producción con el interruptor de recetas
 apagado.
+
+### Paso 5d: prueba en QA-A2 de los pasos 5b y 5c, y arreglo del historial con traspasos (24/12/2026; sin publicar)
+
+QA-A2, como Propietario, con la web construida desde la rama. La cuenta de pruebas se reactivó con tu
+permiso, con una contraseña nueva al azar que solo estuvo en el equipo de trabajo durante la prueba. No
+hubo peticiones a producción ni errores de la página.
+
+**Lo que salió al empezar: en QA-A2 el aviso no aparecía.**
+- En el historial del TPV, todas las ventas salían con «—» como forma de pago y seguían ofreciendo
+  «Anular venta», también las cobradas con ticket.
+- Causa: el traspaso entre espacios del servidor (`trasladar_stock_espacio`, de la entrega de espacios
+  del 21/12/2026) guarda en su movimiento `linea_id = '0'`, que es su número de línea, no una línea de
+  pedido.
+  - Al cargar, la pantalla juntaba ese «0» con las líneas de pedido de las ventas y las pedía todas a la
+    vez.
+  - El servidor rechaza la consulta entera porque «0» no es un identificador válido. Sin esas líneas,
+    ninguna venta encontraba su cuenta, su cobro ni su ticket.
+  - En QA-A2 había dos traspasos así, del 21/12.
+- Producción, solo leída: la función de traspaso ya está, pero todavía no hay ningún movimiento así (0).
+  El primer traspaso que hiciera un local real le dejaría el historial igual. Este arreglo lo evita.
+
+**Arreglo** (`inventario-motor-stock-v1.js`, solo pantalla, sin migración):
+- Al servidor solo se le piden identificadores de línea válidos.
+- `index.html` pide la versión nueva del motor, `inv13p7-20261224`.
+
+**Pruebas:**
+- Nueva, `tests/inventario/inv13-paso5d-historial-con-traspaso-runtime.mjs`. Ejecuta la sincronización
+  real del motor contra un servidor falso que, como el de verdad, rechaza la consulta si lleva un
+  identificador no válido.
+  - Primero falló, igual que en QA-A2: venta sin cuenta, sin cobro, sin ticket y sin forma de pago.
+  - Con el arreglo pasan sus 11 comprobaciones.
+- La prueba antigua del historial tras cobrar (`h52`) usaba «ln1» como línea de pedido. Ahora usa un
+  identificador válido, como en la base real. Comprueba lo mismo.
+- La batería completa pasa 451 de 452. Solo falla `tests/netlify-publish-boundary.mjs`, que falla
+  siempre.
+
+**Prueba en QA-A2 con el arreglo:**
+- El historial vuelve a enseñar «Efectivo» en las ventas.
+- Venta rápida de un agua (0,99 €) con ticket: sale el aviso «Esta venta se cobró con ticket», con
+  «Reembolso económico» y «Devolución de cliente», y sin «Anular venta».
+- Una tostada con receta de la prueba anterior: sale el aviso con la explicación de las recetas y solo
+  «Reembolso económico».
+- «Reembolso económico» abre Devoluciones en ese apartado con el pago del agua ya elegido. Se reembolsó
+  el importe entero (0,99 €) en efectivo y el servidor lo confirmó con un solo movimiento negativo de
+  caja.
+- Después, el historial marca el agua como «Reembolsada 0,99 €», con neto 0,00 € y sin aviso ni
+  «Anular».
+- El Resumen de almacén y el Historial de producto de la tostada y del queso enseñan las ventas con
+  receta con sus etiquetas, sin códigos internos.
+  - La tostada sale con «±0,00 Venta confirmada · con receta (bajan los ingredientes)».
+  - El queso sale con «−0,05 Venta con receta · Tostada con tomate (QA)».
+- En la ventana de «Anular» de una venta sin ticket no se pudo mirar: con el servidor, todas las ventas
+  llevan ticket. Esa parte se comprobó en el paso 5b, en modo local.
+
+**Cómo queda QA:**
+- La caja de la prueba se cerró definitivamente:
+  - esperado 50,00 € (fondo 50,00 € + venta 0,99 € − reembolso 0,99 €);
+  - contado 50,00 €, diferencia 0.
+- Quedan en QA-A2 la venta del agua y su reembolso confirmado, como en otras pruebas.
+- Siguen abiertas 3 cuentas. «Cerrar cuentas sin actividad» no cerró ninguna:
+  - dos son antiguas y tienen 73,15 € pendientes;
+  - la tercera es la mesa de la prueba del paso 5, que se podrá cerrar cuando acabe el día operativo.
+- **Pendiente: desactivar la cuenta de pruebas.** El servidor pidió confirmación y no llegó respuesta a
+  tiempo, así que no se reintentó. La contraseña y la sesión guardadas ya se han borrado del equipo de
+  trabajo.
+- Pendiente después: comprobar que QA-A1 sigue igual.
+- Producción: solo lecturas (recuentos), sin cambios.
