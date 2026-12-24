@@ -791,6 +791,32 @@
     return cabecera;
   }
 
+  /* Aviso rojo de guardado (24/12/2026): la pantalla le reservaba siempre 56 px aunque midiera más (dos líneas
+     en tableta) y el contenido se desplazaba por debajo, tapando los botones de arriba. Se mide cada aviso, se
+     apilan uno debajo de otro (--la-alerta-desde) y el CSS deja el contenido justo debajo (--la-alertas-alto).
+     Contrato: tests/rediseno/aviso-guardado-sin-espacio-runtime.mjs */
+  var observadorAvisos = null;
+  function medirAvisos() {
+    if (!marco) return;
+    if (!observadorAvisos && typeof window.ResizeObserver === "function") {
+      observadorAvisos = new window.ResizeObserver(function () { medirAvisos(); });
+    }
+    var total = 0;
+    Array.prototype.forEach.call(marco.querySelectorAll(":scope > .la-orbita-alert"), function (aviso) {
+      var caja = aviso.getBoundingClientRect ? aviso.getBoundingClientRect() : null;
+      var alto = Math.ceil((caja && caja.height) || 0);
+      var desde = total + "px";
+      if (aviso.style.getPropertyValue("--la-alerta-desde") !== desde) aviso.style.setProperty("--la-alerta-desde", desde);
+      if (observadorAvisos && !aviso.__laAvisoMedido) { aviso.__laAvisoMedido = true; observadorAvisos.observe(aviso); }
+      total += alto;
+    });
+    var valor = total > 0 ? total + "px" : "";
+    if (marco.style.getPropertyValue("--la-alertas-alto") !== valor) {
+      if (valor) marco.style.setProperty("--la-alertas-alto", valor);
+      else marco.style.removeProperty("--la-alertas-alto");
+    }
+  }
+
   function prepararMarco() {
     /* En modo local el producto no persiste `disenoNavegacion` y el wrapper
        React llega sin data-la-contenedor. Sigue siendo la misma superficie de
@@ -813,6 +839,7 @@
       if (child.tagName === "DIV" && /sticky/.test(String(child.getAttribute("style") || ""))) child.classList.add("la-orbita-alert");
       if (child.classList.contains("md:hidden") && child.querySelector("img")) child.classList.add("la-orbita-legacy-mobile");
     });
+    medirAvisos();
     var menuEspacios = marco.querySelector(':scope > [data-la-navegacion="espacios-v1"]');
     var sidebar = menuEspacios || prepararSidebar();
     if (!sidebar) return;
@@ -866,6 +893,7 @@
     window.addEventListener("la-apariencia:contexto-cambiado", actualizarCabecera);
     window.addEventListener("la-apariencia:cambio", actualizarCabecera);
     window.addEventListener("resize", actualizarCabecera);
+    window.addEventListener("resize", medirAvisos);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", iniciar); else iniciar();
 })();

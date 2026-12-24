@@ -1,17 +1,17 @@
 {
   "schema": "la-suite-puerta-ci-inventario-v1",
-  "total_inventory": 536,
+  "total_inventory": 568,
   "expected_counts": {
-    "active_contract": 518,
+    "active_contract": 548,
     "historical_expected_fail": 1,
-    "utility": 12,
+    "utility": 14,
     "diagnostic": 5
   },
   "expected_environment_counts": {
     "node": {
-      "active_contract": 433,
+      "active_contract": 453,
       "historical_expected_fail": 0,
-      "utility": 11,
+      "utility": 12,
       "diagnostic": 5
     },
     "postgres": {
@@ -21,9 +21,9 @@
       "diagnostic": 0
     },
     "pglite": {
-      "active_contract": 51,
+      "active_contract": 61,
       "historical_expected_fail": 0,
-      "utility": 1,
+      "utility": 2,
       "diagnostic": 0
     },
     "supabase_full_stack": {
@@ -2713,6 +2713,166 @@
     {
       "path": "tests/helpers/motor-stock-inv31.mjs",
       "classification": "utility",
+      "environment": "node"
+    },
+    {
+      "path": "tests/inventario/inv16-catalogo-tablas-pglite-contract.mjs",
+      "classification": "active_contract",
+      "environment": "pglite"
+    },
+    {
+      "path": "tests/inventario/inv16b-lectura-doble-pglite-contract.mjs",
+      "classification": "active_contract",
+      "environment": "pglite"
+    },
+    {
+      "path": "tests/inventario/inv16-lectura-doble-ui-runtime.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/inventario/inv16c-lectura-tabla-pglite-contract.mjs",
+      "classification": "active_contract",
+      "environment": "pglite"
+    },
+    {
+      "path": "tests/inventario/inv16c-lectura-tabla-cliente-runtime.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/inventario/inv16c-sincronizar-contexto-runtime.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/inventario/inv16d-guardado-parcial-cliente-runtime.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/inventario/inv16d-guardado-parcial-pglite-contract.mjs",
+      "classification": "active_contract",
+      "environment": "pglite"
+    },
+    {
+      "path": "tests/inventario/inv30-claves-stock-pglite-contract.mjs",
+      "classification": "active_contract",
+      "environment": "pglite"
+    },
+    {
+      "path": "tests/inventario/inv30-mensaje-producto-sin-guardar-runtime.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/inventario/inv35-aviso-duplicado-runtime.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/inventario/inv35-fusionar-productos-pglite-contract.mjs",
+      "classification": "active_contract",
+      "environment": "pglite"
+    },
+    {
+      "path": "tests/inventario/inv35-fusionar-ui-runtime.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/inventario/inv10b-kardex-alta-sin-duplicar-runtime.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/inventario/inv30b-albaranes-proveedores-pglite-contract.mjs",
+      "classification": "active_contract",
+      "environment": "pglite"
+    },
+    {
+      "path": "tests/inventario/inv30b-proveedores-en-uso-ui-runtime.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/inventario/inv30b-subida-proveedores-runtime.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/inventario/inv16e-catalogo-grande-equipo-runtime.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/rediseno/aviso-guardado-sin-espacio-runtime.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/inventario/inv16f-movimientos-equipo-runtime.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/inventario/inv17b-tope-lectura-movimientos-runtime.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/inventario/inv13-recetas-servidor-pglite-contract.mjs",
+      "classification": "active_contract",
+      "environment": "pglite"
+    },
+    {
+      "path": "tests/inventario/inv13-recetas-fichas-ui-runtime.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/inventario/inv13b-recetas-venta-pglite-contract.mjs",
+      "classification": "active_contract",
+      "environment": "pglite"
+    },
+    {
+      "path": "tests/inventario/inv13c-recetas-venta-importe-pglite-contract.mjs",
+      "classification": "active_contract",
+      "environment": "pglite"
+    },
+    {
+      "path": "tests/helpers/inv13-venta-andamio.mjs",
+      "classification": "utility",
+      "environment": "pglite"
+    },
+    {
+      "path": "tests/helpers/sql-definicion.mjs",
+      "classification": "utility",
+      "environment": "node"
+    },
+    {
+      "path": "tests/inventario/inv13c-recetas-venta-pantalla-runtime.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/inventario/inv13-paso5b-pantallas-runtime.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/inventario/inv13-paso5c-venta-con-ticket-runtime.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/inventario/inv13-paso5d-historial-con-traspaso-runtime.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/inventario/inv13-paquete-produccion-contract.mjs",
+      "classification": "active_contract",
       "environment": "node"
     }
   ]

@@ -35,13 +35,13 @@ const B = bloque(bundle, "bundle");
 for (const k of Object.keys(R)) assert.equal(R[k], B[k], `el bloque «${k}» es idéntico en el bundle y en el fuente recuperado`);
 for (const [nombre, t] of [["fuente recuperado", recuperado], ["bundle", bundle]]) {
   const cuenta = (s) => t.split(s).length - 1;
-  assert.equal(cuenta('vista === "reembolso" && h3(ReembolsosEconomicosB08, { empresaId, localId, rolPerfil })'), 1, nombre + ": la pestaña pasa el rol a la pantalla");
+  assert.equal(cuenta('vista === "reembolso" && h3(ReembolsosEconomicosB08, { empresaId, localId, rolPerfil, checkoutIdInicial })'), 1, nombre + ": la pestaña pasa el rol a la pantalla (y, desde el TPV, el cobro de la venta: INV-13 paso 5c)");
   assert.equal(cuenta('empresaId: empresaDelLocalActivo?.id || "", localId: localActivoId || "", rolPerfil: miPerfil?.rol || "" }'), 1, nombre + ": la aplicación pasa el rol del perfil a Devoluciones (al final de las propiedades)");
   assert.equal(cuenta('["ABC_REEMBOLSO_SOLICITAR", "Solicitar devoluciones (el Cajero/a necesita aprobación)"],'), 1, nombre + ": etiqueta de la matriz de permisos (solicitar)");
   assert.equal(cuenta('["ABC_REEMBOLSO_CONFIRMAR", "Aprobar y confirmar devoluciones"]'), 1, nombre + ": etiqueta de la matriz de permisos (aprobar y confirmar)");
 }
 assert.match(R.devoluciones, /saltoProveedor = 0, empresaId = "", localId = "", rolPerfil = "" \}\) \{/, "Devoluciones recibe el rol al final de sus propiedades");
-assert.match(R.componente, /^function ReembolsosEconomicosB08\(\{ empresaId = "", localId = "", rolPerfil = "" \}\) \{/, "la pantalla recibe el rol");
+assert.match(R.componente, /^function ReembolsosEconomicosB08\(\{ empresaId = "", localId = "", rolPerfil = "", checkoutIdInicial = "" \}\) \{/, "la pantalla recibe el rol (y el cobro de la venta si se llega desde el TPV)");
 
 // 2. Llamadas al servidor con los nombres y parámetros exactos de las migraciones.
 const sigs = new Map();

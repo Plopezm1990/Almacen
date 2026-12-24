@@ -5,8 +5,8 @@
  *   2. consumoProductoINV17: con resumen del local del producto, manda el servidor (también 0 si no
  *      consumió); sin resumen o de otro local, se usa el cálculo de la pantalla.
  *   3. rotacionProductoINV17: cantidad y primera fecha del servidor; si no, las de la pantalla.
- *   4. avisoConsumoINV17: dice de dónde sale el consumo; sin servidor y con 2.000 movimientos
- *      descargados, avisa de que puede quedarse corto.
+ *   4. avisoConsumoINV17: dice de dónde sale el consumo; sin servidor y con la descarga cortada
+ *      (1.000 movimientos, lo que entrega el servidor; ver inv17b), avisa de que puede quedarse corto.
  *   5. El ABC, la rotación y Reportes usan estas funciones.
  *
  *   node tests/inventario/inv17-resumen-consumo-ui-runtime.mjs
@@ -58,7 +58,7 @@ for (const archivo of ['fuente.js', 'source-recovery/fuente-recuperado.js']) {
   // 4
   const aviso = new Function(`${extraer(src, 'function avisoConsumoINV17(')}; return avisoConsumoINV17;`)();
   assert.match(aviso({ resumen: RESUMEN, nube: true, movimientosDescargados: 2000 }), /servidor.*365 días.*5\.400 movimientos/);
-  assert.match(aviso({ resumen: null, nube: true, movimientosDescargados: 2000 }), /últimos 2\.000 movimientos.*quedarse corto/);
+  assert.match(aviso({ resumen: null, nube: true, movimientosDescargados: 1000 }), /últimos 1\.000 movimientos.*quedarse corto/);
   assert.equal(aviso({ resumen: null, nube: true, movimientosDescargados: 150 }), '');
   assert.equal(aviso({ resumen: null, nube: false, movimientosDescargados: 5000 }), '', `${archivo}: en modo local están todos`);
 

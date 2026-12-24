@@ -45,7 +45,8 @@ for (const archivo of ["fuente.js", "source-recovery/fuente-recuperado.js"]) {
   const iK = src.indexOf("title: `Kardex \\u2014 ${p22.nombre}`");
   const kardex = src.slice(iK, iK + 8000);
   assert.ok(kardex.includes("}, fechaKardexV6(m22))"), `${archivo}: V6 el Kardex usa fechaKardexV6`);
-  assert.ok(kardex.includes('m22.inicial ? "Saldo inicial (sin movimiento registrado)" : motivoKardexV6(m22))'), `${archivo}: V6 el Kardex usa motivoKardexV6`);
+  // INV-13 (paso 4): la llamada puede pasar también el nombre de los productos, para «Venta con receta · plato».
+  assert.ok(/m22\.inicial \? "Saldo inicial \(sin movimiento registrado\)" : motivoKardexV6\(m22(?:, \(id\) => productos\.find\(\(x3\) => x3\.id === id\)\?\.nombre)?\)\)/.test(kardex), `${archivo}: V6 el Kardex usa motivoKardexV6`);
   assert.ok(/creadoEn: creado \|\| null,/.test(src), `${archivo}: V6 los movimientos del servidor guardan su hora completa`);
 
   // V7

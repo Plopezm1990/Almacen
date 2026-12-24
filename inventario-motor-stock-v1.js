@@ -226,6 +226,12 @@
     }
 
     async function sincronizarStockPm07({ setProductos, setMovimientos, empresaId = null, localActivoId = null, esContextoVigente = () => true }) {
+      // Prueba en QA-A2 (24/12/2026): se pedían 2.000 movimientos del local, pero el servidor (Supabase) entrega
+      // como mucho 1.000 filas por petición; QA-A1 tiene 1.588 y llegaban 1.000. Pedir 2.000 de verdad doblaría la
+      // relectura que se hace tras cada venta. Se pide lo que llega y se dice si la descarga se ha cortado, para
+      // que el aviso de consumo (INV-17) salte cuando toca. Va dentro de la función porque varias pruebas la
+      // ejecutan sola; el motor lo publica igual abajo. Contrato: tests/inventario/inv17b-tope-lectura-movimientos-runtime.mjs
+      const TOPE_LECTURA_MOVIMIENTOS = 1e3;
       function fechaHoraLocalINV20(valor, zona = "Europe/Madrid") {
         if (!valor) return null;
         const d2 = new Date(String(valor).trim().replace(" ", "T"));
@@ -236,7 +242,7 @@
       if (typeof window === "undefined" || !window.__nubeActiva || typeof window.getSupabaseClient !== "function") return { ok: false, offline: true };
       const supabase = await window.getSupabaseClient();
       let qStock = supabase.from("stock_estado").select("empresa_id,local_id,producto_id,almacen,piso,total,minimo,bajo_minimo,fraccionable,precision_cantidad,local_operable");
-      let qMov = supabase.from("movimientos_stock").select("id,operation_id,tipo,empresa_id,local_id,producto_id,delta_almacen,delta_piso,delta_total,cantidad,movimiento_original_id,datos,actor_user_id,created_at").order("created_at", { ascending: false }).limit(2e3);
+      let qMov = supabase.from("movimientos_stock").select("id,operation_id,tipo,empresa_id,local_id,producto_id,delta_almacen,delta_piso,delta_total,cantidad,movimiento_original_id,datos,actor_user_id,created_at").order("created_at", { ascending: false }).limit(TOPE_LECTURA_MOVIMIENTOS);
       if (empresaId) {
         qStock = qStock.eq("empresa_id", empresaId);
         qMov = qMov.eq("empresa_id", empresaId);
@@ -264,7 +270,10 @@
           return { ...prod, stock: Number(st2.total) || 0, stockPisoVenta: Number(st2.piso) || 0, stockMinimo: Number(st2.minimo) || 0, fraccionable: st2.fraccionable === true, precisionCantidad: Number(st2.precision_cantidad) || 0, _pm07BajoMinimo: !!st2.bajo_minimo, _pm07Servidor: true, _pm07LocalOperable: st2.local_operable !== false };
         }));
       }
-      const lineaIds = [...new Set(movs.map((m4) => m4?.datos?.linea_id || m4?.datos?.lineaId).filter(Boolean))];
+      // INV-13 (paso 5d): solo identificadores de línea de pedido (uuid). El traspaso entre espacios guarda
+      // linea_id = '0' (su número de línea) y, si va en la lista, Postgres rechaza la consulta entera y
+      // ninguna venta encuentra su cuenta, su cobro ni su ticket.
+      const lineaIds = [...new Set(movs.map((m4) => m4?.datos?.linea_id || m4?.datos?.lineaId).filter((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(id || ""))))];
       const lineasEconomicas = [];
       for (let i33 = 0; i33 < lineaIds.length; i33 += 200) {
         const lote = lineaIds.slice(i33, i33 + 200);
@@ -400,6 +409,10 @@
           const ivaEnDatos = d2.ivaVentaAplicado !== void 0 && d2.ivaVentaAplicado !== null ? Number(d2.ivaVentaAplicado) : Number.isFinite(impuestoPctSnapshot) ? impuestoPctSnapshot : Number.isFinite(baseLinea) && baseLinea !== 0 ? impuestosLinea / baseLinea * 100 : 0;
           const importeLinea = d2.importeLinea !== void 0 && d2.importeLinea !== null ? Number(d2.importeLinea) : Number(lineaEconomica?.total);
           const delta = Number(m4.delta_total) || 0;
+          // INV-13 (paso 4): en una venta con receta, el plato deja su venta con todo a cero (bajan sus
+          // ingredientes). Cuenta como venta de su cantidad para tickets, resultados y caja, sin mover su stock.
+          const ventaConReceta = d2.conReceta === true && (m4.tipo === "VENTA" || m4.tipo === "REVERSO");
+          const cantidadMovimiento = ventaConReceta ? (m4.tipo === "VENTA" ? -1 : 1) * (Number(m4.cantidad) || 0) : delta;
           const creado = String(m4.created_at || "");
           const localINV20 = fechaHoraLocalINV20(creado);
           const ticketHistorico = datosTicketHistorico(d2);
@@ -424,7 +437,7 @@
             productoId: m4.producto_id,
             localId: m4.local_id,
             empresaId: m4.empresa_id,
-            cantidad: delta,
+            cantidad: cantidadMovimiento,
             cantidadFisica: Number(m4.cantidad) || Math.abs(delta),
             tipo: m4.tipo === "SALIDA_MANUAL" ? d2.tipoAplicacion : m4.tipo,
             motivo: (m4.tipo === "SALIDA_MANUAL" ? d2.referencia : null) || d2.motivo || m4.tipo,
@@ -451,19 +464,26 @@
             afectaStockTotal: delta !== 0,
             afectaStockPisoVenta: Number(m4.delta_piso) !== 0,
             movimientoOriginalId: m4.movimiento_original_id || null,
+            ...(ventaConReceta ? { ventaConReceta: true } : {}),
             _pm07Servidor: true
           };
         });
         const idsServidor = new Set(server.map((movimiento) => movimiento.id));
+        // INV-10b: el alta con stock inicial deja un movimiento provisional en la pantalla (origen
+        // addProducto) y otro definitivo en el servidor (SALDO_INICIAL, del alta o de la apertura).
+        // Cuando llega el del servidor, el provisional sobra: si se queda, el Kardex lo cuenta dos veces.
+        const conSaldoInicialServidor = new Set(server.filter((movimiento) => movimiento.tipo === "SALDO_INICIAL").map((movimiento) => `${movimiento.localId}|${movimiento.productoId}`));
         setMovimientos((prev) => [...server, ...(prev || []).filter((m4) => {
           const mismoContexto = (!empresaId || m4.empresaId === empresaId) && (!localActivoId || m4.localId === localActivoId);
+          if (mismoContexto && !m4._pm07Servidor && m4.origen === "addProducto" && conSaldoInicialServidor.has(`${m4.localId}|${m4.productoId}`)) return false;
           return !mismoContexto || (!m4._pm07Servidor && !idsServidor.has(m4.id));
         })]);
       }
-      return { ok: true, stocks: stocks.length, movimientos: movs.length };
+      return { ok: true, stocks: stocks.length, movimientos: movs.length, movimientosCortados: movs.length >= TOPE_LECTURA_MOVIMIENTOS };
     }
 
-    return { crearMotorStock, sincronizarStockPm07 };
+    // El mismo tope que usa sincronizarStockPm07 por dentro (la prueba inv17b comprueba que coinciden).
+    return { crearMotorStock, sincronizarStockPm07, TOPE_LECTURA_MOVIMIENTOS: 1e3 };
   }
   root.__inventarioCrearMotorStock = crear;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -43,21 +43,104 @@
     ]);
   }
 
-  // --- Guardado en el propio dispositivo (nunca falla, no necesita red) ---
+  // INV-16 (fase 4, entrega 3, paso 5): el catálogo que no cabe en el equipo. localStorage tiene
+  // un tope de unos 5 millones de caracteres por web; cada producto ocupa unos 460 y, al guardar,
+  // el catálogo se copia hasta tres veces (copia normal, base de comparación y cola). Con unos
+  // 4.000-5.000 productos el equipo se llenaba: guardar fallaba entero y la carga devolvía la copia
+  // vieja del equipo. Ahora, si una de estas copias no cabe, se retira la vieja del equipo, se guarda
+  // la nueva solo en la memoria de esta sesión y se avisa una vez («copia-equipo-sin-espacio»). La
+  // nube sigue mandando. Solo para el catálogo; las demás claves se comportan como antes.
+  // Contrato: tests/inventario/inv16e-catalogo-grande-equipo-runtime.mjs
+  var CLAVES_MEMORIA_SIN_ESPACIO_INV16 = {
+    "almacen:productos": true,
+    "almacen__productos_base_pendiente_p3c": true,
+    "almacen__productos_venta_pendiente_p3c": true
+  };
+  var memoriaSinEspacioINV16 = {};
+  var avisadoSinEspacioINV16 = false;
+  function esErrorCuotaINV16(e) {
+    return !!e && (e.name === "QuotaExceededError" || e.name === "NS_ERROR_DOM_QUOTA_REACHED" || e.code === 22 || e.code === 1014);
+  }
+  // Aviso rojo (prueba del paso 5 en QA-A2): el error de «no cabe» dice cuál de los tres casos es,
+  // para que la pantalla no diga «comprueba tu conexión» cuando el problema es el espacio.
+  //   confirmado: el servidor ya tiene el cambio; solo falta la copia del equipo.
+  //   soloEnPagina: el cambio sigue en la memoria de esta página y se subirá al volver la conexión.
+  //   ninguno: no cabe en el equipo ni llegó al servidor; se pierde si se cierra la página.
+  // Contrato: tests/rediseno/aviso-guardado-sin-espacio-runtime.mjs
+  function marcarErrorSinEspacioINV16(error, confirmado, soloEnPagina) {
+    if (!error || typeof error !== "object") return error;
+    try { error.sinEspacioEquipo = true; error.confirmadoServidor = !!confirmado; error.soloEnPagina = !!soloEnPagina; } catch (e) {}
+    return error;
+  }
+  // Claves solo del equipo, libros del servidor y «modo local»: nada se sube después, así que el
+  // cambio que no cabe nunca está «pendiente de subir»; se pierde al cerrar la página.
+  function falloLocalParaLanzarINV16(error, soloEnPagina) {
+    return esErrorCuotaINV16(error) ? marcarErrorSinEspacioINV16(error, false, soloEnPagina) : error;
+  }
+  function avisarSinEspacioINV16() {
+    if (avisadoSinEspacioINV16) return;
+    avisadoSinEspacioINV16 = true;
+    try { console.warn("[INV-16] El catálogo no cabe en el almacenamiento de este equipo: se usa el de la nube y no queda copia para abrirlo sin conexión."); } catch (e) {}
+    try {
+      if (typeof window.dispatchEvent === "function" && typeof CustomEvent === "function") {
+        window.dispatchEvent(new CustomEvent("copia-equipo-sin-espacio", { detail: { key: "productos" } }));
+      }
+    } catch (e) {}
+  }
+  function leerEquipoINV16(clave) {
+    var v = localStorage.getItem(clave);
+    if (v === null && CLAVES_MEMORIA_SIN_ESPACIO_INV16[clave] && Object.prototype.hasOwnProperty.call(memoriaSinEspacioINV16, clave)) {
+      return memoriaSinEspacioINV16[clave];
+    }
+    return v;
+  }
+  // Devuelve false si solo cupo en la memoria de esta sesión.
+  function escribirEquipoINV16(clave, valor) {
+    if (!CLAVES_MEMORIA_SIN_ESPACIO_INV16[clave]) { localStorage.setItem(clave, valor); return true; }
+    try {
+      localStorage.setItem(clave, valor);
+      delete memoriaSinEspacioINV16[clave];
+      return true;
+    } catch (e) {
+      if (!esErrorCuotaINV16(e)) throw e;
+    }
+    // Sin la copia vieja puede que quepa; si no, la nueva queda en memoria y la vieja no se usa.
+    try { localStorage.removeItem(clave); } catch (e) {}
+    try {
+      localStorage.setItem(clave, valor);
+      delete memoriaSinEspacioINV16[clave];
+      return true;
+    } catch (e) {
+      if (!esErrorCuotaINV16(e)) throw e;
+    }
+    memoriaSinEspacioINV16[clave] = valor;
+    avisarSinEspacioINV16();
+    return false;
+  }
+  function borrarEquipoINV16(clave) {
+    delete memoriaSinEspacioINV16[clave];
+    localStorage.removeItem(clave);
+  }
+
+  // --- Guardado en el propio dispositivo (no necesita red) ---
   var LOCAL = {
     get: function (key) {
-      var v = localStorage.getItem("almacen:" + key);
+      var v = leerEquipoINV16("almacen:" + key);
       if (v === null) throw new Error("no existe");
       return v;
     },
-    set: function (key, value) { localStorage.setItem("almacen:" + key, value); },
-    delete: function (key) { localStorage.removeItem("almacen:" + key); },
+    // Devuelve false si el catálogo solo cupo en la memoria de esta sesión (INV-16 paso 5).
+    set: function (key, value) { return escribirEquipoINV16("almacen:" + key, value); },
+    delete: function (key) { borrarEquipoINV16("almacen:" + key); },
     list: function () {
       var keys = [];
       for (var i = 0; i < localStorage.length; i++) {
         var k = localStorage.key(i);
         if (k && k.indexOf("almacen:") === 0) keys.push(k.slice(8));
       }
+      Object.keys(memoriaSinEspacioINV16).forEach(function (k) {
+        if (k.indexOf("almacen:") === 0 && keys.indexOf(k.slice(8)) === -1) keys.push(k.slice(8));
+      });
       return keys;
     }
   };
@@ -173,7 +256,63 @@
       return entrada && entrada.key === key && entrada.empresaId === actual.empresaId && entrada.localId === actual.localId;
     }) || null;
   }
+  /* ----------------------------------------------------------
+     INV-16 paso 5c (24/12/2026): tope de los movimientos en el equipo
+     ------------------------------------------------------------
+     Los movimientos ocupan mucho (unos 744 caracteres cada uno) y se
+     copiaban enteros al equipo: los del local activo (la lectura del
+     servidor ya trae como mucho 2.000) más los de cada local visitado en
+     la sesión. Sin conexión, la cola guardaba además OTRA copia entera.
+     Con unos 4.400 movimientos, equipo + cola llenaban el navegador.
+
+     Ahora, solo en la copia del equipo (la lista de la pantalla no cambia):
+     - los que no están confirmados en el servidor se guardan siempre,
+       porque pueden estar pendientes de subir;
+     - de los confirmados en el servidor (_pm07Servidor) quedan como mucho
+       2.000: primero los del local activo, después los más recientes;
+     - la cola guarda solo lo que falta por subir (los no confirmados):
+       la subida de movimientos_registro no envía los del servidor.
+     Nada de esto borra en el servidor: «movimientos» está en NUNCA_BORRAR.
+     Contrato: tests/inventario/inv16f-movimientos-equipo-runtime.mjs
+     ---------------------------------------------------------- */
+  // La lectura de movimientos_stock trae como mucho 1.000 del local activo (TOPE_LECTURA_MOVIMIENTOS del motor);
+  // con 2.000 caben los del local activo y otros tantos de los locales visitados en la sesión.
+  var TOPE_MOVIMIENTOS_SERVIDOR_EQUIPO = 2000;
+  function esMovimientoServidor5c(m) { return !!m && m._pm07Servidor === true; }
+  // Si el valor no es una lista legible se guarda tal cual: el tope nunca puede perder datos.
+  function copiaEquipoMovimientos5c(texto) {
+    if (typeof texto !== "string") return texto;
+    var lista;
+    try { lista = JSON.parse(texto); } catch (e) { return texto; }
+    if (!Array.isArray(lista)) return texto;
+    var delServidor = [];
+    lista.forEach(function (m, i) { if (esMovimientoServidor5c(m)) delServidor.push(i); });
+    if (delServidor.length <= TOPE_MOVIMIENTOS_SERVIDOR_EQUIPO) return texto;
+    var contexto = contextoKvActual();
+    function delLocalActivo(m) {
+      return !!contexto.localId && m.localId === contexto.localId && (!contexto.empresaId || !m.empresaId || m.empresaId === contexto.empresaId);
+    }
+    function momento(m) { var t = Date.parse(m.creadoEn || ""); return isNaN(t) ? 0 : t; }
+    var orden = delServidor.slice().sort(function (a, b) {
+      var activoA = delLocalActivo(lista[a]) ? 0 : 1, activoB = delLocalActivo(lista[b]) ? 0 : 1;
+      if (activoA !== activoB) return activoA - activoB;
+      var dif = momento(lista[b]) - momento(lista[a]);
+      return dif !== 0 ? dif : a - b;
+    });
+    var quedan = {};
+    orden.slice(0, TOPE_MOVIMIENTOS_SERVIDOR_EQUIPO).forEach(function (i) { quedan[i] = true; });
+    return JSON.stringify(lista.filter(function (m, i) { return !esMovimientoServidor5c(m) || quedan[i] === true; }));
+  }
+  function pendienteMovimientos5c(texto) {
+    if (typeof texto !== "string") return texto;
+    var lista;
+    try { lista = JSON.parse(texto); } catch (e) { return texto; }
+    if (!Array.isArray(lista)) return texto;
+    return JSON.stringify(lista.filter(function (m) { return !esMovimientoServidor5c(m); }));
+  }
+
   function marcarPendiente(key, valor, cacheKey) {
+    if (key === "movimientos") valor = pendienteMovimientos5c(valor);
     var lista = pendientes();
     if (lista.indexOf(key) === -1) {
       lista.push(key);
@@ -184,7 +323,13 @@
       return !(entrada && entrada.key === key && entrada.empresaId === contexto.empresaId && entrada.localId === contexto.localId);
     });
     entradas.push({ key: key, empresaId: contexto.empresaId, localId: contexto.localId, cacheKey: cacheKey || key, valor: valor });
-    try { localStorage.setItem("almacen__pendientes_contexto", JSON.stringify(entradas)); } catch (e) {}
+    try { localStorage.setItem("almacen__pendientes_contexto", JSON.stringify(entradas)); } catch (e) {
+      // INV-16 paso 5: si el valor no cabe, la entrada se guarda sin él y el reintento lee la copia
+      // actual (del equipo o de la memoria de esta sesión). Antes se quedaba la entrada vieja, con
+      // una versión anterior, y era esa la que se subía al volver la conexión.
+      entradas[entradas.length - 1] = { key: key, empresaId: contexto.empresaId, localId: contexto.localId, cacheKey: cacheKey || key };
+      try { localStorage.setItem("almacen__pendientes_contexto", JSON.stringify(entradas)); } catch (e2) {}
+    }
     actualizarIndicador();
   }
   function quitarPendiente(key) {
@@ -241,6 +386,13 @@
     if (valor === anterior) return;
     // Un primer arranque en modo local escribe listas vacías por defecto: eso no es un cambio de nadie.
     if ((anterior === null || anterior === undefined) && valorVacioModoLocal(valor)) return;
+    // INV-16 paso 5c: de los movimientos solo se guarda aparte lo que falta por subir (los no confirmados
+    // en el servidor); los confirmados ya están allí y la subida no los envía. Si no queda nada, no hay
+    // nada que preguntar al entrar con sesión.
+    if (key === "movimientos") {
+      valor = pendienteMovimientos5c(valor);
+      if (valorVacioModoLocal(valor)) { quitarCambioModoLocal(key); return; }
+    }
     var fecha = new Date(Date.now()).toISOString();
     var resto = cambiosModoLocal().filter(function (e) { return e.key !== key; });
     try {
@@ -516,6 +668,12 @@
         }
         quitarPendiente(key);
         quitarDenegado(key);
+        // Aviso rojo: el reintento subió el cambio; la pantalla quita el aviso de esta clave.
+        try {
+          if (typeof window.dispatchEvent === "function" && typeof CustomEvent === "function") {
+            window.dispatchEvent(new CustomEvent("guardado-confirmado", { detail: { key: key, reintento: true } }));
+          }
+        } catch (eAviso) {}
       } catch (e) {
         // Rechazo por permisos: no se arregla reintentando (ver arriba).
         // Cualquier otro fallo (red, tiempo) se reintenta la próxima vez.
@@ -715,10 +873,21 @@
     }
     var vivos = {}; listaLocal.forEach(function (x) { vivos[x.id]=true; });
     var borrar = remotos.filter(function (r) { return !vivos[r.id]; }).map(function (r) { return r.id; });
+    var protegidos = [];
     if (borrar.length) {
       var rDel = await window.__nubeCliente.from(tabla).delete().in("id", borrar);
-      if (rDel.error) throw rDel.error;
+      if (rDel.error && rDel.error.code === "23503") {
+        // INV-30 (paso 4c): la base no deja borrar un proveedor con albaranes o facturas. Se borran los
+        // demás uno a uno y el protegido se queda: así la subida no falla entera ni se reintenta sin fin.
+        for (var i = 0; i < borrar.length; i++) {
+          var rUno = await window.__nubeCliente.from(tabla).delete().in("id", [borrar[i]]);
+          if (rUno.error && rUno.error.code === "23503") protegidos.push(borrar[i]);
+          else if (rUno.error) throw rUno.error;
+        }
+        console.warn("[INV-30] No se borran en el servidor porque tienen albaranes o facturas: " + protegidos.join(", "));
+      } else if (rDel.error) throw rDel.error;
     }
+    return { protegidos: protegidos };
   }
 
 
@@ -1183,7 +1352,7 @@
   var VENTA_PRODUCTOS_PENDIENTE = "almacen__productos_venta_pendiente_p3c";
   function leerVentaProductos() {
     try {
-      var v = JSON.parse(localStorage.getItem(VENTA_PRODUCTOS_PENDIENTE) || "{}");
+      var v = JSON.parse(leerEquipoINV16(VENTA_PRODUCTOS_PENDIENTE) || "{}");
       return v && typeof v === "object" && !Array.isArray(v) ? v : {};
     } catch (e) { return {}; }
   }
@@ -1191,26 +1360,26 @@
     if (!Array.isArray(lista) || !lista.length) return;
     var mapa = leerVentaProductos();
     lista.forEach(function (p) { if (p && p.id) mapa[String(p.id)] = p; });
-    localStorage.setItem(VENTA_PRODUCTOS_PENDIENTE, JSON.stringify(mapa));
+    escribirEquipoINV16(VENTA_PRODUCTOS_PENDIENTE, JSON.stringify(mapa));
   }
   function confirmarVentaProductos(enviados) {
     var mapa = leerVentaProductos();
     enviados.forEach(function (p) {
       if (p && p.id && JSON.stringify(mapa[String(p.id)]) === JSON.stringify(p)) delete mapa[String(p.id)];
     });
-    if (Object.keys(mapa).length) localStorage.setItem(VENTA_PRODUCTOS_PENDIENTE, JSON.stringify(mapa));
-    else localStorage.removeItem(VENTA_PRODUCTOS_PENDIENTE);
+    if (Object.keys(mapa).length) escribirEquipoINV16(VENTA_PRODUCTOS_PENDIENTE, JSON.stringify(mapa));
+    else borrarEquipoINV16(VENTA_PRODUCTOS_PENDIENTE);
   }
   function recordarBaseProductos(anterior) {
-    if (localStorage.getItem(BASE_PRODUCTOS_PENDIENTE) === null) {
-      localStorage.setItem(BASE_PRODUCTOS_PENDIENTE, anterior === null ? "[]" : anterior);
+    if (leerEquipoINV16(BASE_PRODUCTOS_PENDIENTE) === null) {
+      escribirEquipoINV16(BASE_PRODUCTOS_PENDIENTE, anterior === null ? "[]" : anterior);
     }
   }
   function confirmarBaseProductos(valorConfirmado) {
     var actual = null;
     try { actual = LOCAL.get("productos"); } catch (e) {}
-    if (actual === valorConfirmado) localStorage.removeItem(BASE_PRODUCTOS_PENDIENTE);
-    else localStorage.setItem(BASE_PRODUCTOS_PENDIENTE, valorConfirmado);
+    if (actual === valorConfirmado) borrarEquipoINV16(BASE_PRODUCTOS_PENDIENTE);
+    else escribirEquipoINV16(BASE_PRODUCTOS_PENDIENTE, valorConfirmado);
   }
   function nuevaOperacionProductos() {
     var id = "";
@@ -1259,8 +1428,8 @@
     var cacheKey = await claveCacheLocal("productos");
     try { LOCAL.set(cacheKey, texto); } catch (e) { return { ok: false, error: "sin_espacio" }; }
     quitarPendiente("productos");
-    try { localStorage.removeItem(BASE_PRODUCTOS_PENDIENTE); } catch (e) {}
-    try { localStorage.removeItem(VENTA_PRODUCTOS_PENDIENTE); } catch (e) {}
+    try { borrarEquipoINV16(BASE_PRODUCTOS_PENDIENTE); } catch (e) {}
+    try { borrarEquipoINV16(VENTA_PRODUCTOS_PENDIENTE); } catch (e) {}
     try {
       if (typeof window.dispatchEvent === "function" && typeof CustomEvent === "function") {
         window.dispatchEvent(new CustomEvent("productos-descartados", { detail: { lista: r.data.value } }));
@@ -1371,6 +1540,84 @@
     return consulta;
   }
 
+  // INV-16 (fase 4, entrega 3, paso 3a): el catálogo se carga con inv16_catalogo_leer, que lo da de
+  // la lista o, si el interruptor de este local está encendido, de la tabla catalogo_productos (con
+  // el mismo contenido). Si la función no existe (producción hoy), falla o responde algo inesperado,
+  // se lee la lista como siempre. Contrato: tests/inventario/inv16c-lectura-tabla-cliente-runtime.mjs
+  var catalogoLeerNoDisponibleINV16 = false;
+  async function leerListaProductosDirectaINV16() {
+    var r = await consultaKvPorClave("productos", "value").maybeSingle();
+    if (r.error) throw r.error;
+    window.__catalogoFuenteINV16 = "lista-directa";
+    if (!r.data) {
+      var sinDatos = new Error("sin datos en la nube para productos");
+      sinDatos.code = "NUBE_SIN_DATOS";
+      throw sinDatos;
+    }
+    return r.data.value;
+  }
+  function puedeUsarCatalogoLeerINV16() {
+    return !catalogoLeerNoDisponibleINV16 && !!contextoKvActual().empresaId
+      && !!window.__nubeCliente && typeof window.__nubeCliente.rpc === "function";
+  }
+  async function leerProductosNubeINV16() {
+    var contexto = contextoKvActual();
+    if (puedeUsarCatalogoLeerINV16()) {
+      var rCat = null;
+      try {
+        rCat = await window.__nubeCliente.rpc("inv16_catalogo_leer", { p_empresa_id: contexto.empresaId, p_local_id: contexto.localId });
+      } catch (e) { rCat = null; }
+      if (rCat && rCat.error) {
+        var msg = String(rCat.error.message || "") + " " + String(rCat.error.code || "");
+        if (/PGRST202|Could not find the function|does not exist/i.test(msg)) catalogoLeerNoDisponibleINV16 = true;
+      } else if (rCat && rCat.data && rCat.data.ok === true && (rCat.data.fuente === "tabla" || rCat.data.fuente === "lista")
+          && (Array.isArray(rCat.data.productos) || rCat.data.productos === null)) {
+        if (rCat.data.productos === null) {
+          var sinLista = new Error("sin datos en la nube para productos");
+          sinLista.code = "NUBE_SIN_DATOS";
+          window.__catalogoFuenteINV16 = rCat.data.fuente;
+          throw sinLista;
+        }
+        window.__catalogoFuenteINV16 = rCat.data.fuente;
+        return rCat.data.productos;
+      }
+    }
+    return leerListaProductosDirectaINV16();
+  }
+
+  // INV-16 (fase 4, entrega 3, paso 3b): el guardado del catálogo envía solo los productos que
+  // cambiaron, con su versión anterior, no la lista entera. El servidor (abc_productos_guardar_lista,
+  // ya en QA y producción) fusiona producto a producto y deja intactos los que no vienen, así que el
+  // resultado es el mismo, pero sin el límite de 2.000 productos por envío y con mucho menos peso.
+  // Viajan: los productos nuevos o distintos de su versión anterior, los que tienen un permiso de
+  // venta pendiente y los que faltan en la lista nueva (el servidor los rechaza, como antes).
+  // Contrato: tests/inventario/inv16d-guardado-parcial-cliente-runtime.mjs
+  function reducirEnvioProductosINV16(base, nuevo, venta) {
+    var porIdBase = {};
+    (base || []).forEach(function (p) { if (p && p.id) porIdBase[String(p.id)] = p; });
+    var conVenta = {};
+    (venta || []).forEach(function (p) { if (p && p.id) conVenta[String(p.id)] = true; });
+    var enNuevo = {};
+    var nuevoParcial = [];
+    var incluidos = {};
+    (nuevo || []).forEach(function (p) {
+      if (!p || !p.id) return;
+      var id = String(p.id);
+      enNuevo[id] = true;
+      var previo = porIdBase[id];
+      if (!previo || conVenta[id] || JSON.stringify(previo) !== JSON.stringify(p)) {
+        nuevoParcial.push(p);
+        incluidos[id] = true;
+      }
+    });
+    var baseParcial = (base || []).filter(function (p) {
+      if (!p || !p.id) return false;
+      var id = String(p.id);
+      return incluidos[id] || !enNuevo[id];
+    });
+    return { base: baseParcial, nuevo: nuevoParcial };
+  }
+
   async function guardarBloque(key, textoAnterior, textoNuevo) {
     var nuevo = JSON.parse(textoNuevo);
     if (key === "productos") nuevo = normalizarListaProductosParaRpc(nuevo);
@@ -1379,7 +1626,7 @@
     if (!contexto.empresaId) throw new Error("No hay empresa activa para guardar " + key + " en la nube");
 
     if (key === "productos") {
-      var textoBase = localStorage.getItem(BASE_PRODUCTOS_PENDIENTE);
+      var textoBase = leerEquipoINV16(BASE_PRODUCTOS_PENDIENTE);
       if (textoBase === null) textoBase = textoAnterior;
       var base = textoBase === null ? [] : JSON.parse(textoBase);
       base = normalizarListaProductosParaRpc(base);
@@ -1401,8 +1648,9 @@
         return producto && producto.id && idsNuevo[String(producto.id)];
       });
       var ventaEnviada = ventaPendiente;
+      var envio = reducirEnvioProductosINV16(base, nuevo, ventaPendiente);
       var rProductos = await window.__nubeCliente.rpc("abc_productos_guardar_lista", {
-        p_operation_id: nuevaOperacionProductos(), p_base: base, p_nuevo: nuevo,
+        p_operation_id: nuevaOperacionProductos(), p_base: envio.base, p_nuevo: envio.nuevo,
         p_venta: ventaPendiente, p_empresa_id: contexto.empresaId,
         p_local_id: contexto.localId
       });
@@ -1416,8 +1664,9 @@
         if (listaNube) {
           var rehecho = rebasarProductosContraNube(base, nuevo, listaNube);
           ventaEnviada = ventaCompatible(ventaPendiente, rehecho.nuevo);
+          var envioRehecho = reducirEnvioProductosINV16(rehecho.base, rehecho.nuevo, ventaEnviada);
           rProductos = await window.__nubeCliente.rpc("abc_productos_guardar_lista", {
-            p_operation_id: nuevaOperacionProductos(), p_base: rehecho.base, p_nuevo: rehecho.nuevo,
+            p_operation_id: nuevaOperacionProductos(), p_base: envioRehecho.base, p_nuevo: envioRehecho.nuevo,
             p_venta: ventaEnviada, p_empresa_id: contexto.empresaId,
             p_local_id: contexto.localId
           });
@@ -1492,7 +1741,7 @@
     if (rSube.error) throw rSube.error;
     if (key === "productos") {
       confirmarBaseProductos(textoNuevo);
-      localStorage.removeItem(VENTA_PRODUCTOS_PENDIENTE);
+      borrarEquipoINV16(VENTA_PRODUCTOS_PENDIENTE);
     }
   }
 
@@ -1610,6 +1859,8 @@
             lista = await conTiempoLimite(leerColeccionEmpresaLocal(tablaEmpresaLocal), ESPERA_NUBE_MS);
           } else if (tablaEspecial) {
             lista = await conTiempoLimite(leerColeccionPorFila(tablaEspecial, key), ESPERA_NUBE_MS);
+          } else if (key === "productos" && puedeUsarCatalogoLeerINV16()) {
+            lista = await conTiempoLimite(leerProductosNubeINV16(), ESPERA_NUBE_MS);
           } else {
             var r = await conTiempoLimite(
               consultaKvPorClave(key, "value").maybeSingle(),
@@ -1622,6 +1873,7 @@
               throw sinDatos;
             }
             lista = r.data.value;
+            if (key === "productos") window.__catalogoFuenteINV16 = "lista-directa";
           }
           var texto = JSON.stringify(lista);
           LOCAL.set(cacheKey, texto);
@@ -1678,11 +1930,18 @@
       // se llenaba, saltaba el error aquí mismo y ni se guardaba ni se
       // apuntaba para subir: el cambio se perdía entero.
       var falloLocal = null;
+      var soloEnMemoriaINV16 = false;
       try {
-        LOCAL.set(cacheKey, value);
+        soloEnMemoriaINV16 = LOCAL.set(cacheKey, key === "movimientos" ? copiaEquipoMovimientos5c(value) : value) === false;
       } catch (e) {
         falloLocal = e;
         try { if (anterior !== null) LOCAL.set(cacheKey, anterior); } catch (e2) {}
+      }
+      // INV-16 paso 5: el catálogo que solo cupo en la memoria de esta sesión se sube igual. Solo se
+      // avisa con error si además no llega al servidor, porque se perdería al cerrar la página.
+      if (soloEnMemoriaINV16 && (esClaveSoloDispositivo(key) || esLedgerRpc || window.__modoPruebasLocal === true)) {
+        falloLocal = new Error("sin espacio en el equipo");
+        falloLocal.name = "QuotaExceededError";
       }
 
       if (tablaEspecial && !falloLocal) anotarBorradosLocales(key, anterior, value);
@@ -1693,7 +1952,7 @@
       if (esClaveSoloDispositivo(key)) {
         quitarPendiente(key);
         quitarDenegado(key);
-        if (falloLocal) throw falloLocal;
+        if (falloLocal) throw falloLocalParaLanzarINV16(falloLocal, false);
         return { key: key, value: value, shared: false, confirmadoServidor: false, pendienteSincronizacion: false };
       }
 
@@ -1701,14 +1960,14 @@
       // reactivo conserva la copia local; nunca hace upsert directo ni fallback.
       if (esLedgerRpc) {
         quitarPendiente(key);
-        if (falloLocal) throw falloLocal;
+        if (falloLocal) throw falloLocalParaLanzarINV16(falloLocal, false);
         return { key: key, value: value, shared: false, confirmadoServidor: false, pendienteSincronizacion: false };
       }
 
       // D-19: en «modo local» nada va a la nube ni a la cola; se apunta aparte para preguntar al entrar con sesión.
       if (window.__modoPruebasLocal === true) {
         if (!falloLocal) anotarCambioModoLocal(key, value, anterior);
-        if (falloLocal) throw falloLocal;
+        if (falloLocal) throw falloLocalParaLanzarINV16(falloLocal, false);
         return { key: key, value: value, shared: false, confirmadoServidor: false, pendienteSincronizacion: false, cambioModoLocal: true };
       }
 
@@ -1759,10 +2018,18 @@
       // Si no cupo en el equipo, se avisa AHORA — pero después de haber
       // intentado subirlo, para no perderlo por partida doble.
       if (falloLocal) {
-        throw new Error(
+        var errorNoCabe = new Error(
           "No cabe en el almacenamiento de este equipo (" + key + "). " +
           "Suele significar que hay algo muy grande guardado, como una foto."
         );
+        throw esErrorCuotaINV16(falloLocal) ? marcarErrorSinEspacioINV16(errorNoCabe, confirmadoServidor, false) : errorNoCabe;
+      }
+      if (soloEnMemoriaINV16 && !confirmadoServidor) {
+        throw marcarErrorSinEspacioINV16(new Error(
+          "No cabe en el almacenamiento de este equipo (" + key + "): el catálogo es demasiado grande para " +
+          "guardarlo aquí sin conexión. El cambio sigue en esta pantalla y se subirá al volver la conexión; " +
+          "no cierres la página hasta entonces."
+        ), false, true);
       }
       return {
         key: key, value: value, shared: false,
@@ -1772,7 +2039,8 @@
         catalogoBloqueado: !!catalogoBloqueado,
         rechazoProductos: rechazoProductos || null,
         productosConfirmados: !!(resultadoProductos && resultadoProductos.productosConfirmados),
-        listaConfirmada: resultadoProductos && resultadoProductos.listaConfirmada
+        listaConfirmada: resultadoProductos && resultadoProductos.listaConfirmada,
+        sinCopiaEquipo: soloEnMemoriaINV16
       };
     },
 

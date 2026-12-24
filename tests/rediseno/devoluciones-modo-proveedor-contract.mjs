@@ -36,8 +36,9 @@ for (const [nombre, ruta] of [
     `${nombre}: Devoluciones debe montarse solo en su pestaña y recibir el contador`);
 
   // 3. La pantalla abre en modo clientes y solo pasa a proveedor si el
-  //    contador es distinto de 0.
-  assert.match(texto, /const \[vista, setVista\] = import_react4\.default\.useState\("cliente"\);\n  \(0, import_react4\.useEffect\)\(\(\) => \{\n    if \(saltoProveedor\) setVista\("proveedor"\);\n  \}, \[saltoProveedor\]\);/,
+  //    contador es distinto de 0. INV-13 (paso 5c): desde una venta con ticket
+  //    del TPV puede abrir en «Reembolso económico»; si no, en clientes.
+  assert.match(texto, /const \[vista, setVista\] = import_react4\.default\.useState\(vistaInicial === "reembolso" \? "reembolso" : "cliente"\);\n  \(0, import_react4\.useEffect\)\(\(\) => \{\n    if \(saltoProveedor\) setVista\("proveedor"\);\n  \}, \[saltoProveedor\]\);/,
     `${nombre}: Devoluciones debe abrir en modo clientes salvo que llegue el salto a proveedor`);
 
   // 4. La entrada por «Devoluciones a proveedor» sigue funcionando igual:

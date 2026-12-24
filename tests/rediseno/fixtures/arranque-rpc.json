@@ -11,6 +11,7 @@
   "pm13_resolver_cargo_permiso": { "clase": "tras_validar", "script": "edge-auth-patch.js" },
   "pm11_listar_empleados_modo": { "clase": "tras_validar", "script": "edge-auth-patch.js" },
   "abc_productos_guardar_lista": { "clase": "tras_validar", "script": "index-storage-bootstrap.js" },
+  "inv16_catalogo_leer": { "clase": "tras_validar", "script": "index-storage-bootstrap.js" },
   "registrar_auditoria": { "clase": "tras_validar", "script": "index-storage-bootstrap.js" },
   "guardar_contexto_instalacion_ui": { "clase": "tras_validar", "script": "ui-context-bridge.js" },
   "p2_server_authority_capabilities": { "clase": "a_verificar", "script": "server-authority-storage-bridge.js" },
