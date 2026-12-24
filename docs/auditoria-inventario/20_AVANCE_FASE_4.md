@@ -173,7 +173,7 @@ por separado.
 | 4a | Claves foráneas del stock hacia el catálogo (INV-30) | Aplicado en QA (23/12/2026); sin publicar |
 | 4b | Aviso de duplicados con «Fusionar» (INV-35) | Aplicado en QA (23/12/2026); sin publicar |
 | 4c | Albaranes y facturas ligados a su proveedor (INV-30) | Aplicado y probado en QA (24/12/2026); sin publicar |
-| 5 | Medir con catálogos grandes y arreglar el límite real, que estaba en el equipo (la lista se queda como está) | Probado en local (24/12/2026); solo pantalla, sin migración; sin publicar |
+| 5 | Medir con catálogos grandes y arreglar el límite real, que estaba en el equipo (la lista se queda como está) | Probado en QA-A2 (24/12/2026); solo pantalla, sin migración; sin publicar |
 
 ### Punto de partida (23/12/2026, solo lectura)
 
@@ -935,7 +935,7 @@ pasa a `?v=inv10b-20261223` y `fuente.js` a `inventario-f4e4b3-20261223`.
 **No necesita migración.** Es solo código de la pantalla, así que entra en producción cuando se
 publique la entrega 3.
 
-### Paso 5: medido con catálogos grandes; el límite real estaba en el equipo (probado en local; sin publicar)
+### Paso 5: medido con catálogos grandes; el límite real estaba en el equipo (probado en QA-A2; sin publicar)
 
 **Lo que decía el plan.** Al final, la lista de `almacen_kv` quedaría solo como copia de seguridad
 y la tabla mandaría también al guardar. Antes de hacerlo se midió si compensaba.
@@ -1037,3 +1037,70 @@ Que la tabla mande al guardar se volverá a estudiar solo si en producción guar
 más de 300 ms o algún cliente pasa de 10.000 productos.
 
 **Producción.** Solo pantalla, sin migración. Entra cuando se publique la entrega 3.
+
+### Prueba del paso 5 en el navegador (QA-A2, 24/12/2026)
+
+QA-A2, como Propietario, con la web construida desde la rama (`index-storage-bootstrap.js?v=inv16e-20261224`).
+No hubo peticiones a producción. La cuenta de pruebas se reactivó solo para la prueba y se volvió a
+desactivar.
+
+**Cómo se simuló un catálogo grande sin tocar los datos de QA.** El catálogo de QA-EMP-A tiene 43
+productos (19.822 caracteres). En el navegador de pruebas:
+
+- se dejó una copia vieja del catálogo con 5 productos;
+- se llenó el almacenamiento con un relleno hasta dejar unos 8.000 caracteres libres, menos de lo que
+  ocupa el catálogo.
+
+Hubo que llenarlo dos veces. En la primera carga, la aplicación rehízo la copia de los movimientos en
+un formato más corto (de 736.103 a 639.953 caracteres), y con ese hueco el catálogo volvía a caber.
+
+**Con el equipo lleno y con conexión:**
+
+| Qué | Resultado |
+|---|---|
+| Cargar | Llega el catálogo de la nube (43), no la copia vieja (5). La copia vieja se retira del equipo. Un solo aviso en la consola y un solo evento |
+| Pantalla Productos | Salen los 43, con el aceite de prueba |
+| Importar el aceite con coste 3,70 | «1 actualizado». El servidor lo confirma y devuelve los 43 |
+| Recargar | Llega 3,70 |
+| Volver a 3,65 | Igual que el anterior |
+| Quitar el relleno y recargar | El catálogo vuelve a guardarse en el equipo (43), sin avisos |
+
+En cada guardado viajaron 6 productos (unos 5,9 KB): el aceite y cinco que solo difieren en campos que
+calcula el servidor (los tres de la prueba del 3b y los dos de la prueba de fusión del 4b). El
+servidor no los cambió: la huella de la lista es la misma que antes de la prueba.
+
+**Con el equipo lleno y sin conexión** (se cortaron desde el navegador las peticiones a la base de QA):
+
+- Al importar el aceite a 3,70, la importación dice «1 actualizado», el indicador «Subiendo 1…» y el
+  catálogo queda pendiente de subir.
+- Al volver la conexión se lanzó el reintento (`window.subirPendientes()`, el mismo que hace la
+  aplicación al entrar). Viajó la versión nueva, 3,70, y el servidor la confirmó. No viajó ninguna
+  versión vieja.
+- Después se volvió a 3,65 con conexión.
+
+**En la base, al terminar:**
+
+- El catálogo de QA-EMP-A tiene la misma huella que antes de la prueba (`399dd049…`). El aceite está
+  igual (`4bb2dfb7…`, coste 3,65).
+- La tabla tiene 43 filas, 0 diferencias con la lista y 0 incidencias del espejo.
+- No cambiaron la lista de QA-EMP-B ni los movimientos (QA-A1 1588, QA-A2 90, QA-B1 2).
+- La cuenta de pruebas queda bloqueada, sin sesiones, con perfil y membresía inactivos.
+
+**Lo que enseñó la prueba (sin arreglar):**
+
+1. **El aviso rojo de guardado dice siempre lo mismo:** «Un cambio no se ha podido guardar (…).
+   Comprueba tu conexión o reintenta ahora; mientras tanto queda guardado en este equipo.»
+   - Cuando no cabe, el problema no es la conexión.
+   - Si el catálogo solo está en la memoria de la página, no es cierto que «queda guardado en este
+     equipo»: se pierde al cerrar la página.
+   - El texto propio de este paso («…no cierres la página hasta entonces») no llega a verse.
+2. **El aviso no se quita cuando el reintento sale bien.** Solo se quita con la ✕ o con otro guardado
+   confirmado. Pasa con todas las claves, no solo con el catálogo.
+3. **El aviso tapa la fila de botones de arriba de Productos** («Importar / exportar»). Hay que cerrarlo
+   para poder pulsarlos.
+4. **Los movimientos ocupan mucho más que el catálogo y se guardan enteros en el equipo, sin límite.**
+   - En el navegador de QA-A2 hay 989 movimientos (de QA-A1 y QA-A2) en 736.103 caracteres: unos 744
+     por movimiento.
+   - Con el equipo lleno, lo primero que falló fue guardar los movimientos, no el catálogo.
+   - Con unos 6.500 movimientos guardados, un equipo se llenaría aunque el catálogo sea pequeño.
+   - No estaba en la auditoría.
