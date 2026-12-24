@@ -1399,10 +1399,10 @@ resumen del servidor fallando a propósito. Lo cubre la prueba con el motor real
 
 | Paso | Qué | Estado |
 |---|---|---|
-| 1 | Recetas en el servidor e interruptor por local (apagado) | Pendiente |
+| 1 | Recetas en el servidor e interruptor por local (apagado) | Hecho en local (prueba PGlite en verde); sin aplicar en QA |
 | 2 | Pantalla de Fichas: «se fabrica antes» o «se prepara al momento»; interruptor en Configuración | Pendiente |
-| 3 | Al vender, descontar los ingredientes en el servidor, sin impedir cobrar | Pendiente de la decisión |
-| 4 | Aviso de lo que faltó al vender | Pendiente de la decisión |
+| 3 | Al vender, descontar los ingredientes en el servidor, sin impedir cobrar (opción A) | Pendiente |
+| 4 | Aviso de lo que faltó al vender | Pendiente |
 | 5 | Prueba en QA-A2 y paquete para producción con el interruptor apagado | Pendiente |
 
 ### Punto de partida (24/12/2026, solo lectura)
@@ -1431,7 +1431,10 @@ resumen del servidor fallando a propósito. Lo cubre la prueba con el motor real
   en el que se elige a mano el producto que sale.
 - Producción tiene las mismas tres funciones de la venta que QA (misma huella).
 
-### La decisión pendiente: qué pasa si falta un ingrediente
+### La decisión: qué pasa si falta un ingrediente
+
+**Decidido por el propietario el 24/12/2026: opción A.** Se cobra siempre; el ingrediente baja hasta
+cero y lo que falta se apunta como faltante, con aviso.
 
 El plan proponía cobrar igual y dejar el ingrediente en negativo. Como la base no admite negativos,
 hay tres caminos:
@@ -1469,3 +1472,38 @@ hay tres caminos:
   - anulación y devolución;
   - receta cambiada entre la venta y la anulación;
   - desayuno con varios ingredientes (S07).
+
+### Paso 1: recetas en el servidor e interruptor por local (24/12/2026; sin aplicar)
+
+**Qué hay:**
+- Migración `20261227100000_inv13_recetas_servidor.sql` y su «deshacer»
+  `R13_deshacer_inv13_recetas_servidor.sql`. El detalle está en el README de
+  `supabase/production-migrations/inventario-fase4/`.
+- La receta es de un producto en un local y tiene:
+  - modo: «se fabrica antes» o «se prepara al momento»;
+  - rendimiento;
+  - ingredientes con su cantidad en la unidad del producto;
+  - versión.
+- Guardan y borran el Propietario y el Encargado. El interruptor solo lo toca el Propietario y empieza
+  apagado.
+
+**Decisiones de este paso:**
+- **Un solo nivel.** Un plato «al momento» no lleva otro plato «al momento», y un ingrediente de un
+  plato «al momento» no puede pasar a serlo. Así, al vender, cada ingrediente baja una sola vez y se
+  sabe exactamente qué baja. El desayuno se monta con los ingredientes directos (pan, aceite, café,
+  leche, zumo).
+- **Un ingrediente sin stock en el local se puede guardar.** El servidor avisa en la respuesta, y al
+  vender se apuntará como faltante (opción A).
+- **Una receta por producto y local.** Si otra ficha ya tiene la receta de ese producto, no la pisa.
+- **El interruptor no se enciende en locales con stock por espacios**, igual que la producción en el
+  servidor (INV-01).
+
+**Para el paso 3:**
+- Un ingrediente que se cuenta por unidades puede bajar con decimales (6 huevos para 8 raciones son
+  0,75 huevos por ración). La base lo admite; habrá que ver cómo se enseña.
+- Si un local pasa a stock por espacios con el interruptor encendido, la venta debe seguir como hoy.
+
+**Prueba:** `tests/inventario/inv13-recetas-servidor-pglite-contract.mjs` (54 comprobaciones), en
+verde.
+- Antes de la migración falla, porque no existe.
+- Con las reglas de un solo nivel y de solo el Propietario quitadas a propósito, fallan 6a, 6b y 10b.

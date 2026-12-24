@@ -202,3 +202,45 @@ pantalla sigue sin dejar eliminar un proveedor en uso, aunque la base ya no lo i
 ```sql
 select conname, convalidated from pg_constraint where conname like 'inv30\_%proveedor%';
 ```
+
+## Entrega 4, paso 1 · Recetas en el servidor e interruptor por local (INV-13)
+
+**Estado: solo en el repositorio (prueba PGlite en verde). No aplicado en QA ni en producción.**
+
+| Paso | Archivo | md5 |
+|---|---|---|
+| Migración | `supabase/migrations/20261227100000_inv13_recetas_servidor.sql` | `ebcbfa1bc5e350e9d4fe16324674d3d7` |
+| Deshacer | `R13_deshacer_inv13_recetas_servidor.sql` | `13f11d5ecea3e73a4a8f20779dd07a5e` |
+
+### Qué cambia en la base
+
+- Tabla `public.inv13_recetas`: una receta por producto y local, con modo (`FABRICADO`, «se fabrica
+  antes», o `AL_MOMENTO`, «se prepara al momento»), rendimiento, ingredientes con su cantidad,
+  versión y ficha de la que sale. Todos los del local la leen; nadie la escribe desde la web.
+- Tabla `public.inv13_recetas_local`: el interruptor por local. Sin fila está apagado.
+- `public.inv13_guardar_receta` y `public.inv13_borrar_receta`: Propietario o Encargado con acceso
+  al local. Al guardar se comprueba:
+  - los datos;
+  - un solo nivel: un plato «al momento» no lleva otro plato «al momento»;
+  - que otra ficha no pise la receta del mismo producto.
+
+  Guardar lo mismo no cambia la versión. La respuesta dice qué ingredientes aún no tienen stock en
+  el local.
+- `public.inv13_activar_recetas`: solo el Propietario. No se enciende en locales con stock por
+  espacios.
+
+**Nada de lo que usa el programa de hoy cambia.** Ninguna venta consulta todavía estas tablas (eso
+llega en el paso 3) y ninguna pantalla las usa (paso 2).
+
+**Comprobación previa:** que no esté aplicada y que existan `stock_ubicacion`,
+`stock_espacio_activacion`, `private.la_tiene_local`, `private.la_rol`, `private.la_usuario_activo` y
+`private.pm07_puede_gestionar_stock`. La propia migración lo comprueba y falla si algo no cuadra.
+
+**Deshacer:** quita las dos tablas y las tres funciones. No toca el stock ni las fichas de coste.
+- Se niega si algún local tiene el interruptor encendido.
+- Si ya está aplicado el paso 3, antes hay que deshacer ese paso.
+
+```sql
+select to_regclass('public.inv13_recetas') recetas, to_regclass('public.inv13_recetas_local') interruptor,
+  (select count(*) from public.inv13_recetas_local where activo) locales_encendidos;
+```
