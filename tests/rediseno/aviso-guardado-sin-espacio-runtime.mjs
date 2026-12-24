@@ -174,7 +174,11 @@ check("B0. fuente.js y su espejo tienen los mismos textos del aviso y el mismo s
   const pagina = t({ key: "productos", sinEspacio: true, soloEnPagina: true });
   const perdido = t({ key: "proveedores", sinEspacio: true });
   check("B1. servidor sí, equipo no: dice que está guardado en el servidor y no pide revisar la conexión",
-    typeof servidor === "string" && /guardado en el servidor/.test(servidor) && /no cabe/i.test(servidor) && !/conexi[oó]n o reintenta/.test(servidor) && /movimientos de stock/.test(servidor), servidor);
+    typeof servidor === "string" && /guardados? en el servidor/.test(servidor) && /no cabe/i.test(servidor) && !/conexi[oó]n o reintenta/.test(servidor) && /movimientos de stock/.test(servidor), servidor);
+  // Prueba en QA-A2 (24/12/2026): este aviso sale también al cargar, cuando es la aplicación la que rehace
+  // la copia y nadie ha cambiado nada. «El cambio» confundía; «Los datos» vale para los dos casos.
+  check("B1b. servidor sí, equipo no: habla de «los datos», no de «el cambio»",
+    servidor === "Los datos (movimientos de stock) están guardados en el servidor, pero no caben en la copia de este equipo: sin conexión, este equipo no los tendrá al día.", servidor);
   check("B2. solo en la página: pide no cerrar ni recargar la página", typeof pagina === "string" && /no cierres ni recargues la p[aá]gina/.test(pagina) && /cat[aá]logo de productos/.test(pagina) && !/queda guardado en este equipo/.test(pagina), pagina);
   check("B3. no cabe ni llegó al servidor: avisa de que se pierde al cerrar", typeof perdido === "string" && /se perder[aá]/.test(perdido) && /proveedores/.test(perdido), perdido);
   check("B4. un fallo normal (sin espacio) sigue con el texto de siempre", t({ key: "productos" }) === null);
@@ -241,7 +245,7 @@ check("C6. el contenido empieza debajo de los avisos (margen medido), no con 56 
 check("C7. en modo caja el aviso sigue dentro del flujo, sin margen",
   /html\[data-tpv-caja="1"\] \.la-orbita-shell:has\(> \.la-orbita-alert\) > \.la-orbita-main \{ margin-top: 0 !important; padding-top: 12px !important; \}/.test(css));
 check("C8. index.html pide las versiones nuevas", /la-apariencia\.css\?v=aviso-guardado-20261224/.test(index) && /la-orbita-shell\.js\?v=aviso-guardado-20261224/.test(index)
-  && /fuente\.js\?v=aviso-guardado-20261224/.test(index) && /index-storage-bootstrap\.js\?v=(aviso-guardado-20261224|inv16f-20261224)/.test(index));
+  && /fuente\.js\?v=(aviso-guardado-20261224|inv17b-20261224)/.test(index) && /index-storage-bootstrap\.js\?v=(aviso-guardado-20261224|inv16f-20261224)/.test(index));
 
 if (fallos) { console.log(`\n${fallos} comprobación(es) fallida(s)`); process.exit(1); }
 console.log("\nAviso rojo de guardado: todo correcto");

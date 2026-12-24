@@ -225,6 +225,12 @@
       return { aplicarMovimientoStock, aplicarLoteMovimientosStock, recuperarOperacionStock, calcularStockTeorico, registrarProductoSnapshot, obtenerProductoActual: productoActual };
     }
 
+    // Prueba en QA-A2 (24/12/2026): se pedían 2.000 movimientos del local, pero el servidor (Supabase) entrega
+    // como mucho 1.000 filas por petición; QA-A1 tiene 1.588 y llegaban 1.000. Pedir 2.000 de verdad doblaría la
+    // relectura que se hace tras cada venta. Se pide lo que llega y se dice si la descarga se ha cortado, para
+    // que el aviso de consumo (INV-17) salte cuando toca. Contrato: tests/inventario/inv17b-tope-lectura-movimientos-runtime.mjs
+    const TOPE_LECTURA_MOVIMIENTOS = 1e3;
+
     async function sincronizarStockPm07({ setProductos, setMovimientos, empresaId = null, localActivoId = null, esContextoVigente = () => true }) {
       function fechaHoraLocalINV20(valor, zona = "Europe/Madrid") {
         if (!valor) return null;
@@ -236,7 +242,7 @@
       if (typeof window === "undefined" || !window.__nubeActiva || typeof window.getSupabaseClient !== "function") return { ok: false, offline: true };
       const supabase = await window.getSupabaseClient();
       let qStock = supabase.from("stock_estado").select("empresa_id,local_id,producto_id,almacen,piso,total,minimo,bajo_minimo,fraccionable,precision_cantidad,local_operable");
-      let qMov = supabase.from("movimientos_stock").select("id,operation_id,tipo,empresa_id,local_id,producto_id,delta_almacen,delta_piso,delta_total,cantidad,movimiento_original_id,datos,actor_user_id,created_at").order("created_at", { ascending: false }).limit(2e3);
+      let qMov = supabase.from("movimientos_stock").select("id,operation_id,tipo,empresa_id,local_id,producto_id,delta_almacen,delta_piso,delta_total,cantidad,movimiento_original_id,datos,actor_user_id,created_at").order("created_at", { ascending: false }).limit(TOPE_LECTURA_MOVIMIENTOS);
       if (empresaId) {
         qStock = qStock.eq("empresa_id", empresaId);
         qMov = qMov.eq("empresa_id", empresaId);
@@ -465,10 +471,10 @@
           return !mismoContexto || (!m4._pm07Servidor && !idsServidor.has(m4.id));
         })]);
       }
-      return { ok: true, stocks: stocks.length, movimientos: movs.length };
+      return { ok: true, stocks: stocks.length, movimientos: movs.length, movimientosCortados: movs.length >= TOPE_LECTURA_MOVIMIENTOS };
     }
 
-    return { crearMotorStock, sincronizarStockPm07 };
+    return { crearMotorStock, sincronizarStockPm07, TOPE_LECTURA_MOVIMIENTOS };
   }
   root.__inventarioCrearMotorStock = crear;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -275,7 +275,9 @@
      Nada de esto borra en el servidor: «movimientos» está en NUNCA_BORRAR.
      Contrato: tests/inventario/inv16f-movimientos-equipo-runtime.mjs
      ---------------------------------------------------------- */
-  var TOPE_MOVIMIENTOS_SERVIDOR_EQUIPO = 2000; // el mismo que la lectura de movimientos_stock (inventario-motor-stock-v1.js)
+  // La lectura de movimientos_stock trae como mucho 1.000 del local activo (TOPE_LECTURA_MOVIMIENTOS del motor);
+  // con 2.000 caben los del local activo y otros tantos de los locales visitados en la sesión.
+  var TOPE_MOVIMIENTOS_SERVIDOR_EQUIPO = 2000;
   function esMovimientoServidor5c(m) { return !!m && m._pm07Servidor === true; }
   // Si el valor no es una lista legible se guarda tal cual: el tope nunca puede perder datos.
   function copiaEquipoMovimientos5c(texto) {

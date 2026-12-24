@@ -767,7 +767,7 @@ function aporteConsumoInventarioPM09(m22) {
   return 0;
 }
 // INV-17: el consumo de los últimos 12 meses lo calcula el servidor (inv17_resumen_consumo), no los
-// últimos 2.000 movimientos descargados. Sin servidor o si falla, la pantalla sigue con su cálculo.
+// últimos 1.000 movimientos descargados. Sin servidor o si falla, la pantalla sigue con su cálculo.
 async function cargarResumenConsumoINV17({ empresaId, localId }) {
   if (typeof window === "undefined" || window.__nubeActiva !== true || typeof window.getSupabaseClient !== "function") return null;
   if (!empresaId || !localId) return null;
@@ -789,12 +789,15 @@ function rotacionProductoINV17(resumen, producto, resumenLocal) {
   const fila = resumen.productos?.[producto.id];
   return { cantidad: Number(fila?.unidades) || 0, primeraFecha: fila?.primeraFecha || null };
 }
-function avisoConsumoINV17({ resumen, nube, movimientosDescargados }) {
+// El tope es el de la lectura de movimientos del motor (TOPE_LECTURA_MOVIMIENTOS): si llegan tantos, la descarga se
+// ha cortado. Antes se esperaba a 2.000, pero el servidor nunca entrega más de 1.000 y el aviso no salía nunca.
+// Contrato: tests/inventario/inv17b-tope-lectura-movimientos-runtime.mjs
+function avisoConsumoINV17({ resumen, nube, movimientosDescargados, tope = 1e3 }) {
   if (resumen && resumen.ok === true) {
     return `Consumo calculado en el servidor: \xFAltimos ${resumen.dias} d\xEDas, ${String(Math.round(Number(resumen.movimientos) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ".")} movimientos.`;
   }
-  if (nube && Number(movimientosDescargados) >= 2e3) {
-    return "Consumo calculado con los \xFAltimos 2.000 movimientos descargados: puede quedarse corto. Vuelve a intentarlo con conexi\xF3n.";
+  if (nube && Number(movimientosDescargados) >= tope) {
+    return `Consumo calculado con los \xFAltimos ${String(tope).replace(/\B(?=(\d{3})+(?!\d))/g, ".")} movimientos descargados: puede quedarse corto. Vuelve a intentarlo con conexi\xF3n.`;
   }
   return "";
 }
@@ -1051,7 +1054,8 @@ function nombreColeccionAvisoF101(key) {
 function textoFalloGuardadoF101(fallo) {
   if (!fallo || !fallo.sinEspacio) return null;
   const nombre = nombreColeccionAvisoF101(fallo.key);
-  if (fallo.confirmadoServidor) return `El cambio (${nombre}) está guardado en el servidor, pero no cabe en la copia de este equipo: sin conexión, este equipo no lo tendrá.`;
+  // Sale también al cargar, cuando es la aplicación la que rehace la copia y nadie ha cambiado nada: «los datos», no «el cambio».
+  if (fallo.confirmadoServidor) return `Los datos (${nombre}) están guardados en el servidor, pero no caben en la copia de este equipo: sin conexión, este equipo no los tendrá al día.`;
   if (fallo.soloEnPagina) return `Este equipo no tiene sitio para guardar el cambio (${nombre}) y no hay conexión. Sigue en esta pantalla y se subirá al volver la conexión: no cierres ni recargues la página hasta entonces.`;
   return `Este equipo no tiene sitio para guardar el cambio (${nombre}) y no ha llegado al servidor: se perderá si cierras o recargas la página.`;
 }
@@ -7458,7 +7462,7 @@ function GestionAlmacen() {
       sinCosteInventario: resumenValorINV18(productosDelLocalActivo.filter((p22) => !esUtillaje(p22))).sinCoste,
       margenPorProducto: margenPorProductoDelLocalActivo,
       patronesDesviacionConteo: patronesDesviacionConteoDelLocalActivo,
-      avisoConsumo: avisoConsumoINV17({ resumen: resumenConsumoINV17 && resumenConsumoINV17.localId === localActivoId ? resumenConsumoINV17 : null, nube: typeof window !== "undefined" && window.__nubeActiva === true, movimientosDescargados: movimientosDelLocalActivo.length })
+      avisoConsumo: avisoConsumoINV17({ resumen: resumenConsumoINV17 && resumenConsumoINV17.localId === localActivoId ? resumenConsumoINV17 : null, nube: typeof window !== "undefined" && window.__nubeActiva === true, movimientosDescargados: movimientosDelLocalActivo.filter((m22) => m22 && m22._pm07Servidor === true).length })
     }
   ), tab === "resultados" && /* @__PURE__ */ import_react4.default.createElement(
     Resultados,
