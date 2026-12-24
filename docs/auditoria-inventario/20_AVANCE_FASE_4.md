@@ -173,7 +173,7 @@ por separado.
 | 4a | Claves foráneas del stock hacia el catálogo (INV-30) | Aplicado en QA (23/12/2026); sin publicar |
 | 4b | Aviso de duplicados con «Fusionar» (INV-35) | Aplicado en QA (23/12/2026); sin publicar |
 | 4c | Albaranes y facturas ligados a su proveedor (INV-30) | Aplicado y probado en QA (24/12/2026); sin publicar |
-| 5 | La lista queda solo como copia de seguridad | Pendiente |
+| 5 | Medir con catálogos grandes y arreglar el límite real, que estaba en el equipo (la lista se queda como está) | Probado en local (24/12/2026); solo pantalla, sin migración; sin publicar |
 
 ### Punto de partida (23/12/2026, solo lectura)
 
@@ -934,3 +934,106 @@ pasa a `?v=inv10b-20261223` y `fuente.js` a `inventario-f4e4b3-20261223`.
 
 **No necesita migración.** Es solo código de la pantalla, así que entra en producción cuando se
 publique la entrega 3.
+
+### Paso 5: medido con catálogos grandes; el límite real estaba en el equipo (probado en local; sin publicar)
+
+**Lo que decía el plan.** Al final, la lista de `almacen_kv` quedaría solo como copia de seguridad
+y la tabla mandaría también al guardar. Antes de hacerlo se midió si compensaba.
+
+**Servidor (24/12/2026, datos ficticios, solo en local).** `tools/inventario/medir-catalogo-inv16.mjs`
+carga las funciones reales del servidor en PGlite. PGlite es más lento que el servidor de verdad:
+sirve para comparar, no como tiempo absoluto. Tiempos medianos de cinco intentos:
+
+| Productos | Guardar uno | Leer el catálogo de la lista | Leer el catálogo de la tabla | Buscar uno en la lista | Buscar uno en la tabla |
+|---|---|---|---|---|---|
+| 500 | 10–15 ms | 6 ms | 12 ms | 1 ms | 0,4 ms |
+| 2.000 | 27–34 ms | 14 ms | 38 ms | 1,5 ms | 0,4 ms |
+| 5.000 | 61–94 ms | 33 ms | 71 ms | 3 ms | 0,6 ms |
+| 10.000 | 231–282 ms | 77 ms | 162 ms | 15 ms | 0,6 ms |
+
+- Guardar un producto con 5.000 en el catálogo tarda menos de una décima de segundo. El espejo hacia
+  la tabla no añade tiempo medible (con y sin él sale lo mismo).
+- Leer el catálogo entero de la tabla es el doble de lento que leerlo de la lista. La tabla solo
+  gana al buscar un producto suelto, y ahí la lista ya tarda pocos milisegundos.
+- Que la tabla mande al guardar obligaría a cambiar ocho funciones del servidor que bloquean o
+  reescriben la lista (guardar productos, catálogo del TPV, cantidades, recepción y coste, entrada de
+  stock, ajuste entre productos, fusión y la lista inicial de una empresa nueva), y la carga sería más
+  lenta. **No compensa.**
+
+**El límite real estaba en el equipo.**
+
+- Chromium admite entre 4,5 y 5 millones de caracteres por web en `localStorage` (medido).
+- En QA-A2 la copia del equipo ya ocupa 1,1 millones de caracteres con 43 productos. Cada producto
+  ocupa unos 460. Los movimientos se llevan la mayor parte (unos 740.000).
+- Al guardar, el catálogo se copia hasta tres veces: la copia normal, la base con la que se comparan
+  los cambios (paso 3b) y la cola de pendientes.
+
+Con unos 4.000–5.000 productos el equipo se llenaba, aunque el servidor lo aguanta de sobra:
+
+- **guardar fallaba entero**, sin llegar al servidor, porque la base se escribía sin protección;
+- **al cargar**, si el catálogo de la nube no cabía, se usaba la copia vieja del equipo sin avisar;
+- **sin conexión**, la cola podía quedarse con una versión vieja del catálogo y subir esa al volver
+  la conexión.
+
+**Arreglo** (`index-storage-bootstrap.js` `inv16e-20261224`; solo el catálogo, las demás claves se
+comportan como antes):
+
+- Si una copia del catálogo no cabe, lo intenta otra vez sin la copia vieja. Si sigue sin caber,
+  retira la vieja del equipo y guarda la nueva solo en la memoria de esta sesión.
+- La nube sigue mandando: la carga da el catálogo de la nube y guardar sube solo lo que cambió, como
+  en el 3b.
+- Avisa una vez, en la consola y con el evento `copia-equipo-sin-espacio`. La pantalla todavía no
+  enseña ningún aviso.
+- **Sin conexión:**
+  - si el cambio no cabe en el equipo, avisa: «…El cambio sigue en esta pantalla y se subirá al
+    volver la conexión; no cierres la página hasta entonces»;
+  - si la copia principal sí cabe y solo no cabe la base, el cambio queda en el equipo, pendiente de
+    subir, sin error.
+- Si el valor no cabe en la cola de pendientes, la entrada se guarda sin él y el reintento lee la
+  copia actual.
+- Cuando vuelve a haber sitio, el catálogo vuelve a guardarse en el equipo.
+
+**Límites que quedan:**
+
+- En un equipo donde el catálogo no cabe, sin conexión no se puede abrir el catálogo después de
+  recargar, porque no hay copia. Las operaciones de stock ya piden conexión (INV-29).
+- Las demás claves (movimientos, auditoría…) no tienen esta protección.
+- Importar más de 2.000 productos de una vez sigue fallando: es el límite por envío del servidor.
+
+**Pruebas:**
+
+- `tests/inventario/inv16e-catalogo-grande-equipo-runtime.mjs` ejecuta el `index-storage-bootstrap.js`
+  real con una nube simulada y un `localStorage` con el tope de Chromium (5 millones de caracteres) y
+  1,1 millones ya ocupados. Comprueba que:
+  - guardar un cambio con 5.000 productos no falla, viaja un solo producto, queda confirmado, y el
+    siguiente cambio también;
+  - al cargar cuando no cabe, llega el catálogo de la nube y no la copia vieja, que se retira;
+  - sin conexión y sin espacio, avisa, el cambio sigue en la sesión y la cola no guarda una versión
+    vieja;
+  - sin conexión, cuando solo no cabe la base, el cambio queda en el equipo sin error;
+  - un catálogo pequeño se guarda como siempre, sin avisos;
+  - cuando vuelve a caber, el catálogo vuelve al equipo.
+
+  Falló en 12 comprobaciones antes del arreglo. La de la cola falló también al hacerla con una
+  versión vieja ya en la cola. Si se quita la memoria de respaldo, vuelve a fallar en 12.
+- Siguen pasando las pruebas del 3a y el 3b en el cliente, la de la subida de proveedores del 4c, las
+  del modo local y la del primer arranque.
+- Se actualizaron las tres pruebas que fijan la versión del archivo. La del 4c acepta ahora esta
+  versión o la anterior.
+
+**Decisión.** La lista sigue siendo por donde se guarda, y la tabla se pone igual en la misma
+operación. La tabla ya cumple su papel:
+
+- impide stock de productos que no existen (4a);
+- permite comprobar que coincide con la lista (paso 2);
+- deja leer de ella por local si algún día hace falta (3a). Los interruptores siguen apagados.
+
+INV-16 queda resuelto así:
+
+- con el 3b: 5.000 productos, guardar uno no toca los demás y dos personas no se pisan;
+- con este paso: 5.000 productos también en el equipo.
+
+Que la tabla mande al guardar se volverá a estudiar solo si en producción guardar un producto tarda
+más de 300 ms o algún cliente pasa de 10.000 productos.
+
+**Producción.** Solo pantalla, sin migración. Entra cuando se publique la entrega 3.
