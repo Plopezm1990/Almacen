@@ -73,7 +73,7 @@ for (const [nombre, t] of [['fuente', fuente], ['espejo', espejo]]) {
     /createElement\(\s*FichasCosto,\s*\{[^}]*empresaId: empresaDelLocalActivo\?\.id \|\| null,\s*localActivoId,\s*esPropietario: esPropietarioPM29/.test(t));
   check(`E2 [${nombre}] una ficha nueva empieza «Se fabrica antes»`, extraer(t, 'fichaVacia').includes('modoVenta: "FABRICADO"'));
 }
-check('E3 index.html carga la versión nueva de fuente.js', indexHtml.includes('fuente.js?v=inv13f-20261224'), (indexHtml.match(/fuente\.js\?v=[^"']+/) || [])[0]);
+check('E3 index.html carga la versión nueva de fuente.js', /fuente\.js\?v=(inv13f-20261224|inv13v-20261224)/.test(indexHtml), (indexHtml.match(/fuente\.js\?v=[^"']+/) || [])[0]);
 
 // ---------- montaje ----------
 const import_react4 = Object.assign({ default: React }, React);
@@ -143,6 +143,10 @@ const nombreProducto = (id) => PRODUCTOS.find((p) => p.id === id)?.nombre;
     && err('producto_con_otra_receta', 'F-desconocida') === 'Este producto ya se prepara al momento con otra ficha. Cambia o borra esa ficha antes.'
     && err('ingrediente_al_momento', 'ZZZ') === 'Un ingrediente también se prepara al momento y no puede ir dentro de otra receta al momento. Cambia su ficha a «Se fabrica antes».',
   [err('ingrediente_al_momento', 'PAN'), err('producto_con_otra_receta', 'F-desconocida')]);
+  check('P4c una cantidad por venta que no se puede contar dice qué ingrediente y cómo arreglarlo (paso 3)',
+    err('cantidad_indivisible', 'PAN') === 'Con esta receta cada venta gastaría una cantidad de «Pan» que no se puede contar (se cuenta en unidades enteras o con pocos decimales). Cambia la cantidad o el rendimiento, o pon la ficha en «Se fabrica antes».'
+    && err('cantidad_indivisible', 'ZZZ') === 'Con esta receta cada venta gastaría una cantidad de un ingrediente que no se puede contar (se cuenta en unidades enteras o con pocos decimales). Cambia la cantidad o el rendimiento, o pon la ficha en «Se fabrica antes».',
+  [err('cantidad_indivisible', 'PAN'), err('cantidad_indivisible', 'ZZZ')]);
 
   const t = M.textoRecetaGuardadaINV13;
   check('P5 aviso al guardar', t({ producto: 'Bocadillo de jamón', activo: true, sinStock: [] }) === 'Ficha guardada: al vender «Bocadillo de jamón» bajarán sus ingredientes.'

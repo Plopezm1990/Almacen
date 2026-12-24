@@ -490,6 +490,8 @@ const EXCLUIDAS = new Set([
   '20261226150000_inv30b_albaranes_proveedores.sql',
   // INV-13: recetas en el servidor e interruptor por local (fase 4, entrega 4, paso 1, 24/12).
   '20261227100000_inv13_recetas_servidor.sql',
+  // INV-13: al vender bajan los ingredientes de la receta al momento (fase 4, entrega 4, paso 3, 24/12).
+  '20261227110000_inv13b_recetas_venta.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -856,6 +858,9 @@ const JUSTIFICACION = {
   ],
   '20261227100000_inv13_recetas_servidor.sql': [
     'tests/inventario/inv13-recetas-servidor-pglite-contract.mjs',
+  ],
+  '20261227110000_inv13b_recetas_venta.sql': [
+    'tests/inventario/inv13b-recetas-venta-pglite-contract.mjs',
   ],
 };
 

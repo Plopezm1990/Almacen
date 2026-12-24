@@ -210,7 +210,7 @@ select conname, convalidated from pg_constraint where conname like 'inv30\_%prov
 | Paso | Archivo | md5 |
 |---|---|---|
 | Migración | `supabase/migrations/20261227100000_inv13_recetas_servidor.sql` | `ebcbfa1bc5e350e9d4fe16324674d3d7` |
-| Deshacer | `R13_deshacer_inv13_recetas_servidor.sql` | `13f11d5ecea3e73a4a8f20779dd07a5e` |
+| Deshacer | `R13_deshacer_inv13_recetas_servidor.sql` | `f3fb20b9c1f1733e1bda136ef7e54c03` |
 
 ### Qué cambia en la base
 
@@ -238,9 +238,73 @@ llega en el paso 3) y ninguna pantalla las usa (paso 2).
 
 **Deshacer:** quita las dos tablas y las tres funciones. No toca el stock ni las fichas de coste.
 - Se niega si algún local tiene el interruptor encendido.
-- Si ya está aplicado el paso 3, antes hay que deshacer ese paso.
+- Se niega si está aplicado el paso 3 (`INV13_DESHACER:paso3_instalado`): antes hay que deshacer ese paso
+  con `R13b`. Esta comprobación se añadió con el paso 3; el archivo cambia de huella, la migración no.
 
 ```sql
 select to_regclass('public.inv13_recetas') recetas, to_regclass('public.inv13_recetas_local') interruptor,
   (select count(*) from public.inv13_recetas_local where activo) locales_encendidos;
+```
+
+## Entrega 4, paso 3 · Al vender bajan los ingredientes (INV-13)
+
+**Estado: preparado y probado en local (PGlite). No aplicado en QA ni en producción.**
+
+| Paso | Archivo | md5 |
+|---|---|---|
+| Migración | `supabase/migrations/20261227110000_inv13b_recetas_venta.sql` | `42ebfbdc434f54de062017d469a280d8` |
+| Deshacer | `R13b_deshacer_inv13b_recetas_venta.sql` | `ec60c81be8e3fce54aaa646aa3025a6d` |
+
+Necesita el paso 1. Solo actúa en un local con el interruptor encendido, sin stock por espacios, y en
+productos cuya receta dice «se prepara al momento». En todo lo demás la venta sigue exactamente como hoy.
+
+### Qué cambia al vender en el TPV
+
+- **Barra y para llevar:** al confirmar la línea bajan los ingredientes, no el producto.
+- **Mesa y terraza:** el producto no se reserva. Los ingredientes bajan al empezar a prepararlo.
+- **Nunca se impide cobrar** (opción A). Si un ingrediente no llega, baja hasta cero y lo que falta
+  queda en `public.inv13_faltantes`. También queda ahí el ingrediente que el local no lleva o que no
+  se puede usar.
+- **Ingredientes que se cuentan por unidades:** al vender se redondea hacia arriba a lo que el
+  ingrediente admite (medio huevo baja un huevo). La copia de la venta guarda la cantidad exacta y la
+  redondeada.
+- **Anular antes de preparar** devuelve lo que se tomó y anula los faltantes de esa venta.
+- **Cancelar después de preparar** no devuelve stock: apunta cada ingrediente como merma.
+- La anulación y la merma usan lo que se tomó en la venta. Da igual que después se cambie la receta
+  o se apague el interruptor.
+
+### Qué queda en la base
+
+- Una operación `CONSUMO_INTERNO` del plato por línea. Guarda la copia de la receta usada y, por
+  ingrediente, lo que se necesitaba, se tomó y faltó.
+- Un movimiento `CONSUMO_INTERNO` por ingrediente tomado, con motivo `RECETA_AL_VENDER`. No lleva
+  línea, pedido ni precio: la pantalla no lo cuenta como venta ni como ticket. El resumen de consumo
+  (INV-17) y el recuento sí lo cuentan, como cualquier salida.
+- `public.inv13_guardar_receta` rechaza (`cantidad_indivisible`) una receta «al momento» cuyo
+  ingrediente se gastaría en una cantidad que no se puede contar (por ejemplo, 0,75 huevos por venta).
+  La pantalla lo explica y dice cómo arreglarlo.
+
+### Qué no cambia
+
+- La entrega de encargos y la «Salida» manual con motivo «Venta» siguen bajando el propio producto.
+- Una venta con receta no se puede devolver ni anular desde el historial antiguo: esas funciones
+  solo aceptan ventas del propio producto (`venta_no_encontrada`). Se anula desde el TPV.
+- Si un local pasa a llevar el stock por espacios después de vender con receta, anular esas ventas
+  solo corrige el stock del local, no el de cada espacio.
+
+**Comprobación previa:** la propia migración comprueba que no esté aplicada, que esté el paso 1, que
+existan las tablas y funciones que usa, y que las cuatro funciones de venta del TPV y la de guardar
+receta sean exactamente las de hoy (huella `md5(prosrc)`, igual en QA y en producción el 24/12/2026).
+Si algo no cuadra, falla sin cambiar nada (`INV13B_PREFLIGHT:…`).
+
+**Deshacer:** deja las cuatro funciones de venta y la de guardar receta exactamente como estaban, y
+quita la tabla de faltantes y las funciones nuevas. No toca el stock, las recetas ni el interruptor.
+- Se niega si ya hay ventas con receta (`INV13B_DESHACER:hay_ventas_con_receta`): con las funciones
+  de antes no se podrían anular. Antes hay que decidir qué hacer con ellas.
+
+```sql
+select to_regclass('public.inv13_faltantes') faltantes,
+  to_regprocedure('private.inv13_receta_venta(text,text,text)') funcion,
+  (select count(*) from public.stock_operaciones where tipo = 'CONSUMO_INTERNO' and payload->>'origen' = 'INV13_RECETA') ventas_con_receta,
+  (select count(*) from public.inv13_faltantes where estado = 'PENDIENTE') faltantes_pendientes;
 ```

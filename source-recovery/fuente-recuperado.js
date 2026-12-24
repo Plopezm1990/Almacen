@@ -23811,6 +23811,7 @@ function mensajeErrorRecetaINV13(error, nombres = {}) {
   if (m2.includes("ingrediente_al_momento")) return `${producto ? `«${producto}»` : "Un ingrediente"} también se prepara al momento y no puede ir dentro de otra receta al momento. Cambia su ficha a «Se fabrica antes».`;
   if (m2.includes("producto_es_ingrediente")) return `Este producto es ingrediente de ${producto ? `«${producto}»` : "otro producto"}, que se prepara al momento. Solo puede haber un nivel: cambia una de las dos fichas a «Se fabrica antes».`;
   if (m2.includes("producto_con_otra_receta")) return `Este producto ya se prepara al momento con ${ficha ? `la ficha «${ficha}»` : "otra ficha"}. Cambia o borra esa ficha antes.`;
+  if (m2.includes("cantidad_indivisible")) return `Con esta receta cada venta gastaría una cantidad de ${producto ? `«${producto}»` : "un ingrediente"} que no se puede contar (se cuenta en unidades enteras o con pocos decimales). Cambia la cantidad o el rendimiento, o pon la ficha en «Se fabrica antes».`;
   return "No se pudo guardar en el servidor. Revisa la conexión y vuelve a intentarlo.";
 }
 function textoRecetaGuardadaINV13({ producto, activo, sinStock = [] }) {
