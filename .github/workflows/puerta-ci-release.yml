@@ -476,6 +476,8 @@ jobs:
           expected_pglite=$(node -e "const m=require('./tests/ci/manifiesto_clasificacion.json'); console.log(m.expected_environment_counts.pglite.active_contract)")
           echo "EXPECTED_TOTAL_ACTIVE=$expected_total"
           echo "EXPECTED_PGLITE_ACTIVE=$expected_pglite"
+          expected_pglite_utility=$(node -e "const m=require('./tests/ci/manifiesto_clasificacion.json'); console.log(m.expected_environment_counts.pglite.utility)")
+          echo "EXPECTED_PGLITE_UTILITY=$expected_pglite_utility"
 
           fallo=0
           [ "$NODE_ACTIVE_TOTAL" = "$expected_node" ] || { echo "NODE_ACTIVE_TOTAL != $expected_node" >&2; fallo=1; }
@@ -490,7 +492,8 @@ jobs:
           [ "$PGLITE_ACTIVE_TOTAL" = "$expected_pglite" ] || { echo "PGLITE_ACTIVE_TOTAL != $expected_pglite" >&2; fallo=1; }
           [ "$PGLITE_ACTIVE_PASS" = "$expected_pglite" ] || { echo "PGLITE_ACTIVE_PASS != $expected_pglite" >&2; fallo=1; }
           [ "$PGLITE_ACTIVE_FAIL" = "0" ] || { echo "PGLITE_ACTIVE_FAIL != 0" >&2; fallo=1; }
-          [ "$PGLITE_UTILITY_RUN" = "1" ] || { echo "PGLITE_UTILITY_RUN != 1" >&2; fallo=1; }
+          # Las utilidades PGlite también salen del manifiesto (la entrega 4 añadió el andamio de recetas: de 1 a 2).
+          [ "$PGLITE_UTILITY_RUN" = "$expected_pglite_utility" ] || { echo "PGLITE_UTILITY_RUN != $expected_pglite_utility" >&2; fallo=1; }
           [ "$PGLITE_INFRA_FAIL" = "0" ] || { echo "PGLITE_INFRA_FAIL != 0" >&2; fallo=1; }
           [ "$A09_POSTGRES17_PASS" = "1" ] || { echo "A09_POSTGRES17_PASS != 1" >&2; fallo=1; }
           [ "$PM12_FULL_STACK_PASS" = "2" ] || { echo "PM12_FULL_STACK_PASS != 2" >&2; fallo=1; }
