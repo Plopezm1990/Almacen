@@ -174,6 +174,7 @@ por separado.
 | 4b | Aviso de duplicados con «Fusionar» (INV-35) | Aplicado en QA (23/12/2026); sin publicar |
 | 4c | Albaranes y facturas ligados a su proveedor (INV-30) | Aplicado y probado en QA (24/12/2026); sin publicar |
 | 5 | Medir con catálogos grandes y arreglar el límite real, que estaba en el equipo (la lista se queda como está) | Probado en QA-A2 (24/12/2026); solo pantalla, sin migración; sin publicar |
+| 5b | Aviso rojo de guardado: un texto por caso, se quita al reintentar y no tapa el contenido | Probado en local (24/12/2026); solo pantalla, sin migración; sin publicar |
 
 ### Punto de partida (23/12/2026, solo lectura)
 
@@ -1086,7 +1087,8 @@ servidor no los cambió: la huella de la lista es la misma que antes de la prueb
 - No cambiaron la lista de QA-EMP-B ni los movimientos (QA-A1 1588, QA-A2 90, QA-B1 2).
 - La cuenta de pruebas queda bloqueada, sin sesiones, con perfil y membresía inactivos.
 
-**Lo que enseñó la prueba (sin arreglar):**
+**Lo que enseñó la prueba.** Los puntos 1 a 3 están arreglados en el apartado siguiente; el 4 sigue
+pendiente.
 
 1. **El aviso rojo de guardado dice siempre lo mismo:** «Un cambio no se ha podido guardar (…).
    Comprueba tu conexión o reintenta ahora; mientras tanto queda guardado en este equipo.»
@@ -1104,3 +1106,69 @@ servidor no los cambió: la huella de la lista es la misma que antes de la prueb
    - Con el equipo lleno, lo primero que falló fue guardar los movimientos, no el catálogo.
    - Con unos 6.500 movimientos guardados, un equipo se llenaría aunque el catálogo sea pequeño.
    - No estaba en la auditoría.
+
+### Paso 5b: el aviso rojo de guardado (24/12/2026; sin publicar)
+
+Arregla los puntos 1 a 3 de la prueba anterior. Es solo pantalla: no hay migración ni cambios en QA.
+
+**1. Un texto para cada caso.** El error de «no cabe en el equipo» dice ahora cuál de tres casos es,
+y el aviso muestra su propio texto:
+
+| Caso | Texto del aviso | «Reintentar» |
+|---|---|---|
+| El servidor tiene el cambio; solo falta la copia del equipo | «El cambio (…) está guardado en el servidor, pero no cabe en la copia de este equipo: sin conexión, este equipo no lo tendrá.» | No: no hay nada que subir |
+| El catálogo solo está en la memoria de la página y no hay conexión | «Este equipo no tiene sitio para guardar el cambio (…) y no hay conexión. Sigue en esta pantalla y se subirá al volver la conexión: no cierres ni recargues la página hasta entonces.» | Sí |
+| No cabe y tampoco llegó al servidor | «Este equipo no tiene sitio para guardar el cambio (…) y no ha llegado al servidor: se perderá si cierras o recargas la página.» | No: no está guardado en ningún sitio |
+| Cualquier otro fallo (sin conexión, etc.) | El de siempre: «Un cambio no se ha podido guardar (…). Comprueba tu conexión o reintenta ahora…» | Sí |
+
+En «modo local» y en las claves que solo viven en el equipo nada se sube después, así que nunca
+cuentan como «se subirá».
+
+**2. Se quita al reintentar.** Cuando la cola de pendientes sube bien una clave, avisa a la pantalla
+y el aviso de esa clave se quita. Si el reintento vuelve a fallar, el aviso sigue. Vale para todas las
+claves, no solo para el catálogo.
+
+**3. No tapa el contenido.** La pantalla reservaba siempre 56 px para el aviso, pero el aviso mide más
+cuando ocupa dos líneas. Ahora el marco mide cada aviso, los coloca uno debajo de otro y el contenido
+empieza justo debajo. Si el aviso cambia de alto (otra anchura de pantalla), se vuelve a medir.
+
+**Archivos.**
+
+- `index-storage-bootstrap.js` marca los errores de «no cabe» y avisa tras un reintento correcto.
+- `fuente.js` y su espejo tienen los textos y la regla de «Reintentar».
+- `la-orbita-shell.js` mide los avisos.
+- `la-apariencia.css` usa esa medida en vez de los 56 px.
+- `index.html` pide las versiones nuevas: `aviso-guardado-20261224`.
+
+**Pruebas.**
+
+- `tests/rediseno/aviso-guardado-sin-espacio-runtime.mjs` (nueva). Usa el archivo de almacenamiento
+  real con un equipo lleno simulado, el código del aviso de `fuente.js` y su espejo, y el marco real en
+  jsdom.
+  - Antes del arreglo fallaban 18 comprobaciones, y luego otra más (la del modo local).
+  - Al quitar el aviso tras el reintento o la medida del marco, vuelven a fallar.
+- Se actualizaron las pruebas que fijan versiones y la regla del aviso en el CSS:
+  - `p01-capas-y-migraciones` y `marco-orbita`;
+  - `componentes-orbita`, que ahora admite las dos medidas como variables escritas en tiempo de
+    ejecución;
+  - `f1-pm5-tpv-correcciones`;
+  - las de inventario y arranque que piden la versión del almacenamiento.
+
+**Comprobado en un Chromium real, sin tocar QA.** Se cortaron todas las llamadas a Supabase y se entró
+en «modo local». Los avisos se lanzaron a mano con los mismos datos que manda el guardado.
+
+| Pantalla | Alto del aviso | Dónde empieza el contenido | ¿Tapa algo? |
+|---|---|---|---|
+| Escritorio 1440×900 (Productos) | 60 px | Justo debajo; «Importar / exportar» se ve y se puede pulsar | No |
+| Tableta 820×1180 (aviso de siempre) | 104 px | Justo debajo (antes se reservaban 56 px: tapaba 48 px) | No |
+| Móvil 390×844 | 70 a 140 px | Justo debajo; al desplazar, el contenido se recorta en el borde del aviso | No |
+| Modo caja 1280×800 | 60 px, abajo y dentro del flujo, como antes | Arriba, sin margen | No |
+
+También se vio en la misma prueba:
+
+- Con el aviso «el servidor lo tiene» solo aparece la ✕.
+- Tras un reintento correcto el aviso desaparece y el contenido vuelve a su sitio.
+- No hubo errores de la página ni llamadas a producción.
+
+**Sigue pendiente:** el punto 4 (los movimientos se guardan enteros en el equipo, sin límite).
+
