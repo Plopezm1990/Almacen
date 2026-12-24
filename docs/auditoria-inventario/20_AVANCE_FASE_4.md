@@ -1826,6 +1826,16 @@ paso 4 creció: antes del aviso había que hacer visible la venta.
 - Para simular la nube sin sesión hubo que tocar solo la copia construida, y después se dejó como
   estaba.
 
+**Baterías (24/12/2026):**
+- Normal, primera pasada: 447 de 449. Además de la de siempre falló
+  `tests/rediseno/productos-visual-v1-v8-contract.mjs`. Fijaba el texto exacto de la llamada del historial
+  a `motivoKardexV6`, que ahora lleva también el nombre de los productos. Se ajustó para aceptar las dos
+  formas; sigue fallando si el historial deja de usar esa función (comprobado rompiéndolo a propósito).
+- Normal, segunda pasada: 448 de 449. Solo falla `tests/netlify-publish-boundary.mjs`, como siempre.
+  El árbol queda limpio.
+- PGlite: 61 de 61, con la prueba nueva del servidor.
+- La migración está en la lista de la comprobación F7 junto a su prueba.
+
 **Observación aparte (ya pasaba antes, no se cambia aquí):** las ventas que registra el servidor no
 llevan coste unitario. Por eso el «coste de ventas» de «Resultados» es 0 para todas las ventas del
 servidor, con receta o sin ella. Conviene tratarlo en una entrega propia.
