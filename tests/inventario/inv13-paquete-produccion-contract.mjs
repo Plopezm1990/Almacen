@@ -12,7 +12,7 @@
 //   P6. El README dice el orden, la versión del programa que va con el paquete y que el interruptor queda apagado.
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { definicion } from '../helpers/inv13-venta-andamio.mjs';
+import { definicion } from '../helpers/sql-definicion.mjs';
 
 const leer = (rel) => readFileSync(new URL(`../../${rel}`, import.meta.url), 'utf8');
 const md5 = (t) => createHash('md5').update(t).digest('hex');
