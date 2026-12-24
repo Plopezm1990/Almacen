@@ -256,7 +256,60 @@
       return entrada && entrada.key === key && entrada.empresaId === actual.empresaId && entrada.localId === actual.localId;
     }) || null;
   }
+  /* ----------------------------------------------------------
+     INV-16 paso 5c (24/12/2026): tope de los movimientos en el equipo
+     ------------------------------------------------------------
+     Los movimientos ocupan mucho (unos 744 caracteres cada uno) y se
+     copiaban enteros al equipo: los del local activo (la lectura del
+     servidor ya trae como mucho 2.000) más los de cada local visitado en
+     la sesión. Sin conexión, la cola guardaba además OTRA copia entera.
+     Con unos 4.400 movimientos, equipo + cola llenaban el navegador.
+
+     Ahora, solo en la copia del equipo (la lista de la pantalla no cambia):
+     - los que no están confirmados en el servidor se guardan siempre,
+       porque pueden estar pendientes de subir;
+     - de los confirmados en el servidor (_pm07Servidor) quedan como mucho
+       2.000: primero los del local activo, después los más recientes;
+     - la cola guarda solo lo que falta por subir (los no confirmados):
+       la subida de movimientos_registro no envía los del servidor.
+     Nada de esto borra en el servidor: «movimientos» está en NUNCA_BORRAR.
+     Contrato: tests/inventario/inv16f-movimientos-equipo-runtime.mjs
+     ---------------------------------------------------------- */
+  var TOPE_MOVIMIENTOS_SERVIDOR_EQUIPO = 2000; // el mismo que la lectura de movimientos_stock (inventario-motor-stock-v1.js)
+  function esMovimientoServidor5c(m) { return !!m && m._pm07Servidor === true; }
+  function listaMovimientos5c(texto) {
+    if (typeof texto !== "string") return null;
+    try { var lista = JSON.parse(texto); return Array.isArray(lista) ? lista : null; } catch (e) { return null; }
+  }
+  function copiaEquipoMovimientos5c(texto) {
+    var lista = listaMovimientos5c(texto);
+    if (!lista) return texto;
+    var delServidor = [];
+    lista.forEach(function (m, i) { if (esMovimientoServidor5c(m)) delServidor.push(i); });
+    if (delServidor.length <= TOPE_MOVIMIENTOS_SERVIDOR_EQUIPO) return texto;
+    var contexto = contextoKvActual();
+    function delLocalActivo(m) {
+      return !!contexto.localId && m.localId === contexto.localId && (!contexto.empresaId || !m.empresaId || m.empresaId === contexto.empresaId);
+    }
+    function momento(m) { var t = Date.parse(m.creadoEn || ""); return isNaN(t) ? 0 : t; }
+    var orden = delServidor.slice().sort(function (a, b) {
+      var activoA = delLocalActivo(lista[a]) ? 0 : 1, activoB = delLocalActivo(lista[b]) ? 0 : 1;
+      if (activoA !== activoB) return activoA - activoB;
+      var dif = momento(lista[b]) - momento(lista[a]);
+      return dif !== 0 ? dif : a - b;
+    });
+    var quedan = {};
+    orden.slice(0, TOPE_MOVIMIENTOS_SERVIDOR_EQUIPO).forEach(function (i) { quedan[i] = true; });
+    return JSON.stringify(lista.filter(function (m, i) { return !esMovimientoServidor5c(m) || quedan[i] === true; }));
+  }
+  function pendienteMovimientos5c(texto) {
+    var lista = listaMovimientos5c(texto);
+    if (!lista) return texto;
+    return JSON.stringify(lista.filter(function (m) { return !esMovimientoServidor5c(m); }));
+  }
+
   function marcarPendiente(key, valor, cacheKey) {
+    if (key === "movimientos") valor = pendienteMovimientos5c(valor);
     var lista = pendientes();
     if (lista.indexOf(key) === -1) {
       lista.push(key);
@@ -330,6 +383,13 @@
     if (valor === anterior) return;
     // Un primer arranque en modo local escribe listas vacías por defecto: eso no es un cambio de nadie.
     if ((anterior === null || anterior === undefined) && valorVacioModoLocal(valor)) return;
+    // INV-16 paso 5c: de los movimientos solo se guarda aparte lo que falta por subir (los no confirmados
+    // en el servidor); los confirmados ya están allí y la subida no los envía. Si no queda nada, no hay
+    // nada que preguntar al entrar con sesión.
+    if (key === "movimientos") {
+      valor = pendienteMovimientos5c(valor);
+      if (valorVacioModoLocal(valor)) { quitarCambioModoLocal(key); return; }
+    }
     var fecha = new Date(Date.now()).toISOString();
     var resto = cambiosModoLocal().filter(function (e) { return e.key !== key; });
     try {
@@ -1869,7 +1929,7 @@
       var falloLocal = null;
       var soloEnMemoriaINV16 = false;
       try {
-        soloEnMemoriaINV16 = LOCAL.set(cacheKey, value) === false;
+        soloEnMemoriaINV16 = LOCAL.set(cacheKey, key === "movimientos" ? copiaEquipoMovimientos5c(value) : value) === false;
       } catch (e) {
         falloLocal = e;
         try { if (anterior !== null) LOCAL.set(cacheKey, anterior); } catch (e2) {}

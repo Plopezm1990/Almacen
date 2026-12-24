@@ -8,7 +8,7 @@ const fuente = fs.readFileSync('fuente.js', 'utf8');
 const shell = fs.readFileSync('la-orbita-shell.js', 'utf8');
 
 assert.doesNotMatch(index, /diagnostico-capas-almacen-preview\.js/, 'el diagnostico temporal no se publica en el preview');
-assert.match(index, /index-storage-bootstrap\.js\?v=aviso-guardado-20261224/, 'el puente de almacenamiento tiene versión de arranque');
+assert.match(index, /index-storage-bootstrap\.js\?v=inv16f-20261224/, 'el puente de almacenamiento tiene versión de arranque');
 assert.match(storage, /conTiempoLimite\(leerHistorialRespaldosIndexedDb\(\), 1200\)/, 'el historial IndexedDB no puede bloquear el arranque');
 assert.match(loader, /20000/, 'el arranque tiene un límite visible de 20 segundos');
 assert.match(loader, /error-arranque/, 'el arranque expone un aviso accesible');
