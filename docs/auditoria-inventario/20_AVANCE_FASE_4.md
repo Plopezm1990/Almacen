@@ -1394,3 +1394,78 @@ hubo un cambio.
 
 **Lo que no se ha probado:** el aviso de consumo con un local de QA que pase de 1.000 movimientos y el
 resumen del servidor fallando a propósito. Lo cubre la prueba con el motor real y un servidor simulado.
+
+## Entrega 4 — Recetas que se descuentan al vender (INV-13)
+
+| Paso | Qué | Estado |
+|---|---|---|
+| 1 | Recetas en el servidor e interruptor por local (apagado) | Pendiente |
+| 2 | Pantalla de Fichas: «se fabrica antes» o «se prepara al momento»; interruptor en Configuración | Pendiente |
+| 3 | Al vender, descontar los ingredientes en el servidor, sin impedir cobrar | Pendiente de la decisión |
+| 4 | Aviso de lo que faltó al vender | Pendiente de la decisión |
+| 5 | Prueba en QA-A2 y paquete para producción con el interruptor apagado | Pendiente |
+
+### Punto de partida (24/12/2026, solo lectura)
+
+- **Las fichas viven en el equipo**, en la colección `fichasCosto` (la que se guarda en la nube como un
+  bloque). Cada ficha tiene el producto al que se liga (`productoVinculadoId`), el rendimiento y los
+  ingredientes con su cantidad.
+  - QA: 1 ficha, en QA-A1, sin producto ligado.
+  - Producción: ninguna.
+  - No hay recetas que copiar.
+- **Al vender en el TPV**, un disparador sobre las líneas del pedido (`private.abc_stock_sync_pedido_linea`)
+  llama a `private.abc_stock_consumir_linea`. Esta descuenta solo el producto vendido, una vez por
+  línea (`abc_stock_lineas`).
+  - En barra y para llevar, al confirmar; en mesa y terraza se reserva y se descuenta al empezar a
+    preparar.
+  - Las fichas no se consultan en ninguna función del servidor.
+  - La venta rápida también pasa por las líneas del pedido.
+- **Hoy, si un producto tiene stock y no llega, la venta se rechaza** (`registrar_venta_stock`:
+  «stock_insuficiente»). Los productos sin stock configurado se venden sin descontar.
+- **La base no admite stock negativo**: el almacén y el piso tienen que ser cero o más.
+- **Anular antes de preparar** deshace los movimientos de la venta, pero los aplica siempre al producto
+  vendido. Con recetas hay que cambiarlo, porque cada ingrediente es un producto distinto. Cancelar
+  después de preparar se apunta como merma.
+- **Una devolución** (`registrar_devolucion_venta_pm09`) suma el producto devuelto al piso.
+- **«Salida» con motivo «Venta»** en Inventario usa otro camino (`registrar_venta_stock_carrito_pm09`),
+  en el que se elige a mano el producto que sale.
+- Producción tiene las mismas tres funciones de la venta que QA (misma huella).
+
+### La decisión pendiente: qué pasa si falta un ingrediente
+
+El plan proponía cobrar igual y dejar el ingrediente en negativo. Como la base no admite negativos,
+hay tres caminos:
+
+- **A (recomendado). Cobrar siempre; el ingrediente baja hasta cero y lo que falta se apunta.**
+  - Se guarda como «faltante», con la venta, el ingrediente y la cantidad, y sale un aviso.
+  - No hay que tocar la regla de la base ni lo que depende de ella.
+  - El siguiente recuento muestra la diferencia y la lista de faltantes la explica.
+- **B. Cobrar siempre y dejar el ingrediente en negativo.**
+  - Es lo que decía el plan.
+  - Obliga a cambiar la regla de la base y a revisar el conteo, la reconciliación, el valor del
+    inventario y las pantallas que dan por hecho que no hay negativos.
+- **C. No descontar al vender; calcular el consumo teórico una vez al día.**
+  - Es más barato y no toca la caja.
+  - No da el stock de ingredientes al momento.
+
+### Reglas que propongo, salvo que digas otra cosa
+
+- **Qué se descuenta en cada caso:**
+  - Un producto «se fabrica antes» descuenta al venderlo el propio producto, como hoy. Sus ingredientes
+    ya salieron al producir (INV-01), así que no se descuentan dos veces.
+  - Un producto «se prepara al momento» descuenta sus ingredientes, no el propio producto. Cada
+    ingrediente baja la cantidad de la ficha por las unidades vendidas, dividida por el rendimiento.
+- **La venta guarda una copia de la receta usada.** Anular o cancelar usa esa copia, aunque la receta se
+  haya cambiado después.
+- **Anular antes de preparar** devuelve cada ingrediente a su producto, una sola vez. **Cancelar después
+  de preparar** apunta los ingredientes como merma, igual que hoy el producto.
+- **Devolver un plato preparado al momento** no devuelve nada al stock: los ingredientes ya se usaron.
+- **La «Salida» con motivo «Venta» de Inventario** sigue igual: se elige a mano el producto que sale.
+- **Interruptor por local**, apagado al publicar. Lo enciende el Propietario cuando sus fichas estén
+  bien.
+- **Antes y después del paso 3 se mide el tiempo de cobro.**
+- **Pruebas:**
+  - ventas simultáneas;
+  - anulación y devolución;
+  - receta cambiada entre la venta y la anulación;
+  - desayuno con varios ingredientes (S07).
