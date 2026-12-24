@@ -108656,7 +108656,10 @@ function GestionAlmacen() {
       addProducto,
       ordenesProduccion: ordenesProduccionDelLocalActivo,
       nominas,
-      fichajes
+      fichajes,
+      empresaId: empresaDelLocalActivo?.id || null,
+      localActivoId,
+      esPropietario: esPropietarioPM29
     }
   ), tab === "produccion" && /* @__PURE__ */ import_react4.default.createElement(Produccion, { fichasCosto: fichasCostoDelLocalActivo, productos: productosDelLocalActivo, ordenesProduccion: ordenesProduccionDelLocalActivo, producir, anularProduccion, traspasarStock }), tab === "mermas" && /* @__PURE__ */ import_react4.default.createElement(Mermas, { productos: productosDelLocalActivo, movimientos: movimientosDelLocalActivo, registrarSalida, almacenCongelado, empresaId: empresaDelLocalActivo?.id || null, localActivoId, esPropietario: esPropietarioPM29, refrescarStock: () => {
     sincronizarStockPm07({ setProductos, setMovimientos, empresaId: empresaDelLocalActivo?.id || null, localActivoId }).catch(() => {
@@ -124923,11 +124926,149 @@ function Reportes({ rotacionPorProducto, gastoPorProveedor, productosSinMovimien
   );
 }
 // ==== FIN REPORTES (H-60) ====
+// INV-13 (fase 4, entrega 4, paso 2, 24/12/2026): la ficha dice si su producto «se fabrica antes» o «se
+// prepara al momento». Solo las fichas al momento van al servidor (inv13_guardar_receta), con el mismo
+// identificador que la ficha. Al vender, el servidor bajará sus ingredientes cuando el Propietario
+// encienda las recetas en el local (paso 3). Una ficha «se fabrica antes» sigue siendo solo del equipo.
+var MODO_AL_MOMENTO_INV13 = "AL_MOMENTO";
+function recetaServidorINV13(form) {
+  const componentes = [];
+  let aMano = 0;
+  (form && Array.isArray(form.componentes) ? form.componentes : []).forEach((c22) => {
+    const id = c22 && typeof c22.productoId === "string" ? c22.productoId.trim() : "";
+    if (!id) {
+      aMano++;
+      return;
+    }
+    const cantidad = Number(c22.cantidad);
+    const previo = componentes.find((x3) => x3.productoId === id);
+    if (previo) previo.cantidad = Math.round((previo.cantidad + cantidad) * 1e6) / 1e6;
+    else componentes.push({ productoId: id, cantidad: Number.isFinite(cantidad) ? Math.round(cantidad * 1e6) / 1e6 : cantidad });
+  });
+  return { productoId: form && form.productoVinculadoId || "", rendimiento: Number(form && form.rendimiento) || 1, componentes, aMano };
+}
+function validarRecetaINV13(receta) {
+  const componentes = receta && Array.isArray(receta.componentes) ? receta.componentes : [];
+  if (componentes.length === 0) return "Para que se prepare al momento, elige al menos un ingrediente del catálogo.";
+  if (componentes.length > 50) return "Una receta al momento admite como mucho 50 ingredientes del catálogo.";
+  if (componentes.some((c22) => !Number.isFinite(c22.cantidad) || c22.cantidad <= 0)) return "Revisa las cantidades: cada ingrediente del catálogo necesita una cantidad mayor que 0.";
+  if (!Number.isFinite(receta.rendimiento) || receta.rendimiento <= 0) return "Revisa el rendimiento: debe ser mayor que 0.";
+  return null;
+}
+function conflictoFichaINV13(fichas, fichaId, productoId, modo) {
+  if (!productoId) return null;
+  const otra = (Array.isArray(fichas) ? fichas : []).find((f22) => f22 && f22.id !== fichaId && f22.productoVinculadoId === productoId && (modo === MODO_AL_MOMENTO_INV13 || f22.modoVenta === MODO_AL_MOMENTO_INV13));
+  if (!otra) return null;
+  if (otra.modoVenta === MODO_AL_MOMENTO_INV13) return `La ficha «${otra.nombre}» de este producto se prepara al momento. Un producto así solo puede tener una ficha.`;
+  return `La ficha «${otra.nombre}» ya es de este producto. Un producto que se prepara al momento solo puede tener una ficha.`;
+}
+function mensajeErrorRecetaINV13(error, nombres = {}) {
+  const m2 = String(error && error.message || error || "");
+  const detalle = error && typeof error.details === "string" ? error.details : "";
+  const producto = detalle && typeof nombres.producto === "function" ? nombres.producto(detalle) : "";
+  const ficha = detalle && typeof nombres.ficha === "function" ? nombres.ficha(detalle) : "";
+  if (m2.includes("receta_no_autorizada")) return "Solo el Propietario o el Encargado de este local pueden cambiar las recetas al momento.";
+  if (m2.includes("interruptor_no_autorizado")) return "Solo el Propietario puede encender o apagar las recetas al vender.";
+  if (m2.includes("stock_espacial_no_soportado")) return "Este local lleva el stock por espacios: las recetas al vender todavía no funcionan con él.";
+  if (m2.includes("componentes_invalidos")) return "Revisa los ingredientes: elige al menos uno del catálogo y no más de 50.";
+  if (m2.includes("cantidad_invalida")) return "Revisa las cantidades: cada ingrediente del catálogo necesita una cantidad mayor que 0.";
+  if (m2.includes("rendimiento_invalido")) return "Revisa el rendimiento: debe ser mayor que 0.";
+  if (m2.includes("receta_circular")) return "El producto no puede ser ingrediente de sí mismo.";
+  if (m2.includes("ingrediente_repetido")) return "Hay un ingrediente repetido: déjalo en una sola línea.";
+  if (m2.includes("ingrediente_al_momento")) return `${producto ? `«${producto}»` : "Un ingrediente"} también se prepara al momento y no puede ir dentro de otra receta al momento. Cambia su ficha a «Se fabrica antes».`;
+  if (m2.includes("producto_es_ingrediente")) return `Este producto es ingrediente de ${producto ? `«${producto}»` : "otro producto"}, que se prepara al momento. Solo puede haber un nivel: cambia una de las dos fichas a «Se fabrica antes».`;
+  if (m2.includes("producto_con_otra_receta")) return `Este producto ya se prepara al momento con ${ficha ? `la ficha «${ficha}»` : "otra ficha"}. Cambia o borra esa ficha antes.`;
+  return "No se pudo guardar en el servidor. Revisa la conexión y vuelve a intentarlo.";
+}
+function textoRecetaGuardadaINV13({ producto, activo, sinStock = [] }) {
+  let texto = `Ficha guardada: al vender «${producto}» bajarán sus ingredientes${activo === false ? " cuando se enciendan las recetas en este local" : ""}.`;
+  if (sinStock.length > 0) texto += ` Sin stock en este local: ${sinStock.join(", ")}. Al vender se apuntarán como faltantes.`;
+  return texto;
+}
+function estadoRecetaFichaINV13(ficha, recetas) {
+  if (!ficha || ficha.modoVenta !== MODO_AL_MOMENTO_INV13 || !ficha.productoVinculadoId) return null;
+  if (!Array.isArray(recetas)) return "al_momento";
+  return recetas.some((r2) => r2 && r2.producto_id === ficha.productoVinculadoId && r2.ficha_id === ficha.id && r2.modo === MODO_AL_MOMENTO_INV13) ? "al_momento" : "pendiente";
+}
+async function cargarRecetasINV13(cliente, empresaId, localId) {
+  const [local, lista] = await Promise.all([
+    cliente.from("inv13_recetas_local").select("activo").eq("empresa_id", empresaId).eq("local_id", localId).maybeSingle(),
+    cliente.from("inv13_recetas").select("producto_id, ficha_id, modo, version").eq("empresa_id", empresaId).eq("local_id", localId)
+  ]);
+  if (local && local.error) throw local.error;
+  if (lista && lista.error) throw lista.error;
+  return { activo: !!(local && local.data && local.data.activo === true), recetas: Array.isArray(lista && lista.data) ? lista.data : [] };
+}
+async function guardarRecetaServidorINV13(cliente, { empresaId, localId, fichaId, receta }) {
+  const r2 = await cliente.rpc("inv13_guardar_receta", {
+    p_empresa_id: empresaId,
+    p_local_id: localId,
+    p_producto_id: receta.productoId,
+    p_modo: MODO_AL_MOMENTO_INV13,
+    p_rendimiento: receta.rendimiento,
+    p_componentes: receta.componentes,
+    p_ficha_id: fichaId
+  });
+  if (r2.error) throw r2.error;
+  return r2.data || {};
+}
+async function quitarRecetaServidorINV13(cliente, { empresaId, localId, fichaId, productoId }) {
+  // Solo se quita si la receta del servidor es de esta ficha: la de otra ficha no se toca.
+  const fila = await cliente.from("inv13_recetas").select("ficha_id").eq("empresa_id", empresaId).eq("local_id", localId).eq("producto_id", productoId).maybeSingle();
+  if (fila.error) throw fila.error;
+  if (!fila.data || fila.data.ficha_id && fila.data.ficha_id !== fichaId) return { borrada: false };
+  const r2 = await cliente.rpc("inv13_borrar_receta", { p_empresa_id: empresaId, p_local_id: localId, p_producto_id: productoId });
+  if (r2.error) throw r2.error;
+  return r2.data || {};
+}
+function InterruptorRecetasINV13({ estado, activo, esPropietario, empresaId, localId, onCambiado, onReintentar }) {
+  const h = import_react4.default.createElement;
+  const [ocupado, setOcupado] = (0, import_react4.useState)(false);
+  const [error, setError] = (0, import_react4.useState)("");
+  async function cambiar() {
+    if (ocupado) return;
+    setOcupado(true);
+    setError("");
+    try {
+      const cliente = await window.getSupabaseClient();
+      const r2 = await cliente.rpc("inv13_activar_recetas", { p_empresa_id: empresaId, p_local_id: localId, p_activo: !activo });
+      if (r2.error) throw r2.error;
+      if (onCambiado) onCambiado(!!(r2.data && r2.data.activo));
+    } catch (e2) {
+      setError(mensajeErrorRecetaINV13(e2));
+    } finally {
+      setOcupado(false);
+    }
+  }
+  if (estado === "error") {
+    return h(Card, { className: "mb-4" }, h("div", { role: "alert", className: "text-[12.5px] mb-2", style: { color: C2.red } }, "No se pudo comprobar si las recetas al vender están encendidas."), h(Btn, { small: true, variant: "ghost", onClick: onReintentar }, "Reintentar"));
+  }
+  if (activo !== true && activo !== false) {
+    return h("div", { role: "status", className: "text-[12px] mb-4", style: { color: C2.inkSoft } }, "Comprobando las recetas al vender…");
+  }
+  return h(
+    Card,
+    { className: "mb-4" },
+    h(
+      "div",
+      { className: "flex items-center justify-between gap-3 flex-wrap" },
+      h(
+        "div",
+        null,
+        h("div", { className: "flex items-center gap-2 mb-1" }, h("span", { className: "text-[13px] font-semibold" }, "Recetas al vender"), h(Pill2, { color: activo ? C2.accent : C2.inkSoft }, activo ? "Encendidas" : "Apagadas")),
+        h("div", { className: "text-[12px]", style: { color: C2.inkSoft } }, activo ? "Al vender un producto cuya ficha dice «Se prepara al momento», bajan sus ingredientes en vez del producto." : "Al vender baja siempre el propio producto, aunque su ficha diga «Se prepara al momento».")
+      ),
+      esPropietario ? h(Btn, { small: true, variant: activo ? "ghost" : "primary", onClick: cambiar }, ocupado ? "Guardando…" : activo ? "Apagar en este local" : "Encender en este local") : h("div", { className: "text-[11.5px]", style: { color: C2.inkSoft } }, "Solo el Propietario puede encenderlas o apagarlas.")
+    ),
+    error && h("div", { role: "alert", className: "text-[12px] mt-2", style: { color: C2.red } }, error)
+  );
+}
 function fichaVacia() {
   return {
     nombre: "",
     seccion: "Otros",
     productoVinculadoId: "",
+    modoVenta: "FABRICADO",
     rendimiento: 1,
     componentes: [],
     empaque: "",
@@ -124945,7 +125086,7 @@ function fichaVacia() {
     conservacion: ""
   };
 }
-function FichasCosto({ fichasCosto, productos, addFichaCosto, updateFichaCosto, deleteFichaCosto, updateProducto, addProducto, ordenesProduccion = [], nominas = [], fichajes = [] }) {
+function FichasCosto({ fichasCosto, productos, addFichaCosto, updateFichaCosto, deleteFichaCosto, updateProducto, addProducto, ordenesProduccion = [], nominas = [], fichajes = [], empresaId = null, localActivoId = null, esPropietario = false }) {
   const [showForm, setShowForm] = (0, import_react4.useState)(false);
   const [filtroSeccion, setFiltroSeccion] = (0, import_react4.useState)("todas");
   const [form, setForm] = (0, import_react4.useState)(fichaVacia());
@@ -124953,6 +125094,32 @@ function FichasCosto({ fichasCosto, productos, addFichaCosto, updateFichaCosto, 
   const [editingId, setEditingId] = (0, import_react4.useState)(null);
   const [avisoCreado, setAvisoCreado] = (0, import_react4.useState)("");
   const [confirmarBorrarFicha, setConfirmarBorrarFicha] = (0, import_react4.useState)(null);
+  const [guardandoINV13, setGuardandoINV13] = (0, import_react4.useState)(false);
+  const [avisoRecetaINV13, setAvisoRecetaINV13] = (0, import_react4.useState)("");
+  const [errorBorrarINV13, setErrorBorrarINV13] = (0, import_react4.useState)("");
+  const [servidorINV13, setServidorINV13] = (0, import_react4.useState)({ estado: "cargando", activo: null, recetas: null });
+  const [recargaINV13, setRecargaINV13] = (0, import_react4.useState)(0);
+  const nubeINV13 = typeof window !== "undefined" && window.__nubeActiva === true && typeof window.getSupabaseClient === "function" && !!empresaId && !!localActivoId;
+  const nombresINV13 = { producto: (id) => productos.find((p22) => p22.id === id)?.nombre, ficha: (id) => fichasCosto.find((f22) => f22.id === id)?.nombre };
+  (0, import_react4.useEffect)(() => {
+    let vigente = true;
+    if (!nubeINV13) return () => {
+      vigente = false;
+    };
+    setServidorINV13((s22) => ({ ...s22, estado: "cargando" }));
+    (async () => {
+      try {
+        const cliente = await window.getSupabaseClient();
+        const r2 = await cargarRecetasINV13(cliente, empresaId, localActivoId);
+        if (vigente) setServidorINV13({ estado: "listo", activo: r2.activo, recetas: r2.recetas });
+      } catch {
+        if (vigente) setServidorINV13({ estado: "error", activo: null, recetas: null });
+      }
+    })();
+    return () => {
+      vigente = false;
+    };
+  }, [nubeINV13, empresaId, localActivoId, recargaINV13]);
   const mesActualFichas = todayISO().slice(0, 7);
   const costePorHoraEquipo = costePorHoraEquipoEnMes(nominas, fichajes, mesActualFichas);
   const manoObraSugerida = costePorHoraEquipo !== null && Number(form.tiempoElaboracionMinutos) > 0 ? Number(form.tiempoElaboracionMinutos) / 60 * costePorHoraEquipo : null;
@@ -125037,6 +125204,7 @@ function FichasCosto({ fichasCosto, productos, addFichaCosto, updateFichaCosto, 
       nombre: f22.nombre || "",
       seccion: f22.seccion || "Otros",
       productoVinculadoId: f22.productoVinculadoId || "",
+      modoVenta: f22.modoVenta === MODO_AL_MOMENTO_INV13 ? MODO_AL_MOMENTO_INV13 : "FABRICADO",
       rendimiento: f22.rendimiento || 1,
       componentes: (f22.componentes || []).map((c22) => ({ ...c22 })),
       empaque: f22.empaque ?? "",
@@ -125054,6 +125222,7 @@ function FichasCosto({ fichasCosto, productos, addFichaCosto, updateFichaCosto, 
       conservacion: f22.conservacion || ""
     });
     setError("");
+    setAvisoRecetaINV13("");
     setShowForm(true);
   }
   function crearProductoDeVenta() {
@@ -125083,7 +125252,8 @@ function FichasCosto({ fichasCosto, productos, addFichaCosto, updateFichaCosto, 
     setError("");
     setAvisoCreado(form.nombre.trim());
   }
-  function submit() {
+  async function submit() {
+    if (guardandoINV13) return;
     if (!form.nombre.trim()) {
       setError("Escribe el nombre del producto o receta.");
       return;
@@ -125092,13 +125262,67 @@ function FichasCosto({ fichasCosto, productos, addFichaCosto, updateFichaCosto, 
       setError("A\xF1ade al menos un ingrediente o insumo.");
       return;
     }
+    // INV-13: la receta al momento se guarda antes en el servidor; si no la acepta, la ficha no se guarda.
+    const anterior = editingId ? fichasCosto.find((f22) => f22.id === editingId) || null : null;
+    const productoAntes = anterior && anterior.modoVenta === MODO_AL_MOMENTO_INV13 && anterior.productoVinculadoId ? anterior.productoVinculadoId : "";
+    const conProducto = !!form.productoVinculadoId && !enlaceRoto;
+    const modoVenta = conProducto && form.modoVenta === MODO_AL_MOMENTO_INV13 ? MODO_AL_MOMENTO_INV13 : "FABRICADO";
+    const conflicto = conProducto ? conflictoFichaINV13(fichasCosto, editingId, form.productoVinculadoId, modoVenta) : null;
+    if (conflicto) {
+      setError(conflicto);
+      return;
+    }
+    const fichaId = editingId || uid();
+    const receta = modoVenta === MODO_AL_MOMENTO_INV13 ? recetaServidorINV13(form) : null;
+    let recetaVersion = null;
+    let sinStock = [];
+    if (receta || productoAntes) {
+      if (!nubeINV13) {
+        setError("Las recetas al momento necesitan la nube: en el modo local no se pueden guardar.");
+        return;
+      }
+      const aviso = receta ? validarRecetaINV13(receta) : null;
+      if (aviso) {
+        setError(aviso);
+        return;
+      }
+      setGuardandoINV13(true);
+      setError("");
+      try {
+        const cliente = await window.getSupabaseClient();
+        if (receta) {
+          const r2 = await guardarRecetaServidorINV13(cliente, { empresaId, localId: localActivoId, fichaId, receta });
+          recetaVersion = Number(r2.version) || null;
+          sinStock = Array.isArray(r2.sinStock) ? r2.sinStock : [];
+        }
+        if (productoAntes && productoAntes !== (receta ? receta.productoId : "")) {
+          try {
+            await quitarRecetaServidorINV13(cliente, { empresaId, localId: localActivoId, fichaId, productoId: productoAntes });
+          } catch {
+            setError(`No se pudo quitar la receta anterior de «${nombresINV13.producto(productoAntes) || "otro producto"}» del servidor. Revisa la conexi\xF3n y vuelve a pulsar «Guardar cambios».`);
+            return;
+          }
+        }
+      } catch (e2) {
+        setError(mensajeErrorRecetaINV13(e2, nombresINV13));
+        return;
+      } finally {
+        setGuardandoINV13(false);
+      }
+      setRecargaINV13((v2) => v2 + 1);
+    }
     setError("");
-    const datos = { ...form, rendimiento, precioCalculado: netoFinal, pvpConIva: pvpFinal };
+    const datos = { ...form, modoVenta, recetaVersion, rendimiento, precioCalculado: netoFinal, pvpConIva: pvpFinal };
     if (editingId) {
       updateFichaCosto(editingId, datos);
     } else {
-      addFichaCosto(datos);
+      addFichaCosto({ id: fichaId, ...datos });
     }
+    setAvisoRecetaINV13(receta ? textoRecetaGuardadaINV13({
+      producto: nombresINV13.producto(receta.productoId) || form.nombre.trim(),
+      activo: servidorINV13.activo,
+      sinStock: sinStock.map((id) => nombresINV13.producto(id) || "otro ingrediente")
+    }) : "");
     if (form.productoVinculadoId && pvpFinal > 0) {
       updateProducto(form.productoVinculadoId, {
         precioVenta: Number(pvpFinal.toFixed(2)),
@@ -125109,15 +125333,41 @@ function FichasCosto({ fichasCosto, productos, addFichaCosto, updateFichaCosto, 
     resetFicha();
     setShowForm(false);
   }
-  return /* @__PURE__ */ import_react4.default.createElement("div", null, confirmarBorrarFicha && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] font-semibold mb-1" }, "Eliminar ficha de costo"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-3" }, `Se borra la ficha de «${confirmarBorrarFicha.nombre}» con sus ingredientes y su escandallo. Las producciones ya registradas no se tocan. Esta acci\xF3n no se puede deshacer.`), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "danger", onClick: () => { deleteFichaCosto(confirmarBorrarFicha.id); setConfirmarBorrarFicha(null); } }, "S\xED, eliminar"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setConfirmarBorrarFicha(null) }, "Cancelar"))), /* @__PURE__ */ import_react4.default.createElement(SectionTitle, { action: /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: () => {
+  async function borrarFichaINV13(f22) {
+    if (guardandoINV13) return;
+    const productoAntes = f22.modoVenta === MODO_AL_MOMENTO_INV13 && f22.productoVinculadoId ? f22.productoVinculadoId : "";
+    if (productoAntes) {
+      if (!nubeINV13) {
+        setErrorBorrarINV13("Las recetas al momento necesitan la nube: en el modo local no se pueden borrar.");
+        return;
+      }
+      setGuardandoINV13(true);
+      setErrorBorrarINV13("");
+      try {
+        const cliente = await window.getSupabaseClient();
+        await quitarRecetaServidorINV13(cliente, { empresaId, localId: localActivoId, fichaId: f22.id, productoId: productoAntes });
+      } catch (e2) {
+        setErrorBorrarINV13(mensajeErrorRecetaINV13(e2, nombresINV13));
+        return;
+      } finally {
+        setGuardandoINV13(false);
+      }
+      setRecargaINV13((v2) => v2 + 1);
+    }
+    deleteFichaCosto(f22.id);
+    setConfirmarBorrarFicha(null);
+    setErrorBorrarINV13("");
+  }
+  return /* @__PURE__ */ import_react4.default.createElement("div", null, confirmarBorrarFicha && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] font-semibold mb-1" }, "Eliminar ficha de costo"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-3" }, `Se borra la ficha de «${confirmarBorrarFicha.nombre}» con sus ingredientes y su escandallo. Las producciones ya registradas no se tocan. Esta acci\xF3n no se puede deshacer.`), confirmarBorrarFicha.modoVenta === MODO_AL_MOMENTO_INV13 && confirmarBorrarFicha.productoVinculadoId && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-3" }, `Al vender «${nombresINV13.producto(confirmarBorrarFicha.productoVinculadoId) || confirmarBorrarFicha.nombre}» volver\xE1 a bajar el propio producto.`), errorBorrarINV13 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2", role: "alert", style: { color: C2.red } }, errorBorrarINV13), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "danger", onClick: () => borrarFichaINV13(confirmarBorrarFicha) }, guardandoINV13 ? "Borrando\u2026" : "S\xED, eliminar"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => { setConfirmarBorrarFicha(null); setErrorBorrarINV13(""); } }, "Cancelar"))), /* @__PURE__ */ import_react4.default.createElement(SectionTitle, { action: /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: () => {
     if (showForm) resetFicha();
+    setAvisoRecetaINV13("");
     setShowForm((s22) => !s22);
-  } }, /* @__PURE__ */ import_react4.default.createElement(Plus, { size: 15 }), " Nueva ficha de costo") }, "Fichas de costo"), !showForm && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: C2.accentSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]", style: { color: C2.ink } }, "Una ficha de costo desglosa todos los ingredientes o insumos de un producto que vendes, para saber exactamente cu\xE1nto cuesta producirlo y qu\xE9 margen real deja frente a tu precio de venta.")), showForm && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] font-semibold mb-3" }, editingId ? "Editando ficha de costo" : "Nueva ficha de costo"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid md:grid-cols-3 gap-x-4" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Nombre del producto / receta" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: form.nombre, onChange: (e2) => setForm({ ...form, nombre: e2.target.value }), placeholder: "Ej. Caja de bombones x12" })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Secci\xF3n de la carta" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: form.seccion, onChange: (e2) => setForm({ ...form, seccion: e2.target.value }), className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } }, SECCIONES_FICHAS.map((s22) => /* @__PURE__ */ import_react4.default.createElement("option", { key: s22, value: s22 }, s22)))), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "\xBFA qu\xE9 producto del cat\xE1logo corresponde?" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: enlaceRoto ? "" : form.productoVinculadoId, onChange: (e2) => setForm({ ...form, productoVinculadoId: e2.target.value }), className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: `1px solid ${form.productoVinculadoId && !enlaceRoto ? C2.line : C2.amber}`, background: C2.surface, color: C2.ink } }, /* @__PURE__ */ import_react4.default.createElement("option", { value: "" }, enlaceRoto ? "El producto enlazado ya no existe \u2014 elige otro" : "Sin vincular \u2014 no se podr\xE1 producir"), productos.slice().sort((a22, b2) => {
+  } }, /* @__PURE__ */ import_react4.default.createElement(Plus, { size: 15 }), " Nueva ficha de costo") }, "Fichas de costo"), nubeINV13 && /* @__PURE__ */ import_react4.default.createElement(InterruptorRecetasINV13, { estado: servidorINV13.estado, activo: servidorINV13.activo, esPropietario, empresaId, localId: localActivoId, onCambiado: (a22) => setServidorINV13((s22) => ({ ...s22, activo: a22 })), onReintentar: () => setRecargaINV13((v2) => v2 + 1) }), avisoRecetaINV13 && /* @__PURE__ */ import_react4.default.createElement("div", { role: "status", className: "text-[12.5px] mb-4 p-3 rounded-lg", style: { background: C2.accentSoft, color: C2.ink } }, avisoRecetaINV13), !showForm && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: C2.accentSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]", style: { color: C2.ink } }, "Una ficha de costo desglosa todos los ingredientes o insumos de un producto que vendes, para saber exactamente cu\xE1nto cuesta producirlo y qu\xE9 margen real deja frente a tu precio de venta.")), showForm && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] font-semibold mb-3" }, editingId ? "Editando ficha de costo" : "Nueva ficha de costo"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid md:grid-cols-3 gap-x-4" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Nombre del producto / receta" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: form.nombre, onChange: (e2) => setForm({ ...form, nombre: e2.target.value }), placeholder: "Ej. Caja de bombones x12" })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Secci\xF3n de la carta" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: form.seccion, onChange: (e2) => setForm({ ...form, seccion: e2.target.value }), className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } }, SECCIONES_FICHAS.map((s22) => /* @__PURE__ */ import_react4.default.createElement("option", { key: s22, value: s22 }, s22)))), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "\xBFA qu\xE9 producto del cat\xE1logo corresponde?" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: enlaceRoto ? "" : form.productoVinculadoId, onChange: (e2) => setForm({ ...form, productoVinculadoId: e2.target.value }), className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: `1px solid ${form.productoVinculadoId && !enlaceRoto ? C2.line : C2.amber}`, background: C2.surface, color: C2.ink } }, /* @__PURE__ */ import_react4.default.createElement("option", { value: "" }, enlaceRoto ? "El producto enlazado ya no existe \u2014 elige otro" : "Sin vincular \u2014 no se podr\xE1 producir"), productos.slice().sort((a22, b2) => {
     const aEs = a22.tipo === "elaborado" ? 0 : 1;
     const bEs = b2.tipo === "elaborado" ? 0 : 1;
     if (aEs !== bEs) return aEs - bEs;
     return a22.nombre.localeCompare(b2.nombre, "es");
-  }).map((p22) => /* @__PURE__ */ import_react4.default.createElement("option", { key: p22.id, value: p22.id }, p22.nombre, p22.tipo !== "elaborado" ? " (no es elaborado)" : "")))), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Rendimiento (unidades que produce esta receta)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", value: form.rendimiento, onChange: (e2) => setForm({ ...form, rendimiento: e2.target.value }), placeholder: "1" }))), enlaceRoto && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-3", style: { background: C2.amberSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]" }, /* @__PURE__ */ import_react4.default.createElement("b", null, "Esta ficha apunta a un producto que ya no existe."), " Puede que se borrara. Elige otro producto en el desplegable de arriba, o usa el bot\xF3n ", /* @__PURE__ */ import_react4.default.createElement("b", null, '"Crear producto de venta"'), " para generar uno nuevo a partir de esta receta. Mientras tanto no se puede producir.")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "mb-2 text-[12px] font-medium", style: { color: C2.inkSoft } }, "Ingredientes / insumos"), form.componentes.map((c22, idx) => {
+  }).map((p22) => /* @__PURE__ */ import_react4.default.createElement("option", { key: p22.id, value: p22.id }, p22.nombre, p22.tipo !== "elaborado" ? " (no es elaborado)" : "")))), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Rendimiento (unidades que produce esta receta)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", value: form.rendimiento, onChange: (e2) => setForm({ ...form, rendimiento: e2.target.value }), placeholder: "1" }))), enlaceRoto && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-3", style: { background: C2.amberSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]" }, /* @__PURE__ */ import_react4.default.createElement("b", null, "Esta ficha apunta a un producto que ya no existe."), " Puede que se borrara. Elige otro producto en el desplegable de arriba, o usa el bot\xF3n ", /* @__PURE__ */ import_react4.default.createElement("b", null, '"Crear producto de venta"'), " para generar uno nuevo a partir de esta receta. Mientras tanto no se puede producir.")), nubeINV13 && form.productoVinculadoId && !enlaceRoto && /* @__PURE__ */ import_react4.default.createElement("fieldset", { className: "mb-4 rounded-lg p-3", style: { border: `1px solid ${C2.line}` } }, /* @__PURE__ */ import_react4.default.createElement("legend", { className: "text-[12px] font-semibold px-1" }, "Al vender este producto"), [["FABRICADO", "Se fabrica antes", "Baja el propio producto. Sus ingredientes salen al registrar la producci\xF3n."], [MODO_AL_MOMENTO_INV13, "Se prepara al momento", "Bajan sus ingredientes, no el producto: bocadillos, caf\xE9s, desayunos\u2026"]].map(([valor, titulo, ayuda]) => /* @__PURE__ */ import_react4.default.createElement("label", { key: valor, className: "flex items-start gap-2 mb-2 cursor-pointer" }, /* @__PURE__ */ import_react4.default.createElement("input", { type: "radio", name: "modoVentaINV13", value: valor, checked: (form.modoVenta === MODO_AL_MOMENTO_INV13 ? MODO_AL_MOMENTO_INV13 : "FABRICADO") === valor, onChange: () => setForm((f22) => ({ ...f22, modoVenta: valor })), className: "mt-1" }), /* @__PURE__ */ import_react4.default.createElement("span", null, /* @__PURE__ */ import_react4.default.createElement("span", { className: "block text-[12.5px]", style: { color: C2.ink, fontWeight: 600 } }, titulo), /* @__PURE__ */ import_react4.default.createElement("span", { className: "block text-[11.5px]", style: { color: C2.inkSoft, fontWeight: 400 } }, ayuda)))), form.modoVenta === MODO_AL_MOMENTO_INV13 && recetaServidorINV13(form).aMano > 0 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mt-1", style: { color: C2.amber } }, "Los ingredientes escritos a mano no bajan stock al vender."), form.modoVenta === MODO_AL_MOMENTO_INV13 && servidorINV13.activo === false && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mt-1", style: { color: C2.inkSoft } }, "Las recetas al vender est\xE1n apagadas en este local: hasta que el Propietario las encienda, al vender bajar\xE1 el propio producto.")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "mb-2 text-[12px] font-medium", style: { color: C2.inkSoft } }, "Ingredientes / insumos"), form.componentes.map((c22, idx) => {
     const enlazado = estaEnlazado(c22);
     return /* @__PURE__ */ import_react4.default.createElement(Card, { key: idx, className: "mb-3", style: { background: C2.bg } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between mb-2" }, /* @__PURE__ */ import_react4.default.createElement("span", { className: "text-[12px] font-semibold" }, "Ingrediente ", idx + 1), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center gap-2" }, enlazado && /* @__PURE__ */ import_react4.default.createElement(Pill2, { color: C2.accent }, "enlazado al cat\xE1logo"), /* @__PURE__ */ import_react4.default.createElement("button", { type: "button", onClick: () => removeComponente(idx), "aria-label": "Quitar componente" }, /* @__PURE__ */ import_react4.default.createElement(X2, { size: 16, color: C2.inkSoft })))), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Elegir del cat\xE1logo (recomendado)" }, /* @__PURE__ */ import_react4.default.createElement(
       "select",
@@ -125241,7 +125491,7 @@ function FichasCosto({ fichasCosto, productos, addFichaCosto, updateFichaCosto, 
       onChange: (e2) => setForm({ ...form, precioVenta: e2.target.value }),
       placeholder: `Sugerido: ${fmt(pvpSugerido)}`
     }
-  ))), form.precioVenta !== "" && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mb-3", style: { color: C2.inkSoft } }, "Precio fijado a mano: se ignora el margen objetivo y se recalcula el margen real sobre este precio."), form.productoVinculadoId && !enlaceRoto ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mb-3", style: { color: C2.accent } }, "Al guardar, ", /* @__PURE__ */ import_react4.default.createElement("b", null, (productos.find((p22) => p22.id === form.productoVinculadoId) || {}).nombre), " quedar\xE1 con precio de venta \u20AC", fmt(pvpFinal), " (IVA ", ivaPct, "% incluido) y costo \u20AC", fmt(costoPorUnidad), ".") : /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-3", style: { background: C2.amberSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mb-2" }, enlaceRoto ? /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, "El producto de venta que ten\xEDa esta ficha ", /* @__PURE__ */ import_react4.default.createElement("b", null, "ya no existe en el cat\xE1logo"), ". Elige otro en el desplegable de arriba, o crea uno nuevo aqu\xED mismo a partir de esta receta.") : /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, "Esta ficha no est\xE1 asociada a ning\xFAn producto del cat\xE1logo, as\xED que el precio no se guardar\xE1 en ninguna parte. Los ingredientes de arriba no llevan precio de venta: quien lo lleva es el ", /* @__PURE__ */ import_react4.default.createElement("b", null, "producto terminado"), " que vendes al cliente.")), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, onClick: crearProductoDeVenta, variant: "primary" }, /* @__PURE__ */ import_react4.default.createElement(Plus, { size: 13 }), ' Crear "', form.nombre || "producto", '" como producto de venta')), avisoCreado && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2 p-2 rounded-lg", style: { background: C2.accentSoft, color: C2.ink } }, 'Producto "', avisoCreado, '" creado en el cat\xE1logo con su costo y precio de venta, y ya enlazado con esta ficha. ', /* @__PURE__ */ import_react4.default.createElement("b", null, "Guarda la ficha ahora"), " para que el enlace quede fijo \u2014 si sales sin guardar, se pierde."), error && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2", role: "alert", style: { color: C2.red } }, error), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: submit }, editingId ? "Guardar cambios" : "Guardar ficha de costo"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => {
+  ))), form.precioVenta !== "" && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mb-3", style: { color: C2.inkSoft } }, "Precio fijado a mano: se ignora el margen objetivo y se recalcula el margen real sobre este precio."), form.productoVinculadoId && !enlaceRoto ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mb-3", style: { color: C2.accent } }, "Al guardar, ", /* @__PURE__ */ import_react4.default.createElement("b", null, (productos.find((p22) => p22.id === form.productoVinculadoId) || {}).nombre), " quedar\xE1 con precio de venta \u20AC", fmt(pvpFinal), " (IVA ", ivaPct, "% incluido) y costo \u20AC", fmt(costoPorUnidad), ".") : /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-3", style: { background: C2.amberSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mb-2" }, enlaceRoto ? /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, "El producto de venta que ten\xEDa esta ficha ", /* @__PURE__ */ import_react4.default.createElement("b", null, "ya no existe en el cat\xE1logo"), ". Elige otro en el desplegable de arriba, o crea uno nuevo aqu\xED mismo a partir de esta receta.") : /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, "Esta ficha no est\xE1 asociada a ning\xFAn producto del cat\xE1logo, as\xED que el precio no se guardar\xE1 en ninguna parte. Los ingredientes de arriba no llevan precio de venta: quien lo lleva es el ", /* @__PURE__ */ import_react4.default.createElement("b", null, "producto terminado"), " que vendes al cliente.")), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, onClick: crearProductoDeVenta, variant: "primary" }, /* @__PURE__ */ import_react4.default.createElement(Plus, { size: 13 }), ' Crear "', form.nombre || "producto", '" como producto de venta')), avisoCreado && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2 p-2 rounded-lg", style: { background: C2.accentSoft, color: C2.ink } }, 'Producto "', avisoCreado, '" creado en el cat\xE1logo con su costo y precio de venta, y ya enlazado con esta ficha. ', /* @__PURE__ */ import_react4.default.createElement("b", null, "Guarda la ficha ahora"), " para que el enlace quede fijo \u2014 si sales sin guardar, se pierde."), error && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2", role: "alert", style: { color: C2.red } }, error), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: submit }, guardandoINV13 ? "Guardando\u2026" : editingId ? "Guardar cambios" : "Guardar ficha de costo"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => {
     setShowForm(false);
     resetFicha();
   } }, "Cancelar"))), fichasCosto.length === 0 ? /* @__PURE__ */ import_react4.default.createElement(Empty, { text: "Todav\xEDa no has creado ninguna ficha de costo." }) : (() => {
@@ -125297,7 +125547,7 @@ function FichasCosto({ fichasCosto, productos, addFichaCosto, updateFichaCosto, 
           diferenciaPct = porUnidad > 0 ? (costoRealMedio - porUnidad) / porUnidad * 100 : null;
         }
       }
-      return /* @__PURE__ */ import_react4.default.createElement(Card, { key: f22.id }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-start justify-between mb-2" }, /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "font-semibold" }, f22.nombre), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, "Rinde ", rend, " unidad(es)"), f22.productoVinculadoId && !productos.some((p22) => p22.id === f22.productoVinculadoId) && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px] mt-1", style: { color: C2.amber } }, "\u26A0 El producto enlazado ya no existe \u2014 no se puede producir hasta arreglarlo"), !f22.productoVinculadoId && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px] mt-1", style: { color: C2.amber } }, "\u26A0 Sin producto de venta enlazado \u2014 no se puede producir")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => openEdit(f22) }, "Editar"), /* @__PURE__ */ import_react4.default.createElement("button", { onClick: () => setConfirmarBorrarFicha(f22), "aria-label": "Eliminar ficha de costo" }, /* @__PURE__ */ import_react4.default.createElement(Trash2, { size: 15, color: C2.inkSoft })))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-1 mb-2" }, f22.componentes.map((c22, i33) => /* @__PURE__ */ import_react4.default.createElement("div", { key: i33, className: "flex items-center justify-between text-[12px]" }, /* @__PURE__ */ import_react4.default.createElement("span", null, c22.nombre, " ", /* @__PURE__ */ import_react4.default.createElement("span", { style: { color: C2.inkSoft } }, "(", fmt(cantidadMostrada(c22)), " ", tieneConversion(c22) && c22.unidadEntrada === "contenido" ? productoDe(c22).unidadContenido : c22.unidad, ")"), estaEnlazado(c22) && /* @__PURE__ */ import_react4.default.createElement("span", { className: "ml-1", style: { color: C2.accent }, title: "Costo enlazado al cat\xE1logo" }, "\u2022")), /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono" }, "\u20AC", fmt((Number(c22.cantidad) || 0) * costoDe(c22))))), costoAdi > 0 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between text-[12px]" }, /* @__PURE__ */ import_react4.default.createElement("span", null, "Costos adicionales"), /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono" }, "\u20AC", fmt(costoAdi)))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "pt-2 flex items-center justify-between text-[13px]", style: { borderTop: `1px solid ${C2.line}` } }, /* @__PURE__ */ import_react4.default.createElement("span", { className: "font-medium" }, "Costo por unidad"), /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono font-semibold" }, "\u20AC", fmt(porUnidad))), costoRealMedio !== null && /* @__PURE__ */ import_react4.default.createElement("div", { className: "mt-1.5 p-2 rounded-lg text-[11.5px]", style: { background: Math.abs(diferenciaPct) > 15 ? C2.amberSoft : C2.accentSoft } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between" }, /* @__PURE__ */ import_react4.default.createElement("span", { style: { color: C2.inkSoft } }, "Coste real medio (", ordenesDeFicha.length, " producci\xF3n/es)"), /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono font-semibold", style: { color: Math.abs(diferenciaPct) > 15 ? C2.amber : C2.accent } }, "\u20AC", fmt(costoRealMedio))), Math.abs(diferenciaPct) > 15 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "mt-0.5", style: { color: C2.inkSoft } }, diferenciaPct > 0 ? `Te est\xE1 saliendo un ${fmt(diferenciaPct)}% m\xE1s caro de lo que dice la ficha \u2014 revisa las mermas o actualiza la receta.` : `Te est\xE1 saliendo un ${fmt(Math.abs(diferenciaPct))}% m\xE1s barato de lo que dice la ficha.`)), pv > 0 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between text-[13px] mt-1" }, /* @__PURE__ */ import_react4.default.createElement("span", { className: "font-medium" }, "Margen sobre \u20AC", fmt(pv)), /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono font-semibold", style: { color: marg < 15 ? C2.red : C2.accent } }, fmt(marg), "%")), f22.pvpConIva > 0 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between text-[13px] mt-2 pt-2", style: { borderTop: `1px solid ${C2.line}` } }, /* @__PURE__ */ import_react4.default.createElement("span", { className: "font-medium" }, "Precio de carta (IVA incl.)"), /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono font-bold text-[15px]", style: { color: C2.accent } }, "\u20AC", fmt(f22.pvpConIva))), (() => {
+      return /* @__PURE__ */ import_react4.default.createElement(Card, { key: f22.id }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-start justify-between mb-2" }, /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "font-semibold" }, f22.nombre), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, "Rinde ", rend, " unidad(es)"), f22.productoVinculadoId && !productos.some((p22) => p22.id === f22.productoVinculadoId) && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px] mt-1", style: { color: C2.amber } }, "\u26A0 El producto enlazado ya no existe \u2014 no se puede producir hasta arreglarlo"), !f22.productoVinculadoId && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px] mt-1", style: { color: C2.amber } }, "\u26A0 Sin producto de venta enlazado \u2014 no se puede producir"), estadoRecetaFichaINV13(f22, servidorINV13.recetas) && /* @__PURE__ */ import_react4.default.createElement("div", { className: "mt-1 flex flex-wrap items-center gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Pill2, { color: C2.accent }, "Se prepara al momento"), estadoRecetaFichaINV13(f22, servidorINV13.recetas) === "pendiente" && /* @__PURE__ */ import_react4.default.createElement("span", { className: "text-[11px]", style: { color: C2.amber } }, "Pendiente de guardar en el servidor: \xE1brela y pulsa \xABGuardar cambios\xBB."))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => openEdit(f22) }, "Editar"), /* @__PURE__ */ import_react4.default.createElement("button", { onClick: () => setConfirmarBorrarFicha(f22), "aria-label": "Eliminar ficha de costo" }, /* @__PURE__ */ import_react4.default.createElement(Trash2, { size: 15, color: C2.inkSoft })))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-1 mb-2" }, f22.componentes.map((c22, i33) => /* @__PURE__ */ import_react4.default.createElement("div", { key: i33, className: "flex items-center justify-between text-[12px]" }, /* @__PURE__ */ import_react4.default.createElement("span", null, c22.nombre, " ", /* @__PURE__ */ import_react4.default.createElement("span", { style: { color: C2.inkSoft } }, "(", fmt(cantidadMostrada(c22)), " ", tieneConversion(c22) && c22.unidadEntrada === "contenido" ? productoDe(c22).unidadContenido : c22.unidad, ")"), estaEnlazado(c22) && /* @__PURE__ */ import_react4.default.createElement("span", { className: "ml-1", style: { color: C2.accent }, title: "Costo enlazado al cat\xE1logo" }, "\u2022")), /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono" }, "\u20AC", fmt((Number(c22.cantidad) || 0) * costoDe(c22))))), costoAdi > 0 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between text-[12px]" }, /* @__PURE__ */ import_react4.default.createElement("span", null, "Costos adicionales"), /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono" }, "\u20AC", fmt(costoAdi)))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "pt-2 flex items-center justify-between text-[13px]", style: { borderTop: `1px solid ${C2.line}` } }, /* @__PURE__ */ import_react4.default.createElement("span", { className: "font-medium" }, "Costo por unidad"), /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono font-semibold" }, "\u20AC", fmt(porUnidad))), costoRealMedio !== null && /* @__PURE__ */ import_react4.default.createElement("div", { className: "mt-1.5 p-2 rounded-lg text-[11.5px]", style: { background: Math.abs(diferenciaPct) > 15 ? C2.amberSoft : C2.accentSoft } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between" }, /* @__PURE__ */ import_react4.default.createElement("span", { style: { color: C2.inkSoft } }, "Coste real medio (", ordenesDeFicha.length, " producci\xF3n/es)"), /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono font-semibold", style: { color: Math.abs(diferenciaPct) > 15 ? C2.amber : C2.accent } }, "\u20AC", fmt(costoRealMedio))), Math.abs(diferenciaPct) > 15 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "mt-0.5", style: { color: C2.inkSoft } }, diferenciaPct > 0 ? `Te est\xE1 saliendo un ${fmt(diferenciaPct)}% m\xE1s caro de lo que dice la ficha \u2014 revisa las mermas o actualiza la receta.` : `Te est\xE1 saliendo un ${fmt(Math.abs(diferenciaPct))}% m\xE1s barato de lo que dice la ficha.`)), pv > 0 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between text-[13px] mt-1" }, /* @__PURE__ */ import_react4.default.createElement("span", { className: "font-medium" }, "Margen sobre \u20AC", fmt(pv)), /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono font-semibold", style: { color: marg < 15 ? C2.red : C2.accent } }, fmt(marg), "%")), f22.pvpConIva > 0 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between text-[13px] mt-2 pt-2", style: { borderTop: `1px solid ${C2.line}` } }, /* @__PURE__ */ import_react4.default.createElement("span", { className: "font-medium" }, "Precio de carta (IVA incl.)"), /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono font-bold text-[15px]", style: { color: C2.accent } }, "\u20AC", fmt(f22.pvpConIva))), (() => {
         const set = new Set(f22.alergenosExtra || []);
         (f22.componentes || []).forEach((c22) => {
           if (!c22.productoId) return;
