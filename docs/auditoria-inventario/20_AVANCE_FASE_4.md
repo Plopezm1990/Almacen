@@ -2166,8 +2166,15 @@ hubo peticiones a producción ni errores de la página.
 - Siguen abiertas 3 cuentas. «Cerrar cuentas sin actividad» no cerró ninguna:
   - dos son antiguas y tienen 73,15 € pendientes;
   - la tercera es la mesa de la prueba del paso 5, que se podrá cerrar cuando acabe el día operativo.
-- **Pendiente: desactivar la cuenta de pruebas.** El servidor pidió confirmación y no llegó respuesta a
-  tiempo, así que no se reintentó. La contraseña y la sesión guardadas ya se han borrado del equipo de
-  trabajo.
-- Pendiente después: comprobar que QA-A1 sigue igual.
+- La cuenta de pruebas queda desactivada (24/12/2026, con tu visto bueno, al tercer intento: en los dos
+  primeros no llegó a tiempo la confirmación del servidor). Comprobado después:
+  - bloqueada, con una contraseña nueva al azar que nadie conoce;
+  - perfil y membresía inactivos;
+  - sin sesiones ni accesos abiertos.
+  La contraseña y la sesión de la prueba ya no se guardan en ningún sitio.
+- Comprobado al terminar, contra la foto de partida:
+  - QA-A1 sin cambios: la misma huella de stock, 1.588 movimientos y 157 líneas de pedido;
+  - fichas y lista de productos con la misma huella que al empezar;
+  - QA-A2 solo tiene lo de la prueba: un movimiento y una línea de pedido más (la venta del agua) y
+    ninguna caja abierta.
 - Producción: solo lecturas (recuentos), sin cambios.
