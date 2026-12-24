@@ -158,7 +158,7 @@ await caso('4. la pantalla explica el rechazo y ofrece descartar (fuente y recup
 });
 
 await caso('5. la marca de caché del puente de almacenamiento cambia', async () => {
-  assert.match(index, /index-storage-bootstrap\.js\?v=inv30c-20261223/);
+  assert.match(index, /index-storage-bootstrap\.js\?v=inv16e-20261224/);
 });
 
 if (fallos) { console.log(`PRODUCTOS_RECHAZO_AVISO=FAIL (${fallos})`); process.exit(1); }

@@ -43,21 +43,88 @@
     ]);
   }
 
-  // --- Guardado en el propio dispositivo (nunca falla, no necesita red) ---
+  // INV-16 (fase 4, entrega 3, paso 5): el catálogo que no cabe en el equipo. localStorage tiene
+  // un tope de unos 5 millones de caracteres por web; cada producto ocupa unos 460 y, al guardar,
+  // el catálogo se copia hasta tres veces (copia normal, base de comparación y cola). Con unos
+  // 4.000-5.000 productos el equipo se llenaba: guardar fallaba entero y la carga devolvía la copia
+  // vieja del equipo. Ahora, si una de estas copias no cabe, se retira la vieja del equipo, se guarda
+  // la nueva solo en la memoria de esta sesión y se avisa una vez («copia-equipo-sin-espacio»). La
+  // nube sigue mandando. Solo para el catálogo; las demás claves se comportan como antes.
+  // Contrato: tests/inventario/inv16e-catalogo-grande-equipo-runtime.mjs
+  var CLAVES_MEMORIA_SIN_ESPACIO_INV16 = {
+    "almacen:productos": true,
+    "almacen__productos_base_pendiente_p3c": true,
+    "almacen__productos_venta_pendiente_p3c": true
+  };
+  var memoriaSinEspacioINV16 = {};
+  var avisadoSinEspacioINV16 = false;
+  function esErrorCuotaINV16(e) {
+    return !!e && (e.name === "QuotaExceededError" || e.name === "NS_ERROR_DOM_QUOTA_REACHED" || e.code === 22 || e.code === 1014);
+  }
+  function avisarSinEspacioINV16() {
+    if (avisadoSinEspacioINV16) return;
+    avisadoSinEspacioINV16 = true;
+    try { console.warn("[INV-16] El catálogo no cabe en el almacenamiento de este equipo: se usa el de la nube y no queda copia para abrirlo sin conexión."); } catch (e) {}
+    try {
+      if (typeof window.dispatchEvent === "function" && typeof CustomEvent === "function") {
+        window.dispatchEvent(new CustomEvent("copia-equipo-sin-espacio", { detail: { key: "productos" } }));
+      }
+    } catch (e) {}
+  }
+  function leerEquipoINV16(clave) {
+    var v = localStorage.getItem(clave);
+    if (v === null && CLAVES_MEMORIA_SIN_ESPACIO_INV16[clave] && Object.prototype.hasOwnProperty.call(memoriaSinEspacioINV16, clave)) {
+      return memoriaSinEspacioINV16[clave];
+    }
+    return v;
+  }
+  // Devuelve false si solo cupo en la memoria de esta sesión.
+  function escribirEquipoINV16(clave, valor) {
+    if (!CLAVES_MEMORIA_SIN_ESPACIO_INV16[clave]) { localStorage.setItem(clave, valor); return true; }
+    try {
+      localStorage.setItem(clave, valor);
+      delete memoriaSinEspacioINV16[clave];
+      return true;
+    } catch (e) {
+      if (!esErrorCuotaINV16(e)) throw e;
+    }
+    // Sin la copia vieja puede que quepa; si no, la nueva queda en memoria y la vieja no se usa.
+    try { localStorage.removeItem(clave); } catch (e) {}
+    try {
+      localStorage.setItem(clave, valor);
+      delete memoriaSinEspacioINV16[clave];
+      return true;
+    } catch (e) {
+      if (!esErrorCuotaINV16(e)) throw e;
+    }
+    memoriaSinEspacioINV16[clave] = valor;
+    avisarSinEspacioINV16();
+    return false;
+  }
+  function borrarEquipoINV16(clave) {
+    delete memoriaSinEspacioINV16[clave];
+    localStorage.removeItem(clave);
+  }
+
+  // --- Guardado en el propio dispositivo (no necesita red) ---
   var LOCAL = {
     get: function (key) {
-      var v = localStorage.getItem("almacen:" + key);
+      var v = leerEquipoINV16("almacen:" + key);
       if (v === null) throw new Error("no existe");
       return v;
     },
-    set: function (key, value) { localStorage.setItem("almacen:" + key, value); },
-    delete: function (key) { localStorage.removeItem("almacen:" + key); },
+    // Devuelve false si el catálogo solo cupo en la memoria de esta sesión (INV-16 paso 5).
+    set: function (key, value) { return escribirEquipoINV16("almacen:" + key, value); },
+    delete: function (key) { borrarEquipoINV16("almacen:" + key); },
     list: function () {
       var keys = [];
       for (var i = 0; i < localStorage.length; i++) {
         var k = localStorage.key(i);
         if (k && k.indexOf("almacen:") === 0) keys.push(k.slice(8));
       }
+      Object.keys(memoriaSinEspacioINV16).forEach(function (k) {
+        if (k.indexOf("almacen:") === 0 && keys.indexOf(k.slice(8)) === -1) keys.push(k.slice(8));
+      });
       return keys;
     }
   };
@@ -184,7 +251,13 @@
       return !(entrada && entrada.key === key && entrada.empresaId === contexto.empresaId && entrada.localId === contexto.localId);
     });
     entradas.push({ key: key, empresaId: contexto.empresaId, localId: contexto.localId, cacheKey: cacheKey || key, valor: valor });
-    try { localStorage.setItem("almacen__pendientes_contexto", JSON.stringify(entradas)); } catch (e) {}
+    try { localStorage.setItem("almacen__pendientes_contexto", JSON.stringify(entradas)); } catch (e) {
+      // INV-16 paso 5: si el valor no cabe, la entrada se guarda sin él y el reintento lee la copia
+      // actual (del equipo o de la memoria de esta sesión). Antes se quedaba la entrada vieja, con
+      // una versión anterior, y era esa la que se subía al volver la conexión.
+      entradas[entradas.length - 1] = { key: key, empresaId: contexto.empresaId, localId: contexto.localId, cacheKey: cacheKey || key };
+      try { localStorage.setItem("almacen__pendientes_contexto", JSON.stringify(entradas)); } catch (e2) {}
+    }
     actualizarIndicador();
   }
   function quitarPendiente(key) {
@@ -1194,7 +1267,7 @@
   var VENTA_PRODUCTOS_PENDIENTE = "almacen__productos_venta_pendiente_p3c";
   function leerVentaProductos() {
     try {
-      var v = JSON.parse(localStorage.getItem(VENTA_PRODUCTOS_PENDIENTE) || "{}");
+      var v = JSON.parse(leerEquipoINV16(VENTA_PRODUCTOS_PENDIENTE) || "{}");
       return v && typeof v === "object" && !Array.isArray(v) ? v : {};
     } catch (e) { return {}; }
   }
@@ -1202,26 +1275,26 @@
     if (!Array.isArray(lista) || !lista.length) return;
     var mapa = leerVentaProductos();
     lista.forEach(function (p) { if (p && p.id) mapa[String(p.id)] = p; });
-    localStorage.setItem(VENTA_PRODUCTOS_PENDIENTE, JSON.stringify(mapa));
+    escribirEquipoINV16(VENTA_PRODUCTOS_PENDIENTE, JSON.stringify(mapa));
   }
   function confirmarVentaProductos(enviados) {
     var mapa = leerVentaProductos();
     enviados.forEach(function (p) {
       if (p && p.id && JSON.stringify(mapa[String(p.id)]) === JSON.stringify(p)) delete mapa[String(p.id)];
     });
-    if (Object.keys(mapa).length) localStorage.setItem(VENTA_PRODUCTOS_PENDIENTE, JSON.stringify(mapa));
-    else localStorage.removeItem(VENTA_PRODUCTOS_PENDIENTE);
+    if (Object.keys(mapa).length) escribirEquipoINV16(VENTA_PRODUCTOS_PENDIENTE, JSON.stringify(mapa));
+    else borrarEquipoINV16(VENTA_PRODUCTOS_PENDIENTE);
   }
   function recordarBaseProductos(anterior) {
-    if (localStorage.getItem(BASE_PRODUCTOS_PENDIENTE) === null) {
-      localStorage.setItem(BASE_PRODUCTOS_PENDIENTE, anterior === null ? "[]" : anterior);
+    if (leerEquipoINV16(BASE_PRODUCTOS_PENDIENTE) === null) {
+      escribirEquipoINV16(BASE_PRODUCTOS_PENDIENTE, anterior === null ? "[]" : anterior);
     }
   }
   function confirmarBaseProductos(valorConfirmado) {
     var actual = null;
     try { actual = LOCAL.get("productos"); } catch (e) {}
-    if (actual === valorConfirmado) localStorage.removeItem(BASE_PRODUCTOS_PENDIENTE);
-    else localStorage.setItem(BASE_PRODUCTOS_PENDIENTE, valorConfirmado);
+    if (actual === valorConfirmado) borrarEquipoINV16(BASE_PRODUCTOS_PENDIENTE);
+    else escribirEquipoINV16(BASE_PRODUCTOS_PENDIENTE, valorConfirmado);
   }
   function nuevaOperacionProductos() {
     var id = "";
@@ -1270,8 +1343,8 @@
     var cacheKey = await claveCacheLocal("productos");
     try { LOCAL.set(cacheKey, texto); } catch (e) { return { ok: false, error: "sin_espacio" }; }
     quitarPendiente("productos");
-    try { localStorage.removeItem(BASE_PRODUCTOS_PENDIENTE); } catch (e) {}
-    try { localStorage.removeItem(VENTA_PRODUCTOS_PENDIENTE); } catch (e) {}
+    try { borrarEquipoINV16(BASE_PRODUCTOS_PENDIENTE); } catch (e) {}
+    try { borrarEquipoINV16(VENTA_PRODUCTOS_PENDIENTE); } catch (e) {}
     try {
       if (typeof window.dispatchEvent === "function" && typeof CustomEvent === "function") {
         window.dispatchEvent(new CustomEvent("productos-descartados", { detail: { lista: r.data.value } }));
@@ -1468,7 +1541,7 @@
     if (!contexto.empresaId) throw new Error("No hay empresa activa para guardar " + key + " en la nube");
 
     if (key === "productos") {
-      var textoBase = localStorage.getItem(BASE_PRODUCTOS_PENDIENTE);
+      var textoBase = leerEquipoINV16(BASE_PRODUCTOS_PENDIENTE);
       if (textoBase === null) textoBase = textoAnterior;
       var base = textoBase === null ? [] : JSON.parse(textoBase);
       base = normalizarListaProductosParaRpc(base);
@@ -1583,7 +1656,7 @@
     if (rSube.error) throw rSube.error;
     if (key === "productos") {
       confirmarBaseProductos(textoNuevo);
-      localStorage.removeItem(VENTA_PRODUCTOS_PENDIENTE);
+      borrarEquipoINV16(VENTA_PRODUCTOS_PENDIENTE);
     }
   }
 
@@ -1772,11 +1845,17 @@
       // se llenaba, saltaba el error aquí mismo y ni se guardaba ni se
       // apuntaba para subir: el cambio se perdía entero.
       var falloLocal = null;
+      var soloEnMemoriaINV16 = false;
       try {
-        LOCAL.set(cacheKey, value);
+        soloEnMemoriaINV16 = LOCAL.set(cacheKey, value) === false;
       } catch (e) {
         falloLocal = e;
         try { if (anterior !== null) LOCAL.set(cacheKey, anterior); } catch (e2) {}
+      }
+      // INV-16 paso 5: el catálogo que solo cupo en la memoria de esta sesión se sube igual. Solo se
+      // avisa con error si además no llega al servidor, porque se perdería al cerrar la página.
+      if (soloEnMemoriaINV16 && (esClaveSoloDispositivo(key) || esLedgerRpc || window.__modoPruebasLocal === true)) {
+        falloLocal = new Error("sin espacio en el equipo");
       }
 
       if (tablaEspecial && !falloLocal) anotarBorradosLocales(key, anterior, value);
@@ -1858,6 +1937,13 @@
           "Suele significar que hay algo muy grande guardado, como una foto."
         );
       }
+      if (soloEnMemoriaINV16 && !confirmadoServidor) {
+        throw new Error(
+          "No cabe en el almacenamiento de este equipo (" + key + "): el catálogo es demasiado grande para " +
+          "guardarlo aquí sin conexión. El cambio sigue en esta pantalla y se subirá al volver la conexión; " +
+          "no cierres la página hasta entonces."
+        );
+      }
       return {
         key: key, value: value, shared: false,
         confirmadoServidor: confirmadoServidor,
@@ -1866,7 +1952,8 @@
         catalogoBloqueado: !!catalogoBloqueado,
         rechazoProductos: rechazoProductos || null,
         productosConfirmados: !!(resultadoProductos && resultadoProductos.productosConfirmados),
-        listaConfirmada: resultadoProductos && resultadoProductos.listaConfirmada
+        listaConfirmada: resultadoProductos && resultadoProductos.listaConfirmada,
+        sinCopiaEquipo: soloEnMemoriaINV16
       };
     },
 

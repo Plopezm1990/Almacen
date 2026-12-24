@@ -25,7 +25,7 @@ assert.match(edge, /window\.__clavesNoGuardadasModoLocal = function \(\) \{ retu
 // Indicador.
 assert.match(boot, /el\.textContent = "Sin sesión · los datos de la empresa no se guardan";/);
 assert.match(boot, /window\.__modoPruebasLocal === true && typeof window\.__modoLocalEquipoReclamado === "function"/);
-assert.match(index, /index-storage-bootstrap\.js\?v=inv30c-20261223/);
+assert.match(index, /index-storage-bootstrap\.js\?v=inv16e-20261224/);
 
 // Pantalla (programa y su copia de recuperación).
 for (const f of ['fuente.js', 'source-recovery/fuente-recuperado.js']) {

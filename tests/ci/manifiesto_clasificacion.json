@@ -1,15 +1,15 @@
 {
   "schema": "la-suite-puerta-ci-inventario-v1",
-  "total_inventory": 553,
+  "total_inventory": 554,
   "expected_counts": {
-    "active_contract": 535,
+    "active_contract": 536,
     "historical_expected_fail": 1,
     "utility": 12,
     "diagnostic": 5
   },
   "expected_environment_counts": {
     "node": {
-      "active_contract": 443,
+      "active_contract": 444,
       "historical_expected_fail": 0,
       "utility": 11,
       "diagnostic": 5
@@ -2797,6 +2797,11 @@
     },
     {
       "path": "tests/inventario/inv30b-subida-proveedores-runtime.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/inventario/inv16e-catalogo-grande-equipo-runtime.mjs",
       "classification": "active_contract",
       "environment": "node"
     }
