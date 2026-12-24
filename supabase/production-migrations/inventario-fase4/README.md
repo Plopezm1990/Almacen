@@ -370,3 +370,106 @@ select md5(p.prosrc) = '40b78ca27f41fe8fb70e6ba372cc2f16' paso4_aplicado,
   (select count(*) from public.movimientos_stock where tipo = 'REVERSO' and datos->>'conReceta' = 'true') anulaciones_plato_con_receta
 from pg_proc p where p.oid = to_regprocedure('private.inv13_consumir_receta_linea(public.pedido_lineas,text,text,jsonb)');
 ```
+
+## Entrega 4 · Paquete para producción
+
+**Estado: preparado el 24/12/2026 y ensayado en una copia local de producción. No aplicado en producción.**
+Aplicarlo requiere la autorización expresa del propietario. Nada de `db push` ni `migration repair`: cada
+migración se aplica tal cual, una a una, con su nombre.
+
+El paquete son las tres migraciones de la entrega, sin cambiar ni una línea respecto a las que están
+aplicadas en QA, más la publicación del programa. **El interruptor de recetas queda apagado en todos los
+locales**: hasta que el Propietario lo encienda en Fichas, vender funciona exactamente como hoy.
+
+### Orden y huellas
+
+| Paso | Archivo | md5 | Versión en QA |
+|---|---|---|---|
+| 0 | `PREFLIGHT_E4_recetas_solo_lectura.sql` (solo lectura) | `2e6636d8f9c9618f67e3582d3979c6a3` | — |
+| 1 | `supabase/migrations/20261227100000_inv13_recetas_servidor.sql` | `ebcbfa1bc5e350e9d4fe16324674d3d7` | `20261224132438` |
+| 2 | `supabase/migrations/20261227110000_inv13b_recetas_venta.sql` | `42ebfbdc434f54de062017d469a280d8` | `20261224154844` |
+| 3 | `supabase/migrations/20261227120000_inv13c_recetas_venta_importe.sql` | `fdb840e3e4d3968e6723ce078817a6d5` | `20261224163632` |
+| 4 | `POSTFLIGHT_E4_recetas_solo_lectura.sql` (solo lectura) | `6007f213dba2d61220f297b8d6f5a085` | — |
+| 5 | Publicar el programa: PR de la rama a `main`, después `main` → `release` | — | — |
+
+Deshacer, en este orden y solo si hace falta:
+
+| Archivo | md5 |
+|---|---|
+| `R13c_deshacer_inv13c_recetas_venta_importe.sql` | `d947a24c598e904e37ce1d6d4fe68985` |
+| `R13b_deshacer_inv13b_recetas_venta.sql` | `b539a8e7285671c7b0ab7ead523ba7f1` |
+| `R13_deshacer_inv13_recetas_servidor.sql` | `f3fb20b9c1f1733e1bda136ef7e54c03` |
+
+Cada uno se niega si el paso siguiente sigue puesto, si ya hay ventas con receta o si algún local tiene el
+interruptor encendido (detalle en las secciones de los pasos 1, 3 y 4).
+
+### Antes de aplicar
+
+`PREFLIGHT_E4_recetas_solo_lectura.sql` en producción. Deben salir a `true` `entrega4_no_aplicada`,
+`dependencias` y las cuatro funciones de venta (`venta_consumir`, `venta_reservar`, `venta_revertir`,
+`venta_merma`). Anotar `operaciones`, `movimientos` y `lineas_stock`.
+
+Comprobado en producción el 24/12/2026 (solo lectura): todo a `true`; las cuatro funciones de venta tienen
+la huella que espera el paso 2; 0 locales con stock por espacios; 0 empresas con fichas de coste; 9
+operaciones, 9 movimientos y 8 líneas de stock. Producción tampoco tiene nada de la entrega 3.
+
+### Aplicar
+
+Las tres migraciones, en orden y sin esperar entre ellas. Cada una vuelve a comprobarse a sí misma y falla
+sin cambiar nada si la base no es la esperada (`INV13_PREFLIGHT`, `INV13B_PREFLIGHT`, `INV13C_PREFLIGHT`).
+Si una falla, no seguir: las anteriores se pueden dejar puestas (con el interruptor apagado no cambian
+nada) o quitarse con su «deshacer».
+
+### Después de aplicar
+
+`POSTFLIGHT_E4_recetas_solo_lectura.sql`. Las 31 filas deben dar `ok = true`:
+- huella y permisos de las 12 funciones, iguales a QA;
+- las 3 tablas con RLS y solo lectura para `authenticated`;
+- 0 locales con el interruptor encendido, 0 recetas, 0 faltantes y 0 ventas con receta.
+
+Los recuentos del final deben ser iguales a los de la previa, salvo ventas hechas entre medias.
+
+### Programa (código)
+
+**Primero las migraciones, después el programa.**
+- El programa de hoy con la base nueva vende igual: con el interruptor apagado las ventas, anulaciones y
+  mermas dejan exactamente lo mismo (comprobado en el ensayo).
+- Al revés no: el programa nuevo sin la base daría error al guardar una receta en Fichas.
+
+La publicación cambia la versión de caché para que los navegadores recarguen. Comprobar que la página
+pide `fuente.js?v=inv13p8-20261224` y `inventario-motor-stock-v1.js?v=inv13p7-20261224`.
+
+**El programa lleva también las pantallas de la entrega 3, que en producción no tiene sus migraciones.**
+Están hechas para funcionar sin ellas:
+- la lectura del catálogo y su comprobación doble vuelven a la lista de siempre y no muestran nada;
+- «Eliminar proveedor» decide con lo que ve la pantalla;
+- «Fusionar productos» dice que todavía no está disponible y deja de ofrecerse.
+
+Se comprobó cruzando todas las funciones y tablas que llama el programa con las de producción. Solo faltan
+las tres de recetas, que llegan con este paquete, y las cuatro de la entrega 3, que se portan como se ha
+dicho.
+
+### Ensayo en la copia local de producción (24/12/2026)
+
+Esquema de producción extraído en solo lectura y montado en un PostgreSQL 17 local. Al compararlo con
+producción:
+- tablas, columnas, políticas, disparadores y permisos de funciones son idénticos;
+- las funciones son idénticas salvo comentarios en 45 ajenas a la venta, y las cuatro de venta son
+  idénticas byte a byte;
+- `pg_cron` y `pg_net` se sustituyen por esquemas mínimos.
+
+Los datos del ensayo son ficticios.
+
+| Comprobación | Resultado |
+|---|---|
+| Las 3 migraciones sobre la copia | aplicadas, sin error |
+| Venta de hoy (consumir, repetir, anular, repetir) antes y después del paquete, con el interruptor apagado | stock, líneas, movimientos y operaciones **idénticos** |
+| Venta con receta, interruptor encendido (solo en la copia) | bajan los ingredientes, no el plato; anular los devuelve; repetir no descuenta dos veces |
+| Instalar → deshacer → reinstalar | estructura (`pg_dump`) y datos **idénticos** en cada vuelta |
+| Deshacer paso a paso (R13c, R13b, R13) | cada paso deja la base idéntica al estado anterior |
+| Repetir una migración o aplicarla fuera de orden | rechazado (`ya_aplicada`, `falta_paso1`, `falta_paso3`), sin cambios |
+| Un «deshacer» fuera de orden, con ventas con receta o con el interruptor encendido | rechazado (`paso3_instalado`, `paso4_instalado`, `no_instalada`, `hay_ventas_con_importe`, `hay_ventas_con_receta`, `recetas_activas`) |
+| Comprobación previa | todo `true` sin el paquete; avisa (`false`) con el paquete puesto |
+| Comprobación posterior | 31/31 con el paquete; en QA, 29/31 (los dos «no» son los faltantes y las ventas de la prueba del paso 5) |
+
+Prueba que ata el paquete a las migraciones (sin base de datos): `tests/inventario/inv13-paquete-produccion-contract.mjs`.

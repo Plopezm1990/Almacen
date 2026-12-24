@@ -1403,7 +1403,7 @@ resumen del servidor fallando a propósito. Lo cubre la prueba con el motor real
 | 2 | Pantalla de Fichas: «se fabrica antes» o «se prepara al momento»; interruptor del local en Fichas | Probado en QA-A2 (24/12/2026); sin publicar |
 | 3 | Al vender, descontar los ingredientes en el servidor, sin impedir cobrar (opción A) | Aplicado en QA y probado en QA-A2 (24/12/2026); sin publicar |
 | 4 | La venta con receta se ve en tickets, resultados y caja; aviso de lo que faltó al vender | Aplicado en QA y probado en QA-A2 (24/12/2026); sin publicar |
-| 5 | Prueba en QA-A2 y paquete para producción con el interruptor apagado | Prueba hecha (24/12/2026): vender funciona. Los 3 fallos, arreglados y repetidos en QA-A2 (pasos 5b, 5c y 5d, sin publicar). Paquete pendiente |
+| 5 | Prueba en QA-A2 y paquete para producción con el interruptor apagado | Prueba hecha (24/12/2026): vender funciona. Los 3 fallos, arreglados y repetidos en QA-A2 (pasos 5b, 5c y 5d, sin publicar). Paquete preparado y ensayado en una copia de producción (24/12/2026); no aplicado en producción |
 
 ### Punto de partida (24/12/2026, solo lectura)
 
@@ -2178,3 +2178,73 @@ hubo peticiones a producción ni errores de la página.
   - QA-A2 solo tiene lo de la prueba: un movimiento y una línea de pedido más (la venta del agua) y
     ninguna caja abierta.
 - Producción: solo lecturas (recuentos), sin cambios.
+
+### Paquete para producción (24/12/2026; preparado, no aplicado)
+
+Detalle, orden y huellas en `supabase/production-migrations/inventario-fase4/README.md`, sección
+«Entrega 4 · Paquete para producción». Aplicarlo necesita tu autorización.
+
+**Qué lleva:**
+- Las tres migraciones de la entrega (pasos 1, 3 y 4), idénticas a las aplicadas en QA.
+- El programa con las pantallas de los pasos 2 a 5d (`fuente.js` `inv13p8-20261224`, motor
+  `inv13p7-20261224`).
+- **El interruptor de recetas queda apagado en todos los locales.** Hasta que el Propietario lo encienda
+  en Fichas, vender funciona exactamente como hoy.
+
+**Comprobación previa en producción (solo lectura):**
+- la entrega 4 no está aplicada y están todas las piezas que necesita;
+- las cuatro funciones de venta son exactamente las que espera el paso 3;
+- no hay locales con stock por espacios: 9 operaciones, 9 movimientos y 8 líneas de stock;
+- tampoco está nada de la entrega 3.
+
+**Ensayo en una copia local de producción.** El esquema se sacó de producción solo leyendo y se montó en
+un PostgreSQL 17 del equipo de trabajo, con datos ficticios.
+- Es idéntico en tablas, columnas, políticas, disparadores y permisos.
+- Las cuatro funciones de venta son idénticas byte a byte.
+- Resultados:
+  - las tres migraciones entran sin error;
+  - con el interruptor apagado, vender, repetir, anular y repetir dejan el stock, las líneas, los
+    movimientos y las operaciones **idénticos** a antes del paquete;
+  - con el interruptor encendido (solo en la copia), vender dos platos baja los ingredientes y no el
+    plato. Repetir no descuenta dos veces y anular lo devuelve todo;
+  - instalar, deshacer y reinstalar deja la estructura y los datos idénticos en cada vuelta, también
+    deshaciendo paso a paso;
+  - repetir una migración, aplicarla fuera de orden o deshacer cuando no toca se rechaza sin cambiar nada.
+    En total, 34 de 34 comprobaciones bien.
+
+**Comprobaciones nuevas** (solo lectura): `PREFLIGHT_E4_recetas_solo_lectura.sql` y
+`POSTFLIGHT_E4_recetas_solo_lectura.sql`.
+- Previa: todo `true` en producción y en la copia sin el paquete; con el paquete puesto avisa.
+- Posterior: 31 de 31 en la copia con el paquete. Comprueba las huellas y los permisos de las 12
+  funciones, las tres tablas con solo lectura, el interruptor apagado y que no hay recetas, faltantes
+  ni ventas con receta.
+- En QA da 29 de 31: los dos «no» son los faltantes y las ventas de la prueba del paso 5, como debe ser.
+- Nueva prueba sin base de datos, `tests/inventario/inv13-paquete-produccion-contract.mjs`. Ata el
+  paquete a las migraciones: si cambia una línea de una migración o de un «deshacer», o la versión del
+  programa, falla. Se comprobó cambiando una huella y una migración a propósito.
+
+**Hallazgo al preparar el paquete, arreglado (solo pantalla):**
+- El programa lleva las pantallas de la entrega 3, cuyas migraciones no están en producción.
+- Se cruzaron todas las funciones y tablas que llama el programa con las de producción. Solo faltan:
+  - las de recetas, que llegan con este paquete;
+  - cuatro de la entrega 3.
+- Tres de esas cuatro ya se portaban bien sin servidor:
+  - la lectura del catálogo y su comprobación doble vuelven a la lista de siempre y no enseñan nada;
+  - «Eliminar proveedor» decide con lo que ve la pantalla.
+- «Fusionar con otro…» habría dicho «vuelve a intentarlo», que es falso.
+  - Ahora dice «Fusionar productos todavía no está disponible. No ha cambiado nada.» y deja de
+    ofrecerse en esa sesión.
+  - Lo cubren ocho comprobaciones nuevas en `tests/inventario/inv35-fusionar-ui-runtime.mjs`, que
+    primero fallaron.
+  - `index.html` pide `fuente.js?v=inv13p8-20261224`.
+
+**Orden en producción, con tu autorización:**
+1. la previa;
+2. las tres migraciones;
+3. la posterior;
+4. publicar el programa (rama → `main` → `release`).
+
+Primero la base: el programa de hoy vende igual con ella. Al revés, el programa nuevo daría error al
+guardar una receta en Fichas.
+
+Las migraciones de la entrega 3 no van en este paquete: necesitan el suyo y tu autorización.
