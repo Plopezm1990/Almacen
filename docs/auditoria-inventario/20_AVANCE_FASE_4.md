@@ -175,6 +175,7 @@ por separado.
 | 4c | Albaranes y facturas ligados a su proveedor (INV-30) | Aplicado y probado en QA (24/12/2026); sin publicar |
 | 5 | Medir con catálogos grandes y arreglar el límite real, que estaba en el equipo (la lista se queda como está) | Probado en QA-A2 (24/12/2026); solo pantalla, sin migración; sin publicar |
 | 5b | Aviso rojo de guardado: un texto por caso, se quita al reintentar y no tapa el contenido | Probado en local (24/12/2026); solo pantalla, sin migración; sin publicar |
+| 5c | Tope de los movimientos en el equipo (y sin copias dobles en la cola ni en «modo local») | Probado en local (24/12/2026); solo pantalla, sin migración; sin publicar |
 
 ### Punto de partida (23/12/2026, solo lectura)
 
@@ -1087,8 +1088,7 @@ servidor no los cambió: la huella de la lista es la misma que antes de la prueb
 - No cambiaron la lista de QA-EMP-B ni los movimientos (QA-A1 1588, QA-A2 90, QA-B1 2).
 - La cuenta de pruebas queda bloqueada, sin sesiones, con perfil y membresía inactivos.
 
-**Lo que enseñó la prueba.** Los puntos 1 a 3 están arreglados en el apartado siguiente; el 4 sigue
-pendiente.
+**Lo que enseñó la prueba.** Los puntos 1 a 3 están arreglados en el paso 5b, y el 4 en el paso 5c.
 
 1. **El aviso rojo de guardado dice siempre lo mismo:** «Un cambio no se ha podido guardar (…).
    Comprueba tu conexión o reintenta ahora; mientras tanto queda guardado en este equipo.»
@@ -1170,5 +1170,80 @@ También se vio en la misma prueba:
 - Tras un reintento correcto el aviso desaparece y el contenido vuelve a su sitio.
 - No hubo errores de la página ni llamadas a producción.
 
-**Sigue pendiente:** el punto 4 (los movimientos se guardan enteros en el equipo, sin límite).
+**El punto 4** (los movimientos se guardan enteros en el equipo, sin límite) se arregla en el paso 5c.
+
+### Paso 5c: tope de los movimientos en el equipo (24/12/2026; sin publicar)
+
+Arregla el punto 4 de la prueba del paso 5. Es solo el archivo de almacenamiento
+(`index-storage-bootstrap.js`): no hay migración ni cambios en QA.
+
+**Qué pasaba.** Revisando el código salieron tres cosas:
+
+- **La lectura del servidor ya tenía tope.** Trae como mucho los 2.000 movimientos más recientes del
+  local activo (`inventario-motor-stock-v1.js`).
+- **La lista de la pantalla acumulaba locales.** Al cambiar de local en la misma sesión se quedan los
+  movimientos de los locales anteriores, y todo eso se copiaba al equipo. Al recargar con conexión la
+  lista se rehace con los del local activo; la acumulación solo dura la sesión.
+- **Había copias dobles:**
+  - sin conexión, la cola de pendientes guardaba otra copia entera de la lista;
+  - en «modo local», la copia aparte de D-19 (para preguntar al entrar con sesión) también la guardaba
+    entera.
+
+Con 2.600 movimientos de un local y 1.800 de otro, sin conexión, el equipo más la cola ocupaban unos
+4,4 millones de caracteres. El navegador admite unos 5,2 millones en total.
+
+**Regla nueva.** Afecta solo a lo que se guarda en el equipo. La lista de la pantalla no cambia mientras
+la página está abierta, así que los cálculos tampoco cambian.
+
+1. Los movimientos que no están confirmados en el servidor se guardan siempre, porque pueden estar
+   pendientes de subir.
+2. De los confirmados en el servidor quedan como mucho 2.000, el mismo tope que la lectura. Primero van
+   los del local activo y después los más recientes. Se mantiene el orden de la lista.
+3. La cola de pendientes y la copia de «modo local» guardan solo lo que falta por subir. La subida al
+   registro de movimientos no envía los confirmados, así que no hacen falta. Si en «modo local» no queda
+   nada por subir, no se pregunta por los movimientos al entrar.
+4. Nada de esto borra en el servidor: los movimientos están en la lista de «nunca borrar».
+
+**Qué cambia para quien usa el programa.** Con conexión, nada. Sin conexión hay una diferencia: si en la
+misma sesión se visitaron varios locales y se recarga la página, los movimientos de los otros locales
+solo se ven hasta completar los 2.000. Al recuperar la conexión, el local activo vuelve a leer los suyos
+del servidor.
+
+Al subir los cambios de «modo local» tras entrar con sesión, la copia del equipo se queda un momento solo
+con los movimientos subidos. El siguiente guardado de la pantalla la rehace. En ese momento hay conexión,
+así que la pantalla lee del servidor.
+
+**Pruebas.**
+
+- `tests/inventario/inv16f-movimientos-equipo-runtime.mjs` (nueva). Usa el archivo de almacenamiento
+  real con un servidor simulado. Comprueba:
+  - el tope y el orden;
+  - que los del local activo van primero;
+  - que no se pierde ningún movimiento de la pantalla;
+  - que se suben los mismos que antes;
+  - la cola sin conexión y la subida al volver la conexión;
+  - abrir sin conexión con la copia recortada;
+  - «Reintentar»;
+  - la copia de «modo local».
+- Antes del arreglo fallaban 8 comprobaciones, y luego 2 más de «modo local». Al quitar el tope del
+  equipo o el de la cola, vuelven a fallar.
+- Con la medida de antes (2.600 + 1.800 movimientos sin conexión), el equipo más la cola bajan de 4,4 a
+  1 millón de caracteres.
+- `index.html` pide la versión nueva del almacenamiento: `inv16f-20261224`. Se actualizaron las pruebas
+  que fijan esa versión.
+
+**Comprobado en un Chromium real, sin tocar QA.** Se cortaron todas las llamadas a Supabase y se entró
+en «modo local». Se guardaron 4.401 movimientos: 2.600 del local activo, 1.800 de otro y 1 creado en la
+pantalla.
+
+| | Antes del arreglo de «modo local» | Ahora |
+|---|---|---|
+| Copia del equipo | 2.001 movimientos (los 2.000 más recientes del local activo y el de la pantalla) | Igual |
+| Espacio usado en el navegador | 4.616.022 caracteres | 1.392.642 caracteres |
+
+No hubo errores de la página ni llamadas a producción. Esta prueba encontró la copia doble de «modo
+local», que se arregló después con su propia prueba en rojo.
+
+**Lo que no se ha probado:** el caso real con sesión en QA-A2, con el equipo lleno y sin conexión. La
+cuenta de pruebas está desactivada.
 
