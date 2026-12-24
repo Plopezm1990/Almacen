@@ -23,8 +23,9 @@ for (const archivo of ['fuente.js', 'source-recovery/fuente-recuperado.js']) {
   unico('for (const p22 of proveedores) recientes.delete(p22.id);', 'la limpieza del solapado cuando el estado ya lo tiene');
   unico('const puedeAltaProveedorIA = rolNavegacionMovil === "Propietario" || rolNavegacionMovil === "Encargado";', 'el permiso de alta (Propietario o Encargado)');
   unico('proveedoresRecientes: proveedoresRecientesRef.current });', 'la lógica de proveedores recibe el solapado');
-  unico('const { addProveedor, updateProveedor, deleteProveedor, addProveedorDesdeAlbaran, asignarNifProveedor, marcarProveedorRevisado, completarProveedorConDatosAlb } = crearLogicaProveedores(', 'la desestructuración de la lógica de proveedores');
-  unico('Proveedores, { proveedores, addProveedor, updateProveedor, deleteProveedor, marcarProveedorRevisado, pedidos: pedidos2 }', 'las propiedades de Proveedores');
+  unico('const { addProveedor, updateProveedor, deleteProveedor, desactivarProveedor, reactivarProveedor, addProveedorDesdeAlbaran, asignarNifProveedor, marcarProveedorRevisado, completarProveedorConDatosAlb } = crearLogicaProveedores(', 'la desestructuración de la lógica de proveedores');
+  // INV-30 (paso 4c): además, desactivar/reactivar y la consulta de uso al servidor.
+  unico('Proveedores, { proveedores, addProveedor, updateProveedor, deleteProveedor, marcarProveedorRevisado, pedidos: pedidos2, desactivarProveedor, reactivarProveedor, consultarUsoProveedor: ', 'las propiedades de Proveedores');
 
   const montaje = src.indexOf('tab === "albaranes" && /* @__PURE__ */ import_react4.default.createElement(\n    Albaranes,');
   assert.ok(montaje > 0, `${archivo}: no se encuentra el montaje de Albaranes`);

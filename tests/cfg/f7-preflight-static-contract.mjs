@@ -481,6 +481,19 @@ const EXCLUIDAS = new Set([
   // INV-28: merma con responsable, límite y aprobación del Propietario (fase 3, 23/12).
   '20261224100000_inv28_merma_aprobacion.sql',
   '20261224100100_inv28_lectura_pendientes.sql',
+  // INV-16: catálogo en tabla (fase 4, entrega 3): paso 1 copia y paso 2 lectura doble (23/12).
+  '20261226100000_inv16_catalogo_tablas.sql',
+  '20261226110000_inv16_lectura_doble.sql',
+  '20261226120000_inv16_lectura_tabla.sql',
+  '20261226130000_inv30_claves_stock_producto.sql',
+  '20261226140000_inv35_fusionar_productos.sql',
+  '20261226150000_inv30b_albaranes_proveedores.sql',
+  // INV-13: recetas en el servidor e interruptor por local (fase 4, entrega 4, paso 1, 24/12).
+  '20261227100000_inv13_recetas_servidor.sql',
+  // INV-13: al vender bajan los ingredientes de la receta al momento (fase 4, entrega 4, paso 3, 24/12).
+  '20261227110000_inv13b_recetas_venta.sql',
+  // INV-13: la venta con receta deja la venta del plato, sin mover su stock (fase 4, entrega 4, paso 4, 24/12).
+  '20261227120000_inv13c_recetas_venta_importe.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -826,6 +839,33 @@ const JUSTIFICACION = {
   ],
   '20261224100100_inv28_lectura_pendientes.sql': [
     'tests/inventario/inv28-merma-aprobacion-pglite-contract.mjs',
+  ],
+  '20261226100000_inv16_catalogo_tablas.sql': [
+    'tests/inventario/inv16-catalogo-tablas-pglite-contract.mjs',
+  ],
+  '20261226110000_inv16_lectura_doble.sql': [
+    'tests/inventario/inv16b-lectura-doble-pglite-contract.mjs',
+  ],
+  '20261226120000_inv16_lectura_tabla.sql': [
+    'tests/inventario/inv16c-lectura-tabla-pglite-contract.mjs',
+  ],
+  '20261226130000_inv30_claves_stock_producto.sql': [
+    'tests/inventario/inv30-claves-stock-pglite-contract.mjs',
+  ],
+  '20261226140000_inv35_fusionar_productos.sql': [
+    'tests/inventario/inv35-fusionar-productos-pglite-contract.mjs',
+  ],
+  '20261226150000_inv30b_albaranes_proveedores.sql': [
+    'tests/inventario/inv30b-albaranes-proveedores-pglite-contract.mjs',
+  ],
+  '20261227100000_inv13_recetas_servidor.sql': [
+    'tests/inventario/inv13-recetas-servidor-pglite-contract.mjs',
+  ],
+  '20261227110000_inv13b_recetas_venta.sql': [
+    'tests/inventario/inv13b-recetas-venta-pglite-contract.mjs',
+  ],
+  '20261227120000_inv13c_recetas_venta_importe.sql': [
+    'tests/inventario/inv13c-recetas-venta-importe-pglite-contract.mjs',
   ],
 };
 

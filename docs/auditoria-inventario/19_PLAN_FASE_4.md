@@ -81,6 +81,9 @@ las demás (3), y al final lo que se apoya en ella (4, 5 y 6).
      todos los locales.
   3. Interruptor por local para leer solo de las tablas.
   4. Al final, `almacen_kv` → `productos` queda solo como copia de seguridad.
+     **Cambiado el 24/12/2026 tras medirlo:** no compensa (leer el catálogo de la tabla es el doble de
+     lento y habría que cambiar ocho funciones del servidor). El límite real estaba en la copia del
+     equipo y se arregló en el paso 5. Detalle en [20_AVANCE_FASE_4.md](20_AVANCE_FASE_4.md).
 - **Pruebas.**
   - 5.000 productos.
   - Dos personas editando a la vez productos distintos: ninguna pisa a la otra.

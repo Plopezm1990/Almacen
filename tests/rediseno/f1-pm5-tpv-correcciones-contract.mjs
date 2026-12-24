@@ -259,7 +259,7 @@ for (const marca of [
   }
 
   // El aviso de guardado ya no se fija encima de la cabecera ni del modo caja.
-  assert.match(css, /\.la-orbita-shell > \.la-orbita-alert \{ top: var\(--la-shell-header-height\) !important; left: var\(--la-shell-width\) !important;/);
+  assert.match(css, /\.la-orbita-shell > \.la-orbita-alert \{ top: calc\(var\(--la-shell-header-height\) \+ var\(--la-alerta-desde, 0px\)\) !important; left: var\(--la-shell-width\) !important;/);
   assert.match(css, /html\[data-tpv-caja="1"\] \.la-orbita-shell > \.la-orbita-alert \{ position: relative !important; inset: auto !important; grid-row: 2;/);
   assert.match(css, /html\[data-tpv-caja="1"\] \.la-orbita-shell:has\(> \.la-orbita-alert\) \{ grid-template-rows: minmax\(0, 1fr\) auto auto; \}/);
   assert.match(css, /html\[data-tpv-caja="1"\]:has\(\.la-orbita-shell > \.la-orbita-alert\) #estado-guardado \{ display: none !important; \}/);
