@@ -1227,6 +1227,11 @@ así que la pantalla lee del servidor.
   - la copia de «modo local».
 - Antes del arreglo fallaban 8 comprobaciones, y luego 2 más de «modo local». Al quitar el tope del
   equipo o el de la cola, vuelven a fallar.
+- La primera batería completa encontró un fallo en `tests/p1-empty-kv-first-run.mjs`: una función
+  auxiliar devolvía «nada» cuando no podía leer la lista, y esa prueba lo prohíbe en el almacenamiento.
+  Ahora un valor ilegible se guarda tal cual (comprobación 11).
+- La batería completa final pasa 445 de 446. Solo falla `tests/netlify-publish-boundary.mjs`, que falla
+  siempre.
 - Con la medida de antes (2.600 + 1.800 movimientos sin conexión), el equipo más la cola bajan de 4,4 a
   1 millón de caracteres.
 - `index.html` pide la versión nueva del almacenamiento: `inv16f-20261224`. Se actualizaron las pruebas
