@@ -32,8 +32,9 @@ check('A0 existe sincronizarStockPm07', ini > 0 && fin > ini);
 
 const TABLAS = {
   stock_estado: [{ empresa_id: 'E1', local_id: 'L1', producto_id: 'p1', almacen: 4, piso: 0, total: 4, minimo: 0, bajo_minimo: false, fraccionable: false, precision_cantidad: 0, local_operable: true }],
-  movimientos_stock: [{ id: 'm1', operation_id: 'op1', tipo: 'VENTA', empresa_id: 'E1', local_id: 'L1', producto_id: 'p1', delta_almacen: -1, delta_piso: 0, delta_total: -1, cantidad: 1, datos: { linea_id: 'ln1' }, created_at: '2026-11-29T00:04:30.000Z' }],
-  pedido_lineas: [{ id: 'ln1', pedido_id: 'pe1', precio_unitario: 1, base: 0.83, impuestos: 0.17, total: 1, snapshot_comercial: { impuesto_pct: 21 } }],
+  // La línea de pedido es un uuid, como en la base real (INV-13 paso 5d: el motor solo pide uuid a pedido_lineas).
+  movimientos_stock: [{ id: 'm1', operation_id: 'op1', tipo: 'VENTA', empresa_id: 'E1', local_id: 'L1', producto_id: 'p1', delta_almacen: -1, delta_piso: 0, delta_total: -1, cantidad: 1, datos: { linea_id: '0b52a1c0-0000-4000-8000-000000000001' }, created_at: '2026-11-29T00:04:30.000Z' }],
+  pedido_lineas: [{ id: '0b52a1c0-0000-4000-8000-000000000001', pedido_id: 'pe1', precio_unitario: 1, base: 0.83, impuestos: 0.17, total: 1, snapshot_comercial: { impuesto_pct: 21 } }],
   pedidos_tpv: [{ id: 'pe1', cuenta_id: 'c1', empresa_id: 'E1', local_id: 'L1' }],
   checkouts: [{ id: 'ck1', cuenta_id: 'c1', estado: 'COMPLETADO', completed_at: '2026-11-29T00:04:40.000Z', empresa_id: 'E1', local_id: 'L1' }],
   pagos: [{ checkout_id: 'ck1', medio: 'TARJETA', estado: 'CONFIRMADO', importe_objetivo: 1, importe_recibido: null, cambio_entregado: null, created_at: '2026-11-29T00:04:35.000Z', empresa_id: 'E1', local_id: 'L1' }],
