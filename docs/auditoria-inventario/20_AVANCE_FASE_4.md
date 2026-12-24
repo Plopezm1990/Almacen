@@ -1399,11 +1399,11 @@ resumen del servidor fallando a propósito. Lo cubre la prueba con el motor real
 
 | Paso | Qué | Estado |
 |---|---|---|
-| 1 | Recetas en el servidor e interruptor por local (apagado) | Aplicado en QA y en producción (24/12/2026), con el interruptor apagado; programa sin publicar |
-| 2 | Pantalla de Fichas: «se fabrica antes» o «se prepara al momento»; interruptor del local en Fichas | Probado en QA-A2 (24/12/2026); sin publicar |
-| 3 | Al vender, descontar los ingredientes en el servidor, sin impedir cobrar (opción A) | Aplicado en QA, probado en QA-A2 y aplicado en producción (24/12/2026); programa sin publicar |
-| 4 | La venta con receta se ve en tickets, resultados y caja; aviso de lo que faltó al vender | Aplicado en QA, probado en QA-A2 y aplicado en producción (24/12/2026); programa sin publicar |
-| 5 | Prueba en QA-A2 y paquete para producción con el interruptor apagado | Prueba hecha (24/12/2026): vender funciona. Los 3 fallos, arreglados y repetidos en QA-A2 (pasos 5b, 5c y 5d, sin publicar). Paquete ensayado en una copia de producción y migraciones aplicadas en producción (24/12/2026); falta publicar el programa |
+| 1 | Recetas en el servidor e interruptor por local (apagado) | Aplicado en QA y en producción (24/12/2026), con el interruptor apagado; publicado |
+| 2 | Pantalla de Fichas: «se fabrica antes» o «se prepara al momento»; interruptor del local en Fichas | Probado en QA-A2 y publicado (24/12/2026) |
+| 3 | Al vender, descontar los ingredientes en el servidor, sin impedir cobrar (opción A) | Aplicado en QA, probado en QA-A2, aplicado en producción y publicado (24/12/2026) |
+| 4 | La venta con receta se ve en tickets, resultados y caja; aviso de lo que faltó al vender | Aplicado en QA, probado en QA-A2, aplicado en producción y publicado (24/12/2026) |
+| 5 | Prueba en QA-A2 y paquete para producción con el interruptor apagado | Prueba hecha (24/12/2026): vender funciona. Los 3 fallos, arreglados y repetidos en QA-A2 (pasos 5b, 5c y 5d). Paquete ensayado en una copia de producción, migraciones aplicadas en producción y programa publicado (24/12/2026), con el interruptor apagado |
 
 ### Punto de partida (24/12/2026, solo lectura)
 
@@ -2179,7 +2179,7 @@ hubo peticiones a producción ni errores de la página.
     ninguna caja abierta.
 - Producción: solo lecturas (recuentos), sin cambios.
 
-### Paquete para producción (24/12/2026; migraciones aplicadas, programa sin publicar)
+### Paquete para producción (24/12/2026; migraciones aplicadas y programa publicado)
 
 Detalle, orden y huellas en `supabase/production-migrations/inventario-fase4/README.md`, sección
 «Entrega 4 · Paquete para producción». Aplicarlo necesita tu autorización.
@@ -2263,5 +2263,36 @@ Detalle en el README del paquete, sección «Aplicación en producción».
   los locales, sin recetas, faltantes ni ventas con receta, y los mismos recuentos que antes.
 - Avisos de seguridad de Supabase: nada nuevo que preocupe. Las 3 funciones públicas de recetas salen en el
   aviso habitual de que se pueden llamar con sesión iniciada, como otras 314. Es a propósito.
-- **Falta publicar el programa** (rama → `main` → `release`), que necesita tu autorización aparte. Hasta
-  entonces la pantalla de hoy no usa nada de esto y se vende exactamente igual.
+- El programa se publicó después, con tu autorización aparte (ver «Publicación del programa»).
+
+### Publicación del programa (24/12/2026)
+
+Con tu autorización. **El interruptor de recetas sigue apagado en todos los locales**: hasta que el
+Propietario lo encienda en Fichas, se vende exactamente como antes.
+
+- PR 298 (rama → `main`): todas las comprobaciones en verde.
+- PR 299 (`main` → `release`). Al ir a `release` corren 39 comprobaciones, y fallaron dos cosas, las dos
+  de las pruebas y ninguna del programa:
+  1. **`node-y-postgres`.** La prueba nueva `tests/inventario/inv13-paquete-produccion-contract.mjs`, del
+     entorno node, tomaba `definicion()` del andamio PGlite de recetas. Ese andamio carga PGlite al
+     importarse, y en la copia limpia de GitHub PGlite no está instalado cuando corre la batería sin base
+     de datos. En el equipo de trabajo sí estaba, y por eso pasaba allí.
+     - Reproducido en una copia limpia antes del arreglo.
+     - Arreglo en la PR 300: `definicion()` pasa a `tests/helpers/sql-definicion.mjs`, sin dependencias;
+       el andamio la reexporta.
+     - Manifiesto: 568 archivos y 14 utilidades.
+     - Batería sin base de datos en una copia limpia: 453 de 453. PGlite de recetas: 90/90 y 55/55.
+  2. **`gate-final`.** Con todos los trabajos en verde (548 de 548), el paso de conteo exigía exactamente
+     1 utilidad PGlite, escrito a mano. Desde la entrega 4 hay 2, y el manifiesto ya lo declaraba.
+     `gate-final` solo corre en los PR hacia `release`, así que no saltó antes.
+     - Reproducido sacando ese paso del flujo y ejecutándolo con los resultados reales.
+     - Arreglo en la PR 301: la cifra sale de `expected_environment_counts.pglite.utility`, como las demás.
+       Sigue siendo estricta: con 1 o con 3 falla.
+- Con los dos arreglos, las 40 comprobaciones de la PR 299 en verde y fusionada.
+- **La web de producción sirve `fuente.js?v=inv13p8-20261224` e
+  `inventario-motor-stock-v1.js?v=inv13p7-20261224`.** Los dos archivos son idénticos a los de la
+  construcción local. `index.html` solo se diferencia en el script que Netlify añade por su cuenta.
+- Las migraciones de la entrega 3 viajan como archivos, pero siguen sin aplicar en producción. Las
+  pantallas se portan bien sin ellas; necesitan su propio paquete y tu autorización.
+- `main` queda un commit por detrás de `release`: la fusión de la PR 299. Se iguala con la próxima PR de
+  la rama a `main`.

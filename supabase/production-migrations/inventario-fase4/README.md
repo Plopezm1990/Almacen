@@ -374,8 +374,8 @@ from pg_proc p where p.oid = to_regprocedure('private.inv13_consumir_receta_line
 ## Entrega 4 · Paquete para producción
 
 **Estado: las tres migraciones están aplicadas en producción desde el 24/12/2026, con la autorización del
-propietario. La comprobación posterior da 31 de 31 y el interruptor sigue apagado. Falta publicar el programa
-(paso 5), que necesita otra autorización.**
+propietario. La comprobación posterior da 31 de 31 y el interruptor sigue apagado. El programa (paso 5) se
+publicó el mismo día, con otra autorización: PR 298, 300 y 301 a `main` y PR 299 a `release`.**
 Antes se preparó y se ensayó en una copia local de producción. Nada de `db push` ni `migration repair`: cada
 migración se aplica tal cual, una a una, con su nombre.
 
@@ -392,7 +392,7 @@ locales**: hasta que el Propietario lo encienda en Fichas, vender funciona exact
 | 2 | `supabase/migrations/20261227110000_inv13b_recetas_venta.sql` | `42ebfbdc434f54de062017d469a280d8` | `20261224154844` | `20261224210354` |
 | 3 | `supabase/migrations/20261227120000_inv13c_recetas_venta_importe.sql` | `fdb840e3e4d3968e6723ce078817a6d5` | `20261224163632` | `20261224210505` |
 | 4 | `POSTFLIGHT_E4_recetas_solo_lectura.sql` (solo lectura) | `6007f213dba2d61220f297b8d6f5a085` | — | — |
-| 5 | Publicar el programa: PR de la rama a `main`, después `main` → `release` | — | — | pendiente |
+| 5 | Publicar el programa: PR de la rama a `main`, después `main` → `release` | — | — | publicado el 24/12/2026 (PR 299); la web sirve `fuente.js?v=inv13p8-20261224` |
 
 Deshacer, en este orden y solo si hace falta:
 
@@ -490,4 +490,6 @@ y se comprobó antes de pasar a la siguiente.
 | Comprobación posterior | **31 de 31**. Recuentos sin cambios: 9 operaciones, 9 movimientos y 8 líneas de stock |
 | Avisos de seguridad de Supabase | nada nuevo salvo el aviso habitual de que las 3 funciones públicas de recetas se pueden llamar con sesión iniciada, como otras 314. Es a propósito: cada una comprueba el rol y el local |
 
-Hasta publicar el programa, nadie usa estas funciones: la pantalla de hoy no las conoce y vende igual.
+Antes de publicar el programa, nadie usaba estas funciones. Ya está publicado (24/12/2026), pero con el
+interruptor apagado se vende igual hasta que el Propietario lo encienda en Fichas. Detalle de la publicación
+en `docs/auditoria-inventario/20_AVANCE_FASE_4.md`, «Publicación del programa».
