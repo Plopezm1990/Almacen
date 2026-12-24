@@ -1401,7 +1401,7 @@ resumen del servidor fallando a propósito. Lo cubre la prueba con el motor real
 |---|---|---|
 | 1 | Recetas en el servidor e interruptor por local (apagado) | Aplicado en QA (24/12/2026); sin publicar |
 | 2 | Pantalla de Fichas: «se fabrica antes» o «se prepara al momento»; interruptor del local en Fichas | Hecho en local (24/12/2026); sin probar en QA-A2 y sin publicar |
-| 3 | Al vender, descontar los ingredientes en el servidor, sin impedir cobrar (opción A) | Pendiente |
+| 3 | Al vender, descontar los ingredientes en el servidor, sin impedir cobrar (opción A) | Hecho en local (24/12/2026); sin aplicar en QA y sin publicar |
 | 4 | Aviso de lo que faltó al vender | Pendiente |
 | 5 | Prueba en QA-A2 y paquete para producción con el interruptor apagado | Pendiente |
 
@@ -1605,5 +1605,110 @@ Monta la pantalla real de Fichas con React y un cliente falso que guarda recetas
 - PGlite: 59 de 59 (este paso no cambia la base de datos).
 - No hace falta ninguna migración: el paso 2 usa las funciones del paso 1, ya aplicadas en QA.
 
-**Siguiente:** probarlo en QA-A2 con la cuenta de pruebas (hay que reactivarla y necesita tu permiso) o
-seguir con el paso 3 y probar los dos juntos.
+**Siguiente:** se siguió con el paso 3, para probar los pasos 2 y 3 juntos en QA-A2 y reactivar la cuenta
+de pruebas una sola vez.
+
+### Paso 3: al vender bajan los ingredientes (24/12/2026; sin aplicar en QA)
+
+**Qué hay:**
+- Migración `20261227110000_inv13b_recetas_venta.sql` y su «deshacer»
+  `R13b_deshacer_inv13b_recetas_venta.sql`. El detalle está en el README de
+  `supabase/production-migrations/inventario-fase4/`.
+- Actúa solo si se cumplen las tres cosas:
+  - el local tiene el interruptor encendido;
+  - el local no lleva el stock por espacios;
+  - el producto tiene receta «se prepara al momento».
+
+  En cualquier otro caso la venta sigue exactamente como hoy.
+
+**Cómo funciona en el TPV:**
+- **Barra y para llevar:** al confirmar la línea bajan los ingredientes. El producto no baja.
+- **Mesa y terraza:** el producto no se reserva (antes, sin stock del plato, no se podía confirmar).
+  Los ingredientes bajan al empezar a prepararlo.
+- **Nunca se impide cobrar.** Si un ingrediente no llega, baja hasta cero y lo que falta queda
+  apuntado como faltante, con su causa:
+  - no había bastante;
+  - el local no lleva ese ingrediente;
+  - el local no puede usar ese stock.
+- **Pasar a preparación o a servido no vuelve a descontar.**
+- **Anular antes de preparar** devuelve lo que se tomó, una sola vez, y anula los faltantes de esa
+  venta. **Cancelar después de preparar** no devuelve nada: apunta cada ingrediente como merma.
+- La anulación y la merma usan lo que se tomó en la venta, aunque después se cambie la receta o se
+  apague el interruptor.
+
+**Decisiones de este paso:**
+- **Lo que queda guardado.** Cada venta con receta deja:
+  - una operación de consumo del plato, con la copia de la receta usada y, por ingrediente, lo que
+    se necesitaba, se tomó y faltó;
+  - un movimiento por ingrediente tomado, con el motivo «Receta al vender».
+
+  Esos movimientos no llevan línea, pedido ni precio. Así la pantalla no los cuenta como una venta ni
+  les pone el ticket del plato. El resumen de consumo (INV-17) y el recuento los cuentan como
+  cualquier otra salida.
+- **Ingredientes que se cuentan por unidades** (lo que quedó pendiente en el paso 1):
+  - **Al guardar** una receta «al momento», se rechaza si cada venta gastaría una cantidad que no se
+    puede contar. Por ejemplo, 6 huevos para 8 raciones son 0,75 huevos por venta. La ficha explica
+    el motivo y cómo arreglarlo: cambiar la cantidad o el rendimiento, o pasar la ficha a «Se
+    fabrica antes».
+  - **Al vender** se redondea hacia arriba a lo que admite el ingrediente. Es la red de seguridad
+    para una receta guardada antes o para media ración. La copia guarda la cantidad exacta y la
+    redondeada.
+  - Así nunca queda en el stock una fracción que el recuento no pueda cuadrar.
+- **Local con stock por espacios:** la venta sigue como hoy aunque el interruptor esté encendido.
+- **Las cuatro funciones de venta del TPV conservan su texto de hoy.** Solo se añade al principio la
+  llamada a la receta.
+  - La migración comprueba antes que son exactamente las de QA y producción (misma huella).
+  - El «deshacer» las deja byte a byte como estaban.
+- **Ingredientes bloqueados en orden y con la misma clave que el resto del stock:** dos ventas a la
+  vez se esperan una a otra y no se cruzan.
+
+**Lo que este paso no cambia (queda escrito para no olvidarlo):**
+- La entrega de encargos (INV-05) y la «Salida» manual con motivo «Venta» siguen bajando el propio
+  producto.
+- Una venta con receta no se puede devolver ni anular desde el historial antiguo: esas funciones solo
+  aceptan ventas del propio producto y responden «venta no encontrada». Se anula desde el TPV.
+- Si un local pasa a stock por espacios después de vender con receta, anular esas ventas solo
+  corrige el stock del local.
+- El aviso de lo que faltó al vender es el paso 4. Hasta entonces, los faltantes se guardan pero no se
+  enseñan.
+
+**Prueba:** `tests/inventario/inv13b-recetas-venta-pglite-contract.mjs` (90 comprobaciones), en verde.
+- Usa las funciones de venta reales, copiadas de las migraciones del repositorio, con el disparador de
+  las líneas del pedido. Comprueba que su huella es la de QA y producción.
+- Cubre:
+  - barra, mesa, preparar, servir, anular y cancelar;
+  - receta cambiada entre la venta y la anulación;
+  - interruptor apagado después de vender;
+  - local con stock por espacios;
+  - desayuno con varios ingredientes (S07);
+  - decimales;
+  - resumen de consumo;
+  - permisos de la tabla de faltantes y de las funciones nuevas;
+  - el «deshacer».
+- Antes de la migración falla en 58 comprobaciones, por lo que debe.
+- Rompiendo la migración a propósito, detecta los 18 cambios probados. Entre ellos:
+  - sacar primero del almacén;
+  - no redondear;
+  - devolver al plato;
+  - no anular faltantes;
+  - seguir reservando en mesa;
+  - quitar la regla de decimales, el control de doble descuento, el interruptor, la comprobación
+    previa o la del «deshacer».
+- Las ventas simultáneas reales se miden en QA (paso 5). Aquí se prueban dos ventas seguidas del
+  último pan: se cobran las dos y la segunda apunta el faltante.
+- Tiempo en PGlite, solo orientativo: unos 2 ms por línea, con o sin receta. El de verdad se mide en
+  QA.
+
+**Cambios en otros archivos:**
+- El «deshacer» del paso 1 (`R13`) se niega mientras esté el paso 3.
+- Fichas traduce el nuevo rechazo de decimales. Prueba de la pantalla: 66 comprobaciones, en verde.
+- `fuente.js?v=inv13v-20261224`; las cuatro pruebas que fijan la versión aceptan la nueva.
+
+**Baterías (24/12/2026):**
+- Normal: 447 de 448. Solo falla `tests/netlify-publish-boundary.mjs`, como siempre. El árbol queda
+  limpio.
+- PGlite: 60 de 60, con la prueba nueva.
+- La migración está en la lista de la comprobación F7 junto a su prueba.
+
+**Siguiente:** aplicar el paso 3 en QA (necesita tu permiso). Después, el paso 4 (aviso de faltantes)
+y la prueba de los pasos 2, 3 y 4 en QA-A2 con la cuenta de pruebas (paso 5).
