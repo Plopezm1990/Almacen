@@ -106407,6 +106407,18 @@ function GestionAlmacen() {
     return () => { delete window.__laPuenteRediseno; };
   });
   const [saltoDevolucionProveedor, setSaltoDevolucionProveedor] = (0, import_react4.useState)(0);
+  /* INV-13 (paso 5c, 24/12/2026): desde una venta con ticket del historial del TPV se llega a Devoluciones
+     en «Reembolso económico» o en «De cliente», con el cobro de la venta para dejar elegido su pago. Se
+     olvida al salir de la pantalla, como el salto a proveedor. */
+  const [destinoDevolucionTpv, setDestinoDevolucionTpv] = (0, import_react4.useState)(null);
+  (0, import_react4.useEffect)(() => {
+    if (tab !== "devoluciones") setDestinoDevolucionTpv(null);
+  }, [tab]);
+  function irADevolucionesDesdeTpv(vista, checkoutId) {
+    if (!cambiarTabPM15("devoluciones")) return false;
+    setDestinoDevolucionTpv({ vista: vista === "reembolso" ? "reembolso" : "cliente", checkoutId: checkoutId ? String(checkoutId) : "" });
+    return true;
+  }
   /* Órbita: Devoluciones aparece en dos áreas (clientes en Caja y
      fiscalidad, proveedor en Compras). Solo se recuerda por dónde se entró
      para marcar el área correcta; no cambia la pantalla ni sus datos. */
@@ -108806,7 +108818,7 @@ function GestionAlmacen() {
       movimientos: movimientosDelLocalActivo,
       setTab: cambiarTabPM15
     }
-  ), /* @__PURE__ */ import_react4.default.createElement(AvisoModoLocalNoGuardaD19, null), /* @__PURE__ */ import_react4.default.createElement(AvisoCambiosModoLocalD19, { empresaId: empresaDelLocalActivo?.id || "", empresaNombre: empresaDelLocalActivo?.nombre || "", localId: localActivoId || "" }), tab === "venta" && (localInformeId && localActivoId === localInformeId ? /* @__PURE__ */ import_react4.default.createElement(VentaRapida, { productos: productosDelLocalActivo, venderCarrito: venderCarritoA02, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, asignarMesaCuentaA07, listarResponsablesCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, nombreResponsableActualA07: miPerfil?.nombre || nombreActivoEmpleado || "", anularVenta, puedeAnularVenta: !(typeof window !== "undefined" && window.__nubeActiva === true) || ["Propietario", "Encargado"].includes(String(miPerfil?.rol || "")), rolPerfil: miPerfil?.rol || "", movimientos: movimientosDelLocalActivo, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, registrarAuditoria, iniciarCobroCuentaF4, reintentarCobroF4, reanudarEmisionesPendientesF4, venderRapidoEfectivoA02, leerEstadoCobroF4, emitirCheckoutFiscalC07D, resolverTarjetaSimuladaQa, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, declararDatafonoF4, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, abrirSesionCajaA10, irACaja: () => setTab("caja"), aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCategoriasTpv, configurarCategoriasTpv, temaOscuro, setTemaOscuro, local: locales.find((l22) => l22.id === localActivoId) || null, configEmpresa: empresaDelLocalActivo, listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, mesaDestino: mesaDestinoTpv, cerrarCuentasSinActividadA06, puedeLimpiarCuentasA06: typeof window !== "undefined" && window.__nubeActiva === true && ["Propietario", "Encargado"].includes(String(miPerfil?.rol || "")), cargarSalaDestino: () => cargarMapaSalaA07({ paraPanel: true }), listarCuentasAparcadasA06, unirCuentasA08 }) : /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement(Card, { className: "p-5 mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[16px] font-semibold mb-2" }, "TPV"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]", style: { color: C2.inkSoft } }, "El TPV no puede abrirse en Todos los locales. Selecciona un local concreto: cada venta, stock y caja pertenecen a un único local.")), /* @__PURE__ */ import_react4.default.createElement(SelectorLocalInformes, { locales: localesEmpresaActiva, empresas, empresaActivaId: empresaDelLocalActivo?.id || "", onCambiarEmpresa: seleccionarContextoEmpresaPM32, valor: localInformeId, onChange: seleccionarContextoLocal }))), tab === "cocina" && /* @__PURE__ */ import_react4.default.createElement(CocinaA10, { productos: productosDelLocalActivo, local: localActivoId ? locales.find((l22) => l22.id === localActivoId) || null : null, configEmpresa: empresaDelLocalActivo, listarEstacionesA10, listarComandasA10, crearEstacionA10, actualizarEstacionA10, asignarProductoEstacionA10, enviarCambioComandaA10, reimprimirComandaA10, confirmarRecepcionComandaA10, resolverMermaComandaA10, rolPerfil: miPerfil?.rol || "", pedidoDestino: pedidoDestinoCocina, limpiarPedidoDestino: () => setPedidoDestinoCocina(null) }), tab === "encargos" && /* @__PURE__ */ import_react4.default.createElement(
+  ), /* @__PURE__ */ import_react4.default.createElement(AvisoModoLocalNoGuardaD19, null), /* @__PURE__ */ import_react4.default.createElement(AvisoCambiosModoLocalD19, { empresaId: empresaDelLocalActivo?.id || "", empresaNombre: empresaDelLocalActivo?.nombre || "", localId: localActivoId || "" }), tab === "venta" && (localInformeId && localActivoId === localInformeId ? /* @__PURE__ */ import_react4.default.createElement(VentaRapida, { productos: productosDelLocalActivo, venderCarrito: venderCarritoA02, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, asignarMesaCuentaA07, listarResponsablesCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, nombreResponsableActualA07: miPerfil?.nombre || nombreActivoEmpleado || "", anularVenta, puedeAnularVenta: !(typeof window !== "undefined" && window.__nubeActiva === true) || ["Propietario", "Encargado"].includes(String(miPerfil?.rol || "")), rolPerfil: miPerfil?.rol || "", movimientos: movimientosDelLocalActivo, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, registrarAuditoria, iniciarCobroCuentaF4, reintentarCobroF4, reanudarEmisionesPendientesF4, venderRapidoEfectivoA02, leerEstadoCobroF4, emitirCheckoutFiscalC07D, resolverTarjetaSimuladaQa, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, declararDatafonoF4, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, abrirSesionCajaA10, irACaja: () => setTab("caja"), irADevoluciones: puedeConsultarPantallaPM13("devoluciones") ? irADevolucionesDesdeTpv : null, aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCategoriasTpv, configurarCategoriasTpv, temaOscuro, setTemaOscuro, local: locales.find((l22) => l22.id === localActivoId) || null, configEmpresa: empresaDelLocalActivo, listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, mesaDestino: mesaDestinoTpv, cerrarCuentasSinActividadA06, puedeLimpiarCuentasA06: typeof window !== "undefined" && window.__nubeActiva === true && ["Propietario", "Encargado"].includes(String(miPerfil?.rol || "")), cargarSalaDestino: () => cargarMapaSalaA07({ paraPanel: true }), listarCuentasAparcadasA06, unirCuentasA08 }) : /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement(Card, { className: "p-5 mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[16px] font-semibold mb-2" }, "TPV"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]", style: { color: C2.inkSoft } }, "El TPV no puede abrirse en Todos los locales. Selecciona un local concreto: cada venta, stock y caja pertenecen a un único local.")), /* @__PURE__ */ import_react4.default.createElement(SelectorLocalInformes, { locales: localesEmpresaActiva, empresas, empresaActivaId: empresaDelLocalActivo?.id || "", onCambiarEmpresa: seleccionarContextoEmpresaPM32, valor: localInformeId, onChange: seleccionarContextoLocal }))), tab === "cocina" && /* @__PURE__ */ import_react4.default.createElement(CocinaA10, { productos: productosDelLocalActivo, local: localActivoId ? locales.find((l22) => l22.id === localActivoId) || null : null, configEmpresa: empresaDelLocalActivo, listarEstacionesA10, listarComandasA10, crearEstacionA10, actualizarEstacionA10, asignarProductoEstacionA10, enviarCambioComandaA10, reimprimirComandaA10, confirmarRecepcionComandaA10, resolverMermaComandaA10, rolPerfil: miPerfil?.rol || "", pedidoDestino: pedidoDestinoCocina, limpiarPedidoDestino: () => setPedidoDestinoCocina(null) }), tab === "encargos" && /* @__PURE__ */ import_react4.default.createElement(
     Encargos,
     {
       encargosPendientes: encargosPendientesDelLocalActivo,
@@ -108844,7 +108856,7 @@ function GestionAlmacen() {
     }
   ), tab === "devoluciones" && /* @__PURE__ */ import_react4.default.createElement(
     Devoluciones,
-    { key: localActivoId || "todos", productos: productosDelLocalActivo, proveedores, devoluciones: devolucionesDelLocalActivo, movimientos: movimientosDelLocalActivo, registrarDevolucionCliente, registrarDevolucionProveedor, leerBorradorDevolucion, saltoProveedor: saltoDevolucionProveedor, empresaId: empresaDelLocalActivo?.id || "", localId: localActivoId || "", rolPerfil: miPerfil?.rol || "" }
+    { key: localActivoId || "todos", productos: productosDelLocalActivo, proveedores, devoluciones: devolucionesDelLocalActivo, movimientos: movimientosDelLocalActivo, registrarDevolucionCliente, registrarDevolucionProveedor, leerBorradorDevolucion, saltoProveedor: saltoDevolucionProveedor, empresaId: empresaDelLocalActivo?.id || "", localId: localActivoId || "", rolPerfil: miPerfil?.rol || "", vistaInicial: destinoDevolucionTpv?.vista || "", checkoutIdInicial: destinoDevolucionTpv?.checkoutId || "" }
   ), tab === "facturas" && /* @__PURE__ */ import_react4.default.createElement(
     Facturas,
     {
@@ -130753,7 +130765,46 @@ async function contextoTerminalReembolsoB08(supabase, empresaId, localId, requie
   return { terminalId, sessionId, cajaId: cajaSesion.caja_id };
 }
 
-function ReembolsosEconomicosB08({ empresaId = "", localId = "", rolPerfil = "" }) {
+// INV-13 (paso 5c, 24/12/2026): una venta cobrada con ticket (en una cuenta del TPV o con ticket fiscal) no
+// se anula desde el historial. El historial la agrupa por su ticket y el servidor busca la operación de
+// stock, así que la anulación fallaba siempre («venta no encontrada»); y anular solo el stock dejaría el
+// dinero en la caja y el ticket fiscal emitido. Se corrige con «Reembolso económico» o «Devolución de cliente».
+function ventaConTicketTPV(venta) {
+  return !!(venta && (venta.ventaFiscalId || venta.cuentaId || venta.checkoutId));
+}
+// Al llegar a «Reembolso económico» desde una venta, su pago queda elegido si es uno solo y le queda importe
+// por devolver. Con dos pagos (pago mixto) lo elige la persona.
+function pagoInicialReembolsoB08(pagos, checkoutId) {
+  if (!checkoutId || !Array.isArray(pagos)) return "";
+  const delCobro = pagos.filter((p22) => p22 && String(p22.checkout_id) === String(checkoutId));
+  if (delCobro.length !== 1 || !(Number(delCobro[0].importeDisponible) > 0)) return "";
+  return String(delCobro[0].id);
+}
+function AvisoVentaConTicketTPV({ venta, irADevoluciones = null }) {
+  const h3 = import_react4.default.createElement;
+  const lineas = Array.isArray(venta?.lineas) ? venta.lineas : [];
+  const devolvible = lineas.some((l22) => ventaDevolvibleEnStockINV13(l22));
+  const conReceta = lineas.some((l22) => !ventaDevolvibleEnStockINV13(l22));
+  const ir = (vista) => {
+    if (irADevoluciones) irADevoluciones(vista, venta?.checkoutId || "");
+  };
+  return h3(
+    "div",
+    { "data-venta-con-ticket": "1", className: "rounded-lg p-2.5 text-[11.5px]", style: { background: C2.surface2 || C2.surface, border: `1px solid ${C2.line}` } },
+    h3("div", { className: "font-semibold text-[12px] mb-1" }, "Esta venta se cobró con ticket"),
+    h3("div", { style: { color: C2.inkSoft } }, "No se anula desde aquí: la caja y el ticket fiscal quedarían sin corregir."),
+    h3("div", { className: "mt-1" }, "Para devolver el dinero, usa «Reembolso económico»."),
+    devolvible ? h3("div", null, "Si el cliente devuelve el producto, usa «Devolución de cliente»: vuelve al stock.") : null,
+    conReceta ? h3("div", { className: "mt-1", style: { color: C2.inkSoft } }, "Los platos con receta no vuelven al stock: sus ingredientes ya se gastaron. Si un plato no llegó a hacerse, ajusta a mano el stock de sus ingredientes.") : null,
+    irADevoluciones ? h3(
+      "div",
+      { className: "flex gap-2 flex-wrap mt-2" },
+      h3(Btn, { small: true, onClick: () => ir("reembolso") }, "Reembolso económico"),
+      devolvible ? h3(Btn, { small: true, variant: "ghost", onClick: () => ir("cliente") }, "Devolución de cliente") : null
+    ) : h3("div", { className: "mt-1", style: { color: C2.inkSoft } }, "Tu usuario no tiene acceso a Devoluciones. Pídeselo al Encargado o al Propietario.")
+  );
+}
+function ReembolsosEconomicosB08({ empresaId = "", localId = "", rolPerfil = "", checkoutIdInicial = "" }) {
   const h3 = import_react4.default.createElement;
   const [pagos, setPagos] = import_react4.default.useState([]);
   const [reembolsos, setReembolsos] = import_react4.default.useState([]);
@@ -130884,6 +130935,15 @@ function ReembolsosEconomicosB08({ empresaId = "", localId = "", rolPerfil = "" 
   });
   const pagoSeleccionado = pagosVista.find((row) => String(row.id) === String(pagoId)) || null;
   const maximo = pagoSeleccionado ? pagoSeleccionado.importeDisponible : 0;
+  // INV-13 (paso 5c): llegando desde una venta del historial del TPV, su pago queda elegido (una sola vez).
+  const pagoInicialAplicadoB08 = import_react4.default.useRef(false);
+  (0, import_react4.useEffect)(() => {
+    if (!checkoutIdInicial || pagoInicialAplicadoB08.current || pagoId) return;
+    const inicial = pagoInicialReembolsoB08(pagosVista, checkoutIdInicial);
+    if (!inicial) return;
+    pagoInicialAplicadoB08.current = true;
+    setPagoId(inicial);
+  }, [pagos, reembolsos, checkoutIdInicial]);
 
   function limpiarFormulario() {
     setPagoId("");
@@ -131137,9 +131197,9 @@ function ReembolsosEconomicosB08({ empresaId = "", localId = "", rolPerfil = "" 
   );
 }
 
-function Devoluciones({ productos = [], proveedores = [], devoluciones = [], movimientos = [], registrarDevolucionCliente, registrarDevolucionProveedor, leerBorradorDevolucion, saltoProveedor = 0, empresaId = "", localId = "", rolPerfil = "" }) {
+function Devoluciones({ productos = [], proveedores = [], devoluciones = [], movimientos = [], registrarDevolucionCliente, registrarDevolucionProveedor, leerBorradorDevolucion, saltoProveedor = 0, empresaId = "", localId = "", rolPerfil = "", vistaInicial = "", checkoutIdInicial = "" }) {
   const h3 = import_react4.default.createElement;
-  const [vista, setVista] = import_react4.default.useState("cliente");
+  const [vista, setVista] = import_react4.default.useState(vistaInicial === "reembolso" ? "reembolso" : "cliente");
   (0, import_react4.useEffect)(() => {
     if (saltoProveedor) setVista("proveedor");
   }, [saltoProveedor]);
@@ -131311,7 +131371,7 @@ function Devoluciones({ productos = [], proveedores = [], devoluciones = [], mov
     null,
     h3(SectionTitle, null, "Devoluciones"),
     h3("div", { className: "flex gap-1.5 mb-4 flex-wrap" }, botonVista("cliente", "De cliente"), botonVista("proveedor", "A proveedor"), botonVista("reembolso", "Reembolso económico")),
-    vista === "reembolso" && h3(ReembolsosEconomicosB08, { empresaId, localId, rolPerfil }),
+    vista === "reembolso" && h3(ReembolsosEconomicosB08, { empresaId, localId, rolPerfil, checkoutIdInicial }),
     vista !== "reembolso" && h3(
       import_react4.default.Fragment,
       null,
@@ -133563,7 +133623,7 @@ function TerminalNavegadorTpv({ empresaId, localId }) {
     error ? h("p", { role: "alert" }, error) : null
   );
 }
-function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, asignarMesaCuentaA07, listarResponsablesCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, nombreResponsableActualA07 = "", anularVenta, puedeAnularVenta = true, movimientos = [], aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, registrarAuditoria, iniciarCobroCuentaF4, reintentarCobroF4, reanudarEmisionesPendientesF4 = null, venderRapidoEfectivoA02 = null, leerEstadoCobroF4, emitirCheckoutFiscalC07D, cerrarCuentaPagadaF4, resolverTarjetaSimuladaQa, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, declararDatafonoF4, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, abrirSesionCajaA10, irACaja = null, listarCategoriasTpv = null, configurarCategoriasTpv = null, temaOscuro = false, setTemaOscuro = null, cerrarCuentasSinActividadA06 = null, puedeLimpiarCuentasA06 = false, rolPerfil = "", local = null, configEmpresa, listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, mesaDestino, cargarSalaDestino, listarCuentasAparcadasA06 = null, unirCuentasA08 = null }) {
+function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, asignarMesaCuentaA07, listarResponsablesCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, nombreResponsableActualA07 = "", anularVenta, puedeAnularVenta = true, movimientos = [], aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, registrarAuditoria, iniciarCobroCuentaF4, reintentarCobroF4, reanudarEmisionesPendientesF4 = null, venderRapidoEfectivoA02 = null, leerEstadoCobroF4, emitirCheckoutFiscalC07D, cerrarCuentaPagadaF4, resolverTarjetaSimuladaQa, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, declararDatafonoF4, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, abrirSesionCajaA10, irACaja = null, irADevoluciones = null, listarCategoriasTpv = null, configurarCategoriasTpv = null, temaOscuro = false, setTemaOscuro = null, cerrarCuentasSinActividadA06 = null, puedeLimpiarCuentasA06 = false, rolPerfil = "", local = null, configEmpresa, listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, mesaDestino, cargarSalaDestino, listarCuentasAparcadasA06 = null, unirCuentasA08 = null }) {
   function ticketQrQaFixtureInicial(listaProductos) {
     try {
       const host = window.location.hostname;
@@ -134193,7 +134253,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
       v22.medioPago === "Mixto" && (v22.detallePago.efectivo > 0 || v22.detallePago.tarjeta > 0) ? h3("div", { className: "text-[11.5px] mb-3", style: { color: C2.inkSoft } }, `Tarjeta \u20AC${fmt(v22.detallePago.tarjeta)} + Efectivo \u20AC${fmt(v22.detallePago.efectivo)}`) : null,
       h3("div", { className: "text-[10px] mb-3 break-all", style: { color: C2.inkSoft } }, `ID interno: ${v22.ventaId}`),
       h3("div", { className: "flex gap-2 flex-wrap mb-3" }, h3(Btn, { onClick: () => abrirTicketHistorial(v22) }, "Ver ticket / reimprimir")),
-      v22.estado === "ACTIVA" && v22.reembolsadaTotal ? h3("div", { role: "status", "data-anular-reembolsada": "1", className: "text-[11.5px]", style: { color: C2.inkSoft } }, "Esta venta ya se ha reembolsado por completo: no se puede anular. Si el cliente devuelve el producto, registra una devolución.") : v22.estado === "ACTIVA" && anularVenta && puedeAnularVenta ? h3(Btn, { variant: "danger", onClick: () => {
+      v22.estado === "ACTIVA" && v22.reembolsadaTotal ? h3("div", { role: "status", "data-anular-reembolsada": "1", className: "text-[11.5px]", style: { color: C2.inkSoft } }, "Esta venta ya se ha reembolsado por completo: no se puede anular. Si el cliente devuelve el producto, registra una devolución.") : v22.estado === "ACTIVA" && ventaConTicketTPV(v22) ? h3(AvisoVentaConTicketTPV, { venta: v22, irADevoluciones }) : v22.estado === "ACTIVA" && anularVenta && puedeAnularVenta ? h3(Btn, { variant: "danger", onClick: () => {
         setVentaDetalle(null);
         setConfirmAnular(v22);
       } }, "Anular venta") : v22.estado === "ACTIVA" && anularVenta ? h3("div", { role: "status", "data-anular-sin-permiso": "1", className: "text-[11.5px]", style: { color: C2.inkSoft } }, "Solo el Propietario y el Encargado pueden anular una venta.") : null

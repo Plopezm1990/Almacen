@@ -73,7 +73,7 @@ for (const [nombre, t] of [['fuente', fuente], ['espejo', espejo]]) {
     /createElement\(\s*FichasCosto,\s*\{[^}]*empresaId: empresaDelLocalActivo\?\.id \|\| null,\s*localActivoId,\s*esPropietario: esPropietarioPM29/.test(t));
   check(`E2 [${nombre}] una ficha nueva empieza «Se fabrica antes»`, extraer(t, 'fichaVacia').includes('modoVenta: "FABRICADO"'));
 }
-check('E3 index.html carga la versión nueva de fuente.js', /fuente\.js\?v=(inv13f-20261224|inv13v-20261224|inv13c-20261224|inv13p5-20261224)/.test(indexHtml), (indexHtml.match(/fuente\.js\?v=[^"']+/) || [])[0]);
+check('E3 index.html carga la versión nueva de fuente.js', /fuente\.js\?v=(inv13f-20261224|inv13v-20261224|inv13c-20261224|inv13p5-20261224|inv13p6-20261224)/.test(indexHtml), (indexHtml.match(/fuente\.js\?v=[^"']+/) || [])[0]);
 
 // ---------- montaje ----------
 const import_react4 = Object.assign({ default: React }, React);
