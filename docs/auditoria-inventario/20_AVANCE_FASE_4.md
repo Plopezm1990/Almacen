@@ -1382,3 +1382,15 @@ hubo un cambio.
   `inv17b-20261224`.
 - El comentario del tope del paso 5c (`index-storage-bootstrap.js`) decía que era «el mismo que la
   lectura»; ahora explica por qué es 2.000. Solo cambia el comentario.
+- La batería completa final pasa 446 de 447. Solo falla `tests/netlify-publish-boundary.mjs`, que falla
+  siempre.
+
+**Comprobado en un Chromium real, sin tocar QA** (llamadas a Supabase cortadas y «modo local»):
+
+- el navegador carga `fuente.js` e `inventario-motor-stock-v1.js` en la versión `inv17b-20261224`;
+- el motor publica el tope de 1.000;
+- el aviso «guardado en el servidor» sale con el texto nuevo, solo con ✕ y sin tapar el contenido;
+- no hubo errores de la página ni llamadas a producción.
+
+**Lo que no se ha probado:** el aviso de consumo con un local de QA que pase de 1.000 movimientos y el
+resumen del servidor fallando a propósito. Lo cubre la prueba con el motor real y un servidor simulado.
