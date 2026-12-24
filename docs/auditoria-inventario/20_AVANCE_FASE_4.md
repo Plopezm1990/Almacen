@@ -1869,7 +1869,7 @@ que hay que reactivar con tu permiso. Incluye medir el tiempo de cobro y las ven
 
 QA-A2, como Propietario, con la web construida desde la rama (`fuente.js?v=inv13c-20261224`). No hubo
 peticiones a producción ni errores de la página. La cuenta de pruebas se reactivó solo para la prueba,
-con tu permiso, y queda desactivada al final.
+con tu permiso.
 
 **Preparación:**
 - Ficha «Tostada con tomate (QA)», enlazada al producto, marcada «Se prepara al momento».
@@ -1969,8 +1969,12 @@ con tu permiso, y queda desactivada al final.
 - La sesión de caja de la prueba está cerrada con diferencia 0.
 - Cuentas:
   - las dos de barra están cerradas;
-  - la de mesa queda abierta sin nada por cobrar. «Cerrar cuentas sin actividad» solo la cierra cuando
-    lleva una hora sin pedidos.
+  - la de mesa queda abierta, sin nada por cobrar. «Cerrar cuentas sin actividad» solo la cierra cuando
+    lleva una hora sin pedidos. Para entonces la caja ya estaba cerrada, y sin caja abierta el TPV no
+    enseña ese botón. No se abrió otra caja solo para esto: se puede cerrar la próxima vez que se abra.
+- **La cuenta de pruebas sigue activa.** La consulta para desactivarla no se ejecutó: esperaba tu
+  confirmación y no llegó a tiempo. Se lanza otra vez con tu visto bueno. La contraseña de la prueba ya
+  no se guarda en ningún sitio.
 - QA-A1 sin cambios: la misma huella de stock, 1.588 movimientos y 157 líneas de pedido.
 - Producción no se ha tocado.
 
