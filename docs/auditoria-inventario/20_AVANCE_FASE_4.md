@@ -1400,7 +1400,7 @@ resumen del servidor fallando a propósito. Lo cubre la prueba con el motor real
 | Paso | Qué | Estado |
 |---|---|---|
 | 1 | Recetas en el servidor e interruptor por local (apagado) | Aplicado en QA (24/12/2026); sin publicar |
-| 2 | Pantalla de Fichas: «se fabrica antes» o «se prepara al momento»; interruptor en Configuración | Pendiente |
+| 2 | Pantalla de Fichas: «se fabrica antes» o «se prepara al momento»; interruptor del local en Fichas | Hecho en local (24/12/2026); sin probar en QA-A2 y sin publicar |
 | 3 | Al vender, descontar los ingredientes en el servidor, sin impedir cobrar (opción A) | Pendiente |
 | 4 | Aviso de lo que faltó al vender | Pendiente |
 | 5 | Prueba en QA-A2 y paquete para producción con el interruptor apagado | Pendiente |
@@ -1535,3 +1535,75 @@ verde.
   authenticated puede ejecutar», como en otras 331 funciones (las de inventario de pasos anteriores
   incluidas). Es lo buscado: son la entrada desde la web y comprueban dentro quién llama.
 - **No se ha tocado ningún dato** (ni de QA-A1 ni de QA-A2) ni producción.
+
+### Paso 2: la ficha dice cómo se vende y el interruptor del local (24/12/2026; sin publicar)
+
+**Qué se ve:**
+- En la ficha de costo, cuando tiene producto enlazado, aparece **«Al vender este producto»** con dos
+  opciones:
+  - **«Se fabrica antes»** (la de siempre y la que trae una ficha nueva): al venderlo baja el propio
+    producto; sus ingredientes salen al registrar la producción.
+  - **«Se prepara al momento»**: al venderlo bajan sus ingredientes, no el producto. Para bocadillos,
+    cafés, desayunos…
+- Si se elige «al momento» y hay ingredientes escritos a mano, avisa de que esos no bajan stock. Si las
+  recetas están apagadas en el local, avisa de que hasta que el Propietario las encienda seguirá
+  bajando el propio producto.
+- Arriba de Fichas, la tarjeta **«Recetas al vender»** dice si están encendidas o apagadas en este
+  local. El Propietario tiene el botón «Encender en este local» / «Apagar en este local»; los demás
+  solo ven el estado.
+- En la lista, las fichas al momento llevan la marca «Se prepara al momento». Si su receta no está en
+  el servidor (por ejemplo, una ficha cambiada en otro equipo), lo dice: «Pendiente de guardar en el
+  servidor: ábrela y pulsa «Guardar cambios»».
+- Al guardar una ficha al momento, el aviso dice qué pasará al vender y qué ingredientes no tienen
+  stock en el local («Al vender se apuntarán como faltantes»).
+- En el modo local (sin nube) no aparece nada nuevo: las fichas funcionan como antes.
+
+**Decisiones de este paso:**
+- **Solo las fichas «al momento» van al servidor.** Una ficha «se fabrica antes» sigue guardándose
+  solo en el equipo, como hasta ahora: no cambia nada para quien usa las fichas para calcular costes,
+  ni sin conexión, ni para el cargo que pueda editar fichas sin gestionar stock.
+- **Si el servidor no acepta la receta, la ficha no se guarda** y el formulario se queda como estaba,
+  con el motivo en palabras (nunca un código ni un identificador). Es la misma regla que el resto del
+  inventario sin conexión (INV-29).
+- **Comprobaciones antes de enviar:** al menos un ingrediente del catálogo, cantidades mayores que 0,
+  rendimiento mayor que 0, como mucho 50 ingredientes y una sola ficha por producto «al momento». Los
+  ingredientes repetidos se juntan en una línea.
+- **Cambiar de modo o de producto, o borrar la ficha,** quita su receta del servidor, pero solo si
+  esa receta es de esta ficha: la de otra ficha no se toca. Primero se guarda la nueva y después se
+  quita la anterior; si lo segundo falla, la ficha no se guarda en el equipo y basta con volver a
+  pulsar «Guardar cambios».
+- **El interruptor está en Fichas y no en Configuración** (como decía el plan): es donde se decide
+  qué se prepara al momento, y así se ve el estado al lado de la elección.
+
+**Importante:** hasta el paso 3, encender el interruptor no cambia nada al vender. **El paso 2 no
+debe publicarse sin el paso 3.**
+
+**Prueba:** `tests/inventario/inv13-recetas-fichas-ui-runtime.mjs` (65 comprobaciones), en verde.
+Monta la pantalla real de Fichas con React y un cliente falso que guarda recetas como el servidor.
+- Antes del cambio falla, porque las funciones nuevas no existen.
+- Rompiendo el código a propósito, falla lo que debe:
+  - borrar la receta de otra ficha → R12;
+  - guardar la ficha aunque el servidor no acepte → R6;
+  - mandar también las fichas «se fabrica antes» → R1b, R7 y R10b;
+  - quitar la receta anterior antes de guardar la nueva → R11 y R11b.
+- `fuente.js?v=inv13f-20261224`; las cuatro pruebas que fijan la versión aceptan la nueva.
+
+**Comprobación en Chromium (versión publicable construida en local, sin QA):**
+- Modo local: Fichas como antes, sin la elección ni el interruptor.
+- Con la nube simulada dentro de la página (cliente falso; todo lo que iba a Supabase o a producción
+  se cortó, y no salió ninguna petición):
+  - el interruptor se ve apagado, se enciende y pasa a «Apagar en este local»;
+  - la elección aparece al enlazar el producto, con los dos avisos;
+  - guardar «al momento» solo con ingredientes a mano da el aviso y no envía nada.
+- A 1440, 1024 y 390 px de ancho: sin desplazamiento horizontal y sin errores en la página.
+- Se arregló el peso de los textos de la elección: el título salía más flojo que la explicación.
+  Los círculos de 44 px son del sistema de diseño (tamaño para el dedo).
+
+**Baterías (24/12/2026):**
+- Normal: 447 de 448. Solo falla `tests/netlify-publish-boundary.mjs`, como siempre. El árbol queda
+  limpio.
+- PGlite: 59 de 59 (este paso no cambia la base de datos).
+- No hace falta ninguna migración: el paso 2 usa las funciones del paso 1, ya aplicadas en QA.
+
+**Siguiente:** probarlo en QA-A2 con la cuenta de pruebas (hay que reactivarla y necesita tu permiso) o
+seguir con el paso 3 y probar los dos juntos.
