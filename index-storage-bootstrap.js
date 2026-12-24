@@ -277,13 +277,12 @@
      ---------------------------------------------------------- */
   var TOPE_MOVIMIENTOS_SERVIDOR_EQUIPO = 2000; // el mismo que la lectura de movimientos_stock (inventario-motor-stock-v1.js)
   function esMovimientoServidor5c(m) { return !!m && m._pm07Servidor === true; }
-  function listaMovimientos5c(texto) {
-    if (typeof texto !== "string") return null;
-    try { var lista = JSON.parse(texto); return Array.isArray(lista) ? lista : null; } catch (e) { return null; }
-  }
+  // Si el valor no es una lista legible se guarda tal cual: el tope nunca puede perder datos.
   function copiaEquipoMovimientos5c(texto) {
-    var lista = listaMovimientos5c(texto);
-    if (!lista) return texto;
+    if (typeof texto !== "string") return texto;
+    var lista;
+    try { lista = JSON.parse(texto); } catch (e) { return texto; }
+    if (!Array.isArray(lista)) return texto;
     var delServidor = [];
     lista.forEach(function (m, i) { if (esMovimientoServidor5c(m)) delServidor.push(i); });
     if (delServidor.length <= TOPE_MOVIMIENTOS_SERVIDOR_EQUIPO) return texto;
@@ -303,8 +302,10 @@
     return JSON.stringify(lista.filter(function (m, i) { return !esMovimientoServidor5c(m) || quedan[i] === true; }));
   }
   function pendienteMovimientos5c(texto) {
-    var lista = listaMovimientos5c(texto);
-    if (!lista) return texto;
+    if (typeof texto !== "string") return texto;
+    var lista;
+    try { lista = JSON.parse(texto); } catch (e) { return texto; }
+    if (!Array.isArray(lista)) return texto;
     return JSON.stringify(lista.filter(function (m) { return !esMovimientoServidor5c(m); }));
   }
 

@@ -216,6 +216,15 @@ const sinServidor = (lista) => (lista || []).filter((m) => m._pm07Servidor !== t
   check("10d. si solo cambian movimientos ya confirmados en el servidor, no se pregunta por ellos", !c2, c2);
 }
 
+// 11. Un valor que no es una lista legible se guarda tal cual: el tope nunca puede perder datos.
+{
+  const e = entorno({ red: { ok: false } });
+  const raro = '{"no":"es una lista"';
+  await intenta(() => e.window.storage.set("movimientos", raro, false));
+  const p = e.pendiente();
+  check("11. un valor ilegible se guarda tal cual en el equipo y en la cola", e.ls.getItem("almacen:movimientos") === raro && !!p && p.valor === raro, p);
+}
+
 const index = await readFile(new URL("../../index.html", import.meta.url), "utf8");
 check("9. index.html pide la versión nueva del almacenamiento", /index-storage-bootstrap\.js\?v=inv16f-20261224/.test(index));
 
