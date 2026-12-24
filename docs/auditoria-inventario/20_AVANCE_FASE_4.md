@@ -172,7 +172,7 @@ por separado.
 | 3b | Guardar un producto sin enviar la lista entera | Probado en QA-A2 (23/12/2026); solo pantalla, sin migración; sin publicar |
 | 4a | Claves foráneas del stock hacia el catálogo (INV-30) | Aplicado en QA (23/12/2026); sin publicar |
 | 4b | Aviso de duplicados con «Fusionar» (INV-35) | Aplicado en QA (23/12/2026); sin publicar |
-| 4c | Albaranes y facturas ligados a su proveedor (INV-30) | Hecho y probado en local; sin aplicar en QA |
+| 4c | Albaranes y facturas ligados a su proveedor (INV-30) | Aplicado y probado en QA (24/12/2026); sin publicar |
 | 5 | La lista queda solo como copia de seguridad | Pendiente |
 
 ### Punto de partida (23/12/2026, solo lectura)
@@ -735,7 +735,7 @@ Para que el saldo cuadre, el kardex añade al principio una línea negativa «Sa
 movimiento registrado)». El stock real está bien; lo que sale mal es solo el historial. Pasa
 desde la entrega 2 de la fase 2, así que también en producción. Arreglado en INV-10b (abajo).
 
-### Paso 4c: albaranes y facturas ligados a su proveedor (INV-30; sin aplicar en QA)
+### Paso 4c: albaranes y facturas ligados a su proveedor (INV-30; aplicado en QA)
 
 **Problema.** Los albaranes y las facturas directas guardan el id de su proveedor, pero la base no
 lo ligaba. Al crear un albarán ya se comprobaba que el proveedor existía. Lo que fallaba era lo
@@ -823,6 +823,63 @@ borra los que se crearon después desde otro equipo. Con la clave, al menos los 
 albaranes o facturas no se pueden borrar así.
 
 **Orden en producción:** primero publicar la pantalla y después aplicar la migración.
+
+### Aplicación del paso 4c en QA (24/12/2026)
+
+**Migración:** `20261226150000_inv30b_albaranes_proveedores.sql`, aplicada tal cual está en el
+repositorio (md5 `7cdd1d3cff24e197aefa8c4d2608f6bb`). Versión en QA: `20261224043228`.
+
+**Antes de aplicarla (solo lectura):**
+
+- 1 proveedor, 3 albaranes y 3 facturas directas;
+- 0 documentos que apunten a un proveedor que no existe;
+- 0 ids repetidos entre empresas;
+- nada del 4c instalado.
+
+**Después de aplicarla, sin usarla:**
+
+- las tres restricciones existen y las dos claves quedaron **validadas** (no había huérfanos);
+- los dos índices existen;
+- la web puede llamar a `inv30_proveedor_en_uso`, pero los anónimos no;
+- iguales: la huella de proveedores, albaranes y facturas directas, y los movimientos (QA-A1 1588,
+  QA-A2 90, QA-B1 2).
+
+**Prueba en el navegador.** Hecha en QA-A2 con la cuenta de pruebas, que se reactivó solo para
+esto y se volvió a desactivar al acabar. La web se cargó desde esta rama, sin tocar producción.
+
+El único proveedor de QA-EMP-A tiene sus 3 albaranes y su factura en QA-A1, no en QA-A2.
+
+1. **Papelera del proveedor con documentos:**
+   - la pantalla preguntó al servidor, que contestó 3 albaranes y 1 factura;
+   - el diálogo dijo «No se puede eliminar «…»: tiene 3 albaranes y 1 factura directa» y ofreció
+     solo «Cancelar» y «Desactivar proveedor».
+   Desde QA-A2 la pantalla no tiene esos documentos: el aviso salió gracias a la consulta al
+   servidor.
+2. **Desactivar:** salió el aviso «… está desactivado» con «Reactivar». La tarjeta mostró
+   «Desactivado» y su propio «Reactivar». En un pedido nuevo el proveedor ya no salía en la lista.
+3. **Reactivar** desde la tarjeta: salió «… vuelve a estar activo».
+4. **Proveedor sin documentos:** se creó «QA Proveedor libre 4c». Al pulsar su papelera, el
+   servidor contestó 0 y 0. El diálogo dijo «Se borra la ficha… No tiene albaranes, facturas ni
+   pedidos», con «Cancelar» y «Sí, eliminar». Se eliminó y tras recargar ya no estaba, tampoco en
+   el servidor.
+
+**En la base, después de la prueba:**
+
+| Qué | Resultado |
+|---|---|
+| Albaranes y facturas directas | Igual que antes (misma huella) |
+| Proveedor de prueba | Borrado; no queda nada |
+| Proveedor con documentos | Activo. Ahora guarda `activo: true` de forma explícita (antes no tenía el campo, que vale lo mismo) |
+| Movimientos | Sin cambios (QA-A1 1588, QA-A2 90, QA-B1 2) |
+| Claves | Siguen validadas |
+
+**Sin probar en el navegador:**
+
+- el aviso «No he podido comprobar en el servidor» (sin conexión);
+- que la base rechace el borrado si una pantalla vieja lo intenta;
+- la subida que deja en el servidor un proveedor protegido.
+
+Las tres las cubren las pruebas automáticas.
 
 ### INV-10b: el Kardex no repite el stock inicial del alta (probado en QA; sin publicar)
 

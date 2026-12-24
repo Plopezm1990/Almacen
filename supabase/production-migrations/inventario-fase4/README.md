@@ -162,7 +162,7 @@ Si se ha hecho alguna, los conserva como historial. Las fusiones hechas no se de
 
 ## Entrega 3, paso 4c · Albaranes y facturas ligados a su proveedor (INV-30)
 
-**Estado: sin aplicar en QA ni en producción.** Necesita la versión de `fuente.js`
+**Estado: aplicado en QA el 24/12/2026 (versión `20261224043228`; comprobación posterior y prueba en el navegador correctas). No aplicado en producción.** Necesita la versión de `fuente.js`
 `inventario-f4e4c1-20261223` y la de `index-storage-bootstrap.js` `inv30c-20261223`, o posteriores.
 **En producción, publicar esa pantalla antes de aplicar la migración:** la pantalla vieja borra
 proveedores con albaranes, y con la clave ese borrado fallaría.
