@@ -1399,7 +1399,7 @@ resumen del servidor fallando a propósito. Lo cubre la prueba con el motor real
 
 | Paso | Qué | Estado |
 |---|---|---|
-| 1 | Recetas en el servidor e interruptor por local (apagado) | Hecho en local (prueba PGlite en verde); sin aplicar en QA |
+| 1 | Recetas en el servidor e interruptor por local (apagado) | Aplicado en QA (24/12/2026); sin publicar |
 | 2 | Pantalla de Fichas: «se fabrica antes» o «se prepara al momento»; interruptor en Configuración | Pendiente |
 | 3 | Al vender, descontar los ingredientes en el servidor, sin impedir cobrar (opción A) | Pendiente |
 | 4 | Aviso de lo que faltó al vender | Pendiente |
@@ -1473,7 +1473,7 @@ hay tres caminos:
   - receta cambiada entre la venta y la anulación;
   - desayuno con varios ingredientes (S07).
 
-### Paso 1: recetas en el servidor e interruptor por local (24/12/2026; sin aplicar)
+### Paso 1: recetas en el servidor e interruptor por local (24/12/2026; aplicado en QA)
 
 **Qué hay:**
 - Migración `20261227100000_inv13_recetas_servidor.sql` y su «deshacer»
@@ -1514,3 +1514,24 @@ verde.
 - PGlite: 59 de 59, con la prueba nueva.
 - La migración está en la lista de la comprobación F7 (`tests/cfg/f7-preflight-static-contract.mjs`)
   junto a su prueba.
+
+**Aplicación en QA (24/12/2026):**
+- **Antes (solo lectura):**
+  - no estaba aplicada;
+  - existen `stock_ubicacion`, `stock_espacio_activacion` y las cuatro funciones de permisos;
+  - QA usa Postgres 17;
+  - ningún local tiene stock por espacios.
+- **El primer intento caducó** esperando la confirmación en Supabase. Se comprobó en solo lectura que
+  no se había aplicado nada. El segundo, confirmado por el propietario, se aplicó con la versión
+  `20261224132438`.
+- **Después (solo lectura):**
+  - las dos tablas tienen RLS y una política de lectura para authenticated (con acceso al local);
+  - authenticated solo puede leerlas; anon nada;
+  - authenticated ejecuta las tres funciones; anon ninguna;
+  - no hay recetas ni interruptores (todo apagado);
+  - el cuerpo de las tres funciones coincide con el archivo (md5 de `prosrc`), con `security definer`
+    y `search_path` vacío.
+- **Avisos de seguridad de Supabase:** solo sale el aviso general «función `SECURITY DEFINER` que
+  authenticated puede ejecutar», como en otras 331 funciones (las de inventario de pasos anteriores
+  incluidas). Es lo buscado: son la entrada desde la web y comprueban dentro quién llama.
+- **No se ha tocado ningún dato** (ni de QA-A1 ni de QA-A2) ni producción.

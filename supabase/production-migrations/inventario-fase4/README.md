@@ -205,7 +205,7 @@ select conname, convalidated from pg_constraint where conname like 'inv30\_%prov
 
 ## Entrega 4, paso 1 · Recetas en el servidor e interruptor por local (INV-13)
 
-**Estado: solo en el repositorio (prueba PGlite en verde). No aplicado en QA ni en producción.**
+**Estado: aplicado en QA el 24/12/2026 (versión `20261224132438`; comprobación posterior correcta). No aplicado en producción.**
 
 | Paso | Archivo | md5 |
 |---|---|---|
