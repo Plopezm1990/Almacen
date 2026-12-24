@@ -225,13 +225,13 @@
       return { aplicarMovimientoStock, aplicarLoteMovimientosStock, recuperarOperacionStock, calcularStockTeorico, registrarProductoSnapshot, obtenerProductoActual: productoActual };
     }
 
-    // Prueba en QA-A2 (24/12/2026): se pedían 2.000 movimientos del local, pero el servidor (Supabase) entrega
-    // como mucho 1.000 filas por petición; QA-A1 tiene 1.588 y llegaban 1.000. Pedir 2.000 de verdad doblaría la
-    // relectura que se hace tras cada venta. Se pide lo que llega y se dice si la descarga se ha cortado, para
-    // que el aviso de consumo (INV-17) salte cuando toca. Contrato: tests/inventario/inv17b-tope-lectura-movimientos-runtime.mjs
-    const TOPE_LECTURA_MOVIMIENTOS = 1e3;
-
     async function sincronizarStockPm07({ setProductos, setMovimientos, empresaId = null, localActivoId = null, esContextoVigente = () => true }) {
+      // Prueba en QA-A2 (24/12/2026): se pedían 2.000 movimientos del local, pero el servidor (Supabase) entrega
+      // como mucho 1.000 filas por petición; QA-A1 tiene 1.588 y llegaban 1.000. Pedir 2.000 de verdad doblaría la
+      // relectura que se hace tras cada venta. Se pide lo que llega y se dice si la descarga se ha cortado, para
+      // que el aviso de consumo (INV-17) salte cuando toca. Va dentro de la función porque varias pruebas la
+      // ejecutan sola; el motor lo publica igual abajo. Contrato: tests/inventario/inv17b-tope-lectura-movimientos-runtime.mjs
+      const TOPE_LECTURA_MOVIMIENTOS = 1e3;
       function fechaHoraLocalINV20(valor, zona = "Europe/Madrid") {
         if (!valor) return null;
         const d2 = new Date(String(valor).trim().replace(" ", "T"));
@@ -474,7 +474,8 @@
       return { ok: true, stocks: stocks.length, movimientos: movs.length, movimientosCortados: movs.length >= TOPE_LECTURA_MOVIMIENTOS };
     }
 
-    return { crearMotorStock, sincronizarStockPm07, TOPE_LECTURA_MOVIMIENTOS };
+    // El mismo tope que usa sincronizarStockPm07 por dentro (la prueba inv17b comprueba que coinciden).
+    return { crearMotorStock, sincronizarStockPm07, TOPE_LECTURA_MOVIMIENTOS: 1e3 };
   }
   root.__inventarioCrearMotorStock = crear;
 })(typeof window !== 'undefined' ? window : globalThis);

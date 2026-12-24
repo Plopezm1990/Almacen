@@ -176,6 +176,7 @@ por separado.
 | 5 | Medir con catálogos grandes y arreglar el límite real, que estaba en el equipo (la lista se queda como está) | Probado en QA-A2 (24/12/2026); solo pantalla, sin migración; sin publicar |
 | 5b | Aviso rojo de guardado: un texto por caso, se quita al reintentar y no tapa el contenido | Probado en QA-A2 (24/12/2026); solo pantalla, sin migración; sin publicar |
 | 5c | Tope de los movimientos en el equipo (y sin copias dobles en la cola ni en «modo local») | Probado en QA-A2 (24/12/2026); solo pantalla, sin migración; sin publicar |
+| 5d | Los dos hallazgos de la prueba en QA-A2: el aviso de consumo que no salía y el texto del aviso al cargar | Probado en local (24/12/2026); solo pantalla, sin migración; sin publicar |
 
 ### Punto de partida (23/12/2026, solo lectura)
 
@@ -1179,8 +1180,9 @@ Arregla el punto 4 de la prueba del paso 5. Es solo el archivo de almacenamiento
 
 **Qué pasaba.** Revisando el código salieron tres cosas:
 
-- **La lectura del servidor ya tenía tope.** Trae como mucho los 2.000 movimientos más recientes del
-  local activo (`inventario-motor-stock-v1.js`).
+- **La lectura del servidor ya tenía tope.** Pedía los 2.000 movimientos más recientes del local activo
+  (`inventario-motor-stock-v1.js`). En la prueba en QA-A2 se vio que el servidor entrega como mucho 1.000;
+  el paso 5d lo deja escrito así.
 - **La lista de la pantalla acumulaba locales.** Al cambiar de local en la misma sesión se quedan los
   movimientos de los locales anteriores, y todo eso se copiaba al equipo. Al recargar con conexión la
   lista se rehace con los del local activo; la acumulación solo dura la sesión.
@@ -1197,8 +1199,9 @@ la página está abierta, así que los cálculos tampoco cambian.
 
 1. Los movimientos que no están confirmados en el servidor se guardan siempre, porque pueden estar
    pendientes de subir.
-2. De los confirmados en el servidor quedan como mucho 2.000, el mismo tope que la lectura. Primero van
-   los del local activo y después los más recientes. Se mantiene el orden de la lista.
+2. De los confirmados en el servidor quedan como mucho 2.000. Caben los del local activo (la lectura trae
+   como mucho 1.000) y otros tantos de los locales visitados en la sesión. Primero van los del local
+   activo y después los más recientes. Se mantiene el orden de la lista.
 3. La cola de pendientes y la copia de «modo local» guardan solo lo que falta por subir. La subida al
    registro de movimientos no envía los confirmados, así que no hacen falta. Si en «modo local» no queda
    nada por subir, no se pregunta por los movimientos al entrar.
@@ -1295,7 +1298,8 @@ hasta dejar unos 8.000 caracteres libres, igual que en la prueba del paso 5.
     guardados apuntados, salió siempre el texto nuevo. Ninguna de esas tres subió nada a QA: el cambio
     hecho sin conexión se quitó de la cola del navegador antes de reconectar.
 
-**Lo que enseñó la prueba (sin arreglar; anterior a esta entrega).**
+**Lo que enseñó la prueba (anterior a esta entrega).** Los puntos 1 y 2 se arreglan en el paso 5d; el 3
+no necesita arreglo.
 
 1. **El servidor entrega como mucho 1.000 movimientos por petición.**
    - La pantalla pide 2.000 (`inventario-motor-stock-v1.js`), pero QA-A1 tiene 1.588 y llegaron 1.000:
@@ -1324,3 +1328,57 @@ hasta dejar unos 8.000 caracteres libres, igual que en la prueba del paso 5.
   otra vez con el visto bueno del propietario.
 - Producción (solo lectura): 9 movimientos en un local y 5 filas en el registro antiguo, lejos de los dos
   topes.
+
+### Paso 5d: los dos hallazgos de la prueba en QA-A2 (24/12/2026; sin publicar)
+
+Solo pantalla: el motor de stock (`inventario-motor-stock-v1.js`) y `fuente.js` con su espejo. No hay
+migración ni cambios en QA.
+
+**1. El aviso de consumo que no salía nunca.**
+
+- **Qué pasaba.** La pantalla pedía los 2.000 movimientos más recientes del local, pero el servidor
+  entrega como mucho 1.000 por petición. Si el resumen de consumo del servidor (INV-17) falla, la
+  pantalla calcula con lo descargado y debía avisar de que puede quedarse corto. Ese aviso esperaba a
+  tener 2.000 movimientos, así que no salía nunca.
+- **Por qué no se piden 2.000 de verdad.** Hubiera hecho falta pedirlos en dos tandas. Esa lectura se
+  repite después de cada venta, y ya son nueve lecturas (unos 2 segundos). En un negocio real un local
+  pasa de 1.000 movimientos en una semana, así que se doblaría casi siempre lo que baja tras cada venta.
+  El consumo de verdad ya lo calcula el servidor; lo descargado solo es el respaldo.
+- **Qué cambia:**
+  - El motor pide los 1.000 que de verdad llegan (`TOPE_LECTURA_MOVIMIENTOS`). Al sincronizar dice si
+    la descarga se ha cortado (`movimientosCortados`).
+  - El aviso salta al llegar a ese tope y lo dice con el número de verdad: «Consumo calculado con los
+    últimos 1.000 movimientos descargados: puede quedarse corto. Vuelve a intentarlo con conexión.»
+  - Reportes cuenta solo los movimientos del servidor del local activo. Los del registro antiguo no
+    vienen de esa lectura y no la cortan.
+  - Lo que se ve no cambia: ya llegaban 1.000.
+
+**2. El texto del aviso al cargar.** El aviso «guardado en el servidor, pero no cabe en la copia de este
+equipo» sale también al cargar, cuando es la aplicación la que rehace la copia y nadie ha cambiado nada.
+Decía «El cambio (…)». Ahora dice: «Los datos (movimientos de stock) están guardados en el servidor, pero
+no caben en la copia de este equipo: sin conexión, este equipo no los tendrá al día.» Vale igual cuando sí
+hubo un cambio.
+
+**Pruebas.**
+
+- `tests/inventario/inv17b-tope-lectura-movimientos-runtime.mjs` (nueva).
+  - Pone el motor real contra un servidor falso que, como el de verdad, corta en 1.000 filas. Con un
+    local de 1.588 movimientos y otro de 9, comprueba:
+    - que no se piden más de los que llegan;
+    - que llegan los 1.000 más recientes;
+    - que se dice si la descarga se cortó.
+  - Comprueba también el aviso de consumo en `fuente.js` y su espejo, que el tope del aviso es el mismo
+    que el del motor, y lo que cuenta Reportes.
+  - Antes del arreglo fallaban 10 comprobaciones.
+  - La primera batería completa encontró un fallo en
+    `tests/rediseno/h52-historial-refresca-tras-cobrar-contract.mjs`. Esa prueba, y otras, ejecutan la
+    función de sincronizar sola, y el tope estaba definido fuera. Ahora va dentro de la función. El motor
+    publica el mismo valor, y la prueba nueva comprueba que lo que se pide es justo ese valor.
+- `tests/rediseno/aviso-guardado-sin-espacio-runtime.mjs`: comprobación nueva B1b, que falló antes del
+  arreglo.
+- Se pusieron al día las pruebas que fijaban lo anterior: el «2.000» de
+  `tests/inventario/inv17-resumen-consumo-ui-runtime.mjs` y las versiones de `index.html`.
+- `index.html` pide las versiones nuevas: `fuente.js` e `inventario-motor-stock-v1.js` a
+  `inv17b-20261224`.
+- El comentario del tope del paso 5c (`index-storage-bootstrap.js`) decía que era «el mismo que la
+  lectura»; ahora explica por qué es 2.000. Solo cambia el comentario.

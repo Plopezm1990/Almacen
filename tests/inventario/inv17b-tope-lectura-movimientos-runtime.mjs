@@ -81,7 +81,7 @@ const grande = await sincronizar('L1');
 const pequeno = await sincronizar('L2');
 check('L0 la sincronización termina bien', grande.r && grande.r.ok === true && pequeno.r && pequeno.r.ok === true, { grande: grande.r, pequeno: pequeno.r });
 check('L1 el motor dice cuántos movimientos trae como mucho: 1.000', motor.TOPE_LECTURA_MOVIMIENTOS === 1000, motor.TOPE_LECTURA_MOVIMIENTOS);
-check('L2 pide como mucho lo que el servidor entrega en una petición', pedidos.length >= 2 && pedidos.every((n) => n != null && n <= MAX_FILAS_SERVIDOR), pedidos);
+check('L2 pide como mucho lo que el servidor entrega en una petición, y justo el tope que publica', pedidos.length >= 2 && pedidos.every((n) => n != null && n <= MAX_FILAS_SERVIDOR && n === motor.TOPE_LECTURA_MOVIMIENTOS), pedidos);
 check('L3 local con 1.588: llegan los 1.000 más recientes', grande.movimientos.length === 1000 && grande.movimientos.some((m) => m.id === 'pm07-1588') && !grande.movimientos.some((m) => m.id === 'pm07-588'), grande.movimientos.length);
 check('L4 local con 1.588: dice que la descarga se ha cortado', grande.r.movimientosCortados === true, grande.r);
 check('L5 local con 9: llegan todos y no se ha cortado', pequeno.movimientos.length === 9 && pequeno.r.movimientosCortados === false, pequeno.r);
