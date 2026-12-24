@@ -7689,7 +7689,7 @@ function GestionAlmacen() {
     }
   ), tab === "devoluciones" && /* @__PURE__ */ import_react4.default.createElement(
     Devoluciones,
-    { key: localActivoId || "todos", productos: productosDelLocalActivo, proveedores, devoluciones: devolucionesDelLocalActivo, movimientos: movimientosDelLocalActivo, registrarDevolucionCliente, registrarDevolucionProveedor, leerBorradorDevolucion, saltoProveedor: saltoDevolucionProveedor, empresaId: empresaDelLocalActivo?.id || "", localId: localActivoId || "", rolPerfil: miPerfil?.rol || "", vistaInicial: destinoDevolucionTpv?.vista || "", checkoutIdInicial: destinoDevolucionTpv?.checkoutId || "" }
+    { key: localActivoId || "todos", productos: productosDelLocalActivo, proveedores, devoluciones: devolucionesDelLocalActivo, movimientos: movimientosDelLocalActivo, registrarDevolucionCliente, registrarDevolucionProveedor, leerBorradorDevolucion, saltoProveedor: saltoDevolucionProveedor, vistaInicial: destinoDevolucionTpv?.vista || "", checkoutIdInicial: destinoDevolucionTpv?.checkoutId || "", empresaId: empresaDelLocalActivo?.id || "", localId: localActivoId || "", rolPerfil: miPerfil?.rol || "" }
   ), tab === "facturas" && /* @__PURE__ */ import_react4.default.createElement(
     Facturas,
     {
@@ -30030,7 +30030,7 @@ function ReembolsosEconomicosB08({ empresaId = "", localId = "", rolPerfil = "",
   );
 }
 
-function Devoluciones({ productos = [], proveedores = [], devoluciones = [], movimientos = [], registrarDevolucionCliente, registrarDevolucionProveedor, leerBorradorDevolucion, saltoProveedor = 0, empresaId = "", localId = "", rolPerfil = "", vistaInicial = "", checkoutIdInicial = "" }) {
+function Devoluciones({ productos = [], proveedores = [], devoluciones = [], movimientos = [], registrarDevolucionCliente, registrarDevolucionProveedor, leerBorradorDevolucion, vistaInicial = "", checkoutIdInicial = "", saltoProveedor = 0, empresaId = "", localId = "", rolPerfil = "" }) {
   const h3 = import_react4.default.createElement;
   const [vista, setVista] = import_react4.default.useState(vistaInicial === "reembolso" ? "reembolso" : "cliente");
   (0, import_react4.useEffect)(() => {
