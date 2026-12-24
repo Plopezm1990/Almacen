@@ -1507,3 +1507,10 @@ hay tres caminos:
 verde.
 - Antes de la migración falla, porque no existe.
 - Con las reglas de un solo nivel y de solo el Propietario quitadas a propósito, fallan 6a, 6b y 10b.
+
+**Baterías (24/12/2026):**
+- Normal: 446 de 447. Solo falla `tests/netlify-publish-boundary.mjs`, como siempre. El árbol queda
+  limpio.
+- PGlite: 59 de 59, con la prueba nueva.
+- La migración está en la lista de la comprobación F7 (`tests/cfg/f7-preflight-static-contract.mjs`)
+  junto a su prueba.
