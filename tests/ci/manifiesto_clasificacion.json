@@ -1,10 +1,10 @@
 {
   "schema": "la-suite-puerta-ci-inventario-v1",
-  "total_inventory": 560,
+  "total_inventory": 562,
   "expected_counts": {
-    "active_contract": 542,
+    "active_contract": 543,
     "historical_expected_fail": 1,
-    "utility": 12,
+    "utility": 13,
     "diagnostic": 5
   },
   "expected_environment_counts": {
@@ -21,9 +21,9 @@
       "diagnostic": 0
     },
     "pglite": {
-      "active_contract": 60,
+      "active_contract": 61,
       "historical_expected_fail": 0,
-      "utility": 1,
+      "utility": 2,
       "diagnostic": 0
     },
     "supabase_full_stack": {
@@ -2833,6 +2833,16 @@
     {
       "path": "tests/inventario/inv13b-recetas-venta-pglite-contract.mjs",
       "classification": "active_contract",
+      "environment": "pglite"
+    },
+    {
+      "path": "tests/inventario/inv13c-recetas-venta-importe-pglite-contract.mjs",
+      "classification": "active_contract",
+      "environment": "pglite"
+    },
+    {
+      "path": "tests/helpers/inv13-venta-andamio.mjs",
+      "classification": "utility",
       "environment": "pglite"
     }
   ]

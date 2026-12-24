@@ -492,6 +492,8 @@ const EXCLUIDAS = new Set([
   '20261227100000_inv13_recetas_servidor.sql',
   // INV-13: al vender bajan los ingredientes de la receta al momento (fase 4, entrega 4, paso 3, 24/12).
   '20261227110000_inv13b_recetas_venta.sql',
+  // INV-13: la venta con receta deja la venta del plato, sin mover su stock (fase 4, entrega 4, paso 4, 24/12).
+  '20261227120000_inv13c_recetas_venta_importe.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -861,6 +863,9 @@ const JUSTIFICACION = {
   ],
   '20261227110000_inv13b_recetas_venta.sql': [
     'tests/inventario/inv13b-recetas-venta-pglite-contract.mjs',
+  ],
+  '20261227120000_inv13c_recetas_venta_importe.sql': [
+    'tests/inventario/inv13c-recetas-venta-importe-pglite-contract.mjs',
   ],
 };
 

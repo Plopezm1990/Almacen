@@ -1,6 +1,7 @@
 -- Deshacer INV-13, entrega 4, paso 3 (20261227110000_inv13b_recetas_venta.sql).
 -- Deja las cuatro funciones de venta y la de guardar receta exactamente como estaban, y quita la tabla
 -- de faltantes y las funciones nuevas. No toca el stock, las recetas ni el interruptor del paso 1.
+-- Se niega mientras esté el paso 4 (R13c va antes).
 -- Se niega si ya hay ventas con receta: anularlas con las funciones de antes fallaría, porque esas
 -- buscan una venta del propio producto. En ese caso hay que decidir antes qué hacer con ellas.
 
@@ -12,6 +13,10 @@ do $comprobar$
 begin
   if to_regclass('public.inv13_faltantes') is null then
     raise exception 'INV13B_DESHACER:no_instalada';
+  end if;
+  if (select md5(p.prosrc) from pg_proc p where p.oid = to_regprocedure('private.inv13_consumir_receta_linea(public.pedido_lineas,text,text,jsonb)'))
+     is distinct from '965fb062cf039f6b0e04461bde68551e' then
+    raise exception 'INV13B_DESHACER:paso4_instalado';
   end if;
   if exists (select 1 from public.stock_operaciones
               where tipo = 'CONSUMO_INTERNO' and payload->>'origen' = 'INV13_RECETA') then
