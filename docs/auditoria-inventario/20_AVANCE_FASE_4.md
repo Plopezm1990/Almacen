@@ -1401,7 +1401,7 @@ resumen del servidor fallando a propósito. Lo cubre la prueba con el motor real
 |---|---|---|
 | 1 | Recetas en el servidor e interruptor por local (apagado) | Aplicado en QA (24/12/2026); sin publicar |
 | 2 | Pantalla de Fichas: «se fabrica antes» o «se prepara al momento»; interruptor del local en Fichas | Hecho en local (24/12/2026); sin probar en QA-A2 y sin publicar |
-| 3 | Al vender, descontar los ingredientes en el servidor, sin impedir cobrar (opción A) | Hecho en local (24/12/2026); sin aplicar en QA y sin publicar |
+| 3 | Al vender, descontar los ingredientes en el servidor, sin impedir cobrar (opción A) | Aplicado en QA (24/12/2026); sin probar en QA-A2 y sin publicar |
 | 4 | Aviso de lo que faltó al vender | Pendiente |
 | 5 | Prueba en QA-A2 y paquete para producción con el interruptor apagado | Pendiente |
 
@@ -1608,7 +1608,7 @@ Monta la pantalla real de Fichas con React y un cliente falso que guarda recetas
 **Siguiente:** se siguió con el paso 3, para probar los pasos 2 y 3 juntos en QA-A2 y reactivar la cuenta
 de pruebas una sola vez.
 
-### Paso 3: al vender bajan los ingredientes (24/12/2026; sin aplicar en QA)
+### Paso 3: al vender bajan los ingredientes (24/12/2026; aplicado en QA)
 
 **Qué hay:**
 - Migración `20261227110000_inv13b_recetas_venta.sql` y su «deshacer»
@@ -1710,5 +1710,33 @@ de pruebas una sola vez.
 - PGlite: 60 de 60, con la prueba nueva.
 - La migración está en la lista de la comprobación F7 junto a su prueba.
 
-**Siguiente:** aplicar el paso 3 en QA (necesita tu permiso). Después, el paso 4 (aviso de faltantes)
-y la prueba de los pasos 2, 3 y 4 en QA-A2 con la cuenta de pruebas (paso 5).
+**Aplicación en QA (24/12/2026, autorizada por el propietario):**
+- **Antes (solo lectura):**
+  - no estaba aplicada y el paso 1 sí;
+  - existen todas las tablas y funciones que usa;
+  - las cuatro funciones de venta del TPV y la de guardar receta tenían la huella esperada;
+  - no había recetas ni interruptores encendidos, ningún local con stock por espacios y ninguna
+    operación de consumo interno;
+  - se anotaron el dueño y los permisos de las cinco funciones para compararlos después;
+  - QA usa Postgres 17.6.
+- **Se aplicó a la primera**, con la versión `20261224154844`.
+- **Después (solo lectura):**
+  - el cuerpo de las diez funciones (cinco nuevas y cinco cambiadas) coincide con el archivo (md5 de
+    `prosrc`);
+  - las funciones de venta y la de guardar receta conservan dueño, `security definer`, `search_path`
+    vacío y permisos: las de venta solo las ejecuta el dueño; guardar, authenticated (no anon);
+  - las funciones nuevas solo las ejecuta el dueño: ni authenticated ni anon;
+  - `inv13_faltantes` tiene RLS y una sola política de lectura para authenticated con acceso al
+    local; authenticated solo puede leer y anon nada;
+  - el disparador de las líneas del pedido sigue en su sitio;
+  - no hay faltantes, recetas, interruptores encendidos ni operaciones nuevas;
+  - dos llamadas de solo lectura: sin receta la función devuelve vacío, y el redondeo da 1 huevo
+    para medio y 0,013 para 0,0125 con 3 decimales.
+- **Avisos de seguridad de Supabase:** igual que antes. Siguen las mismas 331 funciones del aviso
+  general («`SECURITY DEFINER` que authenticated puede ejecutar»); las de recetas son las tres del paso
+  1. Ni la tabla de faltantes ni las funciones nuevas dan aviso.
+- **No se ha tocado ningún dato** (ni de QA-A1 ni de QA-A2) ni producción. Con el interruptor apagado
+  en todos los locales, vender sigue exactamente igual que antes.
+
+**Siguiente:** el paso 4 (aviso de lo que faltó al vender) y después la prueba de los pasos 2, 3 y 4
+en QA-A2 con la cuenta de pruebas (paso 5), que hay que reactivar con tu permiso.

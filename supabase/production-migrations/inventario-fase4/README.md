@@ -248,7 +248,7 @@ select to_regclass('public.inv13_recetas') recetas, to_regclass('public.inv13_re
 
 ## Entrega 4, paso 3 · Al vender bajan los ingredientes (INV-13)
 
-**Estado: preparado y probado en local (PGlite). No aplicado en QA ni en producción.**
+**Estado: aplicado en QA el 24/12/2026 (versión `20261224154844`; comprobación posterior correcta). No aplicado en producción.**
 
 | Paso | Archivo | md5 |
 |---|---|---|
