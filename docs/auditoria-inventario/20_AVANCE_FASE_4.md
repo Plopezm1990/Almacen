@@ -174,8 +174,8 @@ por separado.
 | 4b | Aviso de duplicados con «Fusionar» (INV-35) | Aplicado en QA (23/12/2026); sin publicar |
 | 4c | Albaranes y facturas ligados a su proveedor (INV-30) | Aplicado y probado en QA (24/12/2026); sin publicar |
 | 5 | Medir con catálogos grandes y arreglar el límite real, que estaba en el equipo (la lista se queda como está) | Probado en QA-A2 (24/12/2026); solo pantalla, sin migración; sin publicar |
-| 5b | Aviso rojo de guardado: un texto por caso, se quita al reintentar y no tapa el contenido | Probado en local (24/12/2026); solo pantalla, sin migración; sin publicar |
-| 5c | Tope de los movimientos en el equipo (y sin copias dobles en la cola ni en «modo local») | Probado en local (24/12/2026); solo pantalla, sin migración; sin publicar |
+| 5b | Aviso rojo de guardado: un texto por caso, se quita al reintentar y no tapa el contenido | Probado en QA-A2 (24/12/2026); solo pantalla, sin migración; sin publicar |
+| 5c | Tope de los movimientos en el equipo (y sin copias dobles en la cola ni en «modo local») | Probado en QA-A2 (24/12/2026); solo pantalla, sin migración; sin publicar |
 
 ### Punto de partida (23/12/2026, solo lectura)
 
@@ -1249,6 +1249,74 @@ pantalla.
 No hubo errores de la página ni llamadas a producción. Esta prueba encontró la copia doble de «modo
 local», que se arregló después con su propia prueba en rojo.
 
-**Lo que no se ha probado:** el caso real con sesión en QA-A2, con el equipo lleno y sin conexión. La
-cuenta de pruebas está desactivada.
+El caso real con sesión está en el apartado siguiente.
 
+### Prueba de los pasos 5b y 5c en el navegador (QA-A2, 24/12/2026)
+
+QA-A2, como Propietario, con la web construida desde la rama (`index-storage-bootstrap.js?v=inv16f-20261224`).
+No hubo peticiones a producción ni errores de la página. La cuenta de pruebas se reactivó solo para la
+prueba. Se hicieron cuatro pasadas: la completa y tres más cortas para aclarar un aviso de la primera.
+
+**Paso 5c: la copia de los movimientos en el equipo.**
+
+| Momento | Movimientos en el equipo | Caracteres | De qué local |
+|---|---|---|---|
+| Cargar en QA-A2 | 989 | 736.103 | 90 de QA-A2 (servidor) y 899 de QA-A1 (registro antiguo) |
+| Pasar a QA-A1 | 1.105 | 1.089.838 | 1.000 de QA-A1 (servidor), 90 de QA-A2, 15 sin confirmar |
+| Volver a QA-A2 | 1.105 | 1.089.838 | Igual: la acumulación dura la sesión |
+| «Reintentar» los movimientos sin conexión | 1.105 | 1.089.838 | La cola guarda 6.630 caracteres: solo los 15 sin confirmar, no 1,09 millones |
+| Volver la conexión | 1.105 | 1.089.838 | Cola vacía. No se insertó nada en el registro: esos 15 ya estaban |
+
+Con los datos de QA el tope de 2.000 no llega a actuar: como mucho hay 1.090 confirmados. El tope se
+probó con 4.401 movimientos en el Chromium local (apartado anterior).
+
+**Paso 5b: el aviso rojo, con el equipo lleno.** Se llenó el almacenamiento del navegador de pruebas
+hasta dejar unos 8.000 caracteres libres, igual que en la prueba del paso 5.
+
+- **Sitio del aviso.** Ocupa de 74 a 134 px. «Importar / exportar» queda debajo, a 150 px. Nada lo tapa y
+  se puede pulsar sin cerrar el aviso.
+- **Sin conexión, importar el aceite a 3,70.** En tres de las cuatro pasadas salió el texto nuevo:
+  «Este equipo no tiene sitio para guardar el cambio (catálogo de productos) y no hay conexión. Sigue en
+  esta pantalla y se subirá al volver la conexión: no cierres ni recargues la página hasta entonces.»
+  Lleva «Reintentar». Es cierto: la cola apunta el catálogo pero sin la lista, que no cabe.
+- **«Reintentar» al volver la conexión.**
+  - El catálogo sube y el servidor lo confirma: 43 productos, aceite a 3,70.
+  - El aviso del catálogo desaparece solo.
+  - Después se volvió a 3,65 con conexión.
+- **Al cargar con el equipo lleno, en la primera pasada:** «El cambio (movimientos de stock) está
+  guardado en el servidor, pero no cabe en la copia de este equipo: sin conexión, este equipo no lo
+  tendrá.» Solo lleva ✕, como debe.
+- **El aviso genérico de la primera pasada.** En esa pasada, sin conexión, salió el texto genérico
+  («…mientras tanto queda guardado en este equipo»), no el nuevo.
+  - Por el código, ese texto solo sale cuando un guardado del catálogo sí cupo en el equipo y quedó
+    pendiente de subir. En ese caso lo que dice es cierto. Los guardados del catálogo solo lanzan los
+    errores de «no cabe», y esos ya llevan su marca.
+  - No se ha podido repetir. En las otras tres pasadas, dos con la misma secuencia y con todos los
+    guardados apuntados, salió siempre el texto nuevo. Ninguna de esas tres subió nada a QA: el cambio
+    hecho sin conexión se quitó de la cola del navegador antes de reconectar.
+
+**Lo que enseñó la prueba (sin arreglar; anterior a esta entrega).**
+
+1. **El servidor entrega como mucho 1.000 movimientos por petición.**
+   - La pantalla pide 2.000 (`inventario-motor-stock-v1.js`), pero QA-A1 tiene 1.588 y llegaron 1.000:
+     los más recientes. Es el límite habitual de Supabase.
+   - El resumen de consumo (INV-17) se calcula en el servidor y no le afecta.
+   - El aviso de respaldo para cuando ese resumen falla salta con 2.000 movimientos descargados
+     (`avisoConsumoINV17` en `fuente.js`). Como nunca llegan más de 1.000, ese aviso no saldrá nunca.
+2. **El aviso al cargar dice «El cambio»** aunque quien usa el programa no haya cambiado nada: es la
+   aplicación la que rehace la copia. Sería más claro «Los movimientos de stock están guardados en el
+   servidor, pero no caben…».
+3. **884 de las 899 filas antiguas de QA-A1** en el registro de movimientos llevan la marca de
+   «confirmado en el servidor». Las subió así una versión anterior. No hacen daño: cuentan dentro del
+   tope y se sustituyen al leer QA-A1.
+
+**En la base, al terminar:**
+
+- El aceite volvió a 3,65. Se comprobó leyendo el catálogo desde la pantalla al final de cada pasada.
+- Producción (solo lectura): 9 movimientos en un local y 5 filas en el registro antiguo, lejos de los dos
+  topes.
+- **Pendiente:** la consulta que desactiva la cuenta de pruebas y compara la base con el punto de
+  partida necesita una confirmación que no llegó. La cuenta de pruebas sigue activa en QA.
+  - Punto de partida (solo lectura, antes de la prueba): catálogo de QA-EMP-A `399dd049…` (43), lista
+    de QA-EMP-B `9a0f5542…`, movimientos QA-A1 1.588, QA-A2 90 y QA-B1 2.
+  - Registro antiguo: 907 filas y 686.773 caracteres; 0 incidencias del espejo.
