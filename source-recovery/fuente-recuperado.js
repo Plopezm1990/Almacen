@@ -29632,7 +29632,7 @@ function AvisoVentaConTicketTPV({ venta, irADevoluciones = null }) {
     irADevoluciones ? h3(
       "div",
       { className: "flex gap-2 flex-wrap mt-2" },
-      h3(Btn, { small: true, onClick: () => ir("reembolso") }, "Reembolso económico"),
+      h3(Btn, { small: true, variant: "ghost", onClick: () => ir("reembolso") }, "Reembolso económico"),
       devolvible ? h3(Btn, { small: true, variant: "ghost", onClick: () => ir("cliente") }, "Devolución de cliente") : null
     ) : h3("div", { className: "mt-1", style: { color: C2.inkSoft } }, "Tu usuario no tiene acceso a Devoluciones. Pídeselo al Encargado o al Propietario.")
   );
