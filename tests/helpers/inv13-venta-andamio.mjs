@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
+import { definicion } from './sql-definicion.mjs';
 
 export const raiz = path.resolve(fileURLToPath(new URL('../../', import.meta.url)));
 const { PGlite } = await import(
@@ -18,18 +19,8 @@ export const leerSiExiste = async (rel) => { try { return await leer(rel); } cat
 export const md5 = (t) => createHash('md5').update(t).digest('hex');
 export const n6 = (x) => Number(Number(x).toFixed(6));
 
-// Sentencia «create … function» completa de la última definición en un archivo, y su cuerpo.
-export function definicion(texto, nombre) {
-  const re = new RegExp(`create\\s+(?:or\\s+replace\\s+)?function\\s+${nombre.replace('.', '\\.')}\\s*\\(`, 'gi');
-  let m, ini = -1;
-  while ((m = re.exec(texto))) ini = m.index;
-  if (ini < 0) throw new Error('no encontrada: ' + nombre);
-  const mm = /\bas\s+(\$[a-zA-Z_]*\$)/i.exec(texto.slice(ini));
-  const a = ini + mm.index + mm[0].length;
-  const b = texto.indexOf(mm[1], a);
-  const fin = texto.indexOf(';', b + mm[1].length);
-  return { sentencia: texto.slice(ini, fin + 1), cuerpo: texto.slice(a, b) };
-}
+// Sentencia «create … function» completa de la última definición en un archivo, y su cuerpo (sin base de datos).
+export { definicion };
 
 // Las funciones de venta de hoy. La huella es md5(prosrc) en QA y en producción (24/12/2026).
 export const ORIGEN = [
