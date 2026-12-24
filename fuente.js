@@ -102212,6 +102212,21 @@ const NOMBRES_COLECCION_AVISO_F101 = {
 function nombreColeccionAvisoF101(key) {
   return NOMBRES_COLECCION_AVISO_F101[key] || "datos de la aplicación";
 }
+// Aviso rojo cuando no cabe en el equipo (prueba del paso 5 en QA-A2, 24/12/2026). Antes decía siempre
+// «Comprueba tu conexión… queda guardado en este equipo», aunque el problema fuera el espacio y aunque el
+// cambio ya estuviera en el servidor. Un texto por caso. Contrato: tests/rediseno/aviso-guardado-sin-espacio-runtime.mjs
+function textoFalloGuardadoF101(fallo) {
+  if (!fallo || !fallo.sinEspacio) return null;
+  const nombre = nombreColeccionAvisoF101(fallo.key);
+  if (fallo.confirmadoServidor) return `El cambio (${nombre}) está guardado en el servidor, pero no cabe en la copia de este equipo: sin conexión, este equipo no lo tendrá.`;
+  if (fallo.soloEnPagina) return `Este equipo no tiene sitio para guardar el cambio (${nombre}) y no hay conexión. Sigue en esta pantalla y se subirá al volver la conexión: no cierres ni recargues la página hasta entonces.`;
+  return `Este equipo no tiene sitio para guardar el cambio (${nombre}) y no ha llegado al servidor: se perderá si cierras o recargas la página.`;
+}
+// «Reintentar» solo cuando hay algo pendiente de subir: si el servidor ya lo tiene, o si el cambio no quedó
+// guardado en ningún sitio, reintentar no lo arregla.
+function mostrarReintentarFalloF101(fallo) {
+  return !fallo || !fallo.sinEspacio || fallo.soloEnPagina === true;
+}
 // ==== CAMPOS VACIOS NUEVOS (auditoría Productos 22/12) ====
 // «Editar producto» carga como "" los campos que el producto no tiene; al guardar no se añaden.
 // Vaciar un campo que sí tenía valor se sigue enviando. Contrato: tests/rediseno/productos-campos-vacios-contract.mjs
@@ -102285,7 +102300,7 @@ async function saveKey(key, value) {
   } catch (e2) {
     console.error("Error guardando", key, e2);
     if (typeof window !== "undefined" && window.dispatchEvent) {
-      window.dispatchEvent(new CustomEvent("fallo-guardado", { detail: { key, mensaje: e2 && e2.message } }));
+      window.dispatchEvent(new CustomEvent("fallo-guardado", { detail: { key, mensaje: e2 && e2.message, sinEspacio: !!(e2 && e2.sinEspacioEquipo), confirmadoServidor: !!(e2 && e2.confirmadoServidor), soloEnPagina: !!(e2 && e2.soloEnPagina) } }));
     }
   }
 }
@@ -106255,7 +106270,7 @@ function GestionAlmacen() {
   (0, import_react4.useEffect)(() => {
     function onFalloGuardado(e2) {
       setFallosGuardado((s22) => [
-        { id: uid(), key: e2.detail.key, mensaje: e2.detail.mensaje || "", rechazo: e2.detail.rechazo || null, fecha: (/* @__PURE__ */ new Date()).toISOString() },
+        { id: uid(), key: e2.detail.key, mensaje: e2.detail.mensaje || "", rechazo: e2.detail.rechazo || null, sinEspacio: e2.detail.sinEspacio === true, confirmadoServidor: e2.detail.confirmadoServidor === true, soloEnPagina: e2.detail.soloEnPagina === true, fecha: (/* @__PURE__ */ new Date()).toISOString() },
         ...s22
       ].slice(0, 20));
     }
@@ -109010,7 +109025,9 @@ function GestionAlmacen() {
     },
     fallosGuardado[0].rechazo
       ? /* @__PURE__ */ import_react4.default.createElement("span", { "aria-live": "assertive", style: { minWidth: 0, flex: "1 1 260px" } }, "\u26A0 ", fallosGuardado[0].mensaje, fallosGuardado[0].errorDescartar ? " No se ha podido descartar ahora: no hay conexi\xF3n con el servidor." : "")
-      : /* @__PURE__ */ import_react4.default.createElement("span", null, "\u26A0 Un cambio no se ha podido guardar (", nombreColeccionAvisoF101(fallosGuardado[0].key), "). Comprueba tu conexi\xF3n o reintenta ahora; mientras tanto queda guardado en este equipo."),
+      : fallosGuardado[0].sinEspacio
+        ? /* @__PURE__ */ import_react4.default.createElement("span", { "aria-live": "assertive", style: { minWidth: 0, flex: "1 1 260px" } }, "\u26A0 ", textoFalloGuardadoF101(fallosGuardado[0]))
+        : /* @__PURE__ */ import_react4.default.createElement("span", null, "\u26A0 Un cambio no se ha podido guardar (", nombreColeccionAvisoF101(fallosGuardado[0].key), "). Comprueba tu conexi\xF3n o reintenta ahora; mientras tanto queda guardado en este equipo."),
     /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2 items-center" },
       fallosGuardado[0].rechazo && /* @__PURE__ */ import_react4.default.createElement("button", { onClick: async () => {
         // Auditoría de Productos (22/12): vuelve a lo que guarda el servidor y recarga la lista.
@@ -109018,7 +109035,7 @@ function GestionAlmacen() {
         if (r && r.ok) { window.location.reload(); return; }
         setFallosGuardado((s22) => s22.map((f22, i22) => i22 === 0 ? { ...f22, errorDescartar: true } : f22));
       }, style: { color: "#fff", fontWeight: 600, textDecoration: "underline" } }, "Descartar mi cambio"),
-      /* @__PURE__ */ import_react4.default.createElement("button", { onClick: async () => {
+      mostrarReintentarFalloF101(fallosGuardado[0]) && /* @__PURE__ */ import_react4.default.createElement("button", { onClick: async () => {
         const key = fallosGuardado[0] && fallosGuardado[0].key;
         if (typeof window.reintentarSincronizacion === "function") await window.reintentarSincronizacion(key);
       }, style: { color: "#fff", fontWeight: 600 } }, "Reintentar"),

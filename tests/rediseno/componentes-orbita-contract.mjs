@@ -49,8 +49,8 @@ assert.match(source, /function entrarSinNube\(\)[\s\S]*__modoPruebasLocal = true
 assert.equal(localAccessBlock(source), localAccessBlock(recovery),
   'el acceso local debe conservar paridad entre fuente y recuperación');
 
-assert.match(index, /la-apariencia\.css\?v=productos-v6k-20261222/);
-assert.match(index, /fuente\.js\?v=inventario-f4e4c1-20261223/, 'fuente.js debe invalidar la caché tras registrar la producción en el servidor (INV-01)');
+assert.match(index, /la-apariencia\.css\?v=aviso-guardado-20261224/);
+assert.match(index, /fuente\.js\?v=aviso-guardado-20261224/, 'fuente.js debe invalidar la caché tras cada cambio suyo (el último: aviso rojo de guardado)');
 // 25/11/2026: el menú Más del móvil ya no lleva una lista fija de Compras;
 // enseña «En <área>» con las pestañas de AREAS_ORBITA (tabla de
 // equivalencias aprobada). Albaranes sigue expuesto: está en la tabla y el
@@ -149,11 +149,12 @@ assert.match(resetPassword, /min-height:var\(--la-control-height,44px\)/, 'la re
 assert.doesNotMatch(resetPassword, /#153D27|#0C2714|#C69A52|#8A6028/, 'la recuperación conserva colores literales del marco antiguo');
 
 // Toda variable --la-* consumida por la capa debe estar declarada en la
-// propia hoja. La única excepción es --la-orbita-puntero: la escribe en
-// tiempo de ejecución el movimiento del cursor del panel Órbita.
+// propia hoja. Excepciones, escritas en tiempo de ejecución: --la-orbita-puntero
+// (el movimiento del cursor del panel Órbita) y --la-alerta-desde / --la-alertas-alto
+// (la-orbita-shell.js mide los avisos rojos; aviso-guardado-sin-espacio-runtime.mjs).
 const laTokensDefinidos = new Set([...css.matchAll(/--(la-[\w-]+)\s*:/g)].map((m) => m[1]));
 const laTokensUsados = new Set([...css.matchAll(/var\(--(la-[\w-]+)/g)].map((m) => m[1]));
-const laTokensDinamicos = new Set(['la-orbita-puntero']);
+const laTokensDinamicos = new Set(['la-orbita-puntero', 'la-alerta-desde', 'la-alertas-alto']);
 for (const token of laTokensUsados) {
   assert.ok(laTokensDefinidos.has(token) || laTokensDinamicos.has(token),
     `la capa visual usa --${token} sin declararlo ni documentarlo como dinámico`);

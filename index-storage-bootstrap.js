@@ -61,6 +61,22 @@
   function esErrorCuotaINV16(e) {
     return !!e && (e.name === "QuotaExceededError" || e.name === "NS_ERROR_DOM_QUOTA_REACHED" || e.code === 22 || e.code === 1014);
   }
+  // Aviso rojo (prueba del paso 5 en QA-A2): el error de «no cabe» dice cuál de los tres casos es,
+  // para que la pantalla no diga «comprueba tu conexión» cuando el problema es el espacio.
+  //   confirmado: el servidor ya tiene el cambio; solo falta la copia del equipo.
+  //   soloEnPagina: el cambio sigue en la memoria de esta página y se subirá al volver la conexión.
+  //   ninguno: no cabe en el equipo ni llegó al servidor; se pierde si se cierra la página.
+  // Contrato: tests/rediseno/aviso-guardado-sin-espacio-runtime.mjs
+  function marcarErrorSinEspacioINV16(error, confirmado, soloEnPagina) {
+    if (!error || typeof error !== "object") return error;
+    try { error.sinEspacioEquipo = true; error.confirmadoServidor = !!confirmado; error.soloEnPagina = !!soloEnPagina; } catch (e) {}
+    return error;
+  }
+  // Claves solo del equipo, libros del servidor y «modo local»: nada se sube después, así que el
+  // cambio que no cabe nunca está «pendiente de subir»; se pierde al cerrar la página.
+  function falloLocalParaLanzarINV16(error, soloEnPagina) {
+    return esErrorCuotaINV16(error) ? marcarErrorSinEspacioINV16(error, false, soloEnPagina) : error;
+  }
   function avisarSinEspacioINV16() {
     if (avisadoSinEspacioINV16) return;
     avisadoSinEspacioINV16 = true;
@@ -589,6 +605,12 @@
         }
         quitarPendiente(key);
         quitarDenegado(key);
+        // Aviso rojo: el reintento subió el cambio; la pantalla quita el aviso de esta clave.
+        try {
+          if (typeof window.dispatchEvent === "function" && typeof CustomEvent === "function") {
+            window.dispatchEvent(new CustomEvent("guardado-confirmado", { detail: { key: key, reintento: true } }));
+          }
+        } catch (eAviso) {}
       } catch (e) {
         // Rechazo por permisos: no se arregla reintentando (ver arriba).
         // Cualquier otro fallo (red, tiempo) se reintenta la próxima vez.
@@ -1856,6 +1878,7 @@
       // avisa con error si además no llega al servidor, porque se perdería al cerrar la página.
       if (soloEnMemoriaINV16 && (esClaveSoloDispositivo(key) || esLedgerRpc || window.__modoPruebasLocal === true)) {
         falloLocal = new Error("sin espacio en el equipo");
+        falloLocal.name = "QuotaExceededError";
       }
 
       if (tablaEspecial && !falloLocal) anotarBorradosLocales(key, anterior, value);
@@ -1866,7 +1889,7 @@
       if (esClaveSoloDispositivo(key)) {
         quitarPendiente(key);
         quitarDenegado(key);
-        if (falloLocal) throw falloLocal;
+        if (falloLocal) throw falloLocalParaLanzarINV16(falloLocal, false);
         return { key: key, value: value, shared: false, confirmadoServidor: false, pendienteSincronizacion: false };
       }
 
@@ -1874,14 +1897,14 @@
       // reactivo conserva la copia local; nunca hace upsert directo ni fallback.
       if (esLedgerRpc) {
         quitarPendiente(key);
-        if (falloLocal) throw falloLocal;
+        if (falloLocal) throw falloLocalParaLanzarINV16(falloLocal, false);
         return { key: key, value: value, shared: false, confirmadoServidor: false, pendienteSincronizacion: false };
       }
 
       // D-19: en «modo local» nada va a la nube ni a la cola; se apunta aparte para preguntar al entrar con sesión.
       if (window.__modoPruebasLocal === true) {
         if (!falloLocal) anotarCambioModoLocal(key, value, anterior);
-        if (falloLocal) throw falloLocal;
+        if (falloLocal) throw falloLocalParaLanzarINV16(falloLocal, false);
         return { key: key, value: value, shared: false, confirmadoServidor: false, pendienteSincronizacion: false, cambioModoLocal: true };
       }
 
@@ -1932,17 +1955,18 @@
       // Si no cupo en el equipo, se avisa AHORA — pero después de haber
       // intentado subirlo, para no perderlo por partida doble.
       if (falloLocal) {
-        throw new Error(
+        var errorNoCabe = new Error(
           "No cabe en el almacenamiento de este equipo (" + key + "). " +
           "Suele significar que hay algo muy grande guardado, como una foto."
         );
+        throw esErrorCuotaINV16(falloLocal) ? marcarErrorSinEspacioINV16(errorNoCabe, confirmadoServidor, false) : errorNoCabe;
       }
       if (soloEnMemoriaINV16 && !confirmadoServidor) {
-        throw new Error(
+        throw marcarErrorSinEspacioINV16(new Error(
           "No cabe en el almacenamiento de este equipo (" + key + "): el catálogo es demasiado grande para " +
           "guardarlo aquí sin conexión. El cambio sigue en esta pantalla y se subirá al volver la conexión; " +
           "no cierres la página hasta entonces."
-        );
+        ), false, true);
       }
       return {
         key: key, value: value, shared: false,

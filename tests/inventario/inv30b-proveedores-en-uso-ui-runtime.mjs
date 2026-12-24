@@ -250,7 +250,7 @@ check('6e. Devoluciones enseña todos (devolver a un proveedor viejo es normal),
   fuente.includes('proveedores.map((p22) => h3("option", { key: p22.id, value: p22.id }, nombreProveedorOpcionINV30(p22)))'));
 check('6f. no queda ningún selector de proveedor sin filtrar', !/proveedores\.map\(\((pv|p22)\) => [^\n]{0,80}"option", \{ key: \1\.id, value: \1\.id \}, \1\.nombre\)/.test(fuente));
 const html = readFileSync(join(REPO, 'index.html'), 'utf8');
-check('6g. index.html pide la versión nueva de fuente.js', /fuente\.js\?v=inventario-f4e4c1-20261223/.test(html));
+check('6g. index.html pide una versión de fuente.js con este cambio (inventario-f4e4c1 o posterior)', /fuente\.js\?v=(inventario-f4e4c1-20261223|aviso-guardado-20261224)/.test(html));
 
 console.log(`\nINV30B_PROVEEDORES_UI=${fallos ? 'FAIL (' + fallos + ')' : 'PASS'}`);
 process.exit(fallos ? 1 : 0);
