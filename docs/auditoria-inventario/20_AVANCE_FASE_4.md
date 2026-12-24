@@ -1403,7 +1403,7 @@ resumen del servidor fallando a propósito. Lo cubre la prueba con el motor real
 | 2 | Pantalla de Fichas: «se fabrica antes» o «se prepara al momento»; interruptor del local en Fichas | Probado en QA-A2 (24/12/2026); sin publicar |
 | 3 | Al vender, descontar los ingredientes en el servidor, sin impedir cobrar (opción A) | Aplicado en QA y probado en QA-A2 (24/12/2026); sin publicar |
 | 4 | La venta con receta se ve en tickets, resultados y caja; aviso de lo que faltó al vender | Aplicado en QA y probado en QA-A2 (24/12/2026); sin publicar |
-| 5 | Prueba en QA-A2 y paquete para producción con el interruptor apagado | Prueba hecha (24/12/2026): vender funciona. Fallos 2 y 3 arreglados (paso 5b, sin publicar); el 1 espera tu decisión. Paquete pendiente |
+| 5 | Prueba en QA-A2 y paquete para producción con el interruptor apagado | Prueba hecha (24/12/2026): vender funciona. Los 3 fallos, arreglados (pasos 5b y 5c, sin publicar). Paquete pendiente |
 
 ### Punto de partida (24/12/2026, solo lectura)
 
@@ -2030,7 +2030,7 @@ cambia.
   - en ninguna sale ya «−1» ni el código interno;
   - no hubo peticiones a Supabase ni errores de la página.
 
-**Punto 1: anular una venta ya cobrada. Es más amplio de lo que parecía y tienes que decidir.**
+**Punto 1: anular una venta ya cobrada. Era más amplio de lo que parecía (decidido y hecho en el paso 5c).**
 - Al mirarlo a fondo: el «Anular venta» del historial no funciona con ninguna venta que tenga ticket,
   lleve receta o no.
   - Desde el 30/10/2026 (`7a48a6df`), el historial agrupa cada venta por su ticket fiscal. Al anular
@@ -2051,4 +2051,56 @@ cambia.
   - «Anular» quedaría solo para las ventas sin ticket (modo local), donde sí funciona.
   - Para un plato con receta cobrado por error y no preparado, ajustar el stock de los ingredientes a
     mano. Si se usa mucho, más adelante se puede añadir la opción de devolverlos al hacer el reembolso.
-- No he tocado nada de esto todavía.
+- Decidiste «lo más recomendado»: está hecho en el paso 5c, justo debajo.
+
+### Paso 5c: una venta con ticket se corrige con reembolso o devolución (24/12/2026; sin publicar)
+
+Solo pantalla, sin migración. `fuente.js` pasa a la versión `inv13p6-20261224`.
+
+**Qué cambia en el detalle de una venta del historial del TPV:**
+- Una venta «con ticket» es la cobrada en una cuenta del TPV o con ticket fiscal. Ya no ofrece «Anular
+  venta». En su lugar sale un aviso:
+  - «Esta venta se cobró con ticket»;
+  - «No se anula desde aquí: la caja y el ticket fiscal quedarían sin corregir.»;
+  - qué usar para el dinero («Reembolso económico») y para el producto («Devolución de cliente»);
+  - los dos botones, que llevan a Devoluciones, cada uno a su apartado.
+- «Reembolso económico» llega con el pago de esa venta ya elegido. Si se pagó en dos partes (pago mixto),
+  lo elige la persona.
+- Si todos los productos de la venta son platos con receta, no sale «Devolución de cliente», porque no
+  vuelven al stock. Se explica: «Los platos con receta no vuelven al stock: sus ingredientes ya se
+  gastaron. Si un plato no llegó a hacerse, ajusta a mano el stock de sus ingredientes.»
+- Quien no tiene acceso a Devoluciones no ve botones. El aviso le dice que se lo pida al Encargado o al
+  Propietario.
+- Las ventas sin ticket (modo local) siguen con «Anular venta», como antes.
+- Al ir a Devoluciones se pasa por el cambio de pantalla de siempre: comprueba el permiso y avisa si hay
+  un formulario sin guardar.
+
+**Pruebas:**
+- Nueva, `tests/inventario/inv13-paso5c-venta-con-ticket-runtime.mjs`, con 41 comprobaciones:
+  - qué venta tiene ticket y qué pago se deja elegido, con las funciones reales;
+  - el aviso real montado con React en un navegador simulado: textos, botones y adónde lleva cada uno,
+    también con recetas y sin acceso;
+  - la pantalla real de Devoluciones abierta en «Reembolso económico» con el pago ya elegido, contra un
+    servidor falso;
+  - que el historial, Devoluciones y la aplicación están conectados.
+- Primero falló por lo que tenía que fallar (no existía nada de esto).
+- Estropeando el código a propósito, la prueba lo detecta en los tres casos probados:
+  - sin elegir el pago;
+  - ofreciendo «Devolución de cliente» con recetas;
+  - volviendo a enseñar «Anular venta».
+- Dos contratos antiguos fijaban el texto exacto de Devoluciones y del reembolso; se actualizaron sin
+  perder lo que protegían (el rol sigue al final de las propiedades).
+- La batería completa pasa 450 de 451. Solo falla `tests/netlify-publish-boundary.mjs`, que falla
+  siempre. El árbol queda limpio.
+- Comprobado en Chromium, en modo local y con Supabase cortado, a 1440 y a 390 px de ancho:
+  - una venta sin ticket sigue con «Anular venta»;
+  - una venta con cuenta y cobro enseña el aviso con los dos botones, sin «Anular venta»;
+  - «Reembolso económico» se puede pulsar y abre Devoluciones en ese apartado. En modo local avisa de
+    que necesita conexión, como siempre;
+  - no hubo peticiones a Supabase ni errores de la página.
+- En el detalle de la venta solo destaca «Ver ticket / reimprimir»; los dos botones del aviso son
+  secundarios.
+
+**Siguiente:** repetir en QA-A2 la prueba de los pasos 5b y 5c con una venta real con ticket. Hace falta
+reactivar la cuenta de pruebas. Después, el paquete para producción con el interruptor de recetas
+apagado.
