@@ -1402,7 +1402,7 @@ resumen del servidor fallando a propósito. Lo cubre la prueba con el motor real
 | 1 | Recetas en el servidor e interruptor por local (apagado) | Aplicado en QA (24/12/2026); sin publicar |
 | 2 | Pantalla de Fichas: «se fabrica antes» o «se prepara al momento»; interruptor del local en Fichas | Hecho en local (24/12/2026); sin probar en QA-A2 y sin publicar |
 | 3 | Al vender, descontar los ingredientes en el servidor, sin impedir cobrar (opción A) | Aplicado en QA (24/12/2026); sin probar en QA-A2 y sin publicar |
-| 4 | La venta con receta se ve en tickets, resultados y caja; aviso de lo que faltó al vender | Hecho en local (24/12/2026); sin aplicar en QA y sin publicar |
+| 4 | La venta con receta se ve en tickets, resultados y caja; aviso de lo que faltó al vender | Aplicado en QA (24/12/2026); sin probar en QA-A2 y sin publicar |
 | 5 | Prueba en QA-A2 y paquete para producción con el interruptor apagado | Pendiente |
 
 ### Punto de partida (24/12/2026, solo lectura)
@@ -1741,7 +1741,7 @@ de pruebas una sola vez.
 **Siguiente:** el paso 4 (aviso de lo que faltó al vender) y después la prueba de los pasos 2, 3 y 4
 en QA-A2 con la cuenta de pruebas (paso 5), que hay que reactivar con tu permiso.
 
-### Paso 4: la venta con receta se ve, y el aviso de lo que faltó (24/12/2026; sin aplicar en QA)
+### Paso 4: la venta con receta se ve, y el aviso de lo que faltó (24/12/2026; aplicado en QA)
 
 **Lo que se encontró al empezar.** Con el paso 3, una venta con receta solo deja los movimientos de
 los ingredientes; el plato no deja ninguno. La pantalla saca de los movimientos de venta el importe de:
@@ -1840,4 +1840,26 @@ paso 4 creció: antes del aviso había que hacer visible la venta.
 llevan coste unitario. Por eso el «coste de ventas» de «Resultados» es 0 para todas las ventas del
 servidor, con receta o sin ella. Conviene tratarlo en una entrega propia.
 
-**Nada aplicado en QA ni en producción.**
+**Aplicación en QA (24/12/2026, autorizada por el propietario):**
+- **Antes (solo lectura):**
+  - el paso 4 no estaba aplicado; el último aplicado era el paso 3 (`20261224154844`);
+  - la tabla de faltantes existe;
+  - las tres funciones de receta tenían la huella del paso 3;
+  - dueño `postgres`, `security definer`, `search_path` vacío, y solo las ejecuta el dueño;
+  - no había recetas, interruptores encendidos, ventas con receta ni faltantes;
+  - QA usa Postgres 17.6.
+- **Se aplicó a la primera**, con la versión `20261224163632`.
+- **Después (solo lectura):**
+  - el cuerpo de las tres funciones coincide con el archivo (md5 de `prosrc`);
+  - conservan dueño, `security definer`, `search_path` vacío y permisos: ni authenticated ni anon
+    pueden llamarlas;
+  - siguen a cero las recetas, los interruptores encendidos, las ventas con receta, los faltantes y las
+    ventas y anulaciones del plato;
+  - el disparador de las líneas del pedido (`abc_stock_pedido_linea_sync`) sigue en su sitio y activo.
+- **Avisos de seguridad de Supabase:** igual que antes. Siguen las mismas 331 funciones del aviso
+  general; las de recetas son las tres del paso 1. Las funciones del paso 4 no dan aviso.
+- **No se ha tocado ningún dato** (ni de QA-A1 ni de QA-A2) ni producción. Con el interruptor apagado
+  en todos los locales, vender sigue exactamente igual que antes.
+
+**Siguiente:** el paso 5. Es la prueba de los pasos 2, 3 y 4 juntos en QA-A2 con la cuenta de pruebas,
+que hay que reactivar con tu permiso. Incluye medir el tiempo de cobro y las ventas simultáneas.

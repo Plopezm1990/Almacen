@@ -313,7 +313,7 @@ select to_regclass('public.inv13_faltantes') faltantes,
 
 ## Entrega 4, paso 4 · La venta con receta se ve en tickets, resultados y caja (INV-13)
 
-**Estado: preparado en el repositorio. No aplicado en QA ni en producción.**
+**Estado: aplicado en QA el 24/12/2026 (versión `20261224163632`; comprobación posterior correcta). No aplicado en producción.**
 
 | Paso | Archivo | md5 |
 |---|---|---|
