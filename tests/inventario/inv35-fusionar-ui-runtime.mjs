@@ -16,7 +16,10 @@ const msgF = trozo(fuente, "function mensajeErrorFusionINV35(", "\n}\n");
 const msgE = trozo(espejo, "function mensajeErrorFusionINV35(", "\n}\n");
 const srvF = trozo(fuente, "async function fusionarProductosServidorINV35(", "\n}\n");
 const srvE = trozo(espejo, "async function fusionarProductosServidorINV35(", "\n}\n");
+// Paquete de la entrega 4: producción aún no tiene la migración de INV-35 (entrega 3).
+const banderaDecl = "var fusionNoDisponibleINV35 = false;";
 check("0. las funciones existen y el espejo es idéntico", !!msgF && msgF === msgE && !!srvF && srvF === srvE);
+check("0b. la marca «fusionar no disponible» existe en fuente y espejo", fuente.includes(banderaDecl) && espejo.includes(banderaDecl));
 if (!msgF || !srvF) { console.log("\nINV35_FUSIONAR_UI=FAIL"); process.exit(1); }
 
 const productos = [
@@ -25,7 +28,7 @@ const productos = [
   { id: "C", nombre: "Agua", stock: 1, localId: "L1" }
 ];
 const crear = (window, sincronizar) => new Function("window", "sincronizarStockPm07", "todayISO",
-  `const avisoSinConexionINV29 = (e, t) => t;\n${msgF}\n${srvF}\nreturn { msg: mensajeErrorFusionINV35, srv: fusionarProductosServidorINV35 };`)(window, sincronizar, () => "2026-12-23");
+  `const avisoSinConexionINV29 = (e, t) => t;\n${fuente.includes(banderaDecl) ? banderaDecl : "var fusionNoDisponibleINV35;"}\n${msgF}\n${srvF}\nreturn { msg: mensajeErrorFusionINV35, srv: fusionarProductosServidorINV35, noDisponible: () => fusionNoDisponibleINV35 };`)(window, sincronizar, () => "2026-12-23");
 const { msg } = crear({}, async () => {});
 const t = (m) => msg({ message: m }, productos).error;
 check("1. en uso: dice dónde", /Antes de fusionar, cambia «Coca Cola 33cl» por el que se queda en: recetas y pedidos pendientes\./.test(msg({ message: "producto_en_uso:recetas,pedidos" }, productos, "B").error), msg({ message: "producto_en_uso:recetas,pedidos" }, productos, "B").error);
@@ -53,6 +56,27 @@ check("10. si el servidor dice que no, no cambia nada", r.ok === false && /recet
 ({ srv } = crear({}, async () => {}));
 r = await srv({ empresaId: "E1", localId: "L1", operationId: "inv35-fusion:x3", origenId: "B", destinoId: "A", productos, setProductos, setMovimientos: () => {} });
 check("11. sin conexión: no se intenta", r.ok === false && /Conéctate/.test(r.error));
+
+// Sin la función en el servidor (producción hasta publicar la entrega 3): decirlo y no volver a ofrecerla.
+const sinFuncion = { code: "PGRST202", message: "Could not find the function public.inv35_fusionar_productos(p_destino_id, p_empresa_id, p_local_id, p_motivo, p_operation_id, p_origen_id) in the schema cache" };
+check("15. función no disponible: lo dice claro y sin «vuelve a intentarlo»", msg(sinFuncion, productos).codigo === "no_disponible"
+  && /todavía no está disponible/.test(msg(sinFuncion, productos).error) && /No ha cambiado nada/.test(msg(sinFuncion, productos).error)
+  && !/vuelve a intentarlo/.test(msg(sinFuncion, productos).error), JSON.stringify(msg(sinFuncion, productos)));
+check("16. también con el código de Postgres (42883)", msg({ code: "42883", message: "function public.inv35_fusionar_productos does not exist" }, productos).codigo === "no_disponible");
+estado = productos.map((p) => ({ ...p })); sincronizado = 0;
+let creado = crear(ventana({ data: null, error: sinFuncion }), async () => { sincronizado++; });
+check("17a. antes de intentarlo, «Fusionar» se ofrece", creado.noDisponible() === false);
+r = await creado.srv({ empresaId: "E1", localId: "L1", operationId: "inv35-fusion:x4", origenId: "B", destinoId: "A", motivo: "", productos, setProductos, setMovimientos: () => {} });
+check("17b. al intentarlo sin la función, no cambia nada y deja de ofrecerse", r.ok === false && r.codigo === "no_disponible" && creado.noDisponible() === true
+  && estado.every((p) => p.activo !== false) && sincronizado === 0, JSON.stringify(r));
+creado = crear(ventana({ data: null, error: { message: "producto_en_uso:recetas" } }), async () => {});
+await creado.srv({ empresaId: "E1", localId: "L1", operationId: "inv35-fusion:x5", origenId: "B", destinoId: "A", motivo: "", productos, setProductos, setMovimientos: () => {} });
+check("17c. otros rechazos no la ocultan", creado.noDisponible() === false);
+check("18. «Fusionar con otro…» solo se ofrece mientras no se sepa que falta (fuente y espejo)",
+  fuente.includes('typeof fusionarProductos === "function" && !fusionNoDisponibleINV35 && import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => { const id22 = editFor; setEditFor(null); abrirFusionINV35(id22); } }, "Fusionar con otro\\u2026")')
+  && espejo.includes('typeof fusionarProductos === "function" && !fusionNoDisponibleINV35 && import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => { const id22 = editFor; setEditFor(null); abrirFusionINV35(id22); } }, "Fusionar con otro\\u2026")'));
+const indexHtml = readFileSync(new URL("../../index.html", import.meta.url), "utf8");
+check("19. index.html pide la versión de fuente.js con este cambio (inv13p8)", /fuente\.js\?v=inv13p8-20261224/.test(indexHtml), (indexHtml.match(/fuente\.js\?v=[^"]+/) || [""])[0]);
 
 // Pantalla
 check("12. Productos recibe fusionarProductos y la App se la pasa", /function Productos\(\{[^)]*fusionarProductos = null/.test(fuente) && fuente.includes("fusionarProductos: (datos) => fusionarProductosServidorINV35({"));

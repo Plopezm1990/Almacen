@@ -106,7 +106,7 @@ for (const [nombre, t] of [['fuente', fuente], ['espejo', espejo]]) {
   check(`E7 [${nombre}] los tickets del historial siguen saliendo de las ventas con cantidad negativa`,
     t.includes('todos.filter((m22) => esVenta(m22) && !m22.anulaVentaId && cantidadConSigno(m22) < 0)'));
 }
-check('E8 index.html carga la versión nueva de fuente.js', /fuente\.js\?v=(inv13c-20261224|inv13p5-20261224|inv13p6-20261224)/.test(indexHtml), (indexHtml.match(/fuente\.js\?v=[^"']+/) || [])[0]);
+check('E8 index.html carga la versión nueva de fuente.js', /fuente\.js\?v=(inv13c-20261224|inv13p5-20261224|inv13p6-20261224|inv13p8-20261224)/.test(indexHtml), (indexHtml.match(/fuente\.js\?v=[^"']+/) || [])[0]);
 check('E9 index.html carga la versión nueva del motor de stock', /inventario-motor-stock-v1\.js\?v=(inv13c-20261224|inv13p7-20261224)/.test(indexHtml), (indexHtml.match(/inventario-motor-stock-v1\.js\?v=[^"']+/) || [])[0]);
 
 // ---------- M: el motor real contra un servidor falso ----------
