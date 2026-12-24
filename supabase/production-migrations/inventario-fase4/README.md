@@ -253,7 +253,7 @@ select to_regclass('public.inv13_recetas') recetas, to_regclass('public.inv13_re
 | Paso | Archivo | md5 |
 |---|---|---|
 | Migración | `supabase/migrations/20261227110000_inv13b_recetas_venta.sql` | `42ebfbdc434f54de062017d469a280d8` |
-| Deshacer | `R13b_deshacer_inv13b_recetas_venta.sql` | `ec60c81be8e3fce54aaa646aa3025a6d` |
+| Deshacer | `R13b_deshacer_inv13b_recetas_venta.sql` | `b539a8e7285671c7b0ab7ead523ba7f1` |
 
 Necesita el paso 1. Solo actúa en un local con el interruptor encendido, sin stock por espacios, y en
 productos cuya receta dice «se prepara al momento». En todo lo demás la venta sigue exactamente como hoy.
@@ -299,6 +299,8 @@ Si algo no cuadra, falla sin cambiar nada (`INV13B_PREFLIGHT:…`).
 
 **Deshacer:** deja las cuatro funciones de venta y la de guardar receta exactamente como estaban, y
 quita la tabla de faltantes y las funciones nuevas. No toca el stock, las recetas ni el interruptor.
+- Se niega si está aplicado el paso 4 (`INV13B_DESHACER:paso4_instalado`): antes hay que deshacer ese
+  paso con `R13c`. Esta comprobación se añadió con el paso 4; el archivo cambia de huella, la migración no.
 - Se niega si ya hay ventas con receta (`INV13B_DESHACER:hay_ventas_con_receta`): con las funciones
   de antes no se podrían anular. Antes hay que decidir qué hacer con ellas.
 
@@ -307,4 +309,64 @@ select to_regclass('public.inv13_faltantes') faltantes,
   to_regprocedure('private.inv13_receta_venta(text,text,text)') funcion,
   (select count(*) from public.stock_operaciones where tipo = 'CONSUMO_INTERNO' and payload->>'origen' = 'INV13_RECETA') ventas_con_receta,
   (select count(*) from public.inv13_faltantes where estado = 'PENDIENTE') faltantes_pendientes;
+```
+
+## Entrega 4, paso 4 · La venta con receta se ve en tickets, resultados y caja (INV-13)
+
+**Estado: preparado en el repositorio. No aplicado en QA ni en producción.**
+
+| Paso | Archivo | md5 |
+|---|---|---|
+| Migración | `supabase/migrations/20261227120000_inv13c_recetas_venta_importe.sql` | `fdb840e3e4d3968e6723ce078817a6d5` |
+| Deshacer | `R13c_deshacer_inv13c_recetas_venta_importe.sql` | `d947a24c598e904e37ce1d6d4fe68985` |
+
+Necesita el paso 3. **Por qué hace falta:** con el paso 3, la venta con receta solo deja los
+movimientos de los ingredientes. La pantalla saca de los movimientos `VENTA` el importe de los
+tickets, de «Resultados», del panel y del desglose de la caja por medio de pago, así que esas ventas
+se cobraban pero no aparecían en ninguno de esos sitios.
+
+### Qué cambia en la base
+
+Solo se reescriben las tres funciones internas de receta del paso 3. No cambian las funciones de
+venta del TPV, la tabla de faltantes, las tablas de recetas ni los permisos.
+- `private.inv13_consumir_receta_linea`: además de los ingredientes, el plato deja un movimiento
+  `VENTA` con los mismos datos que cualquier venta del TPV (línea, pedido, precio, IVA e importe), más
+  `origen = INV13_RECETA`, `conReceta` y la versión de la receta. **No mueve el stock del plato**
+  (todas las diferencias a cero). Va dentro de la misma operación `CONSUMO_INTERNO`, así que las
+  devoluciones antiguas, que buscan una operación `VENTA`, siguen respondiendo «venta no encontrada».
+- `private.inv13_revertir_receta_linea`: anular antes de preparar devuelve los ingredientes, como en el
+  paso 3, y deja un `REVERSO` del plato ligado a su venta, también sin stock.
+- `private.inv13_merma_receta_linea`: cancelar después de preparar apunta como merma solo los
+  ingredientes. El informe de mermas valora cada movimiento: con el plato contaría dos veces.
+- Las ventas hechas con el paso 3, que no tienen venta del plato, se anulan y se merman igual que antes.
+
+### Qué cambia en la pantalla (va con el mismo paquete web)
+
+- El motor de stock lee la venta del plato como venta (cuenta en tickets, «Resultados», panel y caja)
+  pero sin restar stock del plato.
+- Historial de producto: «Venta con receta · plato · faltaron X» en cada ingrediente, y «· con receta
+  (bajan los ingredientes)» en la venta del plato.
+- Devoluciones: una venta con receta no se puede devolver al stock (sus ingredientes ya se gastaron).
+  No sale en la lista; un aviso explica que el dinero se devuelve con «Reembolso económico».
+- Resumen de almacén: aviso «Faltó al vender con receta» con los faltantes pendientes de los últimos
+  7 días, agrupados por ingrediente, con la causa y un botón a «Inventario ciego». Solo aparece con
+  la nube y el paso 3 aplicados; sin la tabla de faltantes no muestra nada.
+
+**Comprobación previa:** la propia migración comprueba que no esté aplicada, que esté el paso 3 y que
+las tres funciones de receta sean exactamente las del paso 3 (huella `md5(prosrc)` de QA, 24/12/2026).
+Si algo no cuadra, falla sin cambiar nada (`INV13C_PREFLIGHT:…`).
+
+**Deshacer:** deja las tres funciones exactamente como en el paso 3. No toca el stock, los movimientos,
+los faltantes, las recetas ni el interruptor.
+- Se niega si no está aplicado (`INV13C_DESHACER:no_instalada`).
+- Se niega si ya hay ventas del plato con receta (`INV13C_DESHACER:hay_ventas_con_importe`): las
+  funciones del paso 3 tratarían esa venta como un ingrediente al anularla.
+- Orden para quitar toda la entrega: `R13c`, después `R13b`, después `R13`. Cada uno se niega si el
+  siguiente paso sigue puesto.
+
+```sql
+select md5(p.prosrc) = '40b78ca27f41fe8fb70e6ba372cc2f16' paso4_aplicado,
+  (select count(*) from public.movimientos_stock where tipo = 'VENTA' and datos->>'origen' = 'INV13_RECETA') ventas_plato_con_receta,
+  (select count(*) from public.movimientos_stock where tipo = 'REVERSO' and datos->>'conReceta' = 'true') anulaciones_plato_con_receta
+from pg_proc p where p.oid = to_regprocedure('private.inv13_consumir_receta_linea(public.pedido_lineas,text,text,jsonb)');
 ```

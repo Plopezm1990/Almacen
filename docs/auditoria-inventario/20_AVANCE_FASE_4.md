@@ -1402,7 +1402,7 @@ resumen del servidor fallando a propósito. Lo cubre la prueba con el motor real
 | 1 | Recetas en el servidor e interruptor por local (apagado) | Aplicado en QA (24/12/2026); sin publicar |
 | 2 | Pantalla de Fichas: «se fabrica antes» o «se prepara al momento»; interruptor del local en Fichas | Hecho en local (24/12/2026); sin probar en QA-A2 y sin publicar |
 | 3 | Al vender, descontar los ingredientes en el servidor, sin impedir cobrar (opción A) | Aplicado en QA (24/12/2026); sin probar en QA-A2 y sin publicar |
-| 4 | Aviso de lo que faltó al vender | Pendiente |
+| 4 | La venta con receta se ve en tickets, resultados y caja; aviso de lo que faltó al vender | Hecho en local (24/12/2026); sin aplicar en QA y sin publicar |
 | 5 | Prueba en QA-A2 y paquete para producción con el interruptor apagado | Pendiente |
 
 ### Punto de partida (24/12/2026, solo lectura)
@@ -1740,3 +1740,94 @@ de pruebas una sola vez.
 
 **Siguiente:** el paso 4 (aviso de lo que faltó al vender) y después la prueba de los pasos 2, 3 y 4
 en QA-A2 con la cuenta de pruebas (paso 5), que hay que reactivar con tu permiso.
+
+### Paso 4: la venta con receta se ve, y el aviso de lo que faltó (24/12/2026; sin aplicar en QA)
+
+**Lo que se encontró al empezar.** Con el paso 3, una venta con receta solo deja los movimientos de
+los ingredientes; el plato no deja ninguno. La pantalla saca de los movimientos de venta el importe de:
+- los tickets de la venta rápida;
+- «Resultados» y el panel de inicio;
+- el desglose de la caja por medio de pago.
+
+Así que una venta con receta **se cobraba, pero no aparecía en ninguno de esos sitios**. Por eso el
+paso 4 creció: antes del aviso había que hacer visible la venta.
+
+**Qué hay en el servidor:** migración `20261227120000_inv13c_recetas_venta_importe.sql` y su
+«deshacer» `R13c_deshacer_inv13c_recetas_venta_importe.sql`. El detalle está en el README de
+`supabase/production-migrations/inventario-fase4/`.
+- **La venta del plato:** el plato deja un movimiento de venta con los mismos datos que cualquier
+  venta del TPV (línea, pedido, precio, IVA e importe) y la marca «con receta». **No mueve el stock
+  del plato.** Va dentro de la misma operación de consumo, así que las devoluciones antiguas siguen
+  sin poder tocarla.
+- **Anular antes de preparar** devuelve los ingredientes, como en el paso 3, y deja la anulación del
+  plato ligada a su venta, también sin stock.
+- **Cancelar después de preparar** apunta como merma solo los ingredientes. Si apuntara también el
+  plato, el informe de mermas lo contaría dos veces.
+- Las ventas hechas con el paso 3 (sin venta del plato) se anulan y se merman igual que antes.
+- No cambian las funciones de venta del TPV, la tabla de faltantes ni los permisos.
+
+**Qué hay en la pantalla** (`fuente.js` y su espejo, y el motor de stock):
+- **Motor de stock:** lee la venta del plato como una venta de una unidad (cuenta en tickets,
+  «Resultados», panel y caja), pero sin restar stock del plato.
+- **Historial de producto:**
+  - cada ingrediente dice «Venta con receta · plato · faltaron X» si faltó algo;
+  - la venta del plato dice «· con receta (bajan los ingredientes)» y no cambia su saldo;
+  - la anulación dice «Anulación de la venta con receta (vuelven los ingredientes)».
+- **Devoluciones:** una venta con receta no se puede devolver al stock, porque sus ingredientes ya se
+  gastaron.
+  - No sale en la lista de ventas a devolver.
+  - Debajo, un aviso dice cuántas faltan y que el dinero se devuelve con «Reembolso económico».
+  - Si llega por otro camino, se rechaza con el mismo motivo.
+- **Resumen de almacén, aviso «Faltó al vender con receta»:**
+  - recoge los faltantes pendientes de los últimos 7 días del local, agrupados por ingrediente;
+  - cada fila dice cuánto faltó, en cuántas ventas, en qué platos y por qué;
+  - un botón lleva a «Inventario ciego» para contarlo y corregir el stock;
+  - si el interruptor está encendido y no faltó nada, lo dice en una línea;
+  - si no se pudo leer, lo dice y ofrece «Reintentar»;
+  - en modo local, o si la base aún no tiene la tabla de faltantes, no aparece.
+- `fuente.js?v=inv13c-20261224` e `inventario-motor-stock-v1.js?v=inv13c-20261224`. Las cinco pruebas
+  que fijan la versión aceptan la nueva.
+
+**Pruebas (primero en rojo):**
+- **Servidor**, `tests/inventario/inv13c-recetas-venta-importe-pglite-contract.mjs`: 55
+  comprobaciones, en verde. Comparte con la prueba del paso 3 un andamio nuevo
+  (`tests/helpers/inv13-venta-andamio.mjs`), y la del paso 3 sigue en verde. Prueba:
+  - la venta del plato con sus datos y sin stock, también si el local no lleva el plato;
+  - en mesa: la venta al empezar a preparar, sin repetirla al servir;
+  - la anulación, una sola vez;
+  - la merma sin el plato;
+  - las ventas hechas con el paso 3;
+  - el resumen de consumo sin el plato;
+  - que las funciones no se puedan llamar desde la web;
+  - la comprobación previa y el orden de los «deshacer».
+- **Pantalla**, `tests/inventario/inv13c-recetas-venta-pantalla-runtime.mjs`: 93 comprobaciones, en
+  verde. Usa el motor y las funciones reales de `fuente.js`. Prueba:
+  - motor;
+  - historial;
+  - devolución y su aviso;
+  - aviso de faltantes en sus cuatro estados;
+  - que el espejo sea igual.
+- **Rompiendo el código a propósito:**
+  - servidor: detecta los 16 cambios probados;
+  - pantalla: detecta 16 de 18. Los otros dos no cambian nada que se pueda ver: el aviso ya está
+    oculto mientras carga, y la base no deja dos faltantes del mismo ingrediente en una venta.
+- Las pruebas vecinas siguen en verde: Fichas, historial, resultados, caja, tope de movimientos,
+  proveedores, aviso de guardado y la lista F7.
+
+**Comprobación en Chromium (versión publicable construida en local, sin QA):**
+- Se cortaron todas las llamadas a Supabase y a producción; no salió ninguna.
+- En modo local, el Resumen de almacén sale como antes, sin aviso.
+- Con faltantes simulados dentro de la página, el aviso sale bien:
+  - 0,1 ud en 2 ventas por «No había bastante en el local»;
+  - el ingrediente borrado del catálogo, con su nombre de reserva;
+  - el botón lleva a «Inventario ciego».
+- A 1440 y 1024 px sale como tabla; a 390 px, como tarjetas. Sin desplazamiento horizontal y sin
+  errores en la página.
+- Para simular la nube sin sesión hubo que tocar solo la copia construida, y después se dejó como
+  estaba.
+
+**Observación aparte (ya pasaba antes, no se cambia aquí):** las ventas que registra el servidor no
+llevan coste unitario. Por eso el «coste de ventas» de «Resultados» es 0 para todas las ventas del
+servidor, con receta o sin ella. Conviene tratarlo en una entrega propia.
+
+**Nada aplicado en QA ni en producción.**

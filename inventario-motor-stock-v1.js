@@ -406,6 +406,10 @@
           const ivaEnDatos = d2.ivaVentaAplicado !== void 0 && d2.ivaVentaAplicado !== null ? Number(d2.ivaVentaAplicado) : Number.isFinite(impuestoPctSnapshot) ? impuestoPctSnapshot : Number.isFinite(baseLinea) && baseLinea !== 0 ? impuestosLinea / baseLinea * 100 : 0;
           const importeLinea = d2.importeLinea !== void 0 && d2.importeLinea !== null ? Number(d2.importeLinea) : Number(lineaEconomica?.total);
           const delta = Number(m4.delta_total) || 0;
+          // INV-13 (paso 4): en una venta con receta, el plato deja su venta con todo a cero (bajan sus
+          // ingredientes). Cuenta como venta de su cantidad para tickets, resultados y caja, sin mover su stock.
+          const ventaConReceta = d2.conReceta === true && (m4.tipo === "VENTA" || m4.tipo === "REVERSO");
+          const cantidadMovimiento = ventaConReceta ? (m4.tipo === "VENTA" ? -1 : 1) * (Number(m4.cantidad) || 0) : delta;
           const creado = String(m4.created_at || "");
           const localINV20 = fechaHoraLocalINV20(creado);
           const ticketHistorico = datosTicketHistorico(d2);
@@ -430,7 +434,7 @@
             productoId: m4.producto_id,
             localId: m4.local_id,
             empresaId: m4.empresa_id,
-            cantidad: delta,
+            cantidad: cantidadMovimiento,
             cantidadFisica: Number(m4.cantidad) || Math.abs(delta),
             tipo: m4.tipo === "SALIDA_MANUAL" ? d2.tipoAplicacion : m4.tipo,
             motivo: (m4.tipo === "SALIDA_MANUAL" ? d2.referencia : null) || d2.motivo || m4.tipo,
@@ -457,6 +461,7 @@
             afectaStockTotal: delta !== 0,
             afectaStockPisoVenta: Number(m4.delta_piso) !== 0,
             movimientoOriginalId: m4.movimiento_original_id || null,
+            ...(ventaConReceta ? { ventaConReceta: true } : {}),
             _pm07Servidor: true
           };
         });

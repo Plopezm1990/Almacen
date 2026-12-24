@@ -103,7 +103,7 @@ for (const archivo of ['fuente.js', 'source-recovery/fuente-recuperado.js']) {
 
 // ---------- I: el navegador pide las versiones nuevas ----------
 const index = leer('index.html');
-check('I1 index.html pide la versión nueva del motor y de la pantalla', index.includes('inventario-motor-stock-v1.js?v=inv17b-20261224') && /fuente\.js\?v=(inv17b-20261224|inv13f-20261224|inv13v-20261224)/.test(index));
+check('I1 index.html pide la versión nueva del motor y de la pantalla', /inventario-motor-stock-v1\.js\?v=(inv17b-20261224|inv13c-20261224)/.test(index) && /fuente\.js\?v=(inv17b-20261224|inv13f-20261224|inv13v-20261224|inv13c-20261224)/.test(index));
 
 console.log(`\nINV17B_TOPE_LECTURA=${fallos ? 'FAIL (' + fallos + ')' : 'PASS'}`);
 process.exit(fallos ? 1 : 0);
