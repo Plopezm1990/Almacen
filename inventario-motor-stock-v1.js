@@ -270,7 +270,10 @@
           return { ...prod, stock: Number(st2.total) || 0, stockPisoVenta: Number(st2.piso) || 0, stockMinimo: Number(st2.minimo) || 0, fraccionable: st2.fraccionable === true, precisionCantidad: Number(st2.precision_cantidad) || 0, _pm07BajoMinimo: !!st2.bajo_minimo, _pm07Servidor: true, _pm07LocalOperable: st2.local_operable !== false };
         }));
       }
-      const lineaIds = [...new Set(movs.map((m4) => m4?.datos?.linea_id || m4?.datos?.lineaId).filter(Boolean))];
+      // INV-13 (paso 5d): solo identificadores de línea de pedido (uuid). El traspaso entre espacios guarda
+      // linea_id = '0' (su número de línea) y, si va en la lista, Postgres rechaza la consulta entera y
+      // ninguna venta encuentra su cuenta, su cobro ni su ticket.
+      const lineaIds = [...new Set(movs.map((m4) => m4?.datos?.linea_id || m4?.datos?.lineaId).filter((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(id || ""))))];
       const lineasEconomicas = [];
       for (let i33 = 0; i33 < lineaIds.length; i33 += 200) {
         const lote = lineaIds.slice(i33, i33 + 200);
