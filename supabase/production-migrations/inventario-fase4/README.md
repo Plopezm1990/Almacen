@@ -205,7 +205,7 @@ select conname, convalidated from pg_constraint where conname like 'inv30\_%prov
 
 ## Entrega 4, paso 1 · Recetas en el servidor e interruptor por local (INV-13)
 
-**Estado: aplicado en QA el 24/12/2026 (versión `20261224132438`; comprobación posterior correcta). No aplicado en producción.**
+**Estado: aplicado en QA el 24/12/2026 (versión `20261224132438`; comprobación posterior correcta) y en producción el 24/12/2026 (versión `20261224210153`).**
 
 | Paso | Archivo | md5 |
 |---|---|---|
@@ -248,7 +248,7 @@ select to_regclass('public.inv13_recetas') recetas, to_regclass('public.inv13_re
 
 ## Entrega 4, paso 3 · Al vender bajan los ingredientes (INV-13)
 
-**Estado: aplicado en QA el 24/12/2026 (versión `20261224154844`; comprobación posterior correcta). No aplicado en producción.**
+**Estado: aplicado en QA el 24/12/2026 (versión `20261224154844`; comprobación posterior correcta) y en producción el 24/12/2026 (versión `20261224210354`).**
 
 | Paso | Archivo | md5 |
 |---|---|---|
@@ -313,7 +313,7 @@ select to_regclass('public.inv13_faltantes') faltantes,
 
 ## Entrega 4, paso 4 · La venta con receta se ve en tickets, resultados y caja (INV-13)
 
-**Estado: aplicado en QA el 24/12/2026 (versión `20261224163632`; comprobación posterior correcta). No aplicado en producción.**
+**Estado: aplicado en QA el 24/12/2026 (versión `20261224163632`; comprobación posterior correcta) y en producción el 24/12/2026 (versión `20261224210505`).**
 
 | Paso | Archivo | md5 |
 |---|---|---|
@@ -373,8 +373,10 @@ from pg_proc p where p.oid = to_regprocedure('private.inv13_consumir_receta_line
 
 ## Entrega 4 · Paquete para producción
 
-**Estado: preparado el 24/12/2026 y ensayado en una copia local de producción. No aplicado en producción.**
-Aplicarlo requiere la autorización expresa del propietario. Nada de `db push` ni `migration repair`: cada
+**Estado: las tres migraciones están aplicadas en producción desde el 24/12/2026, con la autorización del
+propietario. La comprobación posterior da 31 de 31 y el interruptor sigue apagado. Falta publicar el programa
+(paso 5), que necesita otra autorización.**
+Antes se preparó y se ensayó en una copia local de producción. Nada de `db push` ni `migration repair`: cada
 migración se aplica tal cual, una a una, con su nombre.
 
 El paquete son las tres migraciones de la entrega, sin cambiar ni una línea respecto a las que están
@@ -383,14 +385,14 @@ locales**: hasta que el Propietario lo encienda en Fichas, vender funciona exact
 
 ### Orden y huellas
 
-| Paso | Archivo | md5 | Versión en QA |
-|---|---|---|---|
-| 0 | `PREFLIGHT_E4_recetas_solo_lectura.sql` (solo lectura) | `2e6636d8f9c9618f67e3582d3979c6a3` | — |
-| 1 | `supabase/migrations/20261227100000_inv13_recetas_servidor.sql` | `ebcbfa1bc5e350e9d4fe16324674d3d7` | `20261224132438` |
-| 2 | `supabase/migrations/20261227110000_inv13b_recetas_venta.sql` | `42ebfbdc434f54de062017d469a280d8` | `20261224154844` |
-| 3 | `supabase/migrations/20261227120000_inv13c_recetas_venta_importe.sql` | `fdb840e3e4d3968e6723ce078817a6d5` | `20261224163632` |
-| 4 | `POSTFLIGHT_E4_recetas_solo_lectura.sql` (solo lectura) | `6007f213dba2d61220f297b8d6f5a085` | — |
-| 5 | Publicar el programa: PR de la rama a `main`, después `main` → `release` | — | — |
+| Paso | Archivo | md5 | Versión en QA | Versión en producción |
+|---|---|---|---|---|
+| 0 | `PREFLIGHT_E4_recetas_solo_lectura.sql` (solo lectura) | `2e6636d8f9c9618f67e3582d3979c6a3` | — | — |
+| 1 | `supabase/migrations/20261227100000_inv13_recetas_servidor.sql` | `ebcbfa1bc5e350e9d4fe16324674d3d7` | `20261224132438` | `20261224210153` |
+| 2 | `supabase/migrations/20261227110000_inv13b_recetas_venta.sql` | `42ebfbdc434f54de062017d469a280d8` | `20261224154844` | `20261224210354` |
+| 3 | `supabase/migrations/20261227120000_inv13c_recetas_venta_importe.sql` | `fdb840e3e4d3968e6723ce078817a6d5` | `20261224163632` | `20261224210505` |
+| 4 | `POSTFLIGHT_E4_recetas_solo_lectura.sql` (solo lectura) | `6007f213dba2d61220f297b8d6f5a085` | — | — |
+| 5 | Publicar el programa: PR de la rama a `main`, después `main` → `release` | — | — | pendiente |
 
 Deshacer, en este orden y solo si hace falta:
 
@@ -473,3 +475,19 @@ Los datos del ensayo son ficticios.
 | Comprobación posterior | 31/31 con el paquete; en QA, 29/31 (los dos «no» son los faltantes y las ventas de la prueba del paso 5) |
 
 Prueba que ata el paquete a las migraciones (sin base de datos): `tests/inventario/inv13-paquete-produccion-contract.mjs`.
+
+### Aplicación en producción (24/12/2026)
+
+Con la autorización del propietario. Cada migración se envió tal cual está en el repositorio, con su nombre,
+y se comprobó antes de pasar a la siguiente.
+
+| Momento | Resultado |
+|---|---|
+| Comprobación previa, justo antes | todo `true`; 0 locales con stock por espacios; 9 operaciones, 9 movimientos y 8 líneas de stock |
+| `inv13_recetas_servidor` | aplicada a la primera, versión `20261224210153`. Las 3 funciones nuevas, iguales que en QA; 0 recetas y 0 interruptores; la venta, sin tocar |
+| `inv13b_recetas_venta` | aplicada a la primera, versión `20261224210354`. Las 4 funciones de venta y la de guardar receta, iguales que en QA; 0 faltantes |
+| `inv13c_recetas_venta_importe` | aplicada a la primera, versión `20261224210505` |
+| Comprobación posterior | **31 de 31**. Recuentos sin cambios: 9 operaciones, 9 movimientos y 8 líneas de stock |
+| Avisos de seguridad de Supabase | nada nuevo salvo el aviso habitual de que las 3 funciones públicas de recetas se pueden llamar con sesión iniciada, como otras 314. Es a propósito: cada una comprueba el rol y el local |
+
+Hasta publicar el programa, nadie usa estas funciones: la pantalla de hoy no las conoce y vende igual.

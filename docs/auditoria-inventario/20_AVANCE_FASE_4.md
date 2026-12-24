@@ -1399,11 +1399,11 @@ resumen del servidor fallando a propósito. Lo cubre la prueba con el motor real
 
 | Paso | Qué | Estado |
 |---|---|---|
-| 1 | Recetas en el servidor e interruptor por local (apagado) | Aplicado en QA (24/12/2026); sin publicar |
+| 1 | Recetas en el servidor e interruptor por local (apagado) | Aplicado en QA y en producción (24/12/2026), con el interruptor apagado; programa sin publicar |
 | 2 | Pantalla de Fichas: «se fabrica antes» o «se prepara al momento»; interruptor del local en Fichas | Probado en QA-A2 (24/12/2026); sin publicar |
-| 3 | Al vender, descontar los ingredientes en el servidor, sin impedir cobrar (opción A) | Aplicado en QA y probado en QA-A2 (24/12/2026); sin publicar |
-| 4 | La venta con receta se ve en tickets, resultados y caja; aviso de lo que faltó al vender | Aplicado en QA y probado en QA-A2 (24/12/2026); sin publicar |
-| 5 | Prueba en QA-A2 y paquete para producción con el interruptor apagado | Prueba hecha (24/12/2026): vender funciona. Los 3 fallos, arreglados y repetidos en QA-A2 (pasos 5b, 5c y 5d, sin publicar). Paquete preparado y ensayado en una copia de producción (24/12/2026); no aplicado en producción |
+| 3 | Al vender, descontar los ingredientes en el servidor, sin impedir cobrar (opción A) | Aplicado en QA, probado en QA-A2 y aplicado en producción (24/12/2026); programa sin publicar |
+| 4 | La venta con receta se ve en tickets, resultados y caja; aviso de lo que faltó al vender | Aplicado en QA, probado en QA-A2 y aplicado en producción (24/12/2026); programa sin publicar |
+| 5 | Prueba en QA-A2 y paquete para producción con el interruptor apagado | Prueba hecha (24/12/2026): vender funciona. Los 3 fallos, arreglados y repetidos en QA-A2 (pasos 5b, 5c y 5d, sin publicar). Paquete ensayado en una copia de producción y migraciones aplicadas en producción (24/12/2026); falta publicar el programa |
 
 ### Punto de partida (24/12/2026, solo lectura)
 
@@ -2179,7 +2179,7 @@ hubo peticiones a producción ni errores de la página.
     ninguna caja abierta.
 - Producción: solo lecturas (recuentos), sin cambios.
 
-### Paquete para producción (24/12/2026; preparado, no aplicado)
+### Paquete para producción (24/12/2026; migraciones aplicadas, programa sin publicar)
 
 Detalle, orden y huellas en `supabase/production-migrations/inventario-fase4/README.md`, sección
 «Entrega 4 · Paquete para producción». Aplicarlo necesita tu autorización.
@@ -2249,3 +2249,19 @@ Primero la base: el programa de hoy vende igual con ella. Al revés, el programa
 guardar una receta en Fichas.
 
 Las migraciones de la entrega 3 no van en este paquete: necesitan el suyo y tu autorización.
+
+### Aplicación en producción (24/12/2026)
+
+Con tu autorización. Las tres migraciones de recetas, en orden, comprobando cada una antes de la siguiente.
+Detalle en el README del paquete, sección «Aplicación en producción».
+- Comprobación previa, justo antes: todo bien (9 operaciones, 9 movimientos, 8 líneas de stock).
+- Las tres entraron a la primera:
+  - `inv13_recetas_servidor`, versión `20261224210153`;
+  - `inv13b_recetas_venta`, versión `20261224210354`;
+  - `inv13c_recetas_venta_importe`, versión `20261224210505`.
+- Comprobación posterior: **31 de 31**. Funciones y permisos iguales que en QA, interruptor apagado en todos
+  los locales, sin recetas, faltantes ni ventas con receta, y los mismos recuentos que antes.
+- Avisos de seguridad de Supabase: nada nuevo que preocupe. Las 3 funciones públicas de recetas salen en el
+  aviso habitual de que se pueden llamar con sesión iniciada, como otras 314. Es a propósito.
+- **Falta publicar el programa** (rama → `main` → `release`), que necesita tu autorización aparte. Hasta
+  entonces la pantalla de hoy no usa nada de esto y se vende exactamente igual.
