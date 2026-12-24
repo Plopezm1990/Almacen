@@ -2222,6 +2222,7 @@ un PostgreSQL 17 del equipo de trabajo, con datos ficticios.
 - Nueva prueba sin base de datos, `tests/inventario/inv13-paquete-produccion-contract.mjs`. Ata el
   paquete a las migraciones: si cambia una línea de una migración o de un «deshacer», o la versión del
   programa, falla. Se comprobó cambiando una huella y una migración a propósito.
+- La batería completa pasa 452 de 453. Solo falla `tests/netlify-publish-boundary.mjs`, que falla siempre.
 
 **Hallazgo al preparar el paquete, arreglado (solo pantalla):**
 - El programa lleva las pantallas de la entrega 3, cuyas migraciones no están en producción.
