@@ -1403,7 +1403,7 @@ resumen del servidor fallando a propósito. Lo cubre la prueba con el motor real
 | 2 | Pantalla de Fichas: «se fabrica antes» o «se prepara al momento»; interruptor del local en Fichas | Probado en QA-A2 (24/12/2026); sin publicar |
 | 3 | Al vender, descontar los ingredientes en el servidor, sin impedir cobrar (opción A) | Aplicado en QA y probado en QA-A2 (24/12/2026); sin publicar |
 | 4 | La venta con receta se ve en tickets, resultados y caja; aviso de lo que faltó al vender | Aplicado en QA y probado en QA-A2 (24/12/2026); sin publicar |
-| 5 | Prueba en QA-A2 y paquete para producción con el interruptor apagado | Prueba hecha (24/12/2026): vender funciona; quedan 3 fallos por arreglar (abajo). Paquete pendiente |
+| 5 | Prueba en QA-A2 y paquete para producción con el interruptor apagado | Prueba hecha (24/12/2026): vender funciona. Fallos 2 y 3 arreglados (paso 5b, sin publicar); el 1 espera tu decisión. Paquete pendiente |
 
 ### Punto de partida (24/12/2026, solo lectura)
 
@@ -1981,3 +1981,71 @@ con tu permiso.
 **Siguiente:** arreglar los puntos 1, 2 y 3 (paso 5b, con pruebas primero) y repetir la prueba en
 QA-A2. Después, el paquete para producción con el interruptor apagado. Los puntos 4 y 5 son anteriores y
 afectan a todo; conviene tratarlos aparte.
+
+### Paso 5b: arreglos tras la prueba del paso 5 (24/12/2026; sin publicar)
+
+Solo pantalla, sin migración. `fuente.js` pasa a la versión `inv13p5-20261224`; el motor de stock no
+cambia.
+
+**Punto 2 de la prueba: la ventana «Anular esta venta» salía detrás del historial.**
+- La pantalla «Historial de ventas» del TPV es una capa fija por encima de todo. La ventana de anular se
+  pintaba fuera de ella y quedaba debajo.
+- Ahora se pinta dentro de esa pantalla cuando está abierta, igual que el ticket. Con el historial
+  cerrado se pinta en el TPV, como antes.
+- Comprobado en un Chromium real, en modo local y con Supabase cortado:
+  - antes: el botón «Sí, anular la venta» quedaba tapado por el historial;
+  - después: se ve, se pulsa, la venta queda anulada y el historial sigue abierto.
+
+**Punto 3: «Historial de producto» y «Movimiento reciente de almacén» no entendían la venta con receta.**
+- Las dos usan ahora las etiquetas del Kardex de Productos. El bloque está en el Panel y en el Resumen
+  de almacén.
+- La venta del plato y su anulación salen con «±0», porque su stock no se mueve:
+  - «Venta confirmada · con receta (bajan los ingredientes)»;
+  - «Anulación de la venta con receta (vuelven los ingredientes)».
+- Cada ingrediente dice de qué plato es y, si faltó, cuánto. Por ejemplo, «Venta con receta · Tostada ·
+  faltaron 0,01».
+- «Entradas totales» y «Salidas totales» del Panel ya no cuentan la venta del plato ni su anulación. Sí
+  cuentan lo que bajan los ingredientes.
+- Lo demás se sigue viendo igual, ahora con texto claro en lugar del código:
+  - ventas normales, anulaciones, saldo inicial y movimientos antiguos del modo local;
+  - por ejemplo, «Venta confirmada» en lugar de «CONFIRMACION_VENTA».
+- Un movimiento que no cambia el stock sale con «±» y en gris. Hasta ahora salía como «+0,00» en verde.
+  Le pasa, por ejemplo, a la merma de un ingrediente que ya se gastó al vender.
+
+**Pruebas:**
+- Nueva, `tests/inventario/inv13-paso5b-pantallas-runtime.mjs`, con 50 comprobaciones.
+  - Usa el motor de stock real y las funciones reales de `fuente.js` y de su espejo.
+  - Primero falló por lo que tenía que fallar: no existían ni la ventana dentro del historial ni las
+    funciones nuevas.
+- Se actualizaron las pruebas que piden una versión concreta de `fuente.js`.
+- La batería completa pasa 449 de 450. Solo falla `tests/netlify-publish-boundary.mjs`, que falla
+  siempre. El árbol queda limpio.
+- Comprobado también en Chromium, con una venta con receta guardada en el equipo:
+  - el Resumen de almacén y el Panel enseñan «Venta confirmada · con receta (bajan los ingredientes)
+    ±0» y la línea del ingrediente con «faltaron 0,01»;
+  - el Historial de producto del plato enseña «±0,00» con la misma etiqueta;
+  - en ninguna sale ya «−1» ni el código interno;
+  - no hubo peticiones a Supabase ni errores de la página.
+
+**Punto 1: anular una venta ya cobrada. Es más amplio de lo que parecía y tienes que decidir.**
+- Al mirarlo a fondo: el «Anular venta» del historial no funciona con ninguna venta que tenga ticket,
+  lleve receta o no.
+  - Desde el 30/10/2026 (`7a48a6df`), el historial agrupa cada venta por su ticket fiscal. Al anular
+    envía al servidor el número del ticket, no el de la operación de stock, y el servidor responde «venta
+    no encontrada».
+  - Lo comprobé con el motor de stock real: una venta con ticket llega con el número del ticket.
+  - En QA, la única anulación que funcionó desde el historial (21/11/2026) era de una venta sin ticket.
+    En producción no hay ninguna.
+- Aunque se arreglara ese número, anular solo en el stock no basta en una venta cobrada con ticket:
+  - el dinero no vuelve a la caja;
+  - el ticket fiscal sigue emitido.
+- Para eso ya están «Reembolso económico» (dinero y ticket) y «Devolución de cliente» (producto al stock).
+- Con receta, además, los ingredientes ya se gastaron. Solo deberían volver si el plato no llegó a
+  hacerse.
+- Mi recomendación:
+  - En las ventas con ticket, cambiar «Anular venta» por una explicación y los dos botones correctos:
+    «Reembolso económico» y «Devolución de cliente».
+  - «Anular» quedaría solo para las ventas sin ticket (modo local), donde sí funciona.
+  - Para un plato con receta cobrado por error y no preparado, ajustar el stock de los ingredientes a
+    mano. Si se usa mucho, más adelante se puede añadir la opción de devolverlos al hacer el reembolso.
+- No he tocado nada de esto todavía.
