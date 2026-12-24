@@ -1972,9 +1972,12 @@ con tu permiso.
   - la de mesa queda abierta, sin nada por cobrar. «Cerrar cuentas sin actividad» solo la cierra cuando
     lleva una hora sin pedidos. Para entonces la caja ya estaba cerrada, y sin caja abierta el TPV no
     enseña ese botón. No se abrió otra caja solo para esto: se puede cerrar la próxima vez que se abra.
-- **La cuenta de pruebas sigue activa.** La consulta para desactivarla no se ejecutó: esperaba tu
-  confirmación y no llegó a tiempo. Se lanza otra vez con tu visto bueno. La contraseña de la prueba ya
-  no se guarda en ningún sitio.
+- La cuenta de pruebas queda desactivada (24/12/2026, con tu visto bueno, tras dos intentos que no
+  llegaron a ejecutarse a tiempo). Comprobado después:
+  - bloqueada, con una contraseña nueva al azar que nadie conoce;
+  - perfil y membresía inactivos;
+  - sin sesiones ni accesos abiertos.
+  La contraseña de la prueba ya no se guarda en ningún sitio.
 - QA-A1 sin cambios: la misma huella de stock, 1.588 movimientos y 157 líneas de pedido.
 - Producción no se ha tocado.
 
