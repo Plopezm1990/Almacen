@@ -1312,11 +1312,15 @@ hasta dejar unos 8.000 caracteres libres, igual que en la prueba del paso 5.
 
 **En la base, al terminar:**
 
-- El aceite volvió a 3,65. Se comprobó leyendo el catálogo desde la pantalla al final de cada pasada.
+- Todo igual que antes de la prueba:
+  - El catálogo de QA-EMP-A tiene la misma huella (`399dd049…`, 43 productos). El aceite está igual
+    (`4bb2dfb7…`, coste 3,65).
+  - La tabla tiene 43 filas y 0 incidencias del espejo.
+  - No cambiaron la lista de QA-EMP-B (`9a0f5542…`) ni los movimientos (QA-A1 1.588, QA-A2 90, QA-B1 2;
+    el último sigue siendo del 23/12).
+  - El registro antiguo sigue con 907 filas y 686.773 caracteres.
+- La cuenta de pruebas queda bloqueada, sin sesiones, con perfil y membresía inactivos. La primera
+  consulta para desactivarla no se ejecutó, porque esperaba una confirmación que no llegó; se lanzó
+  otra vez con el visto bueno del propietario.
 - Producción (solo lectura): 9 movimientos en un local y 5 filas en el registro antiguo, lejos de los dos
   topes.
-- **Pendiente:** la consulta que desactiva la cuenta de pruebas y compara la base con el punto de
-  partida necesita una confirmación que no llegó. La cuenta de pruebas sigue activa en QA.
-  - Punto de partida (solo lectura, antes de la prueba): catálogo de QA-EMP-A `399dd049…` (43), lista
-    de QA-EMP-B `9a0f5542…`, movimientos QA-A1 1.588, QA-A2 90 y QA-B1 2.
-  - Registro antiguo: 907 filas y 686.773 caracteres; 0 incidencias del espejo.
