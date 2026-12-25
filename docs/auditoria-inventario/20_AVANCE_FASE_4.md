@@ -6,7 +6,9 @@ Estado el 25/12/2026:
 - entregas 1, 2 y 4: completas en producción;
 - entrega 3: completa en producción. El programa salió el 24/12/2026 y las siete migraciones se aplicaron el
   25/12/2026, con los interruptores de lectura de la tabla apagados;
-- entregas 5 (lotes, INV-14) y 6 (comparador de proveedores, INV-27): **sin empezar**. La fase 4 no está terminada.
+- entrega 5 (lotes, INV-14): servidor y pantalla hechos; migración aplicada en QA y probada en QA-A2 el
+  25/12/2026. Falta el paquete de producción y publicar;
+- entrega 6 (comparador de proveedores, INV-27): **sin empezar**. La fase 4 no está terminada.
   Orden propuesto con la fase 5 en [21_PLAN_FASE_5.md](21_PLAN_FASE_5.md).
 
 | Entrega | Tarea | Qué cambia | Estado | Pruebas |
@@ -2510,8 +2512,51 @@ Empezada el 25/12/2026. Plan en `19_PLAN_FASE_4.md`, «Entrega 5».
   prueba anterior.
 - Batería completa: 544 de 544 en verde.
 
+### Aplicada en QA y probada en QA-A2 (25/12/2026)
+
+Con el visto bueno del propietario.
+
+**Comprobación previa.** QA estaba igual que en la foto de referencia de la fase 5 (productos, stock de QA-A1 y
+QA-A2, movimientos, registros, albaranes, pagos de QA-A1 y datos de la empresa). Existían las tablas y las
+funciones que pide la migración, y no había nada de INV-14.
+
+**Aplicación.** `20261229100000_inv14_lotes.sql`, sin cambios respecto al repositorio. Comprobación posterior:
+- ninguno de los valores de la foto cambió;
+- 2 disparadores creados, 0 errores en `private.inv14_errores`;
+- las tres funciones de pantalla solo las puede ejecutar un usuario con sesión (no `anon`) y nadie lee la
+  tabla directamente;
+- la carga inicial creó 2 lotes «estimados» de un albarán antiguo de QA-A1 que tenía lote y caducidad
+  (6 + 6 recibidos; quedan 0 y 3, porque el stock de ese producto es 3). Solo están en la tabla nueva: el stock
+  y los movimientos de QA-A1 no cambiaron.
+
+**Prueba en QA-A2** (cuenta de pruebas reactivada para la prueba y desactivada al terminar; programa de esta
+rama, `fuente.js?v=inv14l1-20261225`):
+
+| Paso | Resultado |
+|---|---|
+| Albarán `QA14-L1`: 6 croissants, lote `QA14-L1`, caduca 29/12/2026 | Entrada sin aviso rojo. El servidor creó el lote solo: 6 recibidos, 6 en saldo, no estimado, con proveedor y número de albarán |
+| Mermas → «Buscar un lote» → `QA14-L1` | 1 tarjeta en 0,4 s con producto, proveedor, albarán, fecha de entrada, caducidad, recibido y lo que queda |
+| «Bloquear lote» sin motivo | Mensaje «Escribe el motivo del bloqueo.», campo marcado como erróneo y el foco en él |
+| Bloquear con motivo | Marca «Bloqueado», motivo con fecha y hora, y el aviso «En caja saldrá un aviso al vender…» |
+| «Apuntar lo que queda como merma» → «Confirmar merma» | Merma de 6 apuntada (`inv28_registrar_merma`). La tarjeta pasa a «Queda 0», «Mermas y salidas 6» y el movimiento «−6 · estando bloqueado» |
+| «Desbloquear» | Desaparece la marca; el historial se conserva |
+| Caja (segundo albarán `QA14-L2`, 2 croissants, bloqueado) | Al añadir el croissant sale el aviso ámbar «tiene un lote bloqueado (QA14-L2: …)»; «Entendido» lo cierra. No se cobró: se vació el carrito |
+| Fin: merma de las 2 unidades de `QA14-L2` y desbloquear | Los dos lotes quedan con 0, sin bloquear |
+| Buscar «QA14» a 1440, 820 y 390 px | 2 tarjetas en 0,33–0,36 s; sin desbordes, ninguna letra por debajo de 12 px, botones de 44 px o más |
+
+El aviso de caja solo sale si el lote bloqueado **todavía tiene unidades**. Por eso, después de apuntar como
+merma todo el `QA14-L1`, la caja no avisaba: es lo esperado y la prueba se repitió con `QA14-L2`.
+
+Cada función respondió en 186–388 ms. No hubo errores en el navegador ni ninguna petición a producción.
+
+**Cómo queda QA al terminar.**
+- QA-A1, idéntico a la foto de partida (stock, 1588 movimientos, 899 registros y pagos).
+- QA-A2: el stock coincide con la foto (los croissants vuelven a 92 + 50). Quedan los 2 albaranes de prueba y
+  sus 4 movimientos (2 entradas y 2 mermas), y el coste medio de los croissants actualizado por los albaranes.
+- Lotes en la tabla nueva: 4 (2 estimados de QA-A1 y 2 de la prueba). Consumos: 2. Errores: 0.
+- La cuenta de pruebas está desactivada: bloqueada hasta 2100, sin membresía, sin perfil y con 0 sesiones.
+
 ### Pendiente
 
-1. Aplicar la migración en QA (con autorización) y probarla en QA-A2 con la cuenta de pruebas.
-2. Paquete de producción: comprobación previa y posterior, ensayo en la copia local de producción.
-3. Publicar el programa (con autorización).
+1. Paquete de producción: comprobación previa y posterior, ensayo en la copia local de producción.
+2. Aplicar en producción y publicar el programa (con autorización).
