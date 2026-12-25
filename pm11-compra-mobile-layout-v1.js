@@ -85,7 +85,8 @@
       safe.classList && safe.classList.add("pm11-compra-width-safe");
     }
 
-    all("select", formRoot).filter(function (select) {
+    // El producto de la línea se elige con el selector único (.la-selector-producto) o con un <select>.
+    all("select, .la-selector-producto", formRoot).filter(function (select) {
       return follows(productsLabel, select);
     }).forEach(function (select) {
       var row = smallestProductRow(select, formRoot);

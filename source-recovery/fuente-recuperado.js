@@ -31853,6 +31853,11 @@ function SelectorProductoF5E3({ productos = [], value = "", onChange, disabled =
   }
   const idOpcion = (n) => idRef.current + "-op-" + n;
   (0, import_react4.useEffect)(() => {
+    if (!abierto) return;
+    const el = document.getElementById(idRef.current + "-lista");
+    if (el && typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "nearest" });
+  }, [abierto]);
+  (0, import_react4.useEffect)(() => {
     if (activo < 0) return;
     const el = document.getElementById(idOpcion(activo));
     if (el && typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "nearest" });

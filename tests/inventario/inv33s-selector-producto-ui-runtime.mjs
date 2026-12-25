@@ -251,11 +251,46 @@ await montar('p2', { accion: { id: '__nuevo__', texto: '+ Es un producto nuevo, 
   await pulsar(opciones()[opciones().length - 1]);
   check('R30 elegir la acción avisa a la pantalla con su clave y no la guarda en últimos usados', cambios > 0 && elegido === '__nuevo__' && M.leerRecientesF5E3(dom.window.localStorage).join() === antes, elegido);
 }
+await montar('p4');
+{
+  // En el móvil el cuadro puede quedar abajo: al abrirse, la lista se desplaza para verse entera.
+  const vistos = [];
+  dom.window.HTMLElement.prototype.scrollIntoView = function (o) { vistos.push({ el: this, o }); };
+  await enfocar();
+  const lista = $('[role="listbox"]');
+  check('R31 al abrir, la lista se desplaza lo justo para verse entera', vistos.some((v) => v.el === lista && v.o && v.o.block === 'nearest'), vistos.map((v) => v.el.getAttribute('role') || v.el.tagName));
+  delete dom.window.HTMLElement.prototype.scrollIntoView;
+  await tecla('Escape');
+}
 await montar('p1', { disabled: true });
 {
   check('R28 desactivado: el cuadro y el escáner no se pueden usar', entrada().disabled && $('button[aria-label="Escanear código de barras"]').disabled);
 }
 await act(async () => raiz.unmount());
+
+// ---------- M ----------
+// En el móvil, dos archivos aparte (pm11-compra-mobile-*) recolocan la línea del pedido a proveedor. Antes la
+// buscaban por su <select>; con el selector nuevo solo queda el <select> del proveedor y ponían todo el
+// formulario en dos columnas. Se cargan los archivos reales sobre un formulario como el de Pedidos.
+{
+  const m = new JSDOM(`<!doctype html><html><head></head><body><div id="root"><div id="tarjeta"><div>Nuevo pedido</div><div id="cuerpo">
+    <div class="grid"><label><span>Proveedor</span><select id="proveedor"><option value="">Selecciona un proveedor</option></select></label></div>
+    <div>Productos del pedido</div>
+    <div><div class="flex gap-2 items-center mb-2" id="fila"><div class="flex-1 min-w-0" id="hijo"><div class="la-selector-producto relative"><div class="flex gap-2"><div class="relative flex-1"><input type="text" role="combobox" aria-label="Producto de la línea 1 del pedido"></div><button type="button" id="escanear" aria-label="Escanear código de barras">e</button></div></div></div><input type="number" id="cantidad"><input type="number" id="precio"><button type="button" id="quitar" aria-label="Quitar de la lista">x</button></div></div>
+    <button type="button">+ Añadir producto al pedido</button><button type="button">Crear pedido</button></div></div></div></body></html>`, { runScripts: 'outside-only', pretendToBeVisual: true, url: 'https://preview.test/' });
+  Object.defineProperty(m.window, 'innerWidth', { value: 390, configurable: true });
+  m.window.eval(leer('pm11-compra-mobile-p10-v1.js'));
+  m.window.eval(leer('pm11-compra-mobile-layout-v1.js'));
+  await new Promise((r) => setTimeout(r, 120));
+  const d = m.window.document, id = (x) => d.getElementById(x);
+  const lineas = [...d.querySelectorAll('.pm11-compra-mobile-line')].map((x) => x.id || x.tagName);
+  check('M1 en el móvil solo la línea del producto pasa a la rejilla, no el formulario entero', lineas.join() === 'fila' && id('tarjeta').classList.contains('pm11-compra-mobile-form'), lineas);
+  check('M2 el selector ocupa toda la fila de la línea', id('hijo').getAttribute('data-pm11-product-control') === '1');
+  check('M3 cantidad y precio llevan su rótulo; el botón de quitar pasa a «× Eliminar»', id('cantidad').getAttribute('aria-label') === 'Cantidad del producto' && id('precio').getAttribute('aria-label') === 'Precio unitario en euros' && id('quitar').textContent === '× Eliminar');
+  check('M4 el botón «Escanear» del selector no se toca', id('escanear').textContent === 'e' && id('escanear').getAttribute('aria-label') === 'Escanear código de barras');
+  check('M5 el otro archivo móvil también reconoce la línea', id('fila').classList.contains('pm11-compra-product-row'));
+  m.window.close();
+}
 
 console.log(`\nINV33S_SELECTOR=${fallos ? 'FAIL' : 'PASS'}${fallos ? ` (${fallos})` : ''}`);
 process.exit(fallos ? 1 : 0);
