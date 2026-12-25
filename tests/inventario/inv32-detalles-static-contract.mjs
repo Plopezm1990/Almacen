@@ -88,6 +88,15 @@ for (const nombre of ['Empty', 'Traspasos', 'EtiquetasCatalogo', 'DiagnosticoSto
   check(`P ${nombre} es igual en fuente.js y en el espejo`, cuerpoFuncion(fuentes[ARCHIVOS[0]], nombre) === cuerpoFuncion(fuentes[ARCHIVOS[1]], nombre));
 }
 
+// D6: el stock se escribe con coma decimal (5,5 kg), como en el resto de pantallas. Antes la lista de Productos, el
+// Kardex y el inventario por zonas escribían el número tal cual («5.5 kg»).
+for (const [nombre, texto] of [['fuente.js', leer('fuente.js')], ['espejo', leer('source-recovery/fuente-recuperado.js')]]) {
+  check(`D6 ${nombre}: ningún stock sin formato junto a su unidad`, !/[a-zA-Z0-9_]+\.stock, " ", [a-zA-Z0-9_]+\.unidad/.test(texto));
+  check(`D6 ${nombre}: el stock de esos tres sitios usa el formato español de cantidades`, (texto.match(/cantidadTarjetaTpv\(p22\.stock\), " ", p22\.unidad/g) || []).length === 3);
+}
+const fmtCantidad = new Function(`${leer('source-recovery/fuente-recuperado.js').match(/var cantidadTarjetaTpv = [^\n]+/)[0]}; return cantidadTarjetaTpv;`)();
+check('D6: el formato escribe 5,5 / 3 / 1,25 / 0,125', [fmtCantidad(5.5), fmtCantidad(3), fmtCantidad('1.25'), fmtCantidad(0.125)].join(' ') === '5,5 3 1,25 0,125', [fmtCantidad(5.5), fmtCantidad(3), fmtCantidad('1.25'), fmtCantidad(0.125)]);
+
 // CSS
 check('D2 css: la regla común de avisos deja fuera la lista vacía', css.includes('html[data-la-diseno] #root [role="status"]:not(.la-ui-empty) {') && !css.includes('html[data-la-diseno] #root [role="status"] {'));
 check('D2 css: en todos los módulos la lista vacía queda en su caja discontinua, sin fondo de aviso', /html\[data-la-diseno\] #root main\[data-la-orbita-module\] \[role="status"\]\.la-ui-empty \{\s*border: 1px dashed var\(--c-divider\) !important;\s*background: color-mix\(in srgb, var\(--c-surface\) 82%, transparent\) !important;/.test(css) && css.lastIndexOf('[role="status"].la-ui-empty {') > css.lastIndexOf('main[data-la-orbita-module="plataforma"] [role="status"] {'));
