@@ -281,6 +281,19 @@ async function probarBarra(etiqueta) {
 }
 const b1 = await probarBarra('Contenido de cada bulto');
 check('R8b si la barra tapa el campo con el foco, se mueve a la vista; si no lo tapa, no se toca', b1.tapado === 1 && b1.libre === 0, b1);
+{
+  // En el móvil, al pulsar la cabecera de una sección que queda junto a la barra, el botón recibe el foco antes del
+  // clic. Si en ese momento se desplaza el formulario, el clic cae fuera y la sección no se abre. Solo se mueven campos.
+  const barra = document.querySelector('[data-barra-guardar]');
+  const cab = cabecera('Almacén');
+  let movido = 0;
+  cab.scrollIntoView = () => { movido++; };
+  barra.getBoundingClientRect = () => ({ top: 700, bottom: 760, left: 0, right: 800, height: 60, width: 800 });
+  cab.getBoundingClientRect = () => ({ top: 705, bottom: 749, left: 0, right: 300, height: 44, width: 300 });
+  const antes = cab.getAttribute('aria-expanded');
+  await act(async () => { cab.focus(); cab.click(); });
+  check('R8c pulsar una cabecera junto a la barra la abre o la cierra sin mover el formulario', movido === 0 && cab.getAttribute('aria-expanded') !== antes, { movido, antes, despues: cab.getAttribute('aria-expanded') });
+}
 
 // --- R9–R12: Editar producto ---
 ll = await montar();

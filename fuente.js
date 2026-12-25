@@ -124103,10 +124103,13 @@ function SeccionPlegableF5E4({ id, titulo, resumen = "", aviso = false, error = 
   return /* @__PURE__ */ import_react4.default.createElement("section", { className: "la-seccion-f5e4 mb-2 rounded-lg", "data-seccion": id, "data-error": error ? "si" : void 0, style: { border: `1px solid ${error ? C2.red : C2.line}` } }, /* @__PURE__ */ import_react4.default.createElement("button", { type: "button", id: idCabecera, "aria-expanded": abierta ? "true" : "false", "aria-controls": idContenido, onClick: onAlternar, className: "w-full flex items-start gap-2 text-left px-3 py-2", style: { minHeight: 44, background: "transparent", color: C2.ink, border: "none", cursor: "pointer" } }, /* @__PURE__ */ import_react4.default.createElement(ChevronRight, { size: 16, "aria-hidden": "true", style: { marginTop: 2, flexShrink: 0, transform: abierta ? "rotate(90deg)" : "none", transition: "transform 0.15s" } }), /* @__PURE__ */ import_react4.default.createElement("span", { className: "flex-1 min-w-0" }, /* @__PURE__ */ import_react4.default.createElement("span", { className: "block text-[13px] font-semibold" }, titulo), resumen && /* @__PURE__ */ import_react4.default.createElement("span", { className: "block text-[12px] mt-0.5", style: { color: aviso ? C2.amber : C2.inkSoft, fontWeight: aviso ? 600 : 400 } }, resumen), error && /* @__PURE__ */ import_react4.default.createElement("span", { className: "block text-[12px] font-semibold mt-0.5", style: { color: C2.red } }, "Revisa este apartado"))), /* @__PURE__ */ import_react4.default.createElement("div", { id: idContenido, role: "region", "aria-labelledby": idCabecera, hidden: !abierta, className: "px-3 pb-3" }, children));
 }
 // La barra de guardar va fija abajo. Si el campo que recibe el foco queda debajo de ella, se sube a la vista.
+// Solo campos de escribir o elegir: un botón (la cabecera de una sección) recibe el foco antes del clic, y mover el
+// formulario en ese momento hace que el clic caiga fuera.
 function evitarBarraF5E4(e2) {
   const campo = e2 && e2.target;
   const caja = e2 && e2.currentTarget;
   if (!campo || !caja || typeof caja.querySelector !== "function" || typeof campo.getBoundingClientRect !== "function") return;
+  if (!/^(INPUT|SELECT|TEXTAREA)$/.test(String(campo.tagName || "").toUpperCase())) return;
   const barra = caja.querySelector("[data-barra-guardar]");
   if (!barra || barra.contains(campo)) return;
   const rc = campo.getBoundingClientRect();
