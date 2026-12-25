@@ -4,7 +4,7 @@ Empezada el 25/12/2026. Plan: [21_PLAN_FASE_5.md](21_PLAN_FASE_5.md).
 
 | Entrega | Tarea | Qué cambia | Estado |
 |---|---|---|---|
-| 1 | [INV-33](11_ERRORES_Y_RIESGOS.md#inv-33) (unidad) | La unidad se elige de una lista; las formas equivalentes se tratan como la misma; aviso para revisar los productos antiguos Migración aplicada y probada en QA (25/12/2026). **Producción sin tocar y programa sin publicar** |
+| 1 | [INV-33](11_ERRORES_Y_RIESGOS.md#inv-33) (unidad), con el arreglo INV-37 | La unidad se elige de una lista; las formas equivalentes se tratan como la misma; aviso para revisar los productos antiguos. Sin aviso rojo al recibir un albarán | Migración aplicada y probada en QA (25/12/2026). Paquete de producción preparado y ensayado. **Producción sin tocar y programa sin publicar** |
 | 2 a 6 | | | Sin empezar |
 
 ## Entrega 1 · INV-33: unidades
@@ -38,7 +38,11 @@ Se deshace con `supabase/production-migrations/inventario-fase5/R33_deshacer_inv
 - El programa funciona sin la migración: solo «Fusionar» seguiría negándose entre formas distintas.
 - Después de aplicarla, el POSTFLIGHT de la entrega 3 de la fase 4 dará una huella distinta en
   `inv35_fusionar_productos`. Es lo esperado.
-- Falta el paquete de producción (README, PREFLIGHT y POSTFLIGHT).
+- Paquete de producción preparado el 25/12/2026, junto con INV-37:
+  `supabase/production-migrations/inventario-fase5/README.md`, sección «Entrega 1 · Paquete para producción».
+  Lleva comprobación previa y posterior (solo lectura). Se ensayó en una copia local de producción: aplicar,
+  comprobar 16 de 16, negarse a repetir, deshacer y volver a aplicar con la estructura idéntica. La comprobación
+  previa en producción (solo lectura) da todo `true`. Falta la autorización para aplicarlo y publicar.
 
 ### Pruebas
 
