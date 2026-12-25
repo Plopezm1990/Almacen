@@ -123935,13 +123935,14 @@ function Productos({ productos, proveedores, proveedorPorId, addProducto, update
     const cerrar = () => { if (!fusionINV35.guardando) setFusionINV35(null); };
     return import_react4.default.createElement(Modal, { onClose: cerrar, title: "Fusionar productos repetidos", ancho: "max-w-xl" },
       import_react4.default.createElement("p", { className: "text-[12.5px] mb-3", style: { color: C2.inkSoft } }, "«", origen.nombre, "» desaparece y todo lo suyo pasa al producto que elijas."),
-      import_react4.default.createElement(Field, { label: "Se queda este producto" }, import_react4.default.createElement("select", {
+      import_react4.default.createElement(Field, { label: "Se queda este producto" }, import_react4.default.createElement(SelectorProductoF5E3, {
+        productos: candidatos,
         value: fusionINV35.destinoId,
         disabled: fusionINV35.guardando,
-        onChange: (e2) => setFusionINV35({ ...fusionINV35, destinoId: e2.target.value, operationId: null, error: "" }),
-        className: "w-full rounded-lg px-3 py-2 text-[13px]",
-        style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink }
-      }, import_react4.default.createElement("option", { value: "" }, "\u2014 Elige \u2014"), candidatos.map((p22) => import_react4.default.createElement("option", { key: p22.id, value: p22.id }, p22.nombre, " (quedan ", fmt(p22.stock), " ", p22.unidad || "", ")")))),
+        onChange: (id22) => setFusionINV35({ ...fusionINV35, destinoId: id22, operationId: null, error: "" }),
+        ariaLabel: "Se queda este producto",
+        detalle: (p22) => `Quedan ${fmt(p22.stock)} ${p22.unidad || ""}`.trim()
+      })),
       destino && import_react4.default.createElement("ul", { className: "text-[12.5px] mb-3 pl-5", style: { listStyle: "disc", color: C2.ink } },
         import_react4.default.createElement("li", null, "El stock de «", origen.nombre, "» (", fmt(origen.stock), " ", origen.unidad || "", ") se suma al de «", destino.nombre, "»."),
         import_react4.default.createElement("li", null, "«", origen.nombre, "» queda eliminado y deja de venderse en el TPV."),
@@ -123963,27 +123964,19 @@ function Productos({ productos, proveedores, proveedorPorId, addProducto, update
       const t22 = textoCambioPrecioS4(c22);
       return /* @__PURE__ */ import_react4.default.createElement("div", { key: i33, className: "flex flex-wrap items-baseline justify-between gap-x-3 text-[12px] py-1", style: { borderBottom: `1px solid ${C2.line}` } }, /* @__PURE__ */ import_react4.default.createElement("span", { className: "font-medium" }, t22.etiqueta), /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono" }, t22.antes, " \u2192 ", /* @__PURE__ */ import_react4.default.createElement("b", null, t22.despues)), /* @__PURE__ */ import_react4.default.createElement("span", { className: "w-full text-[11px]", style: { color: C2.inkSoft } }, fechaKardexV6({ creadoEn: c22.en })));
     }))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "mt-3" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setKardexId(null) }, "Cerrar")));
-  })(), showAjusteCruce && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => setShowAjusteCruce(false), title: "Ajuste entre productos", ancho: "max-w-2xl" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-3", style: { color: C2.inkSoft } }, "Para cuando en el conteo sobra de uno y falta de otro porque se confundieron entre s\xED. Se descuenta de uno y se suma al otro en la misma operaci\xF3n."), /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid md:grid-cols-2 gap-x-3" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Sale de este producto" }, /* @__PURE__ */ import_react4.default.createElement(
-    "select",
-    {
-      value: cruce.origenId,
-      onChange: (e2) => setCruce({ ...cruce, origenId: e2.target.value }),
-      className: "w-full rounded-lg px-3 py-2 text-[13px]",
-      style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink }
-    },
-    /* @__PURE__ */ import_react4.default.createElement("option", { value: "" }, "\u2014 Elige \u2014"),
-    productos.slice().sort((a22, b2) => a22.nombre.localeCompare(b2.nombre, "es")).map((p22) => /* @__PURE__ */ import_react4.default.createElement("option", { key: p22.id, value: p22.id }, p22.nombre, " (quedan ", fmt(p22.stock), ")"))
-  )), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Cantidad que sale" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", value: cruce.cantOrigen, onChange: (e2) => setCruce({ ...cruce, cantOrigen: e2.target.value }) }))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid md:grid-cols-2 gap-x-3" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Entra en este producto" }, /* @__PURE__ */ import_react4.default.createElement(
-    "select",
-    {
-      value: cruce.destinoId,
-      onChange: (e2) => setCruce({ ...cruce, destinoId: e2.target.value }),
-      className: "w-full rounded-lg px-3 py-2 text-[13px]",
-      style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink }
-    },
-    /* @__PURE__ */ import_react4.default.createElement("option", { value: "" }, "\u2014 Elige \u2014"),
-    productos.slice().sort((a22, b2) => a22.nombre.localeCompare(b2.nombre, "es")).map((p22) => /* @__PURE__ */ import_react4.default.createElement("option", { key: p22.id, value: p22.id }, p22.nombre, " (quedan ", fmt(p22.stock), ")"))
-  )), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Cantidad que entra" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", value: cruce.cantDestino, onChange: (e2) => setCruce({ ...cruce, cantDestino: e2.target.value }) }))), previoCruce && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-3", style: { background: C2.bg, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-1" }, "Sale: ", /* @__PURE__ */ import_react4.default.createElement("b", { className: "mono" }, "\u20AC", fmt(previoCruce.valorSale)), " de ", previoCruce.origen.nombre, /* @__PURE__ */ import_react4.default.createElement("span", { style: { color: C2.inkSoft } }, " (\u20AC", fmt(previoCruce.origen.costo), "/ud)")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2" }, "Entra: ", /* @__PURE__ */ import_react4.default.createElement("b", { className: "mono" }, "\u20AC", fmt(previoCruce.valorEntra)), " de ", previoCruce.destino.nombre, /* @__PURE__ */ import_react4.default.createElement("span", { style: { color: C2.inkSoft } }, " (\u20AC", fmt(previoCruce.destino.costo), "/ud)")), previoCruce.faltaCoste ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]", style: { color: C2.amber } }, "Falta el coste de alg\xFAn producto: se har\xE1 el ajuste de stock, pero la diferencia de valor no se anotar\xE1 como gasto.") : previoCruce.mismoCosto && Math.abs(previoCruce.diferencia) < 0.01 ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]", style: { color: C2.accent } }, "\u2713 Mismo coste: el ajuste no genera ninguna diferencia de dinero.") : /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]", style: { color: previoCruce.diferencia < 0 ? C2.red : C2.accent } }, previoCruce.diferencia < 0 ? `Diferencia: se pierden \u20AC${fmt(Math.abs(previoCruce.diferencia))} \u2014 ir\xE1 a gastos generales.` : `Diferencia: se ganan \u20AC${fmt(previoCruce.diferencia)} \u2014 restar\xE1 de gastos generales.`), previoCruce.stockInsuficiente && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mt-2", style: { color: C2.red } }, "\u26A0 No hay tanto stock de ", previoCruce.origen.nombre, ": quedan ", fmt(previoCruce.origen.stock), ".")), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Motivo (opcional)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: cruce.motivo, onChange: (e2) => setCruce({ ...cruce, motivo: e2.target.value }), placeholder: "Se confundieron en el conteo\u2026" })), errorCruce && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2", role: "alert", style: { color: C2.red } }, errorCruce), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: confirmarCruce, disabled: !previoCruce || previoCruce.stockInsuficiente || guardandoCruceINV08 }, guardandoCruceINV08 ? "Guardando\u2026" : "Hacer el ajuste"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setShowAjusteCruce(false) }, "Cancelar"))), avisoContenido && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => setAvisoContenido(null), title: "Ojo: has cambiado el contenido del envase" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-3" }, /* @__PURE__ */ import_react4.default.createElement("b", null, avisoContenido.nombre), " pas\xF3 de ", fmt(avisoContenido.contenidoAntes), " a", " ", fmt(avisoContenido.contenidoAhora), " ", avisoContenido.unidadContenido, " por envase."), /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-3", style: { background: C2.amberSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px]" }, avisoContenido.fichas.length === 1 ? "Hay 1 receta que usa este producto." : "Hay " + avisoContenido.fichas.length + " recetas que usan este producto.", " Sus cantidades est\xE1n guardadas por envase, as\xED que ahora significan una cantidad real distinta \u2014 y el coste no cambia, as\xED que no se notar\xEDa en ning\xFAn informe.")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-1 mb-3" }, avisoContenido.fichas.map((f22) => {
+  })(), showAjusteCruce && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => setShowAjusteCruce(false), title: "Ajuste entre productos", ancho: "max-w-2xl" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-3", style: { color: C2.inkSoft } }, "Para cuando en el conteo sobra de uno y falta de otro porque se confundieron entre s\xED. Se descuenta de uno y se suma al otro en la misma operaci\xF3n."), /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid md:grid-cols-2 gap-x-3" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Sale de este producto" }, /* @__PURE__ */ import_react4.default.createElement(SelectorProductoF5E3, {
+    productos,
+    value: cruce.origenId,
+    onChange: (id22) => setCruce({ ...cruce, origenId: id22 }),
+    ariaLabel: "Sale de este producto",
+    detalle: (p22) => `Quedan ${fmt(p22.stock)} ${p22.unidad || ""}`.trim()
+  })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Cantidad que sale" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", value: cruce.cantOrigen, onChange: (e2) => setCruce({ ...cruce, cantOrigen: e2.target.value }) }))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid md:grid-cols-2 gap-x-3" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Entra en este producto" }, /* @__PURE__ */ import_react4.default.createElement(SelectorProductoF5E3, {
+    productos,
+    value: cruce.destinoId,
+    onChange: (id22) => setCruce({ ...cruce, destinoId: id22 }),
+    ariaLabel: "Entra en este producto",
+    detalle: (p22) => `Quedan ${fmt(p22.stock)} ${p22.unidad || ""}`.trim()
+  })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Cantidad que entra" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", value: cruce.cantDestino, onChange: (e2) => setCruce({ ...cruce, cantDestino: e2.target.value }) }))), previoCruce && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-3", style: { background: C2.bg, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-1" }, "Sale: ", /* @__PURE__ */ import_react4.default.createElement("b", { className: "mono" }, "\u20AC", fmt(previoCruce.valorSale)), " de ", previoCruce.origen.nombre, /* @__PURE__ */ import_react4.default.createElement("span", { style: { color: C2.inkSoft } }, " (\u20AC", fmt(previoCruce.origen.costo), "/ud)")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2" }, "Entra: ", /* @__PURE__ */ import_react4.default.createElement("b", { className: "mono" }, "\u20AC", fmt(previoCruce.valorEntra)), " de ", previoCruce.destino.nombre, /* @__PURE__ */ import_react4.default.createElement("span", { style: { color: C2.inkSoft } }, " (\u20AC", fmt(previoCruce.destino.costo), "/ud)")), previoCruce.faltaCoste ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]", style: { color: C2.amber } }, "Falta el coste de alg\xFAn producto: se har\xE1 el ajuste de stock, pero la diferencia de valor no se anotar\xE1 como gasto.") : previoCruce.mismoCosto && Math.abs(previoCruce.diferencia) < 0.01 ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]", style: { color: C2.accent } }, "\u2713 Mismo coste: el ajuste no genera ninguna diferencia de dinero.") : /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]", style: { color: previoCruce.diferencia < 0 ? C2.red : C2.accent } }, previoCruce.diferencia < 0 ? `Diferencia: se pierden \u20AC${fmt(Math.abs(previoCruce.diferencia))} \u2014 ir\xE1 a gastos generales.` : `Diferencia: se ganan \u20AC${fmt(previoCruce.diferencia)} \u2014 restar\xE1 de gastos generales.`), previoCruce.stockInsuficiente && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mt-2", style: { color: C2.red } }, "\u26A0 No hay tanto stock de ", previoCruce.origen.nombre, ": quedan ", fmt(previoCruce.origen.stock), ".")), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Motivo (opcional)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: cruce.motivo, onChange: (e2) => setCruce({ ...cruce, motivo: e2.target.value }), placeholder: "Se confundieron en el conteo\u2026" })), errorCruce && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2", role: "alert", style: { color: C2.red } }, errorCruce), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: confirmarCruce, disabled: !previoCruce || previoCruce.stockInsuficiente || guardandoCruceINV08 }, guardandoCruceINV08 ? "Guardando\u2026" : "Hacer el ajuste"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setShowAjusteCruce(false) }, "Cancelar"))), avisoContenido && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => setAvisoContenido(null), title: "Ojo: has cambiado el contenido del envase" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-3" }, /* @__PURE__ */ import_react4.default.createElement("b", null, avisoContenido.nombre), " pas\xF3 de ", fmt(avisoContenido.contenidoAntes), " a", " ", fmt(avisoContenido.contenidoAhora), " ", avisoContenido.unidadContenido, " por envase."), /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-3", style: { background: C2.amberSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px]" }, avisoContenido.fichas.length === 1 ? "Hay 1 receta que usa este producto." : "Hay " + avisoContenido.fichas.length + " recetas que usan este producto.", " Sus cantidades est\xE1n guardadas por envase, as\xED que ahora significan una cantidad real distinta \u2014 y el coste no cambia, as\xED que no se notar\xEDa en ning\xFAn informe.")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-1 mb-3" }, avisoContenido.fichas.map((f22) => {
     const factorAviso = avisoContenido.contenidoAntes / avisoContenido.contenidoAhora;
     const usos = (f22.componentes || []).filter((c22) => c22.productoId === avisoContenido.productoId);
     const cantAntes = usos.reduce((s22, c22) => s22 + (Number(c22.cantidad) || 0), 0);
@@ -124335,7 +124328,7 @@ function Pedidos({ pedidos: pedidos2, proveedores, productos, crearPedido, actua
   })(), showForm && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] font-semibold mb-3" }, editingId ? "Editando pedido pendiente" : "Nuevo pedido"), /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid md:grid-cols-2 gap-x-4" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Proveedor" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: proveedorId, onChange: (e2) => {
     setProveedorId(e2.target.value);
     setVerTodosProductos(false);
-  }, className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } }, /* @__PURE__ */ import_react4.default.createElement("option", { value: "" }, "Selecciona un proveedor"), proveedoresParaElegirINV30(proveedores, proveedorId).map((p22) => /* @__PURE__ */ import_react4.default.createElement("option", { key: p22.id, value: p22.id }, nombreProveedorOpcionINV30(p22))))), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Fecha esperada de entrega" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "date", value: fechaEsperada, onChange: (e2) => setFechaEsperada(e2.target.value) }))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "mb-2 flex items-center justify-between flex-wrap gap-1" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] font-medium", style: { color: C2.inkSoft } }, "Productos del pedido"), proveedorId && /* @__PURE__ */ import_react4.default.createElement("button", { type: "button", onClick: () => setVerTodosProductos((s22) => !s22), className: "text-[11.5px] font-medium", style: { color: C2.accent } }, verTodosProductos ? "Ver solo los de este proveedor" : "No lo encuentro, ver todos los productos")), productosSeleccionables.length === 0 && proveedorId && !verTodosProductos && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2 p-2 rounded-lg", style: { background: C2.amberSoft, color: C2.ink } }, 'Ning\xFAn producto tiene este proveedor asignado todav\xEDa. Ponlo en la ficha de cada producto, o toca "ver todos los productos" arriba para elegir de todas formas.'), items.map((it2, idx) => /* @__PURE__ */ import_react4.default.createElement("div", { key: idx }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2 items-center mb-2" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: it2.productoId, onChange: (e2) => updateItem(idx, "productoId", e2.target.value), "aria-label": `Producto de la l\xEDnea ${idx + 1} del pedido`, className: "flex-1 rounded-lg px-2 py-2 text-[12.5px]", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } }, /* @__PURE__ */ import_react4.default.createElement("option", { value: "" }, "\u2014 Elige un producto \u2014"), productosSeleccionables.map((p22) => /* @__PURE__ */ import_react4.default.createElement("option", { key: p22.id, value: p22.id }, p22.nombre)), /* @__PURE__ */ import_react4.default.createElement("option", { value: "__nuevo__" }, "+ Es un producto nuevo, nunca ha entrado\u2026")), /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", style: { width: 80 }, value: it2.cantidad, onChange: (e2) => updateItem(idx, "cantidad", e2.target.value), placeholder: "Cant." }), /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", step: "0.01", style: { width: 100 }, value: it2.costoUnitario, onChange: (e2) => updateItem(idx, "costoUnitario", e2.target.value), placeholder: "Coste u." }), /* @__PURE__ */ import_react4.default.createElement("button", { type: "button", onClick: () => removeItem(idx), "aria-label": "Quitar de la lista", className: "flex items-center justify-center shrink-0", style: { width: 44, height: 44 } }, /* @__PURE__ */ import_react4.default.createElement(X2, { size: 16, color: C2.inkSoft }))), creandoNuevoIdx === idx && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-2", style: { background: C2.accentSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] font-medium mb-2" }, "Nuevo producto \u2014 se dar\xE1 de alta en el cat\xE1logo"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid grid-cols-3 gap-2 mb-2" }, /* @__PURE__ */ import_react4.default.createElement(
+  }, className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } }, /* @__PURE__ */ import_react4.default.createElement("option", { value: "" }, "Selecciona un proveedor"), proveedoresParaElegirINV30(proveedores, proveedorId).map((p22) => /* @__PURE__ */ import_react4.default.createElement("option", { key: p22.id, value: p22.id }, nombreProveedorOpcionINV30(p22))))), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Fecha esperada de entrega" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "date", value: fechaEsperada, onChange: (e2) => setFechaEsperada(e2.target.value) }))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "mb-2 flex items-center justify-between flex-wrap gap-1" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] font-medium", style: { color: C2.inkSoft } }, "Productos del pedido"), proveedorId && /* @__PURE__ */ import_react4.default.createElement("button", { type: "button", onClick: () => setVerTodosProductos((s22) => !s22), className: "text-[11.5px] font-medium", style: { color: C2.accent } }, verTodosProductos ? "Ver solo los de este proveedor" : "No lo encuentro, ver todos los productos")), productosSeleccionables.length === 0 && proveedorId && !verTodosProductos && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2 p-2 rounded-lg", style: { background: C2.amberSoft, color: C2.ink } }, 'Ning\xFAn producto tiene este proveedor asignado todav\xEDa. Ponlo en la ficha de cada producto, o toca "ver todos los productos" arriba para elegir de todas formas.'), items.map((it2, idx) => /* @__PURE__ */ import_react4.default.createElement("div", { key: idx }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2 items-center mb-2" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex-1 min-w-0" }, /* @__PURE__ */ import_react4.default.createElement(SelectorProductoF5E3, { productos: productosSeleccionables, value: it2.productoId, onChange: (id22) => updateItem(idx, "productoId", id22), ariaLabel: `Producto de la l\xEDnea ${idx + 1} del pedido`, detalle: (p22) => `Quedan ${fmt(p22.stock)} ${p22.unidad || ""}`.trim(), accion: { id: "__nuevo__", texto: "+ Es un producto nuevo, nunca ha entrado\u2026" } })), /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", style: { width: 80 }, value: it2.cantidad, onChange: (e2) => updateItem(idx, "cantidad", e2.target.value), placeholder: "Cant." }), /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", step: "0.01", style: { width: 100 }, value: it2.costoUnitario, onChange: (e2) => updateItem(idx, "costoUnitario", e2.target.value), placeholder: "Coste u." }), /* @__PURE__ */ import_react4.default.createElement("button", { type: "button", onClick: () => removeItem(idx), "aria-label": "Quitar de la lista", className: "flex items-center justify-center shrink-0", style: { width: 44, height: 44 } }, /* @__PURE__ */ import_react4.default.createElement(X2, { size: 16, color: C2.inkSoft }))), creandoNuevoIdx === idx && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-2", style: { background: C2.accentSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] font-medium mb-2" }, "Nuevo producto \u2014 se dar\xE1 de alta en el cat\xE1logo"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid grid-cols-3 gap-2 mb-2" }, /* @__PURE__ */ import_react4.default.createElement(
     Input,
     {
       value: nuevoProd.nombre,
@@ -125604,17 +125597,14 @@ function FichasCosto({ fichasCosto, productos, addFichaCosto, updateFichaCosto, 
     return a22.nombre.localeCompare(b2.nombre, "es");
   }).map((p22) => /* @__PURE__ */ import_react4.default.createElement("option", { key: p22.id, value: p22.id }, p22.nombre, p22.tipo !== "elaborado" ? " (no es elaborado)" : "")))), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Rendimiento (unidades que produce esta receta)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", value: form.rendimiento, onChange: (e2) => setForm({ ...form, rendimiento: e2.target.value }), placeholder: "1" }))), enlaceRoto && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-3", style: { background: C2.amberSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]" }, /* @__PURE__ */ import_react4.default.createElement("b", null, "Esta ficha apunta a un producto que ya no existe."), " Puede que se borrara. Elige otro producto en el desplegable de arriba, o usa el bot\xF3n ", /* @__PURE__ */ import_react4.default.createElement("b", null, '"Crear producto de venta"'), " para generar uno nuevo a partir de esta receta. Mientras tanto no se puede producir.")), nubeINV13 && form.productoVinculadoId && !enlaceRoto && /* @__PURE__ */ import_react4.default.createElement("fieldset", { className: "mb-4 rounded-lg p-3", style: { border: `1px solid ${C2.line}` } }, /* @__PURE__ */ import_react4.default.createElement("legend", { className: "text-[12px] font-semibold px-1" }, "Al vender este producto"), [["FABRICADO", "Se fabrica antes", "Baja el propio producto. Sus ingredientes salen al registrar la producci\xF3n."], [MODO_AL_MOMENTO_INV13, "Se prepara al momento", "Bajan sus ingredientes, no el producto: bocadillos, caf\xE9s, desayunos\u2026"]].map(([valor, titulo, ayuda]) => /* @__PURE__ */ import_react4.default.createElement("label", { key: valor, className: "flex items-start gap-2 mb-2 cursor-pointer" }, /* @__PURE__ */ import_react4.default.createElement("input", { type: "radio", name: "modoVentaINV13", value: valor, checked: (form.modoVenta === MODO_AL_MOMENTO_INV13 ? MODO_AL_MOMENTO_INV13 : "FABRICADO") === valor, onChange: () => setForm((f22) => ({ ...f22, modoVenta: valor })), className: "mt-1" }), /* @__PURE__ */ import_react4.default.createElement("span", null, /* @__PURE__ */ import_react4.default.createElement("span", { className: "block text-[12.5px]", style: { color: C2.ink, fontWeight: 600 } }, titulo), /* @__PURE__ */ import_react4.default.createElement("span", { className: "block text-[11.5px]", style: { color: C2.inkSoft, fontWeight: 400 } }, ayuda)))), form.modoVenta === MODO_AL_MOMENTO_INV13 && recetaServidorINV13(form).aMano > 0 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mt-1", style: { color: C2.amber } }, "Los ingredientes escritos a mano no bajan stock al vender."), form.modoVenta === MODO_AL_MOMENTO_INV13 && servidorINV13.activo === false && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mt-1", style: { color: C2.inkSoft } }, "Las recetas al vender est\xE1n apagadas en este local: hasta que el Propietario las encienda, al vender bajar\xE1 el propio producto.")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "mb-2 text-[12px] font-medium", style: { color: C2.inkSoft } }, "Ingredientes / insumos"), form.componentes.map((c22, idx) => {
     const enlazado = estaEnlazado(c22);
-    return /* @__PURE__ */ import_react4.default.createElement(Card, { key: idx, className: "mb-3", style: { background: C2.bg } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between mb-2" }, /* @__PURE__ */ import_react4.default.createElement("span", { className: "text-[12px] font-semibold" }, "Ingrediente ", idx + 1), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center gap-2" }, enlazado && /* @__PURE__ */ import_react4.default.createElement(Pill2, { color: C2.accent }, "enlazado al cat\xE1logo"), /* @__PURE__ */ import_react4.default.createElement("button", { type: "button", onClick: () => removeComponente(idx), "aria-label": "Quitar componente" }, /* @__PURE__ */ import_react4.default.createElement(X2, { size: 16, color: C2.inkSoft })))), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Elegir del cat\xE1logo (recomendado)" }, /* @__PURE__ */ import_react4.default.createElement(
-      "select",
-      {
+    return /* @__PURE__ */ import_react4.default.createElement(Card, { key: idx, className: "mb-3", style: { background: C2.bg } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between mb-2" }, /* @__PURE__ */ import_react4.default.createElement("span", { className: "text-[12px] font-semibold" }, "Ingrediente ", idx + 1), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center gap-2" }, enlazado && /* @__PURE__ */ import_react4.default.createElement(Pill2, { color: C2.accent }, "enlazado al cat\xE1logo"), /* @__PURE__ */ import_react4.default.createElement("button", { type: "button", onClick: () => removeComponente(idx), "aria-label": "Quitar componente" }, /* @__PURE__ */ import_react4.default.createElement(X2, { size: 16, color: C2.inkSoft })))), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Elegir del cat\xE1logo (recomendado)" }, /* @__PURE__ */ import_react4.default.createElement(SelectorProductoF5E3, {
+        productos: productos.filter((p22) => (p22.tipo || "materia_prima") === "materia_prima"),
         value: c22.productoId,
-        onChange: (e2) => updateComponente(idx, "productoId", e2.target.value),
-        className: "w-full rounded-lg px-3 py-2 text-[13px]",
-        style: { border: `1px solid ${C2.line}`, background: C2.surface }
-      },
-      /* @__PURE__ */ import_react4.default.createElement("option", { value: "" }, "\u2014 Escribirlo a mano \u2014"),
-      productos.filter((p22) => (p22.tipo || "materia_prima") === "materia_prima").slice().sort((a22, b2) => a22.nombre.localeCompare(b2.nombre, "es")).map((p22) => /* @__PURE__ */ import_react4.default.createElement("option", { key: p22.id, value: p22.id }, p22.nombre))
-    )), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] mb-2", style: { color: C2.inkSoft } }, 'Solo salen materias primas. Si aqu\xED ves algo que no es un ingrediente (limpieza, vasos\u2026), ed\xEDtalo en Productos y c\xE1mbiale el tipo \u2014 desaparecer\xE1 de esta lista. El envase va en "Empaque", m\xE1s abajo.'), !enlazado && /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Nombre del ingrediente" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: c22.nombre, onChange: (e2) => updateComponente(idx, "nombre", e2.target.value), placeholder: "Ej. cacao en polvo" })), /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid grid-cols-3 gap-x-2" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Unidad" }, /* @__PURE__ */ import_react4.default.createElement(
+        onChange: (id22) => updateComponente(idx, "productoId", id22),
+        ariaLabel: `Ingrediente ${idx + 1} del cat\xE1logo`,
+        vacio: "Escribirlo a mano",
+        detalle: (p22) => p22.unidad || ""
+      })), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] mb-2", style: { color: C2.inkSoft } }, 'Solo salen materias primas. Si aqu\xED ves algo que no es un ingrediente (limpieza, vasos\u2026), ed\xEDtalo en Productos y c\xE1mbiale el tipo \u2014 desaparecer\xE1 de esta lista. El envase va en "Empaque", m\xE1s abajo.'), !enlazado && /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Nombre del ingrediente" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: c22.nombre, onChange: (e2) => updateComponente(idx, "nombre", e2.target.value), placeholder: "Ej. cacao en polvo" })), /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid grid-cols-3 gap-x-2" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Unidad" }, /* @__PURE__ */ import_react4.default.createElement(
       Input,
       {
         value: tieneConversion(c22) && c22.unidadEntrada === "contenido" ? productoDe(c22).unidadContenido : c22.unidad,
@@ -127991,18 +127981,15 @@ function Albaranes({
     const costoUd = totalUds > 0 ? imp / totalUds : 0;
     return /* @__PURE__ */ import_react4.default.createElement(Card, { key: idx, className: "mb-3", style: { background: C2.bg } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between mb-2" }, /* @__PURE__ */ import_react4.default.createElement("span", { className: "text-[12px] font-semibold" }, "L\xEDnea ", idx + 1), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center gap-2" }, conocido && /* @__PURE__ */ import_react4.default.createElement(Pill2, { color: C2.accent }, "referencia conocida"), !bloqueado && /* @__PURE__ */ import_react4.default.createElement("button", { type: "button", onClick: () => quitarLinea(idx), "aria-label": "Quitar l\xEDnea" }, /* @__PURE__ */ import_react4.default.createElement(X2, { size: 16, color: C2.inkSoft })))), !conocido && !bloqueado && (() => {
       const sugerencias = ln2.descripcion ? productosSimilares(ln2.descripcion, productos) : [];
-      return /* @__PURE__ */ import_react4.default.createElement(Field, { label: "\xBFEs un producto que ya tienes?" }, /* @__PURE__ */ import_react4.default.createElement(
-        "select",
-        {
-          value: ln2.productoId || "",
-          onChange: (e2) => setLinea(idx, "productoId", e2.target.value),
-          className: "w-full rounded-lg px-3 py-2 text-[13px]",
-          style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink }
-        },
-        /* @__PURE__ */ import_react4.default.createElement("option", { value: "" }, "\u2014 Es un producto nuevo, dar de alta \u2014"),
-        sugerencias.length > 0 && /* @__PURE__ */ import_react4.default.createElement("optgroup", { label: "Se parece a..." }, sugerencias.map(({ producto }) => /* @__PURE__ */ import_react4.default.createElement("option", { key: producto.id, value: producto.id }, producto.nombre))),
-        /* @__PURE__ */ import_react4.default.createElement("optgroup", { label: "Todo el cat\xE1logo" }, productos.map((p22) => /* @__PURE__ */ import_react4.default.createElement("option", { key: p22.id, value: p22.id }, p22.nombre)))
-      ));
+      return /* @__PURE__ */ import_react4.default.createElement(Field, { label: "\xBFEs un producto que ya tienes?" }, /* @__PURE__ */ import_react4.default.createElement(SelectorProductoF5E3, {
+        productos,
+        value: ln2.productoId || "",
+        onChange: (id22) => setLinea(idx, "productoId", id22),
+        ariaLabel: "\xBFEs un producto que ya tienes?",
+        vacio: "Es un producto nuevo, dar de alta",
+        sugeridos: { titulo: "Se parece a...", productos: sugerencias.map(({ producto }) => producto) },
+        detalle: (p22) => p22.unidad || ""
+      }));
     })(), /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid grid-cols-2 gap-x-3" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "C\xF3digo del proveedor" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: ln2.codigoProveedor, onChange: (e2) => aplicarCodigo(idx, e2.target.value), disabled: bloqueado, placeholder: "01201" })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "\xBFC\xF3mo te lo cobran?" }, /* @__PURE__ */ import_react4.default.createElement(
       "select",
       {
@@ -131495,13 +131482,14 @@ function Devoluciones({ productos = [], proveedores = [], devoluciones = [], mov
     },
     className: "w-full rounded-lg px-3 py-2 text-[13px]",
     style: estiloSelector
-  }, h3("option", { value: "" }, lineasVenta.length ? "Selecciona una venta" : "No hay ventas con cantidad pendiente"), lineasVenta.map((l22) => h3("option", { key: l22.clave, value: l22.clave }, `${l22.fecha} \xB7 ${l22.productoNombre} \xB7 pendiente ${l22.pendiente}`))), ventasConRecetaINV13 > 0 && h3("div", { className: "text-[11.5px] mt-1", style: { color: C2.inkSoft }, "data-aviso-devolucion": "receta" }, `${ventasConRecetaINV13 === 1 ? "Una venta con receta no sale" : `${ventasConRecetaINV13} ventas con receta no salen`} en esta lista: sus ingredientes ya se gastaron y no vuelven al stock. Para devolver el dinero, usa «Reembolso económico».`)) : h3(Field, { label: "Producto" }, h3("select", {
+  }, h3("option", { value: "" }, lineasVenta.length ? "Selecciona una venta" : "No hay ventas con cantidad pendiente"), lineasVenta.map((l22) => h3("option", { key: l22.clave, value: l22.clave }, `${l22.fecha} \xB7 ${l22.productoNombre} \xB7 pendiente ${l22.pendiente}`))), ventasConRecetaINV13 > 0 && h3("div", { className: "text-[11.5px] mt-1", style: { color: C2.inkSoft }, "data-aviso-devolucion": "receta" }, `${ventasConRecetaINV13 === 1 ? "Una venta con receta no sale" : `${ventasConRecetaINV13} ventas con receta no salen`} en esta lista: sus ingredientes ya se gastaron y no vuelven al stock. Para devolver el dinero, usa «Reembolso económico».`)) : h3(Field, { label: "Producto" }, h3(SelectorProductoF5E3, {
+    productos,
     value: productoId,
     disabled: enviando,
-    onChange: (e2) => setProductoId(e2.target.value),
-    className: "w-full rounded-lg px-3 py-2 text-[13px]",
-    style: estiloSelector
-  }, h3("option", { value: "" }, "Selecciona un producto"), productos.map((p22) => h3("option", { key: p22.id, value: p22.id }, `${p22.nombre} \xB7 stock ${fmt(p22.stock)}`))));
+    onChange: setProductoId,
+    ariaLabel: "Producto",
+    detalle: (p22) => `Stock ${fmt(p22.stock)} ${p22.unidad || ""}`.trim()
+  }));
   const camposReembolso = vista === "cliente" ? h3(
     import_react4.default.Fragment,
     null,
@@ -132923,6 +132911,249 @@ function EscanerCodigoBarras({ onDetectado, onClose }) {
     setIntento((i33) => i33 + 1);
   }, className: "ml-1 font-medium", style: { color: C2.accent } }, "Reintentar")), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "O escribe el c\xF3digo a mano" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: manual, onChange: (e2) => setManual(e2.target.value), placeholder: "EAN o c\xF3digo", autoFocus: estado !== "activo" })), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: () => manual.trim() && onDetectado(manual.trim()) }, "Usar este c\xF3digo"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: onClose }, "Cancelar")));
 }
+// INV-33 (fase 5, entrega 3): un solo selector de producto para todas las pantallas. Se escribe para
+// buscar por nombre, código o EAN (sin contar acentos), se escanea o se elige entre los últimos usados
+// en este equipo. Se maneja con el teclado. Contrato: tests/inventario/inv33s-selector-producto-ui-runtime.mjs
+var CLAVE_RECIENTES_F5E3 = "la-selector-producto-recientes-v1";
+function normalizarBusquedaF5E3(texto) {
+  return String(texto ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+}
+function buscarProductosF5E3(productos, texto, { recientes = [], limite = 50 } = {}) {
+  const lista = Array.isArray(productos) ? productos.filter((p) => p && p.id != null) : [];
+  const porNombre = (a, b) => String(a.nombre || "").localeCompare(String(b.nombre || ""), "es");
+  const q = normalizarBusquedaF5E3(texto);
+  if (!q) {
+    const vistos = new Set();
+    const arriba = [];
+    for (const id of Array.isArray(recientes) ? recientes : []) {
+      if (arriba.length >= 5 || vistos.has(String(id))) continue;
+      const p = lista.find((x) => String(x.id) === String(id));
+      if (p) {
+        arriba.push(p);
+        vistos.add(String(id));
+      }
+    }
+    const resto = lista.filter((p) => !vistos.has(String(p.id))).sort(porNombre);
+    return { recientes: arriba, lista: resto.slice(0, limite), total: lista.length, exacto: null };
+  }
+  const palabras = q.split(" ");
+  const crudo = String(texto ?? "").trim().toLowerCase();
+  let exacto = null;
+  const encontrados = [];
+  for (const p of lista) {
+    const nombre = normalizarBusquedaF5E3(p.nombre);
+    const codigo = normalizarBusquedaF5E3(p.codigo);
+    const ean = String(p.codigoBarras ?? "").trim().toLowerCase();
+    const esExacto = !!(ean && ean === crudo || codigo && codigo === q);
+    if (esExacto && !exacto) exacto = p;
+    const pajar = nombre + " " + codigo + " " + ean;
+    if (!esExacto && !palabras.every((w) => pajar.includes(w))) continue;
+    const orden = esExacto ? 0 : nombre.startsWith(q) ? 1 : nombre.split(" ").some((w) => w.startsWith(palabras[0])) ? 2 : 3;
+    encontrados.push({ p, orden });
+  }
+  encontrados.sort((a, b) => a.orden - b.orden || porNombre(a.p, b.p));
+  return { recientes: [], lista: encontrados.slice(0, limite).map((x) => x.p), total: encontrados.length, exacto };
+}
+function leerRecientesF5E3(almacen) {
+  try {
+    const crudo = almacen ? almacen.getItem(CLAVE_RECIENTES_F5E3) : null;
+    const lista = crudo ? JSON.parse(crudo) : [];
+    return Array.isArray(lista) ? lista.filter((x) => typeof x === "string" && x).slice(0, 8) : [];
+  } catch (e) {
+    return [];
+  }
+}
+function guardarRecienteF5E3(almacen, id) {
+  if (!almacen || id == null || id === "") return;
+  try {
+    const lista = [String(id), ...leerRecientesF5E3(almacen).filter((x) => x !== String(id))].slice(0, 8);
+    almacen.setItem(CLAVE_RECIENTES_F5E3, JSON.stringify(lista));
+  } catch (e) {
+  }
+}
+function SelectorProductoF5E3({ productos = [], value = "", onChange, disabled = false, detalle = null, vacio = null, sugeridos = null, accion = null, placeholder = "Busca por nombre, c\xF3digo o EAN", ariaLabel = "Producto" }) {
+  const h = import_react4.default.createElement;
+  const idRef = (0, import_react4.useRef)(null);
+  if (!idRef.current) idRef.current = "la-selprod-" + Math.random().toString(36).slice(2, 10);
+  const entradaRef = (0, import_react4.useRef)(null);
+  const [abierto, setAbierto] = (0, import_react4.useState)(false);
+  const [texto, setTexto] = (0, import_react4.useState)("");
+  const [activo, setActivo] = (0, import_react4.useState)(-1);
+  const [escaner, setEscaner] = (0, import_react4.useState)(false);
+  const [aviso, setAviso] = (0, import_react4.useState)("");
+  const almacen = (() => {
+    try {
+      return window.localStorage;
+    } catch (e) {
+      return null;
+    }
+  })();
+  const lista = Array.isArray(productos) ? productos.filter(Boolean) : [];
+  const elegido = value !== "" && value != null ? lista.find((p) => String(p.id) === String(value)) || null : null;
+  const r = abierto ? buscarProductosF5E3(lista, texto, { recientes: leerRecientesF5E3(almacen) }) : { recientes: [], lista: [], total: 0, exacto: null };
+  const filas = [];
+  const ids = [];
+  const meter = (p, clave) => {
+    ids.push(p ? String(p.id) : "");
+    filas.push({ p, n: ids.length - 1, clave });
+  };
+  const grupo = (titulo) => filas.push({ grupo: titulo, clave: "g-" + titulo });
+  if (abierto) {
+    if (vacio && !texto) meter(null, "vacio");
+    const sug = !texto && sugeridos && Array.isArray(sugeridos.productos) ? sugeridos.productos.filter(Boolean) : [];
+    if (sug.length) {
+      grupo(sugeridos.titulo || "Sugeridos");
+      sug.forEach((p) => meter(p, "s-" + p.id));
+    }
+    if (r.recientes.length) {
+      grupo("\xDAltimos usados");
+      r.recientes.forEach((p) => meter(p, "r-" + p.id));
+    }
+    if (r.lista.length) {
+      if (filas.length) grupo(texto ? "Resultados" : "Todos los productos");
+      r.lista.forEach((p) => meter(p, "l-" + p.id));
+    }
+    if (accion && accion.id) {
+      ids.push(String(accion.id));
+      filas.push({ p: null, n: ids.length - 1, clave: "accion", accion: true });
+    }
+  }
+  const idOpcion = (n) => idRef.current + "-op-" + n;
+  (0, import_react4.useEffect)(() => {
+    if (activo < 0) return;
+    const el = document.getElementById(idOpcion(activo));
+    if (el && typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "nearest" });
+  }, [activo]);
+  const abrir = () => {
+    if (disabled) return;
+    setAbierto(true);
+    setTexto("");
+    setActivo(-1);
+  };
+  const cerrar = () => {
+    setAbierto(false);
+    setTexto("");
+    setActivo(-1);
+  };
+  const elegir = (id) => {
+    if (typeof onChange === "function") onChange(id);
+    if (id && !(accion && String(accion.id) === String(id))) guardarRecienteF5E3(almacen, id);
+    setAviso("");
+    cerrar();
+  };
+  const alTeclear = (e) => {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      if (!abierto) return abrir();
+      setActivo((i) => Math.min(ids.length - 1, i + 1));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActivo((i) => Math.max(0, i - 1));
+    } else if (e.key === "Enter") {
+      if (!abierto) return;
+      e.preventDefault();
+      if (activo >= 0 && activo < ids.length) elegir(ids[activo]);
+      else if (r.exacto) elegir(String(r.exacto.id));
+      else if (texto && r.lista.length === 1) elegir(String(r.lista[0].id));
+    } else if (e.key === "Escape") {
+      if (!abierto) return;
+      e.preventDefault();
+      e.stopPropagation();
+      cerrar();
+    } else if (e.key === "Tab") {
+      cerrar();
+    }
+  };
+  const alLeer = (codigo) => {
+    setEscaner(false);
+    const hallado = buscarProductosF5E3(lista, codigo).exacto;
+    if (hallado) elegir(String(hallado.id));
+    else setAviso(`Ning\xFAn producto tiene el c\xF3digo ${String(codigo || "").trim()}.`);
+  };
+  const subtexto = (p) => [typeof detalle === "function" ? detalle(p) : "", p.codigo].filter(Boolean).join(" \xB7 ");
+  const quedan = r.total - r.recientes.length - r.lista.length;
+  const boton = { minWidth: 44, minHeight: 44, border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink };
+  return h(
+    "div",
+    { className: "la-selector-producto relative", onClick: (e) => {
+      if (e.target !== entradaRef.current) e.preventDefault();
+    } },
+    h(
+      "div",
+      { className: "flex gap-2 items-stretch" },
+      h(
+        "div",
+        { className: "relative flex-1 min-w-0" },
+        h("span", { className: "absolute", "aria-hidden": "true", style: { left: 10, top: "50%", transform: "translateY(-50%)", color: C2.inkSoft, display: "flex" } }, h(Search, { size: 16 })),
+        h("input", {
+          ref: entradaRef,
+          type: "text",
+          role: "combobox",
+          "aria-label": ariaLabel,
+          "aria-autocomplete": "list",
+          "aria-expanded": abierto ? "true" : "false",
+          "aria-controls": idRef.current + "-lista",
+          "aria-activedescendant": abierto && activo >= 0 ? idOpcion(activo) : void 0,
+          autoComplete: "off",
+          disabled,
+          placeholder,
+          value: abierto ? texto : elegido ? elegido.nombre : "",
+          onFocus: () => {
+            if (!abierto) abrir();
+          },
+          onClick: () => {
+            if (!abierto) abrir();
+          },
+          onBlur: cerrar,
+          onChange: (e) => {
+            setTexto(e.target.value);
+            setActivo(-1);
+            setAviso("");
+            if (!abierto) setAbierto(true);
+          },
+          onKeyDown: alTeclear,
+          className: "w-full rounded-lg pr-3 text-[13px]",
+          style: { minHeight: 44, paddingLeft: 34, border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink }
+        })
+      ),
+      vacio && elegido && h("button", { type: "button", disabled, "aria-label": "Quitar la elecci\xF3n", title: "Quitar la elecci\xF3n", onClick: () => elegir(""), className: "rounded-lg flex items-center justify-center", style: boton }, h(X2, { size: 16 })),
+      h("button", { type: "button", disabled, "aria-label": "Escanear c\xF3digo de barras", title: "Escanear c\xF3digo de barras", onClick: () => {
+        setAviso("");
+        setEscaner(true);
+      }, className: "rounded-lg flex items-center justify-center", style: boton }, h(ScanBarcode, { size: 18 }))
+    ),
+    abierto && h(
+      "ul",
+      {
+        id: idRef.current + "-lista",
+        role: "listbox",
+        "aria-label": ariaLabel,
+        onMouseDown: (e) => e.preventDefault(),
+        className: "la-selector-producto-lista absolute left-0 right-0 rounded-lg",
+        style: { top: "100%", marginTop: 4, zIndex: 60, maxHeight: 320, overflowY: "auto", listStyle: "none", padding: 4, background: C2.surface, border: `1px solid ${C2.line}`, boxShadow: "0 12px 32px rgba(0,0,0,.28)" }
+      },
+      filas.map((f) => f.grupo ? h("li", { key: f.clave, role: "presentation", className: "text-[12px] font-semibold px-2 pt-2 pb-1", style: { color: C2.inkSoft } }, f.grupo) : h(
+        "li",
+        {
+          key: f.clave,
+          id: idOpcion(f.n),
+          role: "option",
+          "aria-selected": f.n === activo ? "true" : "false",
+          onMouseEnter: () => setActivo(f.n),
+          onClick: () => elegir(ids[f.n]),
+          className: "rounded-lg px-2 py-2 cursor-pointer",
+          style: { minHeight: 44, background: f.n === activo ? C2.surfaceSoft : "transparent", color: C2.ink }
+        },
+        f.p ? h("span", { className: "block text-[13px] font-medium" }, f.p.nombre) : f.accion ? h("span", { className: "block text-[13px] font-medium", style: { color: C2.accent } }, accion.texto) : h("span", { className: "block text-[13px] font-medium", style: { color: C2.inkSoft } }, vacio),
+        f.p && subtexto(f.p) && h("span", { className: "block text-[12px]", style: { color: C2.inkSoft } }, subtexto(f.p))
+      )),
+      texto && r.total === 0 && !(accion && accion.id) && h("li", { role: "presentation", className: "text-[13px] px-2 py-3", style: { color: C2.inkSoft } }, `Ning\xFAn producto coincide con \xAB${texto.trim()}\xBB.`),
+      quedan > 0 && h("li", { role: "presentation", className: "text-[12px] px-2 py-2", style: { color: C2.inkSoft } }, `Hay ${quedan} m\xE1s. Escribe para afinar.`)
+    ),
+    aviso && h("div", { role: "status", className: "text-[12px] mt-1", style: { color: C2.amber } }, aviso),
+    escaner && h(EscanerCodigoBarras, { onDetectado: alLeer, onClose: () => setEscaner(false) })
+  );
+}
 function AuditoriaPaginacion({ cargarPaginaAuditoria, auditoriaDesdeServidor, auditoriaHayMas, auditoriaCargando, auditoriaError }) {
   const sinConexion = typeof window === "undefined" || !window.__nubeActiva;
   const deshabilitado = sinConexion || auditoriaCargando || auditoriaDesdeServidor && !auditoriaHayMas;
@@ -133485,7 +133716,7 @@ function Mermas({ productos, movimientos, registrarSalida, almacenCongelado, emp
     setObservaciones("");
     setError("");
   }
-  return /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement(SectionTitle, { action: /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: () => setShowForm((s22) => !s22) }, /* @__PURE__ */ import_react4.default.createElement(Plus, { size: 15 }), " Registrar merma") }, "Mermas"), /* @__PURE__ */ import_react4.default.createElement(MermasPendientesINV28, { empresaId, localId: localActivoId, esPropietario, productos, refrescarStock, recarga: recargaINV28 }), /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: C2.accentSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]" }, 'Todo lo que se ha perdido \u2014caducidad, roturas, deterioro, autoconsumo, degustaciones, errores...\u2014 en un solo sitio, en vez de enterrado dentro de "Salida manual" de cada producto.')), showForm && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] font-semibold mb-3" }, "Registrar merma"), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Producto" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: productoId, onChange: (e2) => setProductoId(e2.target.value), className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } }, /* @__PURE__ */ import_react4.default.createElement("option", { value: "" }, "Selecciona un producto"), productos.map((p22) => /* @__PURE__ */ import_react4.default.createElement("option", { key: p22.id, value: p22.id }, p22.nombre)))), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Cantidad" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", value: cantidad, onChange: (e2) => setCantidad(e2.target.value) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Motivo" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: motivo, onChange: (e2) => setMotivo(e2.target.value), className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } }, MOTIVOS_SALIDA_INV28.map((o2) => /* @__PURE__ */ import_react4.default.createElement("option", { key: o2.valor, value: o2.valor }, o2.etiqueta)))), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Observaciones (opcional)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: observaciones, onChange: (e2) => setObservaciones(e2.target.value), placeholder: "Ej. se qued\xF3 fuera de la c\xE1mara toda la noche" })), almacenCongelado && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2 p-2 rounded-lg", style: { background: C2.amberSoft, color: C2.ink } }, "El almac\xE9n est\xE1 congelado por un conteo en curso \u2014 no se puede registrar hasta que termine."), error && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2", role: "alert", style: { color: C2.red } }, error), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setShowForm(false), disabled: procesandoMerma }, "Cancelar"), /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: submit, disabled: almacenCongelado || procesandoMerma }, procesandoMerma ? "Registrando…" : "Registrar"))), /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid grid-cols-2 gap-2 mb-3" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Desde" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "date", value: desde, onChange: (e2) => setDesde(e2.target.value) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Hasta" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "date", value: hasta, onChange: (e2) => setHasta(e2.target.value) }))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-1.5 flex-wrap" }, /* @__PURE__ */ import_react4.default.createElement(
+  return /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement(SectionTitle, { action: /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: () => setShowForm((s22) => !s22) }, /* @__PURE__ */ import_react4.default.createElement(Plus, { size: 15 }), " Registrar merma") }, "Mermas"), /* @__PURE__ */ import_react4.default.createElement(MermasPendientesINV28, { empresaId, localId: localActivoId, esPropietario, productos, refrescarStock, recarga: recargaINV28 }), /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: C2.accentSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]" }, 'Todo lo que se ha perdido \u2014caducidad, roturas, deterioro, autoconsumo, degustaciones, errores...\u2014 en un solo sitio, en vez de enterrado dentro de "Salida manual" de cada producto.')), showForm && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] font-semibold mb-3" }, "Registrar merma"), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Producto" }, /* @__PURE__ */ import_react4.default.createElement(SelectorProductoF5E3, { productos, value: productoId, onChange: setProductoId, ariaLabel: "Producto", detalle: (p22) => `Quedan ${fmt(p22.stock)} ${p22.unidad || ""}`.trim() })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Cantidad" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", value: cantidad, onChange: (e2) => setCantidad(e2.target.value) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Motivo" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: motivo, onChange: (e2) => setMotivo(e2.target.value), className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } }, MOTIVOS_SALIDA_INV28.map((o2) => /* @__PURE__ */ import_react4.default.createElement("option", { key: o2.valor, value: o2.valor }, o2.etiqueta)))), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Observaciones (opcional)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: observaciones, onChange: (e2) => setObservaciones(e2.target.value), placeholder: "Ej. se qued\xF3 fuera de la c\xE1mara toda la noche" })), almacenCongelado && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2 p-2 rounded-lg", style: { background: C2.amberSoft, color: C2.ink } }, "El almac\xE9n est\xE1 congelado por un conteo en curso \u2014 no se puede registrar hasta que termine."), error && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2", role: "alert", style: { color: C2.red } }, error), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setShowForm(false), disabled: procesandoMerma }, "Cancelar"), /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: submit, disabled: almacenCongelado || procesandoMerma }, procesandoMerma ? "Registrando…" : "Registrar"))), /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid grid-cols-2 gap-2 mb-3" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Desde" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "date", value: desde, onChange: (e2) => setDesde(e2.target.value) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Hasta" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "date", value: hasta, onChange: (e2) => setHasta(e2.target.value) }))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-1.5 flex-wrap" }, /* @__PURE__ */ import_react4.default.createElement(
     "button",
     {
       onClick: () => setFiltroMotivo("todos"),
@@ -138999,14 +139230,12 @@ function Traspasos({ productos, productosEmpresa = [], locales = [], localActivo
     setOkInter(`Traspaso completado: ${fmt(Number(cantidadInter))} ${productoOrigenInter?.unidad || ""} \xB7 ${localOrigen?.nombre || "Origen"} \u2192 ${localDestino?.nombre || "Destino"}.`);
     setCantidadInter("");
   }
-  const productoOptions = vendibles.map((p22) => h3("option", { key: p22.id, value: p22.id }, p22.nombre));
   const direccionOptions = [
     h3("option", { key: "a_piso", value: "a_piso" }, "Almac\xE9n \u2192 Piso de venta"),
     h3("option", { key: "a_almacen", value: "a_almacen" }, "Piso de venta \u2192 Almac\xE9n")
   ];
   const destinoOptions = destinos.map((l22) => h3("option", { key: l22.id, value: l22.id }, l22.nombre));
-  const origenOptions = productos.filter((p22) => p22.activo !== false && !p22.fusionadoEnId && !p22.fusionadoEn).map((p22) => h3("option", { key: p22.id, value: p22.id }, `${p22.nombre} \xB7 ${fmt(Math.max(0, (Number(p22.stock) || 0) - (Number(p22.stockPisoVenta) || 0)))} ${p22.unidad || ""} almac\xE9n`));
-  const receptorOptions = productosDestino.map((p22) => h3("option", { key: p22.id, value: p22.id }, `${p22.nombre} \xB7 ${p22.unidad || ""}`));
+  const productosOrigenInter = productos.filter((p22) => p22.activo !== false && !p22.fusionadoEnId && !p22.fusionadoEn);
   let internoBody;
   if (vendibles.length === 0) {
     internoBody = h3(Empty, { text: "No hay productos disponibles para traspasar." });
@@ -139014,14 +139243,16 @@ function Traspasos({ productos, productosEmpresa = [], locales = [], localActivo
     internoBody = h3(
       import_react4.default.Fragment,
       null,
-      h3(Field, { label: "Producto" }, selectNode({
+      h3(Field, { label: "Producto" }, h3(SelectorProductoF5E3, {
+        productos: vendibles,
         value: productoId,
-        onChange: (e2) => {
-          setProductoId(e2.target.value);
+        ariaLabel: "Producto",
+        onChange: (id22) => {
+          setProductoId(id22);
           setError("");
           setOk("");
         }
-      }, productoOptions)),
+      })),
       h3("button", { type: "button", onClick: () => setVerTodos((x3) => !x3), className: "text-[11.5px] font-medium mb-3", style: { color: C2.accent } }, verTodos ? "Mostrar solo productos de venta" : "Mostrar todos los productos"),
       producto && h3(
         "div",
@@ -139042,7 +139273,7 @@ function Traspasos({ productos, productosEmpresa = [], locales = [], localActivo
   } else if (productos.length === 0) {
     interBody = h3(Empty, { text: "No hay productos en el local de origen." });
   } else {
-    const receptorNode = productosDestino.length ? selectNode({ value: productoDestinoInterId, onChange: (e2) => setProductoDestinoInterId(e2.target.value) }, receptorOptions) : h3("div", { className: "text-[12px] p-2 rounded-lg", style: { background: C2.amberSoft, color: C2.ink } }, "El destino no tiene un producto activo con la misma unidad. Cr\xE9alo primero en Productos para evitar asignaciones equivocadas.");
+    const receptorNode = productosDestino.length ? h3(SelectorProductoF5E3, { productos: productosDestino, value: productoDestinoInterId, onChange: setProductoDestinoInterId, ariaLabel: "Producto que recibe", detalle: (p22) => p22.unidad || "" }) : h3("div", { className: "text-[12px] p-2 rounded-lg", style: { background: C2.amberSoft, color: C2.ink } }, "El destino no tiene un producto activo con la misma unidad. Cr\xE9alo primero en Productos para evitar asignaciones equivocadas.");
     interBody = h3(
       import_react4.default.Fragment,
       null,
@@ -139056,14 +139287,17 @@ function Traspasos({ productos, productosEmpresa = [], locales = [], localActivo
           setOkInter("");
         }
       }, destinoOptions)),
-      h3(Field, { label: "Producto que sale" }, selectNode({
+      h3(Field, { label: "Producto que sale" }, h3(SelectorProductoF5E3, {
+        productos: productosOrigenInter,
         value: productoOrigenInterId,
-        onChange: (e2) => {
-          setProductoOrigenInterId(e2.target.value);
+        ariaLabel: "Producto que sale",
+        detalle: (p22) => `${fmt(Math.max(0, (Number(p22.stock) || 0) - (Number(p22.stockPisoVenta) || 0)))} ${p22.unidad || ""} en almac\xE9n`,
+        onChange: (id22) => {
+          setProductoOrigenInterId(id22);
           setProductoDestinoInterId("");
           setErrorInter("");
         }
-      }, origenOptions)),
+      })),
       h3(Field, { label: "Producto que recibe" }, receptorNode),
       productoOrigenInter && h3("div", { className: "text-[11.5px] mb-3", style: { color: C2.inkSoft } }, "Disponible en almac\xE9n de origen: ", h3("b", { className: "mono" }, fmt(disponibleInter), " ", productoOrigenInter.unidad || ""), Number(productoOrigenInter.deficitPendiente) > 0 ? " \xB7 D\xE9ficit pendiente: bloqueado" : ""),
       h3(Field, { label: `Cantidad${productoOrigenInter?.unidad ? ` (${productoOrigenInter.unidad})` : ""}` }, h3(Input, { type: "number", min: "0", step: "any", value: cantidadInter, onChange: (e2) => setCantidadInter(e2.target.value), placeholder: "0" })),

@@ -2856,6 +2856,11 @@
       "environment": "node"
     },
     {
+      "path": "tests/inventario/inv33s-selector-producto-ui-runtime.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
       "path": "tests/inventario/inv33-unidades-pglite-contract.mjs",
       "classification": "active_contract",
       "environment": "pglite"
