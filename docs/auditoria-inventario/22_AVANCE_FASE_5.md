@@ -5,7 +5,7 @@ Empezada el 25/12/2026. Plan: [21_PLAN_FASE_5.md](21_PLAN_FASE_5.md).
 | Entrega | Tarea | Qué cambia | Estado |
 |---|---|---|---|
 | 1 | [INV-33](11_ERRORES_Y_RIESGOS.md#inv-33) (unidad), con el arreglo INV-37 | La unidad se elige de una lista; las formas equivalentes se tratan como la misma; aviso para revisar los productos antiguos. Sin aviso rojo al recibir un albarán | **Publicada en producción el 25/12/2026**: migración (16 de 16) y programa (PR 303 y 304) |
-| 2 | [INV-24](11_ERRORES_Y_RIESGOS.md#inv-24), [INV-23](11_ERRORES_Y_RIESGOS.md#inv-23), [INV-32](11_ERRORES_Y_RIESGOS.md#inv-32) e [INV-21](11_ERRORES_Y_RIESGOS.md#inv-21) | Un solo glosario, nada por debajo de 12 px, listas vacías con explicación y botón, cabecera de Traspasos, casillas, cifras de dos en dos en el móvil, «Correcto» en verde y stock con coma decimal | **Hecha y probada en local; sin probar en QA ni publicar** |
+| 2 | [INV-24](11_ERRORES_Y_RIESGOS.md#inv-24), [INV-23](11_ERRORES_Y_RIESGOS.md#inv-23), [INV-32](11_ERRORES_Y_RIESGOS.md#inv-32) e [INV-21](11_ERRORES_Y_RIESGOS.md#inv-21) | Un solo glosario, nada por debajo de 12 px, listas vacías con explicación y botón, cabecera de Traspasos, casillas, cifras de dos en dos en el móvil, «Correcto» en verde y stock con coma decimal | **Probada en QA-A2 el 25/12/2026; sin publicar** |
 | 3 a 6 | | | Sin empezar |
 
 ## Entrega 1 · INV-33: unidades
@@ -206,6 +206,7 @@ El propietario eligió los nombres el 25/12/2026: «Recetas y costes» y el rest
 | Una cifra por fila en el móvil | La regla del móvil de Inventario ponía en una columna toda rejilla de dos | Las rejillas de cifras (Resumen, Traspasos, Reconciliación, conteo y Mermas) van de dos en dos |
 | «Correctos» en rojo | El estado correcto usaba el color de acento, que en Órbita es coral. El verde de la paleta no existía, y cuatro usos ya escritos no tenían color | Verde nuevo en la paleta y en los temas oscuros. «Correcto» y los verdes antiguos de Inventario lo usan |
 | El stock salía con punto en Productos («5.5 kg») | La lista, el Kardex y el inventario por zonas escribían el número sin formato | Formato español de cantidades: «5,5 kg». Era el hallazgo 3 de la entrega 1 |
+| Mermas enseñaba «CANCELACION_TRAS_PREPARACION» (visto en QA-A2) | El motivo de las mermas de cocina se escribía tal cual llega del servidor | El motivo pasa por la misma traducción que el Kardex: «Cancelado después de preparar». Lo escrito a mano no cambia |
 
 - **+1 / −1** ya muestran signos distintos (+, −, ±) desde la fase 4.
 - **Códigos internos (INV-21)**: la fase 4 ya los tradujo. El barrido de esta entrega no encontró ninguno.
@@ -241,12 +242,50 @@ Chromium, con la web montada como en Netlify y datos ficticios del modo «solo e
 |---|---|
 | `inv24-glosario-static-contract` | Nombres del glosario en menús, títulos y pestañas; ningún nombre retirado ni «costo» en pantalla |
 | `inv23-tamanos-static-contract` | Ningún tamaño de pantalla por debajo de 12 px en las hojas y archivos de pantalla; los PDF quedan fuera |
-| `inv32-detalles-static-contract` | Cabecera de Traspasos, lista vacía con explicación y botón, casillas, cifras de dos en dos, verde y formato del stock, igual en el programa y en su copia |
+| `inv32-detalles-static-contract` | Cabecera de Traspasos, lista vacía con explicación y botón, casillas, cifras de dos en dos, verde, formato del stock y motivo de Mermas traducido, igual en el programa y en su copia |
 
 - Las tres estuvieron en rojo antes del cambio y están en verde.
 - Manifiesto: 577 pruebas, 557 contratos activos.
 - Se ajustaron las pruebas que fijaban los nombres, versiones y huellas anteriores.
 
+### Prueba en QA-A2 (25/12/2026)
+
+Solo lectura: se abrieron pantallas y no se cambió ningún dato. La cuenta de pruebas se reactivó solo para la prueba y
+se desactivó al terminar: bloqueada, sin sesiones, con el perfil y la membresía inactivos y con una contraseña nueva al
+azar. La web se construyó desde esta rama y se entró como Propietario en QA-A2. No hubo peticiones a producción.
+
+**Medida con los datos de QA-A2.** Las mismas 21 pantallas a 1.440, 820 y 390 px, 63 medidas:
+
+| Qué se cuenta | Resultado |
+|---|---|
+| Textos de menos de 12 px | 0 |
+| «Costo» en pantalla | 0 |
+| Nombres retirados | 0 |
+| Códigos internos | 5 en Mermas en la primera medida; **0** tras el arreglo |
+| Pantallas con desplazamiento lateral | 0 |
+
+- **Hallazgo:** Mermas enseñaba «CANCELACION_TRAS_PREPARACION» en las mermas de cocina de pedidos cancelados después
+  de prepararlos. Con los datos inventados de la prueba local no había ninguna. Se arregló con la prueba primero
+  (D7 en `inv32`, en rojo y después en verde) y se volvió a medir en QA-A2.
+- **Capturas revisadas:**
+  - Mermas: «Cancelado después de preparar».
+  - Reconciliación: «25 Correctos» en verde.
+  - Resumen a 390 px: cifras de dos en dos.
+  - Traspasos: cabecera como Etiquetas, y «Todavía no hay traspasos» en caja discontinua.
+  - Etiquetas: casillas de 22 px.
+  - Productos: stock con coma.
+  - TPV, cocina y caja: sin piezas montadas ni cortadas.
+- **Error de servidor:** solo el aviso de notificaciones (`enviar-notificacion`, 400), que ya salía antes y no es de
+  esta entrega.
+
+**QA sin cambios.** Antes y después de la prueba son iguales:
+- el stock de QA-A1 (`cabe32…`) y el de QA-A2 (`7780a6…`);
+- 1.588 y 116 movimientos;
+- los 899 y 5 registros;
+- los 9 albaranes;
+- los 98 pagos de QA-A1;
+- la lista de productos y todos los datos guardados de la empresa.
+
 ### Siguiente paso
 
-Probar en QA-A2 con la cuenta de pruebas y después publicar. Las dos cosas necesitan la autorización del propietario.
+Publicar. Necesita la autorización del propietario. No lleva migración: basta con publicar el programa.
