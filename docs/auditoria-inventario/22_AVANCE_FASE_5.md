@@ -8,7 +8,8 @@ Empezada el 25/12/2026. Plan: [21_PLAN_FASE_5.md](21_PLAN_FASE_5.md).
 | 2 | [INV-24](11_ERRORES_Y_RIESGOS.md#inv-24), [INV-23](11_ERRORES_Y_RIESGOS.md#inv-23), [INV-32](11_ERRORES_Y_RIESGOS.md#inv-32) e [INV-21](11_ERRORES_Y_RIESGOS.md#inv-21) | Un solo glosario, nada por debajo de 12 px, listas vacías con explicación y botón, cabecera de Traspasos, casillas, cifras de dos en dos en el móvil, «Correcto» en verde y stock con coma decimal | **Publicada en producción el 25/12/2026** |
 | 3 | [INV-33](11_ERRORES_Y_RIESGOS.md#inv-33) (encontrar un producto) | Un solo selector de producto: se escribe el nombre, el código o el EAN, se escanea o se elige entre los últimos usados; también con el teclado. En Mermas, Traspasos, Pedidos a proveedor, Albaranes, Recetas y costes, Devoluciones a proveedor, Ajuste entre productos y Fusionar | **Publicada en producción el 25/12/2026** (PR 308 y 309). Sin migración |
 | 4 | [INV-22](11_ERRORES_Y_RIESGOS.md#inv-22) | Formularios cortos: en Nuevo y Editar producto, albarán y receta se ven solo los campos de cada día; el resto va en secciones que se abren y dicen lo que tienen. «Guardar y crear otro». La barra de guardar no tapa ningún campo | **Publicada el 25/12/2026** (PR 310 y 311). Sin migración |
-| 5 y 6 | | | Sin empezar |
+| 5 | Portada «Hoy» (documento 12) | El Resumen de almacén abre con «Por hacer»: qué se acaba antes de la próxima entrega, qué caduca, qué pedidos llegan hoy o van con retraso, conteos, reposición, descuadres y mermas por aprobar, cada cosa con su botón. Debajo, valor del stock, merma de la semana y diferencia del último conteo | **Hecha y probada en QA-A2** (25/12/2026). Sin migración. Falta publicarla |
+| 6 | Contar, recibir y producir | | Sin empezar |
 
 ## Entrega 1 · INV-33: unidades
 
@@ -621,3 +622,178 @@ Con la autorización del propietario. Sin migración.
 Según el orden recomendado, INV-14 (lotes, entrega 5 de la fase 4) y después las entregas 5 y 6 de la fase 5. Antes de
 la entrega 5 de la fase 5 hay que decidir quién hace las pruebas de tiempo con personas reales. Todo, cuando el
 propietario lo autorice.
+
+## Entrega 5 · Portada «Hoy»
+
+Solo cambia el programa. No hay migración ni cambio en la base de datos. Se deshace volviendo a la versión anterior
+del programa, y cada equipo puede volver a la vista de antes con un botón.
+
+**Antes.** El Resumen de almacén enseñaba cifras y avisos sueltos («Requieren atención», «Movimiento reciente»), pero
+no decía qué había que hacer hoy ni llevaba a la pantalla donde se hace.
+
+**Ahora.** La pestaña sigue llamándose «Resumen de almacén» y está en el mismo sitio del menú. Al abrirla sale la
+portada «Hoy en el almacén»:
+
+1. **Por hacer.** Una lista con lo pendiente, de lo urgente a lo informativo. Cada línea dice cuántos hay, los
+   primeros nombres y tiene un botón que lleva a la pantalla donde se resuelve.
+2. **Aviso de recetas sin ingredientes**, el mismo que ya salía en la vista anterior (INV-13).
+3. **Atajos:** «Recibir mercancía», «Contar», «Registrar producción» y «Registrar merma».
+4. **Tres cifras:** valor del stock, merma de la semana (con la semana anterior al lado) y diferencia del último
+   conteo.
+
+| En «Por hacer» | Cuándo sale | Color | Botón |
+|---|---|---|---|
+| Productos que se acaban antes de la próxima entrega | El stock no llega a la próxima entrega del proveedor | Rojo («Urgente») | Pedir |
+| Lotes que caducan en 3 días o menos | Hay lotes con unidades que caducan en 3 días o menos | Rojo si alguno caduca hoy o ya caducó; ámbar si no | Ver lotes (en Inicio, donde está el buscador de lotes), o Registrar merma para quien no tiene Inicio |
+| Productos con descuadre de stock | La reconciliación encuentra existencias que no cuadran con los movimientos | Rojo | Revisar |
+| Productos por debajo del mínimo | Están bajo el mínimo y no salen ya en «se acaban» ni van en un pedido pendiente | Ámbar | Pedir |
+| Pedidos con retraso | La fecha esperada ya pasó y no se ha recibido | Ámbar | Ver pedidos |
+| Conteos atrasados | Los mismos que ya avisaba el recordatorio de conteo | Ámbar | Contar |
+| Piso de venta por reponer | Los mismos que ya avisaba el resumen | Ámbar | Reponer |
+| Mermas que esperan aprobación | Hay mermas por encima del límite pendientes (INV-28). Solo el Propietario | Ámbar | Revisar |
+| Pedidos que llegan hoy | Pedido pendiente con fecha esperada hoy | Informativo | Recibir |
+
+Si no hay nada: «Nada pendiente ahora mismo. Revisado: existencias, caducidades, pedidos y conteos.»
+
+**Reglas para no inventar datos:**
+
+- **«Se acaba antes de la próxima entrega».** Días de stock = existencias ÷ consumo diario real (el resumen de
+  consumo del servidor, INV-17, o las salidas del equipo). La próxima entrega sale de los «Días de entrega» del
+  proveedor y de sus días de reparto: se cuentan los días de entrega (al menos uno) y se avanza hasta el siguiente día
+  de reparto. Si el producto ya va en un pedido pendiente, no se repite como «se acaba».
+- **Sin consumo suficiente.** Hacen falta 14 días con salidas. Si no los hay, el producto no se da por «se acaba» y
+  debajo de la lista se dice: «De N productos no hay consumo suficiente para prever cuándo se acaban: hacen falta 14
+  días de salidas.»
+- **Sin datos del proveedor.** Si el proveedor no tiene días de entrega ni días de reparto, no se adivina: «N
+  productos sin días de entrega ni días de reparto del proveedor: no se puede prever la próxima entrega.»
+- No cuentan los productos elaborados ni los que no son mercancía (utillaje, limpieza).
+- **Caducidades.** Salen de los lotes del servidor (INV-14). Si todavía no han llegado del servidor, o algún lote
+  tiene el saldo repartido a estimación (los recibidos antes de INV-14), la línea añade «saldo estimado».
+- **Merma de la semana.** Hoy y los 6 días anteriores, frente a los 7 de antes. Cuentan las mermas (también rotura);
+  el autoconsumo no, porque no es una pérdida. Se valora con el coste guardado en cada merma.
+- **Diferencia del último conteo.** El último conteo cerrado y no anulado: sus ajustes por el coste de cada producto.
+  Si no hay ninguno, «Sin conteos cerrados». Los productos sin coste se cuentan aparte («1 producto sin coste») en vez
+  de sumar 0 €.
+
+**Cada cargo ve lo suyo.** Las líneas y los atajos salen solo si la persona tiene la pantalla a la que llevan: quien
+no tiene Pedidos a proveedor no ve «Pedir», quien no tiene Producción no ve «Registrar producción», y así con las
+demás. El dinero (las tres cifras en euros) solo lo ve quien ya veía costes: el Propietario, o quien tiene «Saldo de
+almacén» o «Reportes». Los demás ven «N registros de merma esta semana» y «Último conteo: N productos con
+diferencia», sin euros. «Mermas que esperan tu aprobación» solo le sale al Propietario.
+
+**Volver a la vista de antes.** Arriba a la derecha, «Usar la vista anterior» enseña el resumen de siempre, con un
+botón «Volver a la portada «Hoy»». Se recuerda en cada equipo (no en el servidor). El botón se ofrece hasta el
+01/02/2027; después, todos ven la portada. La fecha está en una constante y se puede mover al publicar.
+
+**Lo que no ha cambiado.** El almacén congelado sigue enseñando su aviso en lugar de la portada. La pestaña, su
+nombre y su sitio en el menú son los mismos. La vista anterior es la de siempre, con el aviso de recetas, las cifras
+y el movimiento reciente.
+
+### Medida en el navegador
+
+Chromium, con la web montada como en Netlify, en el modo «solo en este equipo» y con datos ficticios: 12 productos,
+dos proveedores (uno sin días de reparto), 30 días de ventas de 5 productos, dos pedidos (uno llega hoy, otro con
+retraso), un albarán con dos lotes que caducan hoy y mañana, y una merma de ayer.
+
+| Qué se mira | 1.440 px | 820 px | 390 px |
+|---|---|---|---|
+| Líneas en «Por hacer» | 6 | 6 | 6 |
+| Líneas visibles sin bajar | 6 | 6 | 5 |
+| Alto mínimo de los botones | 44 px | 44 px | 44 px |
+| Desplazamiento lateral | 0 | 0 | 0 |
+| Errores en la página | 0 | 0 | 0 |
+
+- Salieron, en este orden: 4 productos se acaban antes de la próxima entrega; 2 lotes caducan en 3 días o menos (1
+  hoy, saldo estimado); 12 productos con descuadre (los datos ficticios no tienen movimientos de entrada); 1 pedido
+  con retraso; 3 conteos atrasados; 1 pedido llega hoy.
+- Las dos notas de debajo dijeron lo que tocaba: 7 productos sin 14 días de salidas y 1 producto con un proveedor
+  sin días de reparto.
+- Cifras: valor del stock 1.375,50 € con «1 producto con existencias y sin coste»; merma de la semana 7,00 €.
+- «Usar la vista anterior» enseña el resumen de siempre, se mantiene al recargar la página y «Volver a la portada
+  «Hoy»» la devuelve.
+- En el móvil cada botón ocupa todo el ancho debajo de su línea.
+- Los cargos distintos del Propietario no se pueden probar en el modo «solo en este equipo», que entra siempre como
+  Propietario. Los cubre la prueba automática, que monta la pantalla real con cada cargo.
+
+### Pruebas
+
+| Prueba | Qué comprueba |
+|---|---|
+| `f5e5-portada-hoy-ui-runtime` | Las reglas (próxima entrega, consumo insuficiente, sin datos del proveedor, ya pedido, caducidades exactas o estimadas, pedidos de hoy y con retraso, cifras de la semana y del último conteo, quién ve costes, orden y textos de «Por hacer») y la pantalla real montada con React: Propietario, Encargado, perfil de cocina y Cajero/a, sin costes para quien no los ve, mermas por aprobar leídas del servidor solo para el Propietario, vista anterior y vuelta, almacén congelado, y que fuente.js y su copia son iguales |
+
+- Estuvo en rojo antes del cambio y está en verde (58 comprobaciones). Se comprobó también que falla si se cambian
+  los 14 días, se cuenta el autoconsumo como merma, la próxima entrega puede ser hoy o las aprobaciones salen a
+  otros cargos.
+- Las pruebas que fijan la versión de `fuente.js` aceptan la nueva. La del paquete de lotes fija ahora la versión que
+  se publicó con él (`inv14l1-20261225`) en vez de leerla de `index.html`.
+- Manifiesto: 583 pruebas, 563 contratos activos. Batería completa: 546 de 546.
+- `fuente.js` pasa a `?v=f5e5h1-20261225`. Las hojas de estilo no cambian.
+- **El programa no llama a nada nuevo del servidor que no exista.** La única lectura añadida es contar las mermas
+  pendientes del local en `inv28_mermas_pendientes` (ya en producción desde la fase 3), solo para el Propietario y
+  solo con conexión.
+
+**Qué verá el Propietario:**
+
+- Al abrir el Resumen de almacén, una lista de lo que hay que hacer hoy, con un botón en cada cosa.
+- Avisos que explican por qué no se puede prever algo, en lugar de cifras inventadas.
+- Las tres cifras de dinero de la semana.
+- Un botón para volver a la vista de antes si la prefiere.
+
+Nada cambia en sus datos.
+
+### Prueba en QA-A2 (25/12/2026)
+
+Con permiso del propietario, con la cuenta de pruebas como Propietario y la web montada desde la rama
+(`fuente.js?v=f5e5h1-20261225`). Solo se miró y se pulsaron botones que cambian de pantalla. El guion del navegador
+dejaba pasar solo las lecturas: cualquier otra petición al servidor se cortaba.
+
+- **Foto de partida:** se tomaron las cifras de comprobación de QA (stock y movimientos de QA-A1 y QA-A2, registros,
+  albaranes, pagos de QA-A1, catálogo, datos de la empresa, lotes y mermas pendientes).
+- **Prueba:** Inventario → Resumen de almacén a 1.440, 820 y 390 px.
+
+| Qué se mira | Resultado en los tres anchos |
+|---|---|
+| Portada | «Hoy en el almacén», con la fecha |
+| «Por hacer» | 2 líneas: «2 productos están bajo el mínimo» (Pedir) y «3 conteos atrasados» (Contar), las dos a la vista sin bajar |
+| Notas | «De 22 productos no hay consumo suficiente…» y «1 producto sin días de entrega ni días de reparto del proveedor…» |
+| Atajos | Recibir mercancía, Contar, Registrar producción y Registrar merma |
+| Cifras | Valor del stock 93,48 € (13 productos con existencias y sin coste); merma de la semana 12,40 €, semana anterior 0,00 €, 1 registro sin coste; último conteo «Sin conteos cerrados» |
+| Mermas por aprobar | Se leyeron del servidor (una sola consulta de recuento): 0, así que la línea no sale |
+| Botón más bajo, letra de menos de 12 px, desplazamiento lateral, errores de la página y peticiones a producción | 44 px, 0, 0, 0 y 0 |
+
+- **Cada botón lleva a su pantalla:** «Pedir» a Pedidos a proveedor, «Contar» a Inventario ciego, «Recibir
+  mercancía» a Recepción de mercancía, «Registrar producción» a Producción y «Registrar merma» a Mermas.
+- **Vista anterior:** «Usar la vista anterior» enseña el resumen de siempre, se mantiene al recargar la página y
+  «Volver a la portada «Hoy»» la devuelve.
+- **Cotejo de las cifras con QA:**
+  - Merma de la semana: el programa tiene 6 mermas de QA-A2 entre el 23 y el 25/12 (caducidad, rotura y dos salidas
+    de lote). Sumadas con el coste de cada una dan 12,40 €; una no tiene coste. Coincide con la portada.
+  - Caducidades: QA-A2 tiene dos lotes que caducan el 28 y el 29/12, pero los dos con saldo 0. La portada no los
+    enseña, que es lo correcto.
+  - No salen descuadres porque el guion cortó la reconciliación de stock que la web lanza al arrancar.
+- **Lo que no se pudo ver en QA:** solo hay una cuenta de pruebas y es Propietario. Encargado, cocina y Cajero/a los
+  cubre la prueba automática. Entrar con otras cuentas de QA exigiría tocar sus contraseñas, y no se hizo.
+- Al arrancar, la web intenta la sincronización de siempre (reconciliar stock, guardar la lista de productos,
+  clientes y un aviso). El guion cortó esas cuatro peticiones, así que no llegó nada a QA. Por eso sale arriba el
+  aviso rojo «Un cambio no se ha podido guardar»: es de la prueba, no de la portada.
+- **Al terminar:** la cuenta de pruebas quedó desactivada, sin sesiones abiertas y con una contraseña nueva al azar
+  que nadie conoce. Las cifras de comprobación de QA son iguales a las de partida, así que QA-A1 y QA-A2 quedan como
+  estaban.
+
+### Preparación de la publicación (25/12/2026)
+
+- **Sin migración.** Respecto a `release` cambian `fuente.js` y su copia, `index.html`, el validador del manifiesto,
+  las pruebas y la documentación. Bajo `supabase/` solo cambia el README del paquete de lotes (la nota de que se
+  publicó).
+- **Llamadas al servidor:** en el diff de `fuente.js` solo se añade el recuento de `inv28_mermas_pendientes`, que ya
+  está en producción. No se quita ninguna.
+- **Versión que pedirá la web:** `fuente.js?v=f5e5h1-20261225`.
+- `release` y `main` ya forman parte de la historia de la rama, así que la fusión sale sin conflictos.
+- PR 314 de la rama a `main`. Después, PR de `main` a `release`. Fusionar cualquiera de las dos necesita la
+  autorización del propietario.
+
+### Siguiente paso
+
+- El plan pide que cinco personas digan qué harían en menos de 10 segundos. Sigue pendiente decidir quién hace las
+  pruebas con personas reales.
+- Fusionar la PR 314 y publicar, con la autorización del propietario.
