@@ -8,7 +8,7 @@ import fs from "node:fs";
 
 for (const archivo of ["fuente.js", "source-recovery/fuente-recuperado.js"]) {
   const src = fs.readFileSync(archivo, "utf8");
-  assert.ok(src.includes('showForm && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => {\n    setShowForm(false);\n    setError("");\n  }, title: "Nuevo producto", ancho: "max-w-3xl" }, /* @__PURE__ */ import_react4.default.createElement(Bloque, { titulo: "1 \\xB7 Identificaci\\xF3n" }'), `${archivo}: V3 «Nuevo producto» en ventana`);
+  assert.ok(src.includes('showForm && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => {\n    setShowForm(false);\n    setError("");\n  }, title: "Nuevo producto", ancho: "max-w-3xl" }, /* INV-22 */ /* @__PURE__ */ import_react4.default.createElement("div", { className: "la-form-corto-f5e4", onFocus: evitarBarraF5E4 }'), `${archivo}: V3 «Nuevo producto» en ventana (con el formulario corto de INV-22)`);
   assert.ok(!src.includes('showForm && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4" }, /* @__PURE__ */ import_react4.default.createElement(Bloque, { titulo: "1 \\xB7 Identificaci\\xF3n" }'), `${archivo}: V3 ya no se abre dentro de la página`);
 }
 
