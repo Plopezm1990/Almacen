@@ -9,7 +9,7 @@ Empezada el 25/12/2026. Plan: [21_PLAN_FASE_5.md](21_PLAN_FASE_5.md).
 | 3 | [INV-33](11_ERRORES_Y_RIESGOS.md#inv-33) (encontrar un producto) | Un solo selector de producto: se escribe el nombre, el código o el EAN, se escanea o se elige entre los últimos usados; también con el teclado. En Mermas, Traspasos, Pedidos a proveedor, Albaranes, Recetas y costes, Devoluciones a proveedor, Ajuste entre productos y Fusionar | **Publicada en producción el 25/12/2026** (PR 308 y 309). Sin migración |
 | 4 | [INV-22](11_ERRORES_Y_RIESGOS.md#inv-22) | Formularios cortos: en Nuevo y Editar producto, albarán y receta se ven solo los campos de cada día; el resto va en secciones que se abren y dicen lo que tienen. «Guardar y crear otro». La barra de guardar no tapa ningún campo | **Publicada el 25/12/2026** (PR 310 y 311). Sin migración |
 | 5 | Portada «Hoy» (documento 12) | El Resumen de almacén abre con «Por hacer»: qué se acaba antes de la próxima entrega, qué caduca, qué pedidos llegan hoy o van con retraso, conteos, reposición, descuadres y mermas por aprobar, cada cosa con su botón. Debajo, valor del stock, merma de la semana y diferencia del último conteo | **Publicada el 25/12/2026** (PR 314 y 315). Sin migración |
-| 6 | Contar, recibir y producir | Contar de uno en uno y por zona en el móvil, sin ver la cantidad esperada. Recibir lo pedido frente a lo que llega, con «Llega todo» y «Falta algo». Producir las recetas habituales con − y + | Hecha (25/12/2026). Sin migración. Falta probarla en QA-A2 y publicarla |
+| 6 | Contar, recibir y producir | Contar de uno en uno y por zona en el móvil, sin ver la cantidad esperada. Recibir lo pedido frente a lo que llega, con «Llega todo» y «Falta algo». Producir las recetas habituales con − y + | Hecha y probada en QA-A2 (25/12/2026). Sin migración. Falta publicarla |
 
 ## Entrega 1 · INV-33: unidades
 
@@ -876,3 +876,66 @@ pero no sustituyen la medida con personas reales.
 
 Cada arreglo tiene su comprobación en la prueba de su parte (R4 en 6a, R2b en 6b, R2 y R6b en 6c), vista en rojo
 antes de corregir.
+
+### Prueba en QA-A2 (25/12/2026)
+
+Con permiso del propietario, con la cuenta de pruebas como Propietario y la web montada desde la rama
+(`fuente.js?v=f5e6h1-20261225`). No se guardó nada en QA: el guion del navegador dejaba pasar solo las lecturas y
+cortaba cualquier otra petición al servidor.
+
+- **Foto de partida:** las cifras de comprobación de QA (stock y movimientos de QA-A1 y QA-A2, registros, albaranes,
+  pagos de QA-A1, catálogo, datos de la empresa, lotes y mermas pendientes).
+- **QA-A2 no tiene con qué probar las tres partes:** no hay pedidos pendientes, ni conteos abiertos, ni recetas con
+  producto de venta. Por eso la prueba tuvo dos pasos:
+  1. **Solo con lo que hay en QA.** Recepción dice «No hay pedidos pendientes de recibir» y Producción no enseña
+     «Producción del día», que es lo correcto sin recetas. Sin errores en la página.
+  2. **Con datos de prueba solo en el navegador.** El guion añadió a la respuesta del servidor, sin guardarlos, un
+     pedido a medias, tres recetas y un conteo abierto. Usan los productos reales de QA-A2 (23 activos). Una receta
+     gasta un producto con stock 0.
+
+| Qué se mira | Resultado a 1.440, 820 y 390 px |
+|---|---|
+| Recepción: líneas del pedido | «Queso al corte: Pedido 10 kg · Ya llegó 4 kg · Faltan 6 kg», «Agua 50 cl: Pedido 24 · Ya llegó 0 · Faltan 24» y «Café con leche: Pedido 5 · Completo» (en verde) |
+| Recepción: «Llega todo» en el queso y «Falta algo» con 20 en el agua | El resumen dice «Llegan 2 de 2 líneas pendientes. Falta: Agua 50 cl (QA) (4 unidad). Lo que falta sigue pendiente en el pedido.» |
+| Producción del día | Salen las 3 recetas por nombre, porque no hay producciones recientes. Con + dos veces en una y una en otra: «Se registran 2 recetas: Bocadillo de tortilla (prueba) 6 uds, Tostada con queso (prueba) 20 uds.» No se pulsó «Registrar» |
+| Receta con un ingrediente sin stock (390 px) | Texto rojo «Falta stock de … Esta receta no se registra aquí.», con «Abrir en el formulario completo» en su propia línea (48 px). El resumen añade «Flan (prueba) no: falta stock.» |
+| Contar uno a uno (con «Ver» en el conteo abierto) | «0 de 23 contados», sin la cantidad esperada. Los 23 se contaron con el teclado en 2,7–2,8 s y salió «Has contado los 23 productos.» |
+| Botón más bajo | Contar y producir 48 px; recibir 44 px |
+| Letra más pequeña, desplazamiento lateral, errores de la página y peticiones a producción | 12 px, 0, 0 y 0 |
+
+- **Lo que se cortó:** la sincronización de siempre al arrancar (reconciliar stock, lista de productos, clientes y
+  avisos) y, al contar, cada guardado del conteo y su registro de error. Por eso sale arriba el aviso rojo «Un cambio
+  no se ha podido guardar»: es de la prueba, no de la entrega.
+- **Al terminar:** la cuenta de pruebas quedó desactivada, sin sesiones abiertas y con una contraseña nueva al azar
+  que nadie conoce. Las cifras de comprobación de QA son iguales a las de partida, así que QA-A1 y QA-A2 quedan como
+  estaban.
+
+### Hallazgo que ya existía (no es de esta entrega)
+
+**Un equipo nuevo no ve los pedidos, conteos ni recetas guardados en el servidor.** Al arrancar con el servidor, el
+programa pide al servidor estas listas antes de saber de qué empresa es la cuenta. Las pide con una empresa de relleno
+(`__contexto_empresa_pendiente__`) y recibe listas vacías. Después usa solo lo que guarda ese equipo y no vuelve a
+pedirlas. Pasa también al recargar la página.
+
+- **Listas afectadas:** pedidos a proveedor, conteos, recetas (`fichasCosto`), órdenes de producción, encargos,
+  traspasos, turnos, nóminas, aceite, freidoras, entrevistas, apariencia, tema y los datos de la empresa y de los
+  espacios. Los productos ya se corrigieron en F1-01: se vuelven a pedir cuando se conoce la empresa.
+- **Cómo se vio:** QA-EMP-A tiene en el servidor 466 conteos, 15 traspasos, 10 encargos, 1 pedido y 1 receta. Un
+  navegador nuevo no recibió ninguno.
+- **Qué no pasa en las listas:** no se pierden datos. Al guardar, el programa vuelve a leer la lista con la empresa
+  ya conocida y junta lo suyo con lo del servidor. En los datos que no son listas (empresa, apariencia, tema) no se
+  ha comprobado todavía qué pasa al guardar desde un equipo nuevo; se mirará con el arreglo.
+- **A quién afecta:** a cualquier negocio que use más de un equipo, o que cambie de equipo o borre el navegador. En el
+  equipo donde se creó cada cosa se ve bien.
+- **Arreglo propuesto, aparte de esta entrega:** pedir de nuevo esas listas cuando se conozca la empresa, sin pisar lo
+  que el equipo tenga pendiente de subir. Como en F1-01, con su prueba en rojo primero.
+
+Dos detalles menores vistos en el móvil, también anteriores: el aviso de guardado de los conteos dice «datos de la
+aplicación» en vez de «conteos», y la etiqueta «Subiendo…» tapa en parte el botón «Más» de la barra de abajo.
+
+### Siguiente paso
+
+- Publicar la entrega 6 (rama → `main` → `release`), cuando el propietario lo autorice. No lleva migración.
+- Arreglar el hallazgo de las listas que no llegan a un equipo nuevo.
+- Después, INV-27 (comparador de proveedores).
+
