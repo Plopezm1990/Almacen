@@ -7,7 +7,8 @@ Empezada el 25/12/2026. Plan: [21_PLAN_FASE_5.md](21_PLAN_FASE_5.md).
 | 1 | [INV-33](11_ERRORES_Y_RIESGOS.md#inv-33) (unidad), con el arreglo INV-37 | La unidad se elige de una lista; las formas equivalentes se tratan como la misma; aviso para revisar los productos antiguos. Sin aviso rojo al recibir un albarán | **Publicada en producción el 25/12/2026**: migración (16 de 16) y programa (PR 303 y 304) |
 | 2 | [INV-24](11_ERRORES_Y_RIESGOS.md#inv-24), [INV-23](11_ERRORES_Y_RIESGOS.md#inv-23), [INV-32](11_ERRORES_Y_RIESGOS.md#inv-32) e [INV-21](11_ERRORES_Y_RIESGOS.md#inv-21) | Un solo glosario, nada por debajo de 12 px, listas vacías con explicación y botón, cabecera de Traspasos, casillas, cifras de dos en dos en el móvil, «Correcto» en verde y stock con coma decimal | **Publicada en producción el 25/12/2026** |
 | 3 | [INV-33](11_ERRORES_Y_RIESGOS.md#inv-33) (encontrar un producto) | Un solo selector de producto: se escribe el nombre, el código o el EAN, se escanea o se elige entre los últimos usados; también con el teclado. En Mermas, Traspasos, Pedidos a proveedor, Albaranes, Recetas y costes, Devoluciones a proveedor, Ajuste entre productos y Fusionar | **Publicada en producción el 25/12/2026** (PR 308 y 309). Sin migración |
-| 4 a 6 | | | Sin empezar |
+| 4 | [INV-22](11_ERRORES_Y_RIESGOS.md#inv-22) | Formularios cortos: en Nuevo y Editar producto, albarán y receta se ven solo los campos de cada día; el resto va en secciones que se abren y dicen lo que tienen. «Guardar y crear otro». La barra de guardar no tapa ningún campo | **Hecha en la rama, sin probar en QA ni publicar**. Sin migración |
+| 5 y 6 | | | Sin empezar |
 
 ## Entrega 1 · INV-33: unidades
 
@@ -476,3 +477,94 @@ Con la autorización del propietario. Sin migración.
 ### Siguiente paso
 
 Entrega 4 de la fase 5, cuando el propietario la autorice.
+
+## Entrega 4 · Formularios cortos (INV-22)
+
+Solo cambia el programa. No hay migración ni cambio en la base de datos. Se deshace volviendo a la versión anterior
+del programa.
+
+**Antes.** «Nuevo producto» tenía 24 campos seguidos; a 1.440 px se veían 9 y había que bajar para llegar a «Stock
+inicial». En «Editar producto» la barra de guardar tapaba 7 campos al pasar por ellos con el tabulador. El albarán y la
+receta enseñaban todos sus apartados abiertos.
+
+**Ahora.** Arriba, los campos de cada día. Lo demás va en secciones que se abren con un clic. Cada sección dice en su
+cabecera lo que tiene sin abrirla, por ejemplo «IVA 10 % · Distribuciones Demo» o «Sin zona».
+
+| Formulario | A la vista | En secciones que se abren |
+|---|---|---|
+| Nuevo producto | Nombre, tipo, unidad, si se cuenta con decimales, precio de venta, coste por unidad, stock inicial y stock mínimo (8) | Identificación, Alérgenos, Compra, Venta y Almacén |
+| Editar producto | Los mismos, con el stock actual (que aquí no se cambia) | Foto, Identificación, Alérgenos, Compra, Venta y Almacén |
+| Albarán | Proveedor, número, fecha, total del papel y las líneas | Cargos aparte de la mercancía; Facturación y pago |
+| Receta | Nombre, sección de la carta, producto del catálogo, rendimiento, ingredientes y cálculo del precio | Otros costes; Alérgenos; Ficha técnica de elaboración |
+
+**Reglas:**
+
+- **Alérgenos.** La sección está cerrada, pero su cabecera lo dice siempre: «Contiene: Huevos» o «Sin revisar: ninguno
+  marcado». El programa no guarda si alguien los revisó, así que una lista vacía se presenta como «sin revisar» y no
+  como «no contiene». Si el nombre hace pensar en un alérgeno que no está marcado, la cabecera lo añade en ámbar:
+  «Revisa: el nombre hace pensar en Cereales con gluten». En la receta cuenta lo que heredan los ingredientes del
+  catálogo más lo añadido a mano.
+- **Error en una sección cerrada.** Se abre, se pone en rojo con «Revisa este apartado» y el cursor va al campo. Pasa
+  con el código de barras repetido en un producto y con el número de factura que el servidor pide al dar entrada a un
+  albarán. El mensaje sigue saliendo donde salía.
+- **«Guardar y crear otro».** Guarda, vacía el formulario y deja el cursor en «Nombre». Conserva tipo, unidad,
+  decimales, categoría, departamento, IVA, preparación, proveedor y zona, que suelen repetirse. Dice, por ejemplo:
+  «Napolitana» guardado. Escribe el siguiente producto. La protección contra el doble clic se mantiene.
+- **La barra de guardar.** En los dos formularios de producto sigue fija abajo. Si el campo que recibe el foco queda
+  debajo, sube a la vista. En el albarán y la receta los botones no son fijos y no pueden tapar nada.
+- **Lo que no se ha escondido.** El coste y el stock mínimo siguen a la vista en «Nuevo producto» aunque el plan
+  hablaba de cinco campos: hoy son obligatorios para dar de alta y el programa los pide. Esconderlos haría fallar el
+  alta. Si se quiere que el coste sea opcional, es una decisión aparte. La calculadora por cajas de «Compra» escribe en
+  el mismo coste. Las líneas del albarán siguen abiertas: son el albarán, y el lote y la caducidad son trazabilidad.
+- **Mismo guardado.** Los datos guardados al crear un producto, editarlo, guardar un albarán como borrador y guardar
+  una receta son idénticos campo a campo a los del programa publicado con los mismos datos.
+
+**Arreglo que salió al medir.** En el móvil, al pulsar la cabecera de una sección que queda junto a la barra de
+guardar, el botón recibía el foco, el formulario subía y el clic caía fuera: la sección no se abría. Ahora solo se
+mueven los campos de escribir o elegir, no los botones.
+
+### Medida en el navegador
+
+Chromium, con la web montada como en Netlify y 200 productos ficticios del modo «solo en este equipo», a 1.440, 820 y
+390 px.
+
+| Qué se mide | Antes | Ahora |
+|---|---|---|
+| Campos en «Nuevo producto» al abrirlo | 24 (9 a la vista a 1.440 px) | 8, los 8 a la vista en los tres anchos |
+| Campos en «Editar producto» al abrirlo | Todos abiertos | 7, los 7 a la vista en los tres anchos |
+| Campos tapados por la barra con todas las secciones abiertas | 7 en «Editar» | 0 en «Nuevo» y «Editar», en los tres anchos |
+| Campos tapados en albarán y receta con todo abierto | | 0 |
+| Desplazamiento lateral | | 0 |
+| Errores en la página | | 0 |
+| Alta de un producto básico | | 24 segundos (23,9 a 24,3 según el ancho) |
+
+El tiempo del alta se mide simulando a una persona: 0,28 s por tecla y 1,35 s para pensar cada campo, que son las
+cifras clásicas del modelo de pulsaciones (Card, Moran y Newell) para alguien que escribe a velocidad media. Se escribe
+el nombre, el precio, el coste, el stock inicial y el mínimo, y se pulsa «Guardar producto». Lo guardado es lo
+escrito. El plan pide menos de 40 segundos. Falta la medida con personas reales, que el propietario tiene pendiente de
+decidir quién la hace.
+
+### Pruebas
+
+| Prueba | Qué comprueba |
+|---|---|
+| `inv22-formularios-cortos-ui-runtime` | Monta las pantallas reales de Productos, Albaranes y Recetas y costes con React. Campos a la vista, secciones cerradas con su resumen, alérgenos «sin revisar», «Guardar y crear otro», error que abre su sección y lleva al campo (producto y albarán), barra que no tapa el campo con el foco y que no mueve el formulario al pulsar una cabecera, y que se guarda exactamente lo mismo que con el programa publicado |
+
+- Estuvo en rojo antes de cada cambio y está en verde (60 comprobaciones).
+- Se adaptaron las pruebas que fijaban el orden de los bloques de los formularios de producto, la foto y la versión.
+  `inv13-recetas-fichas-ui-runtime` monta también las piezas nuevas.
+- Manifiesto: 579 pruebas, 559 contratos activos. Batería completa: MEDIDA_BATERIA.
+- `fuente.js` pasa a `?v=inv22f1-20261225`. Las hojas de estilo no cambian.
+
+**Qué verá el Propietario:**
+
+- Formularios más cortos, con lo de cada día arriba.
+- Unas cabeceras que se abren con un clic y dicen lo que hay dentro.
+- El aviso de alérgenos siempre a la vista.
+- Un botón para dar de alta varios productos seguidos.
+
+Nada cambia en sus datos.
+
+### Siguiente paso
+
+Probar la entrega 4 en QA-A2 con la cuenta de pruebas, cuando el propietario lo autorice.
