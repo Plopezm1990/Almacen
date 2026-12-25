@@ -77,9 +77,11 @@ check('E3 index.html carga la versión nueva de fuente.js', /fuente\.js\?v=(inv1
 
 // ---------- montaje ----------
 const import_react4 = Object.assign({ default: React }, React);
-const reales = ['Card', 'Btn', 'Input', 'Field', 'Empty', 'SectionTitle', 'Pill2', 'InputCalc', 'C2', 'fmt', 'SECCIONES_FICHAS', 'fichaVacia', 'FichasCosto', ...NUEVAS];
+// El ingrediente se elige con el selector único de producto (INV-33, fase 5 entrega 3): se monta el real.
+const SELECTOR = ['CLAVE_RECIENTES_F5E3', 'normalizarBusquedaF5E3', 'buscarProductosF5E3', 'leerRecientesF5E3', 'guardarRecienteF5E3', 'SelectorProductoF5E3'];
+const reales = ['Card', 'Btn', 'Input', 'Field', 'Empty', 'SectionTitle', 'Pill2', 'InputCalc', 'C2', 'fmt', 'SECCIONES_FICHAS', 'fichaVacia', 'FichasCosto', ...SELECTOR, ...NUEVAS];
 const stubs = `
-const Plus = () => null, Trash2 = () => null, TriangleAlert = () => null, X2 = () => null;
+const Plus = () => null, Trash2 = () => null, TriangleAlert = () => null, X2 = () => null, Search = () => null, ScanBarcode = () => null, EscanerCodigoBarras = () => null;
 const SelectorAlergenos = () => null;
 const alergenoPorId = () => null;
 const todayISO = () => '2026-12-24';
@@ -213,6 +215,21 @@ const escribir = async (input, valor) => {
   });
 };
 const elegir = async (select, valor) => {
+  if (select && select.getAttribute('role') === 'combobox') {
+    // Selector único: se escribe el nombre y se pulsa la opción, como haría una persona.
+    const p = PRODUCTOS.find((x) => x.id === valor);
+    await act(async () => {
+      select.focus();
+      Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value').set.call(select, p.nombre);
+      select.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+    });
+    const op = [...select.closest('.la-selector-producto').querySelectorAll('[role="option"]')].find((o) => o.firstElementChild?.textContent === p.nombre);
+    await act(async () => {
+      op.dispatchEvent(new dom.window.MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+      op.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true, cancelable: true }));
+    });
+    return;
+  }
   await act(async () => {
     Object.getOwnPropertyDescriptor(dom.window.HTMLSelectElement.prototype, 'value').set.call(select, valor);
     select.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
