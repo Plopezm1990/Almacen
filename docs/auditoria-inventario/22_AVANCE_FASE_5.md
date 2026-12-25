@@ -5,8 +5,9 @@ Empezada el 25/12/2026. Plan: [21_PLAN_FASE_5.md](21_PLAN_FASE_5.md).
 | Entrega | Tarea | Qué cambia | Estado |
 |---|---|---|---|
 | 1 | [INV-33](11_ERRORES_Y_RIESGOS.md#inv-33) (unidad), con el arreglo INV-37 | La unidad se elige de una lista; las formas equivalentes se tratan como la misma; aviso para revisar los productos antiguos. Sin aviso rojo al recibir un albarán | **Publicada en producción el 25/12/2026**: migración (16 de 16) y programa (PR 303 y 304) |
-| 2 | [INV-24](11_ERRORES_Y_RIESGOS.md#inv-24), [INV-23](11_ERRORES_Y_RIESGOS.md#inv-23), [INV-32](11_ERRORES_Y_RIESGOS.md#inv-32) e [INV-21](11_ERRORES_Y_RIESGOS.md#inv-21) | Un solo glosario, nada por debajo de 12 px, listas vacías con explicación y botón, cabecera de Traspasos, casillas, cifras de dos en dos en el móvil, «Correcto» en verde y stock con coma decimal | **Probada en QA-A2 el 25/12/2026; sin publicar** |
-| 3 a 6 | | | Sin empezar |
+| 2 | [INV-24](11_ERRORES_Y_RIESGOS.md#inv-24), [INV-23](11_ERRORES_Y_RIESGOS.md#inv-23), [INV-32](11_ERRORES_Y_RIESGOS.md#inv-32) e [INV-21](11_ERRORES_Y_RIESGOS.md#inv-21) | Un solo glosario, nada por debajo de 12 px, listas vacías con explicación y botón, cabecera de Traspasos, casillas, cifras de dos en dos en el móvil, «Correcto» en verde y stock con coma decimal | **Publicada en producción el 25/12/2026** |
+| 3 | [INV-33](11_ERRORES_Y_RIESGOS.md#inv-33) (encontrar un producto) | Un solo selector de producto: se escribe el nombre, el código o el EAN, se escanea o se elige entre los últimos usados; también con el teclado. En Mermas, Traspasos, Pedidos a proveedor, Albaranes, Recetas y costes, Devoluciones a proveedor, Ajuste entre productos y Fusionar | **Hecha en la rama y probada en QA-A2** (25/12/2026). Falta publicarla |
+| 4 a 6 | | | Sin empezar |
 
 ## Entrega 1 · INV-33: unidades
 
@@ -299,7 +300,165 @@ azar. La web se construyó desde esta rama y se entró como Propietario en QA-A2
 - Pasos, como en la entrega 1: PR de la rama a `main` y, después, PR de `main` a `release`. Fusionar cualquiera de
   las dos necesita la autorización del propietario.
 
+### Publicación del programa (25/12/2026)
+
+Con la autorización del propietario. Sin migración.
+
+- PR 305 (rama → `main`): 9 comprobaciones en verde. Fusionada.
+- PR 306 (`main` → `release`): la primera vez falló `p2-p06`. **Causa:** la fusión de la PR 304 (`98f18b75`) solo
+  estaba en `release`, y esa comprobación exige que `release` forme parte de la historia del candidato. Falló antes
+  de ejecutar ninguna prueba. La previsión de la entrega 1 («`main` se iguala con la próxima PR») era incorrecta:
+  la rama nunca había recibido esa fusión.
+- **Arreglo:** se trajo `release` a la rama y se fusionó en `main` con la PR 307, como se hizo tras la PR 299. No
+  cambia ningún archivo; solo une las dos historias.
+- PR 306 de nuevo, con `main` al día: 39 comprobaciones en verde, incluidas `p2-p06`, `gate-final` y
+  `node-y-postgres`. Fusionada.
+- **La web de producción pide `fuente.js`, `la-apariencia.css`, `la-pase.css`, `plataforma-panel.js` y
+  `dashboard-premium-v2.js` con `?v=inv24p1-20261225`.** Los cinco archivos son idénticos a los de `release`.
+  `index.html` solo se diferencia en el script que Netlify añade por su cuenta.
+- Carga en Chromium sin sesión: la pantalla de entrada sale bien, sin textos de menos de 12 px y sin errores HTTP. En
+  la consola solo sale el aviso de siempre: la política de seguridad bloquea un script en línea de la barra que
+  Netlify inyecta.
+- Tras la fusión de la PR 306, `release` vuelve a tener una fusión que `main` no tiene. Ya se trajo a la rama (sin
+  cambiar ningún archivo), y la próxima PR a `main` la llevará consigo. **Regla para cada publicación:** traer
+  `release` a la rama justo después de fusionar en `release`. Así `p2-p06` no vuelve a fallar.
+
+**Qué verá el Propietario:**
+- Los nombres de siempre: Coste, Recetas y costes, Pedidos a proveedor, Traspasos y Etiquetas.
+- Letra legible en todas partes.
+- Listas vacías que dicen qué hacer.
+- El stock con coma decimal.
+- En Mermas, «Cancelado después de preparar» en lugar del código.
+
+Nada cambia en sus datos.
+
 ### Siguiente paso
 
-Fusionar las dos PR con la autorización del propietario y comprobar que la web de producción pide las versiones
-`inv24p1-20261225`.
+La entrega 3, abajo.
+
+## Entrega 3 · Un solo selector de producto (INV-33)
+
+Solo cambia el programa. No hay migración ni cambio en la base de datos. Se deshace volviendo a la versión anterior
+del programa.
+
+**Antes.** Cada pantalla elegía el producto en una lista desplegable sin buscador. Con 200 productos había que bajar y
+bajar. No se podía buscar por código ni por EAN, ni escanear, ni ver los últimos usados, y cada pantalla lo hacía a su
+manera.
+
+**Ahora.** Una sola pieza, la misma en todas las pantallas:
+
+- **Escribir para buscar.** Por nombre, código o EAN, sin contar acentos ni mayúsculas: «cafe» encuentra «Café con
+  leche». Con varias palabras tienen que estar todas («tomate 3»). Primero salen el código o el EAN exactos, después
+  los nombres que empiezan por lo escrito y luego los que lo contienen. Los números se ordenan como números (1, 2… 10).
+- **Escanear.** El botón de al lado abre el escáner de siempre. Un código conocido elige su producto; uno desconocido
+  no cambia nada y lo dice: «Ningún producto tiene el código …». Escribir el EAN entero y pulsar Intro hace lo mismo.
+- **Últimos usados.** Sin escribir nada salen arriba los cinco últimos elegidos en ese equipo, y después todos por
+  orden alfabético.
+- **Lista corta.** Se pintan como mucho 50; debajo dice «Hay N más. Escribe para afinar». Si no hay nada: «Ningún
+  producto coincide con «…»».
+- **Teclado.** Flechas arriba y abajo, Intro para elegir, Escape para cerrar sin cambiar nada. El lector de pantalla lo
+  anuncia como un cuadro de búsqueda con lista. El cuadro y los botones miden 44 px.
+- **Cada pantalla conserva lo suyo.** Mermas y Pedidos enseñan lo que queda, el producto que sale en Traspasos enseña
+  el stock del almacén, Albaranes mantiene «Se parece a…» arriba y «Es un producto nuevo, dar de alta», Recetas
+  mantiene «Escribirlo a mano» y Pedidos mantiene «+ Es un producto nuevo, nunca ha entrado…». Con opción vacía hay un
+  botón para quitar la elección.
+
+**Dónde está:**
+
+- Mermas;
+- Traspasos (los tres selectores);
+- Pedidos a proveedor;
+- Albaranes;
+- Recetas y costes (el ingrediente);
+- Devoluciones a proveedor;
+- Ajuste entre productos (los dos selectores);
+- Fusionar.
+
+La devolución de cliente sigue eligiendo una venta, no un producto, y no cambia.
+
+**Arreglos que salieron al probarla:**
+
+- En el móvil, dos archivos aparte (`pm11-compra-mobile-p10-v1.js` y `pm11-compra-mobile-layout-v1.js`) recolocan la
+  línea de Pedidos a proveedor. La buscaban por su `select`. Con el selector nuevo solo quedaba el `select` del
+  proveedor, y todo el formulario pasaba a dos columnas. Ahora reconocen también el selector.
+- Si el cuadro queda al final de la pantalla del móvil, la lista se desplaza lo justo para verse entera.
+
+### Medida en el navegador
+
+Chromium, con la web montada como en Netlify y 200 productos ficticios del modo «solo en este equipo»: 7 pantallas a
+1.440, 820 y 390 px. En cada una se escribe «tomate 3», se pulsa flecha abajo y después Intro.
+
+| Qué se mide | Resultado |
+|---|---|
+| Selector presente | 21 de 21 |
+| Tiempo hasta ver las opciones | 73 a 207 ms |
+| Tiempo hasta tener el producto elegido con el teclado | 97 a 617 ms (el más lento, Ajuste entre productos, que abre una ventana) |
+| Lista visible entera, sin cortes | 21 de 21 |
+| Alto del cuadro y del botón de escanear | 44 px en todas |
+| Desplazamiento lateral | 0 en todas |
+| Errores en la página | 0 |
+
+El plan pedía encontrar un producto en 3 segundos o menos con 200 productos; queda por debajo de 1 segundo.
+
+### Pruebas
+
+| Prueba | Qué comprueba |
+|---|---|
+| `inv33s-selector-producto-ui-runtime` | La pieza es igual en el programa y su copia, y la usan las ocho pantallas sin la lista vieja. Reglas de búsqueda con 200 productos (acentos, código, EAN, varias palabras, orden, últimos usados, tope, menos de 5 ms por búsqueda). La pieza montada con React: teclado, avisos para el lector de pantalla, escáner, opción vacía, sugeridos, «producto nuevo», lista que se desplaza y estado desactivado. Los dos archivos del móvil sobre un formulario de pedido |
+
+- Estuvo en rojo antes de cada cambio y está en verde.
+- `inv13-recetas-fichas-ui-runtime` elige ahora el ingrediente escribiendo su nombre y pulsando la opción.
+- Manifiesto: 578 pruebas, 558 contratos activos. Batería completa: 541 de 541.
+- `fuente.js` pasa a `?v=inv33s1-20261225`. Las hojas de estilo no cambian.
+
+**Qué verá el Propietario:**
+
+- En esas pantallas, un cuadro para buscar el producto en vez de una lista larga.
+- Un botón para escanear al lado.
+- Sus últimos productos arriba.
+
+Nada cambia en sus datos.
+
+### Prueba en QA-A2 (25/12/2026)
+
+Con permiso del propietario, con la cuenta de pruebas como Propietario y la web montada desde la rama
+(`fuente.js?v=inv33s1-20261225`). Solo se buscó y se eligió; no se guardó nada.
+
+- **Foto de partida:** las once cifras de comprobación de QA (productos, stock de QA-A1 y QA-A2, movimientos,
+  registros, albaranes, pagos de QA-A1 y datos de la empresa) coincidían con las del final de la entrega 2.
+- **Prueba:** las 7 pantallas a 1.440, 820 y 390 px (21 casos), con los productos reales de QA. En cada una se abre la
+  lista, se escribe una palabra de un producto de la lista, se pulsa flecha abajo y después Intro.
+
+| Qué se mira | Resultado |
+|---|---|
+| Lista sin escribir | 15 a 26 opciones, con «Últimos usados» y «Todos los productos» |
+| Al buscar, todas las opciones contienen lo escrito | 21 de 21 |
+| Tiempo hasta ver las opciones | 14 a 27 ms |
+| Tiempo hasta tener el producto elegido con el teclado | 61 a 198 ms |
+| El producto elegido es el buscado y la lista se cierra | 21 de 21 |
+| Lista visible, sin taparse | 21 de 21 |
+| Alto del cuadro y del botón de escanear | 44 px en todas |
+| Desplazamiento lateral, errores de la página y peticiones a producción | 0 |
+
+- En el móvil, Pedidos a proveedor queda en una columna, con el buscador, el botón de escanear y
+  «+ Es un producto nuevo, nunca ha entrado…» al final de la lista.
+- Las peticiones al servidor fueron las mismas lecturas y la sincronización al arrancar de siempre.
+- **Al terminar:** la cuenta de pruebas quedó desactivada, sin sesiones abiertas y con una contraseña nueva al azar
+  que nadie conoce. Las once cifras de QA son iguales a las de partida, así que QA-A1 y QA-A2 quedan como estaban.
+
+### Preparación de la publicación (25/12/2026)
+
+- **Sin migración.** Respecto a `release` cambian `fuente.js` y su copia, `index.html`, los dos archivos del móvil
+  de Pedidos a proveedor, el validador del manifiesto, las pruebas y la documentación. Nada bajo `supabase/`.
+- **El programa no llama a nada nuevo del servidor.** En el diff de `fuente.js` no se añade ni se quita ninguna
+  llamada (`rpc`, `from`, `functions.invoke`).
+- **Versión que pedirá la web:** `fuente.js?v=inv33s1-20261225`. El resto de archivos con versión no cambia.
+- **Los dos archivos del móvil** se cargan sin número de versión nuevo. La web de producción los sirve con
+  `max-age=0, must-revalidate`, así que el navegador los vuelve a pedir en cada carga y recibirá los nuevos.
+- `release` y `main` ya forman parte de la historia de la rama, y la fusión con las dos sale sin conflictos.
+- PR 308 (rama → `main`). Después, PR de `main` a `release`. Fusionar cualquiera de las dos necesita la
+  autorización del propietario.
+
+### Siguiente paso
+
+Fusionar la PR 308 y publicar, cuando el propietario lo autorice.
