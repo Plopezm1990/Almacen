@@ -446,6 +446,19 @@ Con permiso del propietario, con la cuenta de pruebas como Propietario y la web 
 - **Al terminar:** la cuenta de pruebas quedó desactivada, sin sesiones abiertas y con una contraseña nueva al azar
   que nadie conoce. Las once cifras de QA son iguales a las de partida, así que QA-A1 y QA-A2 quedan como estaban.
 
+### Preparación de la publicación (25/12/2026)
+
+- **Sin migración.** Respecto a `release` cambian `fuente.js` y su copia, `index.html`, los dos archivos del móvil
+  de Pedidos a proveedor, el validador del manifiesto, las pruebas y la documentación. Nada bajo `supabase/`.
+- **El programa no llama a nada nuevo del servidor.** En el diff de `fuente.js` no se añade ni se quita ninguna
+  llamada (`rpc`, `from`, `functions.invoke`).
+- **Versión que pedirá la web:** `fuente.js?v=inv33s1-20261225`. El resto de archivos con versión no cambia.
+- **Los dos archivos del móvil** se cargan sin número de versión nuevo. La web de producción los sirve con
+  `max-age=0, must-revalidate`, así que el navegador los vuelve a pedir en cada carga y recibirá los nuevos.
+- `release` y `main` ya forman parte de la historia de la rama, y la fusión con las dos sale sin conflictos.
+- PR 308 (rama → `main`). Después, PR de `main` a `release`. Fusionar cualquiera de las dos necesita la
+  autorización del propietario.
+
 ### Siguiente paso
 
-Publicar la entrega 3, cuando el propietario lo autorice. No lleva migración: basta con publicar el programa.
+Fusionar la PR 308 y publicar, cuando el propietario lo autorice.
