@@ -208,8 +208,8 @@ select conname, convalidated from pg_constraint where conname like 'inv30\_%prov
 
 ## Entrega 3, paso 4d · «Fusionar» respeta las recetas del servidor (INV-35b)
 
-**Estado: preparado el 25/12/2026. No aplicado en QA ni en producción.** Requiere el paso 4b (INV-35) y las
-recetas del servidor (entrega 4, paso 1). No necesita cambios en la pantalla: la publicada ya explica el rechazo
+**Estado: aplicado en QA el 25/12/2026 (versión `20261225052041`; comprobación posterior correcta). No aplicado en
+producción.** Requiere el paso 4b (INV-35) y las recetas del servidor (entrega 4, paso 1). No necesita cambios en la pantalla: la publicada ya explica el rechazo
 («Antes de fusionar, cambia «…» por el que se queda en: recetas»).
 
 | Paso | Archivo | md5 |
@@ -248,7 +248,7 @@ Prueba: `tests/inventario/inv35b-fusionar-recetas-pglite-contract.mjs`.
 ## Entrega 3 · Paquete para producción
 
 **Estado: preparado y ensayado el 25/12/2026. No aplicado en producción: espera la autorización expresa del
-propietario.** Conviene aplicar antes en QA la séptima migración (INV-35b), que allí aún no está.
+propietario.** Las siete migraciones ya están en QA: la séptima (INV-35b) se aplicó allí el 25/12/2026.
 
 El paquete son siete migraciones, cada una tal cual está en el repositorio, una a una y con su nombre:
 - las seis de la entrega 3, sin cambiar ni una línea respecto a las aplicadas en QA el 23 y el 24/12/2026;
@@ -268,7 +268,7 @@ leyendo la lista de siempre. Encender uno es otra decisión, local a local y con
 | 4 | `supabase/migrations/20261226130000_inv30_claves_stock_producto.sql` | `db2accf8207d28b8ae23fcee833fbd39` | `20261223211945` |
 | 5 | `supabase/migrations/20261226140000_inv35_fusionar_productos.sql` | `b28e2bfa19eabda2e3aa0b395c48473c` | `20261223215109` |
 | 6 | `supabase/migrations/20261226150000_inv30b_albaranes_proveedores.sql` | `7cdd1d3cff24e197aefa8c4d2608f6bb` | `20261224043228` |
-| 7 | `supabase/migrations/20261227130000_inv35b_fusionar_recetas_servidor.sql` | `bfdc5cbf79c47edc1100fd2bd0da877f` | sin aplicar |
+| 7 | `supabase/migrations/20261227130000_inv35b_fusionar_recetas_servidor.sql` | `bfdc5cbf79c47edc1100fd2bd0da877f` | `20261225052041` |
 | 8 | `POSTFLIGHT_E3_catalogo_solo_lectura.sql` (solo lectura) | `7bd2d368d52058b34794a9c94ccbe218` | — |
 
 **El paso 4 va antes que el 6.** Si el 6 se aplicara primero, entraría, pero después el 4 se negaría
@@ -372,6 +372,22 @@ Uso después del paquete, en la copia:
 
 Pruebas sin base de datos que atan el paquete a las migraciones: `tests/inventario/inv16-paquete-produccion-contract.mjs`.
 Cada paso tiene además su prueba PGlite.
+
+### INV-35b en QA (25/12/2026)
+
+Con la autorización del propietario. La migración se envió tal cual está en el repositorio.
+
+| Momento | Resultado |
+|---|---|
+| Comprobación previa, justo antes | la función de «Fusionar» tenía la huella que espera la migración; recetas del servidor presentes; 0 recetas; 1 fusión de la prueba del 23/12 |
+| `inv35b_fusionar_recetas_servidor` | aplicada a la primera, versión `20261225052041` |
+| Comprobación posterior del paquete | 32 de 37. Las 9 funciones, con la huella y los permisos esperados |
+
+Los 5 «no» son los conocidos de QA y no tienen que ver con INV-35b. En producción no se darán (su comprobación
+previa dio 0 huérfanas y 0 fusiones):
+- QA tiene 63 filas de stock que apuntan a productos que no están en el catálogo (59 + 2 + 2). Por eso allí las
+  tres claves del stock se crearon sin validar (paso 4a, 23/12/2026): son tres «no», más el de las huérfanas;
+- la fusión de la prueba en el navegador del paso 4b.
 
 ## Entrega 4, paso 1 · Recetas en el servidor e interruptor por local (INV-13)
 

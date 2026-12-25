@@ -182,7 +182,7 @@ para producción» al final de esta entrega).
 | 4a | Claves foráneas del stock hacia el catálogo (INV-30) | Aplicado en QA (23/12/2026); pantalla publicada (24/12/2026); migración sin aplicar en producción |
 | 4b | Aviso de duplicados con «Fusionar» (INV-35) | Aplicado en QA (23/12/2026); pantalla publicada (24/12/2026); migración sin aplicar en producción. Hoy «Fusionar» dice que todavía no está disponible |
 | 4c | Albaranes y facturas ligados a su proveedor (INV-30) | Aplicado y probado en QA (24/12/2026); pantalla publicada (24/12/2026); migración sin aplicar en producción |
-| 4d | «Fusionar» respeta las recetas del servidor (INV-35b) | Preparado el 25/12/2026; sin aplicar en QA ni en producción. Sin cambios de pantalla |
+| 4d | «Fusionar» respeta las recetas del servidor (INV-35b) | Aplicado en QA (25/12/2026); sin aplicar en producción. Sin cambios de pantalla |
 | 5 | Medir con catálogos grandes y arreglar el límite real, que estaba en el equipo (la lista se queda como está) | Probado en QA-A2 (24/12/2026); solo pantalla, sin migración; publicado (24/12/2026) |
 | 5b | Aviso rojo de guardado: un texto por caso, se quita al reintentar y no tapa el contenido | Probado en QA-A2 (24/12/2026); solo pantalla, sin migración; publicado (24/12/2026) |
 | 5c | Tope de los movimientos en el equipo (y sin copias dobles en la cola ni en «modo local») | Probado en QA-A2 (24/12/2026); solo pantalla, sin migración; publicado (24/12/2026) |
@@ -1405,7 +1405,7 @@ hubo un cambio.
 **Lo que no se ha probado:** el aviso de consumo con un local de QA que pase de 1.000 movimientos y el
 resumen del servidor fallando a propósito. Lo cubre la prueba con el motor real y un servidor simulado.
 
-### Paso 4d: «Fusionar» respeta las recetas del servidor (INV-35b; 25/12/2026, sin aplicar)
+### Paso 4d: «Fusionar» respeta las recetas del servidor (INV-35b; aplicado en QA el 25/12/2026)
 
 **Antes.** «Fusionar» se hizo antes que las recetas del servidor y solo miraba las fichas de coste que guarda la
 pantalla. Si el producto que se quita era ingrediente de una receta del servidor, lo dejaba fusionar. La receta
@@ -1474,8 +1474,20 @@ Ahora los dos se niegan con un motivo claro hasta que se quite lo que va encima.
 2, 3a y 4a lo comprueban, y fallaban antes del arreglo. Las migraciones no cambian.
 
 **Orden propuesto, cada paso con tu autorización:**
-1. aplicar INV-35b en QA y repetir allí la comprobación posterior;
+1. aplicar INV-35b en QA y repetir allí la comprobación posterior: **hecho el 25/12/2026**;
 2. aplicar las siete en producción, con la comprobación previa justo antes y la posterior justo después.
+
+**INV-35b en QA (25/12/2026), con tu autorización:**
+- comprobación previa bien: la función de «Fusionar» era la que espera la migración y hay 0 recetas;
+- aplicada a la primera (versión `20261225052041`);
+- la comprobación posterior del paquete da 32 de 37, con las 9 funciones con la huella y los permisos esperados.
+
+Los 5 «no» son los conocidos de QA y no tienen que ver con INV-35b:
+- QA tiene 63 filas de stock que apuntan a productos que no están en el catálogo. Por eso allí las tres claves del
+  stock se crearon sin validar el 23/12. Son tres «no», más el de las huérfanas;
+- la fusión de la prueba del paso 4b.
+
+En producción no pasará: su comprobación previa dio 0 huérfanas y 0 fusiones.
 
 ## Entrega 4 — Recetas que se descuentan al vender (INV-13)
 
