@@ -7,7 +7,7 @@ Empezada el 25/12/2026. Plan: [21_PLAN_FASE_5.md](21_PLAN_FASE_5.md).
 | 1 | [INV-33](11_ERRORES_Y_RIESGOS.md#inv-33) (unidad), con el arreglo INV-37 | La unidad se elige de una lista; las formas equivalentes se tratan como la misma; aviso para revisar los productos antiguos. Sin aviso rojo al recibir un albarán | **Publicada en producción el 25/12/2026**: migración (16 de 16) y programa (PR 303 y 304) |
 | 2 | [INV-24](11_ERRORES_Y_RIESGOS.md#inv-24), [INV-23](11_ERRORES_Y_RIESGOS.md#inv-23), [INV-32](11_ERRORES_Y_RIESGOS.md#inv-32) e [INV-21](11_ERRORES_Y_RIESGOS.md#inv-21) | Un solo glosario, nada por debajo de 12 px, listas vacías con explicación y botón, cabecera de Traspasos, casillas, cifras de dos en dos en el móvil, «Correcto» en verde y stock con coma decimal | **Publicada en producción el 25/12/2026** |
 | 3 | [INV-33](11_ERRORES_Y_RIESGOS.md#inv-33) (encontrar un producto) | Un solo selector de producto: se escribe el nombre, el código o el EAN, se escanea o se elige entre los últimos usados; también con el teclado. En Mermas, Traspasos, Pedidos a proveedor, Albaranes, Recetas y costes, Devoluciones a proveedor, Ajuste entre productos y Fusionar | **Publicada en producción el 25/12/2026** (PR 308 y 309). Sin migración |
-| 4 | [INV-22](11_ERRORES_Y_RIESGOS.md#inv-22) | Formularios cortos: en Nuevo y Editar producto, albarán y receta se ven solo los campos de cada día; el resto va en secciones que se abren y dicen lo que tienen. «Guardar y crear otro». La barra de guardar no tapa ningún campo | **Hecha en la rama, sin probar en QA ni publicar**. Sin migración |
+| 4 | [INV-22](11_ERRORES_Y_RIESGOS.md#inv-22) | Formularios cortos: en Nuevo y Editar producto, albarán y receta se ven solo los campos de cada día; el resto va en secciones que se abren y dicen lo que tienen. «Guardar y crear otro». La barra de guardar no tapa ningún campo | **Hecha en la rama y probada en QA-A2; sin publicar**. Sin migración |
 | 5 y 6 | | | Sin empezar |
 
 ## Entrega 1 · INV-33: unidades
@@ -565,6 +565,34 @@ decidir quién la hace.
 
 Nada cambia en sus datos.
 
+### Prueba en QA-A2 (25/12/2026)
+
+Con permiso del propietario, con la cuenta de pruebas como Propietario y la web montada desde la rama
+(`fuente.js?v=inv22f1-20261225`). Solo se abrieron formularios y se pulsó guardar donde el programa rechaza antes de
+escribir. El guion del navegador dejaba pasar solo las lecturas: cualquier otra petición al servidor se cortaba.
+
+- **Foto de partida:** las once cifras de comprobación de QA coincidían con las del final de la entrega 3.
+- **Prueba:** Nuevo producto, Editar producto (con los productos reales de QA-A2), Nuevo albarán y Nueva receta, a
+  1.440, 820 y 390 px. Después de mirar cada formulario se salió con Escape o Cancelar.
+
+| Qué se mira | Resultado en los tres anchos |
+|---|---|
+| Nuevo producto, campos a la vista | 8, los 8 en pantalla |
+| Editar producto, campos a la vista | 7, los 7 en pantalla |
+| Secciones cerradas con su resumen | Producto 5 (Nuevo) y 6 (Editar), albarán 2, receta 3 |
+| Alérgenos | «Sin revisar: ninguno marcado». Con el nombre «Pan de prueba» o «Galletas de prueba» añade «Revisa: el nombre hace pensar en Cereales con gluten» |
+| Botones de Nuevo producto | «Guardar producto», «Guardar y crear otro» y «Cancelar» |
+| Campos tapados por la barra con todo abierto (25 en producto y albarán, 16 en receta) | 0 |
+| Albarán marcado como factura sin número | El resumen dice «Es la factura · falta el número». Al pulsar «Dar entrada al almacén» sale «Indica el número de factura del proveedor», la sección se abre con «Revisa este apartado» y el cursor queda en el número de factura |
+| Desplazamiento lateral, errores de la página y peticiones a producción | 0 |
+
+- El error de código de barras repetido en Editar producto no se pudo provocar: ningún producto de QA tiene código de
+  barras. Lo cubre la prueba automática; en QA lo sustituye el error del número de factura, que sigue el mismo camino.
+- Al arrancar, la web intenta la sincronización de siempre (reconciliar stock, guardar la lista de productos, clientes
+  y un aviso). El guion cortó esas cuatro peticiones, así que no llegó nada a QA.
+- **Al terminar:** la cuenta de pruebas quedó desactivada, sin sesiones abiertas y con una contraseña nueva al azar
+  que nadie conoce. Las once cifras de QA son iguales a las de partida, así que QA-A1 y QA-A2 quedan como estaban.
+
 ### Siguiente paso
 
-Probar la entrega 4 en QA-A2 con la cuenta de pruebas, cuando el propietario lo autorice.
+Preparar la publicación de la entrega 4 (sin migración), cuando el propietario lo autorice.
