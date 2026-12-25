@@ -4,7 +4,7 @@ Empezada el 25/12/2026. Plan: [21_PLAN_FASE_5.md](21_PLAN_FASE_5.md).
 
 | Entrega | Tarea | Qué cambia | Estado |
 |---|---|---|---|
-| 1 | [INV-33](11_ERRORES_Y_RIESGOS.md#inv-33) (unidad), con el arreglo INV-37 | La unidad se elige de una lista; las formas equivalentes se tratan como la misma; aviso para revisar los productos antiguos. Sin aviso rojo al recibir un albarán | Migración aplicada y probada en QA (25/12/2026). Paquete de producción preparado y ensayado. **Producción sin tocar y programa sin publicar** |
+| 1 | [INV-33](11_ERRORES_Y_RIESGOS.md#inv-33) (unidad), con el arreglo INV-37 | La unidad se elige de una lista; las formas equivalentes se tratan como la misma; aviso para revisar los productos antiguos. Sin aviso rojo al recibir un albarán | Migración aplicada y probada en QA y aplicada en producción (25/12/2026, 16 de 16). **Programa: publicándose** |
 | 2 a 6 | | | Sin empezar |
 
 ## Entrega 1 · INV-33: unidades
@@ -42,7 +42,10 @@ Se deshace con `supabase/production-migrations/inventario-fase5/R33_deshacer_inv
   `supabase/production-migrations/inventario-fase5/README.md`, sección «Entrega 1 · Paquete para producción».
   Lleva comprobación previa y posterior (solo lectura). Se ensayó en una copia local de producción: aplicar,
   comprobar 16 de 16, negarse a repetir, deshacer y volver a aplicar con la estructura idéntica. La comprobación
-  previa en producción (solo lectura) da todo `true`. Falta la autorización para aplicarlo y publicar.
+  previa en producción (solo lectura) da todo `true`.
+- **Aplicado en producción el 25/12/2026** con la autorización del propietario: versión `20261225074924`,
+  comprobación posterior 16 de 16, recuentos sin cambios y sin avisos de seguridad nuevos. Detalle en el README del
+  paquete, «Aplicación en producción».
 
 ### Pruebas
 

@@ -8,8 +8,8 @@ Plan y avance: `docs/auditoria-inventario/21_PLAN_FASE_5.md` y `docs/auditoria-i
 
 ## Entrega 1 · Paquete para producción
 
-**Estado: preparado y ensayado el 25/12/2026. Producción sin tocar y programa sin publicar: falta la
-autorización del propietario.**
+**Estado: la migración está aplicada en producción desde el 25/12/2026, con la autorización del propietario.
+La comprobación posterior da 16 de 16. El programa se publica después, con la misma autorización.**
 
 El paquete lleva dos arreglos:
 - **INV-33 (unidades).** Una migración: «Fusionar» trata como la misma las formas equivalentes de una unidad
@@ -25,7 +25,7 @@ El paquete lleva dos arreglos:
 | Paso | Archivo | md5 | Versión en QA |
 |---|---|---|---|
 | 0 | `PREFLIGHT_E1_unidades_solo_lectura.sql` (solo lectura) | `164fbd1d1dd88efffe81479cc7e50af2` | — |
-| 1 | `supabase/migrations/20261228100000_inv33_unidades_equivalentes.sql` | `576f93d9ef9c618e6dd69b236b64e1eb` | `20261225063609` |
+| 1 | `supabase/migrations/20261228100000_inv33_unidades_equivalentes.sql` | `576f93d9ef9c618e6dd69b236b64e1eb` | `20261225063609` · producción `20261225074924` |
 | 2 | `POSTFLIGHT_E1_unidades_solo_lectura.sql` (solo lectura) | `fd343b2f7fdfbfbfa4158504a2f3934a` | — |
 | 3 | Publicar el programa: PR de la rama a `main`, después `main` → `release` | — | — |
 
@@ -111,3 +111,14 @@ Cómo se comporta «Fusionar» con cada unidad lo prueba `tests/inventario/inv33
 formas de escribir la unidad, deshacer y volver a aplicar.
 
 Prueba que ata el paquete a la migración, sin base de datos: `tests/inventario/inv33-paquete-produccion-contract.mjs`.
+
+### Aplicación en producción (25/12/2026)
+
+Con la autorización del propietario. La migración se envió tal cual está en el repositorio, con su nombre.
+
+| Momento | Resultado |
+|---|---|
+| Comprobación previa, justo antes | todo `true`; 0 fusiones, 9 operaciones y 9 movimientos de stock |
+| `inv33_unidades_equivalentes` | aplicada a la primera, versión `20261225074924` |
+| Comprobación posterior | **16 de 16**. Recuentos sin cambios: 0 fusiones, 9 operaciones y 9 movimientos |
+| Avisos de seguridad de Supabase | nada nuevo. La función de equivalencias no sale; «Fusionar» sigue en el aviso habitual de las funciones que se pueden llamar con sesión iniciada, como antes. Es a propósito: comprueba el rol y el local |
