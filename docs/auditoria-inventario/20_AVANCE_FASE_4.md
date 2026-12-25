@@ -7,8 +7,8 @@ Estado el 25/12/2026:
 - entrega 3: completa en producción. El programa salió el 24/12/2026 y las siete migraciones se aplicaron el
   25/12/2026, con los interruptores de lectura de la tabla apagados;
 - entrega 5 (lotes, INV-14): servidor y pantalla hechos; migración aplicada en QA y probada en QA-A2 el
-  25/12/2026; migración aplicada en producción el 25/12/2026 (posterior 36 de 36). Falta publicar el
-  programa (con autorización);
+  25/12/2026; **completa en producción** el 25/12/2026: migración aplicada (posterior 36 de 36) y
+  programa publicado (PR 312 a `main` y PR 313 a `release`);
 - entrega 6 (comparador de proveedores, INV-27): **sin empezar**. La fase 4 no está terminada.
   Orden propuesto con la fase 5 en [21_PLAN_FASE_5.md](21_PLAN_FASE_5.md).
 
@@ -2586,7 +2586,15 @@ primera (versión `20261225184557`) y comprobación posterior 36 de 36. La carga
 «estimado» con el saldo ajustado al stock de hoy. Operaciones, movimientos, albaranes y stock sin cambios.
 Avisos de seguridad: solo los esperados. Detalle en el README del paquete, «Aplicación en producción».
 
-### Pendiente
+### Publicación del programa (25/12/2026)
 
-1. Publicar el programa (`fuente.js?v=inv14l1-20261225`): PR de la rama a `main` y `main` → `release`
-   (necesita autorización).
+Con la autorización del propietario:
+- https://github.com/Plopezm1990/Almacen/pull/312 (rama → `main`), con las comprobaciones en verde, fusionada;
+- https://github.com/Plopezm1990/Almacen/pull/313 (`main` → `release`), con todas las comprobaciones de `release` en
+  verde, fusionada; `release` traído después a la rama.
+
+Comprobado en la web de producción, sin entrar con ninguna cuenta: la página pide `fuente.js?v=inv14l1-20261225`
+(200, 7,2 MB), que trae las 3 llamadas de lotes. Carga en unos 4,7 s. En la consola solo sale el aviso de
+siempre: la política de seguridad bloquea un script en línea que inyecta Netlify.
+
+La entrega 5 está terminada. Queda la entrega 6 de la fase 4 (comparador de proveedores, INV-27).

@@ -707,7 +707,8 @@ en `docs/auditoria-inventario/20_AVANCE_FASE_4.md`, «Publicación del programa�
 ## Entrega 5 · Paquete para producción
 
 **Estado: la migración está aplicada en producción desde el 25/12/2026, con la autorización del propietario.
-La comprobación posterior da 36 de 36. Falta publicar el programa, que necesita otra autorización.**
+La comprobación posterior da 36 de 36. El programa se publicó el mismo día, con otra autorización: PR 312 a
+`main` y PR 313 a `release`.**
 Antes se preparó y se ensayó en una copia local de producción.
 Nada de `db push` ni `migration repair`: la migración se aplica tal cual, con su nombre.
 
@@ -726,7 +727,7 @@ reparto fallara, el movimiento sigue adelante y el fallo queda en `private.inv14
 | 0 | `PREFLIGHT_E5_lotes_solo_lectura.sql` (solo lectura) | `d35c78602a5c953eead5d919db0ed42f` | — | — |
 | 1 | `supabase/migrations/20261229100000_inv14_lotes.sql` | `2fe1ee1de8fdc45fecd97a58f8f0b488` | `20261225181203` | `20261225184557` |
 | 2 | `POSTFLIGHT_E5_lotes_solo_lectura.sql` (solo lectura) | `83e6593ca6fb86de27276cd6e3a147a8` | — | — |
-| 3 | Publicar el programa: PR de la rama a `main`, después `main` → `release` | — | — | pendiente; la página debe pedir `fuente.js?v=inv14l1-20261225` |
+| 3 | Publicar el programa: PR de la rama a `main`, después `main` → `release` | — | — | publicado el 25/12/2026 (PR 313); la web sirve `fuente.js?v=inv14l1-20261225` |
 
 Deshacer, solo si hace falta:
 
