@@ -90,8 +90,8 @@ los seis «QA33». QA-A2 tiene 3 movimientos más, las entradas de los albaranes
 Salieron igual con el programa publicado hoy. El primero ya tiene arreglo (INV-37, abajo); los otros dos siguen igual.
 
 1. **Aviso rojo tras dar entrada a un albarán con un producto nuevo**: «Un cambio no se ha podido guardar (movimientos
-   de stock)». La entrada sí queda registrada en el servidor. Pasa también en producción. **Arreglado en el programa
-   (INV-37), sin probar todavía en QA ni publicar.**
+   de stock)». La entrada sí queda registrada en el servidor. Pasa también en producción. **Arreglado (INV-37) y
+   probado en QA-A2; sin publicar.**
 2. **Error al guardar la lista de productos** en ese mismo momento: `abc_productos_conflicto_alta`. Se repite y luego
    se guarda bien.
 3. **El stock de la lista sale con punto**: «1.5 kg» en lugar de «1,5 kg». La ventana de fusionar lo escribe bien.
@@ -121,6 +121,21 @@ prueba. Las altas de producto, que sí llevan la empresa, llegaron todas.
 **Prueba:** `tests/inventario/inv37-albaran-aviso-rojo-runtime.mjs`. Usa el motor, la subida y la sincronización
 reales. Estaba en rojo con 7 fallos antes del arreglo y ahora pasa. La batería completa da 536 de 536.
 
-**Lo que queda:** probarlo en QA-A2 con un albarán (hace falta reactivar la cuenta de pruebas) y publicarlo junto
-con INV-33. Los equipos que ya tengan apuntes provisionales antiguos dejan de ver el aviso en cuanto sincronizan,
-siempre que el servidor tenga esas recepciones entre los últimos 1.000 movimientos del local.
+**Prueba en QA-A2 (25/12/2026).** Se hizo en el navegador con la cuenta de pruebas, que se reactivó solo para esto.
+No hacía falta tocar la base de datos.
+
+| Paso | Versión | Resultado |
+|---|---|---|
+| Albarán `QA37-ALB-1`, producto nuevo «QA37 Azúcar nuevo», 1,5 kg | nueva | Sin aviso rojo en 20 s ni al recargar. El apunte provisional se cambia por el del servidor |
+| Albarán `QA37-ALB-2`, el mismo producto (ya existe), 2 kg | nueva | Sin aviso rojo. Stock 3,5 kg en el servidor |
+| Historial antiguo de movimientos | nueva | Los dos apuntes llegan con su empresa y su local. Antes no llegaba ninguno |
+| Albarán `QA37-ALB-ANTES`, el mismo producto, 1 kg | publicada | El aviso rojo sale a los 2 s y se queda. Pasa con cualquier albarán, no solo con productos nuevos |
+| Kardex del producto, abierto con la versión nueva en el mismo navegador | nueva | 3 entradas (+1,5, +2, +1) que suman los 4,5 kg del stock, sin fila negativa. Se quitó el provisional que dejó la versión publicada |
+
+**Después:** la cuenta vuelve a estar bloqueada, con perfil y membresía inactivos y sin sesiones; su contraseña
+temporal se borró. QA-A1 no ha cambiado: mismo stock, 1.588 movimientos y 899 apuntes en el historial antiguo. En
+QA-A2 quedan como datos de prueba un producto «QA37 Azúcar nuevo» (4,5 kg) y tres albaranes `QA37-ALB-…`.
+
+**Lo que queda:** publicarlo junto con INV-33. Los equipos que ya tengan apuntes provisionales antiguos dejan de ver
+el aviso en cuanto sincronizan, siempre que el servidor tenga esas recepciones entre los últimos 1.000 movimientos del
+local.
