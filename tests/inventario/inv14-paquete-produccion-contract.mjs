@@ -92,8 +92,9 @@ for (const t of ['inv14_lotes_movimiento', 'inv14_lotes_albaran']) check(`P5 el 
 // P6
 check('P6a nombra la migración, la previa, la posterior y el deshacer', [MIG.split('/').pop(), PRE, POST, DESHACER].every((f) => seccion.includes(f)));
 for (const f of [PRE, POST]) { const h = md5(intentar(() => leer(DIR + f))); check(`P6b huella de ${f} en el README`, seccion.includes(h), h); }
-const version = (leer('index.html').match(/fuente\.js\?v=([a-z0-9-]+)/) || [])[1] || '';
-check('P6c dice qué versión del programa va con el paquete', version.startsWith('inv14') && seccion.includes(version), version);
+// La versión que se publicó con el paquete (25/12/2026). Las entregas posteriores piden otra en index.html.
+const version = 'inv14l1-20261225';
+check('P6c dice qué versión del programa va con el paquete', seccion.includes(version), version);
 check('P6d dice que la carga inicial deja los lotes ya recibidos como «estimado»', /estimado/i.test(seccion));
 check('P6e no usa db push ni migration repair', !/supabase\s+db\s+push|migration\s+repair/i.test(seccion.replace(/Nada de `db push` ni `migration repair`/g, '')));
 
