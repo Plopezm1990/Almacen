@@ -286,6 +286,20 @@ azar. La web se construyó desde esta rama y se entró como Propietario en QA-A2
 - los 98 pagos de QA-A1;
 - la lista de productos y todos los datos guardados de la empresa.
 
+### Preparación de la publicación (25/12/2026)
+
+- **Sin migración.** Respecto a `release` cambian el programa, las pruebas y la documentación. No hay ningún archivo
+  nuevo en `supabase/migrations`. El único cambio bajo `supabase/` es el README del paquete de la entrega 1, que
+  apunta que ya se publicó.
+- **El programa no llama a nada nuevo del servidor.** En el diff de `fuente.js` no se añade ni se quita ninguna
+  llamada (`rpc`, `from`, `functions.invoke`). Funciona con la base de producción tal como está.
+- **Versiones que pedirá la web:** `fuente.js`, `la-apariencia.css`, `la-pase.css`, `plataforma-panel.js` y
+  `dashboard-premium-v2.js`, todos con `?v=inv24p1-20261225`.
+- **Sin conflictos** al fusionar la rama con `main` ni con `release`.
+- Pasos, como en la entrega 1: PR de la rama a `main` y, después, PR de `main` a `release`. Fusionar cualquiera de
+  las dos necesita la autorización del propietario.
+
 ### Siguiente paso
 
-Publicar. Necesita la autorización del propietario. No lleva migración: basta con publicar el programa.
+Fusionar las dos PR con la autorización del propietario y comprobar que la web de producción pide las versiones
+`inv24p1-20261225`.
