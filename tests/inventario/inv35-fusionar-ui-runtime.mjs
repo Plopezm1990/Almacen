@@ -33,6 +33,7 @@ const { msg } = crear({}, async () => {});
 const t = (m) => msg({ message: m }, productos).error;
 check("1. en uso: dice dónde", /Antes de fusionar, cambia «Coca Cola 33cl» por el que se queda en: recetas y pedidos pendientes\./.test(msg({ message: "producto_en_uso:recetas,pedidos" }, productos, "B").error), msg({ message: "producto_en_uso:recetas,pedidos" }, productos, "B").error);
 check("2. unidades distintas", /misma unidad/.test(t("unidades_distintas")));
+check("2b. el que se queda no admite decimales: dice qué hacer (INV-33)", /no admite decimales/.test(t("destino_sin_decimales")) && /¿Se cuenta con decimales\?/.test(t("destino_sin_decimales")), t("destino_sin_decimales"));
 check("3. sin permiso", /Propietario o el Encargado/.test(t("fusion_no_autorizada")));
 check("4. local con espacios", /por espacios/.test(t("stock_espacial_no_soportado")));
 check("5. ya eliminado", /ya está eliminado/.test(t("producto_eliminado:B")));
@@ -76,7 +77,7 @@ check("18. «Fusionar con otro…» solo se ofrece mientras no se sepa que falta
   fuente.includes('typeof fusionarProductos === "function" && !fusionNoDisponibleINV35 && import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => { const id22 = editFor; setEditFor(null); abrirFusionINV35(id22); } }, "Fusionar con otro\\u2026")')
   && espejo.includes('typeof fusionarProductos === "function" && !fusionNoDisponibleINV35 && import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => { const id22 = editFor; setEditFor(null); abrirFusionINV35(id22); } }, "Fusionar con otro\\u2026")'));
 const indexHtml = readFileSync(new URL("../../index.html", import.meta.url), "utf8");
-check("19. index.html pide la versión de fuente.js con este cambio (inv13p8)", /fuente\.js\?v=inv13p8-20261224/.test(indexHtml), (indexHtml.match(/fuente\.js\?v=[^"]+/) || [""])[0]);
+check("19. index.html pide la versión de fuente.js con este cambio (inv13p8 o posterior)", /fuente\.js\?v=(inv13p8-20261224|inv33p1-20261225)/.test(indexHtml), (indexHtml.match(/fuente\.js\?v=[^"]+/) || [""])[0]);
 
 // Pantalla
 check("12. Productos recibe fusionarProductos y la App se la pasa", /function Productos\(\{[^)]*fusionarProductos = null/.test(fuente) && fuente.includes("fusionarProductos: (datos) => fusionarProductosServidorINV35({"));

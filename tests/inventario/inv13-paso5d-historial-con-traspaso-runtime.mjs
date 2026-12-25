@@ -106,7 +106,7 @@ check('S6 la venta encuentra su venta fiscal y se identifica por ella', venta?.v
 check('S7 la venta sabe cómo se pagó (no sale «—»)', venta?.medioPago === 'Efectivo', venta && { medioPago: venta.medioPago });
 check('S8 sin avisos de «no se pudo recuperar» en la consola', !consultas.some((c) => c.aviso), consultas.filter((c) => c.aviso));
 // I  el navegador pide la versión nueva del motor (si no, se queda con la de su caché).
-check('I1 index.html pide la versión nueva del motor de stock', /inventario-motor-stock-v1\.js\?v=inv13p7-20261224/.test(leer('index.html')), (leer('index.html').match(/inventario-motor-stock-v1\.js\?v=[^"]*/) || [''])[0]);
+check('I1 index.html pide la versión nueva del motor de stock', /inventario-motor-stock-v1\.js\?v=(inv13p7-20261224|inv37p1-20261225)/.test(leer('index.html')), (leer('index.html').match(/inventario-motor-stock-v1\.js\?v=[^"]*/) || [''])[0]);
 check('S9 el traspaso sigue con sus datos', traspaso?.tipo === 'TRASLADO_INTERNO' && traspaso?.datos?.linea_id === '0', traspaso && traspaso.datos);
 
 console.log(`\nINV13_PASO5D_HISTORIAL_CON_TRASPASO=${fallos ? 'FAIL (' + fallos + ')' : 'OK'}`);

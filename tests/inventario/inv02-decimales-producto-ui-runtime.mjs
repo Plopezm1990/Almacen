@@ -111,7 +111,7 @@ const vista = fuente.slice(ini, fuente.indexOf('\nfunction ', ini + 30));
 const casillas = vista.match(/¿Se cuenta con decimales\?|\\xBFSe cuenta con decimales\?/g) || [];
 check('5a. casilla «¿Se cuenta con decimales?» en alta y en edición', casillas.length >= 2, String(casillas.length));
 check('5b. el alta envía la precisión según la casilla', /addProducto\(\{\s*\.\.\.form,\s*precisionCantidad: form\.fraccionable === true \? 3 : 0/.test(vista));
-check('5c. al escribir la unidad se propone la casilla (si no se tocó)', /unidadAdmiteDecimalesINV02\(e2\.target\.value\)/.test(vista));
+check('5c. al escribir la unidad se propone la casilla (si no se tocó)', /fraccionable: fraccTocadoINV02 \? form\.fraccionable === true : unidadAdmiteDecimalesINV02\(u22\)/.test(vista));
 const submitEdit = trozo(vista, 'async function submitEdit()', 'function convertirFichasAfectadas');
 check('5d. la edición es asíncrona y llama al servidor si cambian decimales o mínimo', !!submitEdit && /await configurarCantidadesProducto\(/.test(submitEdit) && /cambiaDecimales \|\| cambiaMinimo/.test(submitEdit));
 check('5e. si el servidor falla: muestra el error y no guarda', !!submitEdit && /if \(!servidor\.ok\) \{\s*setEditError\(servidor\.error\);\s*return;/.test(submitEdit) && submitEdit.indexOf('if (!servidor.ok)') < submitEdit.indexOf('updateProducto('));

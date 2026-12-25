@@ -66,7 +66,7 @@ for (const [nombre, t] of [['fuente', fuente], ['espejo', espejo]]) {
 }
 
 // ---------- montaje ----------
-const base = ['Card', 'Btn', 'Modal', 'C2', 'fmt', 'unidadAdmiteDecimalesINV02'];
+const base = ['Card', 'Btn', 'Modal', 'C2', 'fmt', 'EQUIVALENCIAS_UNIDAD_INV33', 'unidadCanonicaINV33', 'unidadGuardarINV33', 'mismaUnidadINV33', 'unidadAdmiteDecimalesINV02'];
 const import_react4 = Object.assign({ default: React }, React);
 const faltan = [...base, ...NUEVAS].filter((n) => !extraer(espejo, n));
 if (faltan.length) { console.log('faltan: ' + faltan.join(', ')); process.exit(1); }
@@ -111,7 +111,7 @@ const CAB = 'Nombre;Código;EAN;Categoría;Unidad;Decimales;Coste sin IVA;IVA co
   check('A1 cada fila con su estado y su número de fila del fichero', r.ok && est === '2:nuevo 3:cambio 4:igual 6:error 7:error 8:error 9:error 10:nuevo', est);
   check('A2 resumen', JSON.stringify(r.resumen) === JSON.stringify({ nuevos: 2, cambios: 1, iguales: 1, errores: 4 }), r.resumen);
   const f = (n) => r.filas.find((x) => x.fila === n);
-  check('A3 nuevo: decimales por la unidad, coste y mínimo con coma', f(2).datos.fraccionable === true && f(2).datos.precisionCantidad === 3 && f(2).datos.costo === 0.89 && f(2).datos.stockMinimo === 12 && f(2).datos.codigo === 'LEC' && f(2).datos.unidad === 'l', f(2).datos);
+  check('A3 nuevo: decimales por la unidad, coste y mínimo con coma', f(2).datos.fraccionable === true && f(2).datos.precisionCantidad === 3 && f(2).datos.costo === 0.89 && f(2).datos.stockMinimo === 12 && f(2).datos.codigo === 'LEC' && f(2).datos.unidad === 'litro', f(2).datos);
   check('A4 cambio: encontrado por nombre, solo cambia lo distinto', f(3).id === 'p1' && JSON.stringify(f(3).datos) === JSON.stringify({ costo: 1.35 }) && f(3).cambios.join() === 'Coste sin IVA: 1,20 → 1,35', f(3));
   check('A5 errores con palabras', /Coste sin IVA no puede ser negativo/.test(f(6).error) && /Repetida: ya está en la fila 2/.test(f(7).error)
     && /eliminado/.test(f(8).error) && /IVA venta % tiene que estar entre 0 y 100/.test(f(9).error), [f(6).error, f(7).error, f(8).error, f(9).error]);
