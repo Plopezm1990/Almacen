@@ -4,8 +4,8 @@ Empezada el 23/12/2026. Plan: [19_PLAN_FASE_4.md](19_PLAN_FASE_4.md).
 
 Estado el 25/12/2026:
 - entregas 1, 2 y 4: completas en producción;
-- entrega 3: el programa está publicado; las migraciones solo están en QA y su paquete para producción espera tu
-  autorización.
+- entrega 3: completa en producción. El programa salió el 24/12/2026 y las siete migraciones se aplicaron el
+  25/12/2026, con los interruptores de lectura de la tabla apagados.
 
 | Entrega | Tarea | Qué cambia | Estado | Pruebas |
 |---|---|---|---|---|
@@ -168,21 +168,21 @@ local.
 Es la entrega más grande y la de más riesgo. Va en pasos que se pueden parar, y cada uno se publica
 por separado.
 
-**Estado el 25/12/2026.** El programa de todos los pasos está publicado en producción desde el 24/12/2026: salió
-con la entrega 4 (PR 299). Las pantallas que necesitan base funcionan sin ella mientras tanto. Las migraciones
-solo están en QA. Su paquete para producción está preparado y ensayado, y espera tu autorización (ver «Paquete
-para producción» al final de esta entrega).
+**Estado el 25/12/2026: completa en producción.** El programa de todos los pasos está publicado desde el
+24/12/2026: salió con la entrega 4 (PR 299). Las siete migraciones se aplicaron en producción el 25/12/2026, con
+tu autorización, y la comprobación posterior da 37 de 37 (ver «Aplicación en producción» al final de esta
+entrega). Los interruptores de lectura de la tabla siguen apagados en todos los locales.
 
 | Paso | Qué | Estado |
 |---|---|---|
-| 1 | Tabla `catalogo_productos`, copia inicial y doble escritura (espejo de la lista) | Aplicado en QA (23/12/2026); sin aplicar en producción (paquete preparado) |
-| 2 | Lectura doble: la pantalla compara lista y tabla y avisa si no coinciden | Aplicado en QA (23/12/2026); pantalla publicada (24/12/2026); migración sin aplicar en producción |
-| 3a | Interruptor por local para leer el catálogo de la tabla | Aplicado en QA (23/12/2026), interruptores apagados; pantalla publicada (24/12/2026); migración sin aplicar en producción |
+| 1 | Tabla `catalogo_productos`, copia inicial y doble escritura (espejo de la lista) | Aplicado en QA (23/12/2026) y en producción (25/12/2026) |
+| 2 | Lectura doble: la pantalla compara lista y tabla y avisa si no coinciden | Aplicado en QA (23/12/2026); pantalla publicada (24/12/2026); aplicado en producción (25/12/2026) |
+| 3a | Interruptor por local para leer el catálogo de la tabla | Aplicado en QA (23/12/2026) y en producción (25/12/2026), interruptores apagados; pantalla publicada (24/12/2026) |
 | 3b | Guardar un producto sin enviar la lista entera | Probado en QA-A2 (23/12/2026); solo pantalla, sin migración; publicado (24/12/2026) |
-| 4a | Claves foráneas del stock hacia el catálogo (INV-30) | Aplicado en QA (23/12/2026); pantalla publicada (24/12/2026); migración sin aplicar en producción |
-| 4b | Aviso de duplicados con «Fusionar» (INV-35) | Aplicado en QA (23/12/2026); pantalla publicada (24/12/2026); migración sin aplicar en producción. Hoy «Fusionar» dice que todavía no está disponible |
-| 4c | Albaranes y facturas ligados a su proveedor (INV-30) | Aplicado y probado en QA (24/12/2026); pantalla publicada (24/12/2026); migración sin aplicar en producción |
-| 4d | «Fusionar» respeta las recetas del servidor (INV-35b) | Aplicado en QA (25/12/2026); sin aplicar en producción. Sin cambios de pantalla |
+| 4a | Claves foráneas del stock hacia el catálogo (INV-30) | Aplicado en QA (23/12/2026); pantalla publicada (24/12/2026); aplicado en producción (25/12/2026), con las tres claves validadas |
+| 4b | Aviso de duplicados con «Fusionar» (INV-35) | Aplicado en QA (23/12/2026); pantalla publicada (24/12/2026); aplicado en producción (25/12/2026): «Fusionar» ya se ofrece a Propietario y Encargado |
+| 4c | Albaranes y facturas ligados a su proveedor (INV-30) | Aplicado y probado en QA (24/12/2026); pantalla publicada (24/12/2026); aplicado en producción (25/12/2026) |
+| 4d | «Fusionar» respeta las recetas del servidor (INV-35b) | Aplicado en QA y en producción (25/12/2026). Sin cambios de pantalla |
 | 5 | Medir con catálogos grandes y arreglar el límite real, que estaba en el equipo (la lista se queda como está) | Probado en QA-A2 (24/12/2026); solo pantalla, sin migración; publicado (24/12/2026) |
 | 5b | Aviso rojo de guardado: un texto por caso, se quita al reintentar y no tapa el contenido | Probado en QA-A2 (24/12/2026); solo pantalla, sin migración; publicado (24/12/2026) |
 | 5c | Tope de los movimientos en el equipo (y sin copias dobles en la cola ni en «modo local») | Probado en QA-A2 (24/12/2026); solo pantalla, sin migración; publicado (24/12/2026) |
@@ -1433,7 +1433,7 @@ le pasa queda en el plato y la venta no lo gasta. No afecta a las ventas.
 
 Se probó también rompiendo la función a propósito, de tres formas: cada una la detecta.
 
-### Paquete para producción (25/12/2026; preparado, sin aplicar)
+### Paquete para producción (25/12/2026; aplicado en producción)
 
 Detalle completo en `supabase/production-migrations/inventario-fase4/README.md`, «Entrega 3 · Paquete para
 producción».
@@ -1473,9 +1473,10 @@ programa ya está publicado y no hace falta publicar nada más.
 Ahora los dos se niegan con un motivo claro hasta que se quite lo que va encima. Las pruebas PGlite de los pasos
 2, 3a y 4a lo comprueban, y fallaban antes del arreglo. Las migraciones no cambian.
 
-**Orden propuesto, cada paso con tu autorización:**
+**Orden seguido, cada paso con tu autorización:**
 1. aplicar INV-35b en QA y repetir allí la comprobación posterior: **hecho el 25/12/2026**;
-2. aplicar las siete en producción, con la comprobación previa justo antes y la posterior justo después.
+2. aplicar las siete en producción, con la comprobación previa justo antes y la posterior justo después:
+   **hecho el 25/12/2026** (abajo).
 
 **INV-35b en QA (25/12/2026), con tu autorización:**
 - comprobación previa bien: la función de «Fusionar» era la que espera la migración y hay 0 recetas;
@@ -1488,6 +1489,37 @@ Los 5 «no» son los conocidos de QA y no tienen que ver con INV-35b:
 - la fusión de la prueba del paso 4b.
 
 En producción no pasará: su comprobación previa dio 0 huérfanas y 0 fusiones.
+
+### Aplicación en producción (25/12/2026)
+
+Con tu autorización. Las siete migraciones, en orden, cada una tal cual está en el repositorio y comprobada antes
+de pasar a la siguiente. Detalle en el README del paquete, sección «Aplicación en producción (25/12/2026)».
+- Comprobación previa, justo antes: igual que la de la mañana (todo bien; 11 productos, 0 recetas, 9 operaciones
+  y 9 movimientos).
+- Las siete entraron a la primera:
+  - `inv16_catalogo_tablas`, versión `20261225054236`: 11 filas copiadas, 0 diferencias, espejo activo;
+  - `inv16_lectura_doble`, versión `20261225054318`;
+  - `inv16_lectura_tabla`, versión `20261225054351`: 0 interruptores encendidos;
+  - `inv30_claves_stock_producto`, versión `20261225054434`: las tres claves del stock, validadas;
+  - `inv35_fusionar_productos`, versión `20261225054535`;
+  - `inv30b_albaranes_proveedores`, versión `20261225054607`: las tres claves de proveedores, validadas;
+  - `inv35b_fusionar_recetas_servidor`, versión `20261225054700`.
+- Comprobación posterior: **37 de 37**. Las 9 funciones con la huella y los permisos esperados, las 6 claves
+  validadas, lista y tabla iguales, sin incidencias, interruptores apagados y sin fusiones. Recuentos sin cambios:
+  9 operaciones, 9 movimientos y 11 filas en la tabla.
+- Avisos de seguridad de Supabase: ningún error. Las 4 funciones públicas nuevas salen en el aviso habitual de
+  que se pueden llamar con sesión iniciada, como otras 317, y es a propósito: cada una comprueba el permiso. La
+  tabla `catalogo_productos` sale como «RLS sin reglas», que es lo buscado: la web no la lee ni la escribe.
+
+Qué cambia desde ahora para quien usa el programa:
+- cargar el catálogo ya no da el error de «función no encontrada»; con el interruptor apagado se lee la lista de
+  siempre;
+- «Eliminar proveedor» pregunta al servidor si el proveedor tiene albaranes o facturas, y si los tiene ofrece
+  «Desactivar»;
+- «Fusionar con otro…» se ofrece a Propietario y Encargado, y no fusiona un producto que se use en recetas,
+  pedidos o encargos pendientes, o freidoras.
+
+Encender la lectura del catálogo desde la tabla (paso 3a) es otra decisión, local a local y con tu autorización.
 
 ## Entrega 4 — Recetas que se descuentan al vender (INV-13)
 
@@ -2387,6 +2419,7 @@ Propietario lo encienda en Fichas, se vende exactamente como antes.
   `inventario-motor-stock-v1.js?v=inv13p7-20261224`.** Los dos archivos son idénticos a los de la
   construcción local. `index.html` solo se diferencia en el script que Netlify añade por su cuenta.
 - Las migraciones de la entrega 3 viajan como archivos, pero siguen sin aplicar en producción. Las
-  pantallas se portan bien sin ellas; necesitan su propio paquete y tu autorización.
+  pantallas se portan bien sin ellas; necesitan su propio paquete y tu autorización. (Se aplicaron el
+  25/12/2026: ver «Aplicación en producción (25/12/2026)» en la entrega 3.)
 - `main` queda un commit por detrás de `release`: la fusión de la PR 299. Se iguala con la próxima PR de
   la rama a `main`.

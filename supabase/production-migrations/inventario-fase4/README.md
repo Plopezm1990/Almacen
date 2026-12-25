@@ -8,7 +8,7 @@ Las entregas 1 (INV-25) y 2 (INV-31) no tocan la base.
 
 ## Entrega 3, paso 1 · Catálogo en tabla (INV-16)
 
-**Estado: aplicado en QA el 23/12/2026 (versión `20261223193711`; comprobación posterior correcta). No aplicado en producción.**
+**Estado: aplicado en QA el 23/12/2026 (versión `20261223193711`; comprobación posterior correcta) y en producción el 25/12/2026 (versión `20261225054236`).**
 
 | Paso | Archivo | md5 |
 |---|---|---|
@@ -42,7 +42,7 @@ si el paso 2 sigue puesto: primero `R16B`.
 
 ## Entrega 3, paso 2 · Lectura doble (INV-16)
 
-**Estado: aplicado en QA el 23/12/2026 (versión `20261223200847`; comprobación posterior y prueba en el navegador correctas). No aplicado en producción.** Requiere el paso 1.
+**Estado: aplicado en QA el 23/12/2026 (versión `20261223200847`; comprobación posterior y prueba en el navegador correctas) y en producción el 25/12/2026 (versión `20261225054318`).** Requiere el paso 1.
 
 | Paso | Archivo | md5 |
 |---|---|---|
@@ -68,7 +68,7 @@ el espejo para que no borre productos con stock). Primero `R16C` y `R30`.
 
 ## Entrega 3, paso 3a · Leer el catálogo de la tabla (INV-16)
 
-**Estado: aplicado en QA el 23/12/2026 (versión `20261223202853`; interruptores apagados). No aplicado en producción.** Requiere los pasos 1 y 2. La pantalla necesita además la versión de `fuente.js` `inventario-f4e3c-20261223` o posterior.
+**Estado: aplicado en QA el 23/12/2026 (versión `20261223202853`; interruptores apagados) y en producción el 25/12/2026 (versión `20261225054351`; interruptores apagados).** Requiere los pasos 1 y 2. La pantalla necesita además la versión de `fuente.js` `inventario-f4e3c-20261223` o posterior.
 
 | Paso | Archivo | md5 |
 |---|---|---|
@@ -93,7 +93,7 @@ select private.inv16_fijar_lectura_tabla('<empresa>', '<local>', false);  -- mar
 
 ## Entrega 3, paso 4a · El stock no puede apuntar a un producto que no existe (INV-30)
 
-**Estado: aplicado en QA el 23/12/2026 (versión `20261223211945`). No aplicado en producción.**
+**Estado: aplicado en QA el 23/12/2026 (versión `20261223211945`) y en producción el 25/12/2026 (versión `20261225054434`; allí sin huérfanas, las tres claves quedaron validadas).**
 Requiere los pasos 1 y 2. La pantalla necesita la versión de `fuente.js` `inventario-f4e4a-20261223` o posterior para explicar el rechazo.
 
 | Paso | Archivo | md5 |
@@ -131,7 +131,7 @@ select conname, convalidated from pg_constraint where conname like 'inv30\_%';
 
 ## Entrega 3, paso 4b · Productos repetidos: aviso y «Fusionar» (INV-35)
 
-**Estado: aplicado en QA el 23/12/2026 (versión `20261223215109`). No aplicado en producción.** El aviso (4b-1) es solo de pantalla. La
+**Estado: aplicado en QA el 23/12/2026 (versión `20261223215109`) y en producción el 25/12/2026 (versión `20261225054535`).** El aviso (4b-1) es solo de pantalla. La
 fusión (4b-2) necesita esta migración y la versión de `fuente.js` `inventario-f4e4b2-20261223` o
 posterior.
 
@@ -165,7 +165,7 @@ Si se ha hecho alguna, los conserva como historial. Las fusiones hechas no se de
 
 ## Entrega 3, paso 4c · Albaranes y facturas ligados a su proveedor (INV-30)
 
-**Estado: aplicado en QA el 24/12/2026 (versión `20261224043228`; comprobación posterior y prueba en el navegador correctas). No aplicado en producción.** Necesita la versión de `fuente.js`
+**Estado: aplicado en QA el 24/12/2026 (versión `20261224043228`; comprobación posterior y prueba en el navegador correctas) y en producción el 25/12/2026 (versión `20261225054607`).** Necesita la versión de `fuente.js`
 `inventario-f4e4c1-20261223` y la de `index-storage-bootstrap.js` `inv30c-20261223`, o posteriores.
 **En producción, publicar esa pantalla antes de aplicar la migración:** la pantalla vieja borra
 proveedores con albaranes, y con la clave ese borrado fallaría.
@@ -208,8 +208,8 @@ select conname, convalidated from pg_constraint where conname like 'inv30\_%prov
 
 ## Entrega 3, paso 4d · «Fusionar» respeta las recetas del servidor (INV-35b)
 
-**Estado: aplicado en QA el 25/12/2026 (versión `20261225052041`; comprobación posterior correcta). No aplicado en
-producción.** Requiere el paso 4b (INV-35) y las recetas del servidor (entrega 4, paso 1). No necesita cambios en la pantalla: la publicada ya explica el rechazo
+**Estado: aplicado en QA el 25/12/2026 (versión `20261225052041`; comprobación posterior correcta) y en producción el 25/12/2026
+(versión `20261225054700`).** Requiere el paso 4b (INV-35) y las recetas del servidor (entrega 4, paso 1). No necesita cambios en la pantalla: la publicada ya explica el rechazo
 («Antes de fusionar, cambia «…» por el que se queda en: recetas»).
 
 | Paso | Archivo | md5 |
@@ -247,8 +247,10 @@ Prueba: `tests/inventario/inv35b-fusionar-recetas-pglite-contract.mjs`.
 
 ## Entrega 3 · Paquete para producción
 
-**Estado: preparado y ensayado el 25/12/2026. No aplicado en producción: espera la autorización expresa del
-propietario.** Las siete migraciones ya están en QA: la séptima (INV-35b) se aplicó allí el 25/12/2026.
+**Estado: las siete migraciones están aplicadas en producción desde el 25/12/2026, con la autorización del
+propietario. La comprobación posterior da 37 de 37 y los interruptores de lectura de la tabla siguen apagados.**
+Antes se preparó y se ensayó en una copia local de producción, y las siete están también en QA (la séptima,
+INV-35b, se aplicó allí el mismo 25/12/2026). El programa ya estaba publicado desde el 24/12/2026.
 
 El paquete son siete migraciones, cada una tal cual está en el repositorio, una a una y con su nombre:
 - las seis de la entrega 3, sin cambiar ni una línea respecto a las aplicadas en QA el 23 y el 24/12/2026;
@@ -259,17 +261,17 @@ leyendo la lista de siempre. Encender uno es otra decisión, local a local y con
 
 ### Orden y huellas
 
-| Paso | Archivo | md5 | Versión en QA |
-|---|---|---|---|
-| 0 | `PREFLIGHT_E3_catalogo_solo_lectura.sql` (solo lectura) | `606edf5e1dcf531b3ff2b6c23306fd68` | — |
-| 1 | `supabase/migrations/20261226100000_inv16_catalogo_tablas.sql` | `a717ea86cf7f0b207fcd82584fc98d63` | `20261223193711` |
-| 2 | `supabase/migrations/20261226110000_inv16_lectura_doble.sql` | `b8cc1f2efc8e19553d3572264b050bd2` | `20261223200847` |
-| 3 | `supabase/migrations/20261226120000_inv16_lectura_tabla.sql` | `b7afb179cb998926fea8792e589ce9d7` | `20261223202853` |
-| 4 | `supabase/migrations/20261226130000_inv30_claves_stock_producto.sql` | `db2accf8207d28b8ae23fcee833fbd39` | `20261223211945` |
-| 5 | `supabase/migrations/20261226140000_inv35_fusionar_productos.sql` | `b28e2bfa19eabda2e3aa0b395c48473c` | `20261223215109` |
-| 6 | `supabase/migrations/20261226150000_inv30b_albaranes_proveedores.sql` | `7cdd1d3cff24e197aefa8c4d2608f6bb` | `20261224043228` |
-| 7 | `supabase/migrations/20261227130000_inv35b_fusionar_recetas_servidor.sql` | `bfdc5cbf79c47edc1100fd2bd0da877f` | `20261225052041` |
-| 8 | `POSTFLIGHT_E3_catalogo_solo_lectura.sql` (solo lectura) | `7bd2d368d52058b34794a9c94ccbe218` | — |
+| Paso | Archivo | md5 | Versión en QA | Versión en producción |
+|---|---|---|---|---|
+| 0 | `PREFLIGHT_E3_catalogo_solo_lectura.sql` (solo lectura) | `606edf5e1dcf531b3ff2b6c23306fd68` | — | — |
+| 1 | `supabase/migrations/20261226100000_inv16_catalogo_tablas.sql` | `a717ea86cf7f0b207fcd82584fc98d63` | `20261223193711` | `20261225054236` |
+| 2 | `supabase/migrations/20261226110000_inv16_lectura_doble.sql` | `b8cc1f2efc8e19553d3572264b050bd2` | `20261223200847` | `20261225054318` |
+| 3 | `supabase/migrations/20261226120000_inv16_lectura_tabla.sql` | `b7afb179cb998926fea8792e589ce9d7` | `20261223202853` | `20261225054351` |
+| 4 | `supabase/migrations/20261226130000_inv30_claves_stock_producto.sql` | `db2accf8207d28b8ae23fcee833fbd39` | `20261223211945` | `20261225054434` |
+| 5 | `supabase/migrations/20261226140000_inv35_fusionar_productos.sql` | `b28e2bfa19eabda2e3aa0b395c48473c` | `20261223215109` | `20261225054535` |
+| 6 | `supabase/migrations/20261226150000_inv30b_albaranes_proveedores.sql` | `7cdd1d3cff24e197aefa8c4d2608f6bb` | `20261224043228` | `20261225054607` |
+| 7 | `supabase/migrations/20261227130000_inv35b_fusionar_recetas_servidor.sql` | `bfdc5cbf79c47edc1100fd2bd0da877f` | `20261225052041` | `20261225054700` |
+| 8 | `POSTFLIGHT_E3_catalogo_solo_lectura.sql` (solo lectura) | `7bd2d368d52058b34794a9c94ccbe218` | — | — |
 
 **El paso 4 va antes que el 6.** Si el 6 se aplicara primero, entraría, pero después el 4 se negaría
 (`INV30_PREFLIGHT:ya_aplicada`, porque ve una clave `inv30_`) y habría que deshacer el 6. En el orden de la tabla
@@ -388,6 +390,28 @@ previa dio 0 huérfanas y 0 fusiones):
 - QA tiene 63 filas de stock que apuntan a productos que no están en el catálogo (59 + 2 + 2). Por eso allí las
   tres claves del stock se crearon sin validar (paso 4a, 23/12/2026): son tres «no», más el de las huérfanas;
 - la fusión de la prueba en el navegador del paso 4b.
+
+### Aplicación en producción (25/12/2026)
+
+Con la autorización del propietario. Cada migración se envió tal cual está en el repositorio, con su nombre,
+y se comprobó antes de pasar a la siguiente.
+
+| Momento | Resultado |
+|---|---|
+| Comprobación previa, justo antes | igual que la de la mañana: todo `true` y todos los ceros; 1 empresa con 11 productos; 0 locales con stock por espacios; 0 recetas; 9 operaciones y 9 movimientos |
+| `inv16_catalogo_tablas` | aplicada a la primera, versión `20261225054236`. 11 filas en la tabla, 0 diferencias, 0 incidencias y el espejo activo |
+| `inv16_lectura_doble` | aplicada a la primera, versión `20261225054318`. Las 11 filas con su posición, 0 diferencias; la lectura doble, igual que en QA |
+| `inv16_lectura_tabla` | aplicada a la primera, versión `20261225054351`. La lectura, igual que en QA; 0 interruptores y sin acceso sin sesión |
+| `inv30_claves_stock_producto` | aplicada a la primera, versión `20261225054434`. Las tres claves del stock, validadas (0 huérfanas) |
+| `inv35_fusionar_productos` | aplicada a la primera, versión `20261225054535`. `FUSION_PRODUCTOS` en los dos tipos; 0 fusiones; la función, la que espera INV-35b |
+| `inv30b_albaranes_proveedores` | aplicada a la primera, versión `20261225054607`. Las tres claves de proveedores, validadas |
+| `inv35b_fusionar_recetas_servidor` | aplicada a la primera, versión `20261225054700` |
+| Comprobación posterior | **37 de 37**. Recuentos sin cambios: 9 operaciones, 9 movimientos y 11 filas en la tabla (= 11 productos en la lista) |
+| Avisos de seguridad de Supabase | ningún error. De la entrega 3, solo los avisos habituales: las 4 funciones públicas se pueden llamar con sesión iniciada, como otras 317 (es a propósito: cada una comprueba el permiso, la empresa o el local), y `catalogo_productos` tiene RLS sin reglas, que es lo buscado: la web no la lee ni la escribe |
+
+Desde ahora, cargar el catálogo usa `inv16_catalogo_leer` (con el interruptor apagado devuelve la lista de
+siempre), «Eliminar proveedor» pregunta si está en uso y «Fusionar con otro…» se ofrece a Propietario y
+Encargado. Leer el catálogo de la tabla (paso 3a) sigue apagado en todos los locales: encender uno es otra decisión.
 
 ## Entrega 4, paso 1 · Recetas en el servidor e interruptor por local (INV-13)
 
