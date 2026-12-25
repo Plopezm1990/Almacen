@@ -553,7 +553,7 @@ decidir quién la hace.
 - Estuvo en rojo antes de cada cambio y está en verde (60 comprobaciones).
 - Se adaptaron las pruebas que fijaban el orden de los bloques de los formularios de producto, la foto y la versión.
   `inv13-recetas-fichas-ui-runtime` monta también las piezas nuevas.
-- Manifiesto: 579 pruebas, 559 contratos activos. Batería completa: MEDIDA_BATERIA.
+- Manifiesto: 579 pruebas, 559 contratos activos. Batería completa: 542 de 542.
 - `fuente.js` pasa a `?v=inv22f1-20261225`. Las hojas de estilo no cambian.
 
 **Qué verá el Propietario:**
