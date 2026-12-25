@@ -152,4 +152,4 @@ las cantidades.
    Alternativa: terminar antes la fase 4.
 2. **Pruebas con personas.** Los objetivos de tiempo necesitan cinco personas reales. Sin ellas se mide el recorrido
    en el navegador (pasos, campos y toques), que no demuestra que se entienda.
-3. **Glosario** de la entrega 2, sobre todo «Recetas y costes».
+3. **Glosario** de la entrega 2, sobre todo «Recetas y costes». **Decidido el 25/12/2026:** «Recetas y costes» y el resto de la tabla tal cual.

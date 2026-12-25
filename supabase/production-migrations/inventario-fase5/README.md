@@ -9,7 +9,9 @@ Plan y avance: `docs/auditoria-inventario/21_PLAN_FASE_5.md` y `docs/auditoria-i
 ## Entrega 1 · Paquete para producción
 
 **Estado: la migración está aplicada en producción desde el 25/12/2026, con la autorización del propietario.
-La comprobación posterior da 16 de 16. El programa se publica después, con la misma autorización.**
+La comprobación posterior da 16 de 16. El programa se publicó el mismo día, con la misma autorización (PR 303 a
+`main` y PR 304 a `release`); la web sirve `fuente.js?v=inv33p1-20261225` e
+`inventario-motor-stock-v1.js?v=inv37p1-20261225`.**
 
 El paquete lleva dos arreglos:
 - **INV-33 (unidades).** Una migración: «Fusionar» trata como la misma las formas equivalentes de una unidad
@@ -27,7 +29,7 @@ El paquete lleva dos arreglos:
 | 0 | `PREFLIGHT_E1_unidades_solo_lectura.sql` (solo lectura) | `164fbd1d1dd88efffe81479cc7e50af2` | — |
 | 1 | `supabase/migrations/20261228100000_inv33_unidades_equivalentes.sql` | `576f93d9ef9c618e6dd69b236b64e1eb` | `20261225063609` · producción `20261225074924` |
 | 2 | `POSTFLIGHT_E1_unidades_solo_lectura.sql` (solo lectura) | `fd343b2f7fdfbfbfa4158504a2f3934a` | — |
-| 3 | Publicar el programa: PR de la rama a `main`, después `main` → `release` | — | — |
+| 3 | Publicar el programa: PR de la rama a `main`, después `main` → `release` | — | publicado el 25/12/2026 (PR 304) |
 
 Deshacer, solo si hace falta:
 
