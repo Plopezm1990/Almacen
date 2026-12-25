@@ -123,19 +123,27 @@
     input.dataset.pm11Labeled = '1';
   }
 
+  // El producto de cada línea se elige con el selector único (.la-selector-producto, INV-33 fase 5) o,
+  // en versiones anteriores, con un <select>: los dos cuentan como control de producto.
+  var CONTROL = "select, .la-selector-producto";
+
   function markProductLines(form) {
-    var selects = Array.from(form.querySelectorAll('select'));
+    var selects = Array.from(form.querySelectorAll(CONTROL));
     selects.forEach(function (select) {
       var row = select.parentElement;
       for (var i = 0; i < 5 && row && row !== form; i += 1, row = row.parentElement) {
         var numeric = Array.from(row.querySelectorAll("input[type='number'],input[inputmode='decimal'],input[inputmode='numeric']"));
-        var rowSelects = row.querySelectorAll('select');
+        var rowSelects = row.querySelectorAll(CONTROL);
         if (numeric.length >= 1 && rowSelects.length === 1) {
           row.classList.add('pm11-compra-mobile-line');
-          select.setAttribute('data-pm11-product-control', '1');
+          var hijo = select;
+          while (hijo.parentElement && hijo.parentElement !== row) hijo = hijo.parentElement;
+          hijo.setAttribute('data-pm11-product-control', '1');
           labelInput(numeric[0], 'Cantidad', 'Cantidad del producto');
           if (numeric[1]) labelInput(numeric[1], 'Precio unitario (€)', 'Precio unitario en euros');
-          var candidates = Array.from(row.querySelectorAll('button,[role="button"]'));
+          var candidates = Array.from(row.querySelectorAll('button,[role="button"]')).filter(function (el) {
+            return !el.closest('.la-selector-producto');
+          });
           var deleteButton = candidates.find(function (el) {
             var current = norm(el.textContent);
             var aria = norm(el.getAttribute('aria-label'));
