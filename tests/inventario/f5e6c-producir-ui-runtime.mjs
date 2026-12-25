@@ -154,7 +154,9 @@ await montar();
 check('R1 «Producción del día» enseña las habituales (Pan y Galleta) y dice de dónde salen', /Producción del día/.test(textoDe(document.body)) && !!fila('F_PA') && !!fila('F_GA') && !fila('F_CR') && !fila('F_TA')
   && /las que más has hecho en los últimos 30 días/i.test(textoDe(document.body)), textoDe(document.body).slice(0, 300));
 check('R2 los botones − y + dicen a qué receta se refieren y miden al menos 48 px', boton(/^Una tanda más de Pan$/)?.className.includes('la-dia-boton') && boton(/^Una tanda menos de Pan$/)?.className.includes('la-dia-boton')
-  && /\.la-dia-boton\s*\{[^}]*min-height:\s*48px/.test(document.querySelector('style[data-produccion-dia]')?.textContent || ''));
+  && /\.la-dia-boton\s*\{[^}]*min-height:\s*48px/.test(document.querySelector('style[data-produccion-dia]')?.textContent || '')
+  // Órbita fija la altura de todos los controles con var(--la-control-height) !important (44 px): la variable se sube a 48 px en el propio botón.
+  && /\.la-dia-boton\s*\{[^}]*--la-control-height:\s*48px/.test(document.querySelector('style[data-produccion-dia]')?.textContent || ''));
 await pulsar(/^Una tanda más de Pan$/);
 await pulsar(/^Una tanda más de Pan$/);
 check('R3 + suma una tanda (10 uds del Pan): 20 uds, 2 tandas, y dice lo que gasta', unidades('F_PA').value === '20' && /2 tandas/.test(textoDe(fila('F_PA'))) && /Gasta: Harina 4 kg · Huevos 4 unidad/.test(textoDe(fila('F_PA'))), [unidades('F_PA')?.value, textoDe(fila('F_PA'))]);
@@ -164,6 +166,7 @@ await pulsar(/^Ver todas las recetas$/);
 check('R5 «Ver todas las recetas» añade el Croissant (no la Tarta, sin producto de venta)', !!fila('F_CR') && !fila('F_TA'));
 await pulsar(/^Una tanda más de Croissant$/);
 check('R6 si falta stock lo dice y ofrece el formulario completo', /Falta stock de Mantequilla/.test(textoDe(fila('F_CR'))) && !!boton(/^Abrir Croissant en el formulario completo$/), textoDe(fila('F_CR')));
+check('R6b el botón «Abrir en el formulario completo» va en su propia línea, no dentro del texto rojo', (() => { const b = boton(/^Abrir Croissant en el formulario completo$/); const aviso = [...fila('F_CR').querySelectorAll('div')].find((d) => /^Falta stock de Mantequilla/.test(textoDe(d))); return !!b && !!aviso && !aviso.contains(b); })());
 await pulsar(/^Abrir Croissant en el formulario completo$/);
 check('R7 «Abrir en el formulario completo» pasa la receta y las unidades', JSON.stringify(abiertos) === JSON.stringify([['F_CR', 12]]), abiertos);
 await pulsar(/^Una tanda más de Galleta$/);

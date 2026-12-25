@@ -135,6 +135,8 @@ async function montar() {
 await montar();
 check('R1 cada línea dice lo pedido, lo que ya llegó y lo que falta, con la unidad', /Pedido 10 kg · Ya llegó 4 kg · Faltan 6 kg/.test(textoDe(linea('H'))) && /Pedido 2 l · Ya llegó 0 l · Faltan 2 l/.test(textoDe(linea('L'))), [textoDe(linea('H')), textoDe(linea('L'))]);
 check('R2 una línea ya completa dice «Completo» y no tiene botones', /Completo/.test(textoDe(linea('S'))) && linea('S').querySelectorAll('button').length === 0, textoDe(linea('S')));
+// INV-32: «correcto» va en verde; en Órbita el acento es coral y se leía como un problema.
+check('R2b «Completo» va en verde, no en el color de acento', (() => { const s = [...linea('S').querySelectorAll('span')].find((x) => x.textContent.trim() === 'Completo'); return !!s && /--c-green/.test(s.getAttribute('style') || '') && !/--c-accent/.test(s.getAttribute('style') || ''); })(), [...linea('S').querySelectorAll('span')].map((x) => x.getAttribute('style')));
 check('R3 antes de escribir nada, el resumen dice qué hacer', /Escribe lo que llega o pulsa «Llega todo»/.test(resumenEl()), resumenEl());
 check('R4 los botones miden al menos 44 px y dicen a qué línea se refieren', boton(/^Llega todo: Harina$/)?.className.includes('la-rx-boton') && boton(/^Falta algo: Leche$/)?.className.includes('la-rx-boton')
   && /\.la-rx-boton\s*\{[^}]*min-height:\s*44px/.test(document.querySelector('style[data-recepcion]')?.textContent || ''));

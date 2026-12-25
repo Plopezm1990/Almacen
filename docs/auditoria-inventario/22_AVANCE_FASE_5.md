@@ -9,7 +9,7 @@ Empezada el 25/12/2026. Plan: [21_PLAN_FASE_5.md](21_PLAN_FASE_5.md).
 | 3 | [INV-33](11_ERRORES_Y_RIESGOS.md#inv-33) (encontrar un producto) | Un solo selector de producto: se escribe el nombre, el código o el EAN, se escanea o se elige entre los últimos usados; también con el teclado. En Mermas, Traspasos, Pedidos a proveedor, Albaranes, Recetas y costes, Devoluciones a proveedor, Ajuste entre productos y Fusionar | **Publicada en producción el 25/12/2026** (PR 308 y 309). Sin migración |
 | 4 | [INV-22](11_ERRORES_Y_RIESGOS.md#inv-22) | Formularios cortos: en Nuevo y Editar producto, albarán y receta se ven solo los campos de cada día; el resto va en secciones que se abren y dicen lo que tienen. «Guardar y crear otro». La barra de guardar no tapa ningún campo | **Publicada el 25/12/2026** (PR 310 y 311). Sin migración |
 | 5 | Portada «Hoy» (documento 12) | El Resumen de almacén abre con «Por hacer»: qué se acaba antes de la próxima entrega, qué caduca, qué pedidos llegan hoy o van con retraso, conteos, reposición, descuadres y mermas por aprobar, cada cosa con su botón. Debajo, valor del stock, merma de la semana y diferencia del último conteo | **Publicada el 25/12/2026** (PR 314 y 315). Sin migración |
-| 6 | Contar, recibir y producir | Contar de uno en uno y por zona en el móvil, sin ver la cantidad esperada. Recibir lo pedido frente a lo que llega, con «Llega todo» y «Falta algo». Producir las recetas habituales con − y + | En curso (25/12/2026). Sin migración |
+| 6 | Contar, recibir y producir | Contar de uno en uno y por zona en el móvil, sin ver la cantidad esperada. Recibir lo pedido frente a lo que llega, con «Llega todo» y «Falta algo». Producir las recetas habituales con − y + | Hecha (25/12/2026). Sin migración. Falta probarla en QA-A2 y publicarla |
 
 ## Entrega 1 · INV-33: unidades
 
@@ -829,3 +829,50 @@ Se hace en tres partes, cada una con su prueba en rojo primero:
 **Hecho cuando.** Contar 30 productos lleva menos de 10 minutos; registrar la producción del día, menos de 20 segundos.
 Se mide en Chromium; la medida con personas reales sigue pendiente, como en la entrega 5.
 
+
+### Cómo se probó
+
+**Pruebas automáticas.** Cada parte tiene la suya, escrita antes que el código y vista en rojo. Montan la pantalla
+real con React en jsdom:
+
+- `tests/inventario/f5e6a-contar-uno-a-uno-ui-runtime.mjs`
+- `tests/inventario/f5e6b-recibir-ui-runtime.mjs`
+- `tests/inventario/f5e6c-producir-ui-runtime.mjs`
+
+Para cada parte se rompió el código a propósito de 3 o 4 formas, y la prueba detectó todas. La batería completa salió
+sin fallos.
+
+**Chromium.** Programa construido, modo local y datos inventados: 30 productos en 4 zonas, un pedido a medias y 3
+recetas, una sin stock. Se midió a 390, 820 y 1440 px.
+
+| Qué | 390 px | 820 px | 1440 px |
+|---|---|---|---|
+| Contar 30 productos con el teclado (escribir e Intro) | 0,7 s | 0,8 s | 0,8 s |
+| Producción del día: 4 pulsaciones de + y «Registrar» | 0,3 s | 0,4 s | 0,4 s |
+| Altura de los botones de contar y producir | 48 px | 48 px | 48 px |
+| Altura de los botones de recibir | 44 px | 44 px | 44 px |
+| Letra más pequeña | 12 px | 12 px | 12 px |
+| Se sale por los lados | No | No | No |
+| Errores en la página | 0 | 0 | 0 |
+
+- **Contar:** los 30 conteos quedaron guardados y la lista dice «30 de 30 productos contados». «Guardar y siguiente»
+  siempre se ve sin quedar tapado.
+- **Producción:** se registraron 2 recetas. El Croissant, sin stock, no se registró.
+- **Recepción:** el resumen dice «Llegan 2 de 2 líneas pendientes. Falta: Leche entera (2 unidad)». En modo local no
+  se da nada por recibido: sale «Conéctate al servidor para dar entrada a la mercancía» (regla INV-04 de la fase 1).
+
+Los tiempos son de una máquina pulsando. Cumplen de sobra lo pedido (menos de 10 minutos y menos de 20 segundos),
+pero no sustituyen la medida con personas reales.
+
+**Lo que se corrigió al mirarlo en Chromium.**
+
+1. Los botones de contar y producir medían 44 px, no 48. Órbita fija la altura de todos los controles con la variable
+   `--la-control-height` (44 px) marcada como prioritaria. Ahora esos botones ponen la variable a 48 px y la regla
+   general les da 48.
+2. En Producción, «Abrir en el formulario completo» iba metido dentro del texto rojo de falta de stock. Ahora va en
+   su propia línea.
+3. En Recepción, «Completo» salía con el color de acento, que en Órbita es coral y parece un error. Ahora sale en
+   verde, como se decidió en INV-32.
+
+Cada arreglo tiene su comprobación en la prueba de su parte (R4 en 6a, R2b en 6b, R2 y R6b en 6c), vista en rojo
+antes de corregir.

@@ -156,6 +156,8 @@ check('R2 el progreso dice cuántos van de cuántos (1 de 5) con una barra acces
 check('R3 la casilla es grande, con teclado numérico y nombre accesible', casilla()?.getAttribute('inputmode') === 'decimal' && casilla()?.getAttribute('aria-label') === 'Cantidad contada de Aceite'
   && /\.la-uno-cantidad\s*\{[^}]*font-size:\s*28px/.test(document.querySelector('style[data-contar-uno]')?.textContent || '') && casilla()?.className.includes('la-uno-cantidad'));
 check('R4 los botones miden al menos 48 px de alto', /\.la-uno-boton\s*\{[^}]*min-height:\s*48px/.test(document.querySelector('style[data-contar-uno]')?.textContent || '')
+  // Órbita fija la altura de todos los controles con var(--la-control-height) !important (44 px): la variable se sube a 48 px en el propio botón.
+  && /\.la-uno-boton\s*\{[^}]*--la-control-height:\s*48px/.test(document.querySelector('style[data-contar-uno]')?.textContent || '')
   && ['Anterior', 'Saltar', 'Guardar y siguiente'].every((t) => boton(new RegExp('^' + t + '$'))?.className.includes('la-uno-boton')));
 
 await act(async () => { escribir(casilla(), '4'); });

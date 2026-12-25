@@ -23772,7 +23772,7 @@ function Recepcion({ pedidos: pedidos2, proveedorPorId, productoPorId, recibirPe
       const nombreRx = p22 ? p22.nombre : "\u2014";
       const unidadRx = p22 && p22.unidad ? ` ${p22.unidad}` : "";
       const nRx = (v22) => cantidadTarjetaTpv(Number(v22) || 0);
-      return /* @__PURE__ */ import_react4.default.createElement("div", { key: it2.productoId, "data-linea-recepcion": it2.productoId, className: "py-2 border-b last:border-0", style: { borderColor: C2.divider } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "la-rx-linea" }, /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[14px] font-medium" }, nombreRx), pendiente > 0 ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]", style: { color: C2.inkSoft } }, `Pedido ${nRx(it2.cantidad)}${unidadRx} \xB7 Ya lleg\xF3 ${nRx(it2.cantidadRecibida)}${unidadRx} \xB7 `, /* @__PURE__ */ import_react4.default.createElement("span", { className: "font-semibold", style: { color: C2.amber } }, `Faltan ${nRx(pendiente)}${unidadRx}`)) : /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]", style: { color: C2.inkSoft } }, `Pedido ${nRx(it2.cantidad)}${unidadRx} \xB7 `, /* @__PURE__ */ import_react4.default.createElement("span", { className: "font-semibold", style: { color: C2.accent } }, "Completo"))), pendiente > 0 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "la-rx-acciones" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", small: true, onClick: () => setCampo(pe2.id, it2.productoId, "cantidad", String(Number(pendiente.toFixed(6)))), ariaLabel: `Llega todo: ${nombreRx}`, claseExtra: "la-rx-boton" }, "Llega todo"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", small: true, onClick: () => {
+      return /* @__PURE__ */ import_react4.default.createElement("div", { key: it2.productoId, "data-linea-recepcion": it2.productoId, className: "py-2 border-b last:border-0", style: { borderColor: C2.divider } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "la-rx-linea" }, /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[14px] font-medium" }, nombreRx), pendiente > 0 ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]", style: { color: C2.inkSoft } }, `Pedido ${nRx(it2.cantidad)}${unidadRx} \xB7 Ya lleg\xF3 ${nRx(it2.cantidadRecibida)}${unidadRx} \xB7 `, /* @__PURE__ */ import_react4.default.createElement("span", { className: "font-semibold", style: { color: C2.amber } }, `Faltan ${nRx(pendiente)}${unidadRx}`)) : /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]", style: { color: C2.inkSoft } }, `Pedido ${nRx(it2.cantidad)}${unidadRx} \xB7 `, /* @__PURE__ */ import_react4.default.createElement("span", { className: "font-semibold", style: { color: C2.green } }, "Completo"))), pendiente > 0 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "la-rx-acciones" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", small: true, onClick: () => setCampo(pe2.id, it2.productoId, "cantidad", String(Number(pendiente.toFixed(6)))), ariaLabel: `Llega todo: ${nombreRx}`, claseExtra: "la-rx-boton" }, "Llega todo"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", small: true, onClick: () => {
         setCampo(pe2.id, it2.productoId, "cantidad", "");
         const casillaRx = typeof document !== "undefined" ? document.querySelector(`input[data-llega="${it2.productoId}"][data-pedido="${pe2.id}"]`) : null;
         if (casillaRx) casillaRx.focus();
@@ -23947,7 +23947,7 @@ function cssContarUnoF5E6() {
   return [
     ".la-uno { max-width: 560px; margin: 0 auto; }",
     ".la-uno-cantidad { font-size: 28px; min-height: 56px; width: 100%; text-align: center; font-weight: 600; border-radius: 10px; padding: 8px 12px; }",
-    ".la-uno-boton { min-height: 48px; min-width: 48px; font-size: 15px; justify-content: center; }",
+    ".la-uno-boton { --la-control-height: 48px; min-height: 48px; min-width: 48px; font-size: 15px; justify-content: center; }",
     ".la-uno-acciones { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }",
     ".la-uno-acciones .la-uno-principal { grid-column: 1 / -1; order: -1; }",
     ".la-uno-modos { display: flex; gap: 8px; flex-wrap: wrap; }",
@@ -33221,7 +33221,7 @@ function gastoProduccionDiaF5E6(filas = [], productos = []) {
 }
 function cssProduccionDiaF5E6() {
   return [
-    ".la-dia-boton { min-height: 48px; min-width: 48px; font-size: 16px; justify-content: center; }",
+    ".la-dia-boton { --la-control-height: 48px; min-height: 48px; min-width: 48px; font-size: 16px; justify-content: center; }",
     ".la-dia-fila { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 0; border-bottom: 1px solid var(--c-divider); }",
     ".la-dia-fila:last-child { border-bottom: none; }",
     ".la-dia-contador { display: flex; align-items: center; gap: 8px; }",
@@ -33322,7 +33322,11 @@ function ProduccionDelDiaF5E6({ fichasCosto = [], productos = [], ordenesProducc
             g.faltan.length > 0 && h(
               "div",
               { className: "text-[12.5px] mt-1", style: { color: C2.red } },
-              `Falta stock de ${g.faltan.join(", ")}. Esta receta no se registra aqu\xED. `,
+              `Falta stock de ${g.faltan.join(", ")}. Esta receta no se registra aqu\xED.`
+            ),
+            g.faltan.length > 0 && h(
+              "div",
+              { className: "mt-1" },
               h(Btn, { variant: "ghost", small: true, onClick: () => onAbrirCompleto && onAbrirCompleto(g.ficha.id, g.unidades), ariaLabel: `Abrir ${nombre} en el formulario completo`, claseExtra: "la-dia-boton" }, "Abrir en el formulario completo")
             )
           ),
