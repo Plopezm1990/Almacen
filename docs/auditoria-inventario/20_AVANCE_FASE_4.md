@@ -5,7 +5,9 @@ Empezada el 23/12/2026. Plan: [19_PLAN_FASE_4.md](19_PLAN_FASE_4.md).
 Estado el 25/12/2026:
 - entregas 1, 2 y 4: completas en producción;
 - entrega 3: completa en producción. El programa salió el 24/12/2026 y las siete migraciones se aplicaron el
-  25/12/2026, con los interruptores de lectura de la tabla apagados.
+  25/12/2026, con los interruptores de lectura de la tabla apagados;
+- entregas 5 (lotes, INV-14) y 6 (comparador de proveedores, INV-27): **sin empezar**. La fase 4 no está terminada.
+  Orden propuesto con la fase 5 en [21_PLAN_FASE_5.md](21_PLAN_FASE_5.md).
 
 | Entrega | Tarea | Qué cambia | Estado | Pruebas |
 |---|---|---|---|---|
