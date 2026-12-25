@@ -7,7 +7,7 @@ Empezada el 25/12/2026. Plan: [21_PLAN_FASE_5.md](21_PLAN_FASE_5.md).
 | 1 | [INV-33](11_ERRORES_Y_RIESGOS.md#inv-33) (unidad), con el arreglo INV-37 | La unidad se elige de una lista; las formas equivalentes se tratan como la misma; aviso para revisar los productos antiguos. Sin aviso rojo al recibir un albarán | **Publicada en producción el 25/12/2026**: migración (16 de 16) y programa (PR 303 y 304) |
 | 2 | [INV-24](11_ERRORES_Y_RIESGOS.md#inv-24), [INV-23](11_ERRORES_Y_RIESGOS.md#inv-23), [INV-32](11_ERRORES_Y_RIESGOS.md#inv-32) e [INV-21](11_ERRORES_Y_RIESGOS.md#inv-21) | Un solo glosario, nada por debajo de 12 px, listas vacías con explicación y botón, cabecera de Traspasos, casillas, cifras de dos en dos en el móvil, «Correcto» en verde y stock con coma decimal | **Publicada en producción el 25/12/2026** |
 | 3 | [INV-33](11_ERRORES_Y_RIESGOS.md#inv-33) (encontrar un producto) | Un solo selector de producto: se escribe el nombre, el código o el EAN, se escanea o se elige entre los últimos usados; también con el teclado. En Mermas, Traspasos, Pedidos a proveedor, Albaranes, Recetas y costes, Devoluciones a proveedor, Ajuste entre productos y Fusionar | **Publicada en producción el 25/12/2026** (PR 308 y 309). Sin migración |
-| 4 | [INV-22](11_ERRORES_Y_RIESGOS.md#inv-22) | Formularios cortos: en Nuevo y Editar producto, albarán y receta se ven solo los campos de cada día; el resto va en secciones que se abren y dicen lo que tienen. «Guardar y crear otro». La barra de guardar no tapa ningún campo | **Hecha en la rama y probada en QA-A2; sin publicar**. Sin migración |
+| 4 | [INV-22](11_ERRORES_Y_RIESGOS.md#inv-22) | Formularios cortos: en Nuevo y Editar producto, albarán y receta se ven solo los campos de cada día; el resto va en secciones que se abren y dicen lo que tienen. «Guardar y crear otro». La barra de guardar no tapa ningún campo | **Publicada el 25/12/2026** (PR 310 y 311). Sin migración |
 | 5 y 6 | | | Sin empezar |
 
 ## Entrega 1 · INV-33: unidades
@@ -604,6 +604,20 @@ escribir. El guion del navegador dejaba pasar solo las lecturas: cualquier otra 
 - PR de la rama a `main`. Después, PR de `main` a `release`. Fusionar cualquiera de las dos necesita la autorización
   del propietario.
 
+### Publicación del programa (25/12/2026)
+
+Con la autorización del propietario. Sin migración.
+
+- PR 310 (rama → `main`): 9 comprobaciones, 7 en verde y 2 neutras. Fusionada (`f3fc595e`).
+- PR 311 (`main` → `release`): 39 comprobaciones, 35 en verde y 4 neutras, incluidas `p2-p06` y `gate-final`. Fusionada
+  (`95ac5617`).
+- `release` se trajo a la rama justo después, sin cambiar ningún archivo.
+- **La web de producción pide `fuente.js?v=inv22f1-20261225`**, y el archivo que sirve es idéntico al de `release`.
+- Carga en Chromium sin sesión: la pantalla de entrada sale bien, sin errores de la página ni errores HTTP. En la consola
+  solo sale el aviso de siempre: la política de seguridad bloquea un script en línea que Netlify inyecta.
+
 ### Siguiente paso
 
-Fusionar las PR y publicar, cuando el propietario lo autorice.
+Según el orden recomendado, INV-14 (lotes, entrega 5 de la fase 4) y después las entregas 5 y 6 de la fase 5. Antes de
+la entrega 5 de la fase 5 hay que decidir quién hace las pruebas de tiempo con personas reales. Todo, cuando el
+propietario lo autorice.

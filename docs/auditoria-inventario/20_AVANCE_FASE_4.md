@@ -6,7 +6,10 @@ Estado el 25/12/2026:
 - entregas 1, 2 y 4: completas en producción;
 - entrega 3: completa en producción. El programa salió el 24/12/2026 y las siete migraciones se aplicaron el
   25/12/2026, con los interruptores de lectura de la tabla apagados;
-- entregas 5 (lotes, INV-14) y 6 (comparador de proveedores, INV-27): **sin empezar**. La fase 4 no está terminada.
+- entrega 5 (lotes, INV-14): servidor y pantalla hechos; migración aplicada en QA y probada en QA-A2 el
+  25/12/2026; migración aplicada en producción el 25/12/2026 (posterior 36 de 36). Falta publicar el
+  programa (con autorización);
+- entrega 6 (comparador de proveedores, INV-27): **sin empezar**. La fase 4 no está terminada.
   Orden propuesto con la fase 5 en [21_PLAN_FASE_5.md](21_PLAN_FASE_5.md).
 
 | Entrega | Tarea | Qué cambia | Estado | Pruebas |
@@ -2425,3 +2428,165 @@ Propietario lo encienda en Fichas, se vende exactamente como antes.
   25/12/2026: ver «Aplicación en producción (25/12/2026)» en la entrega 3.)
 - `main` queda un commit por detrás de `release`: la fusión de la PR 299. Se iguala con la próxima PR de
   la rama a `main`.
+
+## Entrega 5 — Lotes con saldo y retirada (INV-14)
+
+Empezada el 25/12/2026. Plan en `19_PLAN_FASE_4.md`, «Entrega 5».
+
+### Punto de partida (25/12/2026, solo lectura)
+
+- El albarán guarda en cada línea el lote y la caducidad. El servidor no sabe nada de lotes: ninguna
+  función los menciona y la entrada de stock (`registrar_entrada_stock`) suma las líneas por producto.
+- Lo que hoy queda de cada lote lo calcula el programa en el equipo: resta las mermas apuntadas a ese
+  lote y, si el stock es menor que la suma de los lotes, quita la diferencia al que caduca antes. Es una
+  estimación: las ventas no dicen de qué lote salen y no hay forma de retirar un lote.
+- Orden real al confirmar un albarán: primero se apunta la entrada de stock en el servidor
+  (operación `pm10-recepcion-albaran:<albarán>`, o `…:r<n>` si se volvió a confirmar tras anularlo) y
+  después llega el albarán a `albaranes_empresa`.
+- Datos: QA tiene 3 líneas de albarán con lote o caducidad; producción, 1. Las 7 mermas por lote de QA
+  llevan `datos.loteId` con la clave que usa hoy el programa (`<albarán>-<línea>-<código o descripción>`).
+
+### Diseño
+
+- **Lotes en el servidor.** Tabla `inv14_lotes`: un lote por línea de albarán confirmado que tenga lote
+  o caducidad, con producto, proveedor, número y fecha del albarán, cantidad recibida, saldo, «estimado»
+  y «bloqueado» (motivo, quién y cuándo). Se crea cuando el albarán llega confirmado y su entrada de
+  stock existe y no está anulada. Si al crearlo ya no hay tanto stock, el saldo no pasa del stock.
+- **Cada salida resta del lote que caduca antes.** Un disparador en `movimientos_stock` reparte cada
+  salida (venta, producción, merma, traspaso, recuento a la baja, consumo interno, devolución al
+  proveedor, fusión) entre los lotes del producto: primero el que caduca antes, los que no tienen fecha
+  al final. Una merma que dice de qué lote es resta de ese lote primero. Los lotes bloqueados se saltan;
+  si solo queda el bloqueado, se resta igual y queda marcado («se usó estando bloqueado»), porque el
+  stock ya salió. Cada reparto queda apuntado en `inv14_lote_consumos`.
+- **Anular devuelve al mismo lote.** Si se anula una venta (o cualquier salida), lo restado vuelve a los
+  lotes de los que salió. Si se anula la entrada del albarán, sus lotes quedan anulados con saldo 0.
+- **Nunca para una venta.** Si el reparto falla, la venta sigue y el fallo queda apuntado para revisarlo.
+- **Buscar un lote.** `inv14_buscar_lote` devuelve, para un código de lote o número de albarán:
+  producto, proveedor, fecha, recibido, lo que queda y en qué se usó (ventas, producciones, mermas,
+  traspasos…), con fecha y cantidad de cada movimiento.
+- **Bloquear un lote.** `inv14_bloquear_lote` (Propietario o Encargado del local, motivo obligatorio).
+  En caja, al añadir un producto con un lote bloqueado que aún tiene saldo, sale un aviso; la venta no
+  se bloquea, porque la caja no sabe qué unidad física se vende.
+- **Lotes ya recibidos.** La migración crea los lotes de los albaranes confirmados con la misma cuenta
+  que hace hoy el programa y los marca «estimado».
+- **Lo que no cubre.** Las entradas que no son de albarán (devolución de cliente, recuento al alza,
+  traspaso recibido, producción) no crean lote: el stock sin lote existe y los lotes nunca suman más que
+  el stock. El traspaso entre locales apunta el lote de salida, pero el local de destino no recibe lote.
+
+### Servidor (hecho, sin aplicar en QA ni en producción)
+
+- Migración `supabase/migrations/20261229100000_inv14_lotes.sql` y su deshacer
+  `supabase/production-migrations/inventario-fase4/R14_deshacer_inv14_lotes.sql` (se niega si hay algún
+  lote bloqueado).
+- Prueba `tests/inventario/inv14-lotes-pglite-contract.mjs`, con las funciones de venta reales: lotes de
+  antes estimados, creación al confirmar, el que caduca antes primero, anular devuelve al lote, merma por
+  lote, bloqueo y permisos, sin fecha al final, producción, traspaso, devolución, anulación de la entrada
+  y nueva confirmación, búsqueda en menos de 1 s, reparto fallido que no para la venta y se corrige solo,
+  los lotes nunca suman más que el stock, deshacer y volver a aplicar. Cinco averías hechas a propósito
+  las detecta.
+
+### Pantalla (hecho)
+
+- **Sin servidor de lotes, todo sigue igual.** El programa pide los lotes del local abierto
+  (`inv14_lotes_local`). Mientras la migración no esté aplicada (o sin conexión) no aparece nada nuevo y
+  las caducidades siguen con la cuenta de siempre.
+- **Caducidades.** En el local abierto, «Caducidades próximas» usa lo que queda de verdad en cada lote y
+  marca «· bloqueado». Los demás locales siguen con la cuenta del equipo.
+- **Buscar un lote.** Botón en Mermas y en «Caducidades próximas» (diseño clásico del inicio). Se escribe
+  el código del lote o el número del albarán y cada lote sale con producto, proveedor, albarán y día de
+  entrada, caducidad, recibido, lo que queda, «En qué se usó» (ventas, mermas, traspasos…) y la lista de
+  movimientos con fecha y hora; lo devuelto por una anulación se ve como «Devuelto al lote». Los lotes de
+  antes dicen «Cantidad estimada» y que lo anterior no aparece.
+- **Bloquear.** Propietario o Encargado: «Bloquear lote» pide el motivo (sin motivo no deja y vuelve al
+  campo), «Desbloquear» no lo pide. Un lote bloqueado con saldo ofrece «Apuntar lo que queda como merma»
+  con confirmación; la merma va contra ese lote.
+- **Caja.** Al añadir un producto con un lote bloqueado sale un aviso ámbar con el lote y el motivo, que
+  se cierra con «Entendido». La venta no se para.
+- Prueba `tests/inventario/inv14-lotes-ui-runtime.mjs` (59 comprobaciones): piezas iguales en `fuente.js`
+  y en la copia legible, reglas, y el buscador real montado contra un servidor falso. Al romper a
+  propósito el motivo obligatorio, el filtro de caducidades, la búsqueda vacía o el aviso de caja, falla.
+- `index.html` pide `fuente.js?v=inv14l1-20261225`.
+- Chromium (modo local con un servidor de lotes simulado): sin servidor no aparece el botón; con
+  servidor aparece en Mermas, el simulacro de retirada (abrir, buscar «L-24», ver dos lotes con
+  procedencia y destinos) tarda unos 250 ms con 120 ms de red simulada, sin desbordar a 1440, 820 y
+  390 px y sin errores. Bloquear no se pudo mirar allí porque el modo local no tiene cargo; lo cubre la
+  prueba anterior.
+- Batería completa: 544 de 544 en verde.
+
+### Aplicada en QA y probada en QA-A2 (25/12/2026)
+
+Con el visto bueno del propietario.
+
+**Comprobación previa.** QA estaba igual que en la foto de referencia de la fase 5 (productos, stock de QA-A1 y
+QA-A2, movimientos, registros, albaranes, pagos de QA-A1 y datos de la empresa). Existían las tablas y las
+funciones que pide la migración, y no había nada de INV-14.
+
+**Aplicación.** `20261229100000_inv14_lotes.sql`, sin cambios respecto al repositorio. Comprobación posterior:
+- ninguno de los valores de la foto cambió;
+- 2 disparadores creados, 0 errores en `private.inv14_errores`;
+- las tres funciones de pantalla solo las puede ejecutar un usuario con sesión (no `anon`) y nadie lee la
+  tabla directamente;
+- la carga inicial creó 2 lotes «estimados» de un albarán antiguo de QA-A1 que tenía lote y caducidad
+  (6 + 6 recibidos; quedan 0 y 3, porque el stock de ese producto es 3). Solo están en la tabla nueva: el stock
+  y los movimientos de QA-A1 no cambiaron.
+
+**Prueba en QA-A2** (cuenta de pruebas reactivada para la prueba y desactivada al terminar; programa de esta
+rama, `fuente.js?v=inv14l1-20261225`):
+
+| Paso | Resultado |
+|---|---|
+| Albarán `QA14-L1`: 6 croissants, lote `QA14-L1`, caduca 29/12/2026 | Entrada sin aviso rojo. El servidor creó el lote solo: 6 recibidos, 6 en saldo, no estimado, con proveedor y número de albarán |
+| Mermas → «Buscar un lote» → `QA14-L1` | 1 tarjeta en 0,4 s con producto, proveedor, albarán, fecha de entrada, caducidad, recibido y lo que queda |
+| «Bloquear lote» sin motivo | Mensaje «Escribe el motivo del bloqueo.», campo marcado como erróneo y el foco en él |
+| Bloquear con motivo | Marca «Bloqueado», motivo con fecha y hora, y el aviso «En caja saldrá un aviso al vender…» |
+| «Apuntar lo que queda como merma» → «Confirmar merma» | Merma de 6 apuntada (`inv28_registrar_merma`). La tarjeta pasa a «Queda 0», «Mermas y salidas 6» y el movimiento «−6 · estando bloqueado» |
+| «Desbloquear» | Desaparece la marca; el historial se conserva |
+| Caja (segundo albarán `QA14-L2`, 2 croissants, bloqueado) | Al añadir el croissant sale el aviso ámbar «tiene un lote bloqueado (QA14-L2: …)»; «Entendido» lo cierra. No se cobró: se vació el carrito |
+| Fin: merma de las 2 unidades de `QA14-L2` y desbloquear | Los dos lotes quedan con 0, sin bloquear |
+| Buscar «QA14» a 1440, 820 y 390 px | 2 tarjetas en 0,33–0,36 s; sin desbordes, ninguna letra por debajo de 12 px, botones de 44 px o más |
+
+El aviso de caja solo sale si el lote bloqueado **todavía tiene unidades**. Por eso, después de apuntar como
+merma todo el `QA14-L1`, la caja no avisaba: es lo esperado y la prueba se repitió con `QA14-L2`.
+
+Cada función respondió en 186–388 ms. No hubo errores en el navegador ni ninguna petición a producción.
+
+**Cómo queda QA al terminar.**
+- QA-A1, idéntico a la foto de partida (stock, 1588 movimientos, 899 registros y pagos).
+- QA-A2: el stock coincide con la foto (los croissants vuelven a 92 + 50). Quedan los 2 albaranes de prueba y
+  sus 4 movimientos (2 entradas y 2 mermas), y el coste medio de los croissants actualizado por los albaranes.
+- Lotes en la tabla nueva: 4 (2 estimados de QA-A1 y 2 de la prueba). Consumos: 2. Errores: 0.
+- La cuenta de pruebas está desactivada: bloqueada hasta 2100, sin membresía, sin perfil y con 0 sesiones.
+
+### Paquete de producción (25/12/2026)
+
+Detalle, orden y huellas en `supabase/production-migrations/inventario-fase4/README.md`, «Entrega 5 ·
+Paquete para producción». Resumen:
+
+- `PREFLIGHT_E5_lotes_solo_lectura.sql` y `POSTFLIGHT_E5_lotes_solo_lectura.sql`, solo lectura. La posterior
+  fija las huellas de QA de las 14 funciones, sus permisos, las 3 tablas, los 2 disparadores y 0 errores
+  (36 filas).
+- Comprobación previa en producción (solo lectura): no aplicada, dependencias presentes; 1 albarán
+  confirmado con 1 línea con lote, que al aplicar quedará como 1 lote «estimado»; 9 operaciones y 9
+  movimientos.
+- La copia local es fiel en lo que toca la migración: 30 de 32 huellas iguales y las 2 de venta solo cambian
+  en espacios y comentarios.
+- Ensayo con datos ficticios: aplicar (52 ms, sin cambiar movimientos, stock ni albaranes), posterior 36 de
+  36, repetir rechazado, deshacer y volver a aplicar idéntico, deshacer rechazado sin el paquete o con un
+  lote bloqueado, y el programa con las funciones de producción (albarán con lotes, venta del que caduca
+  antes, bloquear con motivo, merma del lote, buscar, anular albarán) con 0 errores y el stock igual a la
+  suma de los lotes.
+- En QA la posterior da 35 de 36 (la de «estimado» no cuadra por los lotes de la prueba en QA-A2, como debe).
+- Prueba que ata el paquete a la migración: `tests/inventario/inv14-paquete-produccion-contract.mjs`
+  (74 comprobaciones; falla si cambia una huella o falta algo en el deshacer).
+
+### Aplicada en producción (25/12/2026)
+
+Con la autorización del propietario: comprobación previa igual que en el ensayo, `inv14_lotes` aplicada a la
+primera (versión `20261225184557`) y comprobación posterior 36 de 36. La carga inicial creó 1 lote
+«estimado» con el saldo ajustado al stock de hoy. Operaciones, movimientos, albaranes y stock sin cambios.
+Avisos de seguridad: solo los esperados. Detalle en el README del paquete, «Aplicación en producción».
+
+### Pendiente
+
+1. Publicar el programa (`fuente.js?v=inv14l1-20261225`): PR de la rama a `main` y `main` → `release`
+   (necesita autorización).
