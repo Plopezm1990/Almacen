@@ -8,6 +8,15 @@ begin
   if to_regprocedure('public.inv16_catalogo_lectura_doble(text,text)') is null then
     raise exception 'INV16B_DESHACER:no_instalada';
   end if;
+  -- Primero hay que deshacer lo que va encima (R16C para el 3a, R30 para el 4a): el 3a lee la columna
+  -- orden y el 4a cambió el espejo para no borrar productos con stock.
+  if to_regprocedure('public.inv16_catalogo_leer(text,text)') is not null or to_regclass('private.inv16_lectura_tabla') is not null then
+    raise exception 'INV16B_DESHACER:paso3a_instalado';
+  end if;
+  if to_regprocedure('private.inv30_huerfanos()') is not null
+     or exists (select 1 from pg_constraint where conname in ('inv30_stock_ubicacion_producto', 'inv30_stock_espacio_saldo_producto', 'inv30_stock_producto_espacios_producto')) then
+    raise exception 'INV16B_DESHACER:paso4a_instalado';
+  end if;
 end $$;
 
 drop function public.inv16_catalogo_lectura_doble(text, text);

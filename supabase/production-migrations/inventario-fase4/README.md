@@ -13,7 +13,7 @@ Las entregas 1 (INV-25) y 2 (INV-31) no tocan la base.
 | Paso | Archivo | md5 |
 |---|---|---|
 | Migración | `supabase/migrations/20261226100000_inv16_catalogo_tablas.sql` | `a717ea86cf7f0b207fcd82584fc98d63` |
-| Deshacer | `R16_deshacer_inv16_catalogo_tablas.sql` | `3a5763b7d613366ce391b38bd00efcaf` |
+| Deshacer | `R16_deshacer_inv16_catalogo_tablas.sql` | `2b7f8fc636c7bcc4b15d31cb4c3681e8` |
 
 Orden: `PREFLIGHT_solo_lectura.sql` → migración → `POSTFLIGHT_solo_lectura.sql`.
 
@@ -37,7 +37,8 @@ la tabla.
 ### Deshacer
 
 `R16_deshacer_inv16_catalogo_tablas.sql` quita el disparador, las funciones y las dos tablas. No toca
-`almacen_kv`. Solo vale mientras ninguna pantalla lea la tabla.
+`almacen_kv`. Solo vale mientras ninguna pantalla lea la tabla. Se niega (`INV16_DESHACER:paso2_instalado`)
+si el paso 2 sigue puesto: primero `R16B`.
 
 ## Entrega 3, paso 2 · Lectura doble (INV-16)
 
@@ -46,7 +47,7 @@ la tabla.
 | Paso | Archivo | md5 |
 |---|---|---|
 | Migración | `supabase/migrations/20261226110000_inv16_lectura_doble.sql` | `b8cc1f2efc8e19553d3572264b050bd2` |
-| Deshacer | `R16B_deshacer_inv16_lectura_doble.sql` | `7d319baace6c210fce84b780325ee352` |
+| Deshacer | `R16B_deshacer_inv16_lectura_doble.sql` | `8ce6942025a0adb1c79881132ac29763` |
 
 ### Qué cambia en la base
 
@@ -61,7 +62,9 @@ la tabla.
 ### Deshacer
 
 `R16B_deshacer_inv16_lectura_doble.sql` quita la función, el registro y la columna `orden`, y deja el
-espejo y la comparación como en el paso 1. La pantalla sigue funcionando sin la función.
+espejo y la comparación como en el paso 1. La pantalla sigue funcionando sin la función. Se niega si siguen
+puestos el paso 3a (`paso3a_instalado`: el 3a lee la columna `orden`) o el 4a (`paso4a_instalado`: el 4a cambió
+el espejo para que no borre productos con stock). Primero `R16C` y `R30`.
 
 ## Entrega 3, paso 3a · Leer el catálogo de la tabla (INV-16)
 
@@ -202,6 +205,173 @@ pantalla sigue sin dejar eliminar un proveedor en uso, aunque la base ya no lo i
 ```sql
 select conname, convalidated from pg_constraint where conname like 'inv30\_%proveedor%';
 ```
+
+## Entrega 3, paso 4d · «Fusionar» respeta las recetas del servidor (INV-35b)
+
+**Estado: preparado el 25/12/2026. No aplicado en QA ni en producción.** Requiere el paso 4b (INV-35) y las
+recetas del servidor (entrega 4, paso 1). No necesita cambios en la pantalla: la publicada ya explica el rechazo
+(«Antes de fusionar, cambia «…» por el que se queda en: recetas»).
+
+| Paso | Archivo | md5 |
+|---|---|---|
+| Migración | `supabase/migrations/20261227130000_inv35b_fusionar_recetas_servidor.sql` | `bfdc5cbf79c47edc1100fd2bd0da877f` |
+| Deshacer | `R35b_deshacer_inv35b_fusionar_recetas_servidor.sql` | `568f2bf78832cf5578fc1de2ee9f78b4` |
+
+### Por qué
+
+INV-35 se hizo antes que las recetas del servidor y solo miraba las fichas de coste que guarda la pantalla.
+Si un producto era ingrediente de una receta del servidor:
+- «Fusionar» lo dejaba fusionar;
+- la receta seguía apuntando al producto fusionado;
+- al vender el plato, ese ingrediente salía como faltante y el stock del producto que se queda no bajaba.
+
+En QA y en producción hay 0 recetas, así que no ha pasado nunca.
+
+### Qué cambia en la base
+
+- Solo la función `public.inv35_fusionar_productos`. Ahora se niega con `producto_en_uso:recetas` si el origen
+  es el plato o un ingrediente de una receta del servidor, de cualquier local de la empresa. Todo lo demás es
+  idéntico a INV-35.
+- Para fusionar un producto que está en una receta: cambiarlo antes en la receta (o borrar la receta) y fusionar
+  después.
+
+**Comprobación previa (dentro de la migración):** que INV-35 esté puesta con la huella exacta de QA y que existan
+las recetas del servidor (`falta_inv35`, `falta_inv13`, `funcion_distinta`, `ya_aplicada`).
+
+**Deshacer:** devuelve la función exacta de INV-35. Para quitar también INV-35, después `R35`.
+
+**Límite conocido, sin arreglar:** si el producto que se queda es un plato con receta «al momento», el stock que
+se le pasa queda en el plato y la venta no lo gasta. No afecta a las ventas ni a los ingredientes.
+
+Prueba: `tests/inventario/inv35b-fusionar-recetas-pglite-contract.mjs`.
+
+## Entrega 3 · Paquete para producción
+
+**Estado: preparado y ensayado el 25/12/2026. No aplicado en producción: espera la autorización expresa del
+propietario.** Conviene aplicar antes en QA la séptima migración (INV-35b), que allí aún no está.
+
+El paquete son siete migraciones, cada una tal cual está en el repositorio, una a una y con su nombre:
+- las seis de la entrega 3, sin cambiar ni una línea respecto a las aplicadas en QA el 23 y el 24/12/2026;
+- INV-35b (paso 4d), nueva.
+
+**Los interruptores de lectura de la tabla quedan apagados en todos los locales** (paso 3a): la pantalla sigue
+leyendo la lista de siempre. Encender uno es otra decisión, local a local y con autorización.
+
+### Orden y huellas
+
+| Paso | Archivo | md5 | Versión en QA |
+|---|---|---|---|
+| 0 | `PREFLIGHT_E3_catalogo_solo_lectura.sql` (solo lectura) | `606edf5e1dcf531b3ff2b6c23306fd68` | — |
+| 1 | `supabase/migrations/20261226100000_inv16_catalogo_tablas.sql` | `a717ea86cf7f0b207fcd82584fc98d63` | `20261223193711` |
+| 2 | `supabase/migrations/20261226110000_inv16_lectura_doble.sql` | `b8cc1f2efc8e19553d3572264b050bd2` | `20261223200847` |
+| 3 | `supabase/migrations/20261226120000_inv16_lectura_tabla.sql` | `b7afb179cb998926fea8792e589ce9d7` | `20261223202853` |
+| 4 | `supabase/migrations/20261226130000_inv30_claves_stock_producto.sql` | `db2accf8207d28b8ae23fcee833fbd39` | `20261223211945` |
+| 5 | `supabase/migrations/20261226140000_inv35_fusionar_productos.sql` | `b28e2bfa19eabda2e3aa0b395c48473c` | `20261223215109` |
+| 6 | `supabase/migrations/20261226150000_inv30b_albaranes_proveedores.sql` | `7cdd1d3cff24e197aefa8c4d2608f6bb` | `20261224043228` |
+| 7 | `supabase/migrations/20261227130000_inv35b_fusionar_recetas_servidor.sql` | `bfdc5cbf79c47edc1100fd2bd0da877f` | sin aplicar |
+| 8 | `POSTFLIGHT_E3_catalogo_solo_lectura.sql` (solo lectura) | `7bd2d368d52058b34794a9c94ccbe218` | — |
+
+**El paso 4 va antes que el 6.** Si el 6 se aplicara primero, entraría, pero después el 4 se negaría
+(`INV30_PREFLIGHT:ya_aplicada`, porque ve una clave `inv30_`) y habría que deshacer el 6. En el orden de la tabla
+no pasa.
+
+Deshacer, en este orden y solo si hace falta:
+
+| Archivo | md5 |
+|---|---|
+| `R35b_deshacer_inv35b_fusionar_recetas_servidor.sql` | `568f2bf78832cf5578fc1de2ee9f78b4` |
+| `R30b_deshacer_inv30b_albaranes_proveedores.sql` | `0f4866864a22a6621c5bfc8a89211f70` |
+| `R35_deshacer_inv35_fusionar_productos.sql` | `15f3018ffc3c607df7f5065193699499` |
+| `R30_deshacer_inv30_claves_stock_producto.sql` | `b4d82f94094b9415637463f589882ff7` |
+| `R16C_deshacer_inv16_lectura_tabla.sql` | `82cb26cc8d9ea8e31380d0c3ce94f277` |
+| `R16B_deshacer_inv16_lectura_doble.sql` | `8ce6942025a0adb1c79881132ac29763` |
+| `R16_deshacer_inv16_catalogo_tablas.sql` | `2b7f8fc636c7bcc4b15d31cb4c3681e8` |
+
+Cada uno se niega si no está puesto lo que quita. `R16` se niega además si sigue puesto el paso 2, y `R16B` si
+siguen puestos el 3a o el 4a. Estas dos protecciones se añadieron el 25/12/2026, al ensayar el paquete: antes `R16`
+fallaba con un error poco claro y `R16B` se aplicaba, dejaba la lectura del 3a sin la columna `orden` y devolvía el
+espejo antiguo, el que borra productos con stock. `R35` conserva la tabla y el tipo de movimiento si ya se ha hecho
+alguna fusión.
+
+### Antes de aplicar
+
+`PREFLIGHT_E3_catalogo_solo_lectura.sql` en producción:
+- deben salir a `true` `entrega3_no_aplicada`, `dependencias`, `recetas_servidor` y `tipos_movimiento`;
+- deben salir a 0 `ids_repetidos`, `productos_sin_id`, `listas_que_no_son_lista`, `stock_huerfano`,
+  `proveedor_id_repetido` y `proveedor_mal_ligado`;
+- anotar `productos_en_listas`, `operaciones` y `movimientos`.
+
+Comprobado en producción el 25/12/2026 (solo lectura): todo `true` y todos los ceros; 1 empresa con catálogo y 11
+productos en su lista; 0 locales con stock por espacios; 0 recetas; 9 operaciones y 9 movimientos. Con 0 huérfanas,
+las tres claves del paso 4 quedarán validadas.
+
+### Aplicar
+
+Las siete, en orden y sin esperar entre ellas (en la copia tardó cada una menos de una décima de segundo). Cada
+una vuelve a comprobarse a sí misma y falla sin cambiar nada si la base no es la esperada (`INV16_PREFLIGHT`,
+`INV16B_PREFLIGHT`, `INV16C_PREFLIGHT`, `INV30_PREFLIGHT`, `INV35_PREFLIGHT`, `INV30B_PREFLIGHT`,
+`INV35B_PREFLIGHT`). Si una falla, no seguir:
+- las anteriores se pueden dejar puestas, porque el programa publicado ya sabe usarlas;
+- si la que falla es la 7, quitar también la 5 con `R35`, para no dejar «Fusionar» sin mirar las recetas;
+- o quitarlas todas con sus «deshacer», en el orden de arriba.
+
+### Después de aplicar
+
+`POSTFLIGHT_E3_catalogo_solo_lectura.sql`. Las 37 filas deben dar `ok = true`:
+- huella, permisos y `security definer` de las 9 funciones, iguales a las de las migraciones (las de la entrega 3,
+  también iguales a QA);
+- las 5 tablas nuevas con RLS y sin escritura para la web (`inv35_productos_fusionados`, solo lectura con sesión);
+- las 6 claves `inv30_`, creadas y validadas;
+- la lista y la tabla coinciden (0 diferencias y tantas filas como productos), 0 incidencias del espejo y el
+  disparador activo;
+- 0 interruptores de lectura de la tabla encendidos, 0 huérfanas, `FUSION_PRODUCTOS` en los dos tipos y 0
+  fusiones.
+
+Los recuentos del final deben ser los de la previa, salvo uso entre medias, y `filas_en_tabla` igual a
+`productos_en_listas`.
+
+### Programa (código)
+
+**Ya está publicado y no hace falta publicar nada más.** La web de producción sirve `fuente.js?v=inv13p8-20261224`
+e `index-storage-bootstrap.js?v=inv16f-20261224` (comprobado el 25/12/2026), que llevan las pantallas de la entrega
+3 (publicadas el 24/12/2026 con la entrega 4, PR 299). Así se cumple también lo que pide el paso 4c: la pantalla que
+no borra proveedores en uso va antes que su migración.
+
+Hoy, sin la base, esas pantallas usan lo de siempre. Con el paquete:
+- cargar el catálogo deja de dar el error de «función no encontrada» en cada carga: la función existe y, con el
+  interruptor apagado, devuelve la lista de siempre;
+- «Eliminar proveedor» pregunta al servidor si el proveedor tiene albaranes o facturas en cualquier local;
+- «Fusionar con otro…» se ofrece a Propietario y Encargado, en vez de decir que todavía no está disponible.
+
+### Ensayo en la copia local de producción (25/12/2026)
+
+La misma copia del ensayo de la entrega 4, en el estado de producción de hoy (con las recetas), y datos ficticios
+parecidos a los de producción:
+- 1 empresa con 11 productos en su lista: uno sin local, uno eliminado y dos repetidos;
+- stock sin huérfanas;
+- 2 proveedores, con un albarán y una factura directa.
+
+| Comprobación | Resultado |
+|---|---|
+| Las 7 migraciones sobre la copia | aplicadas a la primera, entre 45 y 65 ms cada una |
+| Comprobación previa | todo `true` y los ceros sin el paquete; avisa (`false`) con el paquete puesto |
+| Comprobación posterior | 37/37 con el paquete; sin INV-35b falla la huella de `inv35_fusionar_productos`; sin el paquete, da error |
+| Instalar → deshacer todo → reinstalar | estructura (`pg_dump`) y datos **idénticos** en cada vuelta (salvo la hora en que se copió cada producto a la tabla) |
+| Deshacer paso a paso, de `R35b` a `R16` | cada uno deja la base idéntica al estado anterior |
+| Repetir una migración | las siete rechazadas (`ya_aplicada`), sin cambios |
+| Aplicar fuera de orden | rechazado (`falta_el_paso_1`, `falta_el_paso_2`, `falta_inv35`), sin cambios; la excepción del 6 antes que el 4 está explicada arriba |
+| Un «deshacer» sin lo que quita, o con lo de encima puesto | rechazado (`no_instalada`, `paso2_instalado`, `paso3a_instalado`, `paso4a_instalado`), sin cambios |
+| Uso después del paquete | ver abajo |
+
+Uso después del paquete, en la copia:
+- la lectura con el interruptor apagado devuelve los 11 productos de la lista;
+- añadir un producto a la lista lo copia a la tabla: 0 diferencias y 0 incidencias;
+- con una receta guardada y encendida (solo en la copia), un plato gasta 1 pan y 0,05 kg de queso;
+- «Fusionar» se niega con el pan de la receta (`producto_en_uso:recetas`) y fusiona el pan repetido en él;
+- la venta siguiente gasta el pan que se queda, sin faltantes.
+
+Pruebas sin base de datos que atan el paquete a las migraciones: `tests/inventario/inv16-paquete-produccion-contract.mjs`.
+Cada paso tiene además su prueba PGlite.
 
 ## Entrega 4, paso 1 · Recetas en el servidor e interruptor por local (INV-13)
 

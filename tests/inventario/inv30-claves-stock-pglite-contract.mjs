@@ -31,6 +31,7 @@ const MIG1 = await leer('supabase/migrations/20261226100000_inv16_catalogo_tabla
 const MIG2 = await leer('supabase/migrations/20261226110000_inv16_lectura_doble.sql');
 const MIG = await leer('supabase/migrations/20261226130000_inv30_claves_stock_producto.sql');
 const R30 = await leer('supabase/production-migrations/inventario-fase4/R30_deshacer_inv30_claves_stock_producto.sql');
+const R16B = await leer('supabase/production-migrations/inventario-fase4/R16B_deshacer_inv16_lectura_doble.sql');
 
 let fallos = 0;
 function check(nombre, ok, detalle = '') {
@@ -102,6 +103,12 @@ const CLAVES = ['inv30_stock_ubicacion_producto', 'inv30_stock_espacio_saldo_pro
   check('1a. sin huérfanas se aplica', ok, error);
   const v = await Promise.all(CLAVES.map((c) => validada(db, c)));
   check('1b. sin huérfanas las tres claves quedan validadas', v.every((x) => x === true), JSON.stringify(v));
+  // El «deshacer» del paso 2 no se aplica con el 4a encima (devolvería el espejo que borra productos con stock).
+  const espejo = async () => (await db.query(`select md5(prosrc) h from pg_proc where oid = to_regprocedure('private.inv16_espejar_catalogo(text,jsonb)')`)).rows[0]?.h;
+  const antes = await espejo();
+  const r16b = R16B ? await exec(db, R16B) : { ok: true };
+  check('1c. el deshacer del paso 2 se niega con el paso 4a instalado, sin tocar el espejo',
+    !r16b.ok && /INV16B_DESHACER:paso4a_instalado/.test(r16b.error || '') && (await espejo()) === antes, r16b.error);
 }
 
 // Con huérfanas

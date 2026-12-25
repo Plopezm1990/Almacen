@@ -2879,6 +2879,11 @@
       "path": "tests/inventario/inv13-paquete-produccion-contract.mjs",
       "classification": "active_contract",
       "environment": "node"
+    },
+    {
+      "path": "tests/inventario/inv16-paquete-produccion-contract.mjs",
+      "classification": "active_contract",
+      "environment": "node"
     }
   ]
 }
