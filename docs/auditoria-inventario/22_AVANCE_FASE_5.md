@@ -87,11 +87,40 @@ los seis «QA33». QA-A2 tiene 3 movimientos más, las entradas de los albaranes
 
 ### Hallazgos que ya existían (no son de esta entrega)
 
-Salieron igual con el programa publicado hoy. No se han arreglado aquí.
+Salieron igual con el programa publicado hoy. El primero ya tiene arreglo (INV-37, abajo); los otros dos siguen igual.
 
 1. **Aviso rojo tras dar entrada a un albarán con un producto nuevo**: «Un cambio no se ha podido guardar (movimientos
-   de stock)». La entrada sí queda registrada en el servidor. Pasa también en producción.
+   de stock)». La entrada sí queda registrada en el servidor. Pasa también en producción. **Arreglado en el programa
+   (INV-37), sin probar todavía en QA ni publicar.**
 2. **Error al guardar la lista de productos** en ese mismo momento: `abc_productos_conflicto_alta`. Se repite y luego
    se guarda bien.
 3. **El stock de la lista sale con punto**: «1.5 kg» en lugar de «1,5 kg». La ventana de fusionar lo escribe bien.
    Encaja en la entrega 2 (detalles).
+
+### INV-37: el aviso rojo al recibir un albarán (25/12/2026)
+
+**Qué pasaba.** Al dar entrada a un albarán, el programa apunta primero la entrada en el equipo (un movimiento
+provisional) y luego la confirma en el servidor, que guarda la suya. El apunte provisional se hacía sin la empresa.
+Al subirlo al historial antiguo de movimientos, la subida lo rechazaba («movimiento sin empresa y local») y salía el
+aviso rojo. Pasa con cualquier albarán o pedido recibido, tenga producto nuevo o no.
+
+Había un segundo efecto: al sincronizar, el apunte provisional se quedaba junto al del servidor y el Kardex contaba la
+entrada dos veces, con una fila negativa al principio para cuadrar. Es el mismo caso que INV-10b con las altas.
+
+**Pruebas que lo confirman.** En QA-A2 no llegó al historial antiguo ninguno de los apuntes de los albaranes de la
+prueba. Las altas de producto, que sí llevan la empresa, llegaron todas.
+
+**Arreglo** (solo en `inventario-motor-stock-v1.js`, sin tocar la base de datos):
+
+- El motor de stock pone en cada movimiento la empresa del producto, igual que ya ponía el local. Esto vale para todos
+  los movimientos que hace el motor, no solo para los de los albaranes.
+- Al sincronizar, el apunte provisional de una recepción se quita cuando el servidor ya tiene la suya, con el mismo
+  identificador de operación. También se quitan los provisionales antiguos que se guardaron sin la empresa.
+- `index.html` pide la versión nueva del motor (`inv37p1-20261225`).
+
+**Prueba:** `tests/inventario/inv37-albaran-aviso-rojo-runtime.mjs`. Usa el motor, la subida y la sincronización
+reales. Estaba en rojo con 7 fallos antes del arreglo y ahora pasa. La batería completa da 536 de 536.
+
+**Lo que queda:** probarlo en QA-A2 con un albarán (hace falta reactivar la cuenta de pruebas) y publicarlo junto
+con INV-33. Los equipos que ya tengan apuntes provisionales antiguos dejan de ver el aviso en cuanto sincronizan,
+siempre que el servidor tenga esas recepciones entre los últimos 1.000 movimientos del local.
