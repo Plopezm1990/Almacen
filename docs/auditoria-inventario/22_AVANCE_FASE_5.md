@@ -726,7 +726,7 @@ retraso), un albarán con dos lotes que caducan hoy y mañana, y una merma de ay
   otros cargos.
 - Las pruebas que fijan la versión de `fuente.js` aceptan la nueva. La del paquete de lotes fija ahora la versión que
   se publicó con él (`inv14l1-20261225`) en vez de leerla de `index.html`.
-- Manifiesto: 583 pruebas, 563 contratos activos.
+- Manifiesto: 583 pruebas, 563 contratos activos. Batería completa: 546 de 546.
 - `fuente.js` pasa a `?v=f5e5h1-20261225`. Las hojas de estilo no cambian.
 - **El programa no llama a nada nuevo del servidor que no exista.** La única lectura añadida es contar las mermas
   pendientes del local en `inv28_mermas_pendientes` (ya en producción desde la fase 3), solo para el Propietario y
