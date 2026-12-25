@@ -8,7 +8,7 @@ Empezada el 25/12/2026. Plan: [21_PLAN_FASE_5.md](21_PLAN_FASE_5.md).
 | 2 | [INV-24](11_ERRORES_Y_RIESGOS.md#inv-24), [INV-23](11_ERRORES_Y_RIESGOS.md#inv-23), [INV-32](11_ERRORES_Y_RIESGOS.md#inv-32) e [INV-21](11_ERRORES_Y_RIESGOS.md#inv-21) | Un solo glosario, nada por debajo de 12 px, listas vacías con explicación y botón, cabecera de Traspasos, casillas, cifras de dos en dos en el móvil, «Correcto» en verde y stock con coma decimal | **Publicada en producción el 25/12/2026** |
 | 3 | [INV-33](11_ERRORES_Y_RIESGOS.md#inv-33) (encontrar un producto) | Un solo selector de producto: se escribe el nombre, el código o el EAN, se escanea o se elige entre los últimos usados; también con el teclado. En Mermas, Traspasos, Pedidos a proveedor, Albaranes, Recetas y costes, Devoluciones a proveedor, Ajuste entre productos y Fusionar | **Publicada en producción el 25/12/2026** (PR 308 y 309). Sin migración |
 | 4 | [INV-22](11_ERRORES_Y_RIESGOS.md#inv-22) | Formularios cortos: en Nuevo y Editar producto, albarán y receta se ven solo los campos de cada día; el resto va en secciones que se abren y dicen lo que tienen. «Guardar y crear otro». La barra de guardar no tapa ningún campo | **Publicada el 25/12/2026** (PR 310 y 311). Sin migración |
-| 5 | Portada «Hoy» (documento 12) | El Resumen de almacén abre con «Por hacer»: qué se acaba antes de la próxima entrega, qué caduca, qué pedidos llegan hoy o van con retraso, conteos, reposición, descuadres y mermas por aprobar, cada cosa con su botón. Debajo, valor del stock, merma de la semana y diferencia del último conteo | **Hecha y probada en QA-A2** (25/12/2026). Sin migración. Falta publicarla |
+| 5 | Portada «Hoy» (documento 12) | El Resumen de almacén abre con «Por hacer»: qué se acaba antes de la próxima entrega, qué caduca, qué pedidos llegan hoy o van con retraso, conteos, reposición, descuadres y mermas por aprobar, cada cosa con su botón. Debajo, valor del stock, merma de la semana y diferencia del último conteo | **Publicada el 25/12/2026** (PR 314 y 315). Sin migración |
 | 6 | Contar, recibir y producir | | Sin empezar |
 
 ## Entrega 1 · INV-33: unidades
@@ -792,8 +792,23 @@ dejaba pasar solo las lecturas: cualquier otra petición al servidor se cortaba.
 - PR 314 de la rama a `main`. Después, PR de `main` a `release`. Fusionar cualquiera de las dos necesita la
   autorización del propietario.
 
+### Publicación del programa (25/12/2026)
+
+Con la autorización del propietario. Sin migración.
+
+- PR 314 (rama → `main`): 9 comprobaciones, 7 en verde y 2 neutras. Fusionada (`3024e438`).
+- PR 315 (`main` → `release`): 39 comprobaciones, 35 en verde y 4 neutras, incluida `gate-final`. Fusionada
+  (`53fbbb06`).
+- `release` se trajo a la rama justo después, sin cambiar ningún archivo.
+- **La web de producción pide `fuente.js?v=f5e5h1-20261225`**, y el archivo que sirve es idéntico al de `release`.
+- Carga en Chromium sin sesión: la pantalla de entrada sale bien, sin errores de la página. En la primera carga, justo
+  tras el despliegue, el logotipo (`la-suite-logo.svg`) respondió una vez con un error 502. Pedido seis veces más
+  respondió bien, y la segunda carga completa salió sin errores HTTP. En la consola solo queda el aviso de siempre: la
+  política de seguridad bloquea un script en línea que Netlify inyecta.
+
 ### Siguiente paso
 
 - El plan pide que cinco personas digan qué harían en menos de 10 segundos. Sigue pendiente decidir quién hace las
   pruebas con personas reales.
-- Fusionar la PR 314 y publicar, con la autorización del propietario.
+- Según el orden recomendado, la entrega 6 de la fase 5 (contar, recibir y producir) y después INV-27 (comparador de
+  proveedores). Todo, cuando el propietario lo autorice.
