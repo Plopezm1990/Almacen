@@ -4,7 +4,7 @@ Empezada el 25/12/2026. Plan: [21_PLAN_FASE_5.md](21_PLAN_FASE_5.md).
 
 | Entrega | Tarea | Qué cambia | Estado |
 |---|---|---|---|
-| 1 | [INV-33](11_ERRORES_Y_RIESGOS.md#inv-33) (unidad) | La unidad se elige de una lista; las formas equivalentes se tratan como la misma; aviso para revisar los productos antiguos | Programada y probada en local. **La migración no está aplicada en ninguna base y el programa no está publicado** |
+| 1 | [INV-33](11_ERRORES_Y_RIESGOS.md#inv-33) (unidad) | La unidad se elige de una lista; las formas equivalentes se tratan como la misma; aviso para revisar los productos antiguos Migración aplicada y probada en QA (25/12/2026). **Producción sin tocar y programa sin publicar** |
 | 2 a 6 | | | Sin empezar |
 
 ## Entrega 1 · INV-33: unidades
@@ -38,7 +38,7 @@ Se deshace con `supabase/production-migrations/inventario-fase5/R33_deshacer_inv
 - El programa funciona sin la migración: solo «Fusionar» seguiría negándose entre formas distintas.
 - Después de aplicarla, el POSTFLIGHT de la entrega 3 de la fase 4 dará una huella distinta en
   `inv35_fusionar_productos`. Es lo esperado.
-- Falta el paquete de producción (README, PREFLIGHT y POSTFLIGHT). Se prepara después de probar en QA.
+- Falta el paquete de producción (README, PREFLIGHT y POSTFLIGHT).
 
 ### Pruebas
 
@@ -50,4 +50,48 @@ Se deshace con `supabase/production-migrations/inventario-fase5/R33_deshacer_inv
   revisión, también a 390 px. Se cambiaron dos productos, un tercero sin marcar quedó igual y el stock no varió.
   Al dar de alta desde un pedido aparece la lista.
 - Batería completa de pruebas sin base real: 535 de 535 en verde.
-- Sin probar todavía: el programa completo contra QA, con cuenta y permisos reales.
+
+### Aplicación y prueba en QA (25/12/2026)
+
+**Aplicación.** Antes de aplicar, la huella de «Fusionar» en QA era la de INV-35b (`aa736e…`). La migración se aplicó
+con su comprobación previa y posterior. QA la registró como `20261225063609 inv33_unidades_equivalentes`: el número
+es la hora de aplicación, no el del fichero. Después:
+
+- la huella de «Fusionar» es `a32e17242beae780be0c0baddc6c6a18`;
+- `KGR` y ` Ud. ` dan `kg` y `unidad`; `CA` se queda igual, porque en la base no se cambia sola;
+- la función nueva no la puede llamar nadie desde fuera; «Fusionar» la sigue llamando solo una cuenta con sesión.
+
+**Prueba en el navegador.** Hecha en QA-A2 como Propietario. La cuenta de pruebas se reactivó solo para la prueba y se
+desactivó al terminar: bloqueada, sin sesiones, con el perfil y la membresía inactivos. La web se construyó desde esta
+rama y no hubo peticiones a producción.
+
+Se dieron de alta desde la pantalla dos productos sin decimales: «QA33 Harina vieja» (kg) y «QA33 Aceite viejo»
+(litro). A «Harina vieja» se le puso a mano la unidad `KGR` en la base, para que fuese como los productos de producción.
+
+| # | Paso | Resultado |
+|---|---|---|
+| 1 | Albarán nuevo con un producto nuevo, «Precio por kilo», unidad escrita `KGR` en «Otra…» y 1,5 kilos | El campo pasó a `kg`. El servidor aceptó la entrada: producto en kg, con decimales y 1,5 kg en el almacén |
+| 2 | Lo mismo con el programa publicado hoy (`inv13p8`) | El servidor rechazó la entrada con `precision_cantidad_excedida`: el producto nace sin decimales. Es el fallo que arregla esta entrega |
+| 3 | Fusionar el producto de 1,5 kg dentro de «Harina vieja» (`KGR`, sin decimales) | El servidor respondió `destino_sin_decimales`, no `unidades_distintas`. Salió el mensaje «El producto que se queda no admite decimales…» y no cambió nada |
+| 4 | Productos → aviso | «4 productos en kilos o litros no admiten decimales». La ventana enseñó «KGR → kg» y «Decimales: No → Sí» |
+| 5 | Cambiar solo «Aceite viejo» | Confirmado en el servidor: decimales sí, 3 cifras. Los demás no cambiaron |
+| 6 | «Dejar como está» en uno | Quedó guardado y no volvió a salir |
+| 7 | Fusionar «Harina vieja» (`KGR`, sin stock) dentro del producto de 1,5 kg (`kg`) | Hecho. «Harina vieja» queda eliminada y apunta al otro. El stock sigue en 1,5 kg |
+| 8 | Ventana de revisión a 390 px | Sin desbordes |
+
+**QA-A1 sin cambios:** mismo stock (`cabe32…`), los mismos 1.588 movimientos y la misma lista de productos aparte de
+los seis «QA33». QA-A2 tiene 3 movimientos más, las entradas de los albaranes de prueba.
+
+**Datos de prueba que quedan en QA-A2:** seis productos «QA33 …», uno eliminado por la fusión, y cuatro albaranes
+`QA33-ALB-…`. Dos de los productos se crearon con el programa publicado, para comparar, y siguen sin decimales.
+
+### Hallazgos que ya existían (no son de esta entrega)
+
+Salieron igual con el programa publicado hoy. No se han arreglado aquí.
+
+1. **Aviso rojo tras dar entrada a un albarán con un producto nuevo**: «Un cambio no se ha podido guardar (movimientos
+   de stock)». La entrada sí queda registrada en el servidor. Pasa también en producción.
+2. **Error al guardar la lista de productos** en ese mismo momento: `abc_productos_conflicto_alta`. Se repite y luego
+   se guarda bien.
+3. **El stock de la lista sale con punto**: «1.5 kg» en lugar de «1,5 kg». La ventana de fusionar lo escribe bien.
+   Encaja en la entrega 2 (detalles).
