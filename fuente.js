@@ -124883,6 +124883,36 @@ function Pedidos({ pedidos: pedidos2, proveedores, productos, crearPedido, actua
     setEnviarPedido(null);
   } }, /* @__PURE__ */ import_react4.default.createElement(Mail, { size: 14 }), " Correo"), /* @__PURE__ */ import_react4.default.createElement(LinkBtn, { variant: "primary", href: whatsappHref(enviarPedido) }, /* @__PURE__ */ import_react4.default.createElement(MessageCircle, { size: 14 }), " WhatsApp"), proveedorPorId(enviarPedido.proveedorId)?.telefono && /* @__PURE__ */ import_react4.default.createElement(LinkBtn, { href: llamarHref(enviarPedido) }, /* @__PURE__ */ import_react4.default.createElement(Phone, { size: 14 }), " Llamar"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setEnviarPedido(null) }, "Ahora no"))));
 }
+function resumenRecepcionF5E6(items = [], campos = {}, productoPorId) {
+  const num = (v) => Number(String(v ?? "").replace(",", "."));
+  const res = { pendientes: 0, llegan: 0, faltan: [], sobran: [] };
+  const vistos = /* @__PURE__ */ new Set();
+  (items || []).forEach((it) => {
+    if (vistos.has(it.productoId)) return;
+    vistos.add(it.productoId);
+    const pendiente = (Number(it.cantidad) || 0) - (Number(it.cantidadRecibida) || 0);
+    if (!(pendiente > 0)) return;
+    res.pendientes += 1;
+    const p = productoPorId(it.productoId);
+    const base = { productoId: it.productoId, nombre: p ? p.nombre : "\u2014", unidad: p && p.unidad || "" };
+    const texto = String((campos[it.productoId] || {}).cantidad ?? "").trim();
+    const llega = texto === "" ? 0 : num(texto);
+    const valida = Number.isFinite(llega) && llega > 0;
+    if (valida) res.llegan += 1;
+    const dif = Number(((valida ? llega : 0) - pendiente).toFixed(6));
+    if (dif < 0) res.faltan.push({ ...base, cantidad: -dif });
+    else if (dif > 0) res.sobran.push({ ...base, cantidad: dif });
+  });
+  return res;
+}
+function cssRecepcionF5E6() {
+  return [
+    ".la-rx-boton { min-height: 44px; min-width: 44px; justify-content: center; }",
+    ".la-rx-linea { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }",
+    ".la-rx-acciones { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }",
+    "@media (max-width: 640px) { .la-rx-acciones { width: 100%; } .la-rx-acciones .la-rx-boton { flex: 1 1 auto; } }"
+  ].join("\n");
+}
 function Recepcion({ pedidos: pedidos2, proveedorPorId, productoPorId, recibirPedido, almacenCongelado, recibirConAlbaran, recibirConFotoIA, cerrarPedido }) {
   const [activos, setActivos] = (0, import_react4.useState)({});
   const recepcionesEnCursoPM10 = import_react4.default.useRef(/* @__PURE__ */ new Set());
@@ -124890,13 +124920,14 @@ function Recepcion({ pedidos: pedidos2, proveedorPorId, productoPorId, recibirPe
   const [erroresRecepcion, setErroresRecepcion] = (0, import_react4.useState)({});
   const operacionesRecepcionRef = (0, import_react4.useRef)(/* @__PURE__ */ new Map());
   const pendientes = pedidos2.filter((p22) => p22.estado !== "Recibido");
+  const numRx = (v22) => Number(String(v22 ?? "").replace(",", "."));
   function setCampo(pedidoId, productoId, campo, val) {
     setActivos((s22) => ({
       ...s22,
       [pedidoId]: { ...s22[pedidoId] || {}, [productoId]: { ...(s22[pedidoId] || {})[productoId] || {}, [campo]: val } }
     }));
   }
-  return /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement(SectionTitle, null, "Recepci\xF3n de mercanc\xEDa"), almacenCongelado && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: C2.amberSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-start gap-2 text-[12.5px]" }, /* @__PURE__ */ import_react4.default.createElement(TriangleAlert, { size: 16, color: C2.amber, style: { marginTop: 2, flexShrink: 0 } }), /* @__PURE__ */ import_react4.default.createElement("span", null, /* @__PURE__ */ import_react4.default.createElement("b", null, "Almac\xE9n congelado por conteo en curso."), " Las entradas y salidas est\xE1n bloqueadas hasta que finalices el conteo en Inventario ciego."))), pendientes.length === 0 ? /* @__PURE__ */ import_react4.default.createElement(Empty, { text: "No hay pedidos pendientes de recibir." }) : /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-3" }, pendientes.map((pe2) => {
+  return /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("style", { "data-recepcion": "" }, cssRecepcionF5E6()), /* @__PURE__ */ import_react4.default.createElement(SectionTitle, null, "Recepci\xF3n de mercanc\xEDa"), almacenCongelado && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: C2.amberSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-start gap-2 text-[12.5px]" }, /* @__PURE__ */ import_react4.default.createElement(TriangleAlert, { size: 16, color: C2.amber, style: { marginTop: 2, flexShrink: 0 } }), /* @__PURE__ */ import_react4.default.createElement("span", null, /* @__PURE__ */ import_react4.default.createElement("b", null, "Almac\xE9n congelado por conteo en curso."), " Las entradas y salidas est\xE1n bloqueadas hasta que finalices el conteo en Inventario ciego."))), pendientes.length === 0 ? /* @__PURE__ */ import_react4.default.createElement(Empty, { text: "No hay pedidos pendientes de recibir." }) : /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-3" }, pendientes.map((pe2) => {
     const prov = proveedorPorId(pe2.proveedorId);
     const estadoMeta = ESTADO_PEDIDO_META[pe2.estado] || {};
     return /* @__PURE__ */ import_react4.default.createElement(Card, { key: pe2.id }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between mb-3" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "font-semibold" }, prov ? prov.nombre : "\u2014"), /* @__PURE__ */ import_react4.default.createElement(Pill2, { color: estadoMeta.color }, estadoMeta.icon && /* @__PURE__ */ import_react4.default.createElement(estadoMeta.icon, { size: 11, style: { verticalAlign: "middle", marginRight: 3 } }), pe2.estado)), pe2.items.map((it2) => {
@@ -124905,17 +124936,28 @@ function Recepcion({ pedidos: pedidos2, proveedorPorId, productoPorId, recibirPe
       const campo = (activos[pe2.id] || {})[it2.productoId] || {};
       const precioPrecargado = campo.precio !== void 0 ? campo.precio : p22 ? p22.costo || "" : "";
       const ivaPrecargado = campo.iva !== void 0 ? campo.iva : p22 ? p22.ivaCompra || 10 : 10;
-      return /* @__PURE__ */ import_react4.default.createElement("div", { key: it2.productoId, className: "py-1.5 border-b last:border-0", style: { borderColor: C2.divider } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between" }, /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("div", null, p22 ? p22.nombre : "\u2014"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px] mono", style: { color: C2.inkSoft } }, "Pedido: ", it2.cantidad, " \xB7 Recibido: ", it2.cantidadRecibida, " \xB7 ", /* @__PURE__ */ import_react4.default.createElement("span", { className: "font-semibold", style: { color: pendiente > 0 ? C2.amber : C2.ink } }, "Pendiente: ", pendiente))), /* @__PURE__ */ import_react4.default.createElement(
+      const nombreRx = p22 ? p22.nombre : "\u2014";
+      const unidadRx = p22 && p22.unidad ? ` ${p22.unidad}` : "";
+      const nRx = (v22) => cantidadTarjetaTpv(Number(v22) || 0);
+      return /* @__PURE__ */ import_react4.default.createElement("div", { key: it2.productoId, "data-linea-recepcion": it2.productoId, className: "py-2 border-b last:border-0", style: { borderColor: C2.divider } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "la-rx-linea" }, /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[14px] font-medium" }, nombreRx), pendiente > 0 ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]", style: { color: C2.inkSoft } }, `Pedido ${nRx(it2.cantidad)}${unidadRx} \xB7 Ya lleg\xF3 ${nRx(it2.cantidadRecibida)}${unidadRx} \xB7 `, /* @__PURE__ */ import_react4.default.createElement("span", { className: "font-semibold", style: { color: C2.amber } }, `Faltan ${nRx(pendiente)}${unidadRx}`)) : /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]", style: { color: C2.inkSoft } }, `Pedido ${nRx(it2.cantidad)}${unidadRx} \xB7 `, /* @__PURE__ */ import_react4.default.createElement("span", { className: "font-semibold", style: { color: C2.accent } }, "Completo"))), pendiente > 0 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "la-rx-acciones" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", small: true, onClick: () => setCampo(pe2.id, it2.productoId, "cantidad", String(Number(pendiente.toFixed(6)))), ariaLabel: `Llega todo: ${nombreRx}`, claseExtra: "la-rx-boton" }, "Llega todo"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", small: true, onClick: () => {
+        setCampo(pe2.id, it2.productoId, "cantidad", "");
+        const casillaRx = typeof document !== "undefined" ? document.querySelector(`input[data-llega="${it2.productoId}"][data-pedido="${pe2.id}"]`) : null;
+        if (casillaRx) casillaRx.focus();
+      }, ariaLabel: `Falta algo: ${nombreRx}`, claseExtra: "la-rx-boton" }, "Falta algo"), /* @__PURE__ */ import_react4.default.createElement(
         Input,
         {
-          type: "number",
-          style: { width: 90 },
-          placeholder: "Cant. hoy",
+          type: "text",
+          inputMode: "decimal",
+          autoComplete: "off",
+          "data-llega": it2.productoId,
+          "data-pedido": pe2.id,
+          "aria-label": `Cantidad que llega de ${nombreRx}`,
+          style: { width: 96 },
+          placeholder: "Llega",
           value: campo.cantidad || "",
-          onChange: (e2) => setCampo(pe2.id, it2.productoId, "cantidad", e2.target.value),
-          disabled: pendiente <= 0
+          onChange: (e2) => setCampo(pe2.id, it2.productoId, "cantidad", e2.target.value)
         }
-      )), Number(campo.cantidad) > 0 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center gap-2 mt-1.5" }, /* @__PURE__ */ import_react4.default.createElement("span", { className: "text-[11px]", style: { color: C2.inkSoft } }, "Precio/ud (\u20AC)"), /* @__PURE__ */ import_react4.default.createElement(
+      ))), numRx(campo.cantidad) > 0 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center gap-2 mt-1.5" }, /* @__PURE__ */ import_react4.default.createElement("span", { className: "text-[12px]", style: { color: C2.inkSoft } }, "Precio/ud (\u20AC)"), /* @__PURE__ */ import_react4.default.createElement(
         Input,
         {
           type: "number",
@@ -124933,7 +124975,22 @@ function Recepcion({ pedidos: pedidos2, proveedorPorId, productoPorId, recibirPe
           onChange: (e2) => setCampo(pe2.id, it2.productoId, "iva", e2.target.value)
         }
       )));
-    }), erroresRecepcion[pe2.id] && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mt-2", style: { color: C2.red } }, erroresRecepcion[pe2.id]), /* @__PURE__ */ import_react4.default.createElement("div", { className: "mt-3 flex flex-wrap gap-2" }, !almacenCongelado && /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: () => recibirConAlbaran(pe2) }, /* @__PURE__ */ import_react4.default.createElement(FileText, { size: 14 }), " Recibir con albar\xE1n"), /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: () => recibirConFotoIA(pe2) }, /* @__PURE__ */ import_react4.default.createElement(Camera, { size: 14 }), " Recibir con foto IA"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: async () => {
+    }), (() => {
+      const rs = resumenRecepcionF5E6(pe2.items, activos[pe2.id] || {}, productoPorId);
+      if (rs.pendientes === 0) return null;
+      const cRx = (x3) => `${x3.nombre} (${cantidadTarjetaTpv(x3.cantidad)}${x3.unidad ? " " + x3.unidad : ""})`;
+      let textoRx;
+      if (rs.llegan === 0 && rs.sobran.length === 0) textoRx = "Escribe lo que llega o pulsa \xABLlega todo\xBB.";
+      else {
+        textoRx = `${rs.llegan === 1 ? "Llega" : "Llegan"} ${rs.llegan} de ${rs.pendientes} ${rs.pendientes === 1 ? "l\xEDnea pendiente" : "l\xEDneas pendientes"}.`;
+        textoRx += rs.faltan.length ? ` Falta: ${rs.faltan.map(cRx).join(", ")}. Lo que falta sigue pendiente en el pedido.` : " Llega todo lo que faltaba.";
+        if (rs.sobran.length) textoRx += ` Llega m\xE1s de lo pedido: ${rs.sobran.map((x3) => `${x3.nombre} (+${cantidadTarjetaTpv(x3.cantidad)}${x3.unidad ? " " + x3.unidad : ""})`).join(", ")}. Revisa la cantidad.`;
+      }
+      return /* @__PURE__ */ import_react4.default.createElement("div", { className: "mt-3" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => pe2.items.forEach((x3) => {
+        const falta = (Number(x3.cantidad) || 0) - (Number(x3.cantidadRecibida) || 0);
+        if (falta > 0) setCampo(pe2.id, x3.productoId, "cantidad", String(Number(falta.toFixed(6))));
+      }), claseExtra: "la-rx-boton" }, "Llega todo lo que falta"), /* @__PURE__ */ import_react4.default.createElement("div", { "data-resumen-recepcion": "", role: "status", className: "mt-2 p-3 rounded-lg text-[13px]", style: { background: C2.surfaceSoft || C2.bg, color: C2.ink } }, textoRx));
+    })(), erroresRecepcion[pe2.id] && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mt-2", style: { color: C2.red } }, erroresRecepcion[pe2.id]), /* @__PURE__ */ import_react4.default.createElement("div", { className: "mt-3 flex flex-wrap gap-2" }, !almacenCongelado && /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: () => recibirConAlbaran(pe2) }, /* @__PURE__ */ import_react4.default.createElement(FileText, { size: 14 }), " Recibir con albar\xE1n"), /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: () => recibirConFotoIA(pe2) }, /* @__PURE__ */ import_react4.default.createElement(Camera, { size: 14 }), " Recibir con foto IA"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: async () => {
       if (recepcionesEnCursoPM10.current.has(pe2.id)) return;
       recepcionesEnCursoPM10.current.add(pe2.id);
       setTimeout(() => recepcionesEnCursoPM10.current.delete(pe2.id), 900);
@@ -124945,7 +125002,7 @@ function Recepcion({ pedidos: pedidos2, proveedorPorId, productoPorId, recibirPe
         const p22 = productoPorId(it2.productoId);
         porProducto.set(it2.productoId, {
           productoId: it2.productoId,
-          cantidad: campo.cantidad,
+          cantidad: String(campo.cantidad).trim().replace(",", "."),
           precioBruto: campo.precio !== void 0 ? campo.precio : p22 ? p22.costo : 0,
           ivaPct: campo.iva !== void 0 ? campo.iva : p22 ? p22.ivaCompra : 10
         });
@@ -125007,9 +125064,222 @@ function BloqueAplicarAjustes({ activo, procesandoCierre, onAplicar, onCerrarSin
   }
   return /* @__PURE__ */ import_react4.default.createElement("div", { className: "mt-4 flex gap-2 flex-wrap no-imprimir" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { disabled: procesandoCierre, onClick: onAplicar }, procesandoCierre ? "Aplicando…" : "Aplicar ajustes al stock"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: onCerrarSinAjustar, disabled: procesandoCierre }, "Cerrar sin ajustar"));
 }
+function contadoF5E6(item) {
+  if (!item) return false;
+  const valor = item.conteo;
+  if (valor === "" || valor === null || valor === void 0) return false;
+  const n = Number(valor);
+  return Number.isFinite(n) && n >= 0;
+}
+function ordenConteoF5E6(items = [], productoPorId) {
+  const SIN = "Sin ubicaci\xF3n";
+  return (items || []).map((item) => {
+    const producto = productoPorId(item.productoId);
+    if (!producto) return null;
+    const zona = String(producto.ubicacion || "").trim() || SIN;
+    return { productoId: item.productoId, producto, item, zona };
+  }).filter(Boolean).sort((a, b) => {
+    if (a.zona !== b.zona) {
+      if (a.zona === SIN) return 1;
+      if (b.zona === SIN) return -1;
+      return a.zona.localeCompare(b.zona, "es");
+    }
+    return String(a.producto.nombre || "").localeCompare(String(b.producto.nombre || ""), "es");
+  });
+}
+function zonasConteoF5E6(lista = []) {
+  const zonas = [];
+  const porZona = /* @__PURE__ */ new Map();
+  lista.forEach((x) => {
+    if (!porZona.has(x.zona)) {
+      const z = { zona: x.zona, total: 0, contados: 0 };
+      porZona.set(x.zona, z);
+      zonas.push(z);
+    }
+    const z = porZona.get(x.zona);
+    z.total += 1;
+    if (contadoF5E6(x.item)) z.contados += 1;
+  });
+  return zonas;
+}
+function siguientePendienteF5E6(lista = [], desde = -1) {
+  const n = lista.length;
+  for (let k = 1; k < n; k++) {
+    const i = ((desde + k) % n + n) % n;
+    if (!contadoF5E6(lista[i].item)) return i;
+  }
+  return -1;
+}
+function cssContarUnoF5E6() {
+  return [
+    ".la-uno { max-width: 560px; margin: 0 auto; }",
+    ".la-uno-cantidad { font-size: 28px; min-height: 56px; width: 100%; text-align: center; font-weight: 600; border-radius: 10px; padding: 8px 12px; }",
+    ".la-uno-boton { min-height: 48px; min-width: 48px; font-size: 15px; justify-content: center; }",
+    ".la-uno-acciones { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }",
+    ".la-uno-acciones .la-uno-principal { grid-column: 1 / -1; order: -1; }",
+    ".la-uno-modos { display: flex; gap: 8px; flex-wrap: wrap; }",
+    ".la-uno-barra { height: 8px; border-radius: 4px; overflow: hidden; }"
+  ].join("\n");
+}
+function ConteoUnoAUnoF5E6({ conteo, productoPorId, actualizarConteoItem, onCerrar }) {
+  const h = import_react4.default.createElement;
+  const todos = ordenConteoF5E6(conteo?.items || [], productoPorId);
+  const [zona, setZona] = (0, import_react4.useState)("");
+  const lista = zona ? todos.filter((x) => x.zona === zona) : todos;
+  const primero = () => lista.findIndex((x) => !contadoF5E6(x.item));
+  const [pos, setPos] = (0, import_react4.useState)(() => Math.max(0, primero()));
+  const [terminada, setTerminada] = (0, import_react4.useState)(() => primero() === -1);
+  const valorDe = (x) => x && contadoF5E6(x.item) ? String(x.item.conteo) : "";
+  const [texto, setTexto] = (0, import_react4.useState)(() => valorDe(lista[Math.max(0, primero())]));
+  const [modo, setModo] = (0, import_react4.useState)("unidad");
+  const [error, setError] = (0, import_react4.useState)("");
+  const casillaRef = (0, import_react4.useRef)(null);
+  const zonaRef = (0, import_react4.useRef)(null);
+  (0, import_react4.useEffect)(() => {
+    if (!terminada && casillaRef.current && typeof casillaRef.current.focus === "function") casillaRef.current.focus();
+  }, [pos, zona, terminada]);
+  const actual = terminada ? null : lista[pos] || null;
+  const uds = actual ? udsPorCaja(actual.producto) : 1;
+  const contados = lista.filter((x) => contadoF5E6(x.item)).length;
+  const zonas = zonasConteoF5E6(todos);
+  function irA(i, base = lista) {
+    setPos(i);
+    setTexto(valorDe(base[i]));
+    setModo("unidad");
+    setError("");
+  }
+  function cambiarZona(nueva) {
+    setZona(nueva);
+    const base = nueva ? todos.filter((x) => x.zona === nueva) : todos;
+    const i = base.findIndex((x) => !contadoF5E6(x.item));
+    setTerminada(i === -1);
+    irA(Math.max(0, i), base);
+  }
+  function guardar() {
+    if (!actual) return;
+    const limpio = String(texto).trim().replace(",", ".");
+    if (limpio === "") {
+      setError("Escribe la cantidad o pulsa \xABSaltar\xBB.");
+      return;
+    }
+    const n = Number(limpio);
+    if (!Number.isFinite(n) || n < 0) {
+      setError("Escribe una cantidad de 0 o m\xE1s.");
+      return;
+    }
+    const valor = modo === "caja" ? String(Number((n * uds).toFixed(6))) : limpio;
+    actualizarConteoItem(conteo.id, actual.productoId, "conteo", valor);
+    const despues = lista.map((x, i) => i === pos ? { ...x, item: { ...x.item, conteo: valor } } : x);
+    const sig = siguientePendienteF5E6(despues, pos);
+    if (sig === -1) {
+      setTerminada(true);
+      setError("");
+      return;
+    }
+    irA(sig, despues);
+  }
+  function saltar() {
+    const sig = siguientePendienteF5E6(lista, pos);
+    if (sig === -1) {
+      setError("Es el \xFAnico que falta por contar.");
+      return;
+    }
+    irA(sig);
+  }
+  const titulo = h(SectionTitle, { action: h(Btn, { variant: "ghost", onClick: onCerrar, claseExtra: "la-uno-boton" }, "Volver a la lista") }, "Contar uno a uno");
+  const selector = h(
+    Field,
+    { label: "Zona" },
+    h(
+      "select",
+      { ref: zonaRef, "aria-label": "Zona", value: zona, onChange: (e2) => cambiarZona(e2.target.value), className: "w-full rounded-lg px-3 la-uno-boton", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } },
+      h("option", { value: "" }, `Todas las zonas (${todos.filter((x) => contadoF5E6(x.item)).length} de ${todos.length})`),
+      zonas.map((z) => h("option", { key: z.zona, value: z.zona }, `${z.zona} (${z.contados} de ${z.total})`))
+    )
+  );
+  const progreso = h(
+    "div",
+    { className: "mb-3" },
+    h("div", { className: "flex justify-between text-[13px] mb-1" }, h("b", null, `${contados} de ${lista.length} contados`), h("span", { style: { color: C2.inkSoft } }, zona || "Todas las zonas")),
+    h("div", { className: "la-uno-barra", role: "progressbar", "aria-label": "Progreso del conteo", "aria-valuemin": 0, "aria-valuemax": lista.length, "aria-valuenow": contados, style: { background: C2.surfaceSoft || C2.bg } }, h("div", { style: { width: `${lista.length ? Math.round(contados / lista.length * 100) : 0}%`, height: "100%", background: C2.accent } }))
+  );
+  if (terminada || !actual) {
+    return h(
+      "div",
+      { className: "la-uno" },
+      h("style", { "data-contar-uno": "" }, cssContarUnoF5E6()),
+      titulo,
+      selector,
+      progreso,
+      h(
+        Card,
+        null,
+        h("p", { className: "text-[15px] font-semibold mb-1", role: "status" }, zona ? `Has contado los ${lista.length} productos de ${zona}.` : `Has contado los ${lista.length} productos.`),
+        h("p", { className: "text-[13px] mb-3", style: { color: C2.inkSoft } }, "Puedes elegir otra zona o volver a la lista para cerrar el conteo."),
+        h("div", { className: "la-uno-acciones" }, h(Btn, { variant: "ghost", onClick: () => zonaRef.current && zonaRef.current.focus(), claseExtra: "la-uno-boton" }, "Elegir otra zona"), h(Btn, { onClick: onCerrar, claseExtra: "la-uno-boton" }, "Volver a la lista"))
+      )
+    );
+  }
+  const unidad = modo === "caja" ? "cajas" : actual.producto.unidad || "";
+  const enUnidades = modo === "caja" && String(texto).trim() !== "" && Number.isFinite(Number(String(texto).replace(",", "."))) ? Number(String(texto).replace(",", ".")) * uds : null;
+  return h(
+    "div",
+    { className: "la-uno" },
+    h("style", { "data-contar-uno": "" }, cssContarUnoF5E6()),
+    titulo,
+    selector,
+    progreso,
+    h(
+      Card,
+      null,
+      h(
+        "div",
+        { "data-producto-uno": "", className: "mb-2" },
+        h("h3", { className: "text-[18px] font-semibold" }, actual.producto.nombre),
+        actual.producto.codigo && h("div", { className: "mono text-[12.5px]", style: { color: C2.inkSoft } }, actual.producto.codigo)
+      ),
+      h("div", { className: "text-[13px] mb-3", style: { color: C2.inkSoft } }, "Zona: ", actual.zona),
+      uds > 1 && h(
+        "div",
+        { className: "la-uno-modos mb-2", role: "group", "aria-label": "Contar en" },
+        h(Btn, { variant: modo === "unidad" ? "primary" : "ghost", ariaPressed: modo === "unidad", onClick: () => { setModo("unidad"); setTexto(""); }, claseExtra: "la-uno-boton" }, "En unidades"),
+        h(Btn, { variant: modo === "caja" ? "primary" : "ghost", ariaPressed: modo === "caja", onClick: () => { setModo("caja"); setTexto(""); }, claseExtra: "la-uno-boton" }, `En cajas (${uds}/caja)`)
+      ),
+      h(
+        "div",
+        { className: "flex items-center gap-2 mb-1" },
+        h("input", {
+          ref: casillaRef,
+          type: "text",
+          inputMode: "decimal",
+          autoComplete: "off",
+          "data-cantidad-uno": "",
+          "aria-label": `Cantidad contada de ${actual.producto.nombre}`,
+          value: texto,
+          onChange: (e2) => { setTexto(e2.target.value); setError(""); },
+          onKeyDown: (e2) => { if (e2.key === "Enter") { e2.preventDefault(); guardar(); } },
+          className: "la-uno-cantidad mono",
+          style: { border: `2px solid ${error ? C2.red : C2.line}`, background: C2.surface, color: C2.ink }
+        }),
+        h("span", { "data-unidad-uno": "", className: "text-[15px] font-medium", style: { minWidth: 48 } }, unidad)
+      ),
+      h("div", { className: "text-[13px] mb-2", style: { color: C2.inkSoft, minHeight: 18 } }, enUnidades !== null ? `= ${cantidadTarjetaTpv(enUnidades)} ${actual.producto.unidad || ""}` : ""),
+      error && h("div", { role: "alert", className: "text-[13px] mb-2 rounded-lg px-3 py-2", style: { background: C2.redSoft, color: C2.red } }, error),
+      h(
+        "div",
+        { className: "la-uno-acciones" },
+        h(Btn, { onClick: guardar, claseExtra: "la-uno-boton la-uno-principal" }, "Guardar y siguiente"),
+        h(Btn, { variant: "ghost", onClick: () => irA(pos - 1), disabled: pos === 0, claseExtra: "la-uno-boton" }, "Anterior"),
+        h(Btn, { variant: "ghost", onClick: saltar, claseExtra: "la-uno-boton" }, "Saltar")
+      )
+    ),
+    h("p", { className: "text-[12.5px] mt-2", style: { color: C2.inkSoft } }, "Cuenta lo que ves. Lo que escribas se guarda en este conteo, igual que en la lista.")
+  );
+}
 function InventarioCiego({ productos, proveedores, conteos, iniciarConteo, iniciarConteoEspacial, actualizarConteoItem, actualizarResponsable, finalizarConteo, aplicarAjustes, eliminarConteo, revertirUltimaAplicacion, productoPorId, crearProductoEnConteo, clasificacionABC, almacenCongelado, puedeAplicarAjustes = false, empresa = null, espaciosLocales = [], localActivoId = null, empresaId = null }) {
   const [activoId, setActivoId] = (0, import_react4.useState)(null);
   const activo = conteos.find((c22) => c22.id === activoId);
+  const [unoAUnoF5E6, setUnoAUnoF5E6] = (0, import_react4.useState)(false);
   const [showNuevo, setShowNuevo] = (0, import_react4.useState)(false);
   const [resumenCierre, setResumenCierre] = (0, import_react4.useState)(null);
   const [confirmarEliminar, setConfirmarEliminar] = (0, import_react4.useState)(null);
@@ -125202,10 +125472,10 @@ ${cuerpo}`;
   return /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement(
     SectionTitle,
     {
-      action: /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2 flex-wrap items-center" }, controlesEspaciales, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setVerHoja(true) }, /* @__PURE__ */ import_react4.default.createElement(ClipboardList, { size: 15 }), " Hoja para contar"), !activo && !stockEspacialActivo && /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: () => setActivoId(iniciarConteo("total")) }, /* @__PURE__ */ import_react4.default.createElement(Plus, { size: 15 }), " Contar todo el local"), !activo && !stockEspacialActivo && /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setActivoId(iniciarConteo("piso_venta")) }, /* @__PURE__ */ import_react4.default.createElement(Plus, { size: 15 }), " Contar solo el piso de venta"), !activo && !stockEspacialActivo && /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setActivoId(iniciarConteo("almacen")) }, /* @__PURE__ */ import_react4.default.createElement(Plus, { size: 15 }), " Contar solo el almac\xE9n (trastienda, sin elaborados)"))
+      action: /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2 flex-wrap items-center" }, controlesEspaciales, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setVerHoja(true) }, /* @__PURE__ */ import_react4.default.createElement(ClipboardList, { size: 15 }), " Hoja para contar"), activo && !activo.completado && !unoAUnoF5E6 && /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: () => setUnoAUnoF5E6(true), claseExtra: "la-uno-boton" }, "Contar uno a uno"), !activo && !stockEspacialActivo && /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: () => setActivoId(iniciarConteo("total")) }, /* @__PURE__ */ import_react4.default.createElement(Plus, { size: 15 }), " Contar todo el local"), !activo && !stockEspacialActivo && /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setActivoId(iniciarConteo("piso_venta")) }, /* @__PURE__ */ import_react4.default.createElement(Plus, { size: 15 }), " Contar solo el piso de venta"), !activo && !stockEspacialActivo && /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setActivoId(iniciarConteo("almacen")) }, /* @__PURE__ */ import_react4.default.createElement(Plus, { size: 15 }), " Contar solo el almac\xE9n (trastienda, sin elaborados)"))
     },
     "Inventario ciego"
-  ), confirmarCierreParcial && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => { setConfirmarCierreParcial(false); setMotivoCierreParcial(""); }, title: "Cerrar conteo parcial" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] mb-3" }, "Has contado ", /* @__PURE__ */ import_react4.default.createElement("b", null, coberturaActivo.contados, " de ", coberturaActivo.total), " productos. Los ", coberturaActivo.pendientes, " restantes quedarán identificados como pendientes; no se tratarán como cero."), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Motivo del cierre parcial" }, /* @__PURE__ */ import_react4.default.createElement("textarea", { value: motivoCierreParcial, onChange: (e2) => setMotivoCierreParcial(e2.target.value), rows: 3, placeholder: "Ej.: faltaba revisar la cámara frigorífica", className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } })), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2 mt-3" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => { setConfirmarCierreParcial(false); setMotivoCierreParcial(""); } }, "Seguir contando"), /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: confirmarFinalizacionParcial }, "Confirmar cierre parcial"))), resumenCierre && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: C2.accentSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-start justify-between gap-2" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]" }, resumenCierre.ok === false ? resumenCierre.error : resumenCierre.ajustados === 0 ? "Todo coincid\xEDa \u2014 no hizo falta ning\xFAn ajuste." : /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, resumenCierre.ajustados, " producto(s) ajustado(s).", resumenCierre.traspasados.filter((t22) => t22.tipoTraspaso === "sobra").length > 0 && /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, " ", "De ellos, ", resumenCierre.traspasados.filter((t22) => t22.tipoTraspaso === "sobra").length, " ten\xEDan sobrante y se traspasaron solos al piso de venta:", " ", resumenCierre.traspasados.filter((t22) => t22.tipoTraspaso === "sobra").map((t22) => `${t22.nombre} (+${fmt(t22.cantidad)})`).join(", "), "."), resumenCierre.traspasados.filter((t22) => t22.tipoTraspaso === "falta").length > 0 && /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, " ", resumenCierre.traspasados.filter((t22) => t22.tipoTraspaso === "falta").length, " ten\xEDan menos de lo esperado en almac\xE9n \u2014 se asume que ya estaban en el piso de venta sin registrar, y se traspasaron ah\xED (el total no cambi\xF3, no se cuenta como merma):", " ", resumenCierre.traspasados.filter((t22) => t22.tipoTraspaso === "falta").map((t22) => `${t22.nombre} (+${fmt(t22.cantidad)})`).join(", "), "."))), /* @__PURE__ */ import_react4.default.createElement("button", { onClick: () => setResumenCierre(null), className: "shrink-0", style: { color: C2.inkSoft } }, /* @__PURE__ */ import_react4.default.createElement(X2, { size: 16 })))), almacenCongelado && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: C2.amberSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-start gap-2 text-[12.5px]" }, /* @__PURE__ */ import_react4.default.createElement(TriangleAlert, { size: 16, color: C2.amber, style: { marginTop: 2, flexShrink: 0 } }), /* @__PURE__ */ import_react4.default.createElement("span", null, /* @__PURE__ */ import_react4.default.createElement("b", null, "Almac\xE9n congelado."), " Mientras haya un conteo abierto no se pueden registrar entradas ni salidas, para que el descuadre no salga falseado. Finaliza el conteo para desbloquearlo."))), !activo && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: C2.accentSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-start gap-2 text-[12.5px]", style: { color: C2.ink } }, /* @__PURE__ */ import_react4.default.createElement(EyeOff, { size: 16, style: { marginTop: 2, flexShrink: 0 } }), /* @__PURE__ */ import_react4.default.createElement("span", null, "Durante el conteo no se muestra la existencia del sistema: cuentas f\xEDsicamente y anotas la cantidad. Al finalizar ver\xE1s las diferencias contra el stock registrado, valoradas en euros."))), activo && !activo.completado && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] font-semibold mb-3 flex items-center gap-1.5" }, /* @__PURE__ */ import_react4.default.createElement(Eye, { size: 15 }), " Captura de conteos", /* @__PURE__ */ import_react4.default.createElement(Pill2, { color: esPisoVenta || esAlmacen ? C2.amber : C2.inkSoft }, esPisoVenta ? "Solo piso de venta" : esAlmacen ? "Solo almac\xE9n (trastienda)" : "Todo el local")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid grid-cols-2 gap-x-3 mb-4" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Contado por" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: (activo.responsables || {}).contadoPor || "", onChange: (e2) => actualizarResponsable(activo.id, "contadoPor", e2.target.value), placeholder: "Nombre" })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Revisado por (opcional)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: (activo.responsables || {}).revisor || "", onChange: (e2) => actualizarResponsable(activo.id, "revisor", e2.target.value), placeholder: "Responsable" }))), /* @__PURE__ */ import_react4.default.createElement("div", { style: { overflowX: "auto" } }, /* @__PURE__ */ import_react4.default.createElement("table", { className: "w-full text-[12px]", style: { borderCollapse: "collapse" } }, /* @__PURE__ */ import_react4.default.createElement("thead", null, /* @__PURE__ */ import_react4.default.createElement("tr", null, /* @__PURE__ */ import_react4.default.createElement("th", { className: "py-2 px-2 text-left", style: { background: C2.chrome, color: "#fff", width: 30 } }, "N\xBA"), /* @__PURE__ */ import_react4.default.createElement("th", { className: "py-2 px-2 text-left", style: { background: C2.chrome, color: "#fff" } }, "Descripci\xF3n del producto"), /* @__PURE__ */ import_react4.default.createElement("th", { className: "py-2 px-2 text-center", style: { background: C2.chrome, color: "#fff", width: 58 } }, "U/M"), /* @__PURE__ */ import_react4.default.createElement("th", { className: "py-2 px-2 text-center", style: { background: C2.chrome, color: "#fff", width: 96 } }, "Conteo"))), /* @__PURE__ */ import_react4.default.createElement("tbody", null, (() => {
+  ), confirmarCierreParcial && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => { setConfirmarCierreParcial(false); setMotivoCierreParcial(""); }, title: "Cerrar conteo parcial" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] mb-3" }, "Has contado ", /* @__PURE__ */ import_react4.default.createElement("b", null, coberturaActivo.contados, " de ", coberturaActivo.total), " productos. Los ", coberturaActivo.pendientes, " restantes quedarán identificados como pendientes; no se tratarán como cero."), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Motivo del cierre parcial" }, /* @__PURE__ */ import_react4.default.createElement("textarea", { value: motivoCierreParcial, onChange: (e2) => setMotivoCierreParcial(e2.target.value), rows: 3, placeholder: "Ej.: faltaba revisar la cámara frigorífica", className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } })), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2 mt-3" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => { setConfirmarCierreParcial(false); setMotivoCierreParcial(""); } }, "Seguir contando"), /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: confirmarFinalizacionParcial }, "Confirmar cierre parcial"))), resumenCierre && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: C2.accentSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-start justify-between gap-2" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]" }, resumenCierre.ok === false ? resumenCierre.error : resumenCierre.ajustados === 0 ? "Todo coincid\xEDa \u2014 no hizo falta ning\xFAn ajuste." : /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, resumenCierre.ajustados, " producto(s) ajustado(s).", resumenCierre.traspasados.filter((t22) => t22.tipoTraspaso === "sobra").length > 0 && /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, " ", "De ellos, ", resumenCierre.traspasados.filter((t22) => t22.tipoTraspaso === "sobra").length, " ten\xEDan sobrante y se traspasaron solos al piso de venta:", " ", resumenCierre.traspasados.filter((t22) => t22.tipoTraspaso === "sobra").map((t22) => `${t22.nombre} (+${fmt(t22.cantidad)})`).join(", "), "."), resumenCierre.traspasados.filter((t22) => t22.tipoTraspaso === "falta").length > 0 && /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, " ", resumenCierre.traspasados.filter((t22) => t22.tipoTraspaso === "falta").length, " ten\xEDan menos de lo esperado en almac\xE9n \u2014 se asume que ya estaban en el piso de venta sin registrar, y se traspasaron ah\xED (el total no cambi\xF3, no se cuenta como merma):", " ", resumenCierre.traspasados.filter((t22) => t22.tipoTraspaso === "falta").map((t22) => `${t22.nombre} (+${fmt(t22.cantidad)})`).join(", "), "."))), /* @__PURE__ */ import_react4.default.createElement("button", { onClick: () => setResumenCierre(null), className: "shrink-0", style: { color: C2.inkSoft } }, /* @__PURE__ */ import_react4.default.createElement(X2, { size: 16 })))), almacenCongelado && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: C2.amberSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-start gap-2 text-[12.5px]" }, /* @__PURE__ */ import_react4.default.createElement(TriangleAlert, { size: 16, color: C2.amber, style: { marginTop: 2, flexShrink: 0 } }), /* @__PURE__ */ import_react4.default.createElement("span", null, /* @__PURE__ */ import_react4.default.createElement("b", null, "Almac\xE9n congelado."), " Mientras haya un conteo abierto no se pueden registrar entradas ni salidas, para que el descuadre no salga falseado. Finaliza el conteo para desbloquearlo."))), !activo && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: C2.accentSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-start gap-2 text-[12.5px]", style: { color: C2.ink } }, /* @__PURE__ */ import_react4.default.createElement(EyeOff, { size: 16, style: { marginTop: 2, flexShrink: 0 } }), /* @__PURE__ */ import_react4.default.createElement("span", null, "Durante el conteo no se muestra la existencia del sistema: cuentas f\xEDsicamente y anotas la cantidad. Al finalizar ver\xE1s las diferencias contra el stock registrado, valoradas en euros."))), activo && !activo.completado && unoAUnoF5E6 && /* @__PURE__ */ import_react4.default.createElement(ConteoUnoAUnoF5E6, { conteo: activo, productoPorId, actualizarConteoItem, onCerrar: () => setUnoAUnoF5E6(false) }), activo && !activo.completado && !unoAUnoF5E6 && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] font-semibold mb-3 flex items-center gap-1.5" }, /* @__PURE__ */ import_react4.default.createElement(Eye, { size: 15 }), " Captura de conteos", /* @__PURE__ */ import_react4.default.createElement(Pill2, { color: esPisoVenta || esAlmacen ? C2.amber : C2.inkSoft }, esPisoVenta ? "Solo piso de venta" : esAlmacen ? "Solo almac\xE9n (trastienda)" : "Todo el local")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid grid-cols-2 gap-x-3 mb-4" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Contado por" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: (activo.responsables || {}).contadoPor || "", onChange: (e2) => actualizarResponsable(activo.id, "contadoPor", e2.target.value), placeholder: "Nombre" })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Revisado por (opcional)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: (activo.responsables || {}).revisor || "", onChange: (e2) => actualizarResponsable(activo.id, "revisor", e2.target.value), placeholder: "Responsable" }))), /* @__PURE__ */ import_react4.default.createElement("div", { style: { overflowX: "auto" } }, /* @__PURE__ */ import_react4.default.createElement("table", { className: "w-full text-[12px]", style: { borderCollapse: "collapse" } }, /* @__PURE__ */ import_react4.default.createElement("thead", null, /* @__PURE__ */ import_react4.default.createElement("tr", null, /* @__PURE__ */ import_react4.default.createElement("th", { className: "py-2 px-2 text-left", style: { background: C2.chrome, color: "#fff", width: 30 } }, "N\xBA"), /* @__PURE__ */ import_react4.default.createElement("th", { className: "py-2 px-2 text-left", style: { background: C2.chrome, color: "#fff" } }, "Descripci\xF3n del producto"), /* @__PURE__ */ import_react4.default.createElement("th", { className: "py-2 px-2 text-center", style: { background: C2.chrome, color: "#fff", width: 58 } }, "U/M"), /* @__PURE__ */ import_react4.default.createElement("th", { className: "py-2 px-2 text-center", style: { background: C2.chrome, color: "#fff", width: 96 } }, "Conteo"))), /* @__PURE__ */ import_react4.default.createElement("tbody", null, (() => {
     const enConteo = activo.items.map((it2) => ({ it: it2, p: productoPorId(it2.productoId) })).filter((x3) => x3.p);
     const grupos = agruparPorProveedor(enConteo.map((x3) => x3.p), proveedores);
     const porId = new Map(enConteo.map((x3) => [x3.p.id, x3.it]));
@@ -134068,6 +134338,179 @@ function DiagnosticoStock({ diagnostico, corregirProducto, movimientosParaReconc
     ESTADO_RECONCILIACION[d2.estado].texto
   )), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px] mt-0.5", style: { color: C2.inkSoft } }, "Stock ", fmt(d2.stockCache), " \xB7 D\xE9ficit ", fmt(d2.deficitCache), " \xB7 Cach\xE9 ", fmt(d2.teoricoCache), " \xB7 Hist\xF3rico ", fmt(d2.teoricoReal), !d2.coincide && /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, " \xB7 dif. ", d2.diferencia > 0 ? "+" : "", fmt(d2.diferencia)), !d2.coincide && d2.importe ? /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, " \xB7 importe ", fmt(d2.importe), " \u20AC") : null), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] mt-0.5", style: { color: C2.inkSoft } }, d2.numMovimientos, " movimiento(s) \xB7 \xFAltimo ", d2.ultimoMovimiento || "\u2014")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex flex-col gap-1 shrink-0" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => setVerMovimientosDe(d2) }, "Ver movimientos"), !d2.coincide && d2.origen !== "SERVIDOR" && /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, onClick: () => pedirConfirmacion(d2) }, "Corregir cach\xE9")))))), verMovimientosDe && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => setVerMovimientosDe(null), title: `Movimientos \xB7 ${verMovimientosDe.nombre}` }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mb-3", style: { color: C2.inkSoft } }, "Estos son los movimientos que se han sumado para calcular el hist\xF3rico de este producto \u2014 el m\xE1s reciente primero. Nada de esto se puede editar desde aqu\xED."), /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-2 max-h-[60vh] overflow-y-auto" }, movimientosParaReconciliar(verMovimientosDe.productoId).map((m22) => /* @__PURE__ */ import_react4.default.createElement("div", { key: m22.id, className: "text-[11px] p-2 rounded-lg", style: { background: C2.surfaceSoft, border: `1px solid ${C2.line}` } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex justify-between font-medium" }, /* @__PURE__ */ import_react4.default.createElement("span", null, m22.fecha || "\u2014", " \xB7 ", m22.tipo || "SIN_CLASIFICAR"), /* @__PURE__ */ import_react4.default.createElement("span", { style: { color: cantidadConSigno(m22) < 0 ? "#dc2626" : "#16a34a" } }, cantidadConSigno(m22) > 0 ? "+" : "", fmt(cantidadConSigno(m22)))), /* @__PURE__ */ import_react4.default.createElement("div", { style: { color: C2.inkSoft } }, "origen: ", m22.origen || "\u2014", " \xB7 afectaStockTotal: ", String(!!m22.afectaStockTotal)), /* @__PURE__ */ import_react4.default.createElement("div", { style: { color: C2.inkSoft } }, "operationId: ", m22.operationId || "\u2014", " \xB7 movimientoId: ", m22.id), m22.documentoOrigenId && /* @__PURE__ */ import_react4.default.createElement("div", { style: { color: C2.inkSoft } }, "documento: ", m22.documentoOrigenId), m22.revierteMovimientoId && /* @__PURE__ */ import_react4.default.createElement("div", { style: { color: C2.inkSoft } }, "revierte a: ", m22.revierteMovimientoId), /* @__PURE__ */ import_react4.default.createElement("div", { style: { color: C2.inkSoft } }, "usuario: ", m22.usuario || "\u2014", " \xB7 dispositivo: ", m22.dispositivo || "\u2014"))))), confirmarCorreccion && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => setConfirmarCorreccion(null), title: "Confirmar correcci\xF3n" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] mb-3" }, "Vas a corregir ", /* @__PURE__ */ import_react4.default.createElement("b", null, confirmarCorreccion.nombre), "."), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] space-y-1 mb-4 p-3 rounded-lg", style: { background: C2.surfaceSoft } }, /* @__PURE__ */ import_react4.default.createElement("div", null, "Valor actual de la cach\xE9: ", /* @__PURE__ */ import_react4.default.createElement("b", null, fmt(confirmarCorreccion.teoricoCache))), /* @__PURE__ */ import_react4.default.createElement("div", null, "Valor calculado desde el hist\xF3rico: ", /* @__PURE__ */ import_react4.default.createElement("b", null, fmt(confirmarCorreccion.teoricoReal))), /* @__PURE__ */ import_react4.default.createElement("div", null, "Diferencia: ", /* @__PURE__ */ import_react4.default.createElement("b", null, confirmarCorreccion.diferencia > 0 ? "+" : "", fmt(confirmarCorreccion.diferencia))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "pt-1", style: { color: C2.inkSoft } }, "Se va a generar un movimiento nuevo de tipo INVENTARIO por ", confirmarCorreccion.diferencia > 0 ? "+" : "", fmt(confirmarCorreccion.diferencia), " \u2014 ning\xFAn movimiento anterior se modifica ni se borra."), /* @__PURE__ */ import_react4.default.createElement("div", { className: "pt-1" }, "Resultado esperado: el stock quedar\xE1 en ", /* @__PURE__ */ import_react4.default.createElement("b", null, fmt(Math.max(0, confirmarCorreccion.teoricoReal))), confirmarCorreccion.teoricoReal < 0 && /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, " con un d\xE9ficit de ", /* @__PURE__ */ import_react4.default.createElement("b", null, fmt(-confirmarCorreccion.teoricoReal))), ".")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setConfirmarCorreccion(null), disabled: procesandoCorreccion }, "Cancelar"), /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: confirmarYCorregir, disabled: procesandoCorreccion }, procesandoCorreccion ? "Corrigiendo\u2026" : "Confirmar correcci\xF3n"))));
 }
+function recetasHabitualesF5E6({ fichasCosto = [], ordenesProduccion = [], hoy = todayISO(), todas = false, max = 8 } = {}) {
+  const porNombre = (a, b) => String(a.ficha.nombre || "").localeCompare(String(b.ficha.nombre || ""), "es");
+  const elegibles = (fichasCosto || []).filter((f) => f && f.productoVinculadoId);
+  const [y, m, d] = String(hoy).split("-").map(Number);
+  const base = new Date(y, (m || 1) - 1, d || 1, 12, 0, 0);
+  base.setDate(base.getDate() - 30);
+  const desde = `${base.getFullYear()}-${String(base.getMonth() + 1).padStart(2, "0")}-${String(base.getDate()).padStart(2, "0")}`;
+  const veces = /* @__PURE__ */ new Map();
+  (ordenesProduccion || []).forEach((o) => {
+    const fecha = String(o && o.fecha || "").slice(0, 10);
+    if (!o || !o.fichaId || fecha < desde || fecha > hoy) return;
+    veces.set(o.fichaId, (veces.get(o.fichaId) || 0) + 1);
+  });
+  const todasLista = elegibles.map((ficha) => ({ ficha, veces: veces.get(ficha.id) || 0 }));
+  const habituales = todasLista.filter((x) => x.veces > 0).sort((a, b) => b.veces - a.veces || porNombre(a, b));
+  const resto = todasLista.filter((x) => x.veces === 0).sort(porNombre);
+  if (todas) return { habituales: habituales.length > 0, lista: [...habituales, ...resto], total: todasLista.length };
+  if (habituales.length) return { habituales: true, lista: habituales.slice(0, max), total: todasLista.length };
+  return { habituales: false, lista: resto, total: todasLista.length };
+}
+function gastoProduccionDiaF5E6(filas = [], productos = []) {
+  const usado = /* @__PURE__ */ new Map();
+  return filas.map(({ ficha, unidades }) => {
+    const u = Number(unidades) || 0;
+    const factor = u > 0 ? u / (Number(ficha.rendimiento) || 1) : 0;
+    const ingredientes = (ficha.componentes || []).filter((c) => c && c.productoId).map((c) => {
+      const p = productos.find((x) => x.id === c.productoId);
+      return {
+        productoId: c.productoId,
+        nombre: p ? p.nombre : c.nombre || "\u2014",
+        unidad: p ? p.unidad || "" : "",
+        cantidad: Number(((Number(c.cantidad) || 0) * factor).toFixed(6)),
+        stock: p ? Number(p.stock) || 0 : 0
+      };
+    });
+    const faltan = [];
+    if (u > 0) {
+      const necesita = /* @__PURE__ */ new Map();
+      ingredientes.forEach((i) => necesita.set(i.productoId, (necesita.get(i.productoId) || 0) + i.cantidad));
+      ingredientes.forEach((i) => {
+        if (faltan.includes(i.nombre)) return;
+        if ((usado.get(i.productoId) || 0) + necesita.get(i.productoId) > i.stock + 1e-9) faltan.push(i.nombre);
+      });
+      if (faltan.length === 0) necesita.forEach((c, id) => usado.set(id, (usado.get(id) || 0) + c));
+    }
+    return { ficha, unidades: u, factor, ingredientes, faltan };
+  });
+}
+function cssProduccionDiaF5E6() {
+  return [
+    ".la-dia-boton { min-height: 48px; min-width: 48px; font-size: 16px; justify-content: center; }",
+    ".la-dia-fila { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 0; border-bottom: 1px solid var(--c-divider); }",
+    ".la-dia-fila:last-child { border-bottom: none; }",
+    ".la-dia-contador { display: flex; align-items: center; gap: 8px; }",
+    ".la-dia-unidades { width: 72px; min-height: 48px; text-align: center; font-size: 18px; font-weight: 600; border-radius: 10px; }",
+    "@media (max-width: 640px) { .la-dia-contador { width: 100%; justify-content: space-between; } }"
+  ].join("\n");
+}
+function ProduccionDelDiaF5E6({ fichasCosto = [], productos = [], ordenesProduccion = [], producir, onAbrirCompleto, hoy = todayISO() }) {
+  const h = import_react4.default.createElement;
+  const [todas, setTodas] = (0, import_react4.useState)(false);
+  const [uds, setUds] = (0, import_react4.useState)({});
+  const [procesando, setProcesando] = (0, import_react4.useState)(false);
+  const enCursoRef = (0, import_react4.useRef)(false);
+  const [aviso, setAviso] = (0, import_react4.useState)("");
+  const [hechos, setHechos] = (0, import_react4.useState)([]);
+  const [errores, setErrores] = (0, import_react4.useState)([]);
+  const recetas = recetasHabitualesF5E6({ fichasCosto, ordenesProduccion, hoy, todas });
+  if (recetas.total === 0) return null;
+  const gastos = gastoProduccionDiaF5E6(recetas.lista.map((x) => ({ ficha: x.ficha, unidades: uds[x.ficha.id] || 0 })), productos);
+  const registrables = gastos.filter((g) => g.unidades > 0 && g.faltan.length === 0);
+  const bloqueadas = gastos.filter((g) => g.unidades > 0 && g.faltan.length > 0);
+  const n = (v) => cantidadTarjetaTpv(v);
+  const cambiar = (id, valor) => {
+    setUds((s) => ({ ...s, [id]: Math.max(0, Math.round(Number(valor) || 0)) }));
+    setAviso("");
+    setHechos([]);
+  };
+  async function registrar() {
+    if (enCursoRef.current) return;
+    if (registrables.length === 0) {
+      setAviso(bloqueadas.length ? "Las recetas elegidas no tienen stock suficiente: \xE1brelas en el formulario completo." : "Elige con + cu\xE1nto has hecho de cada receta.");
+      return;
+    }
+    enCursoRef.current = true;
+    setProcesando(true);
+    setAviso("");
+    const bien = [];
+    const mal = [];
+    try {
+      for (const g of registrables) {
+        const f = g.factor;
+        const datos = {
+          fichaId: g.ficha.id,
+          unidadesDeseadas: g.unidades,
+          unidadesBuenas: g.unidades,
+          ingredientesReales: g.ingredientes.map((i) => ({ productoId: i.productoId, nombre: i.nombre, unidad: i.unidad, stockDisponible: i.stock, cantidadTeorica: i.cantidad, cantidadReal: Number(i.cantidad.toFixed(3)) })),
+          empaqueReal: Number(((Number(g.ficha.empaque) || 0) * f).toFixed(2)),
+          manoObraReal: Number(((Number(g.ficha.manoObra) || 0) * f).toFixed(2)),
+          gastosGeneralesReal: Number(((Number(g.ficha.gastosGenerales) || 0) * f).toFixed(2)),
+          notas: "Producci\xF3n del d\xEDa"
+        };
+        let res;
+        try {
+          res = await producir(datos);
+        } catch (error) {
+          res = { ok: false, error: error?.message };
+        }
+        if (res && res.ok) {
+          bien.push(`${g.ficha.nombre} ${n(g.unidades)} uds`);
+          setUds((s) => ({ ...s, [g.ficha.id]: 0 }));
+        } else {
+          mal.push(`No se pudo registrar ${g.ficha.nombre}: ${res?.error || "el servidor no lo confirm\xF3."}`);
+        }
+      }
+    } finally {
+      enCursoRef.current = false;
+      setProcesando(false);
+      setHechos(bien);
+      setErrores(mal);
+    }
+  }
+  const resumen = [];
+  if (registrables.length) resumen.push(`Se registran ${registrables.length} ${registrables.length === 1 ? "receta" : "recetas"}: ${registrables.map((g) => `${g.ficha.nombre} ${n(g.unidades)} uds`).join(", ")}.`);
+  if (bloqueadas.length) resumen.push(`${bloqueadas.map((g) => g.ficha.nombre).join(", ")} no: falta stock.`);
+  const alerta = [aviso, ...errores].filter(Boolean).join(" ");
+  return h(
+    "div",
+    { "data-produccion-dia": "", className: "mb-4" },
+    h("style", { "data-produccion-dia": "" }, cssProduccionDiaF5E6()),
+    h(
+      Card,
+      null,
+      h("h3", { className: "text-[15px] font-semibold mb-1" }, "Producci\xF3n del d\xEDa"),
+      h("p", { className: "text-[12.5px] mb-2", style: { color: C2.inkSoft } }, recetas.habituales ? "Las que m\xE1s has hecho en los \xFAltimos 30 d\xEDas. Pulsa + por cada tanda que hayas hecho." : "A\xFAn no hay producciones recientes: salen todas las recetas con producto de venta. Pulsa + por cada tanda."),
+      h("div", null, gastos.map((g) => {
+        const rend = Number(g.ficha.rendimiento) || 1;
+        const tandas = g.unidades / rend;
+        const nombre = g.ficha.nombre;
+        return h(
+          "div",
+          { key: g.ficha.id, className: "la-dia-fila", "data-receta-dia": g.ficha.id },
+          h(
+            "div",
+            { className: "flex-1 min-w-0" },
+            h("div", { className: "text-[14px] font-medium" }, nombre),
+            h("div", { className: "text-[12.5px]", style: { color: C2.inkSoft } }, g.unidades > 0 ? `${n(tandas)} ${tandas === 1 ? "tanda" : "tandas"} \xB7 1 tanda = ${n(rend)} uds` : `1 tanda = ${n(rend)} uds`),
+            g.unidades > 0 && g.ingredientes.some((i) => i.cantidad > 0) && h("div", { className: "text-[12.5px]", style: { color: C2.inkSoft } }, "Gasta: ", g.ingredientes.filter((i) => i.cantidad > 0).map((i) => `${i.nombre} ${n(i.cantidad)} ${i.unidad}`.trim()).join(" \xB7 ")),
+            g.faltan.length > 0 && h(
+              "div",
+              { className: "text-[12.5px] mt-1", style: { color: C2.red } },
+              `Falta stock de ${g.faltan.join(", ")}. Esta receta no se registra aqu\xED. `,
+              h(Btn, { variant: "ghost", small: true, onClick: () => onAbrirCompleto && onAbrirCompleto(g.ficha.id, g.unidades), ariaLabel: `Abrir ${nombre} en el formulario completo`, claseExtra: "la-dia-boton" }, "Abrir en el formulario completo")
+            )
+          ),
+          h(
+            "div",
+            { className: "la-dia-contador" },
+            h(Btn, { variant: "ghost", onClick: () => cambiar(g.ficha.id, g.unidades - rend), disabled: procesando, ariaLabel: `Una tanda menos de ${nombre}`, claseExtra: "la-dia-boton" }, "\u2212"),
+            h("input", { type: "text", inputMode: "numeric", "aria-label": `Unidades de ${nombre}`, value: String(g.unidades), onChange: (e2) => cambiar(g.ficha.id, e2.target.value.replace(/\D/g, "")), disabled: procesando, className: "la-dia-unidades mono", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } }),
+            h(Btn, { variant: "ghost", onClick: () => cambiar(g.ficha.id, g.unidades + rend), disabled: procesando, ariaLabel: `Una tanda m\xE1s de ${nombre}`, claseExtra: "la-dia-boton" }, "+")
+          )
+        );
+      })),
+      recetas.total > recetas.lista.length && !todas && h("button", { type: "button", className: "text-[13px] font-medium mt-2 la-dia-boton", style: { color: C2.accent, background: "transparent" }, onClick: () => setTodas(true) }, "Ver todas las recetas"),
+      todas && recetas.habituales && h("button", { type: "button", className: "text-[13px] font-medium mt-2 la-dia-boton", style: { color: C2.accent, background: "transparent" }, onClick: () => setTodas(false) }, "Ver solo las habituales"),
+      resumen.length > 0 && h("div", { "data-resumen-dia": "", className: "mt-3 p-3 rounded-lg text-[13px]", style: { background: C2.surfaceSoft || C2.bg } }, resumen.join(" ")),
+      alerta && h("div", { role: "alert", className: "mt-3 rounded-lg px-3 py-2 text-[13px]", style: { background: C2.redSoft, color: C2.red } }, alerta),
+      hechos.length > 0 && h("div", { role: "status", className: "mt-3 rounded-lg px-3 py-2 text-[13px]", style: { background: C2.accentSoft, color: C2.ink } }, `Registrado: ${hechos.join(", ")}. Ya se han descontado los ingredientes y ha entrado lo elaborado.`),
+      h("div", { className: "mt-3" }, h(Btn, { onClick: registrar, claseExtra: "la-dia-boton" }, procesando ? "Registrando\u2026" : "Registrar la producci\xF3n del d\xEDa"))
+    )
+  );
+}
 function Produccion({ fichasCosto, productos, ordenesProduccion, producir, anularProduccion, traspasarStock }) {
   const [fichaId, setFichaId] = (0, import_react4.useState)(fichasCosto[0]?.id || "");
   const [unidadesDeseadas, setUnidadesDeseadas] = (0, import_react4.useState)("");
@@ -134227,6 +134670,19 @@ function Produccion({ fichasCosto, productos, ordenesProduccion, producir, anula
       setProcesandoProduccion(false);
     }
   }
+  function abrirCompletoF5E6(id, unidades) {
+    const f22 = fichasCosto.find((x3) => x3.id === id);
+    if (!f22) return;
+    setFichaId(id);
+    setError("");
+    setResultado(null);
+    setConfirmacionFaltantes("");
+    setUnidadesDeseadas(String(unidades));
+    setUnidadesBuenas(String(unidades));
+    recalcular(f22, unidades);
+    const formularioF5E6 = typeof document !== "undefined" ? document.querySelector("[data-formulario-produccion]") : null;
+    if (formularioF5E6 && typeof formularioF5E6.scrollIntoView === "function") formularioF5E6.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
   function cancelarFormulario() {
     setFichaId("");
     setUnidadesDeseadas("");
@@ -134240,7 +134696,7 @@ function Produccion({ fichasCosto, productos, ordenesProduccion, producir, anula
     setError("");
     setResultado(null);
   }
-  return /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement(SectionTitle, null, "Producci\xF3n"), /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: C2.accentSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]" }, "Convierte una receta en una fabricaci\xF3n real: descuenta los ingredientes que de verdad se gastaron (no solo la teor\xEDa de la receta) y da entrada al producto elaborado con el coste real de esta tanda. Ajusta las cantidades si hubo mermas \u2014 un huevo roto, un poco m\xE1s de mantequilla, lo que sea.")), fichasCosto.length === 0 ? /* @__PURE__ */ import_react4.default.createElement(Empty, { text: "Crea antes una receta en 'Recetas y costes' para poder producir algo." }) : /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "\xBFQu\xE9 vas a producir?" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: fichaId, onChange: (e2) => elegirFicha(e2.target.value), className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: `1px solid ${C2.line}`, background: C2.surface } }, /* @__PURE__ */ import_react4.default.createElement("option", { value: "" }, "Selecciona una ficha\u2026"), fichasCosto.map((f22) => /* @__PURE__ */ import_react4.default.createElement("option", { key: f22.id, value: f22.id }, f22.nombre)))), ficha && !ficha.productoVinculadoId && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2", style: { color: C2.amber } }, 'Esta receta no tiene un producto de venta enlazado \u2014 ve a Recetas y costes y usa "Crear producto de venta" antes de producir.'), ficha && /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mb-2", style: { color: C2.inkSoft } }, "La receta rinde ", rendimiento, " unidad(es) de base."), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "\xBFCu\xE1ntas unidades quieres producir?" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", step: "0.01", value: unidadesDeseadas, onChange: (e2) => cambiarDeseadas(e2.target.value) })))), ficha && ingredientesReales.length > 0 && /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] font-medium mb-2", style: { color: C2.inkSoft } }, "Ingredientes \u2014 ajusta si hubo mermas"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-2 mb-4" }, ingredientesReales.map((ing, idx) => {
+  return /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement(SectionTitle, null, "Producci\xF3n"), /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: C2.accentSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]" }, "Convierte una receta en una fabricaci\xF3n real: descuenta los ingredientes que de verdad se gastaron (no solo la teor\xEDa de la receta) y da entrada al producto elaborado con el coste real de esta tanda. Ajusta las cantidades si hubo mermas \u2014 un huevo roto, un poco m\xE1s de mantequilla, lo que sea.")), /* @__PURE__ */ import_react4.default.createElement(ProduccionDelDiaF5E6, { fichasCosto, productos, ordenesProduccion, producir, onAbrirCompleto: abrirCompletoF5E6 }), fichasCosto.length === 0 ? /* @__PURE__ */ import_react4.default.createElement(Empty, { text: "Crea antes una receta en 'Recetas y costes' para poder producir algo." }) : /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", "data-formulario-produccion": "" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "\xBFQu\xE9 vas a producir?" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: fichaId, onChange: (e2) => elegirFicha(e2.target.value), className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: `1px solid ${C2.line}`, background: C2.surface } }, /* @__PURE__ */ import_react4.default.createElement("option", { value: "" }, "Selecciona una ficha\u2026"), fichasCosto.map((f22) => /* @__PURE__ */ import_react4.default.createElement("option", { key: f22.id, value: f22.id }, f22.nombre)))), ficha && !ficha.productoVinculadoId && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2", style: { color: C2.amber } }, 'Esta receta no tiene un producto de venta enlazado \u2014 ve a Recetas y costes y usa "Crear producto de venta" antes de producir.'), ficha && /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mb-2", style: { color: C2.inkSoft } }, "La receta rinde ", rendimiento, " unidad(es) de base."), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "\xBFCu\xE1ntas unidades quieres producir?" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", step: "0.01", value: unidadesDeseadas, onChange: (e2) => cambiarDeseadas(e2.target.value) })))), ficha && ingredientesReales.length > 0 && /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] font-medium mb-2", style: { color: C2.inkSoft } }, "Ingredientes \u2014 ajusta si hubo mermas"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-2 mb-4" }, ingredientesReales.map((ing, idx) => {
     const faltaStock = Number(ing.cantidadReal) > ing.stockDisponible;
     return /* @__PURE__ */ import_react4.default.createElement(Card, { key: idx }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between mb-1" }, /* @__PURE__ */ import_react4.default.createElement("span", { className: "text-[12.5px] font-medium" }, ing.nombre), /* @__PURE__ */ import_react4.default.createElement("span", { className: "text-[11px]", style: { color: C2.inkSoft } }, "Receta: ", fmt(ing.cantidadTeorica), " ", ing.unidad)), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", step: "0.001", "aria-label": `Cantidad real de ${ing.nombre}`, value: ing.cantidadReal, onChange: (e2) => actualizarIngrediente(idx, e2.target.value) }), /* @__PURE__ */ import_react4.default.createElement("span", { className: "text-[12px] shrink-0", style: { color: C2.inkSoft } }, ing.unidad)), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px] mt-1", style: { color: faltaStock ? C2.red : C2.inkSoft } }, "Stock disponible: ", fmt(ing.stockDisponible), " ", ing.unidad, faltaStock && " \u2014 no hay suficiente"));
   })), /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] font-medium mb-2", style: { color: C2.inkSoft } }, "Otros costes de esta tanda"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid grid-cols-3 gap-x-2" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Empaque (\u20AC)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", step: "0.01", value: empaqueReal, onChange: (e2) => setEmpaqueReal(e2.target.value) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Mano de obra (\u20AC)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", step: "0.01", value: manoObraReal, onChange: (e2) => setManoObraReal(e2.target.value) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Gastos generales (\u20AC)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", step: "0.01", value: gastosGeneralesReal, onChange: (e2) => setGastosGeneralesReal(e2.target.value) })))), /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "\xBFCu\xE1ntas unidades buenas han salido realmente?" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", step: "0.01", value: unidadesBuenas, onChange: (e2) => setUnidadesBuenas(e2.target.value) })), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px] mb-2", style: { color: C2.inkSoft } }, "Si se te quem\xF3 parte de la tanda, pon aqu\xED solo lo aprovechable \u2014 el coste se reparte entre estas unidades."), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Notas (opcional)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: notas, onChange: (e2) => setNotas(e2.target.value) }))), /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: C2.chrome, color: "#fff" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between" }, /* @__PURE__ */ import_react4.default.createElement("span", { className: "text-[12.5px]" }, "Coste previsto de esta tanda"), /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono font-bold" }, "\u20AC", fmt(costoTotalPrevisto))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between mt-1" }, /* @__PURE__ */ import_react4.default.createElement("span", { className: "text-[12.5px]" }, "Coste por unidad"), /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono font-bold" }, "\u20AC", fmt(costoPorUnidadPrevisto)))), faltantes.length > 0 && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: C2.redSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-2" }, "Te falta stock de: ", faltantes.map((f22) => f22.nombre).join(", "), ". Si produces igual, ese ingrediente se quedar\xE1 en 0 aunque hayas gastado m\xE1s de lo que ten\xEDas \u2014 revisa si de verdad lo tienes o si falta darle entrada por Albaranes."), /* @__PURE__ */ import_react4.default.createElement(Field, { label: `Para producir igual, escribe "${FRASE_CONFIRMACION_FALTANTES}"` }, /* @__PURE__ */ import_react4.default.createElement(
