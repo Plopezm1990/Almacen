@@ -780,8 +780,20 @@ dejaba pasar solo las lecturas: cualquier otra petición al servidor se cortaba.
   que nadie conoce. Las cifras de comprobación de QA son iguales a las de partida, así que QA-A1 y QA-A2 quedan como
   estaban.
 
+### Preparación de la publicación (25/12/2026)
+
+- **Sin migración.** Respecto a `release` cambian `fuente.js` y su copia, `index.html`, el validador del manifiesto,
+  las pruebas y la documentación. Bajo `supabase/` solo cambia el README del paquete de lotes (la nota de que se
+  publicó).
+- **Llamadas al servidor:** en el diff de `fuente.js` solo se añade el recuento de `inv28_mermas_pendientes`, que ya
+  está en producción. No se quita ninguna.
+- **Versión que pedirá la web:** `fuente.js?v=f5e5h1-20261225`.
+- `release` y `main` ya forman parte de la historia de la rama, así que la fusión sale sin conflictos.
+- PR 314 de la rama a `main`. Después, PR de `main` a `release`. Fusionar cualquiera de las dos necesita la
+  autorización del propietario.
+
 ### Siguiente paso
 
 - El plan pide que cinco personas digan qué harían en menos de 10 segundos. Sigue pendiente decidir quién hace las
   pruebas con personas reales.
-- Publicarla (PR de la rama a `main` y de `main` a `release`), con la autorización del propietario.
+- Fusionar la PR 314 y publicar, con la autorización del propietario.
