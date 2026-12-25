@@ -11,7 +11,7 @@
 //
 // E  fuente.js y su espejo: funciones nuevas idénticas, Gestión pasa el contexto, versión en index.html.
 // P  funciones puras con el código REAL.
-// R  la pantalla REAL «Fichas de costo» y el interruptor montados con React 18 en jsdom y un cliente
+// R  la pantalla REAL «Recetas y costes» y el interruptor montados con React 18 en jsdom y un cliente
 //    falso que guarda recetas como el servidor.
 //
 //   CFG6_UI_DEPS=/ruta/con/node_modules node tests/inventario/inv13-recetas-fichas-ui-runtime.mjs
@@ -73,7 +73,7 @@ for (const [nombre, t] of [['fuente', fuente], ['espejo', espejo]]) {
     /createElement\(\s*FichasCosto,\s*\{[^}]*empresaId: empresaDelLocalActivo\?\.id \|\| null,\s*localActivoId,\s*esPropietario: esPropietarioPM29/.test(t));
   check(`E2 [${nombre}] una ficha nueva empieza «Se fabrica antes»`, extraer(t, 'fichaVacia').includes('modoVenta: "FABRICADO"'));
 }
-check('E3 index.html carga la versión nueva de fuente.js', /fuente\.js\?v=(inv13f-20261224|inv13v-20261224|inv13c-20261224|inv13p5-20261224|inv13p6-20261224|inv13p8-20261224|inv33p1-20261225)/.test(indexHtml), (indexHtml.match(/fuente\.js\?v=[^"']+/) || [])[0]);
+check('E3 index.html carga la versión nueva de fuente.js', /fuente\.js\?v=(inv13f-20261224|inv13v-20261224|inv13c-20261224|inv13p5-20261224|inv13p6-20261224|inv13p8-20261224|inv33p1-20261225|inv24p1-20261225)/.test(indexHtml), (indexHtml.match(/fuente\.js\?v=[^"']+/) || [])[0]);
 
 // ---------- montaje ----------
 const import_react4 = Object.assign({ default: React }, React);
@@ -240,7 +240,7 @@ async function montarFichas({ nube = true, cliente = clienteFalso(), fichas = []
   return { cont, root, registro, cliente };
 }
 async function nuevaFicha(cont, { nombre = 'Bocadillo', producto = 'BOC', lineas = [['PAN', '1'], ['JAMON', '0.1']] } = {}) {
-  await clic(boton(cont, 'Nueva ficha de costo'));
+  await clic(boton(cont, 'Nueva receta'));
   await escribir(campo(cont, 'Nombre del producto / receta'), nombre);
   if (producto) await elegir(campo(cont, '¿A qué producto del catálogo corresponde?'), producto);
   for (const [id, cant] of lineas) {
@@ -261,7 +261,7 @@ const FICHA_AL = { id: 'F1', nombre: 'Bocadillo', seccion: 'Bocadillos', product
   const { cont, root, registro } = await montarFichas({ nube: false, cliente: c });
   await nuevaFicha(cont);
   check('R1 modo local: no aparece «Al vender este producto» ni el interruptor', !cont.textContent.includes('Al vender este producto') && !cont.textContent.includes('Recetas al vender') && !radio(cont, 'AL_MOMENTO'));
-  await clic(boton(cont, 'Guardar ficha de costo'));
+  await clic(boton(cont, 'Guardar receta'));
   check('R1b modo local: la ficha se guarda en el equipo «Se fabrica antes» sin tocar el servidor',
     registro.add.length === 1 && registro.add[0].modoVenta === 'FABRICADO' && c.llamadas.length === 0, JSON.stringify([registro.add, c.llamadas]));
   await act(async () => root.unmount());
@@ -316,7 +316,7 @@ const FICHA_AL = { id: 'F1', nombre: 'Bocadillo', seccion: 'Bocadillos', product
     && cont.textContent.includes('Bajan sus ingredientes, no el producto: bocadillos, cafés, desayunos…'), cont.textContent.slice(0, 400));
   await clic(radio(cont, 'AL_MOMENTO'));
   check('R5b al momento avisa de que lo escrito a mano no baja stock', radio(cont, 'AL_MOMENTO').checked && cont.textContent.includes('Los ingredientes escritos a mano no bajan stock al vender.'));
-  await clic(boton(cont, 'Guardar ficha de costo'));
+  await clic(boton(cont, 'Guardar receta'));
   const g = c.llamadas.find((l) => l.rpc === 'inv13_guardar_receta');
   check('R5c se guarda la receta en el servidor con los ingredientes del catálogo',
     g && g.params.p_empresa_id === 'E1' && g.params.p_local_id === 'L1' && g.params.p_producto_id === 'BOC' && g.params.p_modo === 'AL_MOMENTO' && g.params.p_rendimiento === 1
@@ -334,7 +334,7 @@ const FICHA_AL = { id: 'F1', nombre: 'Bocadillo', seccion: 'Bocadillos', product
   const { cont, root, registro } = await montarFichas({ cliente: c });
   await nuevaFicha(cont);
   await clic(radio(cont, 'AL_MOMENTO'));
-  await clic(boton(cont, 'Guardar ficha de costo'));
+  await clic(boton(cont, 'Guardar receta'));
   const alerta = [...cont.querySelectorAll('[role="alert"]')].map((a) => a.textContent);
   check('R6 error del servidor con palabras; la ficha no se guarda y el formulario sigue abierto',
     alerta.includes('«Pan» también se prepara al momento y no puede ir dentro de otra receta al momento. Cambia su ficha a «Se fabrica antes».')
@@ -346,7 +346,7 @@ const FICHA_AL = { id: 'F1', nombre: 'Bocadillo', seccion: 'Bocadillos', product
   const c = clienteFalso({ activo: true });
   const { cont, root, registro } = await montarFichas({ cliente: c });
   await nuevaFicha(cont);
-  await clic(boton(cont, 'Guardar ficha de costo'));
+  await clic(boton(cont, 'Guardar receta'));
   check('R7 una ficha «Se fabrica antes» se guarda en el equipo sin llamar al servidor',
     registro.add.length === 1 && registro.add[0].modoVenta === 'FABRICADO' && !c.llamadas.some((l) => l.rpc), JSON.stringify(c.llamadas));
   await act(async () => root.unmount());
@@ -358,7 +358,7 @@ const FICHA_AL = { id: 'F1', nombre: 'Bocadillo', seccion: 'Bocadillos', product
   await nuevaFicha(cont, { lineas: [[null, '1']] });
   await clic(radio(cont, 'AL_MOMENTO'));
   check('R8 con las recetas apagadas, la elección lo avisa', cont.textContent.includes('Las recetas al vender están apagadas en este local: hasta que el Propietario las encienda, al vender bajará el propio producto.'));
-  await clic(boton(cont, 'Guardar ficha de costo'));
+  await clic(boton(cont, 'Guardar receta'));
   const alerta = [...cont.querySelectorAll('[role="alert"]')].map((a) => a.textContent);
   check('R8b al momento sin ingredientes del catálogo no se envía', alerta.includes('Para que se prepare al momento, elige al menos un ingrediente del catálogo.') && !c.llamadas.some((l) => l.rpc) && registro.add.length === 0, alerta);
   await act(async () => root.unmount());
@@ -367,7 +367,7 @@ const FICHA_AL = { id: 'F1', nombre: 'Bocadillo', seccion: 'Bocadillos', product
   const c = clienteFalso({ activo: true, recetas: [{ producto_id: 'BOC', ficha_id: 'F1', modo: 'AL_MOMENTO', version: 1 }] });
   const { cont, root, registro } = await montarFichas({ cliente: c, fichas: [FICHA_AL] });
   await nuevaFicha(cont, { nombre: 'Bocadillo 2' });
-  await clic(boton(cont, 'Guardar ficha de costo'));
+  await clic(boton(cont, 'Guardar receta'));
   const alerta = [...cont.querySelectorAll('[role="alert"]')].map((a) => a.textContent);
   check('R8c una segunda ficha de un producto que se prepara al momento no se guarda', alerta.includes('La ficha «Bocadillo» de este producto se prepara al momento. Un producto así solo puede tener una ficha.') && registro.add.length === 0 && !c.llamadas.some((l) => l.rpc), alerta);
   await act(async () => root.unmount());
@@ -386,7 +386,7 @@ const FICHA_AL = { id: 'F1', nombre: 'Bocadillo', seccion: 'Bocadillos', product
   const c = clienteFalso({ activo: true, recetas: [{ producto_id: 'BOC', ficha_id: 'F1', modo: 'AL_MOMENTO', version: 2 }] });
   const fichas = [FICHA_AL, { ...FICHA_AL, id: 'F2', nombre: 'Desayuno', productoVinculadoId: 'DES' }, { ...FICHA_AL, id: 'F3', nombre: 'Tostada', productoVinculadoId: '', modoVenta: 'FABRICADO' }];
   const { cont, root } = await montarFichas({ cliente: c, fichas });
-  const tarjeta = (n) => [...cont.querySelectorAll('.la-ui-card')].find((t) => t.querySelector('div')?.textContent.startsWith(n) && !!t.querySelector('button[aria-label="Eliminar ficha de costo"]'));
+  const tarjeta = (n) => [...cont.querySelectorAll('.la-ui-card')].find((t) => t.querySelector('div')?.textContent.startsWith(n) && !!t.querySelector('button[aria-label="Eliminar receta"]'));
   const t1 = tarjeta('Bocadillo')?.textContent || '', t2 = tarjeta('Desayuno')?.textContent || '', t3 = tarjeta('Tostada')?.textContent || '';
   check('R9 la ficha guardada en el servidor dice «Se prepara al momento»', t1.includes('Se prepara al momento') && !t1.includes('Pendiente de guardar'), t1);
   check('R9b la que no está en el servidor avisa de que falta guardarla', t2.includes('Se prepara al momento') && t2.includes('Pendiente de guardar en el servidor: ábrela y pulsa «Guardar cambios».'), t2);
@@ -445,7 +445,7 @@ const FICHA_AL = { id: 'F1', nombre: 'Bocadillo', seccion: 'Bocadillos', product
 {
   const c = clienteFalso({ activo: true, recetas: [{ producto_id: 'BOC', ficha_id: 'F1', modo: 'AL_MOMENTO', version: 1 }] });
   const { cont, root, registro } = await montarFichas({ cliente: c, fichas: [FICHA_AL] });
-  await clic(cont.querySelector('button[aria-label="Eliminar ficha de costo"]'));
+  await clic(cont.querySelector('button[aria-label="Eliminar receta"]'));
   check('R13 la confirmación dice qué pasará al vender', cont.textContent.includes('Al vender «Bocadillo de jamón» volverá a bajar el propio producto.'), cont.textContent.slice(0, 500));
   await clic(boton(cont, 'Sí, eliminar'));
   const b = c.llamadas.find((l) => l.rpc === 'inv13_borrar_receta');
@@ -455,7 +455,7 @@ const FICHA_AL = { id: 'F1', nombre: 'Bocadillo', seccion: 'Bocadillos', product
 {
   const c = clienteFalso({ activo: true, recetas: [{ producto_id: 'BOC', ficha_id: 'F1', modo: 'AL_MOMENTO', version: 1 }], errores: { inv13_borrar_receta: { message: 'receta_no_autorizada' } } });
   const { cont, root, registro } = await montarFichas({ cliente: c, fichas: [FICHA_AL] });
-  await clic(cont.querySelector('button[aria-label="Eliminar ficha de costo"]'));
+  await clic(cont.querySelector('button[aria-label="Eliminar receta"]'));
   await clic(boton(cont, 'Sí, eliminar'));
   const alerta = [...cont.querySelectorAll('[role="alert"]')].map((a) => a.textContent);
   check('R13c si el servidor no deja, la ficha no se borra y se explica', registro.del.length === 0 && alerta.includes('Solo el Propietario o el Encargado de este local pueden cambiar las recetas al momento.') && !!boton(cont, 'Sí, eliminar'), alerta);
@@ -464,7 +464,7 @@ const FICHA_AL = { id: 'F1', nombre: 'Bocadillo', seccion: 'Bocadillos', product
 {
   const c = clienteFalso({ activo: true });
   const { cont, root, registro } = await montarFichas({ cliente: c, fichas: [{ ...FICHA_AL, modoVenta: 'FABRICADO' }] });
-  await clic(cont.querySelector('button[aria-label="Eliminar ficha de costo"]'));
+  await clic(cont.querySelector('button[aria-label="Eliminar receta"]'));
   await clic(boton(cont, 'Sí, eliminar'));
   check('R13d borrar una ficha «Se fabrica antes» no llama al servidor', registro.del.length === 1 && !c.llamadas.some((l) => l.rpc));
   await act(async () => root.unmount());

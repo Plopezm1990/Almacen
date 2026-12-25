@@ -46,7 +46,9 @@ assert.match(fuente, /orbita:\s*\{\s*titulo:\s*"El turno,",\s*destacado:\s*"en m
 assert.match(fuente, /orbita:[^\n]*indicadores:\s*\["ventas"/);
 assert.ok(fuente.includes('id: "ventas"') && fuente.includes('unidadesVentaConSignoPM09(movimiento)'), 'Órbita debe usar ventas reales del ledger, no una cifra inventada.');
 assert.ok(fuente.includes('la-operacion la-operacion-cocina'), 'Cocina debe exponer la raíz visual compartida de Órbita.');
-assert.ok(fuente.includes('la-operacion la-operacion-caja'), 'Caja debe exponer la raíz visual compartida de Órbita.');
+// INV-32 (fase 5, entrega 2): la única raíz «la-operacion-caja» estaba en Traspasos, que es una pantalla de
+// Inventario; la capa Órbita la trataba como Caja y le ponía otra cabecera. Traspasos ya no la lleva.
+assert.ok(!/function Traspasos\([\s\S]*?\n\}\n/.exec(fuente)[0].includes('la-operacion-caja'), 'Traspasos es de Inventario: no lleva la raíz de Caja.');
 assert.ok(css.includes('html[data-la-diseno="orbita"] .tpv-layout'), 'TPV debe tener composición Órbita explícita.');
 assert.ok(css.includes('html[data-la-diseno="orbita"] #la-pase:not(.la-ascua)'), 'Pase debe heredar la composición Órbita cuando sea el marco activo.');
 // 23/11/2026: esPanelServicio ya no incluye "orbita". Hasta esa fecha montaba

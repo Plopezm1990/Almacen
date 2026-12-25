@@ -49,8 +49,8 @@ assert.match(source, /function entrarSinNube\(\)[\s\S]*__modoPruebasLocal = true
 assert.equal(localAccessBlock(source), localAccessBlock(recovery),
   'el acceso local debe conservar paridad entre fuente y recuperación');
 
-assert.match(index, /la-apariencia\.css\?v=aviso-guardado-20261224/);
-assert.match(index, /fuente\.js\?v=inv33p1-20261225/, 'fuente.js debe invalidar la caché tras cada cambio suyo (el último: unidades de medida, INV-33)');
+assert.match(index, /la-apariencia\.css\?v=(aviso-guardado-20261224|inv24p1-20261225)/);
+assert.match(index, /fuente\.js\?v=inv24p1-20261225/, 'fuente.js debe invalidar la caché tras cada cambio suyo (el último: glosario y tamaños, INV-24/23)');
 // 25/11/2026: el menú Más del móvil ya no lleva una lista fija de Compras;
 // enseña «En <área>» con las pestañas de AREAS_ORBITA (tabla de
 // equivalencias aprobada). Albaranes sigue expuesto: está en la tabla y el
@@ -89,8 +89,10 @@ assert.ok(css.includes('main[data-la-orbita-module="inventario"] .pm12-p09-repor
 assert.ok(css.includes('main[data-la-orbita-module="inventario"] .pm12-p09-capture-grid input'), 'Inventario no normaliza los campos de captura PM12/P09');
 assert.ok(css.includes('Reconciliación de stock comparte los tokens Órbita'), 'Reconciliación no documenta su remapeo de tokens');
 assert.ok(css.includes('main[data-la-orbita-module="inventario"] [style*="var(--c-accent)22"]'), 'Reconciliación no remapea badges de éxito');
-assert.ok(source.includes('OK: { texto: "OK", color: C2.accent, fondo: C2.accentSoft }'), 'Reconciliación conserva el color legacy de éxito');
-assert.ok(recovery.includes('OK: { texto: "OK", color: C2.accent, fondo: C2.accentSoft }'), 'source-recovery no conserva el token de éxito');
+// INV-32 (fase 5, entrega 2): el éxito ya no usa el acento. En Órbita el acento es coral y «Correcto» se leía
+// como un problema; ahora usa el verde común de la paleta (C2.green).
+assert.ok(source.includes('OK: { texto: "Correcto", color: C2.green, fondo: C2.greenSoft }'), 'Reconciliación debe pintar «Correcto» en verde');
+assert.ok(recovery.includes('OK: { texto: "Correcto", color: C2.green, fondo: C2.greenSoft }'), 'source-recovery debe pintar «Correcto» en verde');
 assert.equal(normalizeNewlines(source.match(/var ESTADO_RECONCILIACION = \{[\s\S]*?\n\};/)[0]), normalizeNewlines(recovery.match(/var ESTADO_RECONCILIACION = \{[\s\S]*?\n\};/)[0]), 'Reconciliación debe conservar paridad entre fuente y recuperación');
 assert.ok(css.includes('linear-gradient(90deg, var(--c-accent-fill), var(--c-accent))'), 'Cocina/Caja no adaptan el degradado de título a la paleta activa');
 assert.ok(css.includes('linear-gradient(105deg, var(--c-accent-fill), var(--c-accent) 55%, var(--c-ink))'), 'Pase no adapta el degradado de título a la paleta activa');
@@ -105,7 +107,7 @@ assert.ok(css.includes('#la-plataforma-root .lap-tarjeta'), 'Plataforma previa n
 assert.ok(css.includes('#la-plataforma-root .lap-btn'), 'Plataforma previa no normaliza controles');
 assert.ok(css.includes('#la-plataforma-root .lap-campo textarea'), 'Plataforma previa no normaliza áreas de texto');
 assert.ok(css.includes('.la-acceso button:focus-visible') && css.includes('.lap-btn:focus-visible'), 'Acceso y Plataforma no exponen foco Órbita');
-assert.match(index, /plataforma-panel\.js\?v=qa-orbita-platform-v4-20261122/, 'Plataforma no invalida la caché tras marcar la superficie externa');
+assert.match(index, /plataforma-panel\.js\?v=(qa-orbita-platform-v4-20261122|inv24p1-20261225)/, 'Plataforma no invalida la caché tras marcar la superficie externa');
 assert.match(index, /la-pase-panel\.js\?v=qa-orbita-pase-v6-20261123/, 'Pase no invalida la caché tras excluirse del Inicio de Órbita');
 assert.match(pasePanel, /return diseno === "pase" \|\| diseno === "ascua";/, 'esPanelServicio no debe volver a montar el panel heredado de Pase sobre el Inicio nativo de Órbita');
 assert.match(pasePanel, /destino\.querySelector\(":scope > \.la-panel-diseno"\)/, 'Pase no busca el panel principal como ancla de composición');
@@ -159,7 +161,7 @@ for (const token of laTokensUsados) {
   assert.ok(laTokensDefinidos.has(token) || laTokensDinamicos.has(token),
     `la capa visual usa --${token} sin declararlo ni documentarlo como dinámico`);
 }
-assert.match(index, /dashboard-premium-v2\.js\?v=qa-orbita-panel-v5-20261121/);
+assert.match(index, /dashboard-premium-v2\.js\?v=(qa-orbita-panel-v5-20261121|inv24p1-20261225)/);
 assert.match(dashboardPremium, /la-dashboard-detail-hidden/);
 assert.match(dashboardPremium, /Ver detalle operativo/);
 assert.match(dashboardPremium, /laDetalleVisible/);

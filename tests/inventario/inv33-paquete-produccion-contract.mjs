@@ -9,7 +9,7 @@
 //       cuerpo de su definición (si alguien cambia la migración, esta prueba falla).
 //   P4. La previa espera la misma «Fusionar» que la propia migración (la de INV-35b, la de producción hoy).
 //   P5. El «deshacer» tiene la huella que dice el README y deja «Fusionar» como la espera la previa.
-//   P6. El README dice el orden y las versiones del programa que van con el paquete, iguales a index.html.
+//   P6. El README dice el orden y las versiones del programa con las que salió el paquete.
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { definicion } from '../helpers/sql-definicion.mjs';
@@ -80,9 +80,8 @@ check(`P5 ${DESHACER}: huella en el README`, seccion.includes(md5(des)), md5(des
 check('P5b el deshacer deja «Fusionar» con la huella que espera la previa', md5(definicion(des, FUSION).cuerpo) === huellaPreMig, md5(definicion(des, FUSION).cuerpo));
 
 // P6
-const index = leer('index.html');
-const vFuente = (index.match(/fuente\.js\?v=([a-z0-9-]+)/) || [])[1];
-const vMotor = (index.match(/inventario-motor-stock-v1\.js\?v=([a-z0-9-]+)/) || [])[1];
+// El paquete ya está publicado (25/12/2026): se fija la versión con la que salió, no la de index.html, que sigue avanzando.
+const vFuente = 'inv33p1-20261225', vMotor = 'inv37p1-20261225';
 check(`P6 el README nombra fuente.js?v=${vFuente}`, !!vFuente && seccion.includes(`fuente.js?v=${vFuente}`));
 check(`P6 el README nombra inventario-motor-stock-v1.js?v=${vMotor}`, !!vMotor && seccion.includes(`inventario-motor-stock-v1.js?v=${vMotor}`));
 check('P6 el README dice el orden: primero la migración, después el programa', /primero la migraci[oó]n, despu[eé]s el programa/i.test(seccion));
