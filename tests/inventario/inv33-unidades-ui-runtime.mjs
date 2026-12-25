@@ -73,7 +73,7 @@ for (const [nombre, t] of [['fuente', fuente], ['espejo', espejo]]) {
     && usa('Albaranes', 'createElement(CampoUnidadINV33, { value: ln2.unidad,') && usa('Albaranes', 'createElement(CampoUnidadINV33, { value: ln2.unidadContenido,'));
   check(`E4 [${nombre}] Productos monta la revisión`, usa('Productos', 'createElement(RevisionUnidadesINV33, {'));
 }
-check('E5 index.html pide la versión de fuente.js con este cambio', /fuente\.js\?v=(inv33p1-20261225|inv24p1-20261225|inv33s1-20261225|inv22f1-20261225|inv14l1-20261225)/.test(leer('index.html')));
+check('E5 index.html pide la versión de fuente.js con este cambio', /fuente\.js\?v=(inv33p1-20261225|inv24p1-20261225|inv33s1-20261225|inv22f1-20261225|inv14l1-20261225|f5e5h1-20261225)/.test(leer('index.html')));
 if (faltan.length) { console.log(`\nINV33_UNIDADES_UI=FAIL (${fallos})`); process.exit(1); }
 
 // ---------- montaje ----------

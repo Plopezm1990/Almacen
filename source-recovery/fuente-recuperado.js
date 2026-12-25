@@ -7028,6 +7028,7 @@ function GestionAlmacen() {
     return filasAjustadas.sort((x3, y22) => x3.dias - y22.dias);
   }, [albaranes, productos, movimientos, lotesServidorINV14.estado, lotesServidorINV14.lotes, localActivoId]);
   const caducanPronto = (0, import_react4.useMemo)(() => lotesCaducidad.filter((l22) => l22.dias <= 30), [lotesCaducidad]);
+  const lotesCaducidadDelLocalActivoF5E5 = (0, import_react4.useMemo)(() => lotesCaducidad.filter((l22) => idsProductosDelLocalActivo.has(l22.productoId)), [lotesCaducidad, idsProductosDelLocalActivo]);
   (0, import_react4.useEffect)(() => {
     if (!ready || typeof window === "undefined" || !window.__nubeActiva) return;
     const urgentes = caducanPronto.filter((l22) => l22.dias <= 7);
@@ -7812,7 +7813,7 @@ function GestionAlmacen() {
       fichasCosto: fichasCostoDelLocalActivo,
       alergenosDeFicha
     }
-  ), tab === "saldo" && /* @__PURE__ */ import_react4.default.createElement(SaldoAlmacen, { empresa: empresaDelLocalActivo, productos: productosDelLocalActivo, proveedores, valorInventario: valorInventarioDelLocalActivo, valorUtillaje: valorUtillajeDelLocalActivo, proveedorPorId, clasificacionABC: clasificacionABCDelLocalActivo, analisisABC: analisisABCDelLocalActivo }), tab === "resumen_almacen" && /* @__PURE__ */ import_react4.default.createElement(ResumenAlmacen, { empresaId: empresaDelLocalActivo?.id || null, localActivoId, productos: productosDelLocalActivo, stockBajo: stockBajoDelLocalActivo, pisoVentaBajo: pisoVentaBajoDelLocalActivo, recordatorioConteo: recordatorioConteoDelLocalActivo, diagnosticoStock: diagnosticoStockDelLocalActivo, descuadresPendientes: descuadresPendientesDelLocalActivo, movimientos: movimientosDelLocalActivo, almacenCongelado, conteoAbierto, setTab: cambiarTabPM15, itemsPermitidos: typeof window !== "undefined" && window.__nubeActiva ? miPerfil?.rol === "Propietario" ? null : itemsPermitidosEmpleado : modoEmpleado ? itemsPermitidosEmpleado : null }), tab === "respaldos" && /* @__PURE__ */ import_react4.default.createElement(
+  ), tab === "saldo" && /* @__PURE__ */ import_react4.default.createElement(SaldoAlmacen, { empresa: empresaDelLocalActivo, productos: productosDelLocalActivo, proveedores, valorInventario: valorInventarioDelLocalActivo, valorUtillaje: valorUtillajeDelLocalActivo, proveedorPorId, clasificacionABC: clasificacionABCDelLocalActivo, analisisABC: analisisABCDelLocalActivo }), tab === "resumen_almacen" && /* @__PURE__ */ import_react4.default.createElement(ResumenAlmacen, { empresaId: empresaDelLocalActivo?.id || null, localActivoId, productos: productosDelLocalActivo, stockBajo: stockBajoDelLocalActivo, pisoVentaBajo: pisoVentaBajoDelLocalActivo, recordatorioConteo: recordatorioConteoDelLocalActivo, diagnosticoStock: diagnosticoStockDelLocalActivo, descuadresPendientes: descuadresPendientesDelLocalActivo, movimientos: movimientosDelLocalActivo, almacenCongelado, conteoAbierto, setTab: cambiarTabPM15, itemsPermitidos: typeof window !== "undefined" && window.__nubeActiva ? miPerfil?.rol === "Propietario" ? null : itemsPermitidosEmpleado : modoEmpleado ? itemsPermitidosEmpleado : null, rol: miPerfil?.rol || null, rotacion: rotacionPorProductoDelLocalActivo, proveedorPorId, pedidosPendientes: pedidosPendientesDelLocalActivo, lotesCaducidad: lotesCaducidadDelLocalActivoF5E5, lotesExactos: lotesServidorINV14.estado === "listo", conteos: conteosDelLocalActivo }), tab === "respaldos" && /* @__PURE__ */ import_react4.default.createElement(
     Respaldos,
     {
       historial,
@@ -32118,8 +32119,307 @@ function FaltantesRecetaINV13({ empresaId = null, localId = null, productos = []
     permitido("conteo") && h("div", { className: "mt-3" }, h(Btn, { small: true, variant: "ghost", onClick: () => setTab && setTab("conteo") }, "Ir a Inventario ciego"))
   );
 }
-function ResumenAlmacen({ productos, stockBajo = [], pisoVentaBajo = [], recordatorioConteo = [], diagnosticoStock = [], descuadresPendientes = 0, movimientos = [], almacenCongelado = false, conteoAbierto = null, setTab, itemsPermitidos = null, empresaId = null, localActivoId = null }) {
+// Fase 5, entrega 5: portada «Hoy» del almacén. Dice qué hay que hacer (qué se acaba antes de la próxima entrega,
+// qué caduca y qué llega hoy), cada cosa con su botón, y debajo tres cifras. No inventa datos: sin consumo
+// suficiente, sin días de reparto del proveedor o sin coste, lo dice. Cada cargo ve solo lo que puede hacer.
+// La vista anterior se puede pedir en cada equipo hasta FIN_VISTA_ANTERIOR_F5E5.
+// Contrato: tests/inventario/f5e5-portada-hoy-ui-runtime.mjs
+var FIN_VISTA_ANTERIOR_F5E5 = "2027-02-01";
+var CLAVE_VISTA_ANTERIOR_F5E5 = "la.almacen.vistaAnterior.f5e5";
+var DIAS_DATOS_CONSUMO_F5E5 = 14;
+function leerVistaAnteriorF5E5(hoy = /* @__PURE__ */ new Date()) {
+  try {
+    if (aISO(hoy) >= FIN_VISTA_ANTERIOR_F5E5) return false;
+    return typeof localStorage !== "undefined" && localStorage.getItem(CLAVE_VISTA_ANTERIOR_F5E5) === "1";
+  } catch {
+    return false;
+  }
+}
+function guardarVistaAnteriorF5E5(activa) {
+  try {
+    if (activa) localStorage.setItem(CLAVE_VISTA_ANTERIOR_F5E5, "1");
+    else localStorage.removeItem(CLAVE_VISTA_ANTERIOR_F5E5);
+  } catch {
+  }
+}
+// Días hasta que llegaría lo que se pide hoy: los «días de entrega» del proveedor y, si tiene días de reparto, el
+// primero de ellos a partir de ahí. Lo pedido hoy no llega hoy. Sin ninguno de los dos datos no se inventa: null.
+function diasHastaEntregaF5E5(proveedor, hoy = /* @__PURE__ */ new Date()) {
+  if (!proveedor) return null;
+  const textoPlazo = String(proveedor.leadTime ?? "").trim();
+  const plazoNumero = textoPlazo === "" ? NaN : Number(textoPlazo);
+  const plazo = Number.isFinite(plazoNumero) && plazoNumero >= 0 ? Math.ceil(plazoNumero) : null;
+  const reparto = Array.isArray(proveedor.diasReparto) ? proveedor.diasReparto.map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6) : [];
+  if (plazo === null && reparto.length === 0) return null;
+  let dias = Math.max(1, plazo || 0);
+  if (reparto.length) {
+    for (let i = 0; i < 7; i++) {
+      const dia = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + dias);
+      if (reparto.includes(dia.getDay())) break;
+      dias++;
+    }
+  }
+  return dias;
+}
+// «Se acaba antes de la próxima entrega»: existencias ÷ consumo diario real < días hasta la próxima entrega.
+// Exige DIAS_DATOS_CONSUMO_F5E5 días de salidas; lo elaborado y lo que no es mercancía no se piden.
+function previsionAgotarF5E5({ productos = [], rotacion = [], proveedorPorId = null, pedidosPendientes = [], hoy = /* @__PURE__ */ new Date(), diasMinimos = DIAS_DATOS_CONSUMO_F5E5 } = {}) {
+  const consumo = new Map((Array.isArray(rotacion) ? rotacion : []).filter(Boolean).map((r) => [r.id, r]));
+  const proveedorDe = (id) => !id ? null : typeof proveedorPorId === "function" ? proveedorPorId(id) : proveedorPorId ? proveedorPorId[id] : null;
+  const enPedido = /* @__PURE__ */ new Set();
+  (Array.isArray(pedidosPendientes) ? pedidosPendientes : []).forEach((pe) => {
+    if (!pe || pe.estado === "Recibido") return;
+    (pe.items || []).forEach((it) => it && it.productoId && enPedido.add(it.productoId));
+  });
+  const salida = { seAcaban: [], sinConsumo: [], sinReparto: [], yaPedidos: [], idsEnPedido: [...enPedido] };
+  (Array.isArray(productos) ? productos : []).forEach((p) => {
+    if (!p || p.activo === false || p.tipo === "elaborado" || esNoMercancia(p)) return;
+    const fila = { id: p.id, nombre: p.nombre || "", unidad: p.unidad || "", stock: Number(p.stock) || 0 };
+    const r = consumo.get(p.id) || {};
+    const diario = Number(r.consumoDiario);
+    if (!(diario > 0) || !(Number(r.diasConDatos) >= diasMinimos)) {
+      salida.sinConsumo.push(fila);
+      return;
+    }
+    const diasEntrega = diasHastaEntregaF5E5(proveedorDe(p.proveedorId), hoy);
+    if (diasEntrega === null) {
+      salida.sinReparto.push(fila);
+      return;
+    }
+    const diasStock = Math.max(0, fila.stock) / diario;
+    if (diasStock >= diasEntrega) return;
+    const conDatos = { ...fila, diasStock: Math.round(diasStock * 10) / 10, diasEntrega };
+    if (enPedido.has(p.id)) salida.yaPedidos.push(conDatos);
+    else salida.seAcaban.push(conDatos);
+  });
+  salida.seAcaban.sort((a, b) => a.diasStock - b.diasStock);
+  return salida;
+}
+// Lotes con saldo que caducan en 3 días o menos (los ya caducados también). «Estimado» si no vienen de los lotes
+// del servidor (INV-14) o si alguno tiene el saldo estimado.
+function caducidadesHoyF5E5(lotes = [], { exactos = false } = {}) {
+  const lista = (Array.isArray(lotes) ? lotes : []).filter((l) => l && Number(l.unidades) > 0 && l.dias !== null && l.dias !== "" && Number.isFinite(Number(l.dias)) && Number(l.dias) <= 3).sort((a, b) => Number(a.dias) - Number(b.dias));
+  return { total: lista.length, hoy: lista.filter((l) => Number(l.dias) <= 0).length, lista, estimado: lista.length > 0 && (exactos !== true || lista.some((l) => l.parcial === true)) };
+}
+function pedidosHoyF5E5(pedidos = [], hoy = /* @__PURE__ */ new Date()) {
+  const hoyISO = aISO(hoy);
+  const pendientes = (Array.isArray(pedidos) ? pedidos : []).filter((p) => p && p.estado !== "Recibido" && /^\d{4}-\d{2}-\d{2}/.test(String(p.fechaEsperada || "")));
+  return {
+    llegan: pendientes.filter((p) => String(p.fechaEsperada).slice(0, 10) === hoyISO),
+    retrasados: pendientes.filter((p) => String(p.fechaEsperada).slice(0, 10) < hoyISO)
+  };
+}
+// Valor del stock (solo mercancía con coste), merma de la semana y de la anterior (coste del movimiento, sin
+// autoconsumo) y diferencia del último conteo cerrado (ajustes del conteo × coste del producto).
+function cifrasHoyF5E5({ productos = [], movimientos = [], conteos = [], hoy = /* @__PURE__ */ new Date() } = {}) {
+  const lista = Array.isArray(productos) ? productos : [];
+  const movs = Array.isArray(movimientos) ? movimientos : [];
+  const centimos = (n) => Math.round(n * 100) / 100;
+  const valor = { importe: 0, sinCoste: 0 };
+  lista.filter((p) => p && !esNoMercancia(p)).forEach((p) => {
+    const stock = Number(p.stock) || 0;
+    const coste = Number(p.costo) || 0;
+    if (coste > 0) valor.importe += stock * coste;
+    else if (stock > 0) valor.sinCoste++;
+  });
+  valor.importe = centimos(valor.importe);
+  const dia = (n) => aISO(new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - n));
+  const hasta = dia(0), desde = dia(6), desdeAnterior = dia(13);
+  const merma = { importe: 0, anterior: 0, registros: 0, sinCoste: 0 };
+  movs.forEach((m) => {
+    if (!esMerma(m) || m.motivo === "Autoconsumo") return;
+    const fecha = String(m.fecha || "").slice(0, 10);
+    const coste = Number(m.costoUnitario) || 0;
+    const importe = Math.abs(Number(m.cantidad) || 0) * coste;
+    if (fecha >= desde && fecha <= hasta) {
+      merma.registros++;
+      if (coste > 0) merma.importe += importe;
+      else merma.sinCoste++;
+    } else if (fecha >= desdeAnterior && fecha < desde) merma.anterior += importe;
+  });
+  merma.importe = centimos(merma.importe);
+  merma.anterior = centimos(merma.anterior);
+  const cerrados = (Array.isArray(conteos) ? conteos : []).filter((c) => c && c.completado === true && c.cancelado !== true && c.estado !== "CANCELADO").sort((a, b) => String(b.cerradoEn || b.fecha || "").localeCompare(String(a.cerradoEn || a.fecha || "")));
+  let conteo = null;
+  if (cerrados.length) {
+    const ultimo = cerrados[0];
+    const porProducto = /* @__PURE__ */ new Map();
+    movs.filter((m) => m && m.documentoOrigenId === ultimo.id && m.origen === "aplicarAjustes").forEach((m) => porProducto.set(m.productoId, (porProducto.get(m.productoId) || 0) + cantidadConSigno(m)));
+    let importe = 0, cambiados = 0, sinCoste = 0;
+    porProducto.forEach((cantidad, id) => {
+      if (Math.abs(cantidad) < 1e-9) return;
+      cambiados++;
+      const coste = Number(lista.find((p) => p && p.id === id)?.costo) || 0;
+      if (coste > 0) importe += cantidad * coste;
+      else sinCoste++;
+    });
+    conteo = { id: ultimo.id, fecha: String(ultimo.fecha || ultimo.cerradoEn || "").slice(0, 10), importe: centimos(importe), productos: cambiados, sinCoste };
+  }
+  return { valor, merma, conteo };
+}
+function verCostesF5E5({ rol = null, itemsPermitidos = null } = {}) {
+  return rol === "Propietario" || !Array.isArray(itemsPermitidos) || itemsPermitidos.includes("saldo") || itemsPermitidos.includes("reportes");
+}
+// Las tareas de hoy, cada una con la pantalla que la resuelve. Solo las que el cargo puede hacer; lo urgente primero.
+function tareasHoyF5E5({ prevision, caducidades, pedidos, recordatorioConteo = [], pisoVentaBajo = [], stockBajo = [], descuadres = 0, hayDiagnostico = false, mermasPendientes = 0, permitido, esPropietario = false } = {}) {
+  const puede = (id) => typeof permitido !== "function" || permitido(id);
+  const cuantos = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+  const nombres = (l) => {
+    const visibles = l.slice(0, 3).map((x) => x && x.nombre).filter(Boolean);
+    return visibles.join(", ") + (l.length > 3 ? ` y ${l.length - 3} m\xE1s` : "");
+  };
+  const pr = prevision || { seAcaban: [], yaPedidos: [], idsEnPedido: [] };
+  const cad = caducidades || { total: 0, hoy: 0, lista: [], estimado: false };
+  const ped = pedidos || { llegan: [], retrasados: [] };
+  const tareas = [];
+  const seAcaban = pr.seAcaban || [];
+  if (puede("pedidos") && seAcaban.length) {
+    tareas.push({ id: "seAcaban", tono: "rojo", cantidad: seAcaban.length, texto: `${cuantos(seAcaban.length, "producto se acaba", "productos se acaban")} antes de la pr\xF3xima entrega`, detalle: nombres(seAcaban), boton: "Pedir", tab: "pedidos" });
+  }
+  if (cad.total && (puede("dashboard") || puede("mermas"))) {
+    const partes = [];
+    if (cad.hoy) partes.push(`${cad.hoy} hoy o ya caducados`);
+    const nombresLotes = nombres(cad.lista);
+    if (nombresLotes) partes.push(nombresLotes);
+    if (cad.estimado) partes.push("saldo estimado");
+    const verLotes = puede("dashboard");
+    tareas.push({ id: "caducan", tono: cad.hoy ? "rojo" : "ambar", cantidad: cad.total, texto: `${cuantos(cad.total, "lote caduca", "lotes caducan")} en 3 d\xEDas o menos`, detalle: partes.join(" \xB7 "), boton: verLotes ? "Ver lotes" : "Registrar merma", tab: verLotes ? "dashboard" : "mermas" });
+  }
+  if (puede("diagnostico") && hayDiagnostico && descuadres > 0) {
+    tareas.push({ id: "descuadres", tono: "rojo", cantidad: descuadres, texto: `${cuantos(descuadres, "producto tiene", "productos tienen")} descuadre de stock`, detalle: "Las existencias no cuadran con los movimientos.", boton: "Revisar", tab: "diagnostico" });
+  }
+  if (puede("pedidos")) {
+    const yaVistos = new Set([...seAcaban, ...pr.yaPedidos || []].map((x) => x.id).concat(pr.idsEnPedido || []));
+    const bajo = (Array.isArray(stockBajo) ? stockBajo : []).filter((p) => p && !yaVistos.has(p.id));
+    if (bajo.length) tareas.push({ id: "bajoMinimo", tono: "ambar", cantidad: bajo.length, texto: `${cuantos(bajo.length, "producto est\xE1", "productos est\xE1n")} bajo el m\xEDnimo`, detalle: nombres(bajo), boton: "Pedir", tab: "pedidos" });
+    if (ped.retrasados.length) tareas.push({ id: "retrasados", tono: "ambar", cantidad: ped.retrasados.length, texto: `${cuantos(ped.retrasados.length, "pedido va", "pedidos van")} con retraso`, detalle: "La fecha esperada ya pas\xF3 y no se ha recibido.", boton: "Ver pedidos", tab: "pedidos" });
+  }
+  const atrasados = (Array.isArray(recordatorioConteo) ? recordatorioConteo : []).filter((a) => a && a.atrasado);
+  if (puede("conteo") && atrasados.length) {
+    tareas.push({ id: "conteos", tono: "ambar", cantidad: atrasados.length, texto: cuantos(atrasados.length, "conteo atrasado", "conteos atrasados"), detalle: nombres(atrasados), boton: "Contar", tab: "conteo" });
+  }
+  const piso = Array.isArray(pisoVentaBajo) ? pisoVentaBajo : [];
+  if (puede("traspasos") && piso.length) {
+    tareas.push({ id: "piso", tono: "ambar", cantidad: piso.length, texto: `${cuantos(piso.length, "producto", "productos")} por reponer en el piso de venta`, detalle: nombres(piso), boton: "Reponer", tab: "traspasos" });
+  }
+  if (esPropietario && puede("mermas") && mermasPendientes > 0) {
+    tareas.push({ id: "aprobaciones", tono: "ambar", cantidad: mermasPendientes, texto: `${cuantos(mermasPendientes, "merma espera", "mermas esperan")} tu aprobaci\xF3n`, detalle: "Superan el l\xEDmite del local.", boton: "Revisar", tab: "mermas" });
+  }
+  if (puede("recepcion") && ped.llegan.length) {
+    tareas.push({ id: "llegan", tono: "info", cantidad: ped.llegan.length, texto: `${cuantos(ped.llegan.length, "pedido llega", "pedidos llegan")} hoy`, detalle: "", boton: "Recibir", tab: "recepcion" });
+  }
+  const orden = { rojo: 0, ambar: 1, info: 2 };
+  return tareas.map((t, i) => ({ t, i })).sort((a, b) => orden[a.t.tono] - orden[b.t.tono] || a.i - b.i).map((x) => x.t);
+}
+async function cargarMermasPendientesF5E5({ empresaId, localId }) {
+  if (typeof window === "undefined" || window.__nubeActiva !== true || typeof window.getSupabaseClient !== "function" || !empresaId || !localId) return null;
+  try {
+    const cliente = await window.getSupabaseClient();
+    const respuesta = await cliente.from("inv28_mermas_pendientes").select("operation_id", { count: "exact", head: true }).eq("empresa_id", empresaId).eq("local_id", localId).eq("estado", "PENDIENTE");
+    if (respuesta.error) return null;
+    return Number(respuesta.count) || 0;
+  } catch {
+    return null;
+  }
+}
+function cssPortadaHoyF5E5() {
+  return [
+    ".la-hoy-accion { min-height: 44px; min-width: 44px; white-space: nowrap; }",
+    ".la-hoy-lista { list-style: none; margin: 0; padding: 0; }",
+    ".la-hoy-tarea { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--c-divider); }",
+    ".la-hoy-tarea:last-child { border-bottom: none; }",
+    ".la-hoy-marca { width: 4px; align-self: stretch; border-radius: 2px; flex-shrink: 0; }",
+    ".la-hoy-atajos { display: flex; flex-wrap: wrap; gap: 8px; }",
+    "@media (max-width: 640px) { .la-hoy-tarea { flex-wrap: wrap; } .la-hoy-tarea .la-hoy-accion { width: 100%; justify-content: center; } }"
+  ].join("\n");
+}
+function PortadaHoyF5E5({ productos = [], stockBajo = [], pisoVentaBajo = [], recordatorioConteo = [], diagnosticoStock = [], descuadresPendientes = 0, movimientos = [], setTab, permitido = () => true, empresaId = null, localActivoId = null, rol = null, itemsPermitidos = null, rotacion = [], proveedorPorId = null, pedidosPendientes = [], lotesCaducidad = [], lotesExactos = false, conteos = [], onVistaAnterior }) {
+  const h = import_react4.default.createElement;
+  const esPropietario = rol === "Propietario";
+  const puedeAprobar = esPropietario && permitido("mermas");
+  const [mermasPendientes, setMermasPendientes] = (0, import_react4.useState)(0);
+  (0, import_react4.useEffect)(() => {
+    let vigente = true;
+    if (!puedeAprobar) {
+      setMermasPendientes(0);
+      return () => {
+        vigente = false;
+      };
+    }
+    cargarMermasPendientesF5E5({ empresaId, localId: localActivoId }).then((n) => {
+      if (vigente) setMermasPendientes(Number(n) || 0);
+    });
+    return () => {
+      vigente = false;
+    };
+  }, [puedeAprobar, empresaId, localActivoId]);
+  const hoy = /* @__PURE__ */ new Date();
+  const prevision = (0, import_react4.useMemo)(() => previsionAgotarF5E5({ productos, rotacion, proveedorPorId, pedidosPendientes, hoy }), [productos, rotacion, proveedorPorId, pedidosPendientes]);
+  const caducidades = caducidadesHoyF5E5(lotesCaducidad, { exactos: lotesExactos });
+  const pedidos = pedidosHoyF5E5(pedidosPendientes, hoy);
+  const tareas = tareasHoyF5E5({ prevision, caducidades, pedidos, recordatorioConteo, pisoVentaBajo, stockBajo, descuadres: descuadresPendientes, hayDiagnostico: diagnosticoStock.length > 0, mermasPendientes, permitido, esPropietario });
+  const cifras = (0, import_react4.useMemo)(() => cifrasHoyF5E5({ productos, movimientos, conteos, hoy }), [productos, movimientos, conteos]);
+  const costes = verCostesF5E5({ rol, itemsPermitidos });
+  const fechaLarga = hoy.toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" });
+  const fechaCorta = (iso) => {
+    const [, m, d] = String(iso || "").split("-");
+    return d && m ? `${d}/${m}` : "";
+  };
+  const color = { rojo: C2.red, ambar: C2.amber, info: C2.accent };
+  const notas = [];
+  if (permitido("pedidos")) {
+    const n1 = prevision.sinConsumo.length;
+    if (n1) notas.push(`De ${n1 === 1 ? "1 producto" : `${n1} productos`} no hay consumo suficiente para prever cu\xE1ndo se ${n1 === 1 ? "acaba" : "acaban"}: hacen falta ${DIAS_DATOS_CONSUMO_F5E5} d\xEDas de salidas.`);
+    const n2 = prevision.sinReparto.length;
+    if (n2) notas.push(`${n2 === 1 ? "1 producto" : `${n2} productos`} sin d\xEDas de entrega ni d\xEDas de reparto del proveedor: no se puede prever la pr\xF3xima entrega.`);
+  }
+  const atajos = [["recepcion", "Recibir mercanc\xEDa"], ["conteo", "Contar"], ["produccion", "Registrar producci\xF3n"], ["mermas", "Registrar merma"]].filter(([id]) => permitido(id));
+  const cifra = (titulo, valor, detalle) => h(Card, null, h("div", { className: "text-[12.5px] mb-1", style: { color: C2.inkSoft } }, titulo), h("div", { className: "text-2xl font-bold mono" }, valor), detalle && h("div", { className: "text-[12px] mt-1", style: { color: C2.inkSoft } }, detalle));
+  const cuantos = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+  const tarjetas = costes ? [
+    cifra("Valor del stock", eurH59(cifras.valor.importe), cifras.valor.sinCoste ? `${cuantos(cifras.valor.sinCoste, "producto", "productos")} con existencias y sin coste` : "Todo con coste"),
+    cifra("Merma de la semana", eurH59(cifras.merma.importe), `Semana anterior: ${eurH59(cifras.merma.anterior)}${cifras.merma.sinCoste ? ` \xB7 ${cuantos(cifras.merma.sinCoste, "registro", "registros")} sin coste` : ""}`),
+    cifra("Diferencia del \xFAltimo conteo", cifras.conteo ? eurH59(cifras.conteo.importe) : "\u2014", cifras.conteo ? `${fechaCorta(cifras.conteo.fecha)} \xB7 ${cuantos(cifras.conteo.productos, "producto", "productos")} con diferencia${cifras.conteo.sinCoste ? ` (${cifras.conteo.sinCoste} sin coste)` : ""}` : "Sin conteos cerrados")
+  ] : [
+    cifra("Merma de la semana", cuantos(cifras.merma.registros, "registro de merma", "registros de merma"), "\xDAltimos 7 d\xEDas"),
+    cifra("\xDAltimo conteo", cifras.conteo ? cuantos(cifras.conteo.productos, "producto con diferencia", "productos con diferencia") : "\u2014", cifras.conteo ? fechaCorta(cifras.conteo.fecha) : "Sin conteos cerrados")
+  ];
+  return h(
+    "div",
+    { className: "la-portada-hoy" },
+    h("style", { "data-portada-hoy": "" }, cssPortadaHoyF5E5()),
+    h(SectionTitle, { action: h(Btn, { variant: "ghost", onClick: onVistaAnterior, claseExtra: "la-hoy-accion" }, "Usar la vista anterior") }, "Hoy en el almac\xE9n"),
+    h("p", { className: "text-[12.5px] mb-3", style: { color: C2.inkSoft, marginTop: -8 } }, fechaLarga.charAt(0).toUpperCase() + fechaLarga.slice(1)),
+    h(
+      Card,
+      { className: "mb-4" },
+      h("h3", { className: "text-[14px] font-semibold mb-1" }, "Por hacer"),
+      tareas.length === 0 ? h("p", { className: "text-[13px] py-2", role: "status" }, h("b", null, "Nada pendiente ahora mismo."), " Revisado: existencias, caducidades, pedidos y conteos.") : h("ul", { className: "la-hoy-lista", "aria-label": "Por hacer" }, tareas.map((t) => h(
+        "li",
+        { key: t.id, className: "la-hoy-tarea", "data-tarea": t.id },
+        h("span", { className: "la-hoy-marca", "aria-hidden": "true", style: { background: color[t.tono] } }),
+        h(
+          "div",
+          { className: "flex-1 min-w-0" },
+          h("div", { className: "text-[14px] font-medium" }, t.tono === "rojo" && h("span", { style: { color: C2.red } }, "Urgente \xB7 "), t.texto),
+          t.detalle && h("div", { className: "text-[12.5px]", style: { color: C2.inkSoft } }, t.detalle)
+        ),
+        h(Btn, { variant: t.tono === "info" ? "ghost" : "primary", onClick: () => setTab(t.tab), ariaLabel: `${t.boton}: ${t.texto}`, claseExtra: "la-hoy-accion" }, t.boton)
+      ))),
+      notas.length > 0 && h("div", { className: "text-[12.5px] mt-2 space-y-1", style: { color: C2.inkSoft } }, notas.map((n) => h("p", { key: n }, n)))
+    ),
+    h(FaltantesRecetaINV13, { empresaId, localId: localActivoId, productos, setTab, permitido }),
+    atajos.length > 0 && h("div", { className: "la-hoy-atajos mb-4", role: "group", "aria-label": "Atajos" }, atajos.map(([id, texto]) => h(Btn, { key: id, variant: "ghost", onClick: () => setTab(id), claseExtra: "la-hoy-accion" }, texto))),
+    h("div", { className: `grid grid-cols-1 ${costes ? "md:grid-cols-3" : "md:grid-cols-2"} gap-3 la-cifras`, "data-cifras-hoy": "" }, tarjetas.map((t, i) => h(import_react4.default.Fragment, { key: i }, t)))
+  );
+}
+function ResumenAlmacen({ productos, stockBajo = [], pisoVentaBajo = [], recordatorioConteo = [], diagnosticoStock = [], descuadresPendientes = 0, movimientos = [], almacenCongelado = false, conteoAbierto = null, setTab, itemsPermitidos = null, empresaId = null, localActivoId = null, rol = null, rotacion = [], proveedorPorId = null, pedidosPendientes = [], lotesCaducidad = [], lotesExactos = false, conteos = [] }) {
   const [filtro, setFiltro] = (0, import_react4.useState)("todos");
+  const [vistaAnteriorF5E5, setVistaAnteriorF5E5] = (0, import_react4.useState)(() => leerVistaAnteriorF5E5());
+  const usarVistaAnteriorF5E5 = (activa) => {
+    guardarVistaAnteriorF5E5(activa);
+    setVistaAnteriorF5E5(activa);
+  };
   const permitido = (id) => !Array.isArray(itemsPermitidos) || itemsPermitidos.includes(id);
   const idsBajo = new Set(stockBajo.map((p22) => p22.id));
   const atencion = [...stockBajo.map((p22) => ({ ...p22, motivoAtencion: "bajo" })), ...pisoVentaBajo.filter((p22) => !idsBajo.has(p22.id)).map((p22) => ({ ...p22, motivoAtencion: "piso" }))];
@@ -32128,7 +32428,8 @@ function ResumenAlmacen({ productos, stockBajo = [], pisoVentaBajo = [], recorda
   if (almacenCongelado) {
     return /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement(SectionTitle, null, "Resumen de almac\xE9n"), /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: C2.amberSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-start gap-2 text-[12.5px]" }, /* @__PURE__ */ import_react4.default.createElement(TriangleAlert, { size: 16, color: C2.amber, style: { marginTop: 2, flexShrink: 0 } }), /* @__PURE__ */ import_react4.default.createElement("span", null, /* @__PURE__ */ import_react4.default.createElement("b", null, "Almac\xE9n congelado por conteo en curso."), " Mientras dure, este resumen no muestra existencias ni sugerencias de traspaso, para no interferir con quien est\xE1 haciendo el conteo ciego.", conteoAbierto && ` \xC1mbito del conteo: ${ambitoLegible(conteoAbierto.ambito)}.`))), permitido("conteo") && /* @__PURE__ */ import_react4.default.createElement(Card, null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] font-semibold mb-3" }, "Conteo pendiente"), recordatorioConteo.map((a22) => /* @__PURE__ */ import_react4.default.createElement("div", { key: a22.id, className: "flex items-center justify-between text-[12.5px] py-1.5", style: { borderBottom: `1px solid ${C2.divider}` } }, /* @__PURE__ */ import_react4.default.createElement("span", null, a22.nombre), a22.ultimaFecha === null ? /* @__PURE__ */ import_react4.default.createElement(Pill2, { color: C2.inkSoft }, "Sin contar todav\xEDa") : a22.atrasado ? /* @__PURE__ */ import_react4.default.createElement("span", { className: "flex items-center gap-1", style: { color: C2.amber } }, /* @__PURE__ */ import_react4.default.createElement(TriangleAlert, { size: 12 }), "Atrasado \xB7 hace ", a22.diasDesde, " d\xEDas") : /* @__PURE__ */ import_react4.default.createElement("span", { style: { color: C2.inkSoft } }, "Al d\xEDa \xB7 hace ", a22.diasDesde, " d\xEDas"))), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => setTab("conteo") }, "Ir a Inventario ciego")));
   }
-  return /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement(SectionTitle, null, "Resumen de almac\xE9n"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid grid-cols-2 md:grid-cols-4 gap-3 mb-4 la-cifras" }, /* @__PURE__ */ import_react4.default.createElement(Card, null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] flex items-center gap-1.5 mb-1", style: { color: C2.inkSoft } }, /* @__PURE__ */ import_react4.default.createElement(TriangleAlert, { size: 13 }), "Stock bajo m\xEDnimo"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-2xl font-bold mono", style: { color: stockBajo.length ? C2.amber : C2.ink } }, stockBajo.length)), /* @__PURE__ */ import_react4.default.createElement(Card, null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] flex items-center gap-1.5 mb-1", style: { color: C2.inkSoft } }, /* @__PURE__ */ import_react4.default.createElement(ArrowLeftRight, { size: 13 }), "Reponer piso de venta"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-2xl font-bold mono", style: { color: pisoVentaBajo.length ? C2.amber : C2.ink } }, pisoVentaBajo.length)), /* @__PURE__ */ import_react4.default.createElement(Card, null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] flex items-center gap-1.5 mb-1", style: { color: C2.inkSoft } }, /* @__PURE__ */ import_react4.default.createElement(ClipboardList, { size: 13 }), "Conteos atrasados"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-2xl font-bold mono", style: { color: recordatorioConteo.some((a22) => a22.atrasado) ? C2.amber : C2.ink } }, recordatorioConteo.filter((a22) => a22.atrasado).length)), /* @__PURE__ */ import_react4.default.createElement(Card, null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] flex items-center gap-1.5 mb-1", style: { color: C2.inkSoft } }, /* @__PURE__ */ import_react4.default.createElement(Stethoscope, { size: 13 }), "Descuadres de stock"), diagnosticoStock.length === 0 ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px]", style: { color: C2.inkSoft } }, "Sin datos") : /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-2xl font-bold mono", style: { color: descuadresPendientes ? C2.red : C2.ink } }, descuadresPendientes))), /* @__PURE__ */ import_react4.default.createElement(FaltantesRecetaINV13, { empresaId, localId: localActivoId, productos, setTab, permitido }), /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between mb-2" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] font-semibold" }, "Requieren atenci\xF3n"), permitido("productos") && /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => setTab("productos") }, "Ver cat\xE1logo completo")), atencion.length === 0 ? /* @__PURE__ */ import_react4.default.createElement(Empty, { text: "Nada requiere atenci\xF3n ahora mismo: todo el stock est\xE1 por encima de su m\xEDnimo." }) : /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-1.5 mb-3 flex-wrap" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: filtro === "todos" ? "primary" : "ghost", onClick: () => setFiltro("todos") }, "Todos (", atencion.length, ")"), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: filtro === "bajo" ? "primary" : "ghost", onClick: () => setFiltro("bajo") }, "Bajo m\xEDnimo (", stockBajo.length, ")"), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: filtro === "piso" ? "primary" : "ghost", onClick: () => setFiltro("piso") }, "Reponer piso (", atencion.filter((p22) => p22.motivoAtencion === "piso").length, ")")), /* @__PURE__ */ import_react4.default.createElement("div", { style: { overflowX: "auto" } }, /* @__PURE__ */ import_react4.default.createElement("table", { className: "w-full text-[12.5px]", style: { borderCollapse: "collapse" } }, /* @__PURE__ */ import_react4.default.createElement("thead", null, /* @__PURE__ */ import_react4.default.createElement("tr", null, /* @__PURE__ */ import_react4.default.createElement("th", { className: "text-left py-2 px-2", style: { color: C2.inkSoft, borderBottom: `1px solid ${C2.line}` } }, "Producto"), /* @__PURE__ */ import_react4.default.createElement("th", { className: "text-left py-2 px-2", style: { color: C2.inkSoft, borderBottom: `1px solid ${C2.line}` } }, "Estado"), /* @__PURE__ */ import_react4.default.createElement("th", { className: "text-right py-2 px-2", style: { color: C2.inkSoft, borderBottom: `1px solid ${C2.line}` } }, "Existencia"), /* @__PURE__ */ import_react4.default.createElement("th", { className: "text-right py-2 px-2", style: { color: C2.inkSoft, borderBottom: `1px solid ${C2.line}` } }, "M\xEDnimo"))), /* @__PURE__ */ import_react4.default.createElement("tbody", null, atencionFiltrada.map((p22) => /* @__PURE__ */ import_react4.default.createElement("tr", { key: p22.id + p22.motivoAtencion }, /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-2 px-2", style: { borderBottom: `1px solid ${C2.divider}` } }, p22.nombre), /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-2 px-2", style: { borderBottom: `1px solid ${C2.divider}` } }, /* @__PURE__ */ import_react4.default.createElement("span", { className: "inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full", style: { background: C2.amberSoft, color: C2.amber } }, /* @__PURE__ */ import_react4.default.createElement(TriangleAlert, { size: 11 }), p22.motivoAtencion === "bajo" ? "bajo m\xEDnimo" : "reponer piso")), /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-2 px-2 mono text-right", style: { borderBottom: `1px solid ${C2.divider}` } }, p22.motivoAtencion === "piso" ? fmt(p22.stockPisoVenta || 0) : fmt(p22.stock), " ", p22.unidad), /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-2 px-2 mono text-right", style: { borderBottom: `1px solid ${C2.divider}` } }, p22.motivoAtencion === "piso" ? fmt(p22.stockMinimoPisoVenta || 0) : fmt(p22.stockMinimo || 0), " ", p22.unidad)))))))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid md:grid-cols-2 gap-4" }, permitido("traspasos") && /* @__PURE__ */ import_react4.default.createElement(Card, null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] font-semibold mb-3" }, "Traspasos sugeridos"), pisoVentaBajo.length === 0 ? /* @__PURE__ */ import_react4.default.createElement(Empty, { text: "El piso de venta est\xE1 repuesto." }) : /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, pisoVentaBajo.slice(0, 5).map((p22) => /* @__PURE__ */ import_react4.default.createElement("div", { key: p22.id, className: "rounded-lg p-2.5 mb-2", style: { border: `1px solid ${C2.line}` } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between text-[12.5px] font-medium" }, p22.nombre, /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono", style: { color: C2.inkSoft } }, fmt(Math.max(0, (Number(p22.stock) || 0) - (Number(p22.stockPisoVenta) || 0))), " ", p22.unidad, " en almac\xE9n")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, "Piso: ", fmt(p22.stockPisoVenta || 0), " \xB7 m\xEDnimo piso: ", fmt(p22.stockMinimoPisoVenta || 0)))), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => setTab("traspasos") }, "Ir a Traspasos"))), permitido("productos") && /* @__PURE__ */ import_react4.default.createElement(Card, null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] font-semibold mb-3" }, "Movimiento reciente de almac\xE9n"), movimientos.length === 0 ? /* @__PURE__ */ import_react4.default.createElement(Empty, { text: "A\xFAn no hay movimientos registrados." }) : /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-1.5 max-h-56 overflow-y-auto" }, movimientos.slice(0, 8).map((m22) => {
+  if (!vistaAnteriorF5E5) return /* @__PURE__ */ import_react4.default.createElement(PortadaHoyF5E5, { productos, stockBajo, pisoVentaBajo, recordatorioConteo, diagnosticoStock, descuadresPendientes, movimientos, setTab, permitido, empresaId, localActivoId, rol, itemsPermitidos, rotacion, proveedorPorId, pedidosPendientes, lotesCaducidad, lotesExactos, conteos, onVistaAnterior: () => usarVistaAnteriorF5E5(true) });
+  return /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement(SectionTitle, { action: /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => usarVistaAnteriorF5E5(false) }, "Volver a la portada \xABHoy\xBB") }, "Resumen de almac\xE9n"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid grid-cols-2 md:grid-cols-4 gap-3 mb-4 la-cifras" }, /* @__PURE__ */ import_react4.default.createElement(Card, null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] flex items-center gap-1.5 mb-1", style: { color: C2.inkSoft } }, /* @__PURE__ */ import_react4.default.createElement(TriangleAlert, { size: 13 }), "Stock bajo m\xEDnimo"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-2xl font-bold mono", style: { color: stockBajo.length ? C2.amber : C2.ink } }, stockBajo.length)), /* @__PURE__ */ import_react4.default.createElement(Card, null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] flex items-center gap-1.5 mb-1", style: { color: C2.inkSoft } }, /* @__PURE__ */ import_react4.default.createElement(ArrowLeftRight, { size: 13 }), "Reponer piso de venta"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-2xl font-bold mono", style: { color: pisoVentaBajo.length ? C2.amber : C2.ink } }, pisoVentaBajo.length)), /* @__PURE__ */ import_react4.default.createElement(Card, null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] flex items-center gap-1.5 mb-1", style: { color: C2.inkSoft } }, /* @__PURE__ */ import_react4.default.createElement(ClipboardList, { size: 13 }), "Conteos atrasados"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-2xl font-bold mono", style: { color: recordatorioConteo.some((a22) => a22.atrasado) ? C2.amber : C2.ink } }, recordatorioConteo.filter((a22) => a22.atrasado).length)), /* @__PURE__ */ import_react4.default.createElement(Card, null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] flex items-center gap-1.5 mb-1", style: { color: C2.inkSoft } }, /* @__PURE__ */ import_react4.default.createElement(Stethoscope, { size: 13 }), "Descuadres de stock"), diagnosticoStock.length === 0 ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px]", style: { color: C2.inkSoft } }, "Sin datos") : /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-2xl font-bold mono", style: { color: descuadresPendientes ? C2.red : C2.ink } }, descuadresPendientes))), /* @__PURE__ */ import_react4.default.createElement(FaltantesRecetaINV13, { empresaId, localId: localActivoId, productos, setTab, permitido }), /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between mb-2" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] font-semibold" }, "Requieren atenci\xF3n"), permitido("productos") && /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => setTab("productos") }, "Ver cat\xE1logo completo")), atencion.length === 0 ? /* @__PURE__ */ import_react4.default.createElement(Empty, { text: "Nada requiere atenci\xF3n ahora mismo: todo el stock est\xE1 por encima de su m\xEDnimo." }) : /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-1.5 mb-3 flex-wrap" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: filtro === "todos" ? "primary" : "ghost", onClick: () => setFiltro("todos") }, "Todos (", atencion.length, ")"), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: filtro === "bajo" ? "primary" : "ghost", onClick: () => setFiltro("bajo") }, "Bajo m\xEDnimo (", stockBajo.length, ")"), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: filtro === "piso" ? "primary" : "ghost", onClick: () => setFiltro("piso") }, "Reponer piso (", atencion.filter((p22) => p22.motivoAtencion === "piso").length, ")")), /* @__PURE__ */ import_react4.default.createElement("div", { style: { overflowX: "auto" } }, /* @__PURE__ */ import_react4.default.createElement("table", { className: "w-full text-[12.5px]", style: { borderCollapse: "collapse" } }, /* @__PURE__ */ import_react4.default.createElement("thead", null, /* @__PURE__ */ import_react4.default.createElement("tr", null, /* @__PURE__ */ import_react4.default.createElement("th", { className: "text-left py-2 px-2", style: { color: C2.inkSoft, borderBottom: `1px solid ${C2.line}` } }, "Producto"), /* @__PURE__ */ import_react4.default.createElement("th", { className: "text-left py-2 px-2", style: { color: C2.inkSoft, borderBottom: `1px solid ${C2.line}` } }, "Estado"), /* @__PURE__ */ import_react4.default.createElement("th", { className: "text-right py-2 px-2", style: { color: C2.inkSoft, borderBottom: `1px solid ${C2.line}` } }, "Existencia"), /* @__PURE__ */ import_react4.default.createElement("th", { className: "text-right py-2 px-2", style: { color: C2.inkSoft, borderBottom: `1px solid ${C2.line}` } }, "M\xEDnimo"))), /* @__PURE__ */ import_react4.default.createElement("tbody", null, atencionFiltrada.map((p22) => /* @__PURE__ */ import_react4.default.createElement("tr", { key: p22.id + p22.motivoAtencion }, /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-2 px-2", style: { borderBottom: `1px solid ${C2.divider}` } }, p22.nombre), /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-2 px-2", style: { borderBottom: `1px solid ${C2.divider}` } }, /* @__PURE__ */ import_react4.default.createElement("span", { className: "inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full", style: { background: C2.amberSoft, color: C2.amber } }, /* @__PURE__ */ import_react4.default.createElement(TriangleAlert, { size: 11 }), p22.motivoAtencion === "bajo" ? "bajo m\xEDnimo" : "reponer piso")), /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-2 px-2 mono text-right", style: { borderBottom: `1px solid ${C2.divider}` } }, p22.motivoAtencion === "piso" ? fmt(p22.stockPisoVenta || 0) : fmt(p22.stock), " ", p22.unidad), /* @__PURE__ */ import_react4.default.createElement("td", { className: "py-2 px-2 mono text-right", style: { borderBottom: `1px solid ${C2.divider}` } }, p22.motivoAtencion === "piso" ? fmt(p22.stockMinimoPisoVenta || 0) : fmt(p22.stockMinimo || 0), " ", p22.unidad)))))))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid md:grid-cols-2 gap-4" }, permitido("traspasos") && /* @__PURE__ */ import_react4.default.createElement(Card, null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] font-semibold mb-3" }, "Traspasos sugeridos"), pisoVentaBajo.length === 0 ? /* @__PURE__ */ import_react4.default.createElement(Empty, { text: "El piso de venta est\xE1 repuesto." }) : /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, pisoVentaBajo.slice(0, 5).map((p22) => /* @__PURE__ */ import_react4.default.createElement("div", { key: p22.id, className: "rounded-lg p-2.5 mb-2", style: { border: `1px solid ${C2.line}` } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between text-[12.5px] font-medium" }, p22.nombre, /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono", style: { color: C2.inkSoft } }, fmt(Math.max(0, (Number(p22.stock) || 0) - (Number(p22.stockPisoVenta) || 0))), " ", p22.unidad, " en almac\xE9n")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, "Piso: ", fmt(p22.stockPisoVenta || 0), " \xB7 m\xEDnimo piso: ", fmt(p22.stockMinimoPisoVenta || 0)))), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => setTab("traspasos") }, "Ir a Traspasos"))), permitido("productos") && /* @__PURE__ */ import_react4.default.createElement(Card, null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] font-semibold mb-3" }, "Movimiento reciente de almac\xE9n"), movimientos.length === 0 ? /* @__PURE__ */ import_react4.default.createElement(Empty, { text: "A\xFAn no hay movimientos registrados." }) : /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-1.5 max-h-56 overflow-y-auto" }, movimientos.slice(0, 8).map((m22) => {
     const p22 = productos.find((x3) => x3.id === m22.productoId);
     const fila = movimientoAlmacenINV13(m22, (id) => productos.find((x3) => x3.id === id)?.nombre);
     return /* @__PURE__ */ import_react4.default.createElement("div", { key: claveMovimientoDashboard(m22), className: "flex items-center justify-between text-[12px]" }, /* @__PURE__ */ import_react4.default.createElement("span", null, p22 ? p22.nombre : "—", " \xB7 ", fila.motivo), /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono flex items-center gap-1", style: { color: fila.tono === "entrada" ? C2.accent : fila.tono === "salida" ? C2.red : C2.inkSoft } }, fila.tono === "entrada" ? /* @__PURE__ */ import_react4.default.createElement(CircleArrowUp, { size: 12 }) : fila.tono === "salida" ? /* @__PURE__ */ import_react4.default.createElement(CircleArrowDown, { size: 12 }) : null, fila.signo, fila.cantidad));
