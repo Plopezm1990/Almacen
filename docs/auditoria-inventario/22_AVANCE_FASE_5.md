@@ -6,7 +6,7 @@ Empezada el 25/12/2026. Plan: [21_PLAN_FASE_5.md](21_PLAN_FASE_5.md).
 |---|---|---|---|
 | 1 | [INV-33](11_ERRORES_Y_RIESGOS.md#inv-33) (unidad), con el arreglo INV-37 | La unidad se elige de una lista; las formas equivalentes se tratan como la misma; aviso para revisar los productos antiguos. Sin aviso rojo al recibir un albarán | **Publicada en producción el 25/12/2026**: migración (16 de 16) y programa (PR 303 y 304) |
 | 2 | [INV-24](11_ERRORES_Y_RIESGOS.md#inv-24), [INV-23](11_ERRORES_Y_RIESGOS.md#inv-23), [INV-32](11_ERRORES_Y_RIESGOS.md#inv-32) e [INV-21](11_ERRORES_Y_RIESGOS.md#inv-21) | Un solo glosario, nada por debajo de 12 px, listas vacías con explicación y botón, cabecera de Traspasos, casillas, cifras de dos en dos en el móvil, «Correcto» en verde y stock con coma decimal | **Publicada en producción el 25/12/2026** |
-| 3 | [INV-33](11_ERRORES_Y_RIESGOS.md#inv-33) (encontrar un producto) | Un solo selector de producto: se escribe el nombre, el código o el EAN, se escanea o se elige entre los últimos usados; también con el teclado. En Mermas, Traspasos, Pedidos a proveedor, Albaranes, Recetas y costes, Devoluciones a proveedor, Ajuste entre productos y Fusionar | **Hecha en la rama** (25/12/2026). Falta probarla en QA-A2 |
+| 3 | [INV-33](11_ERRORES_Y_RIESGOS.md#inv-33) (encontrar un producto) | Un solo selector de producto: se escribe el nombre, el código o el EAN, se escanea o se elige entre los últimos usados; también con el teclado. En Mermas, Traspasos, Pedidos a proveedor, Albaranes, Recetas y costes, Devoluciones a proveedor, Ajuste entre productos y Fusionar | **Hecha en la rama y probada en QA-A2** (25/12/2026). Falta publicarla |
 | 4 a 6 | | | Sin empezar |
 
 ## Entrega 1 · INV-33: unidades
@@ -419,6 +419,33 @@ El plan pedía encontrar un producto en 3 segundos o menos con 200 productos; qu
 
 Nada cambia en sus datos.
 
+### Prueba en QA-A2 (25/12/2026)
+
+Con permiso del propietario, con la cuenta de pruebas como Propietario y la web montada desde la rama
+(`fuente.js?v=inv33s1-20261225`). Solo se buscó y se eligió; no se guardó nada.
+
+- **Foto de partida:** las once cifras de comprobación de QA (productos, stock de QA-A1 y QA-A2, movimientos,
+  registros, albaranes, pagos de QA-A1 y datos de la empresa) coincidían con las del final de la entrega 2.
+- **Prueba:** las 7 pantallas a 1.440, 820 y 390 px (21 casos), con los productos reales de QA. En cada una se abre la
+  lista, se escribe una palabra de un producto de la lista, se pulsa flecha abajo y después Intro.
+
+| Qué se mira | Resultado |
+|---|---|
+| Lista sin escribir | 15 a 26 opciones, con «Últimos usados» y «Todos los productos» |
+| Al buscar, todas las opciones contienen lo escrito | 21 de 21 |
+| Tiempo hasta ver las opciones | 14 a 27 ms |
+| Tiempo hasta tener el producto elegido con el teclado | 61 a 198 ms |
+| El producto elegido es el buscado y la lista se cierra | 21 de 21 |
+| Lista visible, sin taparse | 21 de 21 |
+| Alto del cuadro y del botón de escanear | 44 px en todas |
+| Desplazamiento lateral, errores de la página y peticiones a producción | 0 |
+
+- En el móvil, Pedidos a proveedor queda en una columna, con el buscador, el botón de escanear y
+  «+ Es un producto nuevo, nunca ha entrado…» al final de la lista.
+- Las peticiones al servidor fueron las mismas lecturas y la sincronización al arrancar de siempre.
+- **Al terminar:** la cuenta de pruebas quedó desactivada, sin sesiones abiertas y con una contraseña nueva al azar
+  que nadie conoce. Las once cifras de QA son iguales a las de partida, así que QA-A1 y QA-A2 quedan como estaban.
+
 ### Siguiente paso
 
-Probarla en QA-A2 con la cuenta de pruebas, si el propietario lo autoriza.
+Publicar la entrega 3, cuando el propietario lo autorice. No lleva migración: basta con publicar el programa.
