@@ -8,7 +8,7 @@ Empezada el 25/12/2026. Plan: [21_PLAN_FASE_5.md](21_PLAN_FASE_5.md).
 | 2 | [INV-24](11_ERRORES_Y_RIESGOS.md#inv-24), [INV-23](11_ERRORES_Y_RIESGOS.md#inv-23), [INV-32](11_ERRORES_Y_RIESGOS.md#inv-32) e [INV-21](11_ERRORES_Y_RIESGOS.md#inv-21) | Un solo glosario, nada por debajo de 12 px, listas vacías con explicación y botón, cabecera de Traspasos, casillas, cifras de dos en dos en el móvil, «Correcto» en verde y stock con coma decimal | **Publicada en producción el 25/12/2026** |
 | 3 | [INV-33](11_ERRORES_Y_RIESGOS.md#inv-33) (encontrar un producto) | Un solo selector de producto: se escribe el nombre, el código o el EAN, se escanea o se elige entre los últimos usados; también con el teclado. En Mermas, Traspasos, Pedidos a proveedor, Albaranes, Recetas y costes, Devoluciones a proveedor, Ajuste entre productos y Fusionar | **Publicada en producción el 25/12/2026** (PR 308 y 309). Sin migración |
 | 4 | [INV-22](11_ERRORES_Y_RIESGOS.md#inv-22) | Formularios cortos: en Nuevo y Editar producto, albarán y receta se ven solo los campos de cada día; el resto va en secciones que se abren y dicen lo que tienen. «Guardar y crear otro». La barra de guardar no tapa ningún campo | **Publicada el 25/12/2026** (PR 310 y 311). Sin migración |
-| 5 | Portada «Hoy» (documento 12) | El Resumen de almacén abre con «Por hacer»: qué se acaba antes de la próxima entrega, qué caduca, qué pedidos llegan hoy o van con retraso, conteos, reposición, descuadres y mermas por aprobar, cada cosa con su botón. Debajo, valor del stock, merma de la semana y diferencia del último conteo | **Hecha en la rama** (25/12/2026). Sin migración. Falta probarla en QA-A2 y publicarla |
+| 5 | Portada «Hoy» (documento 12) | El Resumen de almacén abre con «Por hacer»: qué se acaba antes de la próxima entrega, qué caduca, qué pedidos llegan hoy o van con retraso, conteos, reposición, descuadres y mermas por aprobar, cada cosa con su botón. Debajo, valor del stock, merma de la semana y diferencia del último conteo | **Hecha y probada en QA-A2** (25/12/2026). Sin migración. Falta publicarla |
 | 6 | Contar, recibir y producir | | Sin empezar |
 
 ## Entrega 1 · INV-33: unidades
@@ -741,9 +741,47 @@ retraso), un albarán con dos lotes que caducan hoy y mañana, y una merma de ay
 
 Nada cambia en sus datos.
 
+### Prueba en QA-A2 (25/12/2026)
+
+Con permiso del propietario, con la cuenta de pruebas como Propietario y la web montada desde la rama
+(`fuente.js?v=f5e5h1-20261225`). Solo se miró y se pulsaron botones que cambian de pantalla. El guion del navegador
+dejaba pasar solo las lecturas: cualquier otra petición al servidor se cortaba.
+
+- **Foto de partida:** se tomaron las cifras de comprobación de QA (stock y movimientos de QA-A1 y QA-A2, registros,
+  albaranes, pagos de QA-A1, catálogo, datos de la empresa, lotes y mermas pendientes).
+- **Prueba:** Inventario → Resumen de almacén a 1.440, 820 y 390 px.
+
+| Qué se mira | Resultado en los tres anchos |
+|---|---|
+| Portada | «Hoy en el almacén», con la fecha |
+| «Por hacer» | 2 líneas: «2 productos están bajo el mínimo» (Pedir) y «3 conteos atrasados» (Contar), las dos a la vista sin bajar |
+| Notas | «De 22 productos no hay consumo suficiente…» y «1 producto sin días de entrega ni días de reparto del proveedor…» |
+| Atajos | Recibir mercancía, Contar, Registrar producción y Registrar merma |
+| Cifras | Valor del stock 93,48 € (13 productos con existencias y sin coste); merma de la semana 12,40 €, semana anterior 0,00 €, 1 registro sin coste; último conteo «Sin conteos cerrados» |
+| Mermas por aprobar | Se leyeron del servidor (una sola consulta de recuento): 0, así que la línea no sale |
+| Botón más bajo, letra de menos de 12 px, desplazamiento lateral, errores de la página y peticiones a producción | 44 px, 0, 0, 0 y 0 |
+
+- **Cada botón lleva a su pantalla:** «Pedir» a Pedidos a proveedor, «Contar» a Inventario ciego, «Recibir
+  mercancía» a Recepción de mercancía, «Registrar producción» a Producción y «Registrar merma» a Mermas.
+- **Vista anterior:** «Usar la vista anterior» enseña el resumen de siempre, se mantiene al recargar la página y
+  «Volver a la portada «Hoy»» la devuelve.
+- **Cotejo de las cifras con QA:**
+  - Merma de la semana: el programa tiene 6 mermas de QA-A2 entre el 23 y el 25/12 (caducidad, rotura y dos salidas
+    de lote). Sumadas con el coste de cada una dan 12,40 €; una no tiene coste. Coincide con la portada.
+  - Caducidades: QA-A2 tiene dos lotes que caducan el 28 y el 29/12, pero los dos con saldo 0. La portada no los
+    enseña, que es lo correcto.
+  - No salen descuadres porque el guion cortó la reconciliación de stock que la web lanza al arrancar.
+- **Lo que no se pudo ver en QA:** solo hay una cuenta de pruebas y es Propietario. Encargado, cocina y Cajero/a los
+  cubre la prueba automática. Entrar con otras cuentas de QA exigiría tocar sus contraseñas, y no se hizo.
+- Al arrancar, la web intenta la sincronización de siempre (reconciliar stock, guardar la lista de productos,
+  clientes y un aviso). El guion cortó esas cuatro peticiones, así que no llegó nada a QA. Por eso sale arriba el
+  aviso rojo «Un cambio no se ha podido guardar»: es de la prueba, no de la portada.
+- **Al terminar:** la cuenta de pruebas quedó desactivada, sin sesiones abiertas y con una contraseña nueva al azar
+  que nadie conoce. Las cifras de comprobación de QA son iguales a las de partida, así que QA-A1 y QA-A2 quedan como
+  estaban.
+
 ### Siguiente paso
 
-- Probarla en QA-A2 con la cuenta de pruebas, mirando también con un Encargado y un Cajero/a de QA.
 - El plan pide que cinco personas digan qué harían en menos de 10 segundos. Sigue pendiente decidir quién hace las
   pruebas con personas reales.
-- Publicarla, con la autorización del propietario.
+- Publicarla (PR de la rama a `main` y de `main` a `release`), con la autorización del propietario.
