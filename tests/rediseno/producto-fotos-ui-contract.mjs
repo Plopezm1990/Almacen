@@ -64,13 +64,15 @@ for (const [nombre, src] of [['fuente.js', bundle], ['fuente-recuperado.js', rec
     assert.ok(quitar && /\.remove\(\[ruta\]\)/.test(quitar), 'falta quitar');
   });
 
-  caso(`3. ${nombre}: bloque «Foto» al principio de «Editar producto»`, () => {
+  // INV-22 (fase 5, entrega 4): la foto pasa a su propia sección plegable, la primera tras los datos básicos.
+  caso(`3. ${nombre}: sección «Foto» al principio de las secciones de «Editar producto»`, () => {
     assert.match(src, /function FotoProductoS4\(/);
     for (const t of ['"A\\xF1adir foto"', '"Cambiar foto"', '"Quitar foto"']) assert.ok(src.includes(t), `falta ${t}`);
     const i = src.indexOf('title: "Editar producto"');
     const iFoto = src.indexOf('createElement(FotoProductoS4,', i);
-    const iIdent = src.indexOf('titulo: "1 \\xB7 Identificaci\\xF3n"', i);
-    assert.ok(i > 0 && iFoto > i && iFoto < iIdent, 'el bloque Foto va antes de «1 · Identificación»');
+    const iSeccionFoto = src.indexOf('id: "f5e4-editar-foto", titulo: "Foto"', i);
+    const iIdent = src.indexOf('titulo: "Identificaci\\xF3n"', i);
+    assert.ok(i > 0 && iSeccionFoto > i && iSeccionFoto < iFoto && iFoto < iIdent, 'la sección Foto va antes de «Identificación» y contiene la foto');
     assert.match(src.slice(iFoto, iFoto + 400), /onCambio: \(datos\) => updateProducto\(editFor, datos\)/);
     const comp = extraer(src, 'function FotoProductoS4(');
     assert.match(comp, /fotoRuta: r22\.ruta, fotoVersion: r22\.version/);
