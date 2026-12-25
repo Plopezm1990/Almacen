@@ -79,9 +79,11 @@ check('E3 index.html carga la versión nueva de fuente.js', /fuente\.js\?v=(inv1
 const import_react4 = Object.assign({ default: React }, React);
 // El ingrediente se elige con el selector único de producto (INV-33, fase 5 entrega 3): se monta el real.
 const SELECTOR = ['CLAVE_RECIENTES_F5E3', 'normalizarBusquedaF5E3', 'buscarProductosF5E3', 'leerRecientesF5E3', 'guardarRecienteF5E3', 'SelectorProductoF5E3'];
-const reales = ['Card', 'Btn', 'Input', 'Field', 'Empty', 'SectionTitle', 'Pill2', 'InputCalc', 'C2', 'fmt', 'SECCIONES_FICHAS', 'fichaVacia', 'FichasCosto', ...SELECTOR, ...NUEVAS];
+// Otros costes, alérgenos y ficha técnica van en secciones que se abren (INV-22, fase 5 entrega 4): se montan las reales.
+const SECCIONES_F5E4 = ['ALERGENOS', 'PALABRAS_ALERGENO', 'sugerirAlergenosDeTexto', 'resumenAlergenosF5E4', 'SeccionPlegableF5E4', 'alergenosDeRecetaF5E4', 'resumenOtrosCostesRecetaF5E4', 'resumenFichaTecnicaF5E4'];
+const reales = ['Card', 'Btn', 'Input', 'Field', 'Empty', 'SectionTitle', 'Pill2', 'InputCalc', 'C2', 'fmt', 'SECCIONES_FICHAS', 'fichaVacia', 'FichasCosto', ...SELECTOR, ...SECCIONES_F5E4, ...NUEVAS];
 const stubs = `
-const Plus = () => null, Trash2 = () => null, TriangleAlert = () => null, X2 = () => null, Search = () => null, ScanBarcode = () => null, EscanerCodigoBarras = () => null;
+const Plus = () => null, ChevronRight = () => null, Trash2 = () => null, TriangleAlert = () => null, X2 = () => null, Search = () => null, ScanBarcode = () => null, EscanerCodigoBarras = () => null;
 const SelectorAlergenos = () => null;
 const alergenoPorId = () => null;
 const todayISO = () => '2026-12-24';
