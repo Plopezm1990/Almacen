@@ -82,8 +82,8 @@ Se dieron de alta desde la pantalla dos productos sin decimales: «QA33 Harina v
 **QA-A1 sin cambios:** mismo stock (`cabe32…`), los mismos 1.588 movimientos y la misma lista de productos aparte de
 los seis «QA33». QA-A2 tiene 3 movimientos más, las entradas de los albaranes de prueba.
 
-**Datos de prueba que quedan en QA-A2:** seis productos «QA33 …», uno eliminado por la fusión, y cuatro albaranes
-`QA33-ALB-…`. Dos de los productos se crearon con el programa publicado, para comparar, y siguen sin decimales.
+**Datos de prueba que quedan en QA-A2:** seis productos «QA33 …», uno eliminado por la fusión, y tres albaranes
+`QA33-ALB-…`. El albarán que rechazó el servidor no se guardó. Dos de los productos se crearon con el programa publicado, para comparar, y siguen sin decimales.
 
 ### Hallazgos que ya existían (no son de esta entrega)
 
