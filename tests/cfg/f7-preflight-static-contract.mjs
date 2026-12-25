@@ -498,6 +498,8 @@ const EXCLUIDAS = new Set([
   '20261227130000_inv35b_fusionar_recetas_servidor.sql',
   // INV-33: «Fusionar» con unidades equivalentes (fase 5, entrega 1, 25/12).
   '20261228100000_inv33_unidades_equivalentes.sql',
+  // INV-14: lotes con saldo y retirada (fase 4, entrega 5, 25/12).
+  '20261229100000_inv14_lotes.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -876,6 +878,9 @@ const JUSTIFICACION = {
   ],
   '20261228100000_inv33_unidades_equivalentes.sql': [
     'tests/inventario/inv33-unidades-pglite-contract.mjs',
+  ],
+  '20261229100000_inv14_lotes.sql': [
+    'tests/inventario/inv14-lotes-pglite-contract.mjs',
   ],
 };
 
