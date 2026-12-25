@@ -132920,7 +132920,7 @@ function normalizarBusquedaF5E3(texto) {
 }
 function buscarProductosF5E3(productos, texto, { recientes = [], limite = 50 } = {}) {
   const lista = Array.isArray(productos) ? productos.filter((p) => p && p.id != null) : [];
-  const porNombre = (a, b) => String(a.nombre || "").localeCompare(String(b.nombre || ""), "es");
+  const porNombre = (a, b) => String(a.nombre || "").localeCompare(String(b.nombre || ""), "es", { numeric: true });
   const q = normalizarBusquedaF5E3(texto);
   if (!q) {
     const vistos = new Set();

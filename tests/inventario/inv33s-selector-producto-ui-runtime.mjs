@@ -130,6 +130,8 @@ const porId = (id) => productos.find((p) => p.id === id);
   check('P9 sin escribir: arriba los últimos usados que siguen en la lista, sin repetir', r.recientes.map((p) => p.id).join() === 'p50,p7' && !r.lista.some((p) => p.id === 'p50' || p.id === 'p7'), r.recientes.map((p) => p.id));
   r = B('', { recientes: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'] });
   check('P10 como mucho cinco últimos usados', r.recientes.length === 5);
+  r = B('tomate triturado');
+  check('P10b los números del nombre se ordenan como números (1, 2… 10, no 1, 10, 2)', nombresDe(r).slice(0, 3).join() === 'Tomate triturado 1,Tomate triturado 2,Tomate triturado 3', nombresDe(r).slice(0, 3));
   r = B('zzz no existe');
   check('P11 sin coincidencias: lista vacía y total 0', r.lista.length === 0 && r.total === 0 && r.exacto === null);
   check('P12 una lista que no es lista no rompe', M.buscarProductosF5E3(null, 'a').total === 0);
