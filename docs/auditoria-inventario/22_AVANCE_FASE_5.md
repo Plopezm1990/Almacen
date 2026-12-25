@@ -4,7 +4,7 @@ Empezada el 25/12/2026. Plan: [21_PLAN_FASE_5.md](21_PLAN_FASE_5.md).
 
 | Entrega | Tarea | Qué cambia | Estado |
 |---|---|---|---|
-| 1 | [INV-33](11_ERRORES_Y_RIESGOS.md#inv-33) (unidad), con el arreglo INV-37 | La unidad se elige de una lista; las formas equivalentes se tratan como la misma; aviso para revisar los productos antiguos. Sin aviso rojo al recibir un albarán | Migración aplicada y probada en QA y aplicada en producción (25/12/2026, 16 de 16). **Programa: publicándose** |
+| 1 | [INV-33](11_ERRORES_Y_RIESGOS.md#inv-33) (unidad), con el arreglo INV-37 | La unidad se elige de una lista; las formas equivalentes se tratan como la misma; aviso para revisar los productos antiguos. Sin aviso rojo al recibir un albarán | **Publicada en producción el 25/12/2026**: migración (16 de 16) y programa (PR 303 y 304) |
 | 2 a 6 | | | Sin empezar |
 
 ## Entrega 1 · INV-33: unidades
@@ -46,6 +46,26 @@ Se deshace con `supabase/production-migrations/inventario-fase5/R33_deshacer_inv
 - **Aplicado en producción el 25/12/2026** con la autorización del propietario: versión `20261225074924`,
   comprobación posterior 16 de 16, recuentos sin cambios y sin avisos de seguridad nuevos. Detalle en el README del
   paquete, «Aplicación en producción».
+
+### Publicación del programa (25/12/2026)
+
+Con la autorización del propietario, después de la migración.
+
+- PR 303 (rama → `main`): 9 comprobaciones en verde. Fusionada.
+- PR 304 (`main` → `release`): 40 comprobaciones en verde, incluidas `gate-final` y `node-y-postgres`. Fusionada.
+- **La web de producción sirve `fuente.js?v=inv33p1-20261225` e `inventario-motor-stock-v1.js?v=inv37p1-20261225`.**
+  Los dos archivos son idénticos a los de `release`. `index.html` solo se diferencia en el script que Netlify añade
+  por su cuenta.
+- Carga en Chromium sin sesión: la pantalla de entrada sale bien y el motor nuevo está cargado. Hay un solo error en
+  la consola: la política de seguridad bloquea un script en línea dentro de un marco (`about:srcdoc`) de la barra que
+  Netlify inyecta. No es del programa: ni `index.html` ni `fuente.js` crean ese marco.
+- `main` queda un commit por detrás de `release`: la fusión de la PR 304. Se iguala con la próxima PR de la rama a
+  `main`.
+
+**Qué verá el Propietario:** al abrir Productos puede salir el aviso para revisar productos en kilos o litros sin
+decimales, o con una unidad poco clara. Nada cambia hasta que lo confirma en la ventana de revisión. Al recibir un
+albarán ya no debería salir el aviso rojo de «movimientos de stock». Los equipos que guardan apuntes provisionales de
+versiones anteriores los limpian solos al sincronizar.
 
 ### Pruebas
 
