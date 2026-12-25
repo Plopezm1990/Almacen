@@ -29,6 +29,7 @@ const MIG1 = await leer('supabase/migrations/20261226100000_inv16_catalogo_tabla
 const MIG2 = await leer('supabase/migrations/20261226110000_inv16_lectura_doble.sql');
 const MIG3 = await leer('supabase/migrations/20261226120000_inv16_lectura_tabla.sql');
 const R16C = await leer('supabase/production-migrations/inventario-fase4/R16C_deshacer_inv16_lectura_tabla.sql');
+const R16B = await leer('supabase/production-migrations/inventario-fase4/R16B_deshacer_inv16_lectura_doble.sql');
 
 let fallos = 0;
 function check(nombre, ok, detalle = '') {
@@ -87,6 +88,11 @@ check('se aplica el paso 1', (await exec(db, MIG1)).ok);
 check('se aplica el paso 2', (await exec(db, MIG2)).ok);
 const m3 = MIG3 ? await exec(db, MIG3) : { ok: false, error: 'sin migración' };
 check('se aplica el paso 3a', m3.ok, m3.error);
+// El «deshacer» del paso 2 no se aplica con el 3a encima (quitaría la columna orden que lee el 3a).
+const r16b = R16B ? await exec(db, R16B) : { ok: true };
+check('0b. el deshacer del paso 2 se niega con el paso 3a instalado, sin tocar nada',
+  !r16b.ok && /INV16B_DESHACER:paso3a_instalado/.test(r16b.error || '')
+  && (await db.query(`select count(*)::int n from information_schema.columns where table_name = 'catalogo_productos' and column_name = 'orden'`)).rows[0].n === 1, r16b.error);
 
 const q = async (sql, p = []) => (await db.query(sql, p)).rows;
 const PROP = '11111111-1111-4111-8111-111111111111', OTRO = '22222222-2222-4222-8222-222222222222';

@@ -56,6 +56,8 @@ test("alta de producto con stock inicial propaga empresaId al movimiento", () =>
     "empresaId", "uid", "setProductos", "setMovimientos", "todayISO",
     // INV-35: addProducto mira si el EAN ya existe en el local.
     "productos", "buscarDuplicadoProductoINV35", "textoDuplicadoProductoINV35", "errorValidacionPM10",
+    // INV-33: unidad y decimales del producto nuevo.
+    "medidaNuevoINV33",
     `${extraerFuncion(appSource.slice(start, end), "addProducto")}; return addProducto;`
   )(
     data => ({ ok: true, datos: data }),
@@ -70,7 +72,8 @@ test("alta de producto con stock inicial propaga empresaId al movimiento", () =>
     [],
     () => null,
     () => "",
-    (codigo, campo, error) => ({ ok: false, codigo, campo, error })
+    (codigo, campo, error) => ({ ok: false, codigo, campo, error }),
+    () => ({ unidad: "unidad", fraccionable: false, precisionCantidad: 0 })
   );
   globalThis.__movimientos = [];
   const producto = addProducto({ nombre: "Fixture stock inicial", stock: 2 });

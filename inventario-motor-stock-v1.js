@@ -171,6 +171,8 @@
             id: operacion.movimientoId,
             operationId: operacion.operationId || operacion.movimientoId,
             productoId: operacion.productoId,
+            // INV-37: con la empresa, la subida al historial lo acepta (sin ella salía el aviso rojo).
+            empresaId: productoBase.empresaId || (operacion.camposExtra && operacion.camposExtra.empresaId) || null,
             localId: productoBase.localId || null,
             cantidad: cantidadNum,
             tipo: operacion.tipo,
@@ -473,9 +475,15 @@
         // addProducto) y otro definitivo en el servidor (SALDO_INICIAL, del alta o de la apertura).
         // Cuando llega el del servidor, el provisional sobra: si se queda, el Kardex lo cuenta dos veces.
         const conSaldoInicialServidor = new Set(server.filter((movimiento) => movimiento.tipo === "SALDO_INICIAL").map((movimiento) => `${movimiento.localId}|${movimiento.productoId}`));
+        const operacionesServidor = new Set(server.map((movimiento) => String(movimiento.operationId || "")).filter(Boolean));
         setMovimientos((prev) => [...server, ...(prev || []).filter((m4) => {
           const mismoContexto = (!empresaId || m4.empresaId === empresaId) && (!localActivoId || m4.localId === localActivoId);
           if (mismoContexto && !m4._pm07Servidor && m4.origen === "addProducto" && conSaldoInicialServidor.has(`${m4.localId}|${m4.productoId}`)) return false;
+          // INV-37: lo mismo con la entrada de un albarán o pedido: el provisional (procesarRecepcion) sobra
+          // cuando el servidor ya tiene su recepción con el mismo operation_id. Las versiones anteriores lo
+          // guardaban sin empresa: basta con que sea del local activo (el servidor solo trae los de esta empresa).
+          const mismoLocalRecepcion = (!localActivoId || m4.localId === localActivoId) && (!empresaId || !m4.empresaId || m4.empresaId === empresaId);
+          if (mismoLocalRecepcion && !m4._pm07Servidor && m4.origen === "procesarRecepcion" && operacionesServidor.has(String(m4.operationId || ""))) return false;
           return !mismoContexto || (!m4._pm07Servidor && !idsServidor.has(m4.id));
         })]);
       }

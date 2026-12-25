@@ -1,7 +1,13 @@
 # Avance de la fase 4 del inventario
 
-Empezada el 23/12/2026. La entrega 1 está publicada en producción (23/12/2026). Plan:
-[19_PLAN_FASE_4.md](19_PLAN_FASE_4.md).
+Empezada el 23/12/2026. Plan: [19_PLAN_FASE_4.md](19_PLAN_FASE_4.md).
+
+Estado el 25/12/2026:
+- entregas 1, 2 y 4: completas en producción;
+- entrega 3: completa en producción. El programa salió el 24/12/2026 y las siete migraciones se aplicaron el
+  25/12/2026, con los interruptores de lectura de la tabla apagados;
+- entregas 5 (lotes, INV-14) y 6 (comparador de proveedores, INV-27): **sin empezar**. La fase 4 no está terminada.
+  Orden propuesto con la fase 5 en [21_PLAN_FASE_5.md](21_PLAN_FASE_5.md).
 
 | Entrega | Tarea | Qué cambia | Estado | Pruebas |
 |---|---|---|---|---|
@@ -164,19 +170,25 @@ local.
 Es la entrega más grande y la de más riesgo. Va en pasos que se pueden parar, y cada uno se publica
 por separado.
 
+**Estado el 25/12/2026: completa en producción.** El programa de todos los pasos está publicado desde el
+24/12/2026: salió con la entrega 4 (PR 299). Las siete migraciones se aplicaron en producción el 25/12/2026, con
+tu autorización, y la comprobación posterior da 37 de 37 (ver «Aplicación en producción» al final de esta
+entrega). Los interruptores de lectura de la tabla siguen apagados en todos los locales.
+
 | Paso | Qué | Estado |
 |---|---|---|
-| 1 | Tabla `catalogo_productos`, copia inicial y doble escritura (espejo de la lista) | Aplicado en QA (23/12/2026); sin aplicar en producción |
-| 2 | Lectura doble: la pantalla compara lista y tabla y avisa si no coinciden | Aplicado en QA (23/12/2026); sin aplicar en producción |
-| 3a | Interruptor por local para leer el catálogo de la tabla | Aplicado en QA (23/12/2026), interruptores apagados; sin aplicar en producción |
-| 3b | Guardar un producto sin enviar la lista entera | Probado en QA-A2 (23/12/2026); solo pantalla, sin migración; sin publicar |
-| 4a | Claves foráneas del stock hacia el catálogo (INV-30) | Aplicado en QA (23/12/2026); sin publicar |
-| 4b | Aviso de duplicados con «Fusionar» (INV-35) | Aplicado en QA (23/12/2026); sin publicar |
-| 4c | Albaranes y facturas ligados a su proveedor (INV-30) | Aplicado y probado en QA (24/12/2026); sin publicar |
-| 5 | Medir con catálogos grandes y arreglar el límite real, que estaba en el equipo (la lista se queda como está) | Probado en QA-A2 (24/12/2026); solo pantalla, sin migración; sin publicar |
-| 5b | Aviso rojo de guardado: un texto por caso, se quita al reintentar y no tapa el contenido | Probado en QA-A2 (24/12/2026); solo pantalla, sin migración; sin publicar |
-| 5c | Tope de los movimientos en el equipo (y sin copias dobles en la cola ni en «modo local») | Probado en QA-A2 (24/12/2026); solo pantalla, sin migración; sin publicar |
-| 5d | Los dos hallazgos de la prueba en QA-A2: el aviso de consumo que no salía y el texto del aviso al cargar | Probado en local (24/12/2026); solo pantalla, sin migración; sin publicar |
+| 1 | Tabla `catalogo_productos`, copia inicial y doble escritura (espejo de la lista) | Aplicado en QA (23/12/2026) y en producción (25/12/2026) |
+| 2 | Lectura doble: la pantalla compara lista y tabla y avisa si no coinciden | Aplicado en QA (23/12/2026); pantalla publicada (24/12/2026); aplicado en producción (25/12/2026) |
+| 3a | Interruptor por local para leer el catálogo de la tabla | Aplicado en QA (23/12/2026) y en producción (25/12/2026), interruptores apagados; pantalla publicada (24/12/2026) |
+| 3b | Guardar un producto sin enviar la lista entera | Probado en QA-A2 (23/12/2026); solo pantalla, sin migración; publicado (24/12/2026) |
+| 4a | Claves foráneas del stock hacia el catálogo (INV-30) | Aplicado en QA (23/12/2026); pantalla publicada (24/12/2026); aplicado en producción (25/12/2026), con las tres claves validadas |
+| 4b | Aviso de duplicados con «Fusionar» (INV-35) | Aplicado en QA (23/12/2026); pantalla publicada (24/12/2026); aplicado en producción (25/12/2026): «Fusionar» ya se ofrece a Propietario y Encargado |
+| 4c | Albaranes y facturas ligados a su proveedor (INV-30) | Aplicado y probado en QA (24/12/2026); pantalla publicada (24/12/2026); aplicado en producción (25/12/2026) |
+| 4d | «Fusionar» respeta las recetas del servidor (INV-35b) | Aplicado en QA y en producción (25/12/2026). Sin cambios de pantalla |
+| 5 | Medir con catálogos grandes y arreglar el límite real, que estaba en el equipo (la lista se queda como está) | Probado en QA-A2 (24/12/2026); solo pantalla, sin migración; publicado (24/12/2026) |
+| 5b | Aviso rojo de guardado: un texto por caso, se quita al reintentar y no tapa el contenido | Probado en QA-A2 (24/12/2026); solo pantalla, sin migración; publicado (24/12/2026) |
+| 5c | Tope de los movimientos en el equipo (y sin copias dobles en la cola ni en «modo local») | Probado en QA-A2 (24/12/2026); solo pantalla, sin migración; publicado (24/12/2026) |
+| 5d | Los dos hallazgos de la prueba en QA-A2: el aviso de consumo que no salía y el texto del aviso al cargar | Probado en local (24/12/2026); solo pantalla, sin migración; publicado (24/12/2026) |
 
 ### Punto de partida (23/12/2026, solo lectura)
 
@@ -884,7 +896,7 @@ El único proveedor de QA-EMP-A tiene sus 3 albaranes y su factura en QA-A1, no 
 
 Las tres las cubren las pruebas automáticas.
 
-### INV-10b: el Kardex no repite el stock inicial del alta (probado en QA; sin publicar)
+### INV-10b: el Kardex no repite el stock inicial del alta (probado en QA; publicado el 24/12/2026)
 
 **Causa:**
 
@@ -938,7 +950,7 @@ pasa a `?v=inv10b-20261223` y `fuente.js` a `inventario-f4e4b3-20261223`.
 **No necesita migración.** Es solo código de la pantalla, así que entra en producción cuando se
 publique la entrega 3.
 
-### Paso 5: medido con catálogos grandes; el límite real estaba en el equipo (probado en QA-A2; sin publicar)
+### Paso 5: medido con catálogos grandes; el límite real estaba en el equipo (probado en QA-A2; publicado el 24/12/2026)
 
 **Lo que decía el plan.** Al final, la lista de `almacen_kv` quedaría solo como copia de seguridad
 y la tabla mandaría también al guardar. Antes de hacerlo se midió si compensaba.
@@ -1108,7 +1120,7 @@ servidor no los cambió: la huella de la lista es la misma que antes de la prueb
    - Con unos 6.500 movimientos guardados, un equipo se llenaría aunque el catálogo sea pequeño.
    - No estaba en la auditoría.
 
-### Paso 5b: el aviso rojo de guardado (24/12/2026; sin publicar)
+### Paso 5b: el aviso rojo de guardado (24/12/2026; publicado el mismo día)
 
 Arregla los puntos 1 a 3 de la prueba anterior. Es solo pantalla: no hay migración ni cambios en QA.
 
@@ -1173,7 +1185,7 @@ También se vio en la misma prueba:
 
 **El punto 4** (los movimientos se guardan enteros en el equipo, sin límite) se arregla en el paso 5c.
 
-### Paso 5c: tope de los movimientos en el equipo (24/12/2026; sin publicar)
+### Paso 5c: tope de los movimientos en el equipo (24/12/2026; publicado el mismo día)
 
 Arregla el punto 4 de la prueba del paso 5. Es solo el archivo de almacenamiento
 (`index-storage-bootstrap.js`): no hay migración ni cambios en QA.
@@ -1329,7 +1341,7 @@ no necesita arreglo.
 - Producción (solo lectura): 9 movimientos en un local y 5 filas en el registro antiguo, lejos de los dos
   topes.
 
-### Paso 5d: los dos hallazgos de la prueba en QA-A2 (24/12/2026; sin publicar)
+### Paso 5d: los dos hallazgos de la prueba en QA-A2 (24/12/2026; publicado el mismo día)
 
 Solo pantalla: el motor de stock (`inventario-motor-stock-v1.js`) y `fuente.js` con su espejo. No hay
 migración ni cambios en QA.
@@ -1394,6 +1406,122 @@ hubo un cambio.
 
 **Lo que no se ha probado:** el aviso de consumo con un local de QA que pase de 1.000 movimientos y el
 resumen del servidor fallando a propósito. Lo cubre la prueba con el motor real y un servidor simulado.
+
+### Paso 4d: «Fusionar» respeta las recetas del servidor (INV-35b; aplicado en QA el 25/12/2026)
+
+**Antes.** «Fusionar» se hizo antes que las recetas del servidor y solo miraba las fichas de coste que guarda la
+pantalla. Si el producto que se quita era ingrediente de una receta del servidor, lo dejaba fusionar. La receta
+seguía apuntando al producto fusionado. Al vender el plato, ese ingrediente salía como faltante y el stock del
+producto que se queda no bajaba. No ha pasado nunca: en QA y en producción hay 0 recetas.
+
+**Ahora.** Migración nueva `20261227130000_inv35b_fusionar_recetas_servidor.sql`, que solo cambia la función de
+fusionar:
+- se niega si el producto que se quita es el plato o un ingrediente de una receta del servidor, de cualquier local
+  de la empresa;
+- la pantalla publicada ya lo explica: «Antes de fusionar, cambia «…» por el que se queda en: recetas»;
+- para fusionarlo, se cambia antes el ingrediente en la receta (o se borra la receta).
+
+Su comprobación previa exige la función de INV-35 exacta de QA y las recetas del servidor. Su «deshacer» devuelve
+la función exacta de INV-35.
+
+**Límite conocido, sin arreglar:** si el producto que se queda es un plato con receta «al momento», el stock que se
+le pasa queda en el plato y la venta no lo gasta. No afecta a las ventas.
+
+**Pruebas.** `tests/inventario/inv35b-fusionar-recetas-pglite-contract.mjs`:
+- primero reproduce el fallo con la función de hoy;
+- después comprueba que se niega con el plato, con un ingrediente y con un ingrediente de otro local;
+- que deja fusionar lo que no está en recetas, y que la venta gasta el producto que se queda;
+- y que la comprobación previa y el «deshacer» funcionan.
+
+Se probó también rompiendo la función a propósito, de tres formas: cada una la detecta.
+
+### Paquete para producción (25/12/2026; aplicado en producción)
+
+Detalle completo en `supabase/production-migrations/inventario-fase4/README.md`, «Entrega 3 · Paquete para
+producción».
+
+**Qué lleva:**
+- las seis migraciones de la entrega 3, sin cambiar ni una línea respecto a QA;
+- INV-35b, en el orden del repositorio;
+- una comprobación previa y una posterior, solo de lectura;
+- siete «deshacer».
+
+**Los interruptores de lectura de la tabla quedan apagados**: la pantalla sigue leyendo la lista de siempre. El
+programa ya está publicado y no hace falta publicar nada más.
+
+**Comprobación previa en producción (25/12/2026, solo lectura):**
+- nada de la entrega 3 existe todavía;
+- están todas las dependencias, incluidas las recetas del servidor;
+- 1 empresa con 11 productos en su lista, sin ids repetidos ni productos sin id;
+- 0 filas de stock huérfanas, así que las tres claves del stock se validarán;
+- proveedores bien ligados;
+- 0 locales con stock por espacios, 0 recetas, 9 operaciones y 9 movimientos.
+
+**Ensayo en la copia local de producción**, con datos ficticios parecidos a los de producción:
+- las siete migraciones entran a la primera, en menos de una décima de segundo cada una;
+- la comprobación posterior da 37 de 37;
+- instalar, deshacer todo y reinstalar deja estructura y datos idénticos;
+- cada «deshacer» paso a paso deja la base igual que el paso anterior;
+- repetir una migración, aplicarla fuera de orden o deshacer fuera de orden se rechaza sin cambiar nada;
+- después del paquete, la lectura con el interruptor apagado devuelve la lista, el espejo copia un producto nuevo
+  y una venta con receta gasta sus ingredientes;
+- «Fusionar» se niega con un ingrediente de la receta y fusiona el producto repetido en él.
+
+**Dos «deshacer» arreglados al ensayar.** Probando cada «deshacer» suelto con el paquete entero puesto:
+- el del paso 1 fallaba con un error poco claro;
+- el del paso 2 se aplicaba: dejaba la lectura del paso 3a sin la columna `orden` y devolvía el espejo antiguo, el
+  que borra productos con stock.
+
+Ahora los dos se niegan con un motivo claro hasta que se quite lo que va encima. Las pruebas PGlite de los pasos
+2, 3a y 4a lo comprueban, y fallaban antes del arreglo. Las migraciones no cambian.
+
+**Orden seguido, cada paso con tu autorización:**
+1. aplicar INV-35b en QA y repetir allí la comprobación posterior: **hecho el 25/12/2026**;
+2. aplicar las siete en producción, con la comprobación previa justo antes y la posterior justo después:
+   **hecho el 25/12/2026** (abajo).
+
+**INV-35b en QA (25/12/2026), con tu autorización:**
+- comprobación previa bien: la función de «Fusionar» era la que espera la migración y hay 0 recetas;
+- aplicada a la primera (versión `20261225052041`);
+- la comprobación posterior del paquete da 32 de 37, con las 9 funciones con la huella y los permisos esperados.
+
+Los 5 «no» son los conocidos de QA y no tienen que ver con INV-35b:
+- QA tiene 63 filas de stock que apuntan a productos que no están en el catálogo. Por eso allí las tres claves del
+  stock se crearon sin validar el 23/12. Son tres «no», más el de las huérfanas;
+- la fusión de la prueba del paso 4b.
+
+En producción no pasará: su comprobación previa dio 0 huérfanas y 0 fusiones.
+
+### Aplicación en producción (25/12/2026)
+
+Con tu autorización. Las siete migraciones, en orden, cada una tal cual está en el repositorio y comprobada antes
+de pasar a la siguiente. Detalle en el README del paquete, sección «Aplicación en producción (25/12/2026)».
+- Comprobación previa, justo antes: igual que la de la mañana (todo bien; 11 productos, 0 recetas, 9 operaciones
+  y 9 movimientos).
+- Las siete entraron a la primera:
+  - `inv16_catalogo_tablas`, versión `20261225054236`: 11 filas copiadas, 0 diferencias, espejo activo;
+  - `inv16_lectura_doble`, versión `20261225054318`;
+  - `inv16_lectura_tabla`, versión `20261225054351`: 0 interruptores encendidos;
+  - `inv30_claves_stock_producto`, versión `20261225054434`: las tres claves del stock, validadas;
+  - `inv35_fusionar_productos`, versión `20261225054535`;
+  - `inv30b_albaranes_proveedores`, versión `20261225054607`: las tres claves de proveedores, validadas;
+  - `inv35b_fusionar_recetas_servidor`, versión `20261225054700`.
+- Comprobación posterior: **37 de 37**. Las 9 funciones con la huella y los permisos esperados, las 6 claves
+  validadas, lista y tabla iguales, sin incidencias, interruptores apagados y sin fusiones. Recuentos sin cambios:
+  9 operaciones, 9 movimientos y 11 filas en la tabla.
+- Avisos de seguridad de Supabase: ningún error. Las 4 funciones públicas nuevas salen en el aviso habitual de
+  que se pueden llamar con sesión iniciada, como otras 317, y es a propósito: cada una comprueba el permiso. La
+  tabla `catalogo_productos` sale como «RLS sin reglas», que es lo buscado: la web no la lee ni la escribe.
+
+Qué cambia desde ahora para quien usa el programa:
+- cargar el catálogo ya no da el error de «función no encontrada»; con el interruptor apagado se lee la lista de
+  siempre;
+- «Eliminar proveedor» pregunta al servidor si el proveedor tiene albaranes o facturas, y si los tiene ofrece
+  «Desactivar»;
+- «Fusionar con otro…» se ofrece a Propietario y Encargado, y no fusiona un producto que se use en recetas,
+  pedidos o encargos pendientes, o freidoras.
+
+Encender la lectura del catálogo desde la tabla (paso 3a) es otra decisión, local a local y con tu autorización.
 
 ## Entrega 4 — Recetas que se descuentan al vender (INV-13)
 
@@ -1536,7 +1664,7 @@ verde.
   incluidas). Es lo buscado: son la entrada desde la web y comprueban dentro quién llama.
 - **No se ha tocado ningún dato** (ni de QA-A1 ni de QA-A2) ni producción.
 
-### Paso 2: la ficha dice cómo se vende y el interruptor del local (24/12/2026; sin publicar)
+### Paso 2: la ficha dice cómo se vende y el interruptor del local (24/12/2026; publicado el mismo día)
 
 **Qué se ve:**
 - En la ficha de costo, cuando tiene producto enlazado, aparece **«Al vender este producto»** con dos
@@ -1985,7 +2113,7 @@ con tu permiso.
 QA-A2. Después, el paquete para producción con el interruptor apagado. Los puntos 4 y 5 son anteriores y
 afectan a todo; conviene tratarlos aparte.
 
-### Paso 5b: arreglos tras la prueba del paso 5 (24/12/2026; sin publicar)
+### Paso 5b: arreglos tras la prueba del paso 5 (24/12/2026; publicado el mismo día)
 
 Solo pantalla, sin migración. `fuente.js` pasa a la versión `inv13p5-20261224`; el motor de stock no
 cambia.
@@ -2053,7 +2181,7 @@ cambia.
     mano. Si se usa mucho, más adelante se puede añadir la opción de devolverlos al hacer el reembolso.
 - Decidiste «lo más recomendado»: está hecho en el paso 5c, justo debajo.
 
-### Paso 5c: una venta con ticket se corrige con reembolso o devolución (24/12/2026; sin publicar)
+### Paso 5c: una venta con ticket se corrige con reembolso o devolución (24/12/2026; publicado el mismo día)
 
 Solo pantalla, sin migración. `fuente.js` pasa a la versión `inv13p6-20261224`.
 
@@ -2105,7 +2233,7 @@ Solo pantalla, sin migración. `fuente.js` pasa a la versión `inv13p6-20261224`
 reactivar la cuenta de pruebas. Después, el paquete para producción con el interruptor de recetas
 apagado.
 
-### Paso 5d: prueba en QA-A2 de los pasos 5b y 5c, y arreglo del historial con traspasos (24/12/2026; sin publicar)
+### Paso 5d: prueba en QA-A2 de los pasos 5b y 5c, y arreglo del historial con traspasos (24/12/2026; publicado el mismo día)
 
 QA-A2, como Propietario, con la web construida desde la rama. La cuenta de pruebas se reactivó con tu
 permiso, con una contraseña nueva al azar que solo estuvo en el equipo de trabajo durante la prueba. No
@@ -2293,6 +2421,7 @@ Propietario lo encienda en Fichas, se vende exactamente como antes.
   `inventario-motor-stock-v1.js?v=inv13p7-20261224`.** Los dos archivos son idénticos a los de la
   construcción local. `index.html` solo se diferencia en el script que Netlify añade por su cuenta.
 - Las migraciones de la entrega 3 viajan como archivos, pero siguen sin aplicar en producción. Las
-  pantallas se portan bien sin ellas; necesitan su propio paquete y tu autorización.
+  pantallas se portan bien sin ellas; necesitan su propio paquete y tu autorización. (Se aplicaron el
+  25/12/2026: ver «Aplicación en producción (25/12/2026)» en la entrega 3.)
 - `main` queda un commit por detrás de `release`: la fusión de la PR 299. Se iguala con la próxima PR de
   la rama a `main`.

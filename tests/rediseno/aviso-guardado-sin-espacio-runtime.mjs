@@ -245,7 +245,7 @@ check("C6. el contenido empieza debajo de los avisos (margen medido), no con 56 
 check("C7. en modo caja el aviso sigue dentro del flujo, sin margen",
   /html\[data-tpv-caja="1"\] \.la-orbita-shell:has\(> \.la-orbita-alert\) > \.la-orbita-main \{ margin-top: 0 !important; padding-top: 12px !important; \}/.test(css));
 check("C8. index.html pide las versiones nuevas", /la-apariencia\.css\?v=aviso-guardado-20261224/.test(index) && /la-orbita-shell\.js\?v=aviso-guardado-20261224/.test(index)
-  && /fuente\.js\?v=(aviso-guardado-20261224|inv17b-20261224|inv13f-20261224|inv13v-20261224|inv13c-20261224|inv13p5-20261224|inv13p6-20261224|inv13p8-20261224)/.test(index) && /index-storage-bootstrap\.js\?v=(aviso-guardado-20261224|inv16f-20261224)/.test(index));
+  && /fuente\.js\?v=(aviso-guardado-20261224|inv17b-20261224|inv13f-20261224|inv13v-20261224|inv13c-20261224|inv13p5-20261224|inv13p6-20261224|inv13p8-20261224|inv33p1-20261225)/.test(index) && /index-storage-bootstrap\.js\?v=(aviso-guardado-20261224|inv16f-20261224)/.test(index));
 
 if (fallos) { console.log(`\n${fallos} comprobación(es) fallida(s)`); process.exit(1); }
 console.log("\nAviso rojo de guardado: todo correcto");

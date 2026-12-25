@@ -30,6 +30,8 @@ function extraer(src, firma) {
 for (const archivo of ['fuente.js', 'source-recovery/fuente-recuperado.js']) {
   const src = fs.readFileSync(archivo, 'utf8');
   const codigo = [
+    src.slice(src.indexOf('var EQUIVALENCIAS_UNIDAD_INV33 = '), src.indexOf('};', src.indexOf('var EQUIVALENCIAS_UNIDAD_INV33 = ')) + 2), // INV-33: unidades equivalentes
+    extraer(src, 'function unidadCanonicaINV33('),
     extraer(src, 'function litrosPorUnidadDeStock('),
     extraer(src, 'function validarResponsableRegistroAceitePM19('),
     extraer(src, 'function mensajeErrorAceiteINV07('),

@@ -8,6 +8,10 @@ begin
   if to_regclass('public.catalogo_productos') is null then
     raise exception 'INV16_DESHACER:no_instalada';
   end if;
+  -- Primero hay que deshacer el paso 2 (R16B): su lectura doble y su registro dependen de esta tabla.
+  if to_regprocedure('public.inv16_catalogo_lectura_doble(text,text)') is not null or to_regclass('private.inv16_lecturas_dobles') is not null then
+    raise exception 'INV16_DESHACER:paso2_instalado';
+  end if;
 end $$;
 
 drop trigger inv16_catalogo_espejo on public.almacen_kv;

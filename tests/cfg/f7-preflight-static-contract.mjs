@@ -494,6 +494,10 @@ const EXCLUIDAS = new Set([
   '20261227110000_inv13b_recetas_venta.sql',
   // INV-13: la venta con receta deja la venta del plato, sin mover su stock (fase 4, entrega 4, paso 4, 24/12).
   '20261227120000_inv13c_recetas_venta_importe.sql',
+  // INV-35b: «Fusionar» mira también las recetas del servidor de INV-13 (fase 4, entrega 3 con la 4, 25/12).
+  '20261227130000_inv35b_fusionar_recetas_servidor.sql',
+  // INV-33: «Fusionar» con unidades equivalentes (fase 5, entrega 1, 25/12).
+  '20261228100000_inv33_unidades_equivalentes.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -866,6 +870,12 @@ const JUSTIFICACION = {
   ],
   '20261227120000_inv13c_recetas_venta_importe.sql': [
     'tests/inventario/inv13c-recetas-venta-importe-pglite-contract.mjs',
+  ],
+  '20261227130000_inv35b_fusionar_recetas_servidor.sql': [
+    'tests/inventario/inv35b-fusionar-recetas-pglite-contract.mjs',
+  ],
+  '20261228100000_inv33_unidades_equivalentes.sql': [
+    'tests/inventario/inv33-unidades-pglite-contract.mjs',
   ],
 };
 

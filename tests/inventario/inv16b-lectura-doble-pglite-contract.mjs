@@ -27,6 +27,7 @@ const leer = async (r) => { try { return await readFile(path.join(raiz, r), 'utf
 const MIG1 = await leer('supabase/migrations/20261226100000_inv16_catalogo_tablas.sql');
 const MIG2 = await leer('supabase/migrations/20261226110000_inv16_lectura_doble.sql');
 const R16B = await leer('supabase/production-migrations/inventario-fase4/R16B_deshacer_inv16_lectura_doble.sql');
+const R16 = await leer('supabase/production-migrations/inventario-fase4/R16_deshacer_inv16_catalogo_tablas.sql');
 
 let fallos = 0;
 function check(nombre, ok, detalle = '') {
@@ -85,6 +86,10 @@ const m1 = await exec(db, MIG1);
 check('se aplica el paso 1', m1.ok, m1.error);
 const m2 = MIG2 ? await exec(db, MIG2) : { ok: false, error: 'sin migración' };
 check('se aplica el paso 2', m2.ok, m2.error);
+// El «deshacer» del paso 1 no se aplica con el paso 2 encima (dejaría la lectura doble sin tabla).
+const r16 = R16 ? await exec(db, R16) : { ok: true };
+check('0b. el deshacer del paso 1 se niega con el paso 2 instalado, sin tocar nada',
+  !r16.ok && /INV16_DESHACER:paso2_instalado/.test(r16.error || '') && (await db.query(`select to_regclass('public.catalogo_productos') t`)).rows[0].t !== null, r16.error);
 
 const q = async (sql, p = []) => (await db.query(sql, p)).rows;
 const orden = async (emp) => q(`select producto_id, orden from public.catalogo_productos where empresa_id=$1 order by orden`, [emp]).catch(() => []);
