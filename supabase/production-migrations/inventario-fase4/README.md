@@ -703,3 +703,101 @@ y se comprobó antes de pasar a la siguiente.
 Antes de publicar el programa, nadie usaba estas funciones. Ya está publicado (24/12/2026), pero con el
 interruptor apagado se vende igual hasta que el Propietario lo encienda en Fichas. Detalle de la publicación
 en `docs/auditoria-inventario/20_AVANCE_FASE_4.md`, «Publicación del programa».
+
+## Entrega 5 · Paquete para producción
+
+**Estado: preparado y ensayado en la copia local de producción el 25/12/2026. No está aplicado en producción:
+aplicarlo y publicar el programa necesitan la autorización del propietario.**
+Nada de `db push` ni `migration repair`: la migración se aplica tal cual, con su nombre.
+
+El paquete es una sola migración, sin cambiar ni una línea respecto a la que está aplicada en QA, más la
+publicación del programa. No hay interruptor: en cuanto se aplica, el servidor lleva el saldo de cada lote.
+Los movimientos de stock, los albaranes y el stock no cambian; los lotes son un registro aparte y, si el
+reparto fallara, el movimiento sigue adelante y el fallo queda en `private.inv14_errores`.
+
+**Los lotes ya recibidos se crean al aplicar como «estimado»**, con la misma cuenta que hacía el programa
+(lo recibido menos las mermas de ese lote, y nunca más que el stock). En producción hoy es 1 lote.
+
+### Orden y huellas
+
+| Paso | Archivo | md5 | Versión en QA | Versión en producción |
+|---|---|---|---|---|
+| 0 | `PREFLIGHT_E5_lotes_solo_lectura.sql` (solo lectura) | `d35c78602a5c953eead5d919db0ed42f` | — | — |
+| 1 | `supabase/migrations/20261229100000_inv14_lotes.sql` | `2fe1ee1de8fdc45fecd97a58f8f0b488` | `20261225181203` | pendiente |
+| 2 | `POSTFLIGHT_E5_lotes_solo_lectura.sql` (solo lectura) | `83e6593ca6fb86de27276cd6e3a147a8` | — | — |
+| 3 | Publicar el programa: PR de la rama a `main`, después `main` → `release` | — | — | pendiente; la página debe pedir `fuente.js?v=inv14l1-20261225` |
+
+Deshacer, solo si hace falta:
+
+| Archivo | md5 |
+|---|---|
+| `R14_deshacer_inv14_lotes.sql` | `1241ae4c445336aadc3573ed436fbd14` |
+
+Quita los disparadores, las 14 funciones y las 3 tablas. No toca movimientos, albaranes ni stock; se pierde
+el saldo y el historial de cada lote (al volver a aplicar se crean otra vez como «estimado»). Se niega si no
+está aplicada (`INV14_DESHACER:no_aplicada`) o si hay algún lote bloqueado (`INV14_DESHACER:lotes_bloqueados`):
+una retirada en curso no se borra sin decidirlo.
+
+### Antes de aplicar
+
+`PREFLIGHT_E5_lotes_solo_lectura.sql` en producción. Deben salir a `true` `entrega5_no_aplicada` y
+`dependencias`, y `disparadores_inv14` a 0. Anotar `lineas_con_lote` (los lotes que creará la carga
+inicial), `operaciones` y `movimientos`.
+
+Comprobado en producción el 25/12/2026 (solo lectura): no aplicada, dependencias presentes, 0 disparadores;
+1 albarán confirmado con 1 línea con lote (sin caducidad, sin entrada de stock en el servidor y sin mermas
+de ese lote); 9 operaciones y 9 movimientos. Las tablas, columnas y disparadores que toca la migración y las
+funciones de stock que la rodean son las mismas que en la copia local (30 de 32 huellas iguales; las 2 de
+venta solo cambian en espacios y comentarios).
+
+### Aplicar
+
+La migración vuelve a comprobarse a sí misma y falla sin cambiar nada si la base no es la esperada
+(`INV14_PREFLIGHT:falta_tabla`, `faltan_funciones` o `ya_aplicada`).
+
+### Después de aplicar
+
+`POSTFLIGHT_E5_lotes_solo_lectura.sql`. Las 36 filas deben dar `ok = true`:
+- huella y permisos de las 14 funciones, iguales a QA (las 3 públicas para `authenticated`, ninguna para `anon`);
+- las 3 tablas con RLS y sin permisos para la web (la pantalla usa las funciones);
+- los 2 disparadores activos;
+- 0 errores de reparto, 0 lotes bloqueados y los lotes de la carga inicial «estimado».
+
+Los recuentos del final: `lotes` igual a `lineas_con_lote` de la previa (1), 0 consumos, y operaciones y
+movimientos iguales a la previa, salvo lo hecho entre medias. En QA la posterior da 35 de 36: la que falta
+es la de «estimado», porque allí están los lotes que creó la prueba en QA-A2.
+
+### Programa (código)
+
+**Primero la migración, después el programa.**
+- El programa de hoy con la base nueva funciona igual: los disparadores no cambian lo que guardan las
+  recepciones, ventas, mermas y anulaciones (comprobado en el ensayo con las funciones de producción).
+- El programa nuevo sin la base no se rompe: las caducidades vuelven a la estimación de siempre, pero buscar
+  y bloquear un lote darían aviso. Por eso va después.
+
+La publicación cambia la versión de caché para que los navegadores recarguen. Comprobar que la página pide
+`fuente.js?v=inv14l1-20261225`. Ese programa lleva también las entregas 2 a 4 de la fase 5, que no necesitan
+nada de la base.
+
+### Ensayo en la copia local de producción (25/12/2026)
+
+Misma copia que en la entrega 1 de la fase 5 (estructura de producción con INV-33, montada en PostgreSQL
+17), sin datos de producción. Los datos del ensayo son ficticios y reproducen el caso de producción: un
+albarán confirmado con una línea con lote y sin entrada de stock en el servidor. Script:
+`ensayo14.sh` (en el área de trabajo de la sesión, no en el repositorio).
+
+| Comprobación | Resultado |
+|---|---|
+| Comprobación previa sin el paquete | `true`, `true`, 0 disparadores, 1 línea con lote |
+| Aplicar | sin error, 52 ms; movimientos, operaciones, stock y albaranes **idénticos** |
+| Carga inicial | 1 lote, «estimado», saldo = lo recibido (5), sin entrada en el servidor |
+| Comprobación posterior | **36 de 36** |
+| Comprobación previa con el paquete puesto | avisa (`false`, 2 disparadores) |
+| Aplicar dos veces | rechazado (`INV14_PREFLIGHT:ya_aplicada`), estructura sin cambios |
+| Deshacer → volver a aplicar | estructura (`pg_dump`) y datos **idénticos** en cada vuelta |
+| Deshacer sin el paquete / con un lote bloqueado | rechazado (`no_aplicada`, `lotes_bloqueados`), sin cambios |
+| Deshacer después de usarlo | quita las 3 tablas; los movimientos se quedan |
+| El programa con la base nueva, como usuario autenticado y con las funciones de producción | entrada de stock + albarán con 2 lotes (6 y 4); venta de 3 sale del que caduca antes (queda 1); bloquear sin motivo se niega (`motivo_requerido`) y con motivo se bloquea; merma de 2 del lote bloqueado; buscar el lote da su proveedor, saldo y destino; anular otro albarán anula su lote; 0 errores; stock 5 = saldo de lotes 5 |
+| `anon` | no puede usar las funciones (`permission denied`) |
+
+Prueba que ata el paquete a la migración (sin base de datos): `tests/inventario/inv14-paquete-produccion-contract.mjs`.

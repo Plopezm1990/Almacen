@@ -7,7 +7,8 @@ Estado el 25/12/2026:
 - entrega 3: completa en producción. El programa salió el 24/12/2026 y las siete migraciones se aplicaron el
   25/12/2026, con los interruptores de lectura de la tabla apagados;
 - entrega 5 (lotes, INV-14): servidor y pantalla hechos; migración aplicada en QA y probada en QA-A2 el
-  25/12/2026. Falta el paquete de producción y publicar;
+  25/12/2026; paquete de producción preparado y ensayado en la copia local. Falta aplicarlo en producción
+  y publicar (con autorización);
 - entrega 6 (comparador de proveedores, INV-27): **sin empezar**. La fase 4 no está terminada.
   Orden propuesto con la fase 5 en [21_PLAN_FASE_5.md](21_PLAN_FASE_5.md).
 
@@ -2556,7 +2557,31 @@ Cada función respondió en 186–388 ms. No hubo errores en el navegador ni nin
 - Lotes en la tabla nueva: 4 (2 estimados de QA-A1 y 2 de la prueba). Consumos: 2. Errores: 0.
 - La cuenta de pruebas está desactivada: bloqueada hasta 2100, sin membresía, sin perfil y con 0 sesiones.
 
+### Paquete de producción (25/12/2026)
+
+Detalle, orden y huellas en `supabase/production-migrations/inventario-fase4/README.md`, «Entrega 5 ·
+Paquete para producción». Resumen:
+
+- `PREFLIGHT_E5_lotes_solo_lectura.sql` y `POSTFLIGHT_E5_lotes_solo_lectura.sql`, solo lectura. La posterior
+  fija las huellas de QA de las 14 funciones, sus permisos, las 3 tablas, los 2 disparadores y 0 errores
+  (36 filas).
+- Comprobación previa en producción (solo lectura): no aplicada, dependencias presentes; 1 albarán
+  confirmado con 1 línea con lote, que al aplicar quedará como 1 lote «estimado»; 9 operaciones y 9
+  movimientos.
+- La copia local es fiel en lo que toca la migración: 30 de 32 huellas iguales y las 2 de venta solo cambian
+  en espacios y comentarios.
+- Ensayo con datos ficticios: aplicar (52 ms, sin cambiar movimientos, stock ni albaranes), posterior 36 de
+  36, repetir rechazado, deshacer y volver a aplicar idéntico, deshacer rechazado sin el paquete o con un
+  lote bloqueado, y el programa con las funciones de producción (albarán con lotes, venta del que caduca
+  antes, bloquear con motivo, merma del lote, buscar, anular albarán) con 0 errores y el stock igual a la
+  suma de los lotes.
+- En QA la posterior da 35 de 36 (la de «estimado» no cuadra por los lotes de la prueba en QA-A2, como debe).
+- Prueba que ata el paquete a la migración: `tests/inventario/inv14-paquete-produccion-contract.mjs`
+  (74 comprobaciones; falla si cambia una huella o falta algo en el deshacer).
+
 ### Pendiente
 
-1. Paquete de producción: comprobación previa y posterior, ensayo en la copia local de producción.
-2. Aplicar en producción y publicar el programa (con autorización).
+1. Aplicar la migración en producción, con la comprobación previa justo antes y la posterior después
+   (necesita autorización).
+2. Publicar el programa (`fuente.js?v=inv14l1-20261225`): PR de la rama a `main` y `main` → `release`
+   (necesita autorización).
