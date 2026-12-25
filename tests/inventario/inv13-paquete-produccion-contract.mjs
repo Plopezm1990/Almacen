@@ -73,10 +73,9 @@ for (const f of DESHACER) { const h = md5(leer(DIR + f)); check(`P5 ${f}: huella
 const orden = MIGS.map(([rel]) => seccion.indexOf(rel.split('/').pop()));
 check('P6a el orden de las migraciones es 1 → 3 → 4', orden.every((i) => i > 0) && orden[0] < orden[1] && orden[1] < orden[2], orden.join(','));
 check('P6b nombra la previa y la posterior', seccion.includes('PREFLIGHT_E4_recetas_solo_lectura.sql') && seccion.includes('POSTFLIGHT_E4_recetas_solo_lectura.sql'));
-const index = leer('index.html');
-const vFuente = (index.match(/fuente\.js\?v=([^"']+)/) || [])[1];
-const vMotor = (index.match(/inventario-motor-stock-v1\.js\?v=([^"']+)/) || [])[1];
-check('P6c dice qué versión del programa va con el paquete (la de index.html)', !!vFuente && !!vMotor && seccion.includes(vFuente) && seccion.includes(vMotor), `${vFuente} · ${vMotor}`);
+// El paquete ya está publicado: se fija la versión con la que salió, no la de index.html, que sigue avanzando.
+const vFuente = 'inv13p8-20261224', vMotor = 'inv13p7-20261224';
+check('P6c dice qué versión del programa salió con el paquete', seccion.includes(vFuente) && seccion.includes(vMotor), `${vFuente} · ${vMotor}`);
 check('P6d dice que el interruptor queda apagado', /interruptor[^\n]*apagado/i.test(seccion));
 check('P6e no usa db push ni migration repair', !/supabase\s+db\s+push|migration\s+repair/i.test(seccion.replace(/Nada de `db push` ni `migration repair`/g, '')));
 

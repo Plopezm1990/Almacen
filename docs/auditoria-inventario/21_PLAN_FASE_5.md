@@ -2,7 +2,8 @@
 
 Preparado el 25/12/2026. Concreta la fase 5 de
 [13_PLAN_DE_IMPLEMENTACION.md](13_PLAN_DE_IMPLEMENTACION.md#fase-5--rediseño-de-la-interfaz) con lo que hay hoy en el
-código y en las bases (solo lectura). **Es una propuesta: no se ha programado nada.**
+código y en las bases (solo lectura). El avance está en
+[22_AVANCE_FASE_5.md](22_AVANCE_FASE_5.md).
 
 **Objetivo:** que las tareas de cada día (dar de alta, contar, recibir, producir y saber qué hacer hoy) sean cortas y
 claras.
@@ -49,7 +50,7 @@ En QA hay 6 formas: `unidad` (343), `ud` (45), `kg` (22), `litro` (11), `botella
 
 | # | Entrega | Hallazgos | Tamaño | Riesgo | Toca la base |
 |---|---|---|---|---|---|
-| 1 | Unidades: una lista cerrada | INV-33 (unidad) | Pequeño | Medio | Por confirmar al empezar |
+| 1 | Unidades: una lista cerrada | INV-33 (unidad) | Pequeño | Medio | Sí: la función de «Fusionar» |
 | 2 | Nombres, tamaños y detalles | INV-21, 23, 24, 32 | Pequeño | Bajo | No |
 | 3 | Un solo selector de producto | INV-33 (selector) | Mediano | Bajo | No |
 | 4 | Formularios cortos | INV-22 | Mediano | Medio | No |

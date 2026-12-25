@@ -22278,7 +22278,7 @@ function RevisionUnidadesINV33({ productos, configurarCantidadesProducto, update
             f.decimales && h("span", { className: "block" }, "Decimales: No \u2192 S\xED"))),
         h(Btn, { variant: "ghost", small: true, disabled: guardando, ariaLabel: `Dejar ${f.nombre} como est\xE1`, onClick: () => updateProducto(f.id, { medidaRevisada: unidadCanonicaINV33(f.unidad) }) }, "Dejar como est\xE1")))),
       h("div", { className: "flex gap-2 flex-wrap" },
-        filas.length > 0 && h(Btn, { onClick: cambiar, disabled: guardando || !elegidas.length }, guardando ? "Guardando\u2026" : `Cambiar ${plural(elegidas.length, "producto", "productos")}`),
+        filas.length > 0 && h(Btn, { onClick: cambiar, disabled: guardando || !elegidas.length }, guardando ? "Guardando\u2026" : elegidas.length ? `Cambiar ${plural(elegidas.length, "producto", "productos")}` : "Cambiar"),
         h(Btn, { variant: "ghost", onClick: cerrar, disabled: guardando }, "Cerrar"))));
 }
 function Productos({ productos, proveedores, proveedorPorId, addProducto, updateProducto, deleteProducto, reactivarProducto, registrarSalida, clasificacionABC, almacenCongelado, movimientos = [], fichasCosto = [], updateFichaCosto, ajustarProductoPorOtro, leerHistorialPrecios = null, fotosProducto = null, configurarCantidadesProducto = null, totalCatalogoEmpresa = null, avisoCatalogoINV16 = null, fusionarProductos = null }) {

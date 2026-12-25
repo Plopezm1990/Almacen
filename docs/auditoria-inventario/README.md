@@ -16,4 +16,4 @@ Empieza por el [resumen ejecutivo](01_RESUMEN_EJECUTIVO.md).
 | [16](16_AVANCE_FASE_1.md) | Avance de la fase 1 (solo QA): qué está hecho y qué falta |
 | [17](17_AVANCE_FASE_2.md) · [18](18_AVANCE_FASE_3.md) | Avance de las fases 2 y 3 (publicadas en producción) |
 | [19](19_PLAN_FASE_4.md) · [20](20_AVANCE_FASE_4.md) | Plan de la fase 4 en 6 entregas y su avance |
-| [21](21_PLAN_FASE_5.md) | Plan de la fase 5 en 6 entregas (propuesta) |
+| [21](21_PLAN_FASE_5.md) · [22](22_AVANCE_FASE_5.md) | Plan de la fase 5 en 6 entregas y su avance |

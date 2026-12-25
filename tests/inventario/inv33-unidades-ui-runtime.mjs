@@ -238,6 +238,10 @@ check('R14 cambia los marcados y dice por qué falló el otro', p('a').unidad ==
   && /1 producto cambiado/.test(document.body.textContent) && /Jamón: Solo el Propietario o el Encargado/.test(document.body.textContent), document.body.textContent);
 await act(async () => [...document.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === 'Dejar Aceite como está').click());
 check('R15 «Dejar como está» lo quita de la lista sin tocar unidad ni decimales', p('b').medidaRevisada === 'litro' && p('b').unidad === 'litro' && p('b').fraccionable === false && !M.productosPorRevisarINV33(productos).some((x) => x.id === 'b'));
+productos = [CAT[2]];
+await act(async () => raiz.render(React.createElement(BancoRevision, { key: 'r1b' })));
+await act(async () => boton('Revisar').click());
+check('R15b sin nada marcado el botón no dice «0 productos» y está apagado', !!boton('Cambiar') && boton('Cambiar').disabled, [...document.querySelectorAll('button')].map((b) => b.textContent));
 productos = [CAT[3], CAT[4]];
 await act(async () => raiz.render(React.createElement(BancoRevision, { key: 'r2' })));
 check('R16 sin nada que revisar no aparece', document.getElementById('root').textContent === '');

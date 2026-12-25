@@ -109,10 +109,9 @@ for (const f of DESHACER) {
 const orden = MIGS.map(([rel]) => seccion.indexOf(rel.split('/').pop()));
 check('P6a el orden de las migraciones es el del repositorio', orden.every((i) => i > 0) && orden.every((i, k) => k === 0 || orden[k - 1] < i), orden.join(','));
 check('P6b nombra la previa y la posterior', seccion.includes(PRE) && seccion.includes(POST));
-const index = leer('index.html');
-const vFuente = (index.match(/fuente\.js\?v=([^"']+)/) || [])[1];
-const vBoot = (index.match(/index-storage-bootstrap\.js\?v=([^"']+)/) || [])[1];
-check('P6c dice qué versión del programa va con el paquete (la de index.html)', !!vFuente && !!vBoot && seccion.includes(vFuente) && seccion.includes(vBoot), `${vFuente} · ${vBoot}`);
+// El paquete ya está publicado: se fija la versión con la que salió, no la de index.html, que sigue avanzando.
+const vFuente = 'inv13p8-20261224', vBoot = 'inv16f-20261224';
+check('P6c dice qué versión del programa salió con el paquete', seccion.includes(vFuente) && seccion.includes(vBoot), `${vFuente} · ${vBoot}`);
 check('P6d dice que los interruptores de lectura de la tabla quedan apagados', /interruptor[^\n]*apagado/i.test(seccion));
 check('P6e no usa db push ni migration repair', !/supabase\s+db\s+push|migration\s+repair/i.test(seccion));
 
