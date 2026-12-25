@@ -60,10 +60,11 @@ function extraerTexto(texto, nombre) {
 const extraer = (texto, nombre) => extraerTexto(texto, nombre)?.codigo || null;
 
 // ---------- E ----------
-const PIEZAS = ['SECCION_DE_CAMPO_F5E4', 'seccionDeCampoF5E4', 'resumenAlergenosF5E4', 'SeccionPlegableF5E4', 'evitarBarraF5E4'];
+const PIEZAS = ['SECCION_DE_CAMPO_F5E4', 'seccionDeCampoF5E4', 'resumenAlergenosF5E4', 'resumenSeccionesProductoF5E4', 'SeccionPlegableF5E4', 'evitarBarraF5E4', 'enfocarCampoF5E4',
+  'alergenosDeRecetaF5E4', 'resumenOtrosCostesRecetaF5E4', 'resumenFichaTecnicaF5E4', 'resumenAlbaranF5E4'];
 const faltan = PIEZAS.filter((n) => !extraer(fuente, n) || extraer(fuente, n) !== extraer(espejo, n));
 check('E1 las piezas de los formularios cortos existen y la copia legible es idéntica', faltan.length === 0, faltan.join(', '));
-check('E2 la pantalla de Productos es idéntica en las dos copias', extraer(fuente, 'Productos') === extraer(espejo, 'Productos'));
+check('E2 las pantallas de Productos, Albaranes y Recetas son idénticas en las dos copias', ['Productos', 'Albaranes', 'FichasCosto'].every((n) => extraer(fuente, n) === extraer(espejo, n)));
 check('E3 index.html pide una versión nueva de fuente.js', /fuente\.js\?v=inv22f1-20261225/.test(leer('index.html')), (leer('index.html').match(/fuente\.js\?v=[^"]*/) || [''])[0]);
 if (faltan.length) { console.log(`\nINV22_FORMULARIOS=FAIL (${fallos})`); process.exit(1); }
 
@@ -311,6 +312,87 @@ const barraEdit = document.querySelector('[data-barra-guardar]');
 check('R12 la barra de Editar sigue fija y es la misma pieza', !!barraEdit && barraEdit.classList.contains('la-productos-acciones-fijas') && barraEdit.style.position === 'sticky' && /Guardar cambios/.test(textoDe(barraEdit)));
 const b2 = await probarBarra('Unidad del contenido');
 check('R12b en Editar, la barra tampoco tapa el campo con el foco', b2.tapado === 1 && b2.libre === 0, b2);
+
+
+// ---------- A y F: albarán y receta, con el mismo mecanismo de secciones ----------
+async function montarComponente(nombre, props) {
+  if (root) await act(async () => root.unmount());
+  document.body.innerHTML = '<div id="root"></div>';
+  root = createRoot(document.getElementById('root'));
+  await act(async () => root.render(React.createElement(cargar(nombre), props)));
+}
+const sinIds = (o) => { const { id, creadoEn, actualizadoEn, fechaCreacion, ...r } = o || {}; return r; };
+// Lo que guarda HOY el programa publicado con estos mismos datos (sacado de release con el mismo guion).
+const ALBARAN_PUBLICADO = { proveedorId: 'PR1', numero: 'A-77', fecha: '2026-12-20', totalPapel: '50.40', cargos: '3.20', cargosConcepto: 'Portes', cargosIva: '21', esFactura: true, numeroFactura: 'F-9', fechaFactura: '2026-12-21', pagada: false, fechaPago: '', lineas: [{ codigoProveedor: '', descripcion: 'Harina de trigo', unidad: 'unidad', tipoUnidad: 'unidad', cantidad: '', udsPorCaja: 1, precioPor: 'bulto', precioBruto: '', dtoPct: '', importe: 0, canon: '', ivaPct: 10, lote: '', caducidad: '', contenido: '', unidadContenido: '', productoId: '' }], estado: 'borrador' };
+const RECETA_PUBLICADA = { nombre: 'Galletas de mantequilla', seccion: 'Otros', productoVinculadoId: '', modoVenta: 'FABRICADO', rendimiento: 12, componentes: [{ productoId: '', nombre: 'Mantequilla', unidad: 'unidad', cantidad: '0.25', costoUnitario: '8', unidadEntrada: 'nativa' }], empaque: '0.40', manoObra: '1.50', tiempoElaboracionMinutos: '', otros: '0.10', gastosGenerales: '0.20', precioVenta: '', margenObjetivo: '65', iva: 10, redondear: true, alergenosExtra: ['huevos'], elaboracion: '1. Mezclar\n2. Hornear', tiempoElaboracion: '', conservacion: 'Lata 15 días', recetaVersion: null, precioCalculado: 1.0909090909090908, pvpConIva: 1.2 };
+
+const albaranesGuardados = [];
+await montarComponente('Albaranes', {
+  albaranes: [], proveedores: [{ id: 'PR1', nombre: 'Proveedor de prueba', activo: true, diasPago: 30 }], productos: [{ id: 'P1', nombre: 'Harina', unidad: 'kg', stock: 5, activo: true }],
+  proveedorPorId: (id) => (id === 'PR1' ? { id: 'PR1', nombre: 'Proveedor de prueba', diasPago: 30 } : null), buscarEnCatalogo: () => null,
+  guardarAlbaran: (a) => albaranesGuardados.push(JSON.parse(JSON.stringify(a))), eliminarAlbaran() {}, confirmarAlbaran: async () => ({ ok: true }), anularAlbaran: async () => ({ ok: true }),
+  marcarPagada() {}, duplicadosDe: () => ({}), desviacionesDePrecio: () => [], prefill: null, limpiarPrefill() {}, pedidoParaFotoIA: null, limpiarPedidoParaFotoIA() {},
+});
+await pulsar(/^Nuevo albarán$/);
+check('A1 en «Nuevo albarán» se ven proveedor, número, fecha y total del papel', ['Proveedor', 'Nº de albarán', 'Fecha', 'Total del papel'].every((l) => campo(l) && visible(campo(l))));
+check('A2 los cargos y la factura van en secciones cerradas', ['Cargos aparte de la mercancía', 'Facturación y pago'].every((t) => cabecera(t)?.getAttribute('aria-expanded') === 'false' && region(t)?.hidden === true) && !visible(campo('Concepto')));
+check('A3 sus cabeceras dicen lo que hay sin abrirlas', /Sin cargos/.test(textoDe(cabecera('Cargos aparte de la mercancía'))) && /no es la factura/.test(textoDe(cabecera('Facturación y pago'))),
+  [textoDe(cabecera('Cargos aparte de la mercancía')), textoDe(cabecera('Facturación y pago'))]);
+check('A4 las líneas del albarán siguen a la vista', !!campo('Descripción') && visible(campo('Descripción')));
+for (const [l, v] of [['Proveedor', 'PR1'], ['Nº de albarán', 'A-77'], ['Fecha', '2026-12-20'], ['Total del papel', '50.40'], ['Concepto', 'Portes'], ['Importe (€)', '3.20'], ['IVA del cargo', '21']]) await poner(l, v);
+await pulsar(/Este albarán NO es la factura/);
+check('A5 si es la factura y falta su número, la cabecera lo avisa', /falta el número/.test(textoDe(cabecera('Facturación y pago'))), textoDe(cabecera('Facturación y pago')));
+for (const [l, v] of [['Nº de factura', 'F-9'], ['Fecha de factura', '2026-12-21'], ['Descripción', 'Harina de trigo']]) await poner(l, v);
+await act(async () => cabecera('Cargos aparte de la mercancía').click());
+await act(async () => cabecera('Facturación y pago').click());
+check('A6 cerradas, las cabeceras resumen los cargos y la factura', /Portes: 3,20 €/.test(textoDe(cabecera('Cargos aparte de la mercancía'))) && /nº F-9/.test(textoDe(cabecera('Facturación y pago'))),
+  [textoDe(cabecera('Cargos aparte de la mercancía')), textoDe(cabecera('Facturación y pago'))]);
+await pulsar(/^Guardar como borrador$/);
+check('A7 «Guardar como borrador» guarda exactamente lo mismo que el programa publicado', albaranesGuardados.length === 1 && ordenado(sinIds(albaranesGuardados[0])) === ordenado(ALBARAN_PUBLICADO), sinIds(albaranesGuardados[0]));
+const barraAlbaran = boton(/^Guardar como borrador$/)?.parentElement;
+check('A8 la barra de guardar del albarán no es fija: no puede tapar ningún campo', !!barraAlbaran && barraAlbaran.style.position !== 'sticky' && barraAlbaran.style.position !== 'fixed');
+
+await montarComponente('Albaranes', {
+  albaranes: [], proveedores: [{ id: 'PR1', nombre: 'Proveedor de prueba', activo: true, diasPago: 30 }], productos: [{ id: 'P1', nombre: 'Harina', unidad: 'kg', stock: 5, activo: true }],
+  proveedorPorId: (id) => (id === 'PR1' ? { id: 'PR1', nombre: 'Proveedor de prueba', diasPago: 30 } : null), buscarEnCatalogo: () => null,
+  guardarAlbaran() {}, eliminarAlbaran() {}, anularAlbaran: async () => ({ ok: true }),
+  // El servidor rechaza la entrada porque falta el número de factura (el mismo error que da hoy confirmarAlbaran).
+  confirmarAlbaran: async () => ({ ok: false, codigo: 'campo_obligatorio', campo: 'numeroFactura', error: 'Indica el número de factura del proveedor.' }),
+  marcarPagada() {}, duplicadosDe: () => ({}), desviacionesDePrecio: () => [], prefill: null, limpiarPrefill() {}, pedidoParaFotoIA: null, limpiarPedidoParaFotoIA() {},
+});
+await pulsar(/^Nuevo albarán$/);
+for (const [l, v] of [['Proveedor', 'PR1'], ['Descripción', 'Harina de trigo'], ['Cantidad de bultos', '2']]) await poner(l, v);
+await pulsar(/Este albarán NO es la factura/);
+const facturaCerradaAntes = region('Facturación y pago')?.hidden === true;
+await pulsar(/^Dar entrada al almacén$/);
+await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+check('A9 si la entrada falla por el número de factura, la sección se abre, lo señala y lleva al campo',
+  facturaCerradaAntes && region('Facturación y pago')?.hidden === false && seccion('Facturación y pago')?.dataset.error === 'si' && /Revisa este apartado/.test(textoDe(cabecera('Facturación y pago'))) && document.activeElement?.name === 'numeroFactura',
+  { facturaCerradaAntes, abierta: region('Facturación y pago')?.hidden === false, error: seccion('Facturación y pago')?.dataset.error, foco: document.activeElement?.name, alerta: [...document.querySelectorAll('[role="alert"]')].map(textoDe) });
+
+const recetasGuardadas = [];
+await montarComponente('FichasCosto', {
+  fichasCosto: [], productos: [{ id: 'P1', nombre: 'Harina', unidad: 'kg', stock: 5, activo: true, costo: 1, alergenos: ['gluten'] }, { id: 'P2', nombre: 'Galleta', unidad: 'unidad', tipo: 'elaborado', stock: 0, activo: true, precioVenta: 2 }],
+  addFichaCosto: (r) => { recetasGuardadas.push(JSON.parse(JSON.stringify(r))); return { ok: true, id: 'F1' }; }, updateFichaCosto: () => ({ ok: true }), deleteFichaCosto() {}, updateProducto: () => ({ ok: true }), addProducto: (d) => ({ id: 'NP', ...d }),
+});
+await pulsar(/Nueva receta/);
+await pulsar(/^\+ Añadir ingrediente/);
+check('F1 en «Nueva receta» se ven el nombre, el rendimiento, los ingredientes y el margen', ['Nombre del producto / receta', 'Rendimiento', 'Nombre del ingrediente', 'Margen objetivo'].every((l) => campo(l) && visible(campo(l))));
+check('F2 otros costes, alérgenos y ficha técnica van en secciones cerradas', ['Otros costes', 'Alérgenos', 'Ficha técnica de elaboración'].every((t) => cabecera(t)?.getAttribute('aria-expanded') === 'false' && region(t)?.hidden === true) && !visible(campo('Empaque')) && !visible(campo('Pasos de elaboración')),
+  ['Otros costes', 'Alérgenos', 'Ficha técnica de elaboración'].map((t) => [t, cabecera(t)?.getAttribute('aria-expanded')]));
+check('F3 la cabecera de alérgenos de la receta dice que están sin revisar', /Sin revisar: ninguno marcado/.test(textoDe(cabecera('Alérgenos'))), textoDe(cabecera('Alérgenos')));
+for (const [l, v] of [['Nombre del producto / receta', 'Galletas de mantequilla'], ['Rendimiento', '12'], ['Nombre del ingrediente', 'Mantequilla'], ['Cantidad', '0.25'], ['Coste unidad', '8'], ['Empaque', '0.40'], ['Mano de obra', '1.50'], ['Otros costes', '0.10'], ['Gastos generales', '0.20']]) await poner(l, v);
+await pulsarAlergeno(/^\S*\s*Huevos$/);
+for (const [l, v] of [['Conservación', 'Lata 15 días'], ['Pasos de elaboración', '1. Mezclar\n2. Hornear'], ['Margen objetivo', '65']]) await poner(l, v);
+for (const t of ['Otros costes', 'Alérgenos', 'Ficha técnica de elaboración']) if (cabecera(t).getAttribute('aria-expanded') === 'true') await act(async () => cabecera(t).click());
+check('F4 cerradas, las cabeceras resumen lo que hay', /2,20 €/.test(textoDe(cabecera('Otros costes'))) && /Contiene: Huevos/.test(textoDe(cabecera('Alérgenos'))) && /2 pasos/.test(textoDe(cabecera('Ficha técnica de elaboración'))) && /Lata 15 días/.test(textoDe(cabecera('Ficha técnica de elaboración'))),
+  ['Otros costes', 'Alérgenos', 'Ficha técnica de elaboración'].map((t) => textoDe(cabecera(t))));
+check('F5 y la de alérgenos avisa de lo que sugiere el nombre (galletas → gluten)', /Revisa: .*Cereales con gluten/.test(textoDe(cabecera('Alérgenos'))), textoDe(cabecera('Alérgenos')));
+await pulsar(/^Guardar receta$/);
+await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+check('F6 «Guardar receta» guarda exactamente lo mismo que el programa publicado', recetasGuardadas.length === 1 && ordenado(sinIds(recetasGuardadas[0])) === ordenado(RECETA_PUBLICADA), sinIds(recetasGuardadas[0]));
+const barraReceta = boton(/^Guardar receta$/)?.parentElement;
+check('F7 la barra de guardar de la receta no es fija: no puede tapar ningún campo', !barraReceta || (barraReceta.style.position !== 'sticky' && barraReceta.style.position !== 'fixed'));
 
 await act(async () => root.unmount());
 console.log(`\nINV22_FORMULARIOS=${fallos ? 'FAIL' : 'OK'} (${fallos} fallos)`);

@@ -124123,6 +124123,52 @@ function enfocarCampoF5E4(prefijo, seccion, campo) {
     if (objetivo && typeof objetivo.focus === "function") objetivo.focus();
   }, 0);
 }
+// INV-22: secciones del albarán. Los errores del servidor traen el campo; si cae en una sección cerrada, se abre.
+var SECCION_DE_CAMPO_ALBARAN_F5E4 = {
+  cargos: "cargos",
+  cargosConcepto: "cargos",
+  cargosIva: "cargos",
+  esFactura: "factura",
+  numeroFactura: "factura",
+  fechaFactura: "factura"
+};
+function resumenAlbaranF5E4(alb, duplicados = {}) {
+  const a22 = alb || {};
+  const importe = Number(a22.cargos) || 0;
+  const concepto = String(a22.cargosConcepto || "").trim() || "Cargos";
+  const cargos = importe ? `${concepto}: ${fmt(importe)} \u20AC \xB7 IVA ${a22.cargosIva ?? 21} %` : "Sin cargos";
+  const fecha = String(a22.fechaFactura || "");
+  const fechaLegible = /^\d{4}-\d{2}-\d{2}$/.test(fecha) ? fecha.split("-").reverse().join("/") : fecha;
+  const repetida = duplicados && duplicados.factura ? " \xB7 Ya hay otra factura con ese n\xFAmero" : "";
+  let factura;
+  if (a22.esFactura !== true) factura = { texto: "Este albar\xE1n no es la factura", aviso: false };
+  else if (!String(a22.numeroFactura || "").trim()) factura = { texto: "Es la factura \xB7 falta el n\xFAmero", aviso: true };
+  else factura = { texto: `Es la factura \xB7 n\xBA ${String(a22.numeroFactura).trim()}${fechaLegible ? ` \xB7 ${fechaLegible}` : ""}${repetida}`, aviso: !!repetida };
+  return { cargos, factura };
+}
+// Alérgenos de una receta: los que heredan los ingredientes del catálogo más los añadidos a mano.
+function alergenosDeRecetaF5E4(form, productos = []) {
+  const ids = /* @__PURE__ */ new Set();
+  (form && form.componentes || []).forEach((c22) => {
+    if (!c22 || !c22.productoId) return;
+    const p22 = (productos || []).find((x3) => x3 && x3.id === c22.productoId);
+    (p22 && p22.alergenos || []).forEach((a22) => ids.add(a22));
+  });
+  (form && form.alergenosExtra || []).forEach((a22) => ids.add(a22));
+  return [...ids];
+}
+function resumenOtrosCostesRecetaF5E4(form) {
+  const f22 = form || {};
+  const total = ["empaque", "manoObra", "otros", "gastosGenerales"].reduce((s22, k22) => s22 + (Number(f22[k22]) || 0), 0);
+  const minutos = Number(f22.tiempoElaboracionMinutos) || 0;
+  return [total ? `Suman ${fmt(total)} \u20AC` : "Sin otros costes", minutos ? `${minutos} min de elaboraci\xF3n` : ""].filter(Boolean).join(" \xB7 ");
+}
+function resumenFichaTecnicaF5E4(form) {
+  const f22 = form || {};
+  const pasos = String(f22.elaboracion || "").split("\n").filter((l22) => l22.trim()).length;
+  const partes = [f22.tiempoElaboracion, f22.conservacion, pasos ? `${pasos} ${pasos === 1 ? "paso" : "pasos"}` : ""].filter((x22) => String(x22 || "").trim());
+  return partes.length ? partes.join(" \xB7 ") : "Sin rellenar";
+}
 function Bloque({ titulo, children }) {
   return /* @__PURE__ */ import_react4.default.createElement("div", { className: "mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px] font-semibold uppercase tracking-wider mb-2 pb-1", style: { color: C2.accent, borderBottom: `1px solid ${C2.line}` } }, titulo), children);
 }
@@ -125434,6 +125480,12 @@ function FichasCosto({ fichasCosto, productos, addFichaCosto, updateFichaCosto, 
   const [avisoCreado, setAvisoCreado] = (0, import_react4.useState)("");
   const [confirmarBorrarFicha, setConfirmarBorrarFicha] = (0, import_react4.useState)(null);
   const [guardandoINV13, setGuardandoINV13] = (0, import_react4.useState)(false);
+  // INV-22: otros costes, alérgenos y ficha técnica en secciones que se abren.
+  const [seccionesRecetaF5E4, setSeccionesRecetaF5E4] = (0, import_react4.useState)({});
+  const alternarRecetaF5E4 = (id) => setSeccionesRecetaF5E4((s22) => ({ ...s22, [id]: !s22[id] }));
+  (0, import_react4.useEffect)(() => {
+    setSeccionesRecetaF5E4({});
+  }, [showForm, editingId]);
   const [avisoRecetaINV13, setAvisoRecetaINV13] = (0, import_react4.useState)("");
   const [errorBorrarINV13, setErrorBorrarINV13] = (0, import_react4.useState)("");
   const [servidorINV13, setServidorINV13] = (0, import_react4.useState)({ estado: "cargando", activo: null, recetas: null });
@@ -125743,7 +125795,7 @@ function FichasCosto({ fichasCosto, productos, addFichaCosto, updateFichaCosto, 
       },
       c22.unidadEntrada === "contenido" ? `Poner en ${c22.unidad} en vez de ${productoDe(c22).unidadContenido}` : `Poner en ${productoDe(c22).unidadContenido} en vez de ${c22.unidad} (cada ${c22.unidad} trae ${productoDe(c22).contenido} ${productoDe(c22).unidadContenido})`
     ), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between pt-2", style: { borderTop: `1px solid ${C2.line}` } }, /* @__PURE__ */ import_react4.default.createElement("span", { className: "text-[12px]", style: { color: C2.inkSoft } }, "Subtotal de este ingrediente"), /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono font-semibold text-[13px]" }, "\u20AC", fmt((Number(c22.cantidad) || 0) * costoDe(c22)))));
-  }), /* @__PURE__ */ import_react4.default.createElement("button", { type: "button", onClick: addComponente, className: "text-[12.5px] font-medium mb-2", style: { color: C2.accent } }, "+ A\xF1adir ingrediente / insumo"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mb-4", style: { color: C2.inkSoft } }, "Si eliges el ingrediente del cat\xE1logo, su coste se toma autom\xE1ticamente y se actualiza solo cuando cambies el precio en Productos."), /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid md:grid-cols-4 gap-x-4" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Empaque (\u20AC, opcional)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", step: "0.01", value: form.empaque, onChange: (e2) => setForm({ ...form, empaque: e2.target.value }) })), /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Mano de obra (\u20AC, opcional)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", step: "0.01", value: form.manoObra, onChange: (e2) => setForm({ ...form, manoObra: e2.target.value }) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Tiempo de elaboraci\xF3n (minutos, opcional)" }, /* @__PURE__ */ import_react4.default.createElement(
+  }), /* @__PURE__ */ import_react4.default.createElement("button", { type: "button", onClick: addComponente, className: "text-[12.5px] font-medium mb-2", style: { color: C2.accent } }, "+ A\xF1adir ingrediente / insumo"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mb-4", style: { color: C2.inkSoft } }, "Si eliges el ingrediente del cat\xE1logo, su coste se toma autom\xE1ticamente y se actualiza solo cuando cambies el precio en Productos."), /* INV-22 */ /* @__PURE__ */ import_react4.default.createElement(SeccionPlegableF5E4, { id: "f5e4-receta-costes", titulo: "Otros costes", resumen: resumenOtrosCostesRecetaF5E4(form), abierta: !!seccionesRecetaF5E4.costes, onAlternar: () => alternarRecetaF5E4("costes") }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid md:grid-cols-4 gap-x-4" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Empaque (\u20AC, opcional)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", step: "0.01", value: form.empaque, onChange: (e2) => setForm({ ...form, empaque: e2.target.value }) })), /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Mano de obra (\u20AC, opcional)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", step: "0.01", value: form.manoObra, onChange: (e2) => setForm({ ...form, manoObra: e2.target.value }) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Tiempo de elaboraci\xF3n (minutos, opcional)" }, /* @__PURE__ */ import_react4.default.createElement(
     Input,
     {
       type: "number",
@@ -125760,7 +125812,7 @@ function FichasCosto({ fichasCosto, productos, addFichaCosto, updateFichaCosto, 
       style: { color: C2.accent }
     },
     "Usar este valor"
-  )), form.tiempoElaboracionMinutos && costePorHoraEquipo === null && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px] mb-3 -mt-2", style: { color: C2.inkSoft } }, "No se puede sugerir mano de obra todav\xEDa: falta registrar n\xF3minas o fichajes de este mes en Coste de Personal.")), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Otros costes (\u20AC, opcional)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", step: "0.01", value: form.otros, onChange: (e2) => setForm({ ...form, otros: e2.target.value }) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Gastos generales de esta producci\xF3n (\u20AC, opcional)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", step: "0.01", value: form.gastosGenerales, onChange: (e2) => setForm({ ...form, gastosGenerales: e2.target.value }), placeholder: "Parte de luz, horno\u2026" }))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] font-semibold mb-2 pt-2", style: { borderTop: `1px solid ${C2.line}` } }, "Al\xE9rgenos"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "rounded-lg p-3 mb-3", style: { background: C2.bg, border: `1px solid ${C2.line}` } }, (() => {
+  )), form.tiempoElaboracionMinutos && costePorHoraEquipo === null && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px] mb-3 -mt-2", style: { color: C2.inkSoft } }, "No se puede sugerir mano de obra todav\xEDa: falta registrar n\xF3minas o fichajes de este mes en Coste de Personal.")), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Otros costes (\u20AC, opcional)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", step: "0.01", value: form.otros, onChange: (e2) => setForm({ ...form, otros: e2.target.value }) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Gastos generales de esta producci\xF3n (\u20AC, opcional)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", step: "0.01", value: form.gastosGenerales, onChange: (e2) => setForm({ ...form, gastosGenerales: e2.target.value }), placeholder: "Parte de luz, horno\u2026" })))), /* @__PURE__ */ import_react4.default.createElement(SeccionPlegableF5E4, { id: "f5e4-receta-alergenos", titulo: "Al\xE9rgenos", resumen: resumenAlergenosF5E4(alergenosDeRecetaF5E4(form, productos), form.nombre).texto, aviso: resumenAlergenosF5E4(alergenosDeRecetaF5E4(form, productos), form.nombre).aviso, abierta: !!seccionesRecetaF5E4.alergenos, onAlternar: () => alternarRecetaF5E4("alergenos") }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "rounded-lg p-3 mb-3", style: { background: C2.bg, border: `1px solid ${C2.line}` } }, (() => {
     const heredados = /* @__PURE__ */ new Set();
     (form.componentes || []).forEach((c22) => {
       if (!c22.productoId) return;
@@ -125779,7 +125831,7 @@ function FichasCosto({ fichasCosto, productos, addFichaCosto, updateFichaCosto, 
         nombreParaSugerir: form.nombre
       }
     ));
-  })()), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] font-semibold mb-2 pt-2", style: { borderTop: `1px solid ${C2.line}` } }, "Ficha t\xE9cnica de elaboraci\xF3n (opcional)"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid grid-cols-2 gap-x-3" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Tiempo de elaboraci\xF3n" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: form.tiempoElaboracion, onChange: (e2) => setForm({ ...form, tiempoElaboracion: e2.target.value }), placeholder: "20 min" })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Conservaci\xF3n" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: form.conservacion, onChange: (e2) => setForm({ ...form, conservacion: e2.target.value }), placeholder: "Refrigerado 2 d\xEDas" }))), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Pasos de elaboraci\xF3n" }, /* @__PURE__ */ import_react4.default.createElement(
+  })())), /* @__PURE__ */ import_react4.default.createElement(SeccionPlegableF5E4, { id: "f5e4-receta-ficha", titulo: "Ficha t\xE9cnica de elaboraci\xF3n", resumen: resumenFichaTecnicaF5E4(form), abierta: !!seccionesRecetaF5E4.ficha, onAlternar: () => alternarRecetaF5E4("ficha") }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid grid-cols-2 gap-x-3" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Tiempo de elaboraci\xF3n" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: form.tiempoElaboracion, onChange: (e2) => setForm({ ...form, tiempoElaboracion: e2.target.value }), placeholder: "20 min" })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Conservaci\xF3n" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: form.conservacion, onChange: (e2) => setForm({ ...form, conservacion: e2.target.value }), placeholder: "Refrigerado 2 d\xEDas" }))), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Pasos de elaboraci\xF3n" }, /* @__PURE__ */ import_react4.default.createElement(
     "textarea",
     {
       value: form.elaboracion,
@@ -125788,7 +125840,7 @@ function FichasCosto({ fichasCosto, productos, addFichaCosto, updateFichaCosto, 
       className: "w-full rounded-lg p-2 text-[12.5px]",
       style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink, height: 100, resize: "vertical" }
     }
-  )), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px] mb-3", style: { color: C2.inkSoft } }, "Sirve para que cualquiera del equipo elabore el producto igual. Se imprime junto con la ficha."), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] font-semibold mb-2 pt-2", style: { borderTop: `1px solid ${C2.line}` } }, "C\xE1lculo del precio de venta"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid grid-cols-3 gap-x-3" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Margen objetivo (%)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", step: "1", value: form.margenObjetivo, onChange: (e2) => setForm({ ...form, margenObjetivo: e2.target.value }) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "IVA (%)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", step: "1", value: form.iva, onChange: (e2) => setForm({ ...form, iva: e2.target.value }) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Redondeo" }, /* @__PURE__ */ import_react4.default.createElement(
+  )), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px] mb-3", style: { color: C2.inkSoft } }, "Sirve para que cualquiera del equipo elabore el producto igual. Se imprime junto con la ficha.")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] font-semibold mb-2 pt-2", style: { borderTop: `1px solid ${C2.line}` } }, "C\xE1lculo del precio de venta"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid grid-cols-3 gap-x-3" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Margen objetivo (%)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", step: "1", value: form.margenObjetivo, onChange: (e2) => setForm({ ...form, margenObjetivo: e2.target.value }) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "IVA (%)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", step: "1", value: form.iva, onChange: (e2) => setForm({ ...form, iva: e2.target.value }) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Redondeo" }, /* @__PURE__ */ import_react4.default.createElement(
     "button",
     {
       type: "button",
@@ -127359,6 +127411,22 @@ function Albaranes({
   const [alb, setAlb] = (0, import_react4.useState)(null);
   const [error, setError] = (0, import_react4.useState)("");
   const [errorAnulacionINV03, setErrorAnulacionINV03] = (0, import_react4.useState)("");
+  // INV-22: cargos y factura en secciones que se abren; si el servidor rechaza un campo de una, se abre y lo señala.
+  const [seccionesAlbF5E4, setSeccionesAlbF5E4] = (0, import_react4.useState)({});
+  const [errorSeccionAlbF5E4, setErrorSeccionAlbF5E4] = (0, import_react4.useState)(null);
+  const alternarAlbF5E4 = (id) => setSeccionesAlbF5E4((s22) => ({ ...s22, [id]: !s22[id] }));
+  const idAlbF5E4 = alb ? alb.id : null;
+  (0, import_react4.useEffect)(() => {
+    setSeccionesAlbF5E4({});
+    setErrorSeccionAlbF5E4(null);
+  }, [idAlbF5E4]);
+  function senalarErrorAlbF5E4(resultado) {
+    const sec = seccionDeCampoF5E4(resultado && resultado.campo, SECCION_DE_CAMPO_ALBARAN_F5E4);
+    setErrorSeccionAlbF5E4(sec);
+    if (!sec) return;
+    setSeccionesAlbF5E4((s22) => ({ ...s22, [sec]: true }));
+    enfocarCampoF5E4("f5e4-alb", sec, resultado.campo);
+  }
   const [avisos, setAvisos] = (0, import_react4.useState)(null);
   const [entradaResumen, setEntradaResumen] = (0, import_react4.useState)(null);
   const [filtroMes, setFiltroMes] = (0, import_react4.useState)("");
@@ -127768,6 +127836,7 @@ function Albaranes({
       return;
     }
     setError("");
+    setErrorSeccionAlbF5E4(null);
     setProcesandoEntrada(true);
     try {
       const asegurado = asegurarProveedor(alb);
@@ -127782,6 +127851,7 @@ function Albaranes({
       const resultado = await confirmarAlbaran(limpio);
       if (resultado && resultado.ok === false) {
         setError(resultado.error || "No se pudo registrar la recepción del pedido.");
+        senalarErrorAlbF5E4(resultado);
         return;
       }
       const lineasRecibidas = Array.isArray(resultado?.lineasResueltas) && resultado.lineasResueltas.length
@@ -128043,9 +128113,10 @@ function Albaranes({
     },
     /* @__PURE__ */ import_react4.default.createElement("option", { value: "" }, deteccionActual && deteccionActual.estado === "nuevo" && deteccionActual.datos ? `Nuevo: ${deteccionActual.datos.nombre}` : "Selecciona\u2026"),
     proveedoresParaElegirINV30(proveedores, alb.proveedorId).map((p22) => /* @__PURE__ */ import_react4.default.createElement("option", { key: p22.id, value: p22.id }, nombreProveedorOpcionINV30(p22)))
-  )), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "N\xBA de albar\xE1n" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: alb.numero, onChange: (e2) => setAlb({ ...alb, numero: e2.target.value }), disabled: bloqueado, placeholder: "ALENDUO26027571" }), duplicados.albaran && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mt-1", style: { color: C2.amber } }, "\u26A0 Ya hay un albar\xE1n con ese n\xFAmero de este proveedor (del ", duplicados.albaran.fecha, "). Si no es una correcci\xF3n, puede que lo est\xE9s registrando dos veces.")), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Fecha" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "date", value: alb.fecha, onChange: (e2) => setAlb({ ...alb, fecha: e2.target.value }), disabled: bloqueado })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Total del papel (\u20AC)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", step: "0.01", value: alb.totalPapel, onChange: (e2) => setAlb({ ...alb, totalPapel: e2.target.value }), disabled: bloqueado, placeholder: "116,41" }))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] font-semibold mb-2 pt-2", style: { borderTop: `1px solid ${C2.line}`, color: C2.inkSoft } }, "Cargos aparte de la mercanc\xEDa (opcional)"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid md:grid-cols-3 gap-x-3" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Concepto" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: alb.cargosConcepto || "", onChange: (e2) => setAlb({ ...alb, cargosConcepto: e2.target.value }), disabled: bloqueado, placeholder: "Portes, Punto Verde, envases\u2026" })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Importe (\u20AC)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", step: "0.01", value: alb.cargos || "", onChange: (e2) => setAlb({ ...alb, cargos: e2.target.value }), disabled: bloqueado, placeholder: "0,47" })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "IVA del cargo (%)" }, /* @__PURE__ */ import_react4.default.createElement(
+  )), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "N\xBA de albar\xE1n" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: alb.numero, onChange: (e2) => setAlb({ ...alb, numero: e2.target.value }), disabled: bloqueado, placeholder: "ALENDUO26027571" }), duplicados.albaran && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mt-1", style: { color: C2.amber } }, "\u26A0 Ya hay un albar\xE1n con ese n\xFAmero de este proveedor (del ", duplicados.albaran.fecha, "). Si no es una correcci\xF3n, puede que lo est\xE9s registrando dos veces.")), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Fecha" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "date", value: alb.fecha, onChange: (e2) => setAlb({ ...alb, fecha: e2.target.value }), disabled: bloqueado })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Total del papel (\u20AC)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", step: "0.01", value: alb.totalPapel, onChange: (e2) => setAlb({ ...alb, totalPapel: e2.target.value }), disabled: bloqueado, placeholder: "116,41" }))), /* INV-22 */ /* @__PURE__ */ import_react4.default.createElement(SeccionPlegableF5E4, { id: "f5e4-alb-cargos", titulo: "Cargos aparte de la mercanc\xEDa", resumen: resumenAlbaranF5E4(alb).cargos, error: errorSeccionAlbF5E4 === "cargos", abierta: !!seccionesAlbF5E4.cargos, onAlternar: () => alternarAlbF5E4("cargos") }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid md:grid-cols-3 gap-x-3" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Concepto" }, /* @__PURE__ */ import_react4.default.createElement(Input, { name: "cargosConcepto", value: alb.cargosConcepto || "", onChange: (e2) => setAlb({ ...alb, cargosConcepto: e2.target.value }), disabled: bloqueado, placeholder: "Portes, Punto Verde, envases\u2026" })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Importe (\u20AC)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", step: "0.01", name: "cargos", value: alb.cargos || "", onChange: (e2) => setAlb({ ...alb, cargos: e2.target.value }), disabled: bloqueado, placeholder: "0,47" })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "IVA del cargo (%)" }, /* @__PURE__ */ import_react4.default.createElement(
     "select",
     {
+      name: "cargosIva",
       value: alb.cargosIva ?? 21,
       onChange: (e2) => setAlb({ ...alb, cargosIva: e2.target.value }),
       disabled: bloqueado,
@@ -128053,7 +128124,7 @@ function Albaranes({
       style: { border: `1px solid ${C2.line}`, background: C2.surface }
     },
     TIPOS_IVA.map((t22) => /* @__PURE__ */ import_react4.default.createElement("option", { key: t22, value: t22 }, t22, "%"))
-  ))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, "Estos cargos no entran en el coste de los productos: solo sirven para que el total cuadre con el papel."), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] font-semibold mb-2 pt-3 mt-1", style: { borderTop: `1px solid ${C2.line}`, color: C2.inkSoft } }, "Facturaci\xF3n y pago"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center gap-2 mb-2" }, /* @__PURE__ */ import_react4.default.createElement(
+  ))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, "Estos cargos no entran en el coste de los productos: solo sirven para que el total cuadre con el papel.")), /* @__PURE__ */ import_react4.default.createElement(SeccionPlegableF5E4, { id: "f5e4-alb-factura", titulo: "Facturaci\xF3n y pago", resumen: resumenAlbaranF5E4(alb, duplicados).factura.texto, aviso: resumenAlbaranF5E4(alb, duplicados).factura.aviso, error: errorSeccionAlbF5E4 === "factura", abierta: !!seccionesAlbF5E4.factura, onAlternar: () => alternarAlbF5E4("factura") }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center gap-2 mb-2" }, /* @__PURE__ */ import_react4.default.createElement(
     "button",
     {
       type: "button",
@@ -128067,7 +128138,7 @@ function Albaranes({
       }
     },
     alb.esFactura === true ? "\u2713 Este albar\xE1n es tambi\xE9n la factura" : "Este albar\xE1n NO es la factura (a\xFAn no ha llegado)"
-  )), alb.esFactura === true && /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid md:grid-cols-3 gap-x-3" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "N\xBA de factura (obligatorio)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: alb.numeroFactura || "", onChange: (e2) => setAlb({ ...alb, numeroFactura: e2.target.value }), disabled: bloqueado, placeholder: alb.numero || "s/n" }), duplicados.factura && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mt-1", style: { color: C2.amber } }, "\u26A0 Ya hay una factura con ese n\xFAmero de este proveedor (del ", duplicados.factura.fechaFactura || duplicados.factura.fecha, ").")), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Fecha de factura" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "date", value: alb.fechaFactura || alb.fecha, onChange: (e2) => setAlb({ ...alb, fechaFactura: e2.target.value }), disabled: bloqueado })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: `Vencimiento (${proveedorPorId(alb.proveedorId)?.diasPago ? proveedorPorId(alb.proveedorId).diasPago + " d\xEDas" : "sin d\xEDas de pago"})` }, /* @__PURE__ */ import_react4.default.createElement(
+  )), alb.esFactura === true && /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid md:grid-cols-3 gap-x-3" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "N\xBA de factura (obligatorio)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { name: "numeroFactura", value: alb.numeroFactura || "", onChange: (e2) => setAlb({ ...alb, numeroFactura: e2.target.value }), disabled: bloqueado, placeholder: alb.numero || "s/n" }), duplicados.factura && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mt-1", style: { color: C2.amber } }, "\u26A0 Ya hay una factura con ese n\xFAmero de este proveedor (del ", duplicados.factura.fechaFactura || duplicados.factura.fecha, ").")), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Fecha de factura" }, /* @__PURE__ */ import_react4.default.createElement(Input, { name: "fechaFactura", type: "date", value: alb.fechaFactura || alb.fecha, onChange: (e2) => setAlb({ ...alb, fechaFactura: e2.target.value }), disabled: bloqueado })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: `Vencimiento (${proveedorPorId(alb.proveedorId)?.diasPago ? proveedorPorId(alb.proveedorId).diasPago + " d\xEDas" : "sin d\xEDas de pago"})` }, /* @__PURE__ */ import_react4.default.createElement(
     Input,
     {
       readOnly: true,
@@ -128080,7 +128151,7 @@ function Albaranes({
       })(),
       style: { background: C2.bg, color: C2.inkSoft }
     }
-  ))), bloqueado && alb.esFactura === true && /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between pt-2 mt-1", style: { borderTop: `1px solid ${C2.line}` } }, /* @__PURE__ */ import_react4.default.createElement("span", { className: "text-[12.5px]" }, alb.pagada ? `Pagada el ${alb.fechaPago}` : "Pendiente de pago"), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: alb.pagada ? "ghost" : "primary", onClick: () => {
+  )))), bloqueado && alb.esFactura === true && /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between pt-2 mt-1", style: { borderTop: `1px solid ${C2.line}` } }, /* @__PURE__ */ import_react4.default.createElement("span", { className: "text-[12.5px]" }, alb.pagada ? `Pagada el ${alb.fechaPago}` : "Pendiente de pago"), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: alb.pagada ? "ghost" : "primary", onClick: () => {
     marcarPagada(alb.id, !alb.pagada);
     setAlb({ ...alb, pagada: !alb.pagada });
   } }, alb.pagada ? "Marcar como pendiente" : "Marcar como pagada"))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] font-medium mb-2", style: { color: C2.inkSoft } }, "L\xEDneas del albar\xE1n"), alb.lineas.map((ln2, idx) => {
