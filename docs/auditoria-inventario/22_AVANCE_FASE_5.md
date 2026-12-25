@@ -593,6 +593,17 @@ escribir. El guion del navegador dejaba pasar solo las lecturas: cualquier otra 
 - **Al terminar:** la cuenta de pruebas quedó desactivada, sin sesiones abiertas y con una contraseña nueva al azar
   que nadie conoce. Las once cifras de QA son iguales a las de partida, así que QA-A1 y QA-A2 quedan como estaban.
 
+### Preparación de la publicación (25/12/2026)
+
+- **Sin migración.** Respecto a `release` cambian `fuente.js` y su copia, `index.html`, el validador del manifiesto,
+  las pruebas y la documentación. Nada bajo `supabase/`.
+- **El programa no llama a nada nuevo del servidor.** En el diff de `fuente.js` no se añade ni se quita ninguna
+  llamada (`rpc`, `from`, `functions.invoke`).
+- **Versión que pedirá la web:** `fuente.js?v=inv22f1-20261225`. El resto de archivos con versión no cambia.
+- `release` y `main` ya forman parte de la historia de la rama, así que la fusión sale sin conflictos.
+- PR de la rama a `main`. Después, PR de `main` a `release`. Fusionar cualquiera de las dos necesita la autorización
+  del propietario.
+
 ### Siguiente paso
 
-Preparar la publicación de la entrega 4 (sin migración), cuando el propietario lo autorice.
+Fusionar las PR y publicar, cuando el propietario lo autorice.
