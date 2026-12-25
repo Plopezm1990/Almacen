@@ -2469,3 +2469,49 @@ Empezada el 25/12/2026. Plan en `19_PLAN_FASE_4.md`, «Entrega 5».
 - **Lo que no cubre.** Las entradas que no son de albarán (devolución de cliente, recuento al alza,
   traspaso recibido, producción) no crean lote: el stock sin lote existe y los lotes nunca suman más que
   el stock. El traspaso entre locales apunta el lote de salida, pero el local de destino no recibe lote.
+
+### Servidor (hecho, sin aplicar en QA ni en producción)
+
+- Migración `supabase/migrations/20261229100000_inv14_lotes.sql` y su deshacer
+  `supabase/production-migrations/inventario-fase4/R14_deshacer_inv14_lotes.sql` (se niega si hay algún
+  lote bloqueado).
+- Prueba `tests/inventario/inv14-lotes-pglite-contract.mjs`, con las funciones de venta reales: lotes de
+  antes estimados, creación al confirmar, el que caduca antes primero, anular devuelve al lote, merma por
+  lote, bloqueo y permisos, sin fecha al final, producción, traspaso, devolución, anulación de la entrada
+  y nueva confirmación, búsqueda en menos de 1 s, reparto fallido que no para la venta y se corrige solo,
+  los lotes nunca suman más que el stock, deshacer y volver a aplicar. Cinco averías hechas a propósito
+  las detecta.
+
+### Pantalla (hecho)
+
+- **Sin servidor de lotes, todo sigue igual.** El programa pide los lotes del local abierto
+  (`inv14_lotes_local`). Mientras la migración no esté aplicada (o sin conexión) no aparece nada nuevo y
+  las caducidades siguen con la cuenta de siempre.
+- **Caducidades.** En el local abierto, «Caducidades próximas» usa lo que queda de verdad en cada lote y
+  marca «· bloqueado». Los demás locales siguen con la cuenta del equipo.
+- **Buscar un lote.** Botón en Mermas y en «Caducidades próximas» (diseño clásico del inicio). Se escribe
+  el código del lote o el número del albarán y cada lote sale con producto, proveedor, albarán y día de
+  entrada, caducidad, recibido, lo que queda, «En qué se usó» (ventas, mermas, traspasos…) y la lista de
+  movimientos con fecha y hora; lo devuelto por una anulación se ve como «Devuelto al lote». Los lotes de
+  antes dicen «Cantidad estimada» y que lo anterior no aparece.
+- **Bloquear.** Propietario o Encargado: «Bloquear lote» pide el motivo (sin motivo no deja y vuelve al
+  campo), «Desbloquear» no lo pide. Un lote bloqueado con saldo ofrece «Apuntar lo que queda como merma»
+  con confirmación; la merma va contra ese lote.
+- **Caja.** Al añadir un producto con un lote bloqueado sale un aviso ámbar con el lote y el motivo, que
+  se cierra con «Entendido». La venta no se para.
+- Prueba `tests/inventario/inv14-lotes-ui-runtime.mjs` (59 comprobaciones): piezas iguales en `fuente.js`
+  y en la copia legible, reglas, y el buscador real montado contra un servidor falso. Al romper a
+  propósito el motivo obligatorio, el filtro de caducidades, la búsqueda vacía o el aviso de caja, falla.
+- `index.html` pide `fuente.js?v=inv14l1-20261225`.
+- Chromium (modo local con un servidor de lotes simulado): sin servidor no aparece el botón; con
+  servidor aparece en Mermas, el simulacro de retirada (abrir, buscar «L-24», ver dos lotes con
+  procedencia y destinos) tarda unos 250 ms con 120 ms de red simulada, sin desbordar a 1440, 820 y
+  390 px y sin errores. Bloquear no se pudo mirar allí porque el modo local no tiene cargo; lo cubre la
+  prueba anterior.
+- Batería completa: 544 de 544 en verde.
+
+### Pendiente
+
+1. Aplicar la migración en QA (con autorización) y probarla en QA-A2 con la cuenta de pruebas.
+2. Paquete de producción: comprobación previa y posterior, ensayo en la copia local de producción.
+3. Publicar el programa (con autorización).
