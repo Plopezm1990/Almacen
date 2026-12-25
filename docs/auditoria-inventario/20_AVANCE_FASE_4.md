@@ -2425,3 +2425,47 @@ Propietario lo encienda en Fichas, se vende exactamente como antes.
   25/12/2026: ver «Aplicación en producción (25/12/2026)» en la entrega 3.)
 - `main` queda un commit por detrás de `release`: la fusión de la PR 299. Se iguala con la próxima PR de
   la rama a `main`.
+
+## Entrega 5 — Lotes con saldo y retirada (INV-14)
+
+Empezada el 25/12/2026. Plan en `19_PLAN_FASE_4.md`, «Entrega 5».
+
+### Punto de partida (25/12/2026, solo lectura)
+
+- El albarán guarda en cada línea el lote y la caducidad. El servidor no sabe nada de lotes: ninguna
+  función los menciona y la entrada de stock (`registrar_entrada_stock`) suma las líneas por producto.
+- Lo que hoy queda de cada lote lo calcula el programa en el equipo: resta las mermas apuntadas a ese
+  lote y, si el stock es menor que la suma de los lotes, quita la diferencia al que caduca antes. Es una
+  estimación: las ventas no dicen de qué lote salen y no hay forma de retirar un lote.
+- Orden real al confirmar un albarán: primero se apunta la entrada de stock en el servidor
+  (operación `pm10-recepcion-albaran:<albarán>`, o `…:r<n>` si se volvió a confirmar tras anularlo) y
+  después llega el albarán a `albaranes_empresa`.
+- Datos: QA tiene 3 líneas de albarán con lote o caducidad; producción, 1. Las 7 mermas por lote de QA
+  llevan `datos.loteId` con la clave que usa hoy el programa (`<albarán>-<línea>-<código o descripción>`).
+
+### Diseño
+
+- **Lotes en el servidor.** Tabla `inv14_lotes`: un lote por línea de albarán confirmado que tenga lote
+  o caducidad, con producto, proveedor, número y fecha del albarán, cantidad recibida, saldo, «estimado»
+  y «bloqueado» (motivo, quién y cuándo). Se crea cuando el albarán llega confirmado y su entrada de
+  stock existe y no está anulada. Si al crearlo ya no hay tanto stock, el saldo no pasa del stock.
+- **Cada salida resta del lote que caduca antes.** Un disparador en `movimientos_stock` reparte cada
+  salida (venta, producción, merma, traspaso, recuento a la baja, consumo interno, devolución al
+  proveedor, fusión) entre los lotes del producto: primero el que caduca antes, los que no tienen fecha
+  al final. Una merma que dice de qué lote es resta de ese lote primero. Los lotes bloqueados se saltan;
+  si solo queda el bloqueado, se resta igual y queda marcado («se usó estando bloqueado»), porque el
+  stock ya salió. Cada reparto queda apuntado en `inv14_lote_consumos`.
+- **Anular devuelve al mismo lote.** Si se anula una venta (o cualquier salida), lo restado vuelve a los
+  lotes de los que salió. Si se anula la entrada del albarán, sus lotes quedan anulados con saldo 0.
+- **Nunca para una venta.** Si el reparto falla, la venta sigue y el fallo queda apuntado para revisarlo.
+- **Buscar un lote.** `inv14_buscar_lote` devuelve, para un código de lote o número de albarán:
+  producto, proveedor, fecha, recibido, lo que queda y en qué se usó (ventas, producciones, mermas,
+  traspasos…), con fecha y cantidad de cada movimiento.
+- **Bloquear un lote.** `inv14_bloquear_lote` (Propietario o Encargado del local, motivo obligatorio).
+  En caja, al añadir un producto con un lote bloqueado que aún tiene saldo, sale un aviso; la venta no
+  se bloquea, porque la caja no sabe qué unidad física se vende.
+- **Lotes ya recibidos.** La migración crea los lotes de los albaranes confirmados con la misma cuenta
+  que hace hoy el programa y los marca «estimado».
+- **Lo que no cubre.** Las entradas que no son de albarán (devolución de cliente, recuento al alza,
+  traspaso recibido, producción) no crean lote: el stock sin lote existe y los lotes nunca suman más que
+  el stock. El traspaso entre locales apunta el lote de salida, pero el local de destino no recibe lote.
