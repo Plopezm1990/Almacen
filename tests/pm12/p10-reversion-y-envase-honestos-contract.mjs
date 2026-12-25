@@ -91,7 +91,7 @@ const src = fs.readFileSync('fuente.js', 'utf8');
 
   assert.doesNotMatch(dialogo, /ficha\(s\) de costo que usan este producto/,
     '"1 ficha(s) ... que usan" no es como se habla');
-  assert.match(dialogo, /avisoContenido\.fichas\.length === 1 \? "Hay 1 ficha de costo que usa este producto\."/,
+  assert.match(dialogo, /avisoContenido\.fichas\.length === 1 \? "Hay 1 receta que usa este producto\."/,
     'con una ficha, en singular');
 
   assert.match(dialogo, /fmt\(cantAntes\), " \\u2192 ", fmt\(cantAntes \* factorAviso\)/,

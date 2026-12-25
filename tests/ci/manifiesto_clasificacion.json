@@ -1,15 +1,15 @@
 {
   "schema": "la-suite-puerta-ci-inventario-v1",
-  "total_inventory": 574,
+  "total_inventory": 577,
   "expected_counts": {
-    "active_contract": 554,
+    "active_contract": 557,
     "historical_expected_fail": 1,
     "utility": 14,
     "diagnostic": 5
   },
   "expected_environment_counts": {
     "node": {
-      "active_contract": 457,
+      "active_contract": 460,
       "historical_expected_fail": 0,
       "utility": 12,
       "diagnostic": 5
@@ -2862,6 +2862,21 @@
     },
     {
       "path": "tests/inventario/inv33-paquete-produccion-contract.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/inventario/inv24-glosario-static-contract.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/inventario/inv23-tamanos-static-contract.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/inventario/inv32-detalles-static-contract.mjs",
       "classification": "active_contract",
       "environment": "node"
     },

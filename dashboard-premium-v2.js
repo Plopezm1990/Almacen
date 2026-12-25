@@ -40,7 +40,7 @@ const css=`
   .la-dashboard-v2 .la-dashboard-brand{width:96px;height:78px;border-radius:0;background:transparent}
   .la-dashboard-v2 h2{font-size:27px;line-height:1.08;letter-spacing:-.035em}
   .la-quick-actions{grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
-  .la-quick-action{min-height:67px;padding:7px 2px;border-radius:12px;font-size:9px}
+  .la-quick-action{min-height:67px;padding:7px 2px;border-radius:12px;font-size:12px}
   .la-quick-action .la-qa-icon{font-size:19px}
   .la-premium-alerts{grid-template-columns:1fr}
   #cargando .logo-suite{width:min(72vw,330px)}
@@ -81,7 +81,7 @@ const ROUTES={
   caja:{targets:['Arqueo de caja'],sections:['Más'],expected:['Arqueo de caja']},
   productos:{targets:['Productos'],sections:['Almacén'],expected:['Productos']},
   inventario:{targets:['Inventario ciego'],sections:['Almacén'],expected:['Inventario ciego']},
-  compras:{targets:['Pedidos'],sections:['Comprar'],expected:['Pedidos de compra']},
+  compras:{targets:['Pedidos a proveedor','Pedidos'],sections:['Comprar'],expected:['Pedidos a proveedor']},
   informes:{targets:['Resultados'],sections:['Más'],expected:['Resultados']},
   pagos:{targets:['Cuentas por pagar'],sections:['Comprar'],expected:['Cuentas por pagar']},
   saldo:{targets:['Saldo de almacén'],sections:['Almacén'],expected:['Saldo de almacén']},
