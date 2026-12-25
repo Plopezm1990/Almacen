@@ -706,8 +706,9 @@ en `docs/auditoria-inventario/20_AVANCE_FASE_4.md`, «Publicación del programa�
 
 ## Entrega 5 · Paquete para producción
 
-**Estado: preparado y ensayado en la copia local de producción el 25/12/2026. No está aplicado en producción:
-aplicarlo y publicar el programa necesitan la autorización del propietario.**
+**Estado: la migración está aplicada en producción desde el 25/12/2026, con la autorización del propietario.
+La comprobación posterior da 36 de 36. Falta publicar el programa, que necesita otra autorización.**
+Antes se preparó y se ensayó en una copia local de producción.
 Nada de `db push` ni `migration repair`: la migración se aplica tal cual, con su nombre.
 
 El paquete es una sola migración, sin cambiar ni una línea respecto a la que está aplicada en QA, más la
@@ -723,7 +724,7 @@ reparto fallara, el movimiento sigue adelante y el fallo queda en `private.inv14
 | Paso | Archivo | md5 | Versión en QA | Versión en producción |
 |---|---|---|---|---|
 | 0 | `PREFLIGHT_E5_lotes_solo_lectura.sql` (solo lectura) | `d35c78602a5c953eead5d919db0ed42f` | — | — |
-| 1 | `supabase/migrations/20261229100000_inv14_lotes.sql` | `2fe1ee1de8fdc45fecd97a58f8f0b488` | `20261225181203` | pendiente |
+| 1 | `supabase/migrations/20261229100000_inv14_lotes.sql` | `2fe1ee1de8fdc45fecd97a58f8f0b488` | `20261225181203` | `20261225184557` |
 | 2 | `POSTFLIGHT_E5_lotes_solo_lectura.sql` (solo lectura) | `83e6593ca6fb86de27276cd6e3a147a8` | — | — |
 | 3 | Publicar el programa: PR de la rama a `main`, después `main` → `release` | — | — | pendiente; la página debe pedir `fuente.js?v=inv14l1-20261225` |
 
@@ -801,3 +802,19 @@ albarán confirmado con una línea con lote y sin entrada de stock en el servido
 | `anon` | no puede usar las funciones (`permission denied`) |
 
 Prueba que ata el paquete a la migración (sin base de datos): `tests/inventario/inv14-paquete-produccion-contract.mjs`.
+
+### Aplicación en producción (25/12/2026)
+
+Con la autorización del propietario. La migración se envió tal cual está en el repositorio, con su nombre.
+
+| Momento | Resultado |
+|---|---|
+| Comprobación previa, justo antes | todo `true`, 0 disparadores; 1 albarán confirmado con 1 línea con lote; 9 operaciones, 9 movimientos |
+| `inv14_lotes` | aplicada a la primera, versión `20261225184557` |
+| Comprobación posterior | **36 de 36**: las 14 funciones iguales que en QA, permisos, tablas, disparadores y 0 errores |
+| Carga inicial | 1 lote «estimado», sin entrada en el servidor; su saldo es el stock que hay hoy del producto (menor que lo recibido: la carga nunca deja más en lotes que en stock) |
+| Datos | operaciones (9), movimientos (9), albaranes (1) y stock (misma huella) **sin cambios** |
+| Avisos de seguridad de Supabase | solo los esperados: las 3 tablas tienen RLS sin políticas (a propósito: nadie las lee directamente) y las 3 funciones públicas se pueden llamar con sesión iniciada, como las demás; cada una comprueba el local y el rol |
+
+El programa publicado hoy no usa las funciones nuevas; los lotes se van llevando en el servidor con cada
+movimiento. La pantalla de lotes llega al publicar `fuente.js?v=inv14l1-20261225`.

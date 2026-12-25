@@ -7,8 +7,8 @@ Estado el 25/12/2026:
 - entrega 3: completa en producción. El programa salió el 24/12/2026 y las siete migraciones se aplicaron el
   25/12/2026, con los interruptores de lectura de la tabla apagados;
 - entrega 5 (lotes, INV-14): servidor y pantalla hechos; migración aplicada en QA y probada en QA-A2 el
-  25/12/2026; paquete de producción preparado y ensayado en la copia local. Falta aplicarlo en producción
-  y publicar (con autorización);
+  25/12/2026; migración aplicada en producción el 25/12/2026 (posterior 36 de 36). Falta publicar el
+  programa (con autorización);
 - entrega 6 (comparador de proveedores, INV-27): **sin empezar**. La fase 4 no está terminada.
   Orden propuesto con la fase 5 en [21_PLAN_FASE_5.md](21_PLAN_FASE_5.md).
 
@@ -2579,9 +2579,14 @@ Paquete para producción». Resumen:
 - Prueba que ata el paquete a la migración: `tests/inventario/inv14-paquete-produccion-contract.mjs`
   (74 comprobaciones; falla si cambia una huella o falta algo en el deshacer).
 
+### Aplicada en producción (25/12/2026)
+
+Con la autorización del propietario: comprobación previa igual que en el ensayo, `inv14_lotes` aplicada a la
+primera (versión `20261225184557`) y comprobación posterior 36 de 36. La carga inicial creó 1 lote
+«estimado» con el saldo ajustado al stock de hoy. Operaciones, movimientos, albaranes y stock sin cambios.
+Avisos de seguridad: solo los esperados. Detalle en el README del paquete, «Aplicación en producción».
+
 ### Pendiente
 
-1. Aplicar la migración en producción, con la comprobación previa justo antes y la posterior después
-   (necesita autorización).
-2. Publicar el programa (`fuente.js?v=inv14l1-20261225`): PR de la rama a `main` y `main` → `release`
+1. Publicar el programa (`fuente.js?v=inv14l1-20261225`): PR de la rama a `main` y `main` → `release`
    (necesita autorización).
