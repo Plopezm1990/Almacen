@@ -5,7 +5,7 @@ Empezada el 25/12/2026. Plan: [21_PLAN_FASE_5.md](21_PLAN_FASE_5.md).
 | Entrega | Tarea | Qué cambia | Estado |
 |---|---|---|---|
 | 1 | [INV-33](11_ERRORES_Y_RIESGOS.md#inv-33) (unidad), con el arreglo INV-37 | La unidad se elige de una lista; las formas equivalentes se tratan como la misma; aviso para revisar los productos antiguos. Sin aviso rojo al recibir un albarán | **Publicada en producción el 25/12/2026**: migración (16 de 16) y programa (PR 303 y 304) |
-| 2 | [INV-24](11_ERRORES_Y_RIESGOS.md#inv-24), [INV-23](11_ERRORES_Y_RIESGOS.md#inv-23), [INV-32](11_ERRORES_Y_RIESGOS.md#inv-32) e [INV-21](11_ERRORES_Y_RIESGOS.md#inv-21) | Un solo glosario, nada por debajo de 12 px, listas vacías con explicación y botón, cabecera de Traspasos, casillas, cifras de dos en dos en el móvil, «Correcto» en verde y stock con coma decimal | **Probada en QA-A2 el 25/12/2026; sin publicar** |
+| 2 | [INV-24](11_ERRORES_Y_RIESGOS.md#inv-24), [INV-23](11_ERRORES_Y_RIESGOS.md#inv-23), [INV-32](11_ERRORES_Y_RIESGOS.md#inv-32) e [INV-21](11_ERRORES_Y_RIESGOS.md#inv-21) | Un solo glosario, nada por debajo de 12 px, listas vacías con explicación y botón, cabecera de Traspasos, casillas, cifras de dos en dos en el móvil, «Correcto» en verde y stock con coma decimal | **Publicada en producción el 25/12/2026** |
 | 3 a 6 | | | Sin empezar |
 
 ## Entrega 1 · INV-33: unidades
@@ -299,7 +299,38 @@ azar. La web se construyó desde esta rama y se entró como Propietario en QA-A2
 - Pasos, como en la entrega 1: PR de la rama a `main` y, después, PR de `main` a `release`. Fusionar cualquiera de
   las dos necesita la autorización del propietario.
 
+### Publicación del programa (25/12/2026)
+
+Con la autorización del propietario. Sin migración.
+
+- PR 305 (rama → `main`): 9 comprobaciones en verde. Fusionada.
+- PR 306 (`main` → `release`): la primera vez falló `p2-p06`. **Causa:** la fusión de la PR 304 (`98f18b75`) solo
+  estaba en `release`, y esa comprobación exige que `release` forme parte de la historia del candidato. Falló antes
+  de ejecutar ninguna prueba. La previsión de la entrega 1 («`main` se iguala con la próxima PR») era incorrecta:
+  la rama nunca había recibido esa fusión.
+- **Arreglo:** se trajo `release` a la rama y se fusionó en `main` con la PR 307, como se hizo tras la PR 299. No
+  cambia ningún archivo; solo une las dos historias.
+- PR 306 de nuevo, con `main` al día: 39 comprobaciones en verde, incluidas `p2-p06`, `gate-final` y
+  `node-y-postgres`. Fusionada.
+- **La web de producción pide `fuente.js`, `la-apariencia.css`, `la-pase.css`, `plataforma-panel.js` y
+  `dashboard-premium-v2.js` con `?v=inv24p1-20261225`.** Los cinco archivos son idénticos a los de `release`.
+  `index.html` solo se diferencia en el script que Netlify añade por su cuenta.
+- Carga en Chromium sin sesión: la pantalla de entrada sale bien, sin textos de menos de 12 px y sin errores HTTP. En
+  la consola solo sale el aviso de siempre: la política de seguridad bloquea un script en línea de la barra que
+  Netlify inyecta.
+- Tras la fusión de la PR 306, `release` vuelve a tener una fusión que `main` no tiene. Ya se trajo a la rama (sin
+  cambiar ningún archivo), y la próxima PR a `main` la llevará consigo. **Regla para cada publicación:** traer
+  `release` a la rama justo después de fusionar en `release`. Así `p2-p06` no vuelve a fallar.
+
+**Qué verá el Propietario:**
+- Los nombres de siempre: Coste, Recetas y costes, Pedidos a proveedor, Traspasos y Etiquetas.
+- Letra legible en todas partes.
+- Listas vacías que dicen qué hacer.
+- El stock con coma decimal.
+- En Mermas, «Cancelado después de preparar» en lugar del código.
+
+Nada cambia en sus datos.
+
 ### Siguiente paso
 
-Fusionar las dos PR con la autorización del propietario y comprobar que la web de producción pide las versiones
-`inv24p1-20261225`.
+Entrega 3 de la fase 5, cuando el propietario la autorice.
