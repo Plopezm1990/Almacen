@@ -6,7 +6,8 @@ Empezada el 25/12/2026. Plan: [21_PLAN_FASE_5.md](21_PLAN_FASE_5.md).
 |---|---|---|---|
 | 1 | [INV-33](11_ERRORES_Y_RIESGOS.md#inv-33) (unidad), con el arreglo INV-37 | La unidad se elige de una lista; las formas equivalentes se tratan como la misma; aviso para revisar los productos antiguos. Sin aviso rojo al recibir un albarán | **Publicada en producción el 25/12/2026**: migración (16 de 16) y programa (PR 303 y 304) |
 | 2 | [INV-24](11_ERRORES_Y_RIESGOS.md#inv-24), [INV-23](11_ERRORES_Y_RIESGOS.md#inv-23), [INV-32](11_ERRORES_Y_RIESGOS.md#inv-32) e [INV-21](11_ERRORES_Y_RIESGOS.md#inv-21) | Un solo glosario, nada por debajo de 12 px, listas vacías con explicación y botón, cabecera de Traspasos, casillas, cifras de dos en dos en el móvil, «Correcto» en verde y stock con coma decimal | **Publicada en producción el 25/12/2026** |
-| 3 a 6 | | | Sin empezar |
+| 3 | [INV-33](11_ERRORES_Y_RIESGOS.md#inv-33) (encontrar un producto) | Un solo selector de producto: se escribe el nombre, el código o el EAN, se escanea o se elige entre los últimos usados; también con el teclado. En Mermas, Traspasos, Pedidos a proveedor, Albaranes, Recetas y costes, Devoluciones a proveedor, Ajuste entre productos y Fusionar | **Hecha en la rama** (25/12/2026). Falta probarla en QA-A2 |
+| 4 a 6 | | | Sin empezar |
 
 ## Entrega 1 · INV-33: unidades
 
@@ -333,4 +334,91 @@ Nada cambia en sus datos.
 
 ### Siguiente paso
 
-Entrega 3 de la fase 5, cuando el propietario la autorice.
+La entrega 3, abajo.
+
+## Entrega 3 · Un solo selector de producto (INV-33)
+
+Solo cambia el programa. No hay migración ni cambio en la base de datos. Se deshace volviendo a la versión anterior
+del programa.
+
+**Antes.** Cada pantalla elegía el producto en una lista desplegable sin buscador. Con 200 productos había que bajar y
+bajar. No se podía buscar por código ni por EAN, ni escanear, ni ver los últimos usados, y cada pantalla lo hacía a su
+manera.
+
+**Ahora.** Una sola pieza, la misma en todas las pantallas:
+
+- **Escribir para buscar.** Por nombre, código o EAN, sin contar acentos ni mayúsculas: «cafe» encuentra «Café con
+  leche». Con varias palabras tienen que estar todas («tomate 3»). Primero salen el código o el EAN exactos, después
+  los nombres que empiezan por lo escrito y luego los que lo contienen. Los números se ordenan como números (1, 2… 10).
+- **Escanear.** El botón de al lado abre el escáner de siempre. Un código conocido elige su producto; uno desconocido
+  no cambia nada y lo dice: «Ningún producto tiene el código …». Escribir el EAN entero y pulsar Intro hace lo mismo.
+- **Últimos usados.** Sin escribir nada salen arriba los cinco últimos elegidos en ese equipo, y después todos por
+  orden alfabético.
+- **Lista corta.** Se pintan como mucho 50; debajo dice «Hay N más. Escribe para afinar». Si no hay nada: «Ningún
+  producto coincide con «…»».
+- **Teclado.** Flechas arriba y abajo, Intro para elegir, Escape para cerrar sin cambiar nada. El lector de pantalla lo
+  anuncia como un cuadro de búsqueda con lista. El cuadro y los botones miden 44 px.
+- **Cada pantalla conserva lo suyo.** Mermas y Pedidos enseñan lo que queda, el producto que sale en Traspasos enseña
+  el stock del almacén, Albaranes mantiene «Se parece a…» arriba y «Es un producto nuevo, dar de alta», Recetas
+  mantiene «Escribirlo a mano» y Pedidos mantiene «+ Es un producto nuevo, nunca ha entrado…». Con opción vacía hay un
+  botón para quitar la elección.
+
+**Dónde está:**
+
+- Mermas;
+- Traspasos (los tres selectores);
+- Pedidos a proveedor;
+- Albaranes;
+- Recetas y costes (el ingrediente);
+- Devoluciones a proveedor;
+- Ajuste entre productos (los dos selectores);
+- Fusionar.
+
+La devolución de cliente sigue eligiendo una venta, no un producto, y no cambia.
+
+**Arreglos que salieron al probarla:**
+
+- En el móvil, dos archivos aparte (`pm11-compra-mobile-p10-v1.js` y `pm11-compra-mobile-layout-v1.js`) recolocan la
+  línea de Pedidos a proveedor. La buscaban por su `select`. Con el selector nuevo solo quedaba el `select` del
+  proveedor, y todo el formulario pasaba a dos columnas. Ahora reconocen también el selector.
+- Si el cuadro queda al final de la pantalla del móvil, la lista se desplaza lo justo para verse entera.
+
+### Medida en el navegador
+
+Chromium, con la web montada como en Netlify y 200 productos ficticios del modo «solo en este equipo»: 7 pantallas a
+1.440, 820 y 390 px. En cada una se escribe «tomate 3», se pulsa flecha abajo y después Intro.
+
+| Qué se mide | Resultado |
+|---|---|
+| Selector presente | 21 de 21 |
+| Tiempo hasta ver las opciones | 73 a 207 ms |
+| Tiempo hasta tener el producto elegido con el teclado | 97 a 617 ms (el más lento, Ajuste entre productos, que abre una ventana) |
+| Lista visible entera, sin cortes | 21 de 21 |
+| Alto del cuadro y del botón de escanear | 44 px en todas |
+| Desplazamiento lateral | 0 en todas |
+| Errores en la página | 0 |
+
+El plan pedía encontrar un producto en 3 segundos o menos con 200 productos; queda por debajo de 1 segundo.
+
+### Pruebas
+
+| Prueba | Qué comprueba |
+|---|---|
+| `inv33s-selector-producto-ui-runtime` | La pieza es igual en el programa y su copia, y la usan las ocho pantallas sin la lista vieja. Reglas de búsqueda con 200 productos (acentos, código, EAN, varias palabras, orden, últimos usados, tope, menos de 5 ms por búsqueda). La pieza montada con React: teclado, avisos para el lector de pantalla, escáner, opción vacía, sugeridos, «producto nuevo», lista que se desplaza y estado desactivado. Los dos archivos del móvil sobre un formulario de pedido |
+
+- Estuvo en rojo antes de cada cambio y está en verde.
+- `inv13-recetas-fichas-ui-runtime` elige ahora el ingrediente escribiendo su nombre y pulsando la opción.
+- Manifiesto: 578 pruebas, 558 contratos activos. Batería completa: 541 de 541.
+- `fuente.js` pasa a `?v=inv33s1-20261225`. Las hojas de estilo no cambian.
+
+**Qué verá el Propietario:**
+
+- En esas pantallas, un cuadro para buscar el producto en vez de una lista larga.
+- Un botón para escanear al lado.
+- Sus últimos productos arriba.
+
+Nada cambia en sus datos.
+
+### Siguiente paso
+
+Probarla en QA-A2 con la cuenta de pruebas, si el propietario lo autoriza.
