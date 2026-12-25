@@ -5,7 +5,8 @@ Empezada el 25/12/2026. Plan: [21_PLAN_FASE_5.md](21_PLAN_FASE_5.md).
 | Entrega | Tarea | Qué cambia | Estado |
 |---|---|---|---|
 | 1 | [INV-33](11_ERRORES_Y_RIESGOS.md#inv-33) (unidad), con el arreglo INV-37 | La unidad se elige de una lista; las formas equivalentes se tratan como la misma; aviso para revisar los productos antiguos. Sin aviso rojo al recibir un albarán | **Publicada en producción el 25/12/2026**: migración (16 de 16) y programa (PR 303 y 304) |
-| 2 a 6 | | | Sin empezar |
+| 2 | [INV-24](11_ERRORES_Y_RIESGOS.md#inv-24), [INV-23](11_ERRORES_Y_RIESGOS.md#inv-23), [INV-32](11_ERRORES_Y_RIESGOS.md#inv-32) e [INV-21](11_ERRORES_Y_RIESGOS.md#inv-21) | Un solo glosario, nada por debajo de 12 px, listas vacías con explicación y botón, cabecera de Traspasos, casillas, cifras de dos en dos en el móvil, «Correcto» en verde y stock con coma decimal | **Hecha y probada en local; sin probar en QA ni publicar** |
+| 3 a 6 | | | Sin empezar |
 
 ## Entrega 1 · INV-33: unidades
 
@@ -122,7 +123,7 @@ Salieron igual con el programa publicado hoy. El primero ya tiene arreglo (INV-3
 2. **Error al guardar la lista de productos** en ese mismo momento: `abc_productos_conflicto_alta`. Se repite y luego
    se guarda bien.
 3. **El stock de la lista sale con punto**: «1.5 kg» en lugar de «1,5 kg». La ventana de fusionar lo escribe bien.
-   Encaja en la entrega 2 (detalles).
+   **Arreglado en la entrega 2.**
 
 ### INV-37: el aviso rojo al recibir un albarán (25/12/2026)
 
@@ -166,3 +167,86 @@ QA-A2 quedan como datos de prueba un producto «QA37 Azúcar nuevo» (4,5 kg) y 
 **Lo que queda:** publicarlo junto con INV-33. Los equipos que ya tengan apuntes provisionales antiguos dejan de ver
 el aviso en cuanto sincronizan, siempre que el servidor tenga esas recepciones entre los últimos 1.000 movimientos del
 local.
+
+## Entrega 2 · Nombres, tamaños y detalles (INV-24, INV-23, INV-32, INV-21)
+
+Solo cambia el programa. No hay migración ni cambio en la base de datos.
+
+### Glosario (INV-24)
+
+El propietario eligió los nombres el 25/12/2026: «Recetas y costes» y el resto de la tabla del plan tal cual.
+
+| Se usa | Deja de usarse en pantalla |
+|---|---|
+| Coste | Costo |
+| Recetas y costes | Fichas de costo, Fichas de coste y recetas |
+| Pedidos a proveedor | Pedidos, Pedidos de compra |
+| Traspasos | Traspasos de stock |
+| Etiquetas | Etiquetas y catálogo, Etiquetas de producto |
+
+- El título de cada pantalla coincide con su pestaña. También «Albaranes» y «Facturas de compra».
+- Los nombres internos de los datos (`costo`, `fichasCosto`) no cambian, así que no hay nada que convertir.
+- Cambia en el programa, en su copia de trabajo, en el panel de inicio y en las etiquetas que pone la hoja de estilos.
+
+### Tamaños (INV-23)
+
+- Ningún texto de pantalla por debajo de 12 px. El valor común pequeño pasa de 11 a 12 px.
+- Las reglas escritas a mano que bajaban de 12 suben a 12, también las relativas (`0.8em` y parecidas).
+- Afecta a la hoja de estilos, al TPV (pase), al panel de inicio, a la consola de la plataforma y a la entrada con
+  doble factor.
+- Los PDF y los tickets impresos no cambian.
+
+### Detalles (INV-32) y por qué pasaban
+
+| Detalle | Causa | Arreglo |
+|---|---|---|
+| Traspasos tenía otra cabecera | Su pantalla llevaba la marca de la pantalla de Caja (desde el rediseño), y el marco la pintaba como Caja | Marca propia. Ahora tiene la misma cabecera que Etiquetas |
+| Las listas vacías parecían un error (caja marrón) | Toda zona marcada como «estado» tenía el fondo de aviso, y la lista vacía también lo es | La lista vacía queda fuera de esa regla: caja discontinua, sin fondo de aviso. En Proveedores, Productos, Pedidos, Recetas, Albaranes y Mermas añade una explicación y el botón para crear el primero |
+| Casillas blancas y enormes en Etiquetas | Una regla general daba 44 px a toda casilla | Casilla común de 22 px con el borde y el fondo de la paleta, dentro de una fila de 44 px. La marca usa el color de acento |
+| Una cifra por fila en el móvil | La regla del móvil de Inventario ponía en una columna toda rejilla de dos | Las rejillas de cifras (Resumen, Traspasos, Reconciliación, conteo y Mermas) van de dos en dos |
+| «Correctos» en rojo | El estado correcto usaba el color de acento, que en Órbita es coral. El verde de la paleta no existía, y cuatro usos ya escritos no tenían color | Verde nuevo en la paleta y en los temas oscuros. «Correcto» y los verdes antiguos de Inventario lo usan |
+| El stock salía con punto en Productos («5.5 kg») | La lista, el Kardex y el inventario por zonas escribían el número sin formato | Formato español de cantidades: «5,5 kg». Era el hallazgo 3 de la entrega 1 |
+
+- **+1 / −1** ya muestran signos distintos (+, −, ±) desde la fase 4.
+- **Códigos internos (INV-21)**: la fase 4 ya los tradujo. El barrido de esta entrega no encontró ninguno.
+
+### Medida en el navegador
+
+Chromium, con la web montada como en Netlify y datos ficticios del modo «solo en este equipo»: 21 pantallas
+(Compras, Inventario, TPV, Cocina y comandas, Arqueo de caja) a 1.440, 820 y 390 px. Son 63 medidas.
+
+| Qué se cuenta | Programa publicado | Esta entrega |
+|---|---|---|
+| Textos de menos de 12 px | 1.452 | **0** |
+| «Costo» en pantalla | 12 | **0** |
+| Nombres retirados | 45 | **0** |
+| Códigos internos (`PALABRA_PALABRA`) | 0 | **0** |
+| Pantallas con desplazamiento lateral | 0 | **0** |
+
+- **TPV, cocina y caja:** se compararon las capturas antes y después. Mismo orden, nada se monta ni se corta. En el
+  móvil el nombre de la empresa de la cabecera se corta con «…».
+- **Detalles:**
+  - Traspasos tiene la cabecera de Etiquetas.
+  - Las casillas miden 22 px con su marca.
+  - Resumen va de dos en dos a 390 px.
+  - «Correcto» sale en verde.
+  - La lista vacía de Mermas sale en su caja discontinua, con explicación y «Registrar merma».
+- **Aviso sobre la medida:** la primera vez se midió sin la hoja de Tailwind, que solo existe al montar la web para
+  Netlify. Así salían un desplazamiento lateral a 390 px y las cifras en una columna, que en la web real no pasan.
+  Las medidas de arriba se repitieron con la web montada como en Netlify.
+
+### Pruebas
+
+| Prueba | Qué comprueba |
+|---|---|
+| `inv24-glosario-static-contract` | Nombres del glosario en menús, títulos y pestañas; ningún nombre retirado ni «costo» en pantalla |
+| `inv23-tamanos-static-contract` | Ningún tamaño de pantalla por debajo de 12 px en las hojas y archivos de pantalla; los PDF quedan fuera |
+| `inv32-detalles-static-contract` | Cabecera de Traspasos, lista vacía con explicación y botón, casillas, cifras de dos en dos, verde y formato del stock, igual en el programa y en su copia |
+
+- Las tres estuvieron en rojo antes del cambio y están en verde.
+- Manifiesto: 577 pruebas, 557 contratos activos.
+- Se ajustaron las pruebas que fijaban los nombres, versiones y huellas anteriores.
+
+### Siguiente paso
+
+Probar en QA-A2 con la cuenta de pruebas y después publicar. Las dos cosas necesitan la autorización del propietario.
