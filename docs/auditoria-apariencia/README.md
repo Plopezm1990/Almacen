@@ -17,12 +17,13 @@ Empieza por el [resumen](01_RESUMEN_EJECUTIVO.md). Si solo vas a leer dos, el ot
 | [11 Plan](11_PLAN_DE_MEJORA.md) | Entregas, horas y riesgos |
 | [12 Backlog](12_BACKLOG_PRIORIZADO.md) | Los 109 hallazgos |
 | [13 Entrega 1A](13_ENTREGA_1A.md) | Imprimir y ver lo que no se ve: hecha en la rama, falta QA |
+| [14 Entrega 1B](14_ENTREGA_1B.md) | Accesibilidad básica: hecha en la rama, falta QA |
 
 Esta auditoría no cambia el programa. La anterior, más corta, está en `docs/auditoria-apariencia-empresa/`; sus arreglos ya están publicados.
 
 ## Las capturas
 
-- 331 imágenes de la auditoría en `capturas/`, con el nombre `pantalla_diseno_ancho_cargo.png`. Las 4 que empiezan por `ap1a-` muestran la entrega 1A ya arreglada.
+- 331 imágenes de la auditoría en `capturas/`, con el nombre `pantalla_diseno_ancho_cargo.png`. Las 4 que empiezan por `ap1a-` muestran la entrega 1A ya arreglada, y las 3 que empiezan por `ap1b-`, la entrega 1B.
 - Hay 45 pantallas en Órbita a tres anchos, 7 pantallas clave en los otros 8 diseños, los cargos y los casos especiales.
 - Se midieron 1.575 combinaciones. Las demás capturas no se entregan por su peso.
 - Todo es inventado: «Café Demo», «Cliente Demo Uno», teléfonos 600000000.

@@ -312,7 +312,7 @@ var ESTILO_IMPRESION_CLARO = {
   "--c-line": "#E2DBC7",
   "--c-accent": "#8C6D2A",
   "--c-accent-soft": "#F1E7CE",
-  "--c-amber": "#977022",
+  "--c-amber": "#7A5A18",
   // oscurecido: el original (#B08228) daba 3.46:1 sobre blanco, por debajo del mínimo AA (4.5:1)
   "--c-amber-soft": "#F6EAD2",
   "--c-red": "#B5473A",
@@ -8117,11 +8117,11 @@ function GestionAlmacen() {
   const pestanasFijasMovil = pick(TAB_PRIORITIES_MOVIL[rolNavegacionMovil] || ["dashboard"]);
   const ambitoRumbo = miPerfilUsuarioId && empresaDelLocalActivo?.id
     ? JSON.stringify([miPerfilUsuarioId, empresaDelLocalActivo.id, localActivoId, miPerfil?.rol, usuarioActivoId]) : null;
-  return /* @__PURE__ */ import_react4.default.createElement("div", { "data-tema": temaOscuro ? "oscuro" : "claro", "data-la-contenedor": disenoNavegacion || undefined, style: { background: C2.bg, color: C2.ink, fontFamily: "'IBM Plex Sans', ui-sans-serif, system-ui" }, className: "w-full min-h-[700px] flex flex-col md:flex-row text-[14px]" }, fallosGuardado.length > 0 && /* @__PURE__ */ import_react4.default.createElement(
+  return /* @__PURE__ */ import_react4.default.createElement("div", { "data-tema": temaOscuro ? "oscuro" : "claro", "data-la-contenedor": disenoNavegacion || undefined, style: { background: C2.bg, color: C2.ink, fontFamily: "'IBM Plex Sans', ui-sans-serif, system-ui" }, className: "w-full min-h-[700px] flex flex-col md:flex-row text-[14px]" }, /* @__PURE__ */ import_react4.default.createElement(SaltarContenidoAP1B, null), fallosGuardado.length > 0 && /* @__PURE__ */ import_react4.default.createElement(
     "div",
     {
       className: "text-[12.5px] px-3 py-2 flex flex-wrap items-center justify-between gap-2",
-      style: { background: C2.red, color: "#fff", position: "sticky", top: 0, zIndex: 40 }
+      style: { background: C2.redFill, color: C2.onRed, position: "sticky", top: 0, zIndex: 40 }
     },
     fallosGuardado[0].rechazo
       ? /* @__PURE__ */ import_react4.default.createElement("span", { "aria-live": "assertive", style: { minWidth: 0, flex: "1 1 260px" } }, "\u26A0 ", fallosGuardado[0].mensaje, fallosGuardado[0].errorDescartar ? " No se ha podido descartar ahora: no hay conexi\xF3n con el servidor." : "")
@@ -8145,12 +8145,15 @@ function GestionAlmacen() {
     "div",
     {
       className: "text-[12.5px] px-3 py-2 flex items-center justify-between gap-2",
-      style: { background: C2.red, color: "#fff", position: "sticky", top: 0, zIndex: 40 }
+      style: { background: C2.redFill, color: C2.onRed, position: "sticky", top: 0, zIndex: 40 }
     },
     /* @__PURE__ */ import_react4.default.createElement("span", null, "\u26A0 No se han podido cargar tus datos guardados (", nombreColeccionAvisoF101(fallosCarga[0].key), fallosCarga[0].motivo === "corrupcion" ? " \u2014 el archivo local parece da\xF1ado" : fallosCarga[0].motivo === "cuota" ? " \u2014 sin espacio de almacenamiento" : " \u2014 revisa el acceso", "). No se ha sobrescrito nada; si tienes un respaldo, restaura desde Respaldos."),
     /* @__PURE__ */ import_react4.default.createElement("button", { onClick: () => setFallosCarga([]), style: { color: "#fff", fontWeight: 600 } }, "\u2715")
   ), /* @__PURE__ */ import_react4.default.createElement("style", null, `
         @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap');
+        /* AP-1B (AP-16): «Saltar al contenido», fuera de la vista hasta que recibe el foco. */
+        .la-saltar-contenido { position: absolute; left: 8px; top: -80px; z-index: 10070; padding: 12px 16px; border-radius: 8px; background: var(--c-accent-fill, #123B2D); color: var(--c-on-accent, #FFFFFF); font-weight: 700; font-size: 15px; text-decoration: none; }
+        .la-saltar-contenido:focus { top: 8px; outline: 3px solid var(--c-focus-ring, #1D4ED8); outline-offset: 2px; }
         :root, html:not([data-la-diseno]) [data-tema="claro"] {
           --c-bg: #F7F2E8;
           --c-surface: #FFFDF8;
@@ -8355,7 +8358,7 @@ function GestionAlmacen() {
             --c-line: #E2DBC7 !important;
             --c-accent: var(--la-color-papel, #8C6D2A) !important;
             --c-accent-soft: #F1E7CE !important;
-            --c-amber: #977022 !important;
+            --c-amber: #7A5A18 !important;
             --c-amber-soft: #F6EAD2 !important;
             --c-red: #B5473A !important;
             --c-red-soft: #F7E5E1 !important;
@@ -8431,7 +8434,7 @@ function GestionAlmacen() {
       origenDevolucion: origenDevolucionOrbita,
       ambitoNavegacion: ambitoRumbo
     }
-  ), /* @__PURE__ */ import_react4.default.createElement("main", { className: "flex-1 min-w-0 p-4 md:p-7 overflow-y-auto", style: { maxHeight: "900px" } }, disenoNavegacion === "orbita" && /* @__PURE__ */ import_react4.default.createElement(PestanasAreaOrbita, { grupos: GRUPOS, tab, setTab: cambiarTabPM15, origenDevolucion: origenDevolucionOrbita, mostrarEnlaceDevolucionProveedor, irADevolucionProveedor }), disenoNavegacion === "rumbo" && (!window.__nubeActiva || miPerfil) && /* @__PURE__ */ import_react4.default.createElement(BuscadorRumbo, { grupos: gruposBase, tab, ambito: ambitoRumbo, puedeNavegar: puedeNavegarRediseno, navegar: navegarRediseno }), contenido), /* @__PURE__ */ import_react4.default.createElement(NavInferior, { tab, setTab: cambiarTabPM15, grupos: GRUPOS, pestanasFijas: pestanasFijasMovil, mostrarEnlaceDevolucionProveedor, irADevolucionProveedor, origenDevolucion: origenDevolucionOrbita })), showBackupView && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => setShowBackupView(false), title: "Tu respaldo" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-2", style: { color: C2.ink } }, 'Copia este texto y gu\xE1rdalo en alg\xFAn lugar seguro (notas, correo, Google Drive). Para restaurarlo m\xE1s adelante, p\xE9galo en "Restaurar respaldo".'), /* @__PURE__ */ import_react4.default.createElement(
+  ), /* @__PURE__ */ import_react4.default.createElement("main", { className: "flex-1 min-w-0 p-4 md:p-7 overflow-y-auto", style: { maxHeight: "900px" } }, /* @__PURE__ */ import_react4.default.createElement(TituloPantallaAP1B, { tab, grupos: GRUPOS }), disenoNavegacion === "orbita" && /* @__PURE__ */ import_react4.default.createElement(PestanasAreaOrbita, { grupos: GRUPOS, tab, setTab: cambiarTabPM15, origenDevolucion: origenDevolucionOrbita, mostrarEnlaceDevolucionProveedor, irADevolucionProveedor }), disenoNavegacion === "rumbo" && (!window.__nubeActiva || miPerfil) && /* @__PURE__ */ import_react4.default.createElement(BuscadorRumbo, { grupos: gruposBase, tab, ambito: ambitoRumbo, puedeNavegar: puedeNavegarRediseno, navegar: navegarRediseno }), contenido), /* @__PURE__ */ import_react4.default.createElement(NavInferior, { tab, setTab: cambiarTabPM15, grupos: GRUPOS, pestanasFijas: pestanasFijasMovil, mostrarEnlaceDevolucionProveedor, irADevolucionProveedor, origenDevolucion: origenDevolucionOrbita })), showBackupView && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => setShowBackupView(false), title: "Tu respaldo" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-2", style: { color: C2.ink } }, 'Copia este texto y gu\xE1rdalo en alg\xFAn lugar seguro (notas, correo, Google Drive). Para restaurarlo m\xE1s adelante, p\xE9galo en "Restaurar respaldo".'), /* @__PURE__ */ import_react4.default.createElement(
     "textarea",
     {
       readOnly: true,
@@ -20789,10 +20792,10 @@ function SidebarOrbitaEspacios(props) {
       className: "la-orbita-espacios-screen",
       "aria-current": actual ? "page" : undefined,
       "data-la-orbita-screen": pantalla.id,
-      "aria-label": pantalla.label,
+      "aria-label": pantalla.badge ? `${pantalla.label}, ${pantalla.badge} avisos` : pantalla.label,
       title: pantalla.label,
       onClick: () => navegar(pantalla)
-    }, h(Icon2, { size: 18, "aria-hidden": true }), h("span", { className: "la-orbita-espacios-label" }, pantalla.label), !!pantalla.badge && h("span", { className: "la-orbita-espacios-badge" }, pantalla.badge));
+    }, h(Icon2, { size: 18, "aria-hidden": true }), h("span", { className: "la-orbita-espacios-label" }, pantalla.label), !!pantalla.badge && " ", !!pantalla.badge && h("span", { className: "la-orbita-espacios-badge" }, pantalla.badge));
   };
   const tituloModulo = (modulo) => modulo.id === "inicio" ? "Paneles" : modulo.titulo;
   const renderModulo = (modulo) => {
@@ -20812,7 +20815,7 @@ function SidebarOrbitaEspacios(props) {
     h("div", { className: "la-orbita-espacios-head" },
       h("div", { className: "la-orbita-espacios-brand" }, h(MarcaNegocioAPAR4, { variante: "orbita" }, h(import_react4.default.Fragment, null, h("img", { src: LOGO_PROYECTO, alt: "L&A Suite" }), h("span", { className: "la-orbita-espacios-label" }, NOMBRE_PROYECTO)))),
       h("button", { type: "button", className: "la-orbita-espacios-toggle", "aria-label": rail ? (panelTabletAbierto ? "Cerrar menú de navegación" : "Abrir menú de navegación") : "Contraer navegación", title: rail ? (panelTabletAbierto ? "Cerrar menú de navegación" : "Abrir menú de navegación") : "Contraer navegación", "aria-expanded": !rail || panelTabletAbierto, onClick: alternarContraido }, rail ? (panelTabletAbierto ? "×" : "»") : "«"),
-      contextoActivoPM15 && h("div", { className: "la-orbita-espacios-context la-orbita-espacios-label" }, contextoActivoPM15),
+      contextoActivoPM15 && h("div", { className: "la-orbita-espacios-context la-orbita-espacios-label", title: contextoActivoPM15 }, contextoActivoPM15),
       h("div", { className: "la-orbita-espacios-tools" }, h(BotonSeguridadCuenta, null), h(BotonModoEmpleado, { modoEmpleado, salirModoEmpleado, empleados, usuarioActivoId, entrarComoEmpleado, pinPropietario, miPerfil }))
     ),
     h("nav", { className: "la-orbita-espacios-nav", "aria-label": "Espacios y módulos" },
@@ -21005,6 +21008,50 @@ function NavInferior({ tab, setTab, grupos, pestanasFijas, mostrarEnlaceDevoluci
 function Card({ children, className = "", style = {}, ...props }) {
   return /* @__PURE__ */ import_react4.default.createElement("div", { className: `la-ui-card rounded-xl p-4 ${className}`, style: { background: C2.surface, border: `1px solid ${C2.line}`, ...style }, ...props }, children);
 }
+// AP-1B (AP-46): nombre de la pantalla, para el h1 y el título de la pestaña.
+function etiquetaPantallaAP1B(tab, grupos) {
+  for (const grupo of grupos || []) {
+    const item = (grupo && grupo.items || []).find((it) => it && it.id === tab);
+    if (item && item.label) return String(item.label);
+  }
+  return NOMBRE_PROYECTO;
+}
+function tituloDocumentoAP1B(etiqueta, negocio) {
+  return [etiqueta, negocio, NOMBRE_PROYECTO].filter((parte, i, lista) => parte && lista.indexOf(parte) === i).join(" \xB7 ");
+}
+// AP-1B (AP-16): primer elemento del programa; lleva al título de la pantalla sin pasar por el menú.
+function SaltarContenidoAP1B() {
+  return import_react4.default.createElement("a", {
+    href: "#la-titulo-pantalla",
+    className: "la-saltar-contenido",
+    onClick: (evento) => {
+      // Sin cambiar la dirección: el inicio de sesión lee el «#» de la URL.
+      evento.preventDefault();
+      const destino = document.getElementById("la-titulo-pantalla") || document.querySelector("main");
+      if (destino) { destino.focus({ preventScroll: false }); }
+    }
+  }, "Saltar al contenido");
+}
+// AP-1B (AP-46): cada pantalla abre con su nombre en un h1 (oculto a la vista: el título visible sigue
+// siendo el de la pantalla) y el título de la pestaña lo dice. Al cambiar de pantalla el foco va aquí,
+// para que el lector anuncie dónde se está; no se mueve si se está en un diálogo o escribiendo.
+function TituloPantallaAP1B({ tab, grupos }) {
+  const marca = useMarcaNegocioAPAR4();
+  const titulo = (0, import_react4.useRef)(null);
+  const primera = (0, import_react4.useRef)(true);
+  const etiqueta = etiquetaPantallaAP1B(tab, grupos);
+  const negocio = marca && marca.nombre || "";
+  (0, import_react4.useEffect)(() => {
+    document.title = tituloDocumentoAP1B(etiqueta, negocio);
+  }, [etiqueta, negocio]);
+  (0, import_react4.useEffect)(() => {
+    if (primera.current) { primera.current = false; return; }
+    const activo = document.activeElement;
+    if (activo && activo.closest && activo.closest('[role="dialog"], [aria-modal="true"], input, textarea, select')) return;
+    if (titulo.current) titulo.current.focus({ preventScroll: true });
+  }, [tab]);
+  return import_react4.default.createElement("h1", { id: "la-titulo-pantalla", ref: titulo, tabIndex: -1, className: "la-titulo-pantalla", style: { position: "absolute", width: 1, height: 1, margin: -1, padding: 0, overflow: "hidden", clipPath: "inset(50%)", whiteSpace: "nowrap", border: 0 } }, etiqueta);
+}
 function SectionTitle({ children, action }) {
   return /* @__PURE__ */ import_react4.default.createElement("div", { className: "la-ui-section-title flex items-center justify-between mb-4" }, /* @__PURE__ */ import_react4.default.createElement("h2", { className: "la-ui-section-title-heading text-[18px] font-semibold" }, children), action);
 }
@@ -21026,7 +21073,8 @@ function Btn({ children, onClick, variant = "primary", type = "button", small, d
       "aria-controls": ariaControls,
       className: `la-ui-button la-ui-button-${variant} inline-flex items-center gap-1.5 rounded-lg font-medium ${small ? "la-ui-button-small px-2.5 py-1.5 text-[12px]" : "px-3.5 py-2 text-[13px]"}${claseExtra ? " " + claseExtra : ""}`,
       "data-ui-variant": variant,
-      style: { ...styles[variant], minHeight: small ? void 0 : 44, opacity: disabled ? 0.45 : 1, cursor: disabled ? "not-allowed" : "pointer", filter: disabled ? "grayscale(1)" : void 0 }
+      // AP-1B (AP-49): desactivado = texto suave sobre tarjeta y borde discontinuo (antes opacidad 0,45 y gris: casi no se leía).
+      style: { ...styles[variant], ...(disabled ? { background: C2.surface, color: C2.inkSoft, border: `1px dashed ${C2.borderControl}` } : null), minHeight: small ? void 0 : 44, cursor: disabled ? "not-allowed" : "pointer" }
     },
     children
   );
@@ -21356,6 +21404,17 @@ function PanelDiseno({ diseno, contexto, tarjetas, movimientos = [], pedidosPend
     .filter((item) => item && puedeConsultar(item.tab));
   const accesos = panel.accesos.filter(puedeConsultar);
   const esOrbita = diseno === "orbita";
+  // AP-1B (AP-19, AP-96): lo que se enseña depende de lo que cada cargo puede abrir.
+  const verVentasAP1B = puedeConsultar("resultados");
+  const verSalaAP1B = esOrbita && puedeConsultar("venta");
+  const accesosVisiblesAP1B = esOrbita ? accesos.filter((id) => id === "venta") : accesos;
+  const detalleOrbitaAP1B = [
+    ...accesos.filter(id => id !== "venta").map(id => h("button", { key: id, type: "button", onClick: () => navegar(id) }, ACCESOS_PANEL_REDISENO[id][0])),
+    puedeConsultar("resumen_almacen") ? h("button", { key: "resumen_almacen", type: "button", onClick: () => navegar("resumen_almacen") },
+      h(Package, { size: 17, "aria-hidden": true }),
+      "Ver detalle operativo"
+    ) : null
+  ].filter(Boolean);
   const indicadoresPrimarios = esOrbita ? indicadores.slice(0, 3) : indicadores;
   const indicadoresSecundarios = esOrbita ? indicadores.slice(3) : [];
   const ventasRecientes = Array.isArray(movimientos) ? movimientos
@@ -21383,7 +21442,8 @@ function PanelDiseno({ diseno, contexto, tarjetas, movimientos = [], pedidosPend
       detalle: producto.nombre || "Producto sin nombre",
       tab: "productos"
     })) : [])
-  ].slice(0, 4);
+    // AP-1B (AP-20): un pendiente que no se puede abrir era un botón que no hacía nada.
+  ].filter((pendiente) => puedeConsultar(pendiente.tab)).slice(0, 4);
   function moverLinea(e2) {
     if (e2.pointerType !== "mouse" || !window.matchMedia("(prefers-reduced-motion: no-preference)").matches) return;
     const rect = e2.currentTarget.getBoundingClientRect();
@@ -21408,44 +21468,30 @@ function PanelDiseno({ diseno, contexto, tarjetas, movimientos = [], pedidosPend
     contexto && h("p", { className: "la-panel-contexto" }, esOrbita ? "OPERACIÓN EN VIVO" : contexto),
     h("h2", null, panel.titulo, panel.destacado && h("em", null, " " + panel.destacado)),
     esOrbita && h("p", { className: "la-panel-turno-contexto" }, contexto, h("time", null, new Date().toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" }))),
-    accesos.length > 0 && h("div", { className: "la-panel-accesos", "aria-label": "Accesos r\xE1pidos" },
-      (esOrbita ? accesos.filter(id => id === "venta") : accesos).map((id) => {
+    (accesosVisiblesAP1B.length > 0 || verSalaAP1B) && h("div", { className: "la-panel-accesos", role: "group", "aria-label": "Accesos r\xE1pidos" },
+      accesosVisiblesAP1B.map((id) => {
         const [texto, Icono] = ACCESOS_PANEL_REDISENO[id];
         return h("button", { key: id, type: "button", onClick: () => { if (puedeConsultar(id)) navegar(id); } },
           h(Icono, { size: 17, "aria-hidden": true }), texto);
       }),
-      esOrbita && puedeConsultar("venta") && h("button", { type: "button", onClick: () => {
+      verSalaAP1B && h("button", { type: "button", onClick: () => {
         const plano = panelRef.current?.closest("main")?.querySelector(".la-pase-plano");
         if (plano) { plano.tabIndex = -1; plano.focus(); plano.scrollIntoView({ block: "start" }); }
         else navegar("venta");
       } }, h(ClipboardList, { size: 17, "aria-hidden": true }), "Ver sala"))
     ),
-    esOrbita && h("div", { className: "la-panel-orbita-detalle" },
-      accesos.filter(id => id !== "venta").map(id => h("button", { key: id, type: "button", onClick: () => navegar(id) }, ACCESOS_PANEL_REDISENO[id][0])),
-      puedeConsultar("resumen_almacen") &&
-      h("button", { type: "button", onClick: () => navegar("resumen_almacen") },
-        h(Package, { size: 17, "aria-hidden": true }),
-        "Ver detalle operativo"
-      )
-    ),
+    // AP-1B (AP-20): cada cifra lleva a su pantalla. Antes abría el detalle de abajo, que con
+    // un diseño activo está oculto, y el clic no hacía nada a la vista.
     indicadoresPrimarios.length > 0 && h("div", { className: "la-panel-indicadores", "aria-label": esOrbita ? "Indicadores principales" : "Indicadores" },
       indicadoresPrimarios.map((item) => h("button", {
-        key: item.id, type: "button", onClick: () => { if (puedeConsultar(item.tab)) abrirIndicador(item); }
+        key: item.id, type: "button", onClick: () => { if (puedeConsultar(item.tab)) navegar(item.tab); }
       },
       h(ACCESOS_PANEL_REDISENO[item.tab]?.[1] || ClipboardList, { size: 18, "aria-hidden": true }),
       h("span", null, item.titulo),
       h("strong", null, item.valor)))
     ),
-    indicadoresSecundarios.length > 0 && h("div", { className: "la-panel-orbita-secundarios", "aria-label": "Indicadores secundarios" },
-      indicadoresSecundarios.map((item) => h("button", {
-        key: item.id, type: "button", onClick: () => { if (puedeConsultar(item.tab)) abrirIndicador(item); }
-      },
-      h(ACCESOS_PANEL_REDISENO[item.tab]?.[1] || ClipboardList, { size: 17, "aria-hidden": true }),
-      h("span", null, item.titulo),
-      h("strong", null, item.valor)))
-    ),
     esOrbita && h("div", { className: "la-panel-orbita-resumen" },
-      h("article", { className: "la-panel-orbita-card" },
+      verVentasAP1B && h("article", { className: "la-panel-orbita-card" },
         h("div", { className: "la-panel-orbita-card-head" },
           h("div", null,
             h("h3", null, "Pulso de ventas"),
@@ -21476,7 +21522,18 @@ function PanelDiseno({ diseno, contexto, tarjetas, movimientos = [], pedidosPend
           h("span", { className: "la-panel-orbita-pendiente-detalle" }, pendiente.detalle)))
         ) : h(Empty, { text: "Todo está al día." })
       )
-    )
+    ),
+    // AP-1B (AP-47): las cifras secundarias van tras el resumen, que es donde se ven.
+    indicadoresSecundarios.length > 0 && h("div", { className: "la-panel-orbita-secundarios", "aria-label": "Indicadores secundarios" },
+      indicadoresSecundarios.map((item) => h("button", {
+        key: item.id, type: "button", onClick: () => { if (puedeConsultar(item.tab)) navegar(item.tab); }
+      },
+      h(ACCESOS_PANEL_REDISENO[item.tab]?.[1] || ClipboardList, { size: 17, "aria-hidden": true }),
+      h("span", null, item.titulo),
+      h("strong", null, item.valor)))
+    ),
+    // AP-1B (AP-47): al final, como se ve; sin botones no se pinta.
+    esOrbita && detalleOrbitaAP1B.length > 0 && h("div", { className: "la-panel-orbita-detalle" }, detalleOrbitaAP1B)
   );
 }
 function Dashboard({ valorInventario, valorUtillaje = 0, stockBajo, pedidosPendientes, margenPromedio, movimientos, productos, caducanPronto = [], proveedorPorId, vencenPronto = [], totalPendientePago = 0, documentosPersonalPronto = [], fichajesAbiertos = [], encargosUrgentes = [], pisoVentaBajo = [], pisoPorReponer = [], sugerenciasPedido = [], setTab, recordatorioConteo = [], alertasAppcc = { pendientes: [], desviaciones: [] }, fallosGuardado = [], fallosCarga = [], diagnosticoStock = [], registrarSalida, almacenCongelado = false, itemsPermitidos = null, empresa = null, estadoCargaDatosPM12 = null, diseno, contexto, puedeVerPanelRediseno, lotesINV14 = null, cargarMapaSala, listarPedidosTurno }) {
@@ -23315,10 +23372,10 @@ function Productos({ productos, proveedores, proveedorPorId, addProducto, update
     });
     setAvisoContenido(null);
   }
-  return /* @__PURE__ */ import_react4.default.createElement("div", { className: "la-productos-vista" }, /* @__PURE__ */ import_react4.default.createElement(SectionTitle, { action: /* @__PURE__ */ import_react4.default.createElement("div", { className: "la-productos-acciones flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => {
+  return /* @__PURE__ */ import_react4.default.createElement("div", { className: "la-productos-vista" }, /* @__PURE__ */ import_react4.default.createElement(SectionTitle, { action: /* @__PURE__ */ import_react4.default.createElement("div", { className: "la-productos-acciones flex gap-2" }, /* AP-1B (AP-47): el principal primero, como se lee */ /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: () => setShowForm((s22) => !s22) }, /* @__PURE__ */ import_react4.default.createElement(Plus, { size: 15 }), " Nuevo producto"), /* INV-25 */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setShowImportINV25(true) }, import_react4.default.createElement(Upload, { size: 15 }), " Importar / exportar"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => {
     setShowAjusteCruce(true);
     setErrorCruce("");
-  } }, /* @__PURE__ */ import_react4.default.createElement(ArrowLeftRight, { size: 15 }), " Ajuste entre productos"), /* INV-25 */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setShowImportINV25(true) }, import_react4.default.createElement(Upload, { size: 15 }), " Importar / exportar"), /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: () => setShowForm((s22) => !s22) }, /* @__PURE__ */ import_react4.default.createElement(Plus, { size: 15 }), " Nuevo producto")) }, "Productos"), showImportINV25 && import_react4.default.createElement(Modal, { onClose: () => setShowImportINV25(false), title: "Importar y exportar productos", ancho: "max-w-3xl" }, import_react4.default.createElement(ImportarProductosINV25, { productos, totalCatalogoEmpresa, addProducto, updateProducto, onCerrar: () => setShowImportINV25(false) })), /* INV-16 */ import_react4.default.createElement(AvisoCatalogoINV16, { resultado: avisoCatalogoINV16 }), /* INV-33 */ import_react4.default.createElement(RevisionUnidadesINV33, { productos, configurarCantidadesProducto, updateProducto }), avisoCruceINV08 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-3", role: "status", style: { color: C2.amber } }, avisoCruceINV08), almacenCongelado && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: C2.amberSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-start gap-2 text-[12.5px]" }, /* @__PURE__ */ import_react4.default.createElement(TriangleAlert, { size: 16, color: C2.amber, style: { marginTop: 2, flexShrink: 0 } }), /* @__PURE__ */ import_react4.default.createElement("span", null, /* @__PURE__ */ import_react4.default.createElement("b", null, "Almac\xE9n congelado por conteo en curso."), " Las entradas y salidas est\xE1n bloqueadas hasta que finalices el conteo en Inventario ciego."))), showForm && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => {
+  } }, /* @__PURE__ */ import_react4.default.createElement(ArrowLeftRight, { size: 15 }), " Ajuste entre productos")) }, "Productos"), showImportINV25 && import_react4.default.createElement(Modal, { onClose: () => setShowImportINV25(false), title: "Importar y exportar productos", ancho: "max-w-3xl" }, import_react4.default.createElement(ImportarProductosINV25, { productos, totalCatalogoEmpresa, addProducto, updateProducto, onCerrar: () => setShowImportINV25(false) })), /* INV-16 */ import_react4.default.createElement(AvisoCatalogoINV16, { resultado: avisoCatalogoINV16 }), /* INV-33 */ import_react4.default.createElement(RevisionUnidadesINV33, { productos, configurarCantidadesProducto, updateProducto }), avisoCruceINV08 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-3", role: "status", style: { color: C2.amber } }, avisoCruceINV08), almacenCongelado && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: C2.amberSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-start gap-2 text-[12.5px]" }, /* @__PURE__ */ import_react4.default.createElement(TriangleAlert, { size: 16, color: C2.amber, style: { marginTop: 2, flexShrink: 0 } }), /* @__PURE__ */ import_react4.default.createElement("span", null, /* @__PURE__ */ import_react4.default.createElement("b", null, "Almac\xE9n congelado por conteo en curso."), " Las entradas y salidas est\xE1n bloqueadas hasta que finalices el conteo en Inventario ciego."))), showForm && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => {
     setShowForm(false);
     setError("");
   }, title: "Nuevo producto", ancho: "max-w-3xl" }, /* INV-22 */ /* @__PURE__ */ import_react4.default.createElement("div", { className: "la-form-corto-f5e4", onFocus: evitarBarraF5E4 }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid md:grid-cols-2 gap-x-4", "data-basicos": "nuevo" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Nombre" }, /* @__PURE__ */ import_react4.default.createElement(Input, { id: "f5e4-nuevo-nombre", name: "nombre", value: form.nombre, onChange: (e2) => setForm({ ...form, nombre: e2.target.value }) })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Tipo de producto" }, /* @__PURE__ */ import_react4.default.createElement(
@@ -25019,7 +25076,7 @@ function Reportes({ rotacionPorProducto, gastoPorProveedor, productosSinMovimien
       h(
         "div",
         { className: "hidden print:flex items-end justify-between mb-4 pb-3", style: { borderBottom: "2px solid var(--la-color-papel, #9C7A34)" } },
-        h("div", null, h("div", { className: "text-[17px] font-semibold" }, "Reportes y rotaci\xF3n"), h("div", { className: "text-[12px]", style: { color: "#6B7A6E" } }, `${nombreAmbito ? nombreAmbito + " \xB7 " : ""}\xFAltimos 90 d\xEDas \xB7 generado el ${fechaLargaH59(todayISO(), todayISO())}`)),
+        h("div", null, h("div", { className: "text-[17px] font-semibold" }, "Reportes y rotaci\xF3n"), h("div", { className: "text-[12px]", style: { color: C2.inkSoft } }, `${nombreAmbito ? nombreAmbito + " \xB7 " : ""}\xFAltimos 90 d\xEDas \xB7 generado el ${fechaLargaH59(todayISO(), todayISO())}`)),
         logoParaPapelAPAR4(empresa) ? h("img", { src: logoParaPapelAPAR4(empresa), alt: "", style: { height: 56, width: "auto", maxWidth: 180, objectFit: "contain" } }) : h("div", { className: "text-[15px] font-semibold" }, empresa?.marca || empresa?.razonSocial || NOMBRE_PROYECTO)
       ),
       h(
@@ -28481,7 +28538,7 @@ function Resultados({ movimientos, productos, productoPorId, gastosGenerales, ad
       h(
         "div",
         { className: "hidden print:flex items-end justify-between mb-4 pb-3", style: { borderBottom: "2px solid var(--la-color-papel, #9C7A34)" } },
-        h("div", null, h("div", { className: "text-[17px] font-semibold" }, "Resultados"), h("div", { className: "text-[12px]", style: { color: "#6B7A6E" } }, `${nombreAmbito ? nombreAmbito + " \xB7 " : ""}${fechaLargaH59(desde, hasta)}${preset === "mes" || preset === "semana" || preset === "anio" ? " (hasta hoy)" : ""} \xB7 generado el ${fechaLargaH59(todayISO(), todayISO())} a las ${calculadoA}`)),
+        h("div", null, h("div", { className: "text-[17px] font-semibold" }, "Resultados"), h("div", { className: "text-[12px]", style: { color: C2.inkSoft } }, `${nombreAmbito ? nombreAmbito + " \xB7 " : ""}${fechaLargaH59(desde, hasta)}${preset === "mes" || preset === "semana" || preset === "anio" ? " (hasta hoy)" : ""} \xB7 generado el ${fechaLargaH59(todayISO(), todayISO())} a las ${calculadoA}`)),
         logoParaPapelAPAR4(empresa) ? h("img", { src: logoParaPapelAPAR4(empresa), alt: "", style: { height: 56, width: "auto", maxWidth: 180, objectFit: "contain" } }) : h("div", { className: "text-[15px] font-semibold" }, empresa?.marca || empresa?.razonSocial || NOMBRE_PROYECTO)
       ),
       h("div", { className: "text-[14px] font-medium mb-3 no-imprimir", "data-periodo": true },fechaLargaH59(desde, hasta), preset === "mes" || preset === "semana" || preset === "anio" ? " (hasta hoy)" : ""),
@@ -32403,6 +32460,8 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
       seleccionCaja.render(abriendoSesion),
       h3(Field, { label: "Fondo inicial (€)" }, h3(Input, { type: "number", min: "0", step: "0.01", value: fondoInicialSesion, disabled: abriendoSesion, onChange: (e2) => setFondoInicialSesion(e2.target.value) })),
       h3(Btn, { small: true, onClick: abrirSesion, disabled: abriendoSesion || !seleccionCaja.cajaId || !String(fondoInicialSesion).trim() }, abriendoSesion ? "Abriendo…" : "Abrir sesión de caja"),
+      // AP-1B (AP-49): el botón desactivado dice qué falta.
+      !abriendoSesion && (!seleccionCaja.cajaId || !String(fondoInicialSesion).trim()) ? h3("p", { className: "text-[12px] mt-2", style: { color: C2.inkSoft } }, !seleccionCaja.cajaId ? "Elige una caja para abrir la sesi\xF3n." : "Escribe el fondo inicial para abrir la sesi\xF3n.") : null,
       errorSesion ? h3("div", { role: "alert", className: "text-[12px] mt-2", style: { color: C2.red } }, errorSesion) : null,
       exitoSesion ? h3("div", { role: "status", className: "text-[12px] mt-2", style: { color: C2.accent } }, exitoSesion) : null
     ) : null,
@@ -38800,7 +38859,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
      render* que envuelve se siguen llamando siempre y en el mismo orden. */
   const capaCaja = (id, titulo, ...contenidos) => import_react4.default.createElement("div", { className: "tpv-capa", "data-capa": id, "data-activa": cajaOrbita ? "1" : void 0, "data-abierta": cajaOrbita && capaCajaOrbita === id ? "1" : void 0, role: cajaOrbita && capaCajaOrbita === id ? "dialog" : void 0, "aria-modal": cajaOrbita && capaCajaOrbita === id ? "true" : void 0, "aria-labelledby": cajaOrbita && capaCajaOrbita === id ? "tpv-capa-titulo-" + id : void 0 }, cajaOrbita ? import_react4.default.createElement("div", { className: "tpv-capa-cabecera" }, import_react4.default.createElement("button", { type: "button", className: "tpv-capa-volver", onClick: () => setCapaCajaOrbita(null) }, "\u2039 Volver al pedido"), import_react4.default.createElement("strong", { id: "tpv-capa-titulo-" + id }, titulo)) : null, ...contenidos);
   const botonCaja = (id, texto, extra = {}) => import_react4.default.createElement("button", { type: "button", className: "tpv-caja-boton", "aria-pressed": capaCajaOrbita === id, onClick: () => setCapaCajaOrbita(capaCajaOrbita === id ? null : id), ...extra }, texto);
-  return /* @__PURE__ */ import_react4.default.createElement("div", { className: "tpv-raiz" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between mb-3 tpv-cabecera" }, /* @__PURE__ */ import_react4.default.createElement("h2", { className: "text-[16px] font-semibold" }, "TPV"), carrito.length > 0 && /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: vaciarCarrito }, "Vaciar carrito"), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", claseExtra: modoCajaTpv ? "tpv-caja-salir" : void 0, onClick: () => setModoCajaTpv(!modoCajaTpv) }, modoCajaTpv ? "Salir del modo caja" : "Modo caja"), cajaOrbita ? renderSelectorModoTPV() : null, cajaOrbita ? import_react4.default.createElement("div", { className: "tpv-caja-herramientas" }, bloqueSalaCaja ? botonCaja("mesas", "Mesas") : null, botonCaja("ventas", "Ventas del d\xEDa"), local?.id && configEmpresa?.id && typeof window.getSupabaseClient === "function" ? botonCaja("terminal", "Terminal") : null) : null), cajaOrbita ? null : renderSelectorModoTPV(),
+  return /* @__PURE__ */ import_react4.default.createElement("div", { className: "tpv-raiz" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between mb-3 tpv-cabecera" }, /* @__PURE__ */ import_react4.default.createElement("h2", { className: "text-[16px] font-semibold" }, "TPV"), !cajaOrbita && carrito.length > 0 && /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: vaciarCarrito }, "Vaciar carrito"), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", claseExtra: modoCajaTpv ? "tpv-caja-salir" : void 0, onClick: () => setModoCajaTpv(!modoCajaTpv) }, modoCajaTpv ? "Salir del modo caja" : "Modo caja"), cajaOrbita ? renderSelectorModoTPV() : null, cajaOrbita ? import_react4.default.createElement("div", { className: "tpv-caja-herramientas" }, bloqueSalaCaja ? botonCaja("mesas", "Mesas") : null, botonCaja("ventas", "Ventas del d\xEDa"), local?.id && configEmpresa?.id && typeof window.getSupabaseClient === "function" ? botonCaja("terminal", "Terminal") : null) : null, cajaOrbita && carrito.length > 0 && /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: vaciarCarrito }, "Vaciar carrito")), cajaOrbita ? null : renderSelectorModoTPV(),
   capaCaja("terminal", "Terminal de este navegador", local?.id && configEmpresa?.id && typeof window.getSupabaseClient === "function" ? import_react4.default.createElement(TerminalNavegadorTpv, { key: `${configEmpresa.id}:${local.id}`, empresaId: configEmpresa.id, localId: local.id }) : null),
   local?.id && configEmpresa?.id && typeof window.getSupabaseClient === "function" ? import_react4.default.createElement(AvisoVerifactuTpv, { key: `vf:${configEmpresa.id}:${local.id}`, empresaId: configEmpresa.id, localId: local.id }) : null,
   estadoMesaDestino && (mesaDestinoId || cuentaDestinoId) ? /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4" },

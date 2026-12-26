@@ -50,8 +50,8 @@ assert.match(source, /function entrarSinNube\(\)[\s\S]*__modoPruebasLocal = true
 assert.equal(localAccessBlock(source), localAccessBlock(recovery),
   'el acceso local debe conservar paridad entre fuente y recuperación');
 
-assert.match(index, /la-apariencia\.css\?v=(aviso-guardado-20261224|inv24p1-20261225|apar1-20261226|apar2-20261226|apar3-20261226|apar4-20261226|apar5-20261226|ap1a-20261226)/);
-assert.match(index, /fuente\.js\?v=ap1a-20261226/, 'fuente.js debe invalidar la caché tras cada cambio suyo (el último: impresión, Total del mes, barra de abajo y caja sin servidor, AP-1A)');
+assert.match(index, /la-apariencia\.css\?v=(aviso-guardado-20261224|inv24p1-20261225|apar1-20261226|apar2-20261226|apar3-20261226|apar4-20261226|apar5-20261226|ap1a-20261226|ap1b-20261226)/);
+assert.match(index, /fuente\.js\?v=(ap1a-20261226|ap1b-20261226)/, 'fuente.js debe invalidar la caché tras cada cambio suyo (el último: impresión, Total del mes, barra de abajo y caja sin servidor, AP-1A)');
 // 25/11/2026: el menú Más del móvil ya no lleva una lista fija de Compras;
 // enseña «En <área>» con las pestañas de AREAS_ORBITA (tabla de
 // equivalencias aprobada). Albaranes sigue expuesto: está en la tabla y el
@@ -111,7 +111,7 @@ assert.ok(css.includes('#la-plataforma-root .lap-btn'), 'Plataforma previa no no
 assert.ok(css.includes('#la-plataforma-root .lap-campo textarea'), 'Plataforma previa no normaliza áreas de texto');
 assert.ok(css.includes('.la-acceso button:focus-visible') && css.includes('.lap-btn:focus-visible'), 'Acceso y Plataforma no exponen foco Órbita');
 assert.match(index, /plataforma-panel\.js\?v=(qa-orbita-platform-v4-20261122|inv24p1-20261225)/, 'Plataforma no invalida la caché tras marcar la superficie externa');
-assert.match(index, /la-pase-panel\.js\?v=apar3-20261226/, 'Pase no invalida la caché tras enseñar nombres en vez de códigos (APAR-3)');
+assert.match(index, /la-pase-panel\.js\?v=(apar3-20261226|ap1b-20261226)/, 'Pase no invalida la caché tras enseñar nombres en vez de códigos (APAR-3)');
 assert.match(pasePanel, /return diseno === "pase" \|\| diseno === "ascua";/, 'esPanelServicio no debe volver a montar el panel heredado de Pase sobre el Inicio nativo de Órbita');
 assert.match(pasePanel, /destino\.querySelector\(":scope > \.la-panel-diseno"\)/, 'Pase no busca el panel principal como ancla de composición');
 assert.match(pasePanel, /destino\.insertBefore\(nodo, ancla\.nextSibling\)/, 'Pase vuelve a insertarse antes del panel y rompe la jerarquía Órbita');
@@ -164,7 +164,7 @@ for (const token of laTokensUsados) {
   assert.ok(laTokensDefinidos.has(token) || laTokensDinamicos.has(token),
     `la capa visual usa --${token} sin declararlo ni documentarlo como dinámico`);
 }
-assert.match(index, /dashboard-premium-v2\.js\?v=(qa-orbita-panel-v5-20261121|inv24p1-20261225|apar4-20261226)/);
+assert.match(index, /dashboard-premium-v2\.js\?v=(qa-orbita-panel-v5-20261121|inv24p1-20261225|apar4-20261226|ap1b-20261226)/);
 assert.match(dashboardPremium, /la-dashboard-detail-hidden/);
 assert.match(dashboardPremium, /Ver detalle operativo/);
 assert.match(dashboardPremium, /laDetalleVisible/);

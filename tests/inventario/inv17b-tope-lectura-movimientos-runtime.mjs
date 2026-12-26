@@ -103,7 +103,7 @@ for (const archivo of ['fuente.js', 'source-recovery/fuente-recuperado.js']) {
 
 // ---------- I: el navegador pide las versiones nuevas ----------
 const index = leer('index.html');
-check('I1 index.html pide la versión nueva del motor y de la pantalla', /inventario-motor-stock-v1\.js\?v=(inv17b-20261224|inv13c-20261224|inv13p7-20261224|inv37p1-20261225)/.test(index) && /fuente\.js\?v=(inv17b-20261224|inv13f-20261224|inv13v-20261224|inv13c-20261224|inv13p5-20261224|inv13p6-20261224|inv13p8-20261224|inv33p1-20261225|inv24p1-20261225|inv33s1-20261225|inv22f1-20261225|inv14l1-20261225|f5e5h1-20261225|f5e6h1-20261225|lst1-20261226|inv27-20261226|apar1-20261226|apar2-20261226|apar3-20261226|apar4-20261226|apar5-20261226|ap1a-20261226)/.test(index));
+check('I1 index.html pide la versión nueva del motor y de la pantalla', /inventario-motor-stock-v1\.js\?v=(inv17b-20261224|inv13c-20261224|inv13p7-20261224|inv37p1-20261225)/.test(index) && /fuente\.js\?v=(inv17b-20261224|inv13f-20261224|inv13v-20261224|inv13c-20261224|inv13p5-20261224|inv13p6-20261224|inv13p8-20261224|inv33p1-20261225|inv24p1-20261225|inv33s1-20261225|inv22f1-20261225|inv14l1-20261225|f5e5h1-20261225|f5e6h1-20261225|lst1-20261226|inv27-20261226|apar1-20261226|apar2-20261226|apar3-20261226|apar4-20261226|apar5-20261226|ap1a-20261226|ap1b-20261226)/.test(index));
 
 console.log(`\nINV17B_TOPE_LECTURA=${fallos ? 'FAIL (' + fallos + ')' : 'PASS'}`);
 process.exit(fallos ? 1 : 0);

@@ -575,7 +575,7 @@
        incrustado (por ejemplo, Pase dentro de Inicio). */
     if (/panel general|resumen general|inicio|dashboard/i.test(labelNavegacion)) return "inicio";
     if (main && main.querySelector(".tpv-layout")) return "tpv";
-    var encabezadoInicial = textoVisible(main && main.querySelector("h1, h2"));
+    var encabezadoInicial = textoVisible(main && main.querySelector("h1:not(#la-titulo-pantalla), h2"));
     var textoRutaInicial = (labelNavegacion + " | " + encabezadoInicial)
       .toLocaleLowerCase("es")
       .normalize("NFD")
@@ -594,7 +594,7 @@
     /* Algunas pantallas históricas navegan mediante un handler propio y no
        actualizan aria-current. Su h1/h2 es la fuente visible y estable para
        conservar el anclaje Órbita sin sustituir el componente ni su ruta. */
-    var labelEncabezado = textoVisible(main && main.querySelector("h1, h2"));
+    var labelEncabezado = textoVisible(main && main.querySelector("h1:not(#la-titulo-pantalla), h2"));
     var label = [labelNavegacion, labelEncabezado].filter(Boolean).join(" | ");
     var conocidas = [
       ["resumen general|panel general|inicio|dashboard", "inicio"],
@@ -626,6 +626,52 @@
     return coincidencia ? coincidencia[1] : (label ? slugRuta(label) : "pantalla");
   }
 
+  /* AP-1B (AP-15): una zona que se desplaza y no tiene nada enfocable (Panel de dirección,
+     Estacionalidad, tablas anchas en el móvil) no se podía leer con el teclado. Se le da
+     tabindex 0 para que reciba el foco y se desplace con las flechas. Solo mientras haga falta:
+     si deja de desplazarse o ya tiene controles, se le quita lo que se le puso. */
+  var ENFOCABLE_AP1B = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
+  function marcarZonasDesplazables(main) {
+    if (!main || typeof window.getComputedStyle !== "function") return;
+    var zonas = [main].concat(Array.prototype.slice.call(main.querySelectorAll('table, .overflow-x-auto, .overflow-auto, .overflow-y-auto, [data-la-plantilla="tabla"]')));
+    zonas.forEach(function (zona) {
+      var propia = zona.getAttribute("data-la-desplazable") === "ap1b";
+      var estilo = window.getComputedStyle(zona);
+      var desplaza = (/(auto|scroll)/.test(estilo.overflowY) && zona.scrollHeight > zona.clientHeight + 1) ||
+        (/(auto|scroll)/.test(estilo.overflowX) && zona.scrollWidth > zona.clientWidth + 1);
+      var conControles = !!zona.querySelector(ENFOCABLE_AP1B);
+      if (desplaza && !conControles) {
+        if (propia || zona.hasAttribute("tabindex")) return;
+        zona.setAttribute("tabindex", "0");
+        zona.setAttribute("data-la-desplazable", "ap1b");
+        if (zona.tagName !== "MAIN" && zona.tagName !== "TABLE" && !zona.getAttribute("role")) {
+          zona.setAttribute("role", "region");
+          zona.setAttribute("aria-label", "Contenido desplazable");
+          zona.setAttribute("data-la-desplazable-rol", "ap1b");
+        }
+      } else if (propia) {
+        zona.removeAttribute("tabindex");
+        zona.removeAttribute("data-la-desplazable");
+        if (zona.getAttribute("data-la-desplazable-rol") === "ap1b") {
+          zona.removeAttribute("role");
+          zona.removeAttribute("aria-label");
+          zona.removeAttribute("data-la-desplazable-rol");
+        }
+      }
+    });
+  }
+
+  /* la-tablas-fichas.js y el cambio de ancho tocan las tablas después de esta pasada sin añadir
+     nodos (el observador no lo ve). Se vuelve a mirar 400 ms después de la última vez. */
+  var temporizadorZonas = null;
+  function programarZonasDesplazables() {
+    if (temporizadorZonas) window.clearTimeout(temporizadorZonas);
+    temporizadorZonas = window.setTimeout(function () {
+      temporizadorZonas = null;
+      if (marco) marcarZonasDesplazables(marco.querySelector(":scope > main"));
+    }, 400);
+  }
+
   function marcarSuperficie(main, sidebar) {
     if (!marco) return;
     var ruta = rutaActiva(sidebar, main);
@@ -644,6 +690,8 @@
       marco.setAttribute("data-la-orbita-module", superficie);
       main.setAttribute("data-la-orbita-module", superficie);
       marcarComponentesOrbita(main);
+      marcarZonasDesplazables(main);
+      programarZonasDesplazables();
       /* Los módulos históricos comparten SectionTitle, pero su composición
          queda anidada en raíces distintas. Marcar el primer h2 visible da a
          Órbita un ancla estable para la misma jerarquía en Clientes,
@@ -736,9 +784,10 @@
     var qa = h("span", { class: "la-orbita-qa", "data-la-orbita-qa": "", texto: "QA" });
     izquierda.appendChild(qa);
     var derecha = h("div", { class: "la-orbita-header-actions" });
-    var buscar = h("button", { type: "button", class: "la-orbita-header-button la-orbita-header-search", "aria-label": "Buscar en la suite (Ctrl K)" }, [
+    var buscar = h("button", { type: "button", class: "la-orbita-header-button la-orbita-header-search", "aria-label": "Buscar en la suite, Ctrl K", "aria-keyshortcuts": "Control+K" }, [
       iconoCabecera("M21 21l-5-5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0"),
       h("span", { class: "la-orbita-header-search-label", texto: "Buscar en la suite" }),
+      document.createTextNode(" "),
       h("kbd", { class: "la-orbita-header-search-key", "aria-hidden": "true", texto: "Ctrl K" })
     ]);
     buscar.addEventListener("click", abrirBusqueda);
@@ -750,7 +799,7 @@
       var aviso = marco.querySelector(".la-orbita-alert");
       if (aviso) aviso.scrollIntoView({ block: "nearest" });
     });
-    var perfil = h("button", { type: "button", class: "la-orbita-header-button la-orbita-profile", "aria-label": "Perfil", "aria-haspopup": "menu", "aria-expanded": "false", texto: "AV" });
+    var perfil = h("button", { type: "button", class: "la-orbita-header-button la-orbita-profile", "aria-label": "AV, perfil", "aria-haspopup": "menu", "aria-expanded": "false", texto: "AV" });
     perfil.addEventListener("click", function () {
       if (perfilMenu && perfilMenu.isConnected) {
         perfilMenu.remove();
@@ -842,6 +891,14 @@
     }
   }
 
+  /* AP-1B (AP-47): la cabecera (buscar, avisos, perfil) se ve arriba, pero estaba al final del
+     código y el Tab la alcanzaba después de todo el contenido. Se coloca justo antes de main. Su
+     sitio en la rejilla está fijado en el CSS (grid-row/grid-column), así que no se mueve en pantalla. */
+  function colocarCabeceraAntesDelContenido(main) {
+    if (!main || !cabecera || cabecera.parentNode !== marco) return;
+    if (main.compareDocumentPosition(cabecera) & Node.DOCUMENT_POSITION_FOLLOWING) marco.insertBefore(cabecera, main);
+  }
+
   function prepararMarco() {
     /* En modo local el producto no persiste `disenoNavegacion` y el wrapper
        React llega sin data-la-contenedor. Sigue siendo la misma superficie de
@@ -884,6 +941,7 @@
     });
     var main = marco.querySelector(":scope > main");
     if (main) main.classList.add("la-orbita-main");
+    colocarCabeceraAntesDelContenido(main);
     var bottom = marco.querySelector(":scope > [data-la-barra-inferior]");
     if (bottom) {
       bottom.classList.add("la-orbita-bottom-nav");
@@ -920,6 +978,7 @@
     window.addEventListener("la-apariencia:cambio", actualizarCabecera);
     window.addEventListener("resize", actualizarCabecera);
     window.addEventListener("resize", medirAvisos);
+    window.addEventListener("resize", programarZonasDesplazables);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", iniciar); else iniciar();
 })();

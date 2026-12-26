@@ -266,12 +266,12 @@ html[data-la-diseno="orbita"][data-tpv-caja="1"] #root .tpv-raiz > .tpv-layout {
 }
 html[data-la-diseno="orbita"][data-tpv-caja="1"] #root .tpv-cabecera { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 48px; }
 html[data-la-diseno="orbita"][data-tpv-caja="1"] #root .tpv-cabecera > h2 { margin-right: auto; }
-html[data-la-diseno="orbita"][data-tpv-caja="1"] #root .tpv-cabecera > :not(h2):not(.tpv-selector-modo):not(.tpv-caja-herramientas) { order: 3; min-height: 44px; }
-html[data-la-diseno="orbita"][data-tpv-caja="1"] #root .tpv-cabecera .tpv-selector-modo { order: 1; padding: 0 !important; margin: 0 !important; border: 0 !important; background: transparent !important; box-shadow: none !important; }
+html[data-la-diseno="orbita"][data-tpv-caja="1"] #root .tpv-cabecera > :not(h2):not(.tpv-selector-modo):not(.tpv-caja-herramientas) { min-height: 44px; }
+html[data-la-diseno="orbita"][data-tpv-caja="1"] #root .tpv-cabecera .tpv-selector-modo { padding: 0 !important; margin: 0 !important; border: 0 !important; background: transparent !important; box-shadow: none !important; }
 html[data-la-diseno="orbita"][data-tpv-caja="1"] #root .tpv-cabecera .tpv-selector-modo > :not([role="group"]) { display: none; }
 html[data-la-diseno="orbita"][data-tpv-caja="1"] #root .tpv-cabecera .tpv-selector-modo [role="group"] { display: flex; gap: 6px; }
 html[data-la-diseno="orbita"][data-tpv-caja="1"] #root .tpv-cabecera .tpv-selector-modo [role="group"] button { min-height: 44px; padding-inline: 14px; }
-html[data-la-diseno="orbita"][data-tpv-caja="1"] #root .tpv-caja-herramientas { order: 2; display: flex; flex-wrap: wrap; gap: 6px; }
+html[data-la-diseno="orbita"][data-tpv-caja="1"] #root .tpv-caja-herramientas { display: flex; flex-wrap: wrap; gap: 6px; }
 html[data-la-diseno="orbita"][data-tpv-caja="1"] #root .tpv-caja-boton {
   min-height: 44px; min-width: 44px; padding: 0 14px; border-radius: 10px; cursor: pointer;
   border: 1px solid var(--c-line, #343941) !important; background: var(--c-surface, #202328) !important;
@@ -368,7 +368,7 @@ html[data-la-diseno="orbita"][data-tpv-caja="1"] #root .tpv-capa-volver {
   /* H-10: «Salir del modo caja» va el primero de la barra (siempre a la vista, sin tapar nada) y, cuando la barra se desliza, una sombra en el
      borde indica que hay más a ese lado (Terminal). Sombras de desplazamiento solo con CSS: las de «local» tapan la sombra cuando la barra ya
      está en ese extremo. */
-  html[data-la-diseno="orbita"][data-tpv-caja="1"] #root .tpv-cabecera > button.tpv-caja-salir.la-ui-button { order: 0; }
+  /* AP-1B (AP-47): ya va el primero en el código (fuente.js); sin «order», el Tab sigue lo que se ve. */
   html[data-la-diseno="orbita"][data-tpv-caja="1"] #root .tpv-cabecera {
     background:
       linear-gradient(to right, var(--c-bg, #17191C), transparent) left center / 28px 100% no-repeat local,
@@ -433,7 +433,8 @@ html[data-la-diseno="orbita"][data-tpv-caja="1"] #root .tpv-capa-volver {
 .la-orbita-espacios-brand img { width: 128px; height: 94px; object-fit: contain; object-position: left center; flex: none; }
 .la-orbita-espacios-brand .la-orbita-espacios-label { display: none; }
 .la-orbita-espacios-toggle { position: absolute; inset-block-start: 0; inset-inline-end: 0; width: 44px; height: 44px; border: 1px solid color-mix(in srgb, var(--c-on-chrome, #fff) 24%, transparent); border-radius: 10px; background: color-mix(in srgb, var(--c-on-chrome, #fff) 8%, transparent); color: var(--c-on-chrome, #fff); font-size: 20px; cursor: pointer; }
-.la-orbita-espacios-context { color: color-mix(in srgb, var(--c-on-chrome, #fff) 72%, transparent); font-size: 12px; line-height: 1.25; }
+/* AP-1B (AP-51): deja sitio al botón « (44 px) y se corta con «…»; el texto entero sale al pasar el ratón. */
+.la-orbita-espacios-context { color: color-mix(in srgb, var(--c-on-chrome, #fff) 72%, transparent); font-size: 12px; line-height: 1.25; padding-inline-end: 52px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .la-orbita-espacios-tools { display: flex; flex-wrap: wrap; gap: 6px; }
 .la-orbita-espacios-nav {
   flex: 1 1 auto;
@@ -531,7 +532,8 @@ html[data-la-diseno="orbita"][data-tpv-caja="1"] #root .tpv-capa-volver {
 .la-orbita-sidebar-group { margin-block: 10px; }
 .la-orbita-zone-label {
   padding: 13px 10px 4px;
-  color: color-mix(in srgb, var(--c-on-chrome, #fff) 48%, transparent);
+  /* AP-1B (AP-14): al 48 % no llegaba a 4,5:1 en Ascua, Oliva, Claro, Sello y Patio. Al 62 %, 5,67:1 o más. */
+  color: color-mix(in srgb, var(--c-on-chrome, #fff) 62%, transparent);
   font: 700 12px/1.2 var(--la-font);
   letter-spacing: .12em;
   text-transform: uppercase;
@@ -882,7 +884,7 @@ body:has(.la-orbita-header) #la-ed-lanzador { display: none; }
     min-height: var(--la-control-height-large) !important;
     justify-self: stretch;
     justify-content: center;
-    overflow-wrap: anywhere;
+    overflow-wrap: normal; /* AP-1B (AP-21): sin partir palabras */
   }
 }
 
@@ -3192,6 +3194,13 @@ html[data-la-diseno] #root main[data-la-orbita-module] :where(table) {
   html[data-la-diseno] #root main[data-la-orbita-module] {
     overflow-wrap: anywhere;
   }
+  /* AP-1B (AP-21): el texto largo de una tabla puede cortarse, pero un botón no se lee «Ho/y» ni
+     «Guar/dar». Los botones bajan de línea entre palabras; las pestañas ya se desplazan de lado. */
+  html[data-la-diseno] #root main[data-la-orbita-module] :is(button, [role="button"], [role="tab"], a, label) {
+    overflow-wrap: normal;
+    word-break: normal;
+    hyphens: none;
+  }
   html[data-la-diseno] #root main[data-la-orbita-module] :where(.grid, .flex) {
     min-width: 0;
   }
@@ -4581,12 +4590,12 @@ html[data-la-diseno="orbita"] #root main[data-la-orbita-module="inicio"] [data-l
     justify-items: start;
     gap: 8px;
     padding: 10px;
-    overflow-wrap: anywhere;
+    overflow-wrap: normal; /* AP-1B (AP-21): sin partir palabras; la cifra (strong) sí puede cortarse */
   }
   .la-panel-indicadores svg { box-sizing: content-box; padding: 6px; border-radius: 6px; background: var(--c-accent-soft); }
   .la-panel-indicadores strong { grid-column: 1; }
-  .la-panel-orbita-secundarios { order: 1; }
-  .la-panel-orbita-detalle { order: 2; flex-wrap: wrap; gap: 8px; justify-content: start; }
+  /* AP-1B (AP-47): secundarias y detalle ya van al final en el código; sin «order». */
+  .la-panel-orbita-detalle { flex-wrap: wrap; gap: 8px; justify-content: start; }
   .la-panel-orbita-detalle button { width: auto; }
   @media (max-width: 767px) {
     .la-panel-diseno-cab { min-height: 0; padding: 18px 13px 15px; border-radius: 13px; }
@@ -4858,8 +4867,9 @@ html[data-la-diseno="orbita"]:not([data-la-paleta]):not([data-la-personalizada])
   .la-productos-vista > .la-ui-section-title {
     display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
   }
+  /* AP-1B (AP-47): «Nuevo producto» ya va primero en el código; antes se invertía aquí y el Tab empezaba por el último. */
   .la-productos-vista .la-productos-acciones {
-    display: flex; flex-direction: column-reverse; gap: 8px; width: 100%;
+    display: flex; flex-direction: column; gap: 8px; width: 100%;
   }
   .la-productos-vista .la-productos-acciones button {
     justify-content: center; white-space: normal; min-width: 0;
@@ -5138,4 +5148,89 @@ html[data-la-diseno="orbita"]:is([data-la-paleta],[data-la-personalizada]) .la-p
     background: #FFFFFF !important;
     color: #17241C !important;
   }
+}
+
+/* ======================================================================
+   AP-1B · Accesibilidad básica (docs/auditoria-apariencia/14_ENTREGA_1B.md)
+   ====================================================================== */
+
+/* AP-17: el navegador pinta el calendario, el reloj, las listas y las barras de desplazamiento
+   en claro u oscuro. Antes no se le decía y en Órbita y Pulso el icono del calendario era negro
+   sobre negro. Pulso y Órbita (sin colores propios) son oscuros; los colores propios lo calculan. */
+html[data-la-diseno],
+html[data-la-diseno] #root [data-la-contenedor] {
+  color-scheme: var(--la-esquema, light);
+}
+html[data-la-diseno="pulso"] { --la-esquema: dark; }
+html[data-la-diseno="orbita"]:not([data-la-paleta]):not([data-la-personalizada]) #root [data-la-contenedor] { --la-esquema: dark !important; }
+
+/* AP-15: zona desplazable que el marco hace enfocable (la-orbita-shell.js). */
+html[data-la-diseno] #root [data-la-desplazable]:focus-visible { outline: 3px solid var(--c-focus-ring); outline-offset: 2px; }
+
+/* AP-48: las casillas con texto eran cuadros de 44 px; las vacías, blancas, llamaban más que las
+   marcadas. Ahora 24 px, fondo de tarjeta y borde de control; la fila entera sigue siendo de 44 px. */
+html[data-la-diseno] #root main[data-la-orbita-module] label:has(> input[type="checkbox"]) {
+  min-height: var(--la-control-height);
+  cursor: pointer;
+}
+html[data-la-diseno] #root main[data-la-orbita-module] label > input[type="checkbox"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 24px !important;
+  min-width: 24px !important;
+  height: 24px !important;
+  min-height: 24px !important;
+  margin: 0;
+  flex: 0 0 auto;
+  display: inline-grid;
+  place-content: center;
+  border-radius: 6px !important;
+  background: var(--c-surface);
+  border: 2px solid var(--c-border-control);
+  cursor: pointer;
+}
+html[data-la-diseno] #root main[data-la-orbita-module] label > input[type="checkbox"]:checked {
+  background: var(--c-accent-fill);
+  border-color: var(--c-accent-fill);
+}
+html[data-la-diseno] #root main[data-la-orbita-module] label > input[type="checkbox"]:checked::after {
+  content: "";
+  width: 6px;
+  height: 11px;
+  border: solid var(--c-on-accent);
+  border-width: 0 2.5px 2.5px 0;
+  transform: translateY(-1px) rotate(45deg);
+}
+html[data-la-diseno] #root main[data-la-orbita-module] label > input[type="checkbox"]:disabled { opacity: 1; border-style: dashed; cursor: not-allowed; }
+html[data-la-diseno] #root main[data-la-orbita-module] label > input[type="checkbox"]:focus-visible {
+  outline: 3px solid var(--c-focus-ring);
+  outline-offset: 2px;
+}
+
+/* Contraste (axe): los botones de solo texto («Ver historial», «Mostrar todos los productos») sin
+   fondo propio heredaban el gris del navegador (#EFEFEF); en Órbita el coral sobre ese gris daba 1,93:1.
+   Dentro de :where() la regla no pesa nada: gana a la hoja del navegador, no a los botones con fondo de cada diseño. */
+:where(html[data-la-diseno] #root main[data-la-orbita-module] button.la-orbita-control:not([style*="background"]):not([class*="bg-"])) {
+  background-color: transparent;
+}
+
+/* Zona táctil (axe target-size): «Cómo se calcula» y demás desplegables. */
+html[data-la-diseno] #root main[data-la-orbita-module] summary {
+  min-height: 24px;
+  padding-block: 3px;
+  cursor: pointer;
+}
+
+/* AP-50: con el alto contraste de Windows el navegador quita los fondos y el botón elegido
+   («Sala / restaurante», «Todos») se veía igual que los demás. Se marca con un borde. */
+@media (forced-colors: active) {
+  html[data-la-diseno] #root :is([aria-pressed="true"], [aria-selected="true"], [aria-current="page"], [aria-current="true"]) {
+    outline: 3px solid Highlight !important;
+    outline-offset: -3px;
+  }
+  html[data-la-diseno] #root main[data-la-orbita-module] label > input[type="checkbox"]:checked {
+    background: Highlight;
+    border-color: Highlight;
+  }
+  html[data-la-diseno] #root [data-la-desplazable]:focus-visible { outline-color: Highlight; }
 }

@@ -23,9 +23,10 @@ assert.equal((dashboard.match(/!important/g) || []).length, 0,
 assert.equal((dashboard.match(/#[0-9A-Fa-f]{3,8}\b/g) || []).length, 0,
   'Inicio conserva colores HEX directos en su CSS nuevo');
 const dashboardHash = createHash('sha256').update(readFileSync('dashboard-premium-v2.js')).digest('hex').slice(0, 16);
-assert.match(index, /dashboard-premium-v2\.js\?v=apar4-20261226/,
+assert.match(index, /dashboard-premium-v2\.js\?v=(apar4-20261226|ap1b-20261226)/,
   'Inicio no ha renovado la marca de caché tras cambiar su capa visual');
-assert.equal(dashboardHash, '8f4c677840ee44ae', 'La huella de la capa nueva de Inicio no coincide');
+assert.equal(dashboardHash, '0ac719f8e5b28fe3', // AP-1B: no confunde el título oculto de la pantalla con el del panel
+  'La huella de la capa nueva de Inicio no coincide');
 for (const token of ['--c-surface', '--c-bg', '--c-ink', '--c-accent', '--la-radius-', '--la-space-']) {
   assert.match(dashboard, new RegExp(token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
     `Inicio no consume el token ${token}`);

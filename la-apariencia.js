@@ -258,7 +258,9 @@
       "--c-focus-ring": r.enlaces,
       "--c-badge-ring": r.modo === "oscuro" ? "#FFFFFF" : "transparent",
       "--c-chrome": r.chrome,
-      "--c-on-chrome": r.tintaChrome
+      "--c-on-chrome": r.tintaChrome,
+      /* AP-1B (AP-17): calendario, listas y barras del navegador en claro u oscuro según el fondo. */
+      "--la-esquema": r.modo === "oscuro" ? "dark" : "light"
     };
     var estados = ESTADOS[r.modo];
     Object.keys(estados).forEach(function (k) { t[k] = estados[k]; });
@@ -369,7 +371,7 @@
     "--c-focus-ring", "--c-badge-ring", "--c-chrome", "--c-on-chrome",
     "--c-red", "--c-red-fill", "--c-on-red", "--c-red-soft",
     "--c-amber", "--c-amber-fill", "--c-on-amber", "--c-amber-soft",
-    "--c-green", "--c-green-soft"];
+    "--c-green", "--c-green-soft", "--la-esquema"];
 
   function limpiarVariables() {
     var estilo = raiz.style;
