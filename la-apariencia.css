@@ -5401,3 +5401,8 @@ html[data-la-diseno] #root main[data-la-orbita-module] [role="status"][data-ap30
 #root .la-fichar-grande:disabled { opacity: 0.75; cursor: progress; }
 #root .la-fichar-grande:focus-visible { outline: 3px solid var(--c-focus-ring, #1A73E8); outline-offset: 2px; }
 /* fin AP-2D */
+
+/* AP-65 (entrega 3B): un aviso vacío no ocupa sitio en ninguna pantalla (sin fondo, borde ni relleno).
+   Contrato: tests/rediseno/ap3b-mensajes-ayudas-contract.mjs */
+#root [role="status"]:empty, #root .la-ui-alert:empty,
+html[data-la-diseno] #root [role="status"]:empty, html[data-la-diseno] #root .la-ui-alert:empty { padding: 0 !important; margin: 0 !important; border: 0 !important; background: transparent !important; min-height: 0 !important; box-shadow: none !important; }

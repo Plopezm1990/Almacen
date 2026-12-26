@@ -176,7 +176,7 @@ for (const c of clavesErrores) {
   assert.ok(todasLasMig.includes(`'${c}'`), "el mensaje " + c + " corresponde a un error real del servidor");
 }
 assert.match(erroresDelComp, /abc_config_no_autorizado: "Solo el Propietario puede cambiar esta configuración en este local\."/);
-assert.match(comp, /function configMensajeError\(e2\) \{[\s\S]*?Object\.keys\(CONFIG_ERRORES\)\.find\(\(c3\) => texto\.includes\(c3\)\)[\s\S]*?return "No se pudo completar la operación\."/);
+assert.match(comp, /function configMensajeError\(e2\) \{[\s\S]*?Object\.keys\(CONFIG_ERRORES\)\.find\(\(c3\) => texto\.includes\(c3\)\)[\s\S]*?return traducirErrorAP3B\(e2\);/); // 3B (AP-34): lo desconocido pasa por el traductor
 
 // 4. Las listas de la pantalla coinciden con las del servidor.
 const catalogo = [...textoMig["20261002240000_abc_config_pieza5_permisos.sql"].matchAll(/\('(ABC_[A-Z_]+)','(?:GENERAL|COMANDA)',(?:true|false),(?:true|false),(?:true|false),(?:true|false),'(?:TODOS|ENCARGADO)'\)/g)].map((m) => m[1]);

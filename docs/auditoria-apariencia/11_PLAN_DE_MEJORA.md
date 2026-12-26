@@ -26,7 +26,7 @@
 | Fase 6 · Belleza | 38 |
 | **Total** | **479,5** |
 
-**Avance:** la 1A, la 1B, la 2A, la 2B y la 2C están hechas en la rama ([13 Entrega 1A](13_ENTREGA_1A.md), [14 Entrega 1B](14_ENTREGA_1B.md), [15 Entrega 2A](15_ENTREGA_2A.md), [16 Entrega 2B](16_ENTREGA_2B.md), [17 Entrega 2C](17_ENTREGA_2C.md)). La 2D tiene hechos Caja y fichar ([18 Entrega 2D](18_ENTREGA_2D.md)). El cargo «Cocina» (AP-56) pedía cambios en el servidor (unas 16 a 20 horas, no 4). El propietario eligió hacerlo de verdad y está hecho en la rama como entrega aparte ([19 Entrega «Cargo Cocina»](19_ENTREGA_CARGO_COCINA.md)). La 2E y la 2F están hechas en la rama ([20 Entrega 2E](20_ENTREGA_2E.md), [21 Entrega 2F](21_ENTREGA_2F.md)). De la fase 3, la 3A está hecha en la rama ([22 Entrega 3A](22_ENTREGA_3A.md)). Falta probarlas en QA y publicarlas.
+**Avance:** la 1A, la 1B, la 2A, la 2B y la 2C están hechas en la rama ([13 Entrega 1A](13_ENTREGA_1A.md), [14 Entrega 1B](14_ENTREGA_1B.md), [15 Entrega 2A](15_ENTREGA_2A.md), [16 Entrega 2B](16_ENTREGA_2B.md), [17 Entrega 2C](17_ENTREGA_2C.md)). La 2D tiene hechos Caja y fichar ([18 Entrega 2D](18_ENTREGA_2D.md)). El cargo «Cocina» (AP-56) pedía cambios en el servidor (unas 16 a 20 horas, no 4). El propietario eligió hacerlo de verdad y está hecho en la rama como entrega aparte ([19 Entrega «Cargo Cocina»](19_ENTREGA_CARGO_COCINA.md)). La 2E y la 2F están hechas en la rama ([20 Entrega 2E](20_ENTREGA_2E.md), [21 Entrega 2F](21_ENTREGA_2F.md)). De la fase 3, la 3A y la 3B están hechas en la rama ([22 Entrega 3A](22_ENTREGA_3A.md), [23 Entrega 3B](23_ENTREGA_3B.md)). Falta probarlas en QA y publicarlas.
 
 La fase 1 se puede publicar sola. Es la que recomendamos hacer ya. El orden de la 4 a la 6 se puede cambiar.
 

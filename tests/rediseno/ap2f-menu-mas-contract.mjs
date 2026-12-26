@@ -113,7 +113,7 @@ async function montar(elemento) {
 const PIEZAS = ['claveUsoMasAP2F', 'leerUsoMasAP2F', 'anotarUsoMasAP2F', 'pantallasFrecuentesAP2F', 'buscarPantallasAP2F', 'NavInferior', 'NavInferiorOrbitaEspacios'];
 const distintas = PIEZAS.filter((n) => !extraer(fuente, n) || extraer(fuente, n) !== extraer(espejo, n));
 check('E1 las piezas existen y la copia legible es idéntica', distintas.length === 0, distintas.join(', '));
-check('E2 index.html pide la versión nueva de fuente.js', /fuente\.js\?v=(ap2f-20261226|ap3a-20261226)/.test(leer('index.html')), (leer('index.html').match(/fuente\.js\?v=[^"]*/) || [''])[0]);
+check('E2 index.html pide la versión nueva de fuente.js', /fuente\.js\?v=(ap2f-20261226|ap3a-20261226|ap3b-20261226)/.test(leer('index.html')), (leer('index.html').match(/fuente\.js\?v=[^"]*/) || [''])[0]);
 for (const [nombre, t] of [['fuente.js', fuente], ['espejo', espejo]]) {
   check(`E3 [${nombre}] la aplicación dice a la barra de abajo quién usa el equipo`,
     /createElement\(NavInferior, \{ tab, setTab: cambiarTabPM15, grupos: GRUPOS, pestanasFijas: pestanasFijasMovil, mostrarEnlaceDevolucionProveedor, irADevolucionProveedor, origenDevolucion: origenDevolucionOrbita, persona: personaMasAP2F \}\)/.test(t));

@@ -380,7 +380,8 @@ async function parte1() {
   respuestas = { abc_obtener_ajustes: { __error: 'abc_config_no_autorizado' } };
   await montar(props);
   ok('S7.1 un error al cargar se muestra traducido', texto().includes('Solo el Propietario puede cambiar esta configuración'), texto().slice(0, 300));
-  ok('S7.2 un error desconocido se muestra con su texto', configMensajeError(new Error('boom')).includes('boom') && configMensajeError(null).startsWith('No se pudo completar'), null);
+  // 3B (AP-34): un error desconocido sale traducido; el texto técnico va a «Errores del sistema», no a la pantalla.
+  ok('S7.2 un error desconocido sale traducido, sin el texto técnico', !configMensajeError(new Error('relation boom')).includes('boom') && /No se ha guardado\./.test(configMensajeError(null)), configMensajeError(new Error('relation boom')));
   const grupos = CONFIG_CAPACIDADES.flatMap((g3) => g3.items.map((i2) => i2[0]));
   ok('S7.3 las 31 capacidades de la pantalla coinciden con el catálogo de prueba', grupos.length === 31 && new Set(grupos).size === 31 && Object.keys(catalogoPlantilla).every((c) => grupos.includes(c)), grupos.length);
 
