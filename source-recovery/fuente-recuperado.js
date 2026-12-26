@@ -8113,6 +8113,8 @@ function GestionAlmacen() {
     { id: "sistema", titulo: "Sistema", items: pick(["auditoria", "respaldos", "notificaciones", "locales", "configuracion", "errores_sistema"]) }
   ];
   const GRUPOS = agruparNavegacionRediseno(gruposBase, disenoNavegacion);
+  // AP-2F: «Lo que más usas» es de cada persona: su cuenta o, en el equipo compartido, el empleado que entró.
+  const personaMasAP2F = miPerfil?.id || (modoEmpleado && usuarioActivoId ? "empleado-" + usuarioActivoId : "equipo");
   const mostrarEnlaceDevolucionProveedor = pick(["proveedores"]).length > 0 && pick(["devoluciones"]).length > 0;
   const irADevolucionProveedor = () => {
     if (!cambiarTabPM15("devoluciones")) return false;
@@ -8441,7 +8443,7 @@ function GestionAlmacen() {
       origenDevolucion: origenDevolucionOrbita,
       ambitoNavegacion: ambitoRumbo
     }
-  ), /* @__PURE__ */ import_react4.default.createElement("main", { className: "flex-1 min-w-0 p-4 md:p-7 overflow-y-auto", style: { maxHeight: "900px" } }, /* @__PURE__ */ import_react4.default.createElement(TituloPantallaAP1B, { tab, grupos: GRUPOS }), disenoNavegacion === "orbita" && /* @__PURE__ */ import_react4.default.createElement(PestanasAreaOrbita, { grupos: GRUPOS, tab, setTab: cambiarTabPM15, origenDevolucion: origenDevolucionOrbita, mostrarEnlaceDevolucionProveedor, irADevolucionProveedor }), disenoNavegacion === "rumbo" && (!window.__nubeActiva || miPerfil) && /* @__PURE__ */ import_react4.default.createElement(BuscadorRumbo, { grupos: gruposBase, tab, ambito: ambitoRumbo, puedeNavegar: puedeNavegarRediseno, navegar: navegarRediseno }), contenido), /* @__PURE__ */ import_react4.default.createElement(NavInferior, { tab, setTab: cambiarTabPM15, grupos: GRUPOS, pestanasFijas: pestanasFijasMovil, mostrarEnlaceDevolucionProveedor, irADevolucionProveedor, origenDevolucion: origenDevolucionOrbita })), showBackupView && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => setShowBackupView(false), title: "Tu respaldo" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-2", style: { color: C2.ink } }, 'Copia este texto y gu\xE1rdalo en alg\xFAn lugar seguro (notas, correo, Google Drive). Para restaurarlo m\xE1s adelante, p\xE9galo en "Restaurar respaldo".'), /* @__PURE__ */ import_react4.default.createElement(
+  ), /* @__PURE__ */ import_react4.default.createElement("main", { className: "flex-1 min-w-0 p-4 md:p-7 overflow-y-auto", style: { maxHeight: "900px" } }, /* @__PURE__ */ import_react4.default.createElement(TituloPantallaAP1B, { tab, grupos: GRUPOS }), disenoNavegacion === "orbita" && /* @__PURE__ */ import_react4.default.createElement(PestanasAreaOrbita, { grupos: GRUPOS, tab, setTab: cambiarTabPM15, origenDevolucion: origenDevolucionOrbita, mostrarEnlaceDevolucionProveedor, irADevolucionProveedor }), disenoNavegacion === "rumbo" && (!window.__nubeActiva || miPerfil) && /* @__PURE__ */ import_react4.default.createElement(BuscadorRumbo, { grupos: gruposBase, tab, ambito: ambitoRumbo, puedeNavegar: puedeNavegarRediseno, navegar: navegarRediseno }), contenido), /* @__PURE__ */ import_react4.default.createElement(NavInferior, { tab, setTab: cambiarTabPM15, grupos: GRUPOS, pestanasFijas: pestanasFijasMovil, mostrarEnlaceDevolucionProveedor, irADevolucionProveedor, origenDevolucion: origenDevolucionOrbita, persona: personaMasAP2F })), showBackupView && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => setShowBackupView(false), title: "Tu respaldo" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-2", style: { color: C2.ink } }, 'Copia este texto y gu\xE1rdalo en alg\xFAn lugar seguro (notas, correo, Google Drive). Para restaurarlo m\xE1s adelante, p\xE9galo en "Restaurar respaldo".'), /* @__PURE__ */ import_react4.default.createElement(
     "textarea",
     {
       readOnly: true,
@@ -20894,6 +20896,57 @@ function BarraSuperiorMovil({ temaOscuro, setTemaOscuro, modoEmpleado, salirModo
   const marcaAPAR4 = useMarcaNegocioAPAR4();
   return /* @__PURE__ */ import_react4.default.createElement("div", { className: "md:hidden flex items-center justify-between px-4 py-2.5 shrink-0", style: { background: C2.chrome, color: "#fff" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center gap-2 min-w-0" }, /* @__PURE__ */ import_react4.default.createElement("img", { src: marcaAPAR4?.logo || ICONO_PROYECTO, alt: marcaAPAR4?.logo ? `Logo de ${marcaAPAR4.nombre || "la empresa"}` : "", style: { height: 30, width: 30, borderRadius: 7, flexShrink: 0, objectFit: "contain", background: marcaAPAR4?.logo ? "#FFFFFF" : void 0, padding: marcaAPAR4?.logo ? 2 : void 0 } }), /* @__PURE__ */ import_react4.default.createElement("div", { className: "min-w-0" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] font-semibold truncate", style: { color: "#C69A52", letterSpacing: "0.02em" } }, marcaAPAR4?.nombre || NOMBRE_PROYECTO), contextoActivoPM15 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px] font-medium truncate", style: { color: "#E2D3B8" } }, contextoActivoPM15))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center gap-1.5" }, /* @__PURE__ */ import_react4.default.createElement(BotonSeguridadCuenta, null), /* @__PURE__ */ import_react4.default.createElement(BotonModoEmpleado, { modoEmpleado, salirModoEmpleado, empleados, usuarioActivoId, entrarComoEmpleado, pinPropietario, miPerfil })));
 }
+// AP-2F (AP-62, AP-63): «Lo que más usas» y el buscador del menú «Más».
+// Por persona, y solo en su equipo, se guarda qué pantallas abre y cuántas veces.
+function claveUsoMasAP2F(persona) {
+  return "la-mas-uso:" + (persona || "equipo");
+}
+function leerUsoMasAP2F(persona) {
+  try {
+    const dato = JSON.parse(window.localStorage.getItem(claveUsoMasAP2F(persona)) || "{}");
+    return dato && typeof dato === "object" && !Array.isArray(dato) ? dato : {};
+  } catch (e2) {
+    return {};
+  }
+}
+function anotarUsoMasAP2F(persona, id) {
+  if (!id || typeof id !== "string") return;
+  try {
+    const uso = leerUsoMasAP2F(persona);
+    const previo = uso[id] && typeof uso[id] === "object" ? uso[id] : {};
+    uso[id] = { n: (Number(previo.n) || 0) + 1, t: Date.now() };
+    const recientes = Object.entries(uso).sort((a, b) => (Number(b[1]?.t) || 0) - (Number(a[1]?.t) || 0)).slice(0, 30);
+    window.localStorage.setItem(claveUsoMasAP2F(persona), JSON.stringify(Object.fromEntries(recientes)));
+  } catch (e2) {
+  }
+}
+function pantallasFrecuentesAP2F(items, uso, { excluir = [], max = 4 } = {}) {
+  const fuera = new Set(excluir);
+  const porId = /* @__PURE__ */ new Map();
+  (Array.isArray(items) ? items : []).forEach((it2) => {
+    if (it2 && it2.id && !fuera.has(it2.id) && !porId.has(it2.id)) porId.set(it2.id, it2);
+  });
+  const datos = uso && typeof uso === "object" ? uso : {};
+  const usadas = Object.keys(datos).filter((id) => porId.has(id) && Number(datos[id]?.n) > 0).sort((a, b) => Number(datos[b].n) - Number(datos[a].n) || (Number(datos[b].t) || 0) - (Number(datos[a].t) || 0));
+  const elegidas = [];
+  for (const id of [...usadas, "productos", "recepcion", "mermas", "conteo"]) {
+    if (elegidas.length >= max) break;
+    if (porId.has(id) && !elegidas.includes(id)) elegidas.push(id);
+  }
+  return elegidas.map((id) => porId.get(id));
+}
+function buscarPantallasAP2F(items, texto) {
+  const normal = (valor) => String(valor || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  const buscado = normal(texto);
+  if (!buscado) return [];
+  const vistos = /* @__PURE__ */ new Set();
+  return (Array.isArray(items) ? items : []).filter((it2) => {
+    if (!it2 || !it2.id || vistos.has(it2.id)) return false;
+    if (!normal(`${it2.label || ""} ${it2.palabras || ""}`).includes(buscado)) return false;
+    vistos.add(it2.id);
+    return true;
+  });
+}
 function BotonItemSheet({ it: it2, tab, onPick }) {
   const Icon2 = it2.icon;
   const active = tab === it2.id;
@@ -20902,15 +20955,19 @@ function BotonItemSheet({ it: it2, tab, onPick }) {
     {
       onClick: onPick,
       className: "w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-left mb-1",
-      style: { background: active ? C2.accentSoft : C2.bg, color: C2.ink }
+      style: { background: active ? C2.accentSoft : C2.bg, color: C2.ink, minHeight: 48 }
     },
     /* @__PURE__ */ import_react4.default.createElement(Icon2, { size: 17, color: active ? C2.accent : C2.inkSoft }),
     /* @__PURE__ */ import_react4.default.createElement("span", { className: "text-[13px] font-medium" }, it2.label),
     !!it2.badge && /* @__PURE__ */ import_react4.default.createElement("span", { className: "ml-auto text-[13px] font-semibold px-2 py-1 rounded-full mono", style: { background: it2.badgeColor || C2.accentFill, color: it2.badgeTextColor || C2.onAccent, boxShadow: `0 0 0 1px ${C2.badgeRing}` } }, it2.badge)
   );
 }
-function NavInferiorOrbitaEspacios({ tab, setTab, grupos, pestanasFijas, mostrarEnlaceDevolucionProveedor = false, irADevolucionProveedor, origenDevolucion = "cliente" }) {
+function NavInferiorOrbitaEspacios({ tab, setTab, grupos, pestanasFijas, mostrarEnlaceDevolucionProveedor = false, irADevolucionProveedor, origenDevolucion = "cliente", persona = "" }) {
   const [abierto, setAbierto] = (0, import_react4.useState)(false);
+  const [busquedaAP2F, setBusquedaAP2F] = (0, import_react4.useState)("");
+  (0, import_react4.useEffect)(() => {
+    anotarUsoMasAP2F(persona, tab);
+  }, [tab, persona]);
   const [vista, setVista] = (0, import_react4.useState)("espacios");
   const [espacioId, setEspacioId] = (0, import_react4.useState)("operacion");
   const [modulo, setModulo] = (0, import_react4.useState)(null);
@@ -20934,7 +20991,7 @@ function NavInferiorOrbitaEspacios({ tab, setTab, grupos, pestanasFijas, mostrar
     if (aceptada) setAbierto(false);
     return !!aceptada;
   };
-  const abrirDirectorio = () => { setVista("espacios"); setModulo(null); setAbierto(true); };
+  const abrirDirectorio = () => { setVista("espacios"); setModulo(null); setBusquedaAP2F(""); setAbierto(true); };
   const renderPantalla = (pantalla) => {
     const Icon2 = pantalla.icon || Boxes;
     const actual = pantalla.id === (ubicacion?.pantallaId || tab) || pantalla.id === "devolucion_proveedor" && origenDevolucion === "proveedor";
@@ -20948,17 +21005,32 @@ function NavInferiorOrbitaEspacios({ tab, setTab, grupos, pestanasFijas, mostrar
   );
   const contenidoTodos = vista === "todos" ? h("section", { className: "la-orbita-mobile-directory-detail", "aria-label": "Todos los módulos" }, h("button", { type: "button", className: "la-orbita-mobile-back", onClick: () => setVista("espacios") }, "‹ Volver"), h("div", { className: "la-orbita-mobile-directory-title" }, "Todos los módulos"), modelo.todosLosModulos.map(renderModulo)) : contenido;
   const selectorEspacios = h("div", { className: "la-orbita-mobile-space-switcher", role: "group", "aria-label": "Espacio" }, modelo.espacios.map((espacio) => h("button", { key: espacio.id, type: "button", "aria-pressed": espacio.id === espacioId, className: espacio.id === espacioId ? "is-active" : "", onClick: () => { setEspacioId(espacio.id); setVista("espacios"); setModulo(null); } }, espacio.titulo)));
-  const contenidoModal = vista === "espacios" ? h(import_react4.default.Fragment, null, selectorEspacios, contenidoTodos) : contenidoTodos;
+  // AP-2F (AP-63): arriba, el buscador y «Lo que más usas». Más → Productos son 2 toques.
+  const pantallasAP2F = modelo.todosLosModulos.flatMap((item) => item.pantallas || []);
+  const frecuentesAP2F = pantallasFrecuentesAP2F(pantallasAP2F, leerUsoMasAP2F(persona), { excluir: pestanasFijas.map((p) => p.id) });
+  const resultadosAP2F = buscarPantallasAP2F(pantallasAP2F, busquedaAP2F);
+  const buscandoAP2F = busquedaAP2F.trim() !== "";
+  const bloqueMasAP2F = h(import_react4.default.Fragment, null,
+    h("div", { className: "mb-3" }, h(Input, { type: "search", value: busquedaAP2F, placeholder: "Buscar pantalla", "aria-label": "Buscar pantalla", "data-mas-buscar": "", onChange: (e2) => setBusquedaAP2F(e2.target.value), onKeyDown: (e2) => { if (e2.key === "Enter" && resultadosAP2F[0]) navegar(resultadosAP2F[0]); } })),
+    h("div", { "data-mas-resultados": "", "aria-live": "polite" }, buscandoAP2F ? (resultadosAP2F.length > 0 ? h("div", { className: "la-orbita-mobile-directory-group" }, resultadosAP2F.map(renderPantalla)) : h("p", { className: "text-[13px] mb-3", style: { color: C2.inkSoft } }, `Ninguna pantalla se llama \xAB${busquedaAP2F.trim()}\xBB.`)) : null),
+    !buscandoAP2F && frecuentesAP2F.length > 0 && h("div", { "data-mas-frecuentes": "", className: "la-orbita-mobile-directory-group" }, h("div", { className: "la-orbita-mobile-directory-title" }, "Lo que m\xE1s usas"), frecuentesAP2F.map(renderPantalla))
+  );
+  const contenidoModal = vista === "espacios" ? h(import_react4.default.Fragment, null, bloqueMasAP2F, !buscandoAP2F && selectorEspacios, !buscandoAP2F && contenidoTodos) : contenidoTodos;
   // AP-1A (AP-44): si la pantalla abierta no está en la barra, se enciende «Más» (antes no se encendía ninguna).
   const masActivoAP1A = !pestanasFijas.some((p) => p.id === tab);
   return h(import_react4.default.Fragment, null,
     h("div", { "data-la-barra-inferior": "", className: "md:hidden flex shrink-0 la-orbita-bottom-nav", style: { background: C2.surface, borderTop: `1px solid ${C2.line}` } }, pestanasFijas.map((it2) => { const Icon2 = it2.icon; const active = tab === it2.id; return h("button", { key: it2.id, type: "button", "aria-current": active ? "page" : undefined, onClick: () => setTab(it2.id), className: "flex-1 flex flex-col items-center gap-0.5 py-2 relative", style: { minHeight: 48 } }, active && h("span", { className: "absolute top-0 left-1/2 -translate-x-1/2 rounded-b", style: { width: 22, height: 2.5, background: C2.accentFill } }), h(Icon2, { size: 20, color: active ? C2.accent : C2.inkSoft }), h("span", { className: "text-[10.5px] font-medium", style: { color: active ? C2.accent : C2.inkSoft } }, it2.etiquetaBarra || ETIQUETA_PESTANA[it2.id] || it2.label)); }), h("button", { type: "button", onClick: abrirDirectorio, "aria-current": masActivoAP1A ? "page" : undefined, className: "flex-1 flex flex-col items-center gap-0.5 py-2", style: { minHeight: 48 } }, h(Ellipsis, { size: 20, color: masActivoAP1A ? C2.accent : C2.inkSoft }), h("span", { className: "text-[10.5px] font-medium", style: { color: masActivoAP1A ? C2.accent : C2.inkSoft } }, "Más"))),
-    abierto && h(Modal, { onClose: () => { setAbierto(false); setVista("espacios"); setModulo(null); }, title: vista === "modulo" && modulo ? modulo.titulo : vista === "todos" ? "Todos los módulos" : "Más" }, contenidoModal)
+    abierto && h(Modal, { onClose: () => { setAbierto(false); setVista("espacios"); setModulo(null); setBusquedaAP2F(""); }, title: vista === "modulo" && modulo ? modulo.titulo : vista === "todos" ? "Todos los módulos" : "Más" }, contenidoModal)
   );
 }
-function NavInferior({ tab, setTab, grupos, pestanasFijas, mostrarEnlaceDevolucionProveedor = false, irADevolucionProveedor, origenDevolucion = "cliente", diseno = (typeof document !== "undefined" && document.querySelector("[data-la-contenedor]")?.getAttribute("data-la-contenedor")) || "" }) {
-  if (diseno === "orbita") return import_react4.default.createElement(NavInferiorOrbitaEspacios, { tab, setTab, grupos, pestanasFijas, mostrarEnlaceDevolucionProveedor, irADevolucionProveedor, origenDevolucion });
+function NavInferior({ tab, setTab, grupos, pestanasFijas, mostrarEnlaceDevolucionProveedor = false, irADevolucionProveedor, origenDevolucion = "cliente", diseno = (typeof document !== "undefined" && document.querySelector("[data-la-contenedor]")?.getAttribute("data-la-contenedor")) || "", persona = "" }) {
+  if (diseno === "orbita") return import_react4.default.createElement(NavInferiorOrbitaEspacios, { tab, setTab, grupos, pestanasFijas, mostrarEnlaceDevolucionProveedor, irADevolucionProveedor, origenDevolucion, persona });
   const [abierto, setAbierto] = (0, import_react4.useState)(false);
+  const [busquedaAP2F, setBusquedaAP2F] = (0, import_react4.useState)("");
+  const [gruposAbiertosAP2F, setGruposAbiertosAP2F] = (0, import_react4.useState)({});
+  (0, import_react4.useEffect)(() => {
+    anotarUsoMasAP2F(persona, tab);
+  }, [tab, persona]);
   const idsFijos = new Set(pestanasFijas.map((it2) => it2.id));
   const ETIQUETA_PESTANA = { dashboard: "Inicio", venta: "Sala", caja: "Caja", fichaje: "Fichaje" };
   const otros = grupos.map((g2) => ({ ...g2, items: g2.items.filter((it2) => !idsFijos.has(it2.id)) })).filter((g2) => g2.items.length > 0 || g2.devolucionProveedor && mostrarEnlaceDevolucionProveedor);
@@ -20995,6 +21067,42 @@ function NavInferior({ tab, setTab, grupos, pestanasFijas, mostrarEnlaceDevoluci
     import_react4.default.createElement("div", { key: "herramientas-titulo", className: "la-orbita-more-title text-[11px] font-semibold uppercase tracking-wide mb-1", style: { color: C2.inkSoft } }, "Herramientas"),
     import_react4.default.createElement("div", { key: "herramientas-items", className: "la-orbita-more-grid" }, accionesHerramientas.map((accion) => import_react4.default.createElement("button", { key: accion.id, type: "button", onClick: accion.onPick, className: "w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-left mb-1", style: { background: C2.bg, color: C2.ink } }, [import_react4.default.createElement(accion.icon, { key: "icon", size: 17, color: C2.inkSoft }), import_react4.default.createElement("span", { key: "label", className: "text-[13px] font-medium" }, accion.label)])))
   ]);
+  /* AP-2F (AP-62): «Más» ya no es una lista de 35 pantallas. Arriba, el buscador y
+     «Lo que más usas» (4 pantallas); debajo, los grupos plegados. El grupo de la
+     pantalla abierta sale abierto, y un aviso dentro de un grupo plegado se ve en su cabecera. */
+  const hAP2F = import_react4.default.createElement;
+  const cerrarMasAP2F = () => { setAbierto(false); setBusquedaAP2F(""); setGruposAbiertosAP2F({}); };
+  const elegirAP2F = (it2) => {
+    if (it2.id === "devolucion-proveedor") { if (irADevolucionProveedor()) cerrarMasAP2F(); return; }
+    if (setTab(it2.id)) cerrarMasAP2F();
+  };
+  const frecuentesAP2F = pantallasFrecuentesAP2F(otros.flatMap((g2) => g2.items), leerUsoMasAP2F(persona), { excluir: [...idsFijos] });
+  const resultadosAP2F = buscarPantallasAP2F(todosLosItems, busquedaAP2F);
+  const buscandoAP2F = busquedaAP2F.trim() !== "";
+  const rejillaAP2F = (lista, clave) => hAP2F("div", { className: "la-orbita-more-grid" }, lista.map((it2) => hAP2F(BotonItemSheet, { key: it2.id + "-" + clave, it: it2, tab, onPick: () => elegirAP2F(it2) })));
+  const tituloGrupoAP2F = { className: "la-orbita-more-title text-[12px] font-semibold uppercase tracking-wide mb-1", style: { color: C2.inkSoft } };
+  const renderGrupoAP2F = (g2, gi) => {
+    const clave = g2.id || String(gi);
+    const abiertoGrupo = clave in gruposAbiertosAP2F ? gruposAbiertosAP2F[clave] : g2.items.some((it2) => it2.id === tab);
+    const avisos = g2.items.reduce((suma, it2) => suma + (Number(it2.badge) > 0 ? Number(it2.badge) : 0), 0);
+    const idPanel = `la-mas-grupo-${clave}`;
+    const cuantas = g2.items.length + (g2.devolucionProveedor && mostrarEnlaceDevolucionProveedor ? 1 : 0);
+    return hAP2F("div", { key: clave, className: "la-orbita-more-group mb-2" },
+      hAP2F("button", { type: "button", "aria-expanded": abiertoGrupo ? "true" : "false", "aria-controls": idPanel, onClick: () => setGruposAbiertosAP2F((previo) => ({ ...previo, [clave]: !abiertoGrupo })), className: "w-full flex items-center gap-2 px-3 py-2 rounded-lg text-left", style: { minHeight: 48, background: "transparent", color: C2.ink, border: `1px solid ${C2.line}` } },
+        hAP2F("span", { className: "flex-1 text-[13px] font-semibold" }, g2.titulo || "Inicio"),
+        avisos > 0 && hAP2F("span", { className: "text-[13px] font-semibold px-2 py-0.5 rounded-full mono", style: { background: C2.accentFill, color: C2.onAccent }, title: `${avisos} por revisar` }, avisos),
+        hAP2F("span", { className: "text-[12px]", style: { color: C2.inkSoft } }, cuantas === 1 ? "1 pantalla" : `${cuantas} pantallas`),
+        hAP2F(ChevronRight, { size: 18, "aria-hidden": true, style: { transform: abiertoGrupo ? "rotate(90deg)" : "none" } })
+      ),
+      abiertoGrupo && hAP2F("div", { id: idPanel, className: "pt-2" }, rejillaAP2F(g2.items, clave), g2.devolucionProveedor && mostrarEnlaceDevolucionProveedor && hAP2F("button", { type: "button", onClick: () => elegirAP2F({ id: "devolucion-proveedor" }), className: "w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-left mb-1", style: { background: tab === "devoluciones" ? C2.accentSoft : C2.bg, color: C2.ink, minHeight: 48 } }, hAP2F(ArrowLeftRight, { size: 17, color: tab === "devoluciones" ? C2.accent : C2.inkSoft }), hAP2F("span", { className: "text-[13px] font-medium" }, "Devoluciones a proveedor")))
+    );
+  };
+  const contenidoMasAP2F = [
+    hAP2F("div", { key: "buscar", className: "mb-3" }, hAP2F(Input, { type: "search", value: busquedaAP2F, placeholder: "Buscar pantalla", "aria-label": "Buscar pantalla", "data-mas-buscar": "", onChange: (e2) => setBusquedaAP2F(e2.target.value), onKeyDown: (e2) => { if (e2.key === "Enter" && resultadosAP2F[0]) elegirAP2F(resultadosAP2F[0]); } })),
+    hAP2F("div", { key: "resultados", "data-mas-resultados": "", "aria-live": "polite" }, buscandoAP2F ? (resultadosAP2F.length > 0 ? hAP2F("div", { className: "mb-3" }, rejillaAP2F(resultadosAP2F, "resultado")) : hAP2F("p", { className: "text-[13px] mb-3", style: { color: C2.inkSoft } }, `Ninguna pantalla se llama \xAB${busquedaAP2F.trim()}\xBB.`)) : null),
+    !buscandoAP2F && frecuentesAP2F.length > 0 && hAP2F("div", { key: "frecuentes", "data-mas-frecuentes": "", className: "la-orbita-more-group mb-3" }, hAP2F("div", tituloGrupoAP2F, "Lo que m\xE1s usas"), rejillaAP2F(frecuentesAP2F, "frecuente")),
+    !buscandoAP2F && hAP2F("div", { key: "grupos", "data-mas-grupos": "" }, otros.map(renderGrupoAP2F))
+  ];
   // AP-1A (AP-10): la barra dice qué pantalla está abierta, y «Más» si no está en la barra (antes lo adivinaba el marco por el texto).
   const masActivoAP1A = !pestanasFijas.some((p) => p.id === tab);
   return /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement("div", { "data-la-barra-inferior": "", className: "md:hidden flex shrink-0", style: { background: C2.surface, borderTop: `1px solid ${C2.line}` } }, pestanasFijas.map((it2) => {
@@ -21015,7 +21123,7 @@ function NavInferior({ tab, setTab, grupos, pestanasFijas, mostrarEnlaceDevoluci
     /* @__PURE__ */ import_react4.default.createElement(Ellipsis, { size: 20, color: masActivoAP1A ? C2.accent : C2.inkSoft }),
     /* @__PURE__ */ import_react4.default.createElement("span", { className: "text-[10.5px] font-medium", style: { color: masActivoAP1A ? C2.accent : C2.inkSoft } }, "M\xE1s"),
     hayBadgeEnOtros && /* @__PURE__ */ import_react4.default.createElement("span", { className: "absolute top-1.5 right-[28%] w-2 h-2 rounded-full", style: { background: C2.red } })
-  )), abierto && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => setAbierto(false), title: "M\xE1s" }, orbitaMenu.map(renderOrbitaGrupo), accionesHerramientas.length > 0 && renderHerramientas()));
+  )), abierto && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: cerrarMasAP2F, title: "M\xE1s" }, contenidoMasAP2F, accionesHerramientas.length > 0 && renderHerramientas()));
 }
 function Card({ children, className = "", style = {}, ...props }) {
   return /* @__PURE__ */ import_react4.default.createElement("div", { className: `la-ui-card rounded-xl p-4 ${className}`, style: { background: C2.surface, border: `1px solid ${C2.line}`, ...style }, ...props }, children);

@@ -68,7 +68,7 @@ const PIEZAS = ['diasHastaEntregaF5E5', 'previsionAgotarF5E5', 'caducidadesHoyF5
 const faltan = PIEZAS.filter((n) => !extraer(fuente, n) || extraer(fuente, n) !== extraer(espejo, n));
 check('E1 las piezas de la portada existen y la copia legible es idéntica', faltan.length === 0, faltan.join(', '));
 check('E2 el Resumen de almacén es idéntico en las dos copias', extraer(fuente, 'ResumenAlmacen') === extraer(espejo, 'ResumenAlmacen'));
-check('E3 index.html pide una versión nueva de fuente.js', /fuente\.js\?v=((f5e5h1|f5e6h1)-20261225|lst1-20261226|inv27-20261226|apar1-20261226|apar2-20261226|apar3-20261226|apar4-20261226|apar5-20261226|ap1a-20261226|ap1b-20261226|ap2a-20261226|ap2b-20261226|ap2c-20261226|ap2d-20261226|ap2d2-20261226|ap56-20261226|ap2e-20261226)/.test(leer('index.html')), (leer('index.html').match(/fuente\.js\?v=[^"]*/) || [''])[0]);
+check('E3 index.html pide una versión nueva de fuente.js', /fuente\.js\?v=((f5e5h1|f5e6h1)-20261225|lst1-20261226|inv27-20261226|apar1-20261226|apar2-20261226|apar3-20261226|apar4-20261226|apar5-20261226|ap1a-20261226|ap1b-20261226|ap2a-20261226|ap2b-20261226|ap2c-20261226|ap2d-20261226|ap2d2-20261226|ap56-20261226|ap2e-20261226|ap2f-20261226)/.test(leer('index.html')), (leer('index.html').match(/fuente\.js\?v=[^"]*/) || [''])[0]);
 for (const [nombre, t] of [['fuente.js', fuente], ['copia legible', espejo]]) {
   const m = t.match(/createElement\(ResumenAlmacen, \{[^}]*\}/);
   const llamada = m ? m[0] : '';

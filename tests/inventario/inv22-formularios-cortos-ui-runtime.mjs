@@ -65,7 +65,7 @@ const PIEZAS = ['SECCION_DE_CAMPO_F5E4', 'seccionDeCampoF5E4', 'resumenAlergenos
 const faltan = PIEZAS.filter((n) => !extraer(fuente, n) || extraer(fuente, n) !== extraer(espejo, n));
 check('E1 las piezas de los formularios cortos existen y la copia legible es idéntica', faltan.length === 0, faltan.join(', '));
 check('E2 las pantallas de Productos, Albaranes y Recetas son idénticas en las dos copias', ['Productos', 'Albaranes', 'FichasCosto'].every((n) => extraer(fuente, n) === extraer(espejo, n)));
-check('E3 index.html pide una versión nueva de fuente.js', /fuente\.js\?v=(inv22f1-20261225|inv14l1-20261225|f5e5h1-20261225|f5e6h1-20261225|lst1-20261226|inv27-20261226|apar1-20261226|apar2-20261226|apar3-20261226|apar4-20261226|apar5-20261226|ap1a-20261226|ap1b-20261226|ap2a-20261226|ap2b-20261226|ap2c-20261226|ap2d-20261226|ap2d2-20261226|ap56-20261226|ap2e-20261226)/.test(leer('index.html')), (leer('index.html').match(/fuente\.js\?v=[^"]*/) || [''])[0]);
+check('E3 index.html pide una versión nueva de fuente.js', /fuente\.js\?v=(inv22f1-20261225|inv14l1-20261225|f5e5h1-20261225|f5e6h1-20261225|lst1-20261226|inv27-20261226|apar1-20261226|apar2-20261226|apar3-20261226|apar4-20261226|apar5-20261226|ap1a-20261226|ap1b-20261226|ap2a-20261226|ap2b-20261226|ap2c-20261226|ap2d-20261226|ap2d2-20261226|ap56-20261226|ap2e-20261226|ap2f-20261226)/.test(leer('index.html')), (leer('index.html').match(/fuente\.js\?v=[^"]*/) || [''])[0]);
 if (faltan.length) { console.log(`\nINV22_FORMULARIOS=FAIL (${fallos})`); process.exit(1); }
 
 // ---------- montaje: cada nombre libre se carga del propio fuente.js ----------
