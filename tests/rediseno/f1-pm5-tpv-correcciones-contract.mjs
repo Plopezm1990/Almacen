@@ -362,7 +362,7 @@ for (const marca of [
 
   // F1-01: una cuenta que no es Propietario y arranca sin caché vuelve a leer su catálogo antes del stock.
   for (const [nombre, texto] of [['fuente.js', fuente], ['fuente-recuperado.js', recuperado]]) {
-    assert.match(texto, /if \(perfilContextoListo && miPerfil\.rol !== "Propietario"\) \{\s*await rehidratarCatalogoLocalF101\(\{ setProductos, empresaId: empresaContexto, localActivoId, esContextoVigente \}\);\s*if \(!esContextoVigente\(\)\) return;\s*\}\s*await sincronizarStockPm07\(/, `${nombre}: falta la relectura del catálogo para empleados`);
+    assert.match(texto, /if \(perfilContextoListo && miPerfil\.rol !== "Propietario"\) \{\s*await rehidratarCatalogoLocalF101\(\{ setProductos, empresaId: empresaContexto, localActivoId, esContextoVigente \}\);\s*if \(!esContextoVigente\(\)\) return;\s*\}\s*(?:if \(perfilContextoListo\) \{\s*await rehidratarListasEmpresaLST\([^\n]*\);\s*if \(!esContextoVigente\(\)\) return;\s*\}\s*)?await sincronizarStockPm07\(/, `${nombre}: falta la relectura del catálogo para empleados`);
   }
   const rehidratar = trozo(fuente, 'async function rehidratarCatalogoLocalF101(', 'async function sincronizarContextoPm07(');
   assert.equal(rehidratar, trozo(recuperado, 'async function rehidratarCatalogoLocalF101(', 'async function sincronizarContextoPm07('));
