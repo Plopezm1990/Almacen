@@ -9,7 +9,8 @@ Estado el 25/12/2026:
 - entrega 5 (lotes, INV-14): servidor y pantalla hechos; migración aplicada en QA y probada en QA-A2 el
   25/12/2026; **completa en producción** el 25/12/2026: migración aplicada (posterior 36 de 36) y
   programa publicado (PR 312 a `main` y PR 313 a `release`);
-- entrega 6 (comparador de proveedores, INV-27): **sin empezar**. La fase 4 no está terminada.
+- entrega 6 (comparador de proveedores, INV-27): **pantalla hecha y probada en QA-A2 el 26/12/2026, sin migración**.
+  Falta publicarla. La fase 4 no está terminada.
   Orden propuesto con la fase 5 en [21_PLAN_FASE_5.md](21_PLAN_FASE_5.md).
 
 | Entrega | Tarea | Qué cambia | Estado | Pruebas |
@@ -2598,3 +2599,107 @@ Comprobado en la web de producción, sin entrar con ninguna cuenta: la página p
 siempre: la política de seguridad bloquea un script en línea que inyecta Netlify.
 
 La entrega 5 está terminada. Queda la entrega 6 de la fase 4 (comparador de proveedores, INV-27).
+
+## Entrega 6 — Comparador de proveedores (INV-27)
+
+Empezada el 26/12/2026. Plan en `19_PLAN_FASE_4.md`, «Entrega 6».
+
+### Punto de partida (26/12/2026, solo lectura)
+
+- Cada albarán confirmado (`albaranes_empresa`) ya guarda el proveedor, la fecha y, en cada línea, el
+  producto, la cantidad, las unidades por caja, las unidades que entraron en stock, el importe sin IVA y el
+  coste por unidad de stock (`costoUnitarioINV11`). El programa carga todos los albaranes al abrir.
+- Ninguna pantalla junta esos datos por producto y proveedor. El historial de precios del Kardex enseña un
+  producto cada vez y no dice qué proveedor es más barato.
+- `inv11_costes_recepcion` guarda el coste de cada entrada, pero sin proveedor.
+- Las entradas por pedido sin albarán no guardan importe por línea y no sirven para comparar.
+
+### Diseño
+
+- **Sin tabla nueva ni migración.** El plan pedía una tabla producto–proveedor–precio–fecha alimentada por
+  cada recepción. Esa información ya está en los albaranes confirmados, así que se calcula en el navegador.
+  Así no hay que aplicar nada en QA ni en producción, y no hay dos copias del mismo dato que puedan
+  no coincidir.
+- **Precio por unidad útil.** El precio de una unidad de stock es el coste de recepción guardado o, si
+  falta, importe ÷ unidades entradas. Luego se pasa a €/kg (kg, g), €/l (litro, ml, cl) o, para productos
+  por unidad, botella o caja, a €/kg o €/l con el contenido del envase de la línea o del producto. Si a algún
+  albarán de ese producto le falta el contenido, todo el producto se compara por unidad y se avisa.
+- **Por producto y proveedor:** último precio y fecha, cambio desde la compra anterior, número de compras,
+  precio medio ponderado por cantidad, cuánto más caro que el más barato y aviso si el último precio tiene
+  más de 3 meses. Primero los productos con dos o más proveedores, de mayor a menor diferencia.
+- **Qué no cuenta:** albaranes anulados o en borrador, de otro local, productos de otro local y líneas sin
+  producto, cantidad o importe. Si el proveedor ya no está en la lista, se usa el nombre guardado en el
+  albarán.
+- **Quién lo ve.** Proveedores tiene dos botones: «Lista de proveedores» y «Comparar precios». El segundo
+  solo sale a quien puede ver Albaranes, porque los precios salen de ellos.
+
+### Pantalla (hecha, 26/12/2026)
+
+- Piezas nuevas en `fuente.js` y en la copia legible: `precioUtilINV27`, `compararProveedoresINV27`,
+  `precioUtilTextoINV27`, `ComparadorProveedoresINV27` y `cssComparadorINV27`. Proveedores recibe los
+  albaranes y productos del local abierto y `verPrecios`.
+- Comparador: texto «Precios sin IVA por unidad útil (€/kg, €/l o €/unidad), sacados de los albaranes
+  confirmados de este local», buscador, casilla «Solo productos con más de un proveedor» (marcada al
+  entrar) y una tarjeta por producto. Cada fila dice proveedor, precio, «Más barato» o «+16,7 %», fecha de
+  la última compra, número de compras, si subió o bajó desde la compra anterior y si el precio es antiguo.
+  Tiene tres listas vacías distintas: sin albaranes, sin productos con dos proveedores y búsqueda sin
+  resultado.
+- Prueba `tests/inventario/inv27-comparador-proveedores-runtime.mjs` (39 comprobaciones). Cubre:
+  - piezas iguales en las dos copias;
+  - el cálculo: un saco de 25 kg frente a granel, una botella de 70 cl frente a una de 1 l, gramos a €/kg,
+    un precio que cambia con el tiempo, el precio medio, el precio antiguo, el envase sin contenido y lo
+    que no cuenta;
+  - la pantalla real montada: textos, filtro, buscador, listas vacías, botones con y sin permiso, y que
+    miden 44 px.
+
+  Falló antes de escribir el código.
+- `index.html` pide `fuente.js?v=inv27-20261226`; el puente de almacenamiento no cambia (`lst1-20261226`).
+- Chromium, en modo local con datos inventados y la web construida:
+  - a 390, 820 y 1440 px el comparador abre en unos 460 ms;
+  - botones y controles de 44 px, letra mínima de 12 px, sin desbordar y sin errores;
+  - los precios coinciden con la prueba: harina 0,60 €/kg frente a 0,70 €/kg (+16,7 %) y ron 9,00 €/l
+    frente a 10,00 €/l (+11,1 %).
+- Batería completa: 551 de 551 en verde.
+
+### Prueba en QA-A2 (26/12/2026)
+
+Con el visto bueno del propietario. Web de la rama construida en el equipo (`fuente.js?v=inv27-20261226`),
+cuenta de pruebas reactivada solo durante la prueba, a 1440, 820 y 390 px. Las lecturas pasaban y cualquier
+escritura se bloqueaba.
+
+**Comprobación previa.** QA estaba igual que en la foto de referencia de la fase 5. QA-A2 tiene 8 albaranes
+confirmados, todos del mismo proveedor, con 8 líneas de 5 productos.
+
+| Qué se miró | Resultado en los tres anchos |
+|---|---|
+| Proveedores enseña «Lista de proveedores» (marcado) y «Comparar precios» | Sí, los dos de 44 px |
+| Al abrir el comparador con el filtro puesto | «Ningún producto se compra todavía a dos proveedores» y cómo ver el resto |
+| Al quitar el filtro | 5 tarjetas, cada una con «Solo se compra a un proveedor» |
+| Precios frente a la base de datos (importe ÷ unidades y coste de recepción de cada línea) | Coinciden: 1,00 €/kg en los cuatro productos por kilo y 0,50 €/unidad en el de unidades; número de compras y «Mismo precio que la compra anterior» correctos |
+| Buscar algo que no existe | «Ningún producto coincide con «…»» |
+| Volver a «Lista de proveedores» | Vuelve la lista |
+| Letra mínima, desborde, errores de página, peticiones a producción | 12 px, ninguno, ninguno, ninguna |
+
+El comparador aparece al instante (unos 70 ms). Las escrituras bloqueadas fueron las del arranque en un
+equipo nuevo, ya apuntadas para revisar aparte (`inv09_reconciliar_stock`, `enviar-notificacion`,
+`abc_productos_guardar_lista` y `clientes_empresa`). El comparador no escribe nada. Al bloquear el guardado del
+catálogo sale el aviso rojo «Un cambio no se ha podido guardar (catálogo de productos)». Es efecto de la prueba.
+
+Con un solo proveedor en QA no se pudo ver una comparación entre dos proveedores con datos de QA. Eso lo cubren
+la prueba automática y Chromium con datos inventados (apartado anterior).
+
+**Cierre.** Cuenta desactivada otra vez: bloqueada, sin membresía ni perfil activos, contraseña aleatoria y 0
+sesiones. Foto posterior idéntica a la previa: stock de QA-A1 y QA-A2, movimientos 1588/120, registro 899/7,
+11 albaranes, último movimiento 1890, pagos de QA-A1, productos, almacenamiento de la empresa, listas, lotes y
+mermas pendientes. La clave temporal y la web construida se borraron.
+
+### Preparación de la publicación (26/12/2026)
+
+Con el visto bueno del propietario se abrió el PR de la rama a `main`:
+[Plopezm1990/Almacen#320](https://github.com/Plopezm1990/Almacen/pull/320). No hay migración que aplicar en
+producción.
+
+### Siguiente paso
+
+Con autorización: fusionar el PR 320, abrir y fusionar el de `main` a `release`, y comprobar que producción pide
+`fuente.js?v=inv27-20261226`.
