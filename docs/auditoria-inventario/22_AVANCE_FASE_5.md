@@ -1057,9 +1057,20 @@ Con permiso del propietario se abrió la PR de la rama a `main`:
 Después de fusionarla, otra PR de `main` a `release` publica la web, que debe pedir `fuente.js?v=lst1-20261226`.
 Fusionar las dos necesita la autorización del propietario.
 
-### Siguiente paso
+### Publicación (26/12/2026)
 
-- Fusionar la PR 318 y publicar (`main` → `release`) cuando el propietario lo autorice.
+Con la autorización del propietario:
+
+1. [PR 318](https://github.com/Plopezm1990/Almacen/pull/318) (rama → `main`) fusionada, con todas las comprobaciones
+   en verde.
+2. [PR 319](https://github.com/Plopezm1990/Almacen/pull/319) (`main` → `release`) fusionada a las 07:20 UTC, con
+   todas las comprobaciones en verde.
+3. A las 07:21 UTC la web de producción ya pedía `fuente.js?v=lst1-20261226` e
+   `index-storage-bootstrap.js?v=lst1-20261226`. Los archivos servidos llevan el código nuevo.
+4. En Chromium, sin iniciar sesión, la web de producción carga la pantalla de entrada sin errores y ofrece la regla
+   de fusión. No se tocó la base de datos de producción (sin migración).
+
+### Siguiente paso
 - Revisar aparte las escrituras que la web intenta al arrancar en un equipo nuevo.
 - Después, INV-27 (comparador de proveedores).
 
