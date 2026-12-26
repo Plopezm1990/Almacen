@@ -154,6 +154,14 @@
 
   /* -------------------------------------------------------------- bloques */
 
+  /* APAR-3 (A20): «Local Centro · Cafetería Demo, S.L.», como en los demás
+     diseños. Antes se leían los códigos internos de la empresa y del local. */
+  function nombreContexto(p) {
+    var local = typeof p.localNombre === "string" && p.localNombre.trim() ? p.localNombre.trim() : (p.localId ? "Tu local" : "Sin local");
+    var empresa = typeof p.empresaNombre === "string" && p.empresaNombre.trim() ? p.empresaNombre.trim() : "";
+    return empresa ? local + " · " + empresa : local;
+  }
+
   function bloqueTurno() {
     var p = puente() || {};
     var mesas = mesasDe(estado.mapa);
@@ -161,7 +169,7 @@
     var comandas = Array.isArray(estado.comandas) ? estado.comandas : null;
 
     var izquierda = el("div", {}, [
-      el("span", { class: "la-pase-local", texto: (p.empresaId || "Empresa") + " · " + (p.localId || "Sin local") }),
+      el("span", { class: "la-pase-local", texto: nombreContexto(p) }),
       (function () {
         var h = el("h2", { class: "la-pase-titulo" });
         h.appendChild(document.createTextNode("El turno"));
@@ -205,7 +213,7 @@
     ]);
     return el("section", { class: "la-ascua-turno", "aria-label": "El servicio, al punto" }, [
       el("div", { class: "la-ascua-cab" }, [
-        el("p", { class: "la-pase-local", texto: (p.empresaId || "Empresa") + " · " + (p.localId || "Sin local") }),
+        el("p", { class: "la-pase-local", texto: nombreContexto(p) }),
         el("h2", { texto: "El servicio, al punto." }),
         el("dl", {}, [
           el("div", {}, [el("dt", { texto: "Mesas con cuenta abierta" }), el("dd", { texto: estado.mapa ? abiertas + " de " + mesas.length : "Sin datos confirmados" })]),

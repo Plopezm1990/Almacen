@@ -23,34 +23,35 @@
   var CLAVE = "apariencia";
   var CLAVE_PRUEBA = "la:apariencia:prueba";
   var CLAVE_BIBLIOTECA = "la:apariencia:biblioteca";
-  var VERDE_MARCA = "#123B2D";
+  /* APAR-5 (A15): última apariencia confirmada por el servidor, por empresa. */
+  var CLAVE_ULTIMA = "la:apariencia:ultima:";
 
   var DISENOS = [
-    { id: "oliva",  nombre: "Oliva",  resumen: "Verde y oro de la marca. Referencia general." },
-    { id: "claro",  nombre: "Claro",  resumen: "Luminoso y compacto, con areas en la cabecera." },
-    { id: "pulso",  nombre: "Pulso",  resumen: "Oscuro, analitico y denso." },
-    { id: "patio",  nombre: "Patio",  resumen: "Calido y orientado a tareas." },
-    { id: "rumbo",  nombre: "Rumbo",  resumen: "Navegacion por busqueda global." },
-    { id: "sello",  nombre: "Sello",  resumen: "Corporativa clasica, verde botella y oro." },
-    { id: "orbita", nombre: "Orbita", resumen: "Panel oscuro de carbon, acero y coral." },
-    { id: "ascua",  nombre: "Ascua",  resumen: "Panel calido de rojo, naranja y crema." },
-    { id: "pase",   nombre: "Pase",   resumen: "Panel de servicio con plano de sala y cola." }
+    { id: "oliva",  nombre: "Oliva",  resumen: "Verde y dorado. El de referencia." },
+    { id: "claro",  nombre: "Claro",  resumen: "Blanco y azul, con mucha luz." },
+    { id: "pulso",  nombre: "Pulso",  resumen: "Oscuro, con muchas cifras a la vista." },
+    { id: "patio",  nombre: "Patio",  resumen: "Crema y marrón, cálido." },
+    { id: "rumbo",  nombre: "Rumbo",  resumen: "Lila, para moverse buscando." },
+    { id: "sello",  nombre: "Sello",  resumen: "Clásico, verde botella y dorado." },
+    { id: "orbita", nombre: "Órbita", resumen: "Oscuro, gris carbón y coral." },
+    { id: "ascua",  nombre: "Ascua",  resumen: "Cálido: rojo, naranja y crema." },
+    { id: "pase",   nombre: "Pase",   resumen: "Para el servicio: sala y cola de pedidos." }
   ];
 
   /* Los seis campos semanticos del editor, en el orden de la especificacion. */
   var CAMPOS = [
-    { id: "fondo",    etiqueta: "Fondo",    token: "--c-bg" },
-    { id: "tarjetas", etiqueta: "Tarjetas", token: "--c-surface" },
-    { id: "texto",    etiqueta: "Texto",    token: "--c-ink" },
-    { id: "enlaces",  etiqueta: "Enlaces",  token: "--c-accent" },
-    { id: "boton",    etiqueta: "Boton",    token: "--c-accent-fill" },
-    { id: "detalle",  etiqueta: "Detalle",  token: "--c-line" }
+    { id: "fondo",    etiqueta: "Fondo",    ayuda: "Detrás de todo", token: "--c-bg" },
+    { id: "tarjetas", etiqueta: "Tarjetas", ayuda: "Cajas y listas", token: "--c-surface" },
+    { id: "texto",    etiqueta: "Texto",    ayuda: "Letra normal", token: "--c-ink" },
+    { id: "enlaces",  etiqueta: "Enlaces",  ayuda: "Enlaces y marcas", token: "--c-accent" },
+    { id: "boton",    etiqueta: "Botón",    ayuda: "Botón principal", token: "--c-accent-fill" },
+    { id: "detalle",  etiqueta: "Detalle",  ayuda: "Líneas y bordes", token: "--c-line" }
   ];
 
   var PALETAS = [
     { id: "bosque",       nombre: "Bosque",       fondo: "#0F1F17", tarjetas: "#1E3A2E", texto: "#C7CBB8", enlaces: "#6B7F67", boton: "#3E5A3F", detalle: "#3D4337" },
-    { id: "cafe-tostado", nombre: "Cafe tostado", fondo: "#1A120E", tarjetas: "#3A2418", texto: "#D5C4AE", enlaces: "#A88462", boton: "#6B4A2E", detalle: "#4A4A46" },
-    { id: "azul-ambar",   nombre: "Azul y ambar", fondo: "#0B132B", tarjetas: "#1C2541", texto: "#F4D6B0", enlaces: "#5BC0DE", boton: "#D97706", detalle: "#3A506B" },
+    { id: "cafe-tostado", nombre: "Café tostado", fondo: "#1A120E", tarjetas: "#3A2418", texto: "#D5C4AE", enlaces: "#A88462", boton: "#6B4A2E", detalle: "#4A4A46" },
+    { id: "azul-ambar",   nombre: "Azul y ámbar", fondo: "#0B132B", tarjetas: "#1C2541", texto: "#F4D6B0", enlaces: "#5BC0DE", boton: "#D97706", detalle: "#3A506B" },
     { id: "amatista",     nombre: "Amatista",     fondo: "#0E0B1D", tarjetas: "#2A1E4D", texto: "#C9C2E3", enlaces: "#8B7CC7", boton: "#5A3B8C", detalle: "#3A3A52" },
     { id: "granada",      nombre: "Granada",      fondo: "#1A0F2E", tarjetas: "#3B1B4F", texto: "#F4D7D4", enlaces: "#D6598F", boton: "#FF6B6B", detalle: "#7A2E6F" },
     { id: "ascua",        nombre: "Ascua",        fondo: "#FFF7ED", tarjetas: "#FFE4C7", texto: "#7F1D1D", enlaces: "#F97316", boton: "#DC2626", detalle: "#FDBA74" }
@@ -98,9 +99,10 @@
     }).join("");
   }
 
-  /* Tinta legible sobre un relleno: blanca u oscura, la de mayor contraste. */
+  /* Tinta legible sobre un relleno: blanca o negra, la de mayor contraste.
+     Con negro puro (y no casi negro) cualquier relleno llega a 4,58:1 como minimo. */
   function tintaSobre(fondo) {
-    return contraste(fondo, "#FFFFFF") >= contraste(fondo, "#10140F") ? "#FFFFFF" : "#10140F";
+    return contraste(fondo, "#FFFFFF") >= contraste(fondo, "#000000") ? "#FFFFFF" : "#000000";
   }
 
   /**
@@ -130,35 +132,142 @@
     return mejor;
   }
 
+  /*
+   * APAR-1 (A02 y A04). Colores de error, aviso y correcto: fijos, uno para
+   * fondos claros y otro para fondos oscuros, siempre con icono y palabra en
+   * pantalla. No dependen del diseno ni de lo que elija el propietario, para que
+   * siempre se entiendan.
+   */
+  var ESTADOS = {
+    claro: {
+      "--c-red": "#A32620", "--c-red-fill": "#A32620", "--c-on-red": "#FFFFFF", "--c-red-soft": "#FCE9E7",
+      "--c-amber": "#7A4B00", "--c-amber-fill": "#7A4B00", "--c-on-amber": "#FFFFFF", "--c-amber-soft": "#FFF3DC",
+      "--c-green": "#17663A", "--c-green-soft": "#E5F4EB"
+    },
+    oscuro: {
+      "--c-red": "#FFB5A9", "--c-red-fill": "#8E2A1E", "--c-on-red": "#FFFFFF", "--c-red-soft": "#472420",
+      "--c-amber": "#FFCE89", "--c-amber-fill": "#6B4A00", "--c-on-amber": "#FFFFFF", "--c-amber-soft": "#42321A",
+      "--c-green": "#8FE0B0", "--c-green-soft": "#1E3A2B"
+    }
+  };
+
+  /* Claro u oscuro: lo que diga el fondo (el texto negro o el blanco, el que mas contraste). */
+  function modoDe(fondo) {
+    return contraste(fondo, "#000000") >= contraste(fondo, "#FFFFFF") ? "claro" : "oscuro";
+  }
+
+  /*
+   * Aclara (modo claro) u oscurece (modo oscuro) un fondo lo justo para que los
+   * textos de error, aviso y correcto se lean encima. Un fondo de tono medio
+   * (gris, rojo vivo) no deja leer ni texto claro ni oscuro: se acerca al blanco
+   * o al negro conservando su tono.
+   */
+  function asegurarFondo(color, modo) {
+    var base = normalizarHex(color);
+    var estados = ESTADOS[modo];
+    var textos = [estados["--c-red"], estados["--c-amber"], estados["--c-green"]];
+    var destino = modo === "claro" ? "#FFFFFF" : "#000000";
+    function vale(c) { return textos.every(function (t) { return contraste(t, c) >= 4.5; }); }
+    if (vale(base)) return base;
+    for (var paso = 1; paso <= 40; paso++) {
+      var intento = mezclar(base, destino, paso / 40);
+      if (vale(intento)) return intento;
+    }
+    return destino;
+  }
+
+  /* El primer color de la serie (de mas cercano a `desde` a `hasta`) que cumple `vale`. */
+  function primeraMezcla(desde, hasta, proporciones, vale) {
+    for (var i = 0; i < proporciones.length; i++) {
+      var c = mezclar(desde, hasta, proporciones[i]);
+      if (vale(c)) return c;
+    }
+    return normalizarHex(desde);
+  }
+
   /**
-   * Resuelve los seis campos del propietario en los tokens que el programa
-   * usa, ajustando los que tienen un minimo de contraste exigible.
-   * `detalle` se conserva tal cual como separador decorativo y se deriva de el
-   * un borde funcional legible (WCAG 2.2, 1.4.11).
+   * Resuelve los seis campos del propietario en los colores que el programa
+   * usa y los corrige lo justo para que todo se lea (APAR-1, A02):
+   * texto, texto suave y enlaces 4,5:1 sobre fondo y tarjetas; boton 3:1 con
+   * el fondo y su texto 4,5:1; bordes y foco 3:1; avisos 4,5:1.
+   * Un color que ya se lee no se toca. `ajustes` dice cuales se han cambiado,
+   * para poder decirselo al propietario. Lo guardado no cambia: se corrige al
+   * aplicarlo, tambien en lo que ya estaba guardado.
    */
   function resolverColores(colores) {
-    var fondos = [colores.fondo, colores.tarjetas];
-    var enlaces = ajustarContraste(colores.enlaces, fondos, 4.5);
-    var borde = ajustarContraste(colores.detalle, fondos, 3);
+    var original = normalizarColores(colores) || colores;
+    var modo = modoDe(original.fondo);
+    var fondo = asegurarFondo(original.fondo, modo);
+    /* Las tarjetas van en el mismo modo que el fondo: un texto no puede leerse
+       a la vez sobre un fondo negro y sobre tarjetas blancas. */
+    var tarjetas = asegurarFondo(modoDe(original.tarjetas) === modo ? original.tarjetas : mezclar(original.tarjetas, modo === "claro" ? "#FFFFFF" : "#000000", 0.5), modo);
+    var fondos = [fondo, tarjetas];
+    var texto = ajustarContraste(original.texto, fondos, 4.5);
+    var enlaces = ajustarContraste(original.enlaces, fondos, 4.5);
+    var boton = ajustarContraste(original.boton, fondos, 3);
+    var borde = ajustarContraste(original.detalle, fondos, 3);
+    function legibleSobreFondos(minimo) {
+      return function (c) { return fondos.every(function (f) { return contraste(c, f) >= minimo; }); };
+    }
+    var textoSuave = primeraMezcla(texto, fondo, [0.32, 0.26, 0.2, 0.14, 0.08, 0.04, 0], legibleSobreFondos(4.5));
+    var acentoSuave = primeraMezcla(fondo, enlaces, [0.14, 0.1, 0.07, 0.04, 0.02, 0], function (c) {
+      return contraste(enlaces, c) >= 4.5 && contraste(texto, c) >= 4.5;
+    });
+    var chrome = modo === "oscuro" ? mezclar(fondo, "#000000", 0.25) : boton;
     return {
-      fondo: colores.fondo,
-      tarjetas: colores.tarjetas,
-      texto: colores.texto,
+      modo: modo,
+      fondo: fondo,
+      tarjetas: tarjetas,
+      texto: texto,
+      textoSuave: textoSuave,
       enlaces: enlaces,
-      boton: colores.boton,
-      detalle: colores.detalle,
+      boton: boton,
+      detalle: original.detalle,
       borde: borde,
-      tintaBoton: tintaSobre(colores.boton),
+      acentoSuave: acentoSuave,
+      chrome: chrome,
+      tintaChrome: tintaSobre(chrome),
+      tintaBoton: tintaSobre(boton),
       ajustes: {
-        enlaces: enlaces !== normalizarHex(colores.enlaces),
-        borde: borde !== normalizarHex(colores.detalle)
+        fondo: fondo !== normalizarHex(original.fondo),
+        tarjetas: tarjetas !== normalizarHex(original.tarjetas),
+        texto: texto !== normalizarHex(original.texto),
+        enlaces: enlaces !== normalizarHex(original.enlaces),
+        boton: boton !== normalizarHex(original.boton),
+        borde: borde !== normalizarHex(original.detalle)
       }
     };
   }
 
+  /** El juego completo de variables que el programa recibe para unos colores. */
+  function tokensDeColores(colores) {
+    var r = resolverColores(colores);
+    var t = {
+      "--c-bg": r.fondo,
+      "--c-surface": r.tarjetas,
+      "--c-ink": r.texto,
+      "--c-ink-soft": r.textoSuave,
+      /* Borde funcional legible; el detalle original queda como separador. */
+      "--c-line": r.borde,
+      "--c-border-control": r.borde,
+      "--c-divider": r.detalle,
+      "--c-accent": r.enlaces,
+      "--c-accent-fill": r.boton,
+      "--c-on-accent": r.tintaBoton,
+      "--c-accent-soft": r.acentoSuave,
+      "--c-focus-ring": r.enlaces,
+      "--c-badge-ring": r.modo === "oscuro" ? "#FFFFFF" : "transparent",
+      "--c-chrome": r.chrome,
+      "--c-on-chrome": r.tintaChrome
+    };
+    var estados = ESTADOS[r.modo];
+    Object.keys(estados).forEach(function (k) { t[k] = estados[k]; });
+    return t;
+  }
+
   /* Informe de contraste de una combinacion ya resuelta, para el editor. */
   function revisarContraste(colores) {
-    var r = resolverColores(normalizarColores(colores) || colores);
+    var r = resolverColores(colores);
     var avisos = [];
     function exigir(nombre, texto, fondo, minimo) {
       var ratio = contraste(texto, fondo);
@@ -222,39 +331,102 @@
     };
   }
 
+  /* ------------------------------------------- copia en el equipo (A15) */
+  /* APAR-5 (A15): lo último que el servidor confirmó para una empresa queda en
+     este equipo. Se pone al arrancar, antes de que conteste el servidor, y se usa
+     si no contesta. Va por empresa: nunca se pone la de otra. Solo se escribe con
+     lo que dice el servidor, nunca con una prueba ni con un guardado solo local. */
+  function guardarCopia(empresa, config) {
+    if (!empresa) return;
+    try {
+      if (!config) { localStorage.removeItem(CLAVE_ULTIMA + empresa); return; }
+      localStorage.setItem(CLAVE_ULTIMA + empresa, JSON.stringify({
+        diseno: config.diseno, paleta: config.paleta, colores: config.colores, revision: config.revision
+      }));
+    } catch (e) {}
+  }
+
+  function leerCopia(empresa) {
+    if (!empresa) return null;
+    try {
+      var bruto = localStorage.getItem(CLAVE_ULTIMA + empresa);
+      return bruto ? normalizarConfig(JSON.parse(bruto)) : null;
+    } catch (e) { return null; }
+  }
+
+  /* Lo que se ve de una configuración: si coincide, no hace falta repintar. */
+  function claveVista(c) {
+    return c ? JSON.stringify([c.diseno, c.paleta || null, c.colores || null, c.revision || null]) : "";
+  }
+
   /* --------------------------------------------------------------- aplicar */
 
   var raiz = document.documentElement;
   var estado = { config: null, origen: "base" };
 
+  var VARIABLES = ["--c-bg", "--c-surface", "--c-ink", "--c-ink-soft", "--c-line", "--c-border-control",
+    "--c-divider", "--c-accent", "--c-accent-fill", "--c-on-accent", "--c-accent-soft",
+    "--c-focus-ring", "--c-badge-ring", "--c-chrome", "--c-on-chrome",
+    "--c-red", "--c-red-fill", "--c-on-red", "--c-red-soft",
+    "--c-amber", "--c-amber-fill", "--c-on-amber", "--c-amber-soft",
+    "--c-green", "--c-green-soft"];
+
   function limpiarVariables() {
     var estilo = raiz.style;
-    ["--c-bg", "--c-surface", "--c-ink", "--c-ink-soft", "--c-line", "--c-border-control",
-      "--c-divider", "--c-accent", "--c-accent-fill", "--c-on-accent", "--c-accent-soft",
-      "--c-focus-ring", "--c-badge-ring", "--c-chrome"].forEach(function (t) {
-        estilo.removeProperty(t);
-      });
+    VARIABLES.forEach(function (t) { estilo.removeProperty(t); });
   }
 
   function aplicarColores(colores) {
     var estilo = raiz.style;
-    var r = resolverColores(colores);
-    var oscuro = luminancia(r.fondo) < 0.35;
-    estilo.setProperty("--c-bg", r.fondo);
-    estilo.setProperty("--c-surface", r.tarjetas);
-    estilo.setProperty("--c-ink", r.texto);
-    estilo.setProperty("--c-ink-soft", mezclar(r.texto, r.fondo, 0.32));
-    /* Borde funcional legible; el detalle original queda como separador. */
-    estilo.setProperty("--c-line", r.borde);
-    estilo.setProperty("--c-border-control", r.borde);
-    estilo.setProperty("--c-divider", r.detalle);
-    estilo.setProperty("--c-accent", r.enlaces);
-    estilo.setProperty("--c-accent-fill", r.boton);
-    estilo.setProperty("--c-on-accent", r.tintaBoton);
-    estilo.setProperty("--c-accent-soft", mezclar(r.fondo, r.enlaces, 0.14));
-    estilo.setProperty("--c-focus-ring", r.enlaces);
-    estilo.setProperty("--c-badge-ring", oscuro ? "#FFFFFF" : "transparent");
-    estilo.setProperty("--c-chrome", oscuro ? mezclar(r.fondo, "#000000", 0.25) : r.boton);
+    var t = tokensDeColores(colores);
+    Object.keys(t).forEach(function (k) { estilo.setProperty(k, t[k]); });
+  }
+
+  /* ------------------------------------------------- marca en el papel */
+
+  /* APAR-4 (A25): los documentos (PDF de inventario, informes impresos) usan el
+     color del botón de la empresa, oscurecido lo justo para leerse sobre blanco.
+     Sale de lo que la empresa tiene guardado, nunca de una prueba: un documento
+     para otra persona no puede llevar unos colores que nadie ha elegido aún. */
+  var configPapel = null;
+
+  function colorParaPapel() {
+    if (!configPapel) return null;
+    var boton = normalizarHex(coloresDe(configPapel).boton);
+    return boton ? ajustarContraste(boton, "#FFFFFF", 4.5) : null;
+  }
+
+  function fijarPapel(config) {
+    configPapel = config || null;
+    var color = colorParaPapel();
+    if (color) raiz.style.setProperty("--la-color-papel", color);
+    else raiz.style.removeProperty("--la-color-papel");
+  }
+
+  /* APAR-4 (A13): encaja un logo en una caja sin deformarlo. Sin medidas
+     válidas devuelve null: mejor no dibujarlo que dibujarlo estirado. */
+  function encajarLogo(ancho, alto, maxAncho, maxAlto) {
+    var a = Number(ancho), b = Number(alto);
+    if (!isFinite(a) || !isFinite(b) || !(a > 0) || !(b > 0)) return null;
+    var escala = Math.min(Number(maxAncho) / a, Number(maxAlto) / b);
+    return { ancho: a * escala, alto: b * escala };
+  }
+
+  /* APAR-4 (A24): un logo es «blanco» si casi todo lo que se ve es muy claro y
+     el resto es transparente. Sobre el papel blanco del ticket no se vería. Un
+     logo con su propio recuadro de color no cuenta: ese sí se ve. Recibe los
+     píxeles RGBA de la imagen (lo que da getImageData). */
+  function esLogoClaro(datos) {
+    if (!datos || !datos.length) return false;
+    var total = Math.floor(datos.length / 4), visibles = 0, claros = 0, transparentes = 0;
+    for (var i = 0; i < total * 4; i += 4) {
+      if (datos[i + 3] < 128) { transparentes++; continue; }
+      visibles++;
+      var luz = (0.2126 * datos[i] + 0.7152 * datos[i + 1] + 0.0722 * datos[i + 2]) / 255;
+      if (luz >= 0.85) claros++;
+    }
+    if (!visibles) return false;
+    return transparentes / total >= 0.05 && claros / visibles >= 0.9;
   }
 
   /* Los seis colores de una paleta de biblioteca, sin tokens derivados. */
@@ -262,6 +434,14 @@
     var p = paletaPorId(id);
     if (!p) return null;
     return { fondo: p.fondo, tarjetas: p.tarjetas, texto: p.texto, enlaces: p.enlaces, boton: p.boton, detalle: p.detalle };
+  }
+
+  /** Lo que el motor escribe en la pagina para una configuracion. Vacio si mandan los colores del diseno. */
+  function tokensDe(entrada) {
+    var config = normalizarConfig(entrada);
+    if (!config) return {};
+    var colores = config.colores || (config.paleta ? coloresDePaleta(config.paleta) : null);
+    return colores ? tokensDeColores(colores) : {};
   }
 
   /** Aplica una configuracion ya normalizada. `null` devuelve la interfaz base. */
@@ -288,6 +468,9 @@
         raiz.setAttribute("data-la-origen", origen || "empresa");
         estado = { config: config, origen: origen || "empresa" };
       }
+      /* APAR-4 (A25): el color del papel sigue a lo guardado; una prueba no lo cambia. */
+      if (!config || estado.origen === "base") fijarPapel(null);
+      else if (estado.origen !== "prueba") fijarPapel(config);
       pintarAviso();
       emitir();
       return true;
@@ -386,7 +569,9 @@
         if (contexto !== contextoApariencia()) return null;
         if (!r.error) {
           servidor = { disponible: true, puedeAplicar: !!(r.data && r.data.puede_aplicar), motivo: "" };
-          return desdeRpc(r.data);
+          var leida = desdeRpc(r.data);
+          guardarCopia(empresa, leida);
+          return leida;
         }
         /* 42883: la funcion no existe todavia en este entorno. */
         servidor = {
@@ -396,9 +581,16 @@
             ? "contrato-no-desplegado"
             : (r.error.code || "error") + ": " + (r.error.message || "")
         };
+        /* APAR-5 (A15): sin respuesta útil del servidor, la última confirmada. */
+        if (servidor.motivo !== "contrato-no-desplegado" && !/apariencia_no_autorizada/.test(r.error.message || "")) {
+          var copiaError = leerCopia(empresa);
+          if (copiaError) return copiaError;
+        }
       } catch (error) {
         if (contexto !== contextoApariencia()) return null;
         servidor = { disponible: false, puedeAplicar: null, motivo: "sin-respuesta" };
+        var copia = leerCopia(empresa);
+        if (copia) return copia;
       }
     }
     try {
@@ -452,6 +644,7 @@
       if (!r.error) {
         servidor.disponible = true;
         var guardadoServidor = desdeRpc(r.data);
+        guardarCopia(empresa, guardadoServidor);
         aplicar(guardadoServidor, "empresa");
         return { ok: true, config: guardadoServidor, servidor: true };
       }
@@ -519,6 +712,43 @@
   function delegar(rol) { return llamarDelegacion("abc_apariencia_delegar", { p_rol: rol }); }
   function retirarDelegacion(rol) { return llamarDelegacion("abc_apariencia_retirar_delegacion", { p_rol: rol }); }
 
+  /* APAR-5 (A19): los últimos 10 cambios de la empresa. Solo lee; volver a uno
+     antiguo es guardarlo otra vez con guardarEmpresa, contra la revisión vigente. */
+  async function leerHistorial() {
+    var sb = clienteNube();
+    var empresa = empresaActiva();
+    if (!sb || !empresa) return { ok: false, motivo: "sin-conexion" };
+    var contexto = contextoApariencia();
+    var r;
+    try {
+      r = await sb.rpc("abc_apariencia_historial", { p_empresa_id: empresa });
+    } catch (error) {
+      return { ok: false, motivo: "sin-respuesta" };
+    }
+    if (contexto !== contextoApariencia()) return { ok: false, motivo: "contexto-cambiado" };
+    if (r.error) {
+      if (contratoAusente(r.error)) return { ok: false, motivo: "contrato-no-desplegado" };
+      if (/apariencia_no_autorizada/.test((r.error.message || "") + " " + (r.error.details || ""))) return { ok: false, motivo: "sin-permiso" };
+      return { ok: false, motivo: "error" };
+    }
+    var lista = (r.data && Array.isArray(r.data.revisiones)) ? r.data.revisiones : [];
+    return {
+      ok: true,
+      revisiones: lista.filter(function (x) { return x && esDisenoRegistrado(x.diseno); }).map(function (x) {
+        return {
+          revision: Number(x.revision),
+          diseno: x.diseno,
+          paleta: typeof x.paleta === "string" && paletaPorId(x.paleta) ? x.paleta : null,
+          colores: normalizarColores(x.colores),
+          accion: x.accion === "RESTAURAR" ? "RESTAURAR" : "APLICAR",
+          creadoEn: typeof x.creado_en === "string" ? x.creado_en : "",
+          actorNombre: typeof x.actor_nombre === "string" ? x.actor_nombre : "",
+          vigente: x.vigente === true
+        };
+      })
+    };
+  }
+
   async function restaurarAnterior(revisionLeida) {
     var contexto = contextoApariencia();
     var empresa = empresaActiva();
@@ -537,6 +767,7 @@
       if (contexto !== contextoApariencia()) return { ok: false, motivo: "contexto-cambiado" };
       if (!r.error) {
         var restaurado = desdeRpc(r.data);
+        guardarCopia(empresa, restaurado);
         aplicar(restaurado, "empresa");
         return { ok: true, config: restaurado, servidor: true };
       }
@@ -575,7 +806,7 @@
     return aplicar(empresa, empresa ? "empresa" : "base");
   }
 
-  /* La previsualizacion desaparece al salir o al cambiar de empresa. */
+  /* La prueba desaparece al cambiar de empresa o de persona, y al cerrar la pestaña. */
   function limpiarPruebasDelNavegador() {
     try {
       for (var i = sessionStorage.length - 1; i >= 0; i--) {
@@ -608,6 +839,17 @@
     return { ok: true, reemplazada: existente >= 0, lista: lista };
   }
 
+  /* APAR-3 (A30): una paleta guardada se puede borrar. */
+  function borrarDeBiblioteca(nombre) {
+    var lista = leerBiblioteca();
+    var resto = lista.filter(function (p) { return p.nombre !== nombre; });
+    if (resto.length === lista.length) return { ok: false, motivo: "no-existe" };
+    try {
+      localStorage.setItem(claveBiblioteca(), JSON.stringify(resto));
+    } catch (error) { return { ok: false, motivo: "no-guardado" }; }
+    return { ok: true, lista: resto };
+  }
+
   /**
    * Importa cinco o seis codigos HEX. Con cinco se conserva el valor actual
    * del sexto campo, como exige la especificacion.
@@ -626,47 +868,41 @@
     return { ok: true, colores: salida, conservadoSexto: hex.length === 5 };
   }
 
-  /* Colores efectivos de una configuracion, leidos del CSS ya aplicado. */
+  /* APAR-2 (A06): los colores de cada diseño, fijos. Antes se leían del CSS ya
+     aplicado, y si la empresa tenía una paleta puesta, sus colores tapaban los
+     del diseño: «Colores originales» devolvía los de la paleta. Deben coincidir
+     con los bloques html[data-la-diseno="…"] de la-apariencia.css; lo vigila
+     tests/rediseno/apar2-ventana-honesta-runtime.mjs. */
+  var COLORES_DISENO = {
+    oliva:  { fondo: "#F7F2E8", tarjetas: "#FFFDF8", texto: "#1B2420", enlaces: "#7A5718", boton: "#123B2D", detalle: "#8F8470" },
+    claro:  { fondo: "#F6F8FC", tarjetas: "#FFFFFF", texto: "#17263B", enlaces: "#244EBC", boton: "#213760", detalle: "#728198" },
+    pulso:  { fondo: "#0B121B", tarjetas: "#131F2D", texto: "#EFF7FF", enlaces: "#78E2EE", boton: "#78E2EE", detalle: "#7790A8" },
+    patio:  { fondo: "#FFF7ED", tarjetas: "#FFFCF7", texto: "#37261E", enlaces: "#963C2E", boton: "#55362B", detalle: "#927366" },
+    rumbo:  { fondo: "#F6F3FC", tarjetas: "#FEFDFF", texto: "#261D38", enlaces: "#5838A7", boton: "#34234F", detalle: "#837494" },
+    sello:  { fondo: "#F6F4EE", tarjetas: "#FFFFFF", texto: "#1B211E", enlaces: "#846622", boton: "#14432F", detalle: "#858E85" },
+    orbita: { fondo: "#17191C", tarjetas: "#202328", texto: "#F1F3F6", enlaces: "#FF8E7D", boton: "#FF4B32", detalle: "#737D88" },
+    ascua:  { fondo: "#FFF7ED", tarjetas: "#FFFCF8", texto: "#341514", enlaces: "#9C3425", boton: "#7F1D1D", detalle: "#A87969" },
+    pase:   { fondo: "#F3F3EC", tarjetas: "#FFFFFF", texto: "#19221D", enlaces: "#27533B", boton: "#15251E", detalle: "#7F8E81" }
+  };
+
+  /* Colores de una configuracion: los propios, los de su paleta o los de su diseño. */
   function coloresDe(config) {
     if (config && config.colores) return config.colores;
     if (config && config.paleta) {
       var p = paletaPorId(config.paleta);
       if (p) return { fondo: p.fondo, tarjetas: p.tarjetas, texto: p.texto, enlaces: p.enlaces, boton: p.boton, detalle: p.detalle };
     }
-    var previo = raiz.getAttribute("data-la-diseno");
-    try {
-      if (config && config.diseno) raiz.setAttribute("data-la-diseno", config.diseno);
-      var calculado = getComputedStyle(raiz);
-      var salida = {
-        fondo: normalizarHex(aHex(calculado.getPropertyValue("--c-bg"))) || "#F7F2E8",
-        tarjetas: normalizarHex(aHex(calculado.getPropertyValue("--c-surface"))) || "#FFFDF8",
-        texto: normalizarHex(aHex(calculado.getPropertyValue("--c-ink"))) || "#1B2420",
-        enlaces: normalizarHex(aHex(calculado.getPropertyValue("--c-accent"))) || "#7A5718",
-        boton: normalizarHex(aHex(calculado.getPropertyValue("--c-accent-fill"))) || VERDE_MARCA,
-        detalle: normalizarHex(aHex(calculado.getPropertyValue("--c-line"))) || "#8F8470"
-      };
-      return salida;
-    } finally {
-      if (previo) raiz.setAttribute("data-la-diseno", previo);
-      else if (config && config.diseno) raiz.removeAttribute("data-la-diseno");
-    }
-  }
-
-  function aHex(valor) {
-    var v = String(valor || "").trim();
-    if (!v) return null;
-    if (v[0] === "#") return v;
-    var m = v.match(/rgba?\((\d+)[,\s]+(\d+)[,\s]+(\d+)/);
-    if (!m) return null;
-    return "#" + [m[1], m[2], m[3]].map(function (n) {
-      return Number(n).toString(16).padStart(2, "0");
-    }).join("");
+    var id = config && Object.prototype.hasOwnProperty.call(COLORES_DISENO, config.diseno) ? config.diseno : "orbita";
+    return Object.assign({}, COLORES_DISENO[id]);
   }
 
   /* ------------------------------------------------------------- aviso UI */
 
   var aviso = null;
 
+  /* APAR-3 (A26): una sola línea, «Estás probando · Usar en toda la empresa ·
+     Salir». Antes solo dejaba editar o salir: para guardar había que volver a
+     abrir la ventana. */
   function pintarAviso() {
     try {
       if (estado.origen !== "prueba") {
@@ -679,23 +915,45 @@
       aviso.className = "la-apariencia-aviso";
       aviso.setAttribute("role", "status");
       var texto = document.createElement("span");
-      texto.textContent = "Prueba de apariencia activa. Los cambios no estan guardados.";
-      var editar = document.createElement("button");
-      editar.type = "button";
-      editar.textContent = "Editar apariencia";
-      editar.addEventListener("click", function () {
-        window.dispatchEvent(new CustomEvent("la-apariencia:abrir-editor"));
-      });
+      texto.textContent = "Estás probando";
+      var usar = document.createElement("button");
+      usar.type = "button";
+      usar.textContent = "Usar en toda la empresa";
+      /* Un cargo que solo puede mirar no ve el botón: le diría que no al pulsarlo. */
+      if (servidor.puedeAplicar === false) usar.hidden = true;
+      usar.addEventListener("click", function () { usarPrueba(usar, texto); });
       var salir = document.createElement("button");
       salir.type = "button";
       salir.className = "secundario";
-      salir.textContent = "Salir de la prueba";
+      salir.textContent = "Salir";
+      salir.setAttribute("aria-label", "Salir de la prueba");
       salir.addEventListener("click", function () { salirPrueba(); });
       aviso.appendChild(texto);
-      aviso.appendChild(editar);
+      aviso.appendChild(usar);
       aviso.appendChild(salir);
       document.body.prepend(aviso);
     } catch (e) {}
+  }
+
+  async function usarPrueba(boton, texto) {
+    var prueba = leerPrueba();
+    if (!prueba) return;
+    var contexto = contextoApariencia();
+    boton.disabled = true;
+    var actual = await leerEmpresa();
+    if (contexto !== contextoApariencia()) return;
+    var r = await guardarEmpresa(prueba, actual ? actual.revision : null);
+    boton.disabled = false;
+    if (r.ok) {
+      try { sessionStorage.removeItem(claveSesion()); } catch (e) {}
+      pintarAviso();
+      return;
+    }
+    texto.textContent = r.motivo === "sin-permiso"
+      ? "Solo el propietario puede usarla en toda la empresa"
+      : r.motivo === "revision-obsoleta"
+        ? "Otra persona acaba de cambiarla. Pulsa otra vez"
+        : "No se ha guardado. Inténtalo otra vez";
   }
 
   /* ------------------------------------------------------------- arranque */
@@ -705,7 +963,18 @@
   async function resolver() {
     var contexto = contextoApariencia();
     var prueba = leerPrueba();
-    if (prueba) return aplicar(prueba, "prueba");
+    if (prueba) {
+      var aplicada = aplicar(prueba, "prueba");
+      /* APAR-4 (A25): durante la prueba, los documentos siguen con lo guardado. */
+      leerEmpresa().then(function (guardada) {
+        if (contexto === contextoApariencia()) fijarPapel(guardada);
+      }, function () {});
+      return aplicada;
+    }
+    /* APAR-5 (A15): mientras contesta el servidor, la última confirmada en este
+       equipo para esta empresa. Así no se ve un instante la de fábrica. */
+    var copia = leerCopia(empresaActiva());
+    if (copia && claveVista(copia) !== claveVista(estado.origen === "empresa" ? estado.config : null)) aplicar(copia, "empresa");
     var empresa = await leerEmpresa();
     if (contexto !== contextoApariencia()) return false;
     /* Órbita es el marco visual base de la suite. Antes, la ausencia de una
@@ -717,18 +986,91 @@
     return aplicar(empresa || { diseno: "orbita" }, empresa ? "empresa" : "base");
   }
 
+  function cambiaDeEmpresa(anterior, actual) {
+    try {
+      var a = JSON.parse(anterior)[0], b = JSON.parse(actual)[0];
+      return Boolean(a) && Boolean(b) && a !== b;
+    } catch (e) { return true; }
+  }
+
   function vigilarContexto() {
     setInterval(function () {
       var actual = contextoApariencia();
       if (actual === contextoVigilado) return;
+      var anterior = contextoVigilado;
       contextoVigilado = actual;
-      limpiarPruebasDelNavegador();
+      /* APAR-3 (A26): la prueba solo se quita al pasar de una empresa a otra.
+         Al recargar, el programa arranca sin empresa y la pone después; ese
+         paso no es un cambio de empresa y antes borraba la prueba. */
+      if (cambiaDeEmpresa(anterior, actual)) limpiarPruebasDelNavegador();
       servidor = { disponible: null, puedeAplicar: null, motivo: "" };
-      aplicar({ diseno: "orbita" }, "base");
+      /* APAR-5 (A15): la copia de la nueva empresa, si este equipo la tiene. */
+      var copiaNueva = leerCopia(empresaActiva());
+      aplicar(copiaNueva || { diseno: "orbita" }, copiaNueva ? "empresa" : "base");
       window.dispatchEvent(new CustomEvent("la-apariencia:contexto-cambiado"));
       resolver();
     }, 1500);
-    window.addEventListener("pagehide", limpiarPruebasDelNavegador);
+    /* APAR-3 (A26): ya no se borra al salir de la página, para que la prueba
+       aguante una recarga. Sigue sin salir de esta pestaña (se guarda solo en
+       la sesión del navegador) y se borra al cambiar de empresa o de persona. */
+  }
+
+  /* ------------------------------------------- otros equipos (A14) */
+  /* APAR-5 (A14): si alguien cambia la apariencia en otro equipo, este la vuelve
+     a leer al regresar a la ventana del programa y cada 30 segundos mientras se
+     ve (menos de un minuto en total). No cambia nada mientras hay un cobro en
+     marcha (la caja lo marca en window.__laCobroEnCurso), mientras la ventana de
+     apariencia está abierta ni durante una prueba: lo deja pendiente y lo pone
+     en cuanto se puede, sin esperar otra vuelta. */
+  var CADA_MS = 30000;
+  var vigia = { ultima: 0, ultimoAviso: 0, pendiente: false, enCurso: null };
+
+  function bloqueoActual() {
+    if (window.__laCobroEnCurso === true) return "cobro";
+    if (document.querySelector(".la-ed")) return "ventana-abierta";
+    return "";
+  }
+
+  async function revisarCambios() {
+    if (!clienteNube() || !empresaActiva()) return { cambiado: false, motivo: "sin-servidor" };
+    if (servidor.motivo === "contrato-no-desplegado") return { cambiado: false, motivo: "contrato-no-desplegado" };
+    if (bloqueoActual()) { vigia.pendiente = true; return { cambiado: false, motivo: bloqueoActual() }; }
+    if (vigia.enCurso) return vigia.enCurso;
+    vigia.enCurso = (async function () {
+      vigia.ultima = Date.now();
+      vigia.pendiente = false;
+      var contexto = contextoApariencia();
+      var leida = await leerEmpresa();
+      if (contexto !== contextoApariencia()) return { cambiado: false, motivo: "contexto-cambiado" };
+      if (servidor.disponible !== true) return { cambiado: false, motivo: "sin-respuesta" };
+      if (estado.origen === "prueba") { fijarPapel(leida); return { cambiado: false, motivo: "prueba" }; }
+      if (bloqueoActual()) { vigia.pendiente = true; return { cambiado: false, motivo: bloqueoActual() }; }
+      if (claveVista(leida) === claveVista(estado.origen === "empresa" ? estado.config : null)) return { cambiado: false, motivo: "igual" };
+      aplicar(leida || { diseno: "orbita" }, leida ? "empresa" : "base");
+      return { cambiado: true, motivo: "" };
+    })();
+    try { return await vigia.enCurso; } finally { vigia.enCurso = null; }
+  }
+
+  function seVe() { return document.visibilityState !== "hidden"; }
+
+  function alVolver() {
+    if (!seVe()) return;
+    /* Varios avisos seguidos (foco y visibilidad a la vez) cuentan como uno. */
+    if (Date.now() - vigia.ultimoAviso < 3000) return;
+    vigia.ultimoAviso = Date.now();
+    revisarCambios();
+  }
+
+  function vigilarCambios() {
+    vigia.ultima = Date.now();
+    setInterval(function () {
+      if (!seVe()) return;
+      if (vigia.pendiente && !bloqueoActual()) { revisarCambios(); return; }
+      if (Date.now() - vigia.ultima >= CADA_MS) revisarCambios();
+    }, 5000);
+    window.addEventListener("focus", alVolver);
+    document.addEventListener("visibilitychange", alVolver);
   }
 
   window.__laApariencia = true;
@@ -744,6 +1086,8 @@
     estadoServidor: function () { return { disponible: servidor.disponible, puedeAplicar: servidor.puedeAplicar, motivo: servidor.motivo }; },
     guardarEmpresa: guardarEmpresa,
     restaurarAnterior: restaurarAnterior,
+    leerHistorial: leerHistorial,
+    revisarCambios: revisarCambios,
     listarDelegaciones: listarDelegaciones,
     delegar: delegar,
     retirarDelegacion: retirarDelegacion,
@@ -752,21 +1096,28 @@
     enPrueba: function () { return estado.origen === "prueba"; },
     leerBiblioteca: leerBiblioteca,
     guardarEnBiblioteca: guardarEnBiblioteca,
+    borrarDeBiblioteca: borrarDeBiblioteca,
     importarHex: importarHex,
     coloresDe: coloresDe,
     coloresDePaleta: coloresDePaleta,
     resolverColores: resolverColores,
+    tokensDe: tokensDe,
+    tokensDeColores: tokensDeColores,
     ajustarContraste: ajustarContraste,
     revisarContraste: revisarContraste,
     contraste: contraste,
     tintaSobre: tintaSobre,
+    colorParaPapel: colorParaPapel,
+    encajarLogo: encajarLogo,
+    esLogoClaro: esLogoClaro,
     normalizarHex: normalizarHex
   };
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", function () { resolver(); vigilarContexto(); });
+    document.addEventListener("DOMContentLoaded", function () { resolver(); vigilarContexto(); vigilarCambios(); });
   } else {
     resolver();
     vigilarContexto();
+    vigilarCambios();
   }
 })();

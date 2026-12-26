@@ -519,6 +519,8 @@ html[data-la-diseno="orbita"][data-tpv-caja="1"] #root .tpv-capa-volver {
 .la-orbita-sidebar.la-orbita-colapsada { width: 76px !important; }
 .la-orbita-sidebar > div:first-child,
 .la-orbita-sidebar > .la-claro-marca { position: relative; }
+/* APAR-1: en el menú, el nombre del local va con el texto del menú (antes gris sobre azul, 1,99:1). */
+.la-orbita-sidebar > .la-claro-marca { color: var(--c-on-chrome, #FFFFFF); }
 .la-orbita-sidebar .la-orbita-sidebar-toggle {
   position: absolute; inset-block-start: 0; inset-inline-end: 0;
   /* Es una acción táctil real del shell, también en escritorio. */
@@ -669,6 +671,7 @@ html[data-la-diseno="orbita"] .la-orbita-pestana:focus-visible {
 .la-orbita-header-button:hover, .la-orbita-context:hover { border-color: var(--c-accent-fill); background: var(--c-accent-soft); }
 .la-orbita-qa { min-height: 26px; display: inline-flex; align-items: center; padding: 0 9px; border-radius: 999px; background: var(--c-accent-soft); color: var(--c-accent); font: 700 12px/1 var(--la-font); letter-spacing: .04em; }
 .la-orbita-qa[data-qa="qa"] { background: var(--c-amber-soft); color: var(--c-amber); }
+[data-la-orbita-qa][hidden] { display: none !important; }
 .la-orbita-appearance { border-color: var(--c-accent-fill); }
 @media (max-width: 1050px) and (min-width: 768px) {
   .la-orbita-header-search { width: clamp(150px, 24vw, 260px); }
@@ -1716,6 +1719,7 @@ html[data-la-diseno] body > [role="dialog"][aria-labelledby="la-m03-titulo"] sum
 .la-claro-destinos button { width: 100%; }
 .la-claro-destinos svg { flex: none; }
 .la-claro-cuenta { margin-inline-start: auto; color: var(--c-ink-soft); }
+.la-orbita-sidebar .la-claro-cuenta { color: var(--c-on-chrome, #FFFFFF); }
 .la-rumbo-acceso { margin-block-end: 12px; }
 .la-rumbo-acceso > button {
   border: 1px solid var(--c-border-control);
@@ -2241,7 +2245,7 @@ html[data-la-diseno="ascua"] {
 html[data-la-diseno="pase"] {
   --c-bg: #F3F3EC;  --c-surface: #FFFFFF;
   --c-ink: #19221D; --c-ink-soft: #536258;
-  --c-line: #829184; --c-border-control: #829184; --c-divider: #DDE1D6;
+  --c-line: #7F8E81; --c-border-control: #7F8E81; --c-divider: #DDE1D6;
   --c-badge-ring: transparent; --c-focus-ring: #285A3A;
   --c-accent: #27533B; --c-accent-fill: #15251E; --c-on-accent: #F0F5E8; --c-accent-soft: #E4EFE4;
   --c-amber: #734710; --c-amber-fill: #734710; --c-on-amber: #FFFFFF; --c-amber-soft: #F1F6D8;
@@ -2311,8 +2315,10 @@ html[data-la-paleta="ascua"] {
    El verde de marca se escribe como color fijo en algunos elementos; aqui se
    reencamina al token para que el disenno de la empresa lo gobierne.
    ========================================================================== */
-html[data-la-diseno] [style*="#123B2D"],
-html[data-la-paleta] [style*="#123B2D"] {
+/* APAR-3 (A07): no dentro de la vista previa de la ventana de apariencia, que
+   enseña el color elegido tal cual. */
+html[data-la-diseno] [style*="#123B2D"]:not(.la-ed-previa *),
+html[data-la-paleta] [style*="#123B2D"]:not(.la-ed-previa *) {
   background-color: var(--c-chrome) !important;
 }
 
@@ -2348,12 +2354,13 @@ html[data-la-paleta] body {
 @media (max-width: 767px) {
   body:has(#root [data-la-barra-inferior]) #la-ed-lanzador { display: none; }
   .la-ed-lanzador { inset-block: max(12px, env(safe-area-inset-top)) auto !important; }
+  /* APAR-3 (A26): una sola línea también en el móvil. */
   .la-apariencia-aviso {
     position: sticky;
     inset: 0 auto auto;
     transform: none;
-    flex-wrap: wrap;
-    gap: 6px 8px;
+    flex-wrap: nowrap;
+    gap: 6px;
     max-width: none;
     border: 0;
     border-bottom: 1px solid var(--c-border-control);
@@ -2361,7 +2368,8 @@ html[data-la-paleta] body {
     padding: 6px 10px;
     box-shadow: none;
   }
-  .la-apariencia-aviso span { flex: 1 0 100%; }
+  .la-apariencia-aviso span { flex: 1 1 auto; min-width: 0; }
+  .la-apariencia-aviso button { padding: 0 10px; white-space: nowrap; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2547,10 +2555,13 @@ html[data-la-diseno="orbita"] #root > div {
   font-family: var(--la-font) !important;
 }
 
+/* APAR-1: la barra inferior del móvil (también .md:hidden) va con el color de
+   las tarjetas, no con el del menú; y el texto sobre el menú usa el texto del
+   menú. Con unos colores propios, el menú puede ser claro y la barra rosa. */
 html[data-la-diseno="orbita"] #root [data-la-contenedor] > aside,
-html[data-la-diseno="orbita"] #root [data-la-contenedor] > .md\:hidden {
+html[data-la-diseno="orbita"] #root [data-la-contenedor] > .md\:hidden:not([data-la-barra-inferior]) {
   background: var(--c-chrome) !important;
-  color: var(--c-ink) !important;
+  color: var(--c-on-chrome, var(--c-ink)) !important;
 }
 
 html[data-la-diseno="orbita"] #root [data-la-contenedor] main {
@@ -4439,6 +4450,17 @@ html[data-la-diseno] #la-plataforma-cambio-root .lap-pill {
   font-style: italic;
   font-display: swap;
 }
+/* APAR-2 (A33): Sello y Ascua piden «Source Serif 4» para los títulos, pero no se
+   cargaba y cada equipo ponía su letra de reserva. Va con el programa (licencia
+   OFL en recursos-orbita/source-serif-4-OFL.txt; solo caracteres latinos, pesos
+   200 a 900). El navegador solo la descarga si se usa Sello o Ascua. */
+@font-face {
+  font-family: "Source Serif 4";
+  src: url("recursos-orbita/source-serif-4-latin.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 200 900;
+  font-display: swap;
+}
 .la-volver-modulos {
   min-height: 44px;
   color: var(--c-ink);
@@ -5002,4 +5024,63 @@ html[data-la-diseno] #root .la-ui-empty-detalle {
   html[data-la-diseno] #root main[data-la-orbita-module] .grid.la-cifras {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   }
+}
+
+/* APAR-4 (A12): la marca del negocio en los menús y en la cabecera. El logo va
+   sobre un recuadro blanco, que es donde se ve como lo diseñó su autor; sin logo,
+   el nombre del negocio. Debajo, pequeño, «Con L&A Suite». */
+.la-marca-negocio { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; max-width: 100%; }
+.la-marca-negocio-logo { display: inline-flex; align-items: center; justify-content: center; max-width: 100%; padding: 4px 8px; border-radius: 8px; background: #FFFFFF; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08); }
+.la-marca-negocio-logo img { display: block; width: auto; height: auto; max-width: 168px; max-height: 40px; object-fit: contain; }
+.la-marca-negocio-nombre { font-weight: 700; font-size: 16px; line-height: 1.2; overflow-wrap: anywhere; }
+.la-marca-negocio-con { font-size: 12px; line-height: 1.2; font-weight: 500; }
+.la-marca-negocio-cabecera { align-items: center; text-align: center; }
+.la-marca-negocio-cabecera .la-marca-negocio-logo img { max-height: 44px; max-width: 128px; }
+.la-marca-negocio-claro { flex-direction: row; align-items: center; gap: 8px; }
+.la-marca-negocio-claro .la-marca-negocio-logo { padding: 2px 6px; }
+.la-marca-negocio-claro .la-marca-negocio-logo img { max-height: 28px; max-width: 110px; }
+.la-marca-negocio-lateral .la-marca-negocio-logo img { max-width: 100%; }
+/* Menú de Órbita contraído: solo el logo, pequeño. */
+.la-orbita-colapsada .la-marca-negocio-con,
+.la-orbita-colapsada .la-marca-negocio-nombre,
+[data-la-rail="true"]:not([data-la-panel-tablet="true"]) .la-marca-negocio-con,
+[data-la-rail="true"]:not([data-la-panel-tablet="true"]) .la-marca-negocio-nombre { display: none; }
+.la-orbita-colapsada .la-marca-negocio-logo,
+[data-la-rail="true"]:not([data-la-panel-tablet="true"]) .la-marca-negocio-logo { padding: 2px; }
+.la-orbita-colapsada .la-marca-negocio-logo img,
+[data-la-rail="true"]:not([data-la-panel-tablet="true"]) .la-marca-negocio-logo img { max-width: 40px; max-height: 32px; }
+/* El hueco de la marca en Órbita tiene un tamaño fijo pensado para el logo de
+   L&A (128 × 94). El logo del negocio conserva su forma dentro de ese hueco. */
+.la-orbita-espacios-brand .la-marca-negocio-logo img,
+.la-orbita-sidebar .la-marca-negocio-logo img { width: auto !important; height: auto !important; max-width: 128px !important; max-height: 56px !important; content: normal !important; object-fit: contain; }
+.la-orbita-espacios-sidebar[data-la-navegacion-contraida="true"] .la-orbita-espacios-brand .la-marca-negocio-logo img,
+.la-orbita-sidebar.la-orbita-colapsada .la-marca-negocio-logo img { max-width: 48px !important; max-height: 40px !important; }
+.la-orbita-espacios-sidebar[data-la-navegacion-contraida="true"] .la-marca-negocio-con,
+.la-orbita-espacios-sidebar[data-la-navegacion-contraida="true"] .la-marca-negocio-nombre { display: none; }
+
+/* APAR-5 (A31): con colores propios, la esfera de la portada de Órbita deja el
+   morado fijo y toma el color del botón de la empresa, muy suave: mezclado con
+   el fondo oscuro de la esfera. Sin colores propios sigue la de Órbita. La regla
+   lleva #root para ganar a la de la portada, que va dentro de main[...]. */
+html[data-la-diseno="orbita"]:is([data-la-paleta],[data-la-personalizada]) #root main[data-la-orbita-module="inicio"] [data-la-panel="orbita"] .la-panel-orbita-sphere,
+html[data-la-diseno="orbita"]:is([data-la-paleta],[data-la-personalizada]) .la-panel-orbita-sphere {
+  background: radial-gradient(circle at 33% 26%,
+    color-mix(in srgb, var(--c-accent-fill) 45%, #ffffff) 0 4%,
+    color-mix(in srgb, var(--c-accent-fill) 62%, #1c203d) 18%,
+    color-mix(in srgb, var(--c-accent-fill) 38%, #1c203d) 42%,
+    color-mix(in srgb, var(--c-accent-fill) 16%, #1c203d) 68%,
+    #151725 100%);
+  box-shadow: inset -18px -15px 26px rgba(5,6,18,.48), inset 10px 7px 19px rgba(255,255,255,.14), 0 0 36px color-mix(in srgb, var(--c-accent-fill) 32%, transparent);
+}
+html[data-la-diseno="orbita"]:is([data-la-paleta],[data-la-personalizada]) .la-panel-orbita-point-coral,
+html[data-la-diseno="orbita"]:is([data-la-paleta],[data-la-personalizada]) .la-panel-orbita-point-violet {
+  color: color-mix(in srgb, var(--c-accent-fill) 70%, #ffffff);
+}
+html[data-la-diseno="orbita"]:is([data-la-paleta],[data-la-personalizada]) .la-panel-orbita-ring {
+  border-color: color-mix(in srgb, var(--c-accent-fill) 45%, rgba(255,255,255,.35));
+  box-shadow: 0 0 18px color-mix(in srgb, var(--c-accent-fill) 18%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-la-diseno="orbita"]:is([data-la-paleta],[data-la-personalizada]) .la-panel-orbita-sphere { animation-name: la-orbita-esfera-marca; }
+  @keyframes la-orbita-esfera-marca { 50% { box-shadow: inset -18px -15px 26px rgba(5,6,18,.48), inset 10px 7px 19px rgba(255,255,255,.14), 0 0 48px color-mix(in srgb, var(--c-accent-fill) 45%, transparent); } }
 }

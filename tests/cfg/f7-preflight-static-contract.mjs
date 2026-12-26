@@ -500,6 +500,8 @@ const EXCLUIDAS = new Set([
   '20261228100000_inv33_unidades_equivalentes.sql',
   // INV-14: lotes con saldo y retirada (fase 4, entrega 5, 25/12).
   '20261229100000_inv14_lotes.sql',
+  // APAR-5: leer el historial de la apariencia de la empresa (auditoría de apariencia, entrega 5, 26/12).
+  '20261230100000_apar5_apariencia_historial.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -881,6 +883,9 @@ const JUSTIFICACION = {
   ],
   '20261229100000_inv14_lotes.sql': [
     'tests/inventario/inv14-lotes-pglite-contract.mjs',
+  ],
+  '20261230100000_apar5_apariencia_historial.sql': [
+    'tests/rediseno/apar5-historial-pglite-contract.mjs',
   ],
 };
 

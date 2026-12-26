@@ -2,15 +2,15 @@
 
 Empezada el 23/12/2026. Plan: [19_PLAN_FASE_4.md](19_PLAN_FASE_4.md).
 
-Estado el 25/12/2026:
+Estado el 26/12/2026:
 - entregas 1, 2 y 4: completas en producción;
 - entrega 3: completa en producción. El programa salió el 24/12/2026 y las siete migraciones se aplicaron el
   25/12/2026, con los interruptores de lectura de la tabla apagados;
 - entrega 5 (lotes, INV-14): servidor y pantalla hechos; migración aplicada en QA y probada en QA-A2 el
   25/12/2026; **completa en producción** el 25/12/2026: migración aplicada (posterior 36 de 36) y
   programa publicado (PR 312 a `main` y PR 313 a `release`);
-- entrega 6 (comparador de proveedores, INV-27): **pantalla hecha y probada en QA-A2 el 26/12/2026, sin migración**.
-  Falta publicarla. La fase 4 no está terminada.
+- entrega 6 (comparador de proveedores, INV-27): **completa en producción** el 26/12/2026 (PR 320 y PR 321),
+  sin migración. **La fase 4 está terminada.**
   Orden propuesto con la fase 5 en [21_PLAN_FASE_5.md](21_PLAN_FASE_5.md).
 
 | Entrega | Tarea | Qué cambia | Estado | Pruebas |
@@ -2699,7 +2699,18 @@ Con el visto bueno del propietario se abrió el PR de la rama a `main`:
 [Plopezm1990/Almacen#320](https://github.com/Plopezm1990/Almacen/pull/320). No hay migración que aplicar en
 producción.
 
-### Siguiente paso
+### Publicación (26/12/2026)
 
-Con autorización: fusionar el PR 320, abrir y fusionar el de `main` a `release`, y comprobar que producción pide
-`fuente.js?v=inv27-20261226`.
+Con el visto bueno del propietario:
+
+- PR [Plopezm1990/Almacen#320](https://github.com/Plopezm1990/Almacen/pull/320) (rama → `main`) fusionado
+  con todas las comprobaciones en verde.
+- PR [Plopezm1990/Almacen#321](https://github.com/Plopezm1990/Almacen/pull/321) (`main` → `release`)
+  fusionado a las 07:56 UTC, con las 39 comprobaciones en verde, `node-y-postgres` incluida.
+- A las 07:56 UTC producción ya pedía `fuente.js?v=inv27-20261226`; el puente sigue en `lst1-20261226`. El
+  archivo publicado contiene el comparador.
+- Chromium contra producción, sin entrar: carga `fuente.js?v=inv27-20261226`, enseña la pantalla de entrada y
+  no da errores.
+- Sin migración: nada se aplicó en la base de datos de producción.
+
+**La entrega 6 está terminada y la fase 4 queda completa en producción.**

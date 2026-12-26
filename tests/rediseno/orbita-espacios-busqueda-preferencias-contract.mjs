@@ -54,8 +54,10 @@ if (deps) {
   const extract = (source) => {
     const model = source.slice(source.indexOf('const AREAS_ORBITA = ['), source.indexOf('function agruparNavegacionRediseno(grupos, diseno) {'));
     const sidebar = source.slice(source.indexOf('function SidebarOrbitaEspacios(props) {'), source.indexOf('function SidebarGrupos(props) {'));
+    // APAR-4 (26/12/2026): la cabecera del menú enseña la marca del negocio cuando la hay.
+    const marca = source.slice(source.indexOf('function useMarcaNegocioAPAR4() {'), source.indexOf('\n}\n', source.indexOf('function MarcaNegocioAPAR4(')) + 3);
     return new Function('import_react4', 'Boxes', 'Files', 'ChevronRight', 'BotonTema', 'BotonSeguridadCuenta', 'BotonModoEmpleado', 'LOGO_PROYECTO', 'NOMBRE_PROYECTO',
-      model + '\n' + sidebar + '\nreturn { SidebarOrbitaEspacios, crearModeloEspaciosOrbita };')(
+      model + '\n' + marca + '\n' + sidebar + '\nreturn { SidebarOrbitaEspacios, crearModeloEspaciosOrbita };')(
         { ...React, default: React }, Icon, Icon, Icon, Empty, Empty, Empty, './la-suite-logo.svg', 'L&A Suite');
   };
   for (const file of ['fuente.js', 'source-recovery/fuente-recuperado.js']) {
