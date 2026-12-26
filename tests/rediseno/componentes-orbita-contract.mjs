@@ -50,8 +50,8 @@ assert.match(source, /function entrarSinNube\(\)[\s\S]*__modoPruebasLocal = true
 assert.equal(localAccessBlock(source), localAccessBlock(recovery),
   'el acceso local debe conservar paridad entre fuente y recuperación');
 
-assert.match(index, /la-apariencia\.css\?v=(aviso-guardado-20261224|inv24p1-20261225|apar1-20261226|apar2-20261226|apar3-20261226|apar4-20261226|apar5-20261226|ap1a-20261226|ap1b-20261226|ap2a-20261226|ap2b-20261226)/);
-assert.match(index, /fuente\.js\?v=(ap1a-20261226|ap1b-20261226|ap2a-20261226|ap2b-20261226)/, 'fuente.js debe invalidar la caché tras cada cambio suyo (el último: impresión, Total del mes, barra de abajo y caja sin servidor, AP-1A)');
+assert.match(index, /la-apariencia\.css\?v=(aviso-guardado-20261224|inv24p1-20261225|apar1-20261226|apar2-20261226|apar3-20261226|apar4-20261226|apar5-20261226|ap1a-20261226|ap1b-20261226|ap2a-20261226|ap2b-20261226|ap2c-20261226)/);
+assert.match(index, /fuente\.js\?v=(ap1a-20261226|ap1b-20261226|ap2a-20261226|ap2b-20261226|ap2c-20261226)/, 'fuente.js debe invalidar la caché tras cada cambio suyo (el último: impresión, Total del mes, barra de abajo y caja sin servidor, AP-1A)');
 // 25/11/2026: el menú Más del móvil ya no lleva una lista fija de Compras;
 // enseña «En <área>» con las pestañas de AREAS_ORBITA (tabla de
 // equivalencias aprobada). Albaranes sigue expuesto: está en la tabla y el
@@ -156,10 +156,11 @@ assert.doesNotMatch(resetPassword, /#153D27|#0C2714|#C69A52|#8A6028/, 'la recupe
 // Toda variable --la-* consumida por la capa debe estar declarada en la
 // propia hoja. Excepciones, escritas en tiempo de ejecución: --la-orbita-puntero
 // (el movimiento del cursor del panel Órbita) y --la-alerta-desde / --la-alertas-alto
-// (la-orbita-shell.js mide los avisos rojos; aviso-guardado-sin-espacio-runtime.mjs).
+// (la-orbita-shell.js mide los avisos rojos; aviso-guardado-sin-espacio-runtime.mjs)
+// y --la-franja-alto (la franja «Sin conexión» mide su alto; entrega 2C de apariencia, AP-28).
 const laTokensDefinidos = new Set([...css.matchAll(/--(la-[\w-]+)\s*:/g)].map((m) => m[1]));
 const laTokensUsados = new Set([...css.matchAll(/var\(--(la-[\w-]+)/g)].map((m) => m[1]));
-const laTokensDinamicos = new Set(['la-orbita-puntero', 'la-alerta-desde', 'la-alertas-alto']);
+const laTokensDinamicos = new Set(['la-orbita-puntero', 'la-alerta-desde', 'la-alertas-alto', 'la-franja-alto']);
 for (const token of laTokensUsados) {
   assert.ok(laTokensDefinidos.has(token) || laTokensDinamicos.has(token),
     `la capa visual usa --${token} sin declararlo ni documentarlo como dinámico`);

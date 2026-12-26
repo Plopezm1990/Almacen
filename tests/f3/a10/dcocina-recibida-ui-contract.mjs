@@ -96,7 +96,8 @@ for (const [nombre, src] of Object.entries(fuentes)) {
 
   // Pantalla: botón solo en PENDIENTE con estación, deshabilitado mientras se procesa, y hora de recepción.
   const ini = src.indexOf("  function renderComanda(comanda) {");
-  const pantalla = src.slice(ini, src.indexOf("lineas.map(", ini));
+  // Entrega 2C de apariencia (AP-26): «Recibida» bajó al final de la tarjeta, ancho y de 56 px.
+  const pantalla = src.slice(ini, src.indexOf("\n  const responsableActivoC01", ini));
   assert.ok(ini > 0, nombre + ": renderComanda");
   assert.match(pantalla, /String\(comanda\?\.estado \|\| ""\) === "PENDIENTE" && comanda\?\.estacion_id && typeof confirmarRecepcionComandaA10 === "function"/);
   assert.match(pantalla, /"data-dcocina-recibida": comanda\.id, disabled: !!procesando, onClick: \(\) => ejecutarA10\("recibida:" \+ comanda\.id, \(\) => confirmarRecepcionComandaA10\(comanda\.id\)\)/);

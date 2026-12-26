@@ -106,7 +106,7 @@ for (const [nombre, t] of [['fuente', fuente], ['espejo', espejo]]) {
   check(`E7 [${nombre}] los tickets del historial siguen saliendo de las ventas con cantidad negativa`,
     t.includes('todos.filter((m22) => esVenta(m22) && !m22.anulaVentaId && cantidadConSigno(m22) < 0)'));
 }
-check('E8 index.html carga la versión nueva de fuente.js', /fuente\.js\?v=(inv13c-20261224|inv13p5-20261224|inv13p6-20261224|inv13p8-20261224|inv33p1-20261225|inv24p1-20261225|inv33s1-20261225|inv22f1-20261225|inv14l1-20261225|f5e5h1-20261225|f5e6h1-20261225|lst1-20261226|inv27-20261226|apar1-20261226|apar2-20261226|apar3-20261226|apar4-20261226|apar5-20261226|ap1a-20261226|ap1b-20261226|ap2a-20261226|ap2b-20261226)/.test(indexHtml), (indexHtml.match(/fuente\.js\?v=[^"']+/) || [])[0]);
+check('E8 index.html carga la versión nueva de fuente.js', /fuente\.js\?v=(inv13c-20261224|inv13p5-20261224|inv13p6-20261224|inv13p8-20261224|inv33p1-20261225|inv24p1-20261225|inv33s1-20261225|inv22f1-20261225|inv14l1-20261225|f5e5h1-20261225|f5e6h1-20261225|lst1-20261226|inv27-20261226|apar1-20261226|apar2-20261226|apar3-20261226|apar4-20261226|apar5-20261226|ap1a-20261226|ap1b-20261226|ap2a-20261226|ap2b-20261226|ap2c-20261226)/.test(indexHtml), (indexHtml.match(/fuente\.js\?v=[^"']+/) || [])[0]);
 check('E9 index.html carga la versión nueva del motor de stock', /inventario-motor-stock-v1\.js\?v=(inv13c-20261224|inv13p7-20261224|inv37p1-20261225)/.test(indexHtml), (indexHtml.match(/inventario-motor-stock-v1\.js\?v=[^"']+/) || [])[0]);
 
 // ---------- M: el motor real contra un servidor falso ----------

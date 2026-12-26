@@ -106469,6 +106469,8 @@ if (typeof window !== "undefined" && typeof window.addEventListener === "functio
 // ==== FIN IMPRESION INFORMES (H-61) ====
 function GestionAlmacen() {
   const [ready, setReady] = (0, import_react4.useState)(false);
+  // AP-54: hora de la última lectura buena de los datos del servidor (Inicio y Caja la enseñan).
+  const [horaDatosA54, setHoraDatosA54] = (0, import_react4.useState)(null);
   const [fallosGuardado, setFallosGuardado] = (0, import_react4.useState)([]);
   (0, import_react4.useEffect)(() => {
     function onFalloGuardado(e2) {
@@ -106765,6 +106767,7 @@ function GestionAlmacen() {
         await sincronizarConteosPm12({ setConteos: setConteosContexto, empresaId: empresaContexto, localActivoId, esContextoVigente });
         if (!esContextoVigente()) return;
         await sincronizarCajaPm08({ setArqueos, setMovimientosCaja, setDevoluciones, empresaId: empresaContexto, localActivoId, esContextoVigente });
+        if (esContextoVigente()) setHoraDatosA54(Date.now());
       } catch (e2) {
         if (sincronizarContextoCompleto) contextoPm07InicializadoRef.current = false;
         if (activo) console.error("PM-08: no se pudo sincronizar contexto, stock o caja autoritativos", e2);
@@ -107473,6 +107476,7 @@ function GestionAlmacen() {
       if (JSON.stringify(registrosAceiteFinales) !== JSON.stringify(rac || [])) await saveKey("registrosAceite", registrosAceiteFinales);
       basesListasLSTRef.current = { pedidos: pedidosFinales, conteos: coMigrado, fichasCosto: fichasCostoFinales, ordenesProduccion: ordenesProduccionFinales, encargos: encargosFinales, traspasos: tr || [], turnos: turnosFinales, nominas: nominasFinales, freidoras: freidorasFinales, registrosAceite: registrosAceiteFinales, entrevistas: entr || [] };
       setReady(true);
+      setHoraDatosA54(Date.now());
       if (habiaFotos) await saveKey("albaranes", albaranesFinales);
       setTimeout(() => {
         skipSaveRef.current = false;
@@ -108738,7 +108742,7 @@ function GestionAlmacen() {
   }
   const selectorInformes = (tab === "dashboard" || tab === "resultados" || tab === "libroiva") && /* @__PURE__ */ import_react4.default.createElement(SelectorLocalInformes, { locales: localesEmpresaActiva, empresas, empresaActivaId: empresaDelLocalActivo?.id || "", onCambiarEmpresa: seleccionarContextoEmpresaPM32, valor: localInformeId, onChange: seleccionarContextoLocal });
   const inicioOrbita = tab === "dashboard" && disenoNavegacion === "orbita";
-  const contenido = /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, !inicioOrbita && selectorInformes, tab === "dashboard" && /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, modoEmpleado && !inicioOrbita && /* @__PURE__ */ import_react4.default.createElement(InicioEmpleado, { nombre: nombreActivoEmpleado, rol: rolEfectivoEmpleadoNav, contextoLocal: contextoActivoPM15, empleadoIdResuelto: empleadoActivoResuelto ? empleadoActivoResuelto.id : null, turnoHoy: empleadoActivoResuelto ? turnosDelLocalActivo.find((t22) => t22.empleadoId === empleadoActivoResuelto.id && t22.fecha === todayISO()) : void 0, fichajesHoyEmpleado: empleadoActivoResuelto ? fichajesDelLocalActivo.filter((f22) => f22.empleadoId === empleadoActivoResuelto.id && f22.fecha === todayISO() && f22?.anulado !== true && String(f22?.anulado || "").toLowerCase() !== "true") : [], fichar, itemsPermitidos: itemsPermitidosEmpleado, setTab: cambiarTabPM15 }), /* @__PURE__ */ import_react4.default.createElement(
+  const contenido = /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, !inicioOrbita && selectorInformes, tab === "dashboard" && /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement(LineaActualizadoA54, { hora: horaDatosA54 }), modoEmpleado && !inicioOrbita && /* @__PURE__ */ import_react4.default.createElement(InicioEmpleado, { nombre: nombreActivoEmpleado, rol: rolEfectivoEmpleadoNav, contextoLocal: contextoActivoPM15, empleadoIdResuelto: empleadoActivoResuelto ? empleadoActivoResuelto.id : null, turnoHoy: empleadoActivoResuelto ? turnosDelLocalActivo.find((t22) => t22.empleadoId === empleadoActivoResuelto.id && t22.fecha === todayISO()) : void 0, fichajesHoyEmpleado: empleadoActivoResuelto ? fichajesDelLocalActivo.filter((f22) => f22.empleadoId === empleadoActivoResuelto.id && f22.fecha === todayISO() && f22?.anulado !== true && String(f22?.anulado || "").toLowerCase() !== "true") : [], fichar, itemsPermitidos: itemsPermitidosEmpleado, setTab: cambiarTabPM15 }), /* @__PURE__ */ import_react4.default.createElement(
     Dashboard,
     {
       empresa: empresaDelLocalActivo,
@@ -109026,7 +109030,7 @@ function GestionAlmacen() {
       movimientos: movimientosDelLocalActivo,
       setTab: cambiarTabPM15
     }
-  ), /* @__PURE__ */ import_react4.default.createElement(AvisoModoLocalNoGuardaD19, null), /* @__PURE__ */ import_react4.default.createElement(AvisoCambiosModoLocalD19, { empresaId: empresaDelLocalActivo?.id || "", empresaNombre: empresaDelLocalActivo?.nombre || "", localId: localActivoId || "" }), tab === "venta" && (localInformeId && localActivoId === localInformeId ? /* @__PURE__ */ import_react4.default.createElement(VentaRapida, { productos: productosDelLocalActivo, venderCarrito: venderCarritoA02, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, asignarMesaCuentaA07, listarResponsablesCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, nombreResponsableActualA07: miPerfil?.nombre || nombreActivoEmpleado || "", anularVenta, puedeAnularVenta: !(typeof window !== "undefined" && window.__nubeActiva === true) || ["Propietario", "Encargado"].includes(String(miPerfil?.rol || "")), rolPerfil: miPerfil?.rol || "", movimientos: movimientosDelLocalActivo, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, registrarAuditoria, iniciarCobroCuentaF4, reintentarCobroF4, reanudarEmisionesPendientesF4, venderRapidoEfectivoA02, leerEstadoCobroF4, emitirCheckoutFiscalC07D, resolverTarjetaSimuladaQa, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, declararDatafonoF4, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, abrirSesionCajaA10, irACaja: () => setTab("caja"), irADevoluciones: puedeConsultarPantallaPM13("devoluciones") ? irADevolucionesDesdeTpv : null, aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCategoriasTpv, configurarCategoriasTpv, temaOscuro, setTemaOscuro, local: locales.find((l22) => l22.id === localActivoId) || null, configEmpresa: empresaDelLocalActivo, listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, mesaDestino: mesaDestinoTpv, lotesBloqueadosINV14: lotesBloqueadosTpvINV14, cerrarCuentasSinActividadA06, puedeLimpiarCuentasA06: typeof window !== "undefined" && window.__nubeActiva === true && ["Propietario", "Encargado"].includes(String(miPerfil?.rol || "")), cargarSalaDestino: () => cargarMapaSalaA07({ paraPanel: true }), listarCuentasAparcadasA06, unirCuentasA08 }) : /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement(Card, { className: "p-5 mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[16px] font-semibold mb-2" }, "TPV"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]", style: { color: C2.inkSoft } }, "El TPV no puede abrirse en Todos los locales. Selecciona un local concreto: cada venta, stock y caja pertenecen a un único local.")), /* @__PURE__ */ import_react4.default.createElement(SelectorLocalInformes, { locales: localesEmpresaActiva, empresas, empresaActivaId: empresaDelLocalActivo?.id || "", onCambiarEmpresa: seleccionarContextoEmpresaPM32, valor: localInformeId, onChange: seleccionarContextoLocal }))), tab === "cocina" && /* @__PURE__ */ import_react4.default.createElement(CocinaA10, { productos: productosDelLocalActivo, local: localActivoId ? locales.find((l22) => l22.id === localActivoId) || null : null, configEmpresa: empresaDelLocalActivo, listarEstacionesA10, listarComandasA10, crearEstacionA10, actualizarEstacionA10, asignarProductoEstacionA10, enviarCambioComandaA10, reimprimirComandaA10, confirmarRecepcionComandaA10, resolverMermaComandaA10, rolPerfil: miPerfil?.rol || "", pedidoDestino: pedidoDestinoCocina, limpiarPedidoDestino: () => setPedidoDestinoCocina(null) }), tab === "encargos" && /* @__PURE__ */ import_react4.default.createElement(
+  ), /* @__PURE__ */ import_react4.default.createElement(FranjaConexionAP28, null), /* @__PURE__ */ import_react4.default.createElement(AvisoModoLocalNoGuardaD19, null), /* @__PURE__ */ import_react4.default.createElement(AvisoCambiosModoLocalD19, { empresaId: empresaDelLocalActivo?.id || "", empresaNombre: empresaDelLocalActivo?.nombre || "", localId: localActivoId || "" }), tab === "venta" && (localInformeId && localActivoId === localInformeId ? /* @__PURE__ */ import_react4.default.createElement(VentaRapida, { productos: productosDelLocalActivo, venderCarrito: venderCarritoA02, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, asignarMesaCuentaA07, listarResponsablesCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, nombreResponsableActualA07: miPerfil?.nombre || nombreActivoEmpleado || "", anularVenta, puedeAnularVenta: !(typeof window !== "undefined" && window.__nubeActiva === true) || ["Propietario", "Encargado"].includes(String(miPerfil?.rol || "")), rolPerfil: miPerfil?.rol || "", movimientos: movimientosDelLocalActivo, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, registrarAuditoria, iniciarCobroCuentaF4, reintentarCobroF4, reanudarEmisionesPendientesF4, venderRapidoEfectivoA02, leerEstadoCobroF4, emitirCheckoutFiscalC07D, resolverTarjetaSimuladaQa, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, declararDatafonoF4, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, abrirSesionCajaA10, irACaja: () => setTab("caja"), irADevoluciones: puedeConsultarPantallaPM13("devoluciones") ? irADevolucionesDesdeTpv : null, aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCategoriasTpv, configurarCategoriasTpv, temaOscuro, setTemaOscuro, local: locales.find((l22) => l22.id === localActivoId) || null, configEmpresa: empresaDelLocalActivo, listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, mesaDestino: mesaDestinoTpv, lotesBloqueadosINV14: lotesBloqueadosTpvINV14, cerrarCuentasSinActividadA06, puedeLimpiarCuentasA06: typeof window !== "undefined" && window.__nubeActiva === true && ["Propietario", "Encargado"].includes(String(miPerfil?.rol || "")), cargarSalaDestino: () => cargarMapaSalaA07({ paraPanel: true }), listarCuentasAparcadasA06, unirCuentasA08 }) : /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement(Card, { className: "p-5 mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[16px] font-semibold mb-2" }, "TPV"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]", style: { color: C2.inkSoft } }, "El TPV no puede abrirse en Todos los locales. Selecciona un local concreto: cada venta, stock y caja pertenecen a un único local.")), /* @__PURE__ */ import_react4.default.createElement(SelectorLocalInformes, { locales: localesEmpresaActiva, empresas, empresaActivaId: empresaDelLocalActivo?.id || "", onCambiarEmpresa: seleccionarContextoEmpresaPM32, valor: localInformeId, onChange: seleccionarContextoLocal }))), tab === "cocina" && /* @__PURE__ */ import_react4.default.createElement(CocinaA10, { productos: productosDelLocalActivo, local: localActivoId ? locales.find((l22) => l22.id === localActivoId) || null : null, configEmpresa: empresaDelLocalActivo, listarEstacionesA10, listarComandasA10, crearEstacionA10, actualizarEstacionA10, asignarProductoEstacionA10, enviarCambioComandaA10, reimprimirComandaA10, confirmarRecepcionComandaA10, resolverMermaComandaA10, rolPerfil: miPerfil?.rol || "", pedidoDestino: pedidoDestinoCocina, limpiarPedidoDestino: () => setPedidoDestinoCocina(null) }), tab === "encargos" && /* @__PURE__ */ import_react4.default.createElement(
     Encargos,
     {
       encargosPendientes: encargosPendientesDelLocalActivo,
@@ -109094,13 +109098,13 @@ function GestionAlmacen() {
         setTab("pagos");
       }
     }
-  ), tab === "libroiva" && /* @__PURE__ */ import_react4.default.createElement(LibroIva, { movimientos: movimientosInforme, productos: productosInforme, albaranes: albaranesInforme, proveedorPorId, facturasDirectas: facturasDirectasInforme }), tab === "caja" && /* @__PURE__ */ import_react4.default.createElement(ArqueoCaja, { key: localActivoId || "todos", movimientos: movimientosDelLocalActivo, arqueos: arqueosDelLocalActivo, addArqueo, deleteArqueo, encargos: encargosDelLocalActivo, movimientosCaja: movimientosCajaDelLocalActivo, registrarMovimientoCaja, eliminarMovimientoCaja, leerBorradorArqueo, leerBorradorMovimientoCaja, abrirSesionCajaA10, consultarEsperadoServidor: modoSincronizadoPM08() ? consultarEsperadoCajaA24 : null, iniciarCierreSesionCajaA10, confirmarCierreProvisionalA10, finalizarCierreSesionCajaA10, reabrirCierreProvisionalA10, consultarCierreCajaA10, registrarDiferenciaCajaA10, decidirDiferenciaCajaA10, empresaId: empresaDelLocalActivo?.id || "", localId: localActivoId || "", localNombre: (locales.find((l22) => l22.id === localActivoId) || {}).nombre || "", irACierreCaja: () => {
+  ), tab === "libroiva" && /* @__PURE__ */ import_react4.default.createElement(LibroIva, { movimientos: movimientosInforme, productos: productosInforme, albaranes: albaranesInforme, proveedorPorId, facturasDirectas: facturasDirectasInforme }), tab === "caja" && /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement(LineaActualizadoA54, { hora: horaDatosA54 }), /* @__PURE__ */ import_react4.default.createElement(ArqueoCaja, { key: localActivoId || "todos", movimientos: movimientosDelLocalActivo, arqueos: arqueosDelLocalActivo, addArqueo, deleteArqueo, encargos: encargosDelLocalActivo, movimientosCaja: movimientosCajaDelLocalActivo, registrarMovimientoCaja, eliminarMovimientoCaja, leerBorradorArqueo, leerBorradorMovimientoCaja, abrirSesionCajaA10, consultarEsperadoServidor: modoSincronizadoPM08() ? consultarEsperadoCajaA24 : null, iniciarCierreSesionCajaA10, confirmarCierreProvisionalA10, finalizarCierreSesionCajaA10, reabrirCierreProvisionalA10, consultarCierreCajaA10, registrarDiferenciaCajaA10, decidirDiferenciaCajaA10, empresaId: empresaDelLocalActivo?.id || "", localId: localActivoId || "", localNombre: (locales.find((l22) => l22.id === localActivoId) || {}).nombre || "", irACierreCaja: () => {
       try {
         window.sessionStorage.setItem("la_suite_abrir_gestion_cocina_v1", "1");
       } catch (error) {
       }
       setTab("cocina");
-    } }), tab === "tesoreria" && /* @__PURE__ */ import_react4.default.createElement(Tesoreria, { proyeccionTesoreria, promedioDiarioVentas }), tab === "estacionalidad" && /* @__PURE__ */ import_react4.default.createElement(Estacionalidad, { ingresosPorMes }), tab === "turnos" && /* @__PURE__ */ import_react4.default.createElement(
+    } })), tab === "tesoreria" && /* @__PURE__ */ import_react4.default.createElement(Tesoreria, { proyeccionTesoreria, promedioDiarioVentas }), tab === "estacionalidad" && /* @__PURE__ */ import_react4.default.createElement(Estacionalidad, { ingresosPorMes }), tab === "turnos" && /* @__PURE__ */ import_react4.default.createElement(
     Turnos,
     {
       empleados: empleadosDelLocalActivo,
@@ -118214,6 +118218,11 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
       });
       if (error) throw error;
       if (!Array.isArray(data)) throw new Error("comandas_respuesta_invalida");
+      // AP-05: cada comanda lleva su mesa (si la tiene) para la cabecera «Mesa 4 · hace 6 min».
+      const conMesa = async (lista) => {
+        const mesas = await mesasDeComandasAP05(contexto.supabase, contexto.empresaId, contexto.localId, lista);
+        return lista.map((comanda) => ({ ...comanda, mesa: mesas[String(comanda?.pedido_id || "")] || null }));
+      };
       if (pedidoId) {
         const pedido = await contexto.supabase
           .from("comandas_preparacion")
@@ -118225,9 +118234,9 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
           .order("id", { ascending: true })
           .limit(100);
         if (pedido.error) throw pedido.error;
-        return { ok: true, comandas: pedido.data || [] };
+        return { ok: true, comandas: await conMesa(pedido.data || []) };
       }
-      return { ok: true, comandas: data };
+      return { ok: true, comandas: await conMesa(data) };
     } catch (error) {
       return respuestaErrorA06(error);
     }
@@ -140244,6 +140253,145 @@ function etiquetaBloqueoCierre(bloqueo) {
   const clave = String(bloqueo?.codigo || bloqueo?.tipo || "");
   return String(bloqueo?.detalle || ETIQUETAS_BLOQUEO_CIERRE[clave] || clave || "Pendiente operativo");
 }
+// AP-28 (entrega 2C de apariencia): franja fija cuando el equipo pierde la conexión, en todas las
+// pantallas (TPV y Cocina incluidas). Solo con datos en el servidor: en el modo local todo se guarda
+// en este equipo y la franja mentiría. El contenedor está siempre, para que el lector de pantalla
+// anuncie el cambio; vacío no ocupa sitio.
+function FranjaConexionAP28() {
+  const inicial = typeof navigator !== "undefined" && navigator.onLine === false && typeof window !== "undefined" && window.__nubeActiva === true ? "sin" : "bien";
+  const [estado, setEstado] = (0, import_react4.useState)(inicial);
+  const estadoRef = (0, import_react4.useRef)(inicial);
+  const franjaRef = (0, import_react4.useRef)(null);
+  (0, import_react4.useEffect)(() => {
+    if (typeof window === "undefined" || typeof window.addEventListener !== "function") return void 0;
+    let reloj = null;
+    const poner = (nuevo) => {
+      estadoRef.current = nuevo;
+      setEstado(nuevo);
+    };
+    const sinRed = () => {
+      if (window.__nubeActiva !== true) return;
+      clearTimeout(reloj);
+      poner("sin");
+    };
+    const conRed = () => {
+      if (estadoRef.current !== "sin") return;
+      clearTimeout(reloj);
+      poner("vuelta");
+      reloj = setTimeout(() => poner("bien"), 4e3);
+    };
+    window.addEventListener("offline", sinRed);
+    window.addEventListener("online", conRed);
+    return () => {
+      clearTimeout(reloj);
+      window.removeEventListener("offline", sinRed);
+      window.removeEventListener("online", conRed);
+    };
+  }, []);
+  (0, import_react4.useEffect)(() => {
+    // El contenido baja lo que mide la franja (en el móvil el texto ocupa dos líneas), también
+    // mientras se ve «Conexión recuperada.», para que no tape la cabecera.
+    try {
+      const raiz = document.documentElement;
+      if (estado !== "bien") {
+        raiz.setAttribute("data-la-sin-conexion", "1");
+        const alto = franjaRef.current && franjaRef.current.offsetHeight;
+        if (alto) raiz.style.setProperty("--la-franja-alto", alto + "px");
+      } else {
+        raiz.removeAttribute("data-la-sin-conexion");
+        raiz.style.removeProperty("--la-franja-alto");
+      }
+    } catch (error) {
+    }
+  }, [estado]);
+  return import_react4.default.createElement("div", { ref: franjaRef, role: "status", "aria-live": "polite", className: "la-franja-conexion", "data-estado": estado }, textoConexionAP28(estado));
+}
+// AP-54: a qué hora llegaron los datos del servidor (Inicio y Caja). En el modo local los datos
+// están en este equipo y no hace falta decirlo.
+function LineaActualizadoA54({ hora }) {
+  if (!hora || typeof window === "undefined" || window.__nubeActiva !== true) return null;
+  return import_react4.default.createElement("div", { className: "la-actualizado text-[12px] mb-2", "data-ap54-actualizado": "1", style: { color: C2.inkSoft } }, "Actualizado a las ", horaCortaAP54(hora));
+}
+// AP-05, AP-27, AP-28 y AP-54: reglas puras de la Cocina y de la conexión. La prueba
+// tests/rediseno/ap2c-cocina-conexion-contract.mjs las ejecuta tal cual.
+function etiquetaMesaAP05(mesa) {
+  const nombre = String(mesa?.nombre || "").trim();
+  const codigo = String(mesa?.codigo || "").trim();
+  if (nombre) return /^\d+$/.test(nombre) ? "Mesa " + nombre : nombre;
+  if (codigo) return "Mesa " + codigo;
+  return "Sin mesa";
+}
+function umbralesCocinaAP05(valor) {
+  const ambar = Math.round(Number(valor?.ambar));
+  const rojo = Math.round(Number(valor?.rojo));
+  const valido = (n) => Number.isFinite(n) && n >= 1 && n <= 240;
+  return valido(ambar) && valido(rojo) && rojo > ambar ? { ambar, rojo } : { ambar: 10, rojo: 15 };
+}
+function esperaComandaAP05(creada, ahora = Date.now(), umbrales) {
+  const inicio = creada ? new Date(creada).getTime() : NaN;
+  if (!Number.isFinite(inicio)) return { minutos: null, texto: "", nivel: "normal" };
+  const minutos = Math.max(0, Math.floor((ahora - inicio) / 6e4));
+  const u = umbralesCocinaAP05(umbrales);
+  return {
+    minutos,
+    texto: minutos < 1 ? "hace menos de 1 min" : "hace " + minutos + " min",
+    nivel: minutos >= u.rojo ? "rojo" : minutos >= u.ambar ? "ambar" : "normal"
+  };
+}
+function estadoComandaAP27(estado) {
+  const e = String(estado || "").toUpperCase();
+  return e === "RECIBIDA" ? "En marcha" : e === "BLOQUEADA" ? "Sin estación" : "Nueva";
+}
+function marcaComandaAP27(tipo) {
+  const t = String(tipo || "").toUpperCase();
+  return t === "CANCELACION" ? "ANULADO" : t === "CAMBIO" ? "Cambio" : "";
+}
+function horaCortaAP54(ms) {
+  if (ms === null || ms === void 0 || ms === "") return "";
+  const f = new Date(ms);
+  if (!Number.isFinite(f.getTime())) return "";
+  return String(f.getHours()).padStart(2, "0") + ":" + String(f.getMinutes()).padStart(2, "0");
+}
+function datosViejosAP54(hora, ahora = Date.now()) {
+  return !!hora && ahora - hora > 12e4;
+}
+function textoConexionAP28(estado) {
+  return estado === "sin" ? "Sin conexión. Puedes mirar, pero no se guarda." : estado === "vuelta" ? "Conexión recuperada." : "";
+}
+// AP-05: la lista de comandas del servidor no trae la mesa. Se lee aparte, con tres lecturas que la
+// cocina ya tiene permitidas por local: pedido → cuenta → última mesa asignada → nombre de la mesa.
+// Si algo falla, la comanda sale igual, sin mesa.
+async function mesasDeComandasAP05(supabase, empresaId, localId, comandas) {
+  const pedidos = [...new Set((Array.isArray(comandas) ? comandas : []).map((c) => c?.pedido_id).filter(Boolean).map(String))];
+  if (!pedidos.length || !supabase || typeof supabase.from !== "function") return {};
+  try {
+    const p = await supabase.from("pedidos_tpv").select("id,cuenta_id").eq("empresa_id", empresaId).eq("local_id", localId).in("id", pedidos);
+    if (p.error || !Array.isArray(p.data)) return {};
+    const cuentaDe = new Map(p.data.filter((f) => f?.cuenta_id).map((f) => [String(f.id), String(f.cuenta_id)]));
+    const cuentas = [...new Set(cuentaDe.values())];
+    if (!cuentas.length) return {};
+    const a = await supabase.from("cuenta_mesa_asignaciones").select("cuenta_id,mesa_id,desde").eq("empresa_id", empresaId).eq("local_id", localId).in("cuenta_id", cuentas).order("desde", { ascending: false });
+    if (a.error || !Array.isArray(a.data)) return {};
+    const mesaDe = new Map();
+    a.data.forEach((f) => {
+      const c = String(f?.cuenta_id || "");
+      if (c && f?.mesa_id && !mesaDe.has(c)) mesaDe.set(c, String(f.mesa_id));
+    });
+    const ids = [...new Set(mesaDe.values())];
+    if (!ids.length) return {};
+    const m = await supabase.from("tpv_mesas").select("id,nombre,codigo").eq("empresa_id", empresaId).eq("local_id", localId).in("id", ids);
+    if (m.error || !Array.isArray(m.data)) return {};
+    const datos = new Map(m.data.map((f) => [String(f.id), { nombre: f.nombre || "", codigo: f.codigo || "" }]));
+    const resultado = {};
+    cuentaDe.forEach((cuenta, pedido) => {
+      const mesa = datos.get(mesaDe.get(cuenta));
+      if (mesa) resultado[pedido] = mesa;
+    });
+    return resultado;
+  } catch (error) {
+    return {};
+  }
+}
 function CocinaA10({ productos = [], local = null, configEmpresa = null, listarEstacionesA10, listarComandasA10, crearEstacionA10, actualizarEstacionA10, asignarProductoEstacionA10, enviarCambioComandaA10, reimprimirComandaA10, confirmarRecepcionComandaA10, resolverMermaComandaA10, rolPerfil = "", pedidoDestino, limpiarPedidoDestino }) {
   const h3 = import_react4.default.createElement;
   const abrirSesionCajaA10 = typeof listarEstacionesA10?.abrirSesionCajaA10 === "function" ? listarEstacionesA10.abrirSesionCajaA10 : null;
@@ -140331,6 +140479,33 @@ function CocinaA10({ productos = [], local = null, configEmpresa = null, listarE
     }
   }, []);
   const [mostrarTodasComandas, setMostrarTodasComandas] = (0, import_react4.useState)(false);
+  // AP-05, AP-06 y AP-54: reloj de la espera, hora de la última lectura buena, avisos de tiempo
+  // y letra grande. Los avisos y la letra se recuerdan en este equipo.
+  const [ahora, setAhora] = (0, import_react4.useState)(() => Date.now());
+  const [horaComandas, setHoraComandas] = (0, import_react4.useState)(null);
+  const claveTiempos = "la_suite_cocina_tiempos_v1:" + String(local?.id || "");
+  const leerTiempos = () => {
+    try {
+      return umbralesCocinaAP05(JSON.parse(window.localStorage.getItem(claveTiempos) || "null"));
+    } catch (error) {
+      return umbralesCocinaAP05(null);
+    }
+  };
+  const [umbrales, setUmbrales] = (0, import_react4.useState)(leerTiempos);
+  const [tiemposBorrador, setTiemposBorrador] = (0, import_react4.useState)(() => ({ ambar: String(umbrales.ambar), rojo: String(umbrales.rojo) }));
+  (0, import_react4.useEffect)(() => {
+    const leidos = leerTiempos();
+    setUmbrales(leidos);
+    setTiemposBorrador({ ambar: String(leidos.ambar), rojo: String(leidos.rojo) });
+  }, [claveTiempos]);
+  const [letraGrande, setLetraGrande] = (0, import_react4.useState)(() => {
+    try {
+      return window.localStorage.getItem("la_suite_cocina_letra_v1") === "1";
+    } catch (error) {
+      return false;
+    }
+  });
+  const puedeElegirEstacion = !(typeof window !== "undefined" && window.__nubeActiva === true) || ["Propietario", "Encargado"].includes(String(rolPerfil || ""));
   const bloqueosDiferencia = Array.isArray(cierreInfo?.bloqueos) ? cierreInfo.bloqueos : [];
   const gestionCocinaVisible = mostrarGestionCocina || requiereApertura || estadoCierre !== "ABIERTA";
 
@@ -140443,19 +140618,23 @@ function CocinaA10({ productos = [], local = null, configEmpresa = null, listarE
     await refrescarSesionCajaC01();
   }
 
-  async function refrescarComandas() {
+  // AP-54: «silencioso» es la lectura sola de cada 30 s: no enseña «Actualizando…» ni borra avisos.
+  async function refrescarComandas({ silencioso = false } = {}) {
     if (typeof listarComandasA10 !== "function") return;
     const consulta = ++ultimaConsultaComandas.current;
-    setCargando(true);
-    setError("");
+    if (!silencioso) {
+      setCargando(true);
+      setError("");
+    }
     const resultado = await listarComandasA10(pedidoIdVisible ? null : estacionId || null, 100, pedidoIdVisible);
     if (consulta !== ultimaConsultaComandas.current) return;
-    setCargando(false);
+    if (!silencioso) setCargando(false);
     if (!resultado?.ok) {
-      setError(resultado?.error || "No se pudieron cargar las comandas.");
+      if (!silencioso) setError(resultado?.error || "No se pudieron cargar las comandas.");
       return;
     }
     setComandas(Array.isArray(resultado.comandas) ? resultado.comandas : []);
+    setHoraComandas(Date.now());
   }
 
   (0, import_react4.useEffect)(() => {
@@ -140487,6 +140666,22 @@ function CocinaA10({ productos = [], local = null, configEmpresa = null, listarE
     if (local?.id && configEmpresa?.id) refrescarComandas();
     return () => { ultimaConsultaComandas.current++; };
   }, [estacionId, local?.id, configEmpresa?.id, pedidoIdVisible]);
+
+  // AP-05: el reloj de la espera avanza solo.
+  (0, import_react4.useEffect)(() => {
+    const tic = setInterval(() => setAhora(Date.now()), 15e3);
+    return () => clearInterval(tic);
+  }, []);
+
+  // AP-54: la cocina vuelve a leer sola cada 30 s, con la pantalla a la vista y con red.
+  (0, import_react4.useEffect)(() => {
+    if (!local?.id || !configEmpresa?.id || typeof listarComandasA10 !== "function") return void 0;
+    const reloj = setInterval(() => {
+      if (cargando || procesando || document.visibilityState === "hidden" || navigator.onLine === false) return;
+      refrescarComandas({ silencioso: true });
+    }, 3e4);
+    return () => clearInterval(reloj);
+  }, [local?.id, configEmpresa?.id, estacionId, pedidoIdVisible, cargando, procesando]);
 
   async function guardarEstacion() {
     if (procesando || typeof crearEstacionA10 !== "function") return;
@@ -140782,6 +140977,39 @@ function CocinaA10({ productos = [], local = null, configEmpresa = null, listarE
     await refrescarComandas();
   }
 
+  function cambiarLetra() {
+    const nueva = !letraGrande;
+    setLetraGrande(nueva);
+    try {
+      window.localStorage.setItem("la_suite_cocina_letra_v1", nueva ? "1" : "0");
+    } catch (error) {
+    }
+  }
+
+  function guardarTiempos() {
+    const nuevos = umbralesCocinaAP05(tiemposBorrador);
+    const tal = Number(tiemposBorrador.ambar) === nuevos.ambar && Number(tiemposBorrador.rojo) === nuevos.rojo;
+    setUmbrales(nuevos);
+    setTiemposBorrador({ ambar: String(nuevos.ambar), rojo: String(nuevos.rojo) });
+    try {
+      window.localStorage.setItem(claveTiempos, JSON.stringify(nuevos));
+    } catch (error) {
+    }
+    setError("");
+    setMensaje(tal ? "Avisos de tiempo guardados en este equipo." : "El rojo tiene que ir después del ámbar: se quedan " + nuevos.ambar + " y " + nuevos.rojo + " minutos.");
+  }
+
+  // AP-53: abre la gestión y lleva a «Asignar producto a estación».
+  function elegirEstacion() {
+    setMostrarGestionCocina(true);
+    setTimeout(() => {
+      try {
+        document.getElementById("la-cocina-asignar")?.scrollIntoView({ block: "start", behavior: "smooth" });
+      } catch (error) {
+      }
+    }, 60);
+  }
+
   function renderEnsayoC12() {
     if (!ensayoCierre) return h3("div", { className: "text-[11.5px] mb-3", style: { color: C2.inkSoft } }, "Comprueba el cierre para revisar efectivo, pagos, efectos y documentos sin modificar nada.");
     const informe = ensayoCierre.informe || {};
@@ -140836,44 +141064,58 @@ function CocinaA10({ productos = [], local = null, configEmpresa = null, listarE
   function renderComanda(comanda) {
     const lineas = Array.isArray(comanda?.lineas) ? comanda.lineas : [];
     const bloqueadaSinRuta = String(comanda?.estado || "") === "BLOQUEADA" && !comanda?.estacion_id;
-    return h3(Card, { key: comanda.id, className: "mb-2" },
-      h3("div", { className: "flex items-center justify-between gap-2 mb-2" },
-        h3("div", { className: "text-[12.5px] font-semibold" }, String(comanda.tipo || "COMANDA"), " · ", nombreEstacion(comanda.estacion_id)),
-        h3("div", { className: "flex items-center gap-2" },
-          h3("span", { className: "text-[10.5px] font-semibold", style: { color: comanda.estado === "BLOQUEADA" ? C2.red : C2.accent } }, String(comanda.estado || "PENDIENTE")),
-          // D-cocina: la cocina confirma en la tablet que tiene la comanda.
-          String(comanda?.estado || "") === "PENDIENTE" && comanda?.estacion_id && typeof confirmarRecepcionComandaA10 === "function"
-            ? h3(Btn, { small: true, "data-dcocina-recibida": comanda.id, disabled: !!procesando, onClick: () => ejecutarA10("recibida:" + comanda.id, () => confirmarRecepcionComandaA10(comanda.id)) }, procesando === "recibida:" + comanda.id ? "Marcando…" : "Recibida")
-            : null
+    // AP-05: cabecera «Mesa 4 · hace 6 min». Se pone ámbar y luego roja a los minutos de «Avisos de tiempo».
+    const espera = esperaComandaAP05(comanda.created_at, ahora, umbrales);
+    const marcaTipo = marcaComandaAP27(comanda.tipo);
+    const creada = new Date(comanda.created_at);
+    const horaCreada = Number.isNaN(creada.getTime()) ? "sin hora" : creada.toLocaleString("es-ES", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+    return h3(Card, { key: comanda.id, className: "mb-2 la-cocina-comanda" },
+      h3("div", { className: "flex items-start justify-between gap-2 mb-2" },
+        h3("div", { className: "min-w-0" },
+          h3("div", { className: "la-cocina-cabecera", "data-espera": espera.nivel }, etiquetaMesaAP05(comanda.mesa), espera.texto ? " · " + espera.texto : ""),
+          h3("div", { className: "text-[12px] mt-1", style: { color: C2.inkSoft } }, nombreEstacion(comanda.estacion_id), marcaTipo ? " · " + marcaTipo : "")
+        ),
+        h3("div", { className: "flex items-center gap-2 shrink-0" },
+          // AP-27: «Nueva», «En marcha» o «Sin estación», en lugar de los nombres del sistema.
+          h3("span", { className: "text-[13px] font-semibold", "data-estado-comanda": String(comanda.estado || ""), style: { color: comanda.estado === "BLOQUEADA" ? C2.red : C2.accent } }, estadoComandaAP27(comanda.estado)),
+          // AP-26: un solo «Reimprimir» por comanda, guardado en «⋯» para que no compita con «Recibida».
+          !bloqueadaSinRuta && typeof reimprimirComandaA10 === "function" ? h3("details", { className: "la-cocina-mas" }, h3("summary", { "aria-label": "Más acciones de la comanda", title: "Más acciones" }, "⋯"), h3("div", { className: "la-cocina-mas-menu" }, h3(Btn, { small: true, variant: "ghost", disabled: !!procesando, onClick: () => ejecutarA10("reprint:" + comanda.id, () => reimprimirComandaA10(comanda.id)) }, procesando === "reprint:" + comanda.id ? "Reimprimiendo…" : "Reimprimir"))) : null
         )
       ),
       String(comanda?.estado || "") === "RECIBIDA" && comanda?.received_at ? h3("div", { className: "text-[10.5px] mb-2", "data-dcocina-recibida-hora": comanda.id, style: { color: C2.inkSoft } }, "Recibida en cocina a las ", (() => { const f = new Date(comanda.received_at); return Number.isNaN(f.getTime()) ? String(comanda.received_at) : f.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }); })()) : null,
-      bloqueadaSinRuta ? h3("div", { role: "alert", className: "mb-2 p-2 rounded-lg text-[11.5px]", style: { background: C2.redSoft || "#FCE8E6", color: C2.red } }, "Sin ruta de preparación: esta comanda está bloqueada y no se imprimirá. Asigna cada producto a una estación activa en «Estaciones y rutas». Esta asignación no reenvía automáticamente la comanda existente.") : null,
-      h3("div", { className: "text-[10.5px] mb-2", style: { color: C2.inkSoft } }, "Pedido ", String(comanda.pedido_id || "").slice(-12), " · ", comanda.created_at || "sin fecha"),
+      // AP-53: quien puede arreglarlo ve «Elegir estación»; el resto, a quién avisar.
+      bloqueadaSinRuta ? h3("div", { role: "alert", className: "mb-2 p-2 rounded-lg text-[12px] flex items-center justify-between gap-2 flex-wrap", style: { background: C2.redSoft || "#FCE8E6", color: C2.red } }, h3("span", null, "Sin estación: esta comanda no se imprime."), puedeElegirEstacion ? h3(Btn, { small: true, variant: "ghost", onClick: elegirEstacion }, "Elegir estación") : h3("span", null, "Avisa al encargado: hay platos sin estación.")) : null,
       lineas.map((linea) => {
         const nota = notas[linea.id] || "";
         const version = versionLinea(linea);
+        const marca = marcaComandaAP27(linea.accion);
         return h3("div", { key: linea.id, className: "py-2", style: { borderTop: "1px solid " + C2.line } },
-          h3("div", { className: "flex items-center justify-between gap-2" },
-            h3("div", { className: "text-[12px] font-medium" }, nombreProducto(linea.producto_id), " · ", String(linea.cantidad)),
-            h3("span", { className: "text-[10px]", style: { color: C2.inkSoft } }, String(linea.accion || "ALTA"))
+          h3("div", { className: "flex items-start justify-between gap-2" },
+            // AP-06: «2 × Bocadillo de jamón», con la cantidad delante y a 20 px.
+            h3("div", { className: "la-cocina-plato", style: marca === "ANULADO" ? { textDecoration: "line-through" } : void 0 }, String(linea.cantidad), " × ", nombreProducto(linea.producto_id)),
+            marca ? h3("span", { className: "text-[13px] font-semibold shrink-0", style: { color: marca === "ANULADO" ? C2.red : C2.inkSoft } }, marca) : null
           ),
-          linea.nota ? h3("div", { className: "text-[11px] mt-1", style: { color: C2.inkSoft } }, "Nota: ", linea.nota) : null,
+          linea.nota ? h3("div", { className: "la-cocina-nota" }, linea.nota) : null,
           linea.decision_merma === "PENDIENTE" ? h3("div", { className: "mt-2 p-2 rounded-lg", style: { background: C2.amberSoft } },
-            h3("div", { className: "text-[11px] font-semibold mb-1" }, "Decisión de merma pendiente"),
+            h3("div", { className: "text-[12px] font-semibold mb-1" }, "Decisión de merma pendiente"),
             h3("div", { className: "flex gap-1.5 flex-wrap" },
               h3(Btn, { small: true, onClick: () => ejecutarA10("merma:" + linea.id, () => resolverMermaComandaA10({ comandaLineaId: linea.id, decision: "MERMA_CONFIRMADA" })) }, "Confirmar merma"),
               h3(Btn, { small: true, variant: "ghost", onClick: () => ejecutarA10("no-merma:" + linea.id, () => resolverMermaComandaA10({ comandaLineaId: linea.id, decision: "NO_MERMA" })) }, "No es merma")
             )
           ) : null,
-          h3("div", { className: "flex gap-1.5 flex-wrap mt-2" },
-            bloqueadaSinRuta ? h3("span", { className: "text-[10.5px]", style: { color: C2.inkSoft } }, "No imprimible hasta asignar una ruta") : h3(Btn, { small: true, onClick: () => ejecutarA10("reprint:" + comanda.id, () => reimprimirComandaA10(comanda.id)) }, "Reimprimir"),
-            version > 0 && !bloqueadaSinRuta ? h3(Btn, { small: true, variant: "ghost", onClick: () => ejecutarA10("change:" + linea.id, () => enviarCambioComandaA10({ lineaId: linea.linea_id, nota, lineaVersion: version })), disabled: !nota.trim() }, "Enviar cambio") : null
-          ),
+          version > 0 && !bloqueadaSinRuta ? h3("div", { className: "flex gap-1.5 flex-wrap mt-2" },
+            h3(Btn, { small: true, variant: "ghost", onClick: () => ejecutarA10("change:" + linea.id, () => enviarCambioComandaA10({ lineaId: linea.linea_id, nota, lineaVersion: version })), disabled: !nota.trim() }, "Enviar cambio")
+          ) : null,
           version > 0 ? h3(Input, { value: nota, onChange: (e2) => setNotas((prev) => ({ ...prev, [linea.id]: e2.target.value })), placeholder: "Nota operativa para cocina…", maxLength: 500 }) : null
         );
       }),
-      lineas.length === 0 ? h3("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, "La comanda no contiene líneas visibles.") : null
+      lineas.length === 0 ? h3("div", { className: "text-[12px]", style: { color: C2.inkSoft } }, "La comanda no contiene líneas visibles.") : null,
+      // AP-05: el código del pedido y la hora exacta, para quien los necesite, dentro de «Detalle».
+      h3("details", { className: "la-cocina-detalle" }, h3("summary", null, "Detalle"), h3("div", { className: "text-[12px] mt-1", style: { color: C2.inkSoft } }, "Pedido ", String(comanda.pedido_id || "").slice(-12), " · ", horaCreada)),
+      // D-cocina y AP-26: «Recibida», ancho y de 56 px, lo primero que se toca.
+      String(comanda?.estado || "") === "PENDIENTE" && comanda?.estacion_id && typeof confirmarRecepcionComandaA10 === "function"
+        ? h3("div", { className: "mt-3" }, h3(Btn, { claseExtra: "la-cocina-recibida", "data-dcocina-recibida": comanda.id, disabled: !!procesando, onClick: () => ejecutarA10("recibida:" + comanda.id, () => confirmarRecepcionComandaA10(comanda.id)) }, procesando === "recibida:" + comanda.id ? "Marcando…" : "Recibida"))
+        : null
     );
   }
 
@@ -140889,7 +141131,8 @@ function CocinaA10({ productos = [], local = null, configEmpresa = null, listarE
 
   return h3("div", { className: "la-operacion la-operacion-cocina" },
     h3("div", { className: "flex items-center justify-between mb-3" }, h3("h2", { className: "text-[16px] font-semibold" }, "Cocina y comandas"), h3(Btn, { small: true, variant: "ghost", onClick: () => { refrescarEstaciones(); refrescarComandas(); }, disabled: !!procesando || cargando }, cargando ? "Actualizando…" : "Actualizar")),
-    h3(Card, { className: "mb-4", style: { background: C2.amberSoft, border: "none" } }, h3("div", { className: "text-[12px]" }, "La cocina enruta comandas por estación mediante el servidor. ", h3("b", null, "No mueve stock, no cobra ni emite fiscalidad."))),
+    // A10: la cocina no mueve stock, no cobra ni emite fiscalidad (lo vigila tests/f3/a10/a10-ui.test.mjs).
+    // AP-27 (entrega 2C de apariencia): esa frase técnica ya no se enseña en la pantalla.
     error ? h3("div", { role: "alert", className: "text-[12px] mb-3 p-2 rounded-lg", style: { background: "#FCE8E6", color: C2.red } }, "⚠ ", error) : null,
     mensaje ? h3("div", { className: "text-[12px] mb-3 p-2 rounded-lg", style: { background: C2.accentSoft } }, mensaje) : null,
     requiereApertura ? h3(Card, { className: "mb-4", style: { background: C2.redSoft || "#FCE8E6", border: "none" } },
@@ -140975,8 +141218,9 @@ function CocinaA10({ productos = [], local = null, configEmpresa = null, listarE
       h3(Btn, { small: true, onClick: guardarEstacion, disabled: !!procesando || !codigo.trim() || !nombre.trim() }, procesando === "crear-estacion" ? "Creando…" : "Crear estación"),
       h3("div", { className: "mt-3 space-y-1.5" }, estaciones.length === 0 ? h3("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, "No hay estaciones configuradas todavía.") : estaciones.map((estacion) => h3("div", { key: estacion.id, className: "flex items-center justify-between gap-2 p-2 rounded-lg", style: { border: "1px solid " + C2.line, opacity: estacion.activo ? 1 : 0.6 } }, h3("div", null, h3("div", { className: "text-[11.5px] font-semibold" }, estacion.codigo, " · ", estacion.nombre), h3("div", { className: "text-[10px]", style: { color: C2.inkSoft } }, estacion.tipo, " · ", rutas.filter((ruta) => String(ruta.estacion_id) === String(estacion.id)).length, " ruta(s)")), h3(Btn, { small: true, variant: "ghost", onClick: () => cambiarActivo(estacion), disabled: !!procesando }, estacion.activo ? "Desactivar" : "Activar"))))
     ),
-    gestionCocinaVisible && h3(Card, { className: "mb-4" },
+    gestionCocinaVisible && h3(Card, { className: "mb-4", id: "la-cocina-asignar" },
       h3("div", { className: "text-[12.5px] font-semibold mb-2" }, "Asignar producto a estación"),
+      h3("div", { className: "text-[12px] mb-2", style: { color: C2.inkSoft } }, "Vale para las comandas nuevas. Esta asignación no reenvía automáticamente la comanda existente."),
       h3("div", { className: "grid grid-cols-1 md:grid-cols-3 gap-2" },
         h3(Field, { label: "Producto" }, h3("select", { value: productoId, onChange: (e2) => setProductoId(e2.target.value), className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: "1px solid " + C2.line, background: C2.surface, color: C2.ink } }, h3("option", { value: "" }, "Selecciona…"), productosActivos.map((producto) => h3("option", { key: producto.id, value: producto.id }, producto.nombre)))),
         h3(Field, { label: "Estación" }, h3("select", { value: estacionId, onChange: (e2) => setEstacionId(e2.target.value), className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: "1px solid " + C2.line, background: C2.surface, color: C2.ink } }, h3("option", { value: "" }, "Selecciona…"), estaciones.filter((estacion) => estacion.activo !== false).map((estacion) => h3("option", { key: estacion.id, value: estacion.id }, estacion.codigo, " · ", estacion.nombre)))),
@@ -140984,7 +141228,16 @@ function CocinaA10({ productos = [], local = null, configEmpresa = null, listarE
       ),
       h3(Btn, { small: true, onClick: guardarRuta, disabled: !!procesando || !productoId || !estacionId }, procesando === "ruta" ? "Guardando…" : "Guardar ruta")
     ),
-    h3(Card, { className: "mb-3" }, h3("div", { className: "flex items-center justify-between gap-2 mb-2" }, h3("div", { className: "text-[12.5px] font-semibold" }, "Comandas"), pedidoIdVisible ? h3(Btn, { variant: "ghost", onClick: limpiarPedidoDestino }, "Quitar filtro de pedido") : h3("select", { value: estacionId, onChange: (e2) => setEstacionId(e2.target.value), "aria-label": "Estación de preparación", className: "rounded-lg px-2 py-1 text-[11px]", style: { border: "1px solid " + C2.line, background: C2.surface, color: C2.ink } }, h3("option", { value: "" }, "Todas las estaciones"), estaciones.map((estacion) => h3("option", { key: estacion.id, value: estacion.id }, estacion.codigo)))), h3("div", { className: "text-[10.5px] mb-2", style: { color: C2.inkSoft } }, pedidoIdVisible ? "Pedido " + pedidoIdVisible.slice(0, 8) : "La lista respeta el local activo."), comandas.some((comanda) => String(comanda?.estado || "") === "BLOQUEADA" && !comanda?.estacion_id) ? h3("div", { role: "status", className: "mb-2 p-2 rounded-lg text-[11.5px]", style: { background: C2.amberSoft, color: C2.ink } }, "Hay comandas sin ruta de preparación. Configura el producto y la estación activa arriba; no se imprimirán ni se reenviarán automáticamente hasta resolver el flujo operativo.") : null, comandas.length === 0 ? h3("div", { className: "text-[11.5px]", style: { color: C2.inkSoft } }, cargando ? "Cargando comandas..." : pedidoIdVisible ? "Este pedido no tiene comandas disponibles en este local." : "No hay comandas para este filtro.") : h3(import_react4.default.Fragment, null, comandasVisibles.map(renderComanda), comandas.length > 8 ? h3("div", { className: "flex items-center justify-between gap-2 mt-2" }, h3("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, mostrarTodasComandas ? `Mostrando ${comandas.length} comandas.` : `Mostrando las 8 más recientes de ${comandas.length}.`), h3(Btn, { small: true, variant: "ghost", onClick: () => setMostrarTodasComandas((v) => !v) }, mostrarTodasComandas ? "Mostrar solo recientes" : "Mostrar todas")) : null))
+    gestionCocinaVisible && h3(Card, { className: "mb-4", "data-ap05-tiempos": "1" },
+      h3("div", { className: "text-[12.5px] font-semibold mb-1" }, "Avisos de tiempo"),
+      h3("div", { className: "text-[12px] mb-2", style: { color: C2.inkSoft } }, "La cabecera de la comanda se pone ámbar y después roja según los minutos de espera. Se guarda en este equipo."),
+      h3("div", { className: "grid grid-cols-2 gap-2" },
+        h3(Field, { label: "Ámbar a partir de (min)" }, h3(Input, { type: "number", min: "1", max: "240", step: "1", value: tiemposBorrador.ambar, onChange: (e2) => setTiemposBorrador((previo) => ({ ...previo, ambar: e2.target.value })) })),
+        h3(Field, { label: "Rojo a partir de (min)" }, h3(Input, { type: "number", min: "1", max: "240", step: "1", value: tiemposBorrador.rojo, onChange: (e2) => setTiemposBorrador((previo) => ({ ...previo, rojo: e2.target.value })) }))
+      ),
+      h3(Btn, { small: true, onClick: guardarTiempos }, "Guardar avisos")
+    ),
+    h3(Card, { className: ["mb-3", letraGrande ? "la-cocina-letra-grande" : ""].join(" ").trim() }, h3("div", { className: "flex items-center justify-between gap-2 mb-2 flex-wrap" }, h3("div", { className: "text-[12.5px] font-semibold" }, "Comandas"), h3(Btn, { small: true, variant: "ghost", ariaPressed: letraGrande, onClick: cambiarLetra }, "Letra grande"), pedidoIdVisible ? h3(Btn, { variant: "ghost", onClick: limpiarPedidoDestino }, "Quitar filtro de pedido") : h3("select", { value: estacionId, onChange: (e2) => setEstacionId(e2.target.value), "aria-label": "Estación de preparación", className: "rounded-lg px-2 py-1 text-[11px]", style: { border: "1px solid " + C2.line, background: C2.surface, color: C2.ink } }, h3("option", { value: "" }, "Todas las estaciones"), estaciones.map((estacion) => h3("option", { key: estacion.id, value: estacion.id }, estacion.codigo)))), h3("div", { className: "text-[10.5px] mb-2", style: { color: C2.inkSoft } }, pedidoIdVisible ? "Pedido " + pedidoIdVisible.slice(0, 8) : "La lista respeta el local activo."), horaComandas ? h3("div", { className: "text-[12px] mb-2", "data-ap54-actualizado": "1", style: { color: C2.inkSoft } }, "Actualizado a las ", horaCortaAP54(horaComandas)) : null, datosViejosAP54(horaComandas, ahora) ? h3("div", { role: "alert", className: "mb-2 p-2 rounded-lg text-[12px]", "data-ap54-viejos": "1", style: { background: C2.amberSoft, color: C2.ink } }, "Hace más de 2 minutos que no llegan datos. Pulsa «Actualizar».") : null, comandas.some((comanda) => String(comanda?.estado || "") === "BLOQUEADA" && !comanda?.estacion_id) ? h3("div", { role: "status", className: "mb-2 p-2 rounded-lg text-[12px] flex items-center justify-between gap-2 flex-wrap", "data-ap53-sin-estacion": "1", style: { background: C2.amberSoft, color: C2.ink } }, puedeElegirEstacion ? h3(import_react4.default.Fragment, null, h3("span", null, "Hay platos sin estación: no se imprimen."), h3(Btn, { small: true, variant: "ghost", onClick: elegirEstacion }, "Elegir estación")) : "Avisa al encargado: hay platos sin estación.") : null, comandas.length === 0 ? h3("div", { className: "text-[11.5px]", style: { color: C2.inkSoft } }, cargando ? "Cargando comandas..." : pedidoIdVisible ? "Este pedido no tiene comandas disponibles en este local." : "No hay comandas para este filtro.") : h3(import_react4.default.Fragment, null, comandasVisibles.map(renderComanda), comandas.length > 8 ? h3("div", { className: "flex items-center justify-between gap-2 mt-2" }, h3("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, mostrarTodasComandas ? `Mostrando ${comandas.length} comandas.` : `Mostrando las 8 más recientes de ${comandas.length}.`), h3(Btn, { small: true, variant: "ghost", onClick: () => setMostrarTodasComandas((v) => !v) }, mostrarTodasComandas ? "Mostrar solo recientes" : "Mostrar todas")) : null))
   );
 }
 function Traspasos({ productos, productosEmpresa = [], locales = [], localActivoId, traspasos, traspasarStock, traspasarEntreLocales, pisoVentaBajo, fichasCosto = [] }) {

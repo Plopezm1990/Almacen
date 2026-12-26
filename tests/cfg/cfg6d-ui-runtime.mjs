@@ -513,3 +513,6 @@ const fallos = resultados.filter((r) => !r.ok);
 console.log(JSON.stringify({ total: resultados.length, fallos: fallos.length, detalle: fallos }, null, 1).slice(0, 9000));
 if (fallos.length) process.exit(1);
 console.log('cfg6d-ui-runtime: OK');
+// Entrega 2C de apariencia (AP-54): la Cocina montada vuelve a leer cada 30 s y su reloj avanza;
+// la prueba termina aquí en lugar de esperar a esos temporizadores.
+process.exit(0);
