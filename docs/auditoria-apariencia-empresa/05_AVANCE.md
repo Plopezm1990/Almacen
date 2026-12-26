@@ -1,5 +1,54 @@
 # Avance de los arreglos
 
+## Entrega 4 · El logo, donde importa · hecha en la rama, sin publicar
+
+Arregla A12, A13, A24 y A25.
+
+No está en QA ni en producción. No toca la base de datos. El logo se sigue guardando con los datos de la empresa, como antes; solo se añaden dos datos opcionales: la versión para el papel y si el logo es blanco. Las empresas que ya tienen logo no tienen que hacer nada.
+
+### Qué cambia para quien usa el programa
+
+- **El menú enseña la marca del negocio (A12).** En la cabecera y en el menú lateral sale el logo del negocio sobre un recuadro blanco y, debajo, pequeño, «Con L&A Suite». Sin logo, sale el nombre del negocio. Sin empresa (pantalla de entrada) sigue el logo de L&A. Pasa en los 9 diseños, en el ordenador y en el móvil.
+- **El logo está en la ventana «Apariencia de la empresa» (A12).** Es el paso 1: «1. Logo», «2. Estilo», «3. Color de tu marca», «4. Ajustar cada color». Es el mismo logo de la ficha de empresa: lo que se cambia en un sitio se ve en el otro. Los botones dicen «Subir logo» o «Cambiar logo» y «Quitar logo». Si solo cambia el logo, no se vuelven a guardar los colores. La vista previa enseña el logo en el menú y, en gris, en el ticket.
+- **El ticket lleva el logo debajo del QR (A12).** En gris, de 40 × 20 mm como mucho. El QR tributario no cambia: sigue el primero y con 35 mm. Una prueba fija la huella exacta del código del QR para que nadie lo toque sin darse cuenta.
+- **El PDF del inventario ya no deforma el logo (A13).** Se mide el logo y se encaja en su hueco sin estirarlo.
+- **Un logo blanco no desaparece en el papel (A24).** Al subirlo, el programa mira sus píxeles. Si es blanco, avisa: «Tu logo es blanco. En el ticket no se vería: sube también una versión oscura.» Hay un campo nuevo, «Versión del logo para el papel (opcional)», en la ficha de empresa y en la ventana. El ticket y los informes usan esa versión; si no hay, no ponen el logo blanco.
+- **Los documentos llevan el color del negocio (A25).** El PDF del inventario tiene la cabecera blanca, una línea y la cabecera de la tabla del color del negocio, oscurecido lo justo para leerse sobre blanco. Los informes impresos (Reportes y Resultados) usan ese mismo color y el logo del negocio, o su nombre si no tiene logo (antes ponían el de L&A). Durante «Probar en el programa», los documentos siguen con el color guardado, no con el que se está probando.
+
+### Diferencias con el plan
+
+- **Arreglo que no estaba en el plan:** un guion antiguo del panel (`dashboard-premium-v2.js`) cambiaba la primera imagen de cualquier menú lateral por el logo de L&A. Tapaba el logo del negocio. Se vio en Chromium; ahora no toca la marca del negocio y lo demás sigue igual.
+- El ticket no se ha podido ver con una venta de verdad: la caja necesita el servidor. Está comprobado con la prueba automática; falta verlo en QA-A2 y en una impresora real de 80 mm.
+- La versión para el papel y el aviso del logo blanco están en la ficha de empresa y en la ventana, no solo en la ventana.
+
+### Cómo se ha comprobado
+
+**Prueba automática** `tests/rediseno/apar4-logo-runtime.mjs` (entra en la CI; 61 comprobaciones). Usa el motor, la ventana, el marco y el guion del panel reales en un navegador simulado, y trozos de `fuente.js`. Antes de cada arreglo, las comprobaciones nuevas fallaban; ahora pasan todas.
+
+**En un navegador real** (Chromium, programa construido igual que para publicar, modo «solo en este equipo», logo de prueba apaisado 4:1):
+
+| Comprobación | Resultado |
+|---|---|
+| Logo en el menú, 9 diseños, 1440 px | Sale en cabecera y lateral (Claro y Órbita, en el suyo), 128 × 32 px, sobre blanco |
+| Lo mismo a 390 px | Sale en la cabecera, 128 × 32 px, sobre blanco |
+| PDF del inventario | Logo de 103 × 25,75 pt (proporción 4, sin deformar); sin cabecera verde; línea del color del negocio |
+| Ficha de empresa con un logo blanco | Sale el aviso y el campo para la versión del papel |
+| Ventana con un logo blanco | Aviso, caja oscura para verlo, «Usar en toda la empresa» activo |
+| Teclado en el paso 1 | Tab: «Subir el logo», «Quitar logo», «Subir la versión del logo para el papel» |
+| Errores en la página | Ninguno |
+
+**Batería:** las 474 pruebas de navegador simulado y de contrato de la CI en verde, más las tres de PGlite que leen `fuente.js`, la copia legible de `fuente.js` y la prueba de lo que se publica.
+
+### Archivos
+
+`fuente.js` y `source-recovery/fuente-recuperado.js` (menús, ticket, PDF, informes, ficha de empresa, alta de empresa), `la-apariencia.js` (color para el papel, encajar el logo, mirar si es blanco), `la-apariencia-editor.js` (paso 1), `la-apariencia.css`, `la-orbita-shell.js` (cabecera), `dashboard-premium-v2.js`, `index.html` (marcas `apar4-20261226`), la prueba nueva, tres pruebas que montan trozos de `fuente.js`, las que fijan versiones y el manifiesto de la CI.
+
+### Antes de publicar
+
+- Probar en QA-A2 las entregas 1 a 4 juntas (necesita autorización): una venta con logo, mirar el ticket y que el QR mida 35 mm.
+- Imprimir un ticket en una impresora real de 80 mm.
+- **Riesgo:** medio. Lo que más se nota sin abrir nada: el logo del negocio en el menú en lugar del de L&A, y el PDF del inventario con cabecera blanca.
+
 ## Entrega 3 · Ventana nueva · hecha en la rama, sin publicar
 
 Arregla A07, A08, A09, A10, A16, A17, A20, A26, A27, A29 y A30, y A11 en parte. A18 no se hace, por decisión del propietario.

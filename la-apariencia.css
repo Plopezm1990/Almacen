@@ -5025,3 +5025,35 @@ html[data-la-diseno] #root .la-ui-empty-detalle {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   }
 }
+
+/* APAR-4 (A12): la marca del negocio en los menús y en la cabecera. El logo va
+   sobre un recuadro blanco, que es donde se ve como lo diseñó su autor; sin logo,
+   el nombre del negocio. Debajo, pequeño, «Con L&A Suite». */
+.la-marca-negocio { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; max-width: 100%; }
+.la-marca-negocio-logo { display: inline-flex; align-items: center; justify-content: center; max-width: 100%; padding: 4px 8px; border-radius: 8px; background: #FFFFFF; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08); }
+.la-marca-negocio-logo img { display: block; width: auto; height: auto; max-width: 168px; max-height: 40px; object-fit: contain; }
+.la-marca-negocio-nombre { font-weight: 700; font-size: 16px; line-height: 1.2; overflow-wrap: anywhere; }
+.la-marca-negocio-con { font-size: 12px; line-height: 1.2; font-weight: 500; }
+.la-marca-negocio-cabecera { align-items: center; text-align: center; }
+.la-marca-negocio-cabecera .la-marca-negocio-logo img { max-height: 44px; max-width: 128px; }
+.la-marca-negocio-claro { flex-direction: row; align-items: center; gap: 8px; }
+.la-marca-negocio-claro .la-marca-negocio-logo { padding: 2px 6px; }
+.la-marca-negocio-claro .la-marca-negocio-logo img { max-height: 28px; max-width: 110px; }
+.la-marca-negocio-lateral .la-marca-negocio-logo img { max-width: 100%; }
+/* Menú de Órbita contraído: solo el logo, pequeño. */
+.la-orbita-colapsada .la-marca-negocio-con,
+.la-orbita-colapsada .la-marca-negocio-nombre,
+[data-la-rail="true"]:not([data-la-panel-tablet="true"]) .la-marca-negocio-con,
+[data-la-rail="true"]:not([data-la-panel-tablet="true"]) .la-marca-negocio-nombre { display: none; }
+.la-orbita-colapsada .la-marca-negocio-logo,
+[data-la-rail="true"]:not([data-la-panel-tablet="true"]) .la-marca-negocio-logo { padding: 2px; }
+.la-orbita-colapsada .la-marca-negocio-logo img,
+[data-la-rail="true"]:not([data-la-panel-tablet="true"]) .la-marca-negocio-logo img { max-width: 40px; max-height: 32px; }
+/* El hueco de la marca en Órbita tiene un tamaño fijo pensado para el logo de
+   L&A (128 × 94). El logo del negocio conserva su forma dentro de ese hueco. */
+.la-orbita-espacios-brand .la-marca-negocio-logo img,
+.la-orbita-sidebar .la-marca-negocio-logo img { width: auto !important; height: auto !important; max-width: 128px !important; max-height: 56px !important; content: normal !important; object-fit: contain; }
+.la-orbita-espacios-sidebar[data-la-navegacion-contraida="true"] .la-orbita-espacios-brand .la-marca-negocio-logo img,
+.la-orbita-sidebar.la-orbita-colapsada .la-marca-negocio-logo img { max-width: 48px !important; max-height: 40px !important; }
+.la-orbita-espacios-sidebar[data-la-navegacion-contraida="true"] .la-marca-negocio-con,
+.la-orbita-espacios-sidebar[data-la-navegacion-contraida="true"] .la-marca-negocio-nombre { display: none; }

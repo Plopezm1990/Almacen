@@ -36,6 +36,31 @@
 
   function textoVisible(node) { return String(node && node.textContent || "").replace(/\s+/g, " ").trim(); }
 
+  /* APAR-4 (A12): la cabecera enseña la marca del negocio, su logo sobre un
+     recuadro blanco o, sin logo, su nombre, y debajo «Con L&A Suite». Sin
+     empresa (pantalla de entrada) sigue el logo de L&A Suite. El programa
+     publica la marca en window.__laMarcaNegocio y avisa con «la:marca-negocio». */
+  function pintarMarcaNegocio(contenedor) {
+    if (!contenedor) return;
+    var datos = window.__laMarcaNegocio;
+    var hijo;
+    if (datos && (datos.nombre || datos.logo)) {
+      hijo = h("span", { class: "la-marca-negocio la-marca-negocio-cabecera", "data-la-marca-negocio": "cabecera" }, [
+        datos.logo
+          ? h("span", { class: "la-marca-negocio-logo" }, [h("img", { src: datos.logo, alt: "Logo de " + (datos.nombre || "la empresa") })])
+          : h("span", { class: "la-marca-negocio-nombre", texto: datos.nombre }),
+        h("span", { class: "la-marca-negocio-con", texto: "Con L&A Suite" })
+      ]);
+    } else {
+      hijo = h("img", { class: "la-orbita-brand-logo", src: "./la-suite-logo.svg", alt: "L&A Suite", width: "128", height: "94" });
+    }
+    while (contenedor.firstChild) contenedor.removeChild(contenedor.firstChild);
+    contenedor.appendChild(hijo);
+  }
+  window.addEventListener("la:marca-negocio", function () {
+    Array.prototype.forEach.call(document.querySelectorAll(".la-orbita-brand"), pintarMarcaNegocio);
+  });
+
   function iconoCabecera(path) {
     var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     svg.setAttribute("viewBox", "0 0 24 24");
@@ -727,9 +752,8 @@
     contexto.setAttribute("aria-expanded", "false");
     contextoBoton = contexto;
     contexto.addEventListener("click", abrirContexto);
-    var marca = h("span", { class: "la-orbita-brand" }, [
-      h("img", { class: "la-orbita-brand-logo", src: "./la-suite-logo.svg", alt: "L&A Suite", width: "128", height: "94" })
-    ]);
+    var marca = h("span", { class: "la-orbita-brand" });
+    pintarMarcaNegocio(marca);
     var izquierda = h("div", { class: "la-orbita-header-context" }, [contexto]);
     var qa = h("span", { class: "la-orbita-qa", "data-la-orbita-qa": "", texto: "QA" });
     izquierda.appendChild(qa);

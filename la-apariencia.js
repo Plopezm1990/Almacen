@@ -352,6 +352,53 @@
     Object.keys(t).forEach(function (k) { estilo.setProperty(k, t[k]); });
   }
 
+  /* ------------------------------------------------- marca en el papel */
+
+  /* APAR-4 (A25): los documentos (PDF de inventario, informes impresos) usan el
+     color del botón de la empresa, oscurecido lo justo para leerse sobre blanco.
+     Sale de lo que la empresa tiene guardado, nunca de una prueba: un documento
+     para otra persona no puede llevar unos colores que nadie ha elegido aún. */
+  var configPapel = null;
+
+  function colorParaPapel() {
+    if (!configPapel) return null;
+    var boton = normalizarHex(coloresDe(configPapel).boton);
+    return boton ? ajustarContraste(boton, "#FFFFFF", 4.5) : null;
+  }
+
+  function fijarPapel(config) {
+    configPapel = config || null;
+    var color = colorParaPapel();
+    if (color) raiz.style.setProperty("--la-color-papel", color);
+    else raiz.style.removeProperty("--la-color-papel");
+  }
+
+  /* APAR-4 (A13): encaja un logo en una caja sin deformarlo. Sin medidas
+     válidas devuelve null: mejor no dibujarlo que dibujarlo estirado. */
+  function encajarLogo(ancho, alto, maxAncho, maxAlto) {
+    var a = Number(ancho), b = Number(alto);
+    if (!isFinite(a) || !isFinite(b) || !(a > 0) || !(b > 0)) return null;
+    var escala = Math.min(Number(maxAncho) / a, Number(maxAlto) / b);
+    return { ancho: a * escala, alto: b * escala };
+  }
+
+  /* APAR-4 (A24): un logo es «blanco» si casi todo lo que se ve es muy claro y
+     el resto es transparente. Sobre el papel blanco del ticket no se vería. Un
+     logo con su propio recuadro de color no cuenta: ese sí se ve. Recibe los
+     píxeles RGBA de la imagen (lo que da getImageData). */
+  function esLogoClaro(datos) {
+    if (!datos || !datos.length) return false;
+    var total = Math.floor(datos.length / 4), visibles = 0, claros = 0, transparentes = 0;
+    for (var i = 0; i < total * 4; i += 4) {
+      if (datos[i + 3] < 128) { transparentes++; continue; }
+      visibles++;
+      var luz = (0.2126 * datos[i] + 0.7152 * datos[i + 1] + 0.0722 * datos[i + 2]) / 255;
+      if (luz >= 0.85) claros++;
+    }
+    if (!visibles) return false;
+    return transparentes / total >= 0.05 && claros / visibles >= 0.9;
+  }
+
   /* Los seis colores de una paleta de biblioteca, sin tokens derivados. */
   function coloresDePaleta(id) {
     var p = paletaPorId(id);
@@ -391,6 +438,9 @@
         raiz.setAttribute("data-la-origen", origen || "empresa");
         estado = { config: config, origen: origen || "empresa" };
       }
+      /* APAR-4 (A25): el color del papel sigue a lo guardado; una prueba no lo cambia. */
+      if (!config || estado.origen === "base") fijarPapel(null);
+      else if (estado.origen !== "prueba") fijarPapel(config);
       pintarAviso();
       emitir();
       return true;
@@ -835,7 +885,14 @@
   async function resolver() {
     var contexto = contextoApariencia();
     var prueba = leerPrueba();
-    if (prueba) return aplicar(prueba, "prueba");
+    if (prueba) {
+      var aplicada = aplicar(prueba, "prueba");
+      /* APAR-4 (A25): durante la prueba, los documentos siguen con lo guardado. */
+      leerEmpresa().then(function (guardada) {
+        if (contexto === contextoApariencia()) fijarPapel(guardada);
+      }, function () {});
+      return aplicada;
+    }
     var empresa = await leerEmpresa();
     if (contexto !== contextoApariencia()) return false;
     /* Órbita es el marco visual base de la suite. Antes, la ausencia de una
@@ -906,6 +963,9 @@
     revisarContraste: revisarContraste,
     contraste: contraste,
     tintaSobre: tintaSobre,
+    colorParaPapel: colorParaPapel,
+    encajarLogo: encajarLogo,
+    esLogoClaro: esLogoClaro,
     normalizarHex: normalizarHex
   };
 

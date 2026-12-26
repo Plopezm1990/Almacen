@@ -95,6 +95,23 @@
     ".la-ed-previa .pantalla{padding:12px;display:flex;flex-direction:column;gap:10px;min-height:260px}",
     ".la-ed-previa .barra{border-radius:8px;padding:10px 12px;font:700 14px/1.2 var(--la-font);display:flex;justify-content:space-between;gap:8px}",
     ".la-ed-previa .barra span{font-weight:400;font-size:13px}",
+    /* APAR-4 (A12): el logo del negocio, sobre blanco, en el menú y en el ticket. */
+    ".la-ed-previa .barra .marca{display:flex;align-items:center;gap:8px;min-width:0}",
+    ".la-ed-previa .barra .logo{display:inline-flex;align-items:center;justify-content:center;border-radius:6px;padding:2px 4px;height:28px;max-width:96px}",
+    ".la-ed-previa .barra .logo img{max-height:24px;max-width:88px;object-fit:contain;display:block}",
+    ".la-ed-previa .papel .logo-papel{display:block;margin:0 auto 6px;max-width:40%;max-height:44px;object-fit:contain}",
+    ".la-ed .la-ed-logo-caja{display:flex;align-items:center;justify-content:center;min-height:72px;border:1px solid var(--c-divider);border-radius:10px;background:#FFFFFF;padding:8px;margin-bottom:8px}",
+    ".la-ed .la-ed-logo-caja img{max-height:64px;max-width:220px;object-fit:contain}",
+    ".la-ed .la-ed-logo-caja .vacio{color:#555B63;font-size:13px}",
+    ".la-ed .la-ed-logo-caja.oscura{background:#1F2328}",
+    /* El selector de archivo del navegador habla en su idioma («Choose File»).
+       Se esconde a la vista y lo abre un botón propio, que es su etiqueta. */
+    ".la-ed .la-ed-archivo{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);border:0;white-space:nowrap}",
+    ".la-ed .la-ed-elegir{display:inline-flex;align-items:center}",
+    ".la-ed .la-ed-archivo:disabled + .la-ed-elegir{opacity:.5;cursor:not-allowed}",
+    ".la-ed .la-ed-archivo:focus-visible + .la-ed-elegir{outline:3px solid var(--c-focus,#1A73E8);outline-offset:2px}",
+    ".la-ed .la-ed-papel{max-height:40px;max-width:120px;object-fit:contain;border:1px solid var(--c-divider);border-radius:8px;background:#FFFFFF;padding:2px}",
+    ".la-ed .la-ed-subtitulo{margin:12px 0 4px;font-size:14px;font-weight:700}",
     ".la-ed-previa .titulo{font:700 17px/1.2 var(--la-font);margin:2px 0}",
     ".la-ed-previa .tarjeta{border-radius:10px;padding:12px;border-width:1px;border-style:solid}",
     ".la-ed-previa .tarjeta b{display:block;font-size:14px;margin-bottom:4px}",
@@ -173,11 +190,33 @@
   function claveConfig(c) {
     return JSON.stringify(c ? [c.diseno || null, c.paleta || null, c.colores || null] : null);
   }
+  /* APAR-4 (A12): el logo es el de la ficha de empresa. Se compara aparte porque
+     se guarda aparte (con los datos de la empresa, no con los colores). */
+  function claveLogo(c) {
+    return c ? JSON.stringify([c.logo || "", c.logoPapel || "", c.logoClaro === true]) : "";
+  }
+  function claveTodo(c) { return claveConfig(c) + "|" + claveLogo(c); }
+  function coloresCambiados() { return claveConfig(borrador) !== claveConfig(guardado); }
+  function logoCambiado() { return claveLogo(borrador) !== claveLogo(guardado); }
   function hayCambios() {
-    return claveConfig(borrador) !== claveConfig(guardado);
+    return coloresCambiados() || logoCambiado();
   }
   function cambiosSinGuardar() {
-    return Boolean(borrador) && claveConfig(borrador) !== claveInicial;
+    return Boolean(borrador) && claveTodo(borrador) !== claveInicial;
+  }
+  function puenteLogo() {
+    var p = window.__laLogoEmpresa;
+    return p && typeof p.leer === "function" ? p : null;
+  }
+  function datosLogo(origen) {
+    return { logo: (origen && origen.logo) || "", logoPapel: (origen && origen.logoPapel) || "", logoClaro: Boolean(origen && origen.logoClaro === true) };
+  }
+  /* El logo que se pone sobre blanco: la versión para el papel o, si el logo no
+     es blanco, el logo. Es la misma regla que usa el programa (logoParaPapelAPAR4). */
+  function logoSobreBlanco(c) {
+    if (!c) return "";
+    if (c.logoPapel) return c.logoPapel;
+    return c.logo && c.logoClaro !== true ? c.logo : "";
   }
   function actualizarAplicar() {
     if (botonAplicar) botonAplicar.disabled = aplicarBloqueado || !hayCambios();
@@ -204,6 +243,81 @@
 
   /* ---------------------------------------------------- bloques (una vez) */
 
+  var AVISO_LOGO_BLANCO = "Tu logo es blanco. En el ticket no se vería: sube también una versión oscura.";
+
+  /* APAR-4 (A12 y A24): el logo es el paso 1. Es el mismo dato que la ficha de
+     empresa: lo que se elige aquí se guarda allí al pulsar «Usar en toda la empresa». */
+  function bloqueLogo() {
+    var seccion = el("section", { class: "la-ed-bloque", "data-la-ed-bloque": "logo" }, [el("h3", { texto: "1. Logo" })]);
+    var p = puenteLogo();
+    if (!p) {
+      seccion.appendChild(el("p", { class: "la-ed-ayuda", texto: "El logo se cambia en Locales de la empresa → Ficha de empresa." }));
+      return seccion;
+    }
+    function entrada(clave, etiqueta) {
+      var id = "la-ed-logo-" + clave;
+      var input = el("input", { type: "file", id: id, class: "la-ed-archivo", accept: "image/png,image/jpeg,image/webp", "data-la-ed-logo": clave, "aria-label": etiqueta });
+      input.addEventListener("change", async function () {
+        var archivo = input.files && input.files[0];
+        if (!archivo) return;
+        try {
+          var r = await p.preparar(archivo);
+          if (!refs || !borrador) return;
+          if (clave === "principal") { borrador.logo = r.logo || ""; borrador.logoClaro = r.claro === true; }
+          else borrador.logoPapel = r.logo || "";
+          limpiarMensaje();
+          actualizar();
+        } catch (e) {
+          mostrarMensaje("error", (e && e.message) || "No se ha podido preparar el logo. Prueba con un PNG, JPG o WEBP.");
+        }
+        try { input.value = ""; } catch (e) {}
+      });
+      var boton = el("label", { for: id, class: "la-ed-btn la-ed-elegir", "aria-hidden": "true" });
+      refs.textosElegir = refs.textosElegir || {};
+      refs.textosElegir[clave] = boton;
+      return el("span", {}, [input, boton]);
+    }
+    refs.logoImg = el("img", { "data-la-ed-logo-actual": "", alt: "Logo actual" });
+    refs.logoVacio = el("span", { class: "vacio", texto: "Todavía no hay logo" });
+    refs.logoQuitar = el("button", { type: "button", class: "la-ed-btn", texto: "Quitar logo", onclick: function () { borrador.logo = ""; borrador.logoClaro = false; actualizar(); } });
+    refs.logoAviso = el("div");
+    refs.papelImg = el("img", { class: "la-ed-papel", "data-la-ed-logo-papel": "", alt: "Versión para el papel" });
+    refs.papelQuitar = el("button", { type: "button", class: "la-ed-btn", texto: "Quitar la versión para el papel", onclick: function () { borrador.logoPapel = ""; actualizar(); } });
+    var envolturas = [entrada("principal", "Subir el logo"), entrada("papel", "Subir la versión del logo para el papel")];
+    refs.entradasLogo = envolturas.map(function (e) { return e.querySelector("input"); });
+    [
+      el("p", { class: "la-ed-ayuda", texto: "Sale en el menú, en el ticket (en gris, debajo del QR) y en los informes. Es el mismo de la ficha de empresa." }),
+      el("div", { class: "la-ed-logo-caja" }, [refs.logoImg, refs.logoVacio]),
+      el("div", { class: "la-ed-fila" }, [envolturas[0], refs.logoQuitar]),
+      refs.logoAviso,
+      el("p", { class: "la-ed-subtitulo", texto: "Versión para el papel (opcional)" }),
+      el("p", { class: "la-ed-ayuda", texto: "Se usa en el ticket y en los informes impresos. Útil si tu logo es claro." }),
+      el("div", { class: "la-ed-fila" }, [refs.papelImg, envolturas[1], refs.papelQuitar])
+    ].forEach(function (n) { seccion.appendChild(n); });
+    return seccion;
+  }
+
+  function pintarLogo() {
+    if (!refs || !refs.logoImg) return;
+    if (borrador.logo) refs.logoImg.setAttribute("src", borrador.logo); else refs.logoImg.removeAttribute("src");
+    refs.logoImg.hidden = !borrador.logo;
+    refs.logoVacio.hidden = Boolean(borrador.logo);
+    /* Un logo blanco se enseña sobre oscuro: sobre blanco no se vería. */
+    refs.logoImg.parentNode.classList.toggle("oscura", Boolean(borrador.logo && borrador.logoClaro));
+    refs.logoQuitar.hidden = !borrador.logo;
+    if (borrador.logoPapel) refs.papelImg.setAttribute("src", borrador.logoPapel); else refs.papelImg.removeAttribute("src");
+    refs.papelImg.hidden = !borrador.logoPapel;
+    refs.papelQuitar.hidden = !borrador.logoPapel;
+    refs.textosElegir.principal.textContent = borrador.logo ? "Cambiar logo" : "Subir logo";
+    refs.textosElegir.papel.textContent = borrador.logoPapel ? "Cambiar versión para el papel" : "Subir versión para el papel";
+    /* El aviso se pone y se quita (no solo se esconde) para que un lector de
+       pantalla lo anuncie al aparecer. */
+    refs.logoAviso.innerHTML = "";
+    if (borrador.logo && borrador.logoClaro && !borrador.logoPapel) {
+      refs.logoAviso.appendChild(el("div", { class: "la-ed-mensaje aviso", role: "status", texto: AVISO_LOGO_BLANCO }));
+    }
+  }
+
   function bloqueEstilo() {
     var m = motor();
     var opciones = m.DISENOS.map(function (d) {
@@ -214,7 +328,7 @@
     });
     refs.estilos = opciones;
     return el("section", { class: "la-ed-bloque", "data-la-ed-bloque": "estilo" }, [
-      el("h3", { texto: "1. Estilo" }),
+      el("h3", { texto: "2. Estilo" }),
       el("p", { class: "la-ed-ayuda", texto: "Cambia el aire de todo el programa: la portada, el menú y la letra de los títulos." }),
       el("div", { class: "la-ed-rejilla" }, opciones)
     ]);
@@ -237,8 +351,8 @@
     });
     refs.guardadas = el("div", { class: "la-ed-rejilla", style: "margin-top:8px" });
     return el("section", { class: "la-ed-bloque", "data-la-ed-bloque": "paleta" }, [
-      el("h3", { texto: "2. Color de tu marca" }),
-      el("p", { class: "la-ed-ayuda", texto: "Elige unos colores ya preparados. Si quieres, los ajustas uno a uno en el paso 3." }),
+      el("h3", { texto: "3. Color de tu marca" }),
+      el("p", { class: "la-ed-ayuda", texto: "Elige unos colores ya preparados. Si quieres, los ajustas uno a uno en el paso 4." }),
       el("div", { class: "la-ed-rejilla" }, [originales].concat(refs.paletas)),
       refs.guardadas
     ]);
@@ -307,7 +421,7 @@
       ]);
     });
     return el("section", { class: "la-ed-bloque", "data-la-ed-bloque": "colores" }, [
-      el("h3", { texto: "3. Ajustar cada color" }),
+      el("h3", { texto: "4. Ajustar cada color" }),
       el("p", { class: "la-ed-ayuda", texto: "Si algún color no se leería bien, el programa lo aclara u oscurece lo justo y te lo dice." }),
       el("div", { class: "la-ed-campos" }, campos)
     ]);
@@ -347,7 +461,7 @@
         actualizar();
         mostrarMensaje("ok", r.reemplazada
           ? "Se ha actualizado «" + n + "» en este equipo."
-          : "Guardado «" + n + "» en este equipo. Lo tienes en el paso 2.");
+          : "Guardado «" + n + "» en este equipo. Lo tienes en el paso 3.");
       }
     });
     return el("section", { class: "la-ed-bloque", "data-la-ed-bloque": "mas" }, [
@@ -458,6 +572,14 @@
     var c = m.resolverColores(coloresDelBorrador());
     var t = m.tokensDeColores ? m.tokensDeColores(coloresDelBorrador()) : {};
     var nombre = nombreNegocio();
+    var logo = logoSobreBlanco(borrador);
+    /* APAR-4 (A12): el menú enseña el logo del negocio sobre un recuadro blanco. */
+    function marca() {
+      return el("span", { class: "marca" }, [
+        logo ? pinta(el("span", { class: "logo" }, [el("img", { src: logo, alt: "Logo de " + nombre })]), "#FFFFFF") : null,
+        el("b", { texto: nombre })
+      ]);
+    }
     var panel = refs.panelPrevia;
     panel.innerHTML = "";
     panel.setAttribute("aria-labelledby", "la-ed-pestana-" + pestanaPrevia);
@@ -473,6 +595,7 @@
       pantalla = el("div", {}, [
         el("div", { class: "pantalla", style: "background:#F4F5F7" }, [
           el("div", { class: "papel" }, [
+            logo ? (function () { var i = el("img", { class: "logo-papel", src: logo, alt: "" }); i.style.filter = "grayscale(1)"; return i; })() : null,
             el("div", { class: "centro" }, [el("b", { texto: nombre })]),
             el("div", { class: "centro", texto: "Mesa 4 · 26/12 13:42" }),
             el("div", { texto: "--------------------------" }),
@@ -483,13 +606,13 @@
             el("div", { class: "centro", texto: "Gracias por su visita" })
           ])
         ]),
-        el("p", { class: "nota", texto: "El ticket se imprime en blanco y negro: los colores no cambian el papel." })
+        el("p", { class: "nota", texto: "El ticket se imprime en blanco y negro: los colores no cambian el papel. El logo sale en gris, debajo del QR." })
       ]);
     } else if (pestanaPrevia === "caja") {
       var aviso = el("div", { class: "aviso", texto: "La mesa 2 lleva 20 minutos sin cobrar." });
       pinta(aviso, t["--c-amber-soft"], t["--c-amber"], t["--c-amber"]);
       pantalla = pinta(el("div", { class: "pantalla" }, [
-        pinta(el("div", { class: "barra" }, [el("b", { texto: nombre }), el("span", { texto: "Caja" })]), c.chrome, c.tintaChrome),
+        pinta(el("div", { class: "barra" }, [marca(), el("span", { texto: "Caja" })]), c.chrome, c.tintaChrome),
         el("div", { class: "titulo", texto: "Mesa 4" }),
         tarjeta([linea("2 Café con leche", "3,00 €"), linea("1 Cruasán", "1,80 €"), linea("Total", "4,80 €", true)]),
         aviso,
@@ -497,7 +620,7 @@
       ]), c.fondo, c.texto);
     } else {
       pantalla = pinta(el("div", { class: "pantalla" }, [
-        pinta(el("div", { class: "barra" }, [el("b", { texto: nombre }), el("span", { texto: "Inicio" })]), c.chrome, c.tintaChrome),
+        pinta(el("div", { class: "barra" }, [marca(), el("span", { texto: "Inicio" })]), c.chrome, c.tintaChrome),
         el("div", { class: "titulo", texto: "Hoy" }),
         tarjeta([el("b", { texto: "Ventas de hoy" }), el("span", { texto: "1.248,40 € · 86 tickets" })]),
         tarjeta([el("b", { texto: "Mesas abiertas" }), el("span", { texto: "4 de 12" })]),
@@ -562,6 +685,7 @@
       b.setAttribute("aria-selected", String(activa));
       b.setAttribute("tabindex", activa ? "0" : "-1");
     });
+    pintarLogo();
     pintarPrevia();
     actualizarAplicar();
   }
@@ -572,12 +696,29 @@
     var m = motor();
     if (contextoAbierto !== m.contexto()) { cerrarDialogo(true); return; }
     botonAplicar.disabled = true;
-    var r = await m.guardarEmpresa(borrador, revisionLeida);
+    /* APAR-4 (A12): los colores van al servidor de la apariencia y el logo a la
+       ficha de empresa. Si solo cambió el logo, no se toca la apariencia. */
+    var r = coloresCambiados() ? await m.guardarEmpresa(borrador, revisionLeida) : { ok: true, config: null };
     if (!dialogo || contextoAbierto !== m.contexto()) return;
     if (r.ok) {
-      revisionLeida = r.config.revision;
-      guardado = { diseno: r.config.diseno, paleta: r.config.paleta, colores: r.config.colores };
-      claveInicial = claveConfig(borrador);
+      if (r.config) {
+        revisionLeida = r.config.revision;
+        guardado = Object.assign({ diseno: r.config.diseno, paleta: r.config.paleta, colores: r.config.colores }, datosLogo(guardado));
+      }
+      if (logoCambiado()) {
+        var p = puenteLogo();
+        var nuevoLogo = datosLogo(borrador);
+        var rl = null;
+        try { rl = p ? await p.guardar(nuevoLogo) : null; } catch (e) { rl = null; }
+        if (!dialogo || contextoAbierto !== m.contexto()) return;
+        if (!rl || !rl.ok) {
+          actualizarAplicar();
+          mostrarMensaje("error", "No se ha guardado el logo. Tus cambios siguen aquí: vuelve a intentarlo.");
+          return;
+        }
+        guardado = Object.assign({}, guardado, nuevoLogo);
+      }
+      claveInicial = claveTodo(borrador);
       actualizarAplicar();
       if (r.soloLocal) mostrarMensaje("aviso", "Guardado solo en este equipo. Inicia sesión para usarlo en toda la empresa.");
       else mostrarMensaje("ok", "Listo. Toda la empresa usa ya esta apariencia.");
@@ -591,7 +732,7 @@
     if (r.motivo === "revision-obsoleta") {
       /* APAR-3 (A10): el choque se resuelve sin volver a elegir. */
       var vigente = r.revisionVigente != null ? r.revisionVigente : (r.actual ? r.actual.revision : null);
-      if (r.actual) guardado = { diseno: r.actual.diseno, paleta: r.actual.paleta, colores: r.actual.colores };
+      if (r.actual) guardado = Object.assign({ diseno: r.actual.diseno, paleta: r.actual.paleta, colores: r.actual.colores }, datosLogo(guardado));
       actualizarAplicar();
       var mios = el("button", {
         type: "button", class: "la-ed-btn primario", texto: "Usar los míos",
@@ -631,9 +772,10 @@
     revisionLeida = actual ? actual.revision : null;
     /* Lo que está probando no está guardado: sin nada guardado, lo vigente es Órbita. */
     var vigente = actual || (enPrueba ? { diseno: "orbita" } : visto);
-    guardado = { diseno: vigente.diseno, paleta: vigente.paleta, colores: vigente.colores };
-    borrador = { diseno: base.diseno, paleta: base.paleta, colores: base.colores };
-    claveInicial = claveConfig(borrador);
+    var logoActual = datosLogo(puenteLogo() ? puenteLogo().leer() : null);
+    guardado = Object.assign({ diseno: vigente.diseno, paleta: vigente.paleta, colores: vigente.colores }, logoActual);
+    borrador = Object.assign({ diseno: base.diseno, paleta: base.paleta, colores: base.colores }, logoActual);
+    claveInicial = claveTodo(borrador);
     pestanaPrevia = "inicio";
 
     refs = { mensajes: el("div", { class: "la-ed-mensajes", role: "status", "aria-live": "polite" }), delegacion: el("div") };
@@ -665,9 +807,9 @@
         restaurar.disabled = false;
         if (r.ok) {
           revisionLeida = r.config.revision;
-          borrador = { diseno: r.config.diseno, paleta: r.config.paleta, colores: r.config.colores };
-          guardado = { diseno: r.config.diseno, paleta: r.config.paleta, colores: r.config.colores };
-          claveInicial = claveConfig(borrador);
+          borrador = Object.assign({ diseno: r.config.diseno, paleta: r.config.paleta, colores: r.config.colores }, datosLogo(borrador));
+          guardado = Object.assign({ diseno: r.config.diseno, paleta: r.config.paleta, colores: r.config.colores }, datosLogo(guardado));
+          claveInicial = claveTodo(borrador);
           actualizar();
           mostrarMensaje("ok", "Listo. Se ha vuelto a la apariencia anterior.");
           return;
@@ -682,7 +824,7 @@
       }
     });
 
-    var colIzq = el("div", { class: "la-ed-col" }, [bloqueEstilo(), bloquePaleta(), bloqueColores(), bloqueMas(), refs.delegacion]);
+    var colIzq = el("div", { class: "la-ed-col" }, [bloqueLogo(), bloqueEstilo(), bloquePaleta(), bloqueColores(), bloqueMas(), refs.delegacion]);
     var colDer = el("div", { class: "la-ed-col la-ed-col-previa" }, [bloqueVistaPrevia()]);
 
     caja = el("div", { class: "la-ed", role: "dialog", "aria-modal": "true", "aria-labelledby": "la-ed-titulo" }, [
@@ -694,6 +836,8 @@
 
     botonAplicar = aplicar;
     aplicarBloqueado = cargoRestringido;
+    /* Un cargo que solo puede mirar tampoco cambia el logo desde aquí. */
+    if (cargoRestringido && refs.entradasLogo) refs.entradasLogo.forEach(function (i) { i.disabled = true; });
     /* APAR-3 (A10): pulsar fuera no cierra; se cierra con «Cerrar» o Escape. */
     dialogo = el("div", { class: "la-ed-fondo" }, [caja]);
     document.addEventListener("keydown", alTeclado, true);

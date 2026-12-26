@@ -9,7 +9,7 @@ Entregas pequeñas, en orden. Cada una empieza con una prueba automática que fa
 | 1 | El color llega a todo y siempre se lee · **hecha en la rama, sin publicar** ([avance](05_AVANCE.md)) | 18 | Medio |
 | 2 | La ventana dice la verdad · **hecha en la rama, sin publicar** ([avance](05_AVANCE.md)) | 6,5 | Bajo |
 | 3 | Ventana nueva · **hecha en la rama, sin publicar** ([avance](05_AVANCE.md)) | 28 | Medio |
-| 4 | El logo, donde importa | 17,5 | Medio |
+| 4 | El logo, donde importa · **hecha en la rama, sin publicar** ([avance](05_AVANCE.md)) | 17,5 | Medio |
 | 5 | Llega a todos los equipos y se puede volver atrás | 11,5 | Medio |
 
 Se hace todo en la rama de trabajo. Se prueba en QA y se publica solo con autorización del propietario, entrega por entrega.
@@ -49,6 +49,7 @@ Se hace todo en la rama de trabajo. Se prueba en QA y se publica solo con autori
 - **Prueba primero:** `tests/rediseno/apar4-logo-runtime.mjs`: logos cuadrado, apaisado, alto y blanco; proporción intacta en el PDF; logo en menú y ticket; el QR fiscal conserva su sitio y su tamaño de 35 mm.
 - **Riesgo:** medio. El ticket es un documento fiscal: el logo no puede mover ni achicar el QR. Hay que probarlo en una impresora real de 80 mm.
 - **Volver atrás:** publicar la versión anterior. El logo guardado no cambia.
+- **Estado:** hecha en la rama, sin publicar. La versión para el papel y el aviso del logo blanco están también en la ficha de empresa. Se arregló además un guion antiguo que tapaba el logo del negocio en el menú lateral. Falta ver el ticket con una venta real en QA-A2 y en una impresora de 80 mm. Medidas en [05_AVANCE.md](05_AVANCE.md).
 
 ## Entrega 5 · Llega a todos los equipos y se puede volver atrás · 11,5 h
 - **Arregla:** A14, A15 y el historial de A19 (el botón de «volver a la original» sale en la entrega 3, por eso aquí son menos horas). A31 cabe aquí.

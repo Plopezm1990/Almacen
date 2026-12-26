@@ -128,8 +128,10 @@ function loginRoot(){
 function replaceBrand(){
   const loading=document.querySelector('#cargando .logo-suite');if(loading){loading.src=MASTER;loading.classList.add('la-brand-master')}
   const lr=loginRoot();if(lr){all('h1,h2,h3,strong,b,div,span',lr).forEach(el=>{if(el.children.length===0&&norm(el.textContent)==='chocoloyos')el.textContent='L&A Suite'});const img=lr.querySelector('img');if(img){img.src=MASTER;img.alt='L&A Suite';img.classList.add('la-brand-master');img.style.width='min(72vw,300px)';img.style.height='auto'}}
-  all('aside img').forEach((img,i)=>{if(i===0){img.src=MASTER;img.alt='L&A Suite';img.classList.add('la-brand-master');img.style.maxHeight='150px'}});
-  all('img').forEach(img=>{const alt=norm(img.getAttribute('alt'));const src=norm(img.getAttribute('src'));if(alt.includes('l&a suite')||src.includes('la-suite-logo')||src.includes('la-suite-icon')){const small=(img.width&&img.width<=48)||(img.style.width&&parseInt(img.style.width,10)<=48);img.src=small?ICON:MASTER;img.classList.add('la-brand-master')}});
+  /* APAR-4 (A12): la marca del negocio (logo o nombre) va en su sitio y no se cambia por la de L&A Suite. */
+  const enMarcaNegocio=img=>!!(img.closest&&img.closest('.la-marca-negocio'));
+  all('aside img').forEach((img,i)=>{if(i===0&&!enMarcaNegocio(img)){img.src=MASTER;img.alt='L&A Suite';img.classList.add('la-brand-master');img.style.maxHeight='150px'}});
+  all('img').forEach(img=>{if(enMarcaNegocio(img))return;const alt=norm(img.getAttribute('alt'));const src=norm(img.getAttribute('src'));if(alt.includes('l&a suite')||src.includes('la-suite-logo')||src.includes('la-suite-icon')){const small=(img.width&&img.width<=48)||(img.style.width&&parseInt(img.style.width,10)<=48);img.src=small?ICON:MASTER;img.classList.add('la-brand-master')}});
 }
 function findDashboard(){
   const heading=all('h1,h2,h3,div').find(el=>['panel general','resumen general'].includes(norm(el.textContent))&&el.children.length===0);
@@ -227,7 +229,7 @@ function enhanceDashboard(){
   root.dataset.laDetalleVisible=root.dataset.laDetalleVisible==='1'?'1':'0';
   ensureDashboardDetailToggle(root);
   const headerImg=heading.parentElement&&heading.parentElement.parentElement&&heading.parentElement.parentElement.querySelector('img');
-  if(headerImg){headerImg.src=MASTER;headerImg.alt='L&A Suite';headerImg.classList.add('la-dashboard-brand')}
+  if(headerImg&&!(headerImg.closest&&headerImg.closest('.la-marca-negocio'))){headerImg.src=MASTER;headerImg.alt='L&A Suite';headerImg.classList.add('la-dashboard-brand')}
 }
 let scheduled=false;function refresh(){if(scheduled)return;scheduled=true;requestAnimationFrame(()=>{scheduled=false;replaceBrand();enhanceDashboard();removeOrphanDashboardToggle()})}
 const mo=new MutationObserver(muts=>{if(muts.some(m=>Array.from(m.addedNodes||[]).some(n=>!(n.nodeType===1&&n.closest&&n.closest('[data-la-injected="1"]')))))refresh()});

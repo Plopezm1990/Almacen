@@ -50,8 +50,8 @@ assert.match(source, /function entrarSinNube\(\)[\s\S]*__modoPruebasLocal = true
 assert.equal(localAccessBlock(source), localAccessBlock(recovery),
   'el acceso local debe conservar paridad entre fuente y recuperación');
 
-assert.match(index, /la-apariencia\.css\?v=(aviso-guardado-20261224|inv24p1-20261225|apar1-20261226|apar2-20261226|apar3-20261226)/);
-assert.match(index, /fuente\.js\?v=apar3-20261226/, 'fuente.js debe invalidar la caché tras cada cambio suyo (el último: «Apariencia de la empresa» en Organización y nombres para Ascua y Pase, APAR-3)');
+assert.match(index, /la-apariencia\.css\?v=(aviso-guardado-20261224|inv24p1-20261225|apar1-20261226|apar2-20261226|apar3-20261226|apar4-20261226)/);
+assert.match(index, /fuente\.js\?v=apar4-20261226/, 'fuente.js debe invalidar la caché tras cada cambio suyo (el último: el logo del negocio en menús, ticket e informes, APAR-4)');
 // 25/11/2026: el menú Más del móvil ya no lleva una lista fija de Compras;
 // enseña «En <área>» con las pestañas de AREAS_ORBITA (tabla de
 // equivalencias aprobada). Albaranes sigue expuesto: está en la tabla y el
@@ -162,7 +162,7 @@ for (const token of laTokensUsados) {
   assert.ok(laTokensDefinidos.has(token) || laTokensDinamicos.has(token),
     `la capa visual usa --${token} sin declararlo ni documentarlo como dinámico`);
 }
-assert.match(index, /dashboard-premium-v2\.js\?v=(qa-orbita-panel-v5-20261121|inv24p1-20261225)/);
+assert.match(index, /dashboard-premium-v2\.js\?v=(qa-orbita-panel-v5-20261121|inv24p1-20261225|apar4-20261226)/);
 assert.match(dashboardPremium, /la-dashboard-detail-hidden/);
 assert.match(dashboardPremium, /Ver detalle operativo/);
 assert.match(dashboardPremium, /laDetalleVisible/);
