@@ -933,9 +933,16 @@ pedirlas. Pasa también al recargar la página.
 Dos detalles menores vistos en el móvil, también anteriores: el aviso de guardado de los conteos dice «datos de la
 aplicación» en vez de «conteos», y la etiqueta «Subiendo…» tapa en parte el botón «Más» de la barra de abajo.
 
+### Preparación de la publicación (26/12/2026)
+
+Con permiso del propietario se abrió la PR de la rama a `main`:
+[PR 316](https://github.com/Plopezm1990/Almacen/pull/316). No lleva migración ni cambia nada bajo `supabase/`.
+Después de fusionarla, otra PR de `main` a `release` publica la web, que debe pedir `fuente.js?v=f5e6h1-20261225`.
+Fusionar las dos necesita la autorización del propietario.
+
 ### Siguiente paso
 
-- Publicar la entrega 6 (rama → `main` → `release`), cuando el propietario lo autorice. No lleva migración.
+- Fusionar la PR 316 y publicar (`main` → `release`), cuando el propietario lo autorice.
 - Arreglar el hallazgo de las listas que no llegan a un equipo nuevo.
 - Después, INV-27 (comparador de proveedores).
 
