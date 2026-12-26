@@ -1,0 +1,29 @@
+# Auditoría de apariencia · 26/12/2026
+
+Empieza por el [resumen](01_RESUMEN_EJECUTIVO.md). Si solo vas a leer dos, el otro es el [plan](11_PLAN_DE_MEJORA.md).
+
+| Documento | Qué tiene |
+|---|---|
+| [01 Resumen](01_RESUMEN_EJECUTIVO.md) | Nota, lo más grave y decisiones |
+| [02 Mapa](02_MAPA_DEL_SISTEMA_DE_APARIENCIA.md) | Cómo funciona hoy |
+| [03 Por diseño](03_AUDITORIA_POR_DISENO.md) | Los 9 diseños y sus contrastes |
+| [04 Por pantalla](04_AUDITORIA_POR_PANTALLA.md) | 45 pantallas, cargos, estados y recorridos |
+| [05 Accesibilidad](05_ACCESIBILIDAD.md) | axe, teclado, zoom y norma |
+| [06 Textos](06_TEXTOS_Y_GLOSARIO.md) | Nombres y frases, con su propuesta |
+| [07 Papel y app](07_MARCA_FUERA_DE_LA_PANTALLA.md) | Tickets, informes, etiquetas |
+| [08 Código](08_RENDIMIENTO_Y_CODIGO_CSS.md) | Peso, carga y CSS |
+| [09 Competencia](09_COMPETENCIA.md) | Con fuentes y fechas |
+| [10 Sistema de diseño](10_PROPUESTA_DE_SISTEMA_DE_DISENO.md) | Reglas y piezas |
+| [11 Plan](11_PLAN_DE_MEJORA.md) | Entregas, horas y riesgos |
+| [12 Backlog](12_BACKLOG_PRIORIZADO.md) | Los 109 hallazgos |
+
+Esta auditoría no cambia el programa. La anterior, más corta, está en `docs/auditoria-apariencia-empresa/`; sus arreglos ya están publicados.
+
+## Las capturas
+
+- 331 imágenes en `capturas/`, con el nombre `pantalla_diseno_ancho_cargo.png`.
+- Hay 45 pantallas en Órbita a tres anchos, 7 pantallas clave en los otros 8 diseños, los cargos y los casos especiales.
+- Se midieron 1.575 combinaciones. Las demás capturas no se entregan por su peso.
+- Todo es inventado: «Café Demo», «Cliente Demo Uno», teléfonos 600000000.
+- En las capturas con «Guardado en este equipo» el programa está en modo local. Las de Cocina con comandas y TPV en Sala usan un servidor simulado.
+- En las de Órbita a 390 px, algunas marcan «Sala» en la barra porque el guion cambió de pantalla sin pulsar. Para ese fallo valen las dos capturas `barra-inferior-…`, hechas con pulsaciones reales.
