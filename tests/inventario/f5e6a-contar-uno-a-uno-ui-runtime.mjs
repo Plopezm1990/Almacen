@@ -89,7 +89,7 @@ const PIEZAS = ['contadoF5E6', 'ordenConteoF5E6', 'zonasConteoF5E6', 'siguienteP
 const faltan = PIEZAS.filter((n) => !extraer(fuente, n) || extraer(fuente, n) !== extraer(espejo, n));
 check('E1 las piezas de «Contar uno a uno» existen y la copia legible es idéntica', faltan.length === 0, faltan.join(', '));
 check('E2 Inventario ciego es idéntico en las dos copias', extraer(fuente, 'InventarioCiego') === extraer(espejo, 'InventarioCiego'));
-check('E3 index.html pide una versión nueva de fuente.js', /fuente\.js\?v=lst1-20261226/.test(leer('index.html')), (leer('index.html').match(/fuente\.js\?v=[^"]*/) || [''])[0]);
+check('E3 index.html pide una versión nueva de fuente.js', /fuente\.js\?v=inv27-20261226/.test(leer('index.html')), (leer('index.html').match(/fuente\.js\?v=[^"]*/) || [''])[0]);
 const inv = extraer(fuente, 'InventarioCiego') || '';
 check('E4 con un conteo abierto, Inventario ciego ofrece «Contar uno a uno» y abre la pieza con el conteo y la misma función de guardar',
   inv.includes('"Contar uno a uno"') && inv.includes('createElement(ConteoUnoAUnoF5E6, { conteo: activo, productoPorId, actualizarConteoItem, onCerrar: () => setUnoAUnoF5E6(false) })'));

@@ -7530,7 +7530,7 @@ function GestionAlmacen() {
       stockBajo,
       descuadresStock: diagnosticoStock.filter((d2) => !d2.coincide)
     }
-  ), tab === "proveedores" && /* @__PURE__ */ import_react4.default.createElement(Proveedores, { proveedores, addProveedor, updateProveedor, deleteProveedor, marcarProveedorRevisado, pedidos: pedidos2, desactivarProveedor, reactivarProveedor, consultarUsoProveedor: (id) => consultarUsoProveedorINV30({ empresaId: empresaDelLocalActivo?.id || null, proveedorId: id, albaranes, facturasDirectas, pedidos: pedidos2 }) }), tab === "productos" && /* @__PURE__ */ import_react4.default.createElement(
+  ), tab === "proveedores" && /* @__PURE__ */ import_react4.default.createElement(Proveedores, { proveedores, addProveedor, updateProveedor, deleteProveedor, marcarProveedorRevisado, pedidos: pedidos2, desactivarProveedor, reactivarProveedor, consultarUsoProveedor: (id) => consultarUsoProveedorINV30({ empresaId: empresaDelLocalActivo?.id || null, proveedorId: id, albaranes, facturasDirectas, pedidos: pedidos2 }), albaranes: albaranesDelLocalActivo, productos: productosDelLocalActivo, localActivoId, verPrecios: puedeVerPanelRediseno("albaranes") }), tab === "productos" && /* @__PURE__ */ import_react4.default.createElement(
     Productos,
     {
       productos: productosDelLocalActivo,
@@ -22078,7 +22078,201 @@ var DIAS_REPARTO = [
   { valor: 6, corta: "S", nombre: "S\xE1bado" },
   { valor: 0, corta: "D", nombre: "Domingo" }
 ];
-function Proveedores({ proveedores, addProveedor, updateProveedor, deleteProveedor, marcarProveedorRevisado = null, pedidos: pedidos2, desactivarProveedor = null, reactivarProveedor = null, consultarUsoProveedor = null }) {
+// INV-27 (fase 4, entrega 6): comparador de proveedores. Con los albaranes confirmados del local se saca, por producto
+// y proveedor, el precio sin IVA por unidad útil (€/kg, €/l o €/unidad), aunque uno venda en cajas o sacos y otro a
+// granel. No hay tabla nueva: los albaranes ya guardan proveedor, fecha, cantidad entrada e importe de cada línea.
+// Las entradas por pedido sin albarán no guardan proveedor por línea ni importe y no se cuentan.
+function numeroINV27(valor) {
+  const n2 = Number(String(valor ?? "").replace(",", "."));
+  return Number.isFinite(n2) ? n2 : 0;
+}
+// Cuánto mide el envase en kg o en litros. null si no se sabe.
+function contenidoEnBaseINV27(contenido, unidadContenido) {
+  const c2 = numeroINV27(contenido);
+  if (!(c2 > 0)) return null;
+  const u = unidadCanonicaINV33(unidadContenido);
+  if (u === "kg") return { cantidad: c2, unidad: "kg" };
+  if (u === "g") return { cantidad: c2 / 1000, unidad: "kg" };
+  if (u === "litro") return { cantidad: c2, unidad: "l" };
+  if (u === "ml") return { cantidad: c2 / 1000, unidad: "l" };
+  if (u === "cl") return { cantidad: c2 / 100, unidad: "l" };
+  return null;
+}
+// Precio de una unidad de stock del producto pasado a unidad útil.
+function precioUtilINV27(producto, linea, precioPorUnidadStock) {
+  const p2 = Number(precioPorUnidadStock);
+  if (!Number.isFinite(p2) || p2 <= 0) return null;
+  const u = unidadCanonicaINV33(producto?.unidad);
+  if (u === "kg") return { precio: p2, unidad: "kg" };
+  if (u === "g") return { precio: p2 * 1000, unidad: "kg" };
+  if (u === "litro") return { precio: p2, unidad: "l" };
+  if (u === "ml") return { precio: p2 * 1000, unidad: "l" };
+  if (u === "cl") return { precio: p2 * 100, unidad: "l" };
+  const envase = numeroINV27(linea?.contenido) > 0 ? contenidoEnBaseINV27(linea.contenido, linea.unidadContenido) : contenidoEnBaseINV27(producto?.contenido, producto?.unidadContenido);
+  if (envase) return { precio: p2 / envase.cantidad, unidad: envase.unidad };
+  return { precio: p2, unidad: u || "unidad" };
+}
+function precioUtilTextoINV27(precio, unidad) {
+  const n2 = Number(precio) || 0;
+  const texto = n2 < 1 ? n2.toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 3 }) : fmt(n2);
+  return `${texto} \u20AC/${unidad || "unidad"}`;
+}
+function porcentajeTextoINV27(pct) {
+  return `${(Math.round(Math.abs(Number(pct) || 0) * 10) / 10).toLocaleString("es-ES", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`;
+}
+function diasEntreINV27(desde, hasta) {
+  const a2 = Date.parse(String(desde || "").slice(0, 10) + "T00:00:00Z");
+  const b2 = Date.parse(String(hasta || "").slice(0, 10) + "T00:00:00Z");
+  if (!Number.isFinite(a2) || !Number.isFinite(b2)) return 0;
+  return Math.round((b2 - a2) / 864e5);
+}
+function compararProveedoresINV27({ albaranes = [], productos = [], proveedores = [], localId = null, hoy = null, diasAntiguo = 90 } = {}) {
+  const fechaHoy = hoy || todayISO();
+  const productoPorId = new Map((productos || []).filter((p2) => p2 && p2.id && (!localId || !p2.localId || p2.localId === localId)).map((p2) => [p2.id, p2]));
+  const nombreProveedor = new Map((proveedores || []).filter((pv) => pv && pv.id).map((pv) => [pv.id, pv.nombre]));
+  const compras = new Map();
+  let orden = 0;
+  for (const alb of albaranes || []) {
+    if (!alb || alb.estado !== "confirmado") continue;
+    if (localId && alb.localId && alb.localId !== localId) continue;
+    const proveedorId = alb.proveedorId || alb.proveedorSnapshot?.id || "sin-proveedor";
+    const nombre = nombreProveedor.get(proveedorId) || alb.proveedorSnapshot?.nombre || "Proveedor sin nombre";
+    for (const ln2 of Array.isArray(alb.lineas) ? alb.lineas : []) {
+      const producto = ln2 && productoPorId.get(ln2.productoId);
+      if (!producto) continue;
+      let cantidad = numeroINV27(ln2.unidadesEntradas);
+      if (!(cantidad > 0)) cantidad = ln2.tipoUnidad === "peso" ? numeroINV27(ln2.cantidad) : numeroINV27(ln2.cantidad) * (numeroINV27(ln2.udsPorCaja) || 1);
+      if (!(cantidad > 0)) continue;
+      const coste = numeroINV27(ln2.costoUnitarioINV11);
+      const precioStock = coste > 0 ? coste : numeroINV27(ln2.importe) / cantidad;
+      if (!(precioStock > 0)) continue;
+      const util = precioUtilINV27(producto, ln2, precioStock);
+      if (!compras.has(producto.id)) compras.set(producto.id, []);
+      compras.get(producto.id).push({ proveedorId, nombre, fecha: String(alb.fecha || "").slice(0, 10), numero: alb.numero || "", cantidad, precioStock, util, orden: orden++ });
+    }
+  }
+  const resultado = [];
+  for (const [productoId, lineas] of compras) {
+    const producto = productoPorId.get(productoId);
+    const unidades = new Set(lineas.map((l2) => l2.util.unidad));
+    const unidadStock = unidadCanonicaINV33(producto.unidad) || "unidad";
+    const usarUtil = unidades.size === 1;
+    const unidadUtil = usarUtil ? [...unidades][0] : unidadStock;
+    const faltaContenido = !usarUtil;
+    const porProveedor = new Map();
+    for (const l2 of lineas) {
+      if (!porProveedor.has(l2.proveedorId)) porProveedor.set(l2.proveedorId, []);
+      porProveedor.get(l2.proveedorId).push({ ...l2, precio: usarUtil ? l2.util.precio : l2.precioStock });
+    }
+    const filas = [...porProveedor.entries()].map(([proveedorId, ls]) => {
+      const orden2 = [...ls].sort((a2, b2) => a2.fecha === b2.fecha ? a2.orden - b2.orden : a2.fecha < b2.fecha ? -1 : 1);
+      const ult = orden2[orden2.length - 1];
+      const ant = orden2.length > 1 ? orden2[orden2.length - 2] : null;
+      const cantidadTotal = orden2.reduce((s2, x2) => s2 + x2.cantidad, 0);
+      return {
+        proveedorId,
+        nombre: ult.nombre,
+        ultimo: { precio: ult.precio, fecha: ult.fecha, numero: ult.numero },
+        anterior: ant ? { precio: ant.precio, fecha: ant.fecha, numero: ant.numero } : null,
+        cambioPct: ant && ant.precio > 0 ? (ult.precio - ant.precio) / ant.precio * 100 : null,
+        compras: orden2.length,
+        cantidad: cantidadTotal,
+        medio: orden2.reduce((s2, x2) => s2 + x2.precio * x2.cantidad, 0) / cantidadTotal,
+        antiguo: diasEntreINV27(ult.fecha, fechaHoy) > diasAntiguo
+      };
+    });
+    const minimo = Math.min(...filas.map((f2) => f2.ultimo.precio));
+    for (const f2 of filas) {
+      f2.difPct = minimo > 0 ? (f2.ultimo.precio - minimo) / minimo * 100 : 0;
+      f2.masBarato = filas.length > 1 && f2.difPct < 1e-9;
+    }
+    filas.sort((a2, b2) => a2.ultimo.precio - b2.ultimo.precio || String(a2.nombre).localeCompare(String(b2.nombre), "es"));
+    resultado.push({ productoId, nombre: producto.nombre || "Producto sin nombre", unidadUtil, faltaContenido, proveedores: filas });
+  }
+  const difMax = (x2) => x2.proveedores.length > 1 ? x2.proveedores[x2.proveedores.length - 1].difPct : -1;
+  resultado.sort((a2, b2) => {
+    const va = a2.proveedores.length > 1 ? 0 : 1;
+    const vb = b2.proveedores.length > 1 ? 0 : 1;
+    if (va !== vb) return va - vb;
+    if (va === 0 && difMax(a2) !== difMax(b2)) return difMax(b2) - difMax(a2);
+    return String(a2.nombre).localeCompare(String(b2.nombre), "es");
+  });
+  return { productos: resultado };
+}
+function cssComparadorINV27() {
+  return [
+    ".la-cmp-vistas { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }",
+    ".la-cmp-vista { min-height: 44px; justify-content: center; }",
+    ".la-cmp-controles { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }",
+    ".la-cmp-controles input[type=\"search\"] { flex: 1 1 240px; min-height: 44px; }",
+    ".la-cmp-casilla { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 13px; }",
+    ".la-cmp-casilla input { width: 20px; height: 20px; }",
+    ".la-cmp-lista { display: grid; gap: 12px; }",
+    ".la-cmp-fila { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; padding: 8px 0; }",
+    ".la-cmp-fila + .la-cmp-fila { border-top: 1px solid var(--la-line, rgba(0,0,0,0.08)); }",
+    ".la-cmp-precio { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }",
+    ".la-cmp-detalle { flex-basis: 100%; font-size: 12px; }",
+    "@media (max-width: 640px) { .la-cmp-vistas .la-cmp-vista { flex: 1 1 auto; } }"
+  ].join("\n");
+}
+function quitarAcentosINV27(texto) {
+  return String(texto || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+function ComparadorProveedoresINV27({ albaranes = [], productos = [], proveedores = [], localId = null, hoy = null }) {
+  const ce = import_react4.default.createElement;
+  const [busqueda, setBusqueda] = (0, import_react4.useState)("");
+  const [soloVarios, setSoloVarios] = (0, import_react4.useState)(true);
+  const datos = (0, import_react4.useMemo)(() => compararProveedoresINV27({ albaranes, productos, proveedores, localId, hoy }), [albaranes, productos, proveedores, localId, hoy]);
+  const q = busqueda.trim();
+  const qNorm = quitarAcentosINV27(q);
+  const visibles = datos.productos.filter((p2) => (!soloVarios || p2.proveedores.length > 1) && (!qNorm || quitarAcentosINV27(p2.nombre).includes(qNorm)));
+  let vacio = null;
+  if (datos.productos.length === 0) vacio = ce(Empty, { text: "Todav\xEDa no hay albaranes confirmados con precio en este local.", detalle: "Confirma los albaranes al recibir la mercanc\xEDa y aqu\xED ver\xE1s qu\xE9 proveedor te sale m\xE1s barato." });
+  else if (visibles.length === 0 && q) vacio = ce(Empty, { text: `Ning\xFAn producto coincide con \xAB${q}\xBB.` });
+  else if (visibles.length === 0) vacio = ce(Empty, { text: "Ning\xFAn producto se compra todav\xEDa a dos proveedores.", detalle: "Quita el filtro para ver el precio de cada producto con su \xFAnico proveedor." });
+  const fila = (p2, f2) => {
+    const detalle = [`\xDAltima compra ${fechaCortaPM19(f2.ultimo.fecha)}`, f2.compras === 1 ? "1 compra" : `${f2.compras} compras`];
+    if (f2.cambioPct !== null && f2.cambioPct !== void 0) {
+      if (Math.abs(f2.cambioPct) < 0.05) detalle.push("Mismo precio que la compra anterior");
+      else detalle.push(`${f2.cambioPct > 0 ? "Subi\xF3" : "Baj\xF3"} un ${porcentajeTextoINV27(f2.cambioPct)} desde la compra anterior`);
+    }
+    if (f2.antiguo) detalle.push("Precio de hace m\xE1s de 3 meses");
+    const marca = p2.proveedores.length < 2 ? null : f2.masBarato
+      ? ce("span", { className: "la-cmp-marca text-[12px] font-semibold px-2 py-0.5 rounded-full", style: { background: C2.greenSoft, color: C2.green } }, "M\xE1s barato")
+      : ce("span", { className: "la-cmp-marca text-[12px] font-semibold px-2 py-0.5 rounded-full", style: { background: C2.amberSoft, color: C2.ink } }, `+${porcentajeTextoINV27(f2.difPct)}`);
+    return ce(
+      "li",
+      { key: f2.proveedorId, className: "la-cmp-fila" },
+      ce("span", { className: "font-medium" }, f2.nombre),
+      ce("span", { className: "inline-flex items-center gap-2" }, ce("span", { className: "la-cmp-precio" }, precioUtilTextoINV27(f2.ultimo.precio, p2.unidadUtil)), marca),
+      ce("span", { className: "la-cmp-detalle", style: { color: C2.inkSoft } }, detalle.join(" \xB7 "))
+    );
+  };
+  return ce(
+    "div",
+    { "data-comparador-proveedores": "" },
+    ce("p", { className: "text-[13px] mb-3", style: { color: C2.inkSoft } }, "Precios sin IVA por unidad \xFAtil (\u20AC/kg, \u20AC/l o \u20AC/unidad), sacados de los albaranes confirmados de este local."),
+    datos.productos.length > 0 && ce(
+      "div",
+      { className: "la-cmp-controles" },
+      ce(Input, { type: "search", value: busqueda, onChange: (e2) => setBusqueda(e2.target.value), placeholder: "Buscar producto", "aria-label": "Buscar producto", "data-buscar-comparar": "" }),
+      ce("label", { className: "la-cmp-casilla" }, ce("input", { type: "checkbox", checked: soloVarios, onChange: (e2) => setSoloVarios(e2.target.checked), "data-solo-varios": "" }), "Solo productos con m\xE1s de un proveedor")
+    ),
+    vacio || ce(
+      "div",
+      { className: "la-cmp-lista" },
+      visibles.map((p2) => ce(
+        Card,
+        { key: p2.productoId, "data-comparar-producto": p2.productoId },
+        ce("h3", { className: "text-[15px] font-semibold" }, p2.nombre, ce("span", { className: "text-[12px] font-normal", style: { color: C2.inkSoft } }, ` \xB7 en \u20AC/${p2.unidadUtil}`)),
+        p2.faltaContenido && ce("p", { className: "text-[12px] mt-1", style: { color: C2.inkSoft } }, "Falta el contenido del envase en alg\xFAn albar\xE1n: se compara por unidad."),
+        p2.proveedores.length < 2 && ce("p", { className: "text-[12px] mt-1", style: { color: C2.inkSoft } }, "Solo se compra a un proveedor."),
+        ce("ul", { className: "mt-2" }, p2.proveedores.map((f2) => fila(p2, f2)))
+      ))
+    )
+  );
+}
+function Proveedores({ proveedores, addProveedor, updateProveedor, deleteProveedor, marcarProveedorRevisado = null, pedidos: pedidos2, desactivarProveedor = null, reactivarProveedor = null, consultarUsoProveedor = null, albaranes = [], productos = [], localActivoId = null, verPrecios = false }) {
   const blankProv = { nombre: "", nif: "", direccion: "", web: "", contacto: "", telefono: "", email: "", condiciones: "", leadTime: "", diasPago: "", diasReparto: [] };
   const pendientesRevisionAlb = proveedores.filter((x3) => x3 && x3.pendienteRevision).length;
   const [showForm, setShowForm] = (0, import_react4.useState)(false);
@@ -22094,6 +22288,16 @@ function Proveedores({ proveedores, addProveedor, updateProveedor, deleteProveed
   const proveedorBorrar = confirmDeleteId ? proveedores.find((x3) => x3.id === confirmDeleteId) || null : null;
   const usoBorrarVigente = usoBorrar && usoBorrar.id === confirmDeleteId ? usoBorrar : null;
   const proveedoresOrdenados = [...proveedores].sort((x3, y3) => (proveedorActivoINV30(x3) ? 0 : 1) - (proveedorActivoINV30(y3) ? 0 : 1));
+  // INV-27: «Comparar precios» solo para quien ve albaranes (los precios salen de ellos).
+  const [vistaINV27, setVistaINV27] = (0, import_react4.useState)("lista");
+  const verComparadorINV27 = !!verPrecios && vistaINV27 === "comparar";
+  const selectorVistaINV27 = verPrecios ? /* @__PURE__ */ import_react4.default.createElement(
+    "div",
+    { className: "la-cmp-vistas", role: "group", "aria-label": "Vista de proveedores" },
+    /* @__PURE__ */ import_react4.default.createElement("style", { "data-comparador": "" }, cssComparadorINV27()),
+    /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: verComparadorINV27 ? "ghost" : "primary", ariaPressed: !verComparadorINV27, claseExtra: "la-cmp-vista", onClick: () => setVistaINV27("lista") }, "Lista de proveedores"),
+    /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: verComparadorINV27 ? "primary" : "ghost", ariaPressed: verComparadorINV27, claseExtra: "la-cmp-vista", onClick: () => setVistaINV27("comparar") }, "Comparar precios")
+  ) : null;
   async function pedirEliminar(pv) {
     setConfirmDeleteId(pv.id);
     setUsoBorrar(null);
@@ -22173,7 +22377,10 @@ function Proveedores({ proveedores, addProveedor, updateProveedor, deleteProveed
     }
     setEditFor(null);
   }
-  return /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement(SectionTitle, { action: /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: () => setShowForm((s22) => !s22) }, /* @__PURE__ */ import_react4.default.createElement(Plus, { size: 15 }), " Nuevo proveedor") }, "Proveedores"), showForm && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid md:grid-cols-3 gap-x-4" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Nombre del proveedor" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: form.nombre, onChange: (e2) => setForm({ ...form, nombre: e2.target.value }), placeholder: "Distribuidora del Norte" })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "NIF / CIF (opcional)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: form.nif, onChange: (e2) => setForm({ ...form, nif: e2.target.value }), placeholder: "B12345678" })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Direcci\xF3n (opcional)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: form.direccion, onChange: (e2) => setForm({ ...form, direccion: e2.target.value }), placeholder: "C/ Mayor 1, 28001 Madrid" })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Web (opcional)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: form.web, onChange: (e2) => setForm({ ...form, web: e2.target.value }), placeholder: "www.proveedor.com" })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Persona de contacto" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: form.contacto, onChange: (e2) => setForm({ ...form, contacto: e2.target.value }), placeholder: "Nombre" })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Tel\xE9fono (WhatsApp)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: form.telefono, onChange: (e2) => setForm({ ...form, telefono: e2.target.value }), placeholder: "+34 600 000 000" })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Correo electr\xF3nico" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "email", value: form.email, onChange: (e2) => setForm({ ...form, email: e2.target.value }), placeholder: "pedidos@proveedor.com" })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Condiciones de pago (texto libre)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: form.condiciones, onChange: (e2) => setForm({ ...form, condiciones: e2.target.value }), placeholder: "Transferencia 45 d\xEDas F/F" })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "D\xEDas de pago (para calcular vencimientos)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", value: form.diasPago, onChange: (e2) => setForm({ ...form, diasPago: e2.target.value }), placeholder: "45" })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Tiempo de entrega (d\xEDas)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", value: form.leadTime, onChange: (e2) => setForm({ ...form, leadTime: e2.target.value }), placeholder: "5" }))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "mb-2" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] font-medium mb-1", style: { color: C2.inkSoft } }, "\xBFQu\xE9 d\xEDas reparte? (opcional)"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-1.5" }, DIAS_REPARTO.map((d2) => {
+  if (verComparadorINV27) {
+    return /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement(SectionTitle, null, "Proveedores"), selectorVistaINV27, /* @__PURE__ */ import_react4.default.createElement(ComparadorProveedoresINV27, { albaranes, productos, proveedores, localId: localActivoId }));
+  }
+  return /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement(SectionTitle, { action: /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: () => setShowForm((s22) => !s22) }, /* @__PURE__ */ import_react4.default.createElement(Plus, { size: 15 }), " Nuevo proveedor") }, "Proveedores"), selectorVistaINV27, showForm && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid md:grid-cols-3 gap-x-4" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Nombre del proveedor" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: form.nombre, onChange: (e2) => setForm({ ...form, nombre: e2.target.value }), placeholder: "Distribuidora del Norte" })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "NIF / CIF (opcional)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: form.nif, onChange: (e2) => setForm({ ...form, nif: e2.target.value }), placeholder: "B12345678" })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Direcci\xF3n (opcional)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: form.direccion, onChange: (e2) => setForm({ ...form, direccion: e2.target.value }), placeholder: "C/ Mayor 1, 28001 Madrid" })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Web (opcional)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: form.web, onChange: (e2) => setForm({ ...form, web: e2.target.value }), placeholder: "www.proveedor.com" })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Persona de contacto" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: form.contacto, onChange: (e2) => setForm({ ...form, contacto: e2.target.value }), placeholder: "Nombre" })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Tel\xE9fono (WhatsApp)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: form.telefono, onChange: (e2) => setForm({ ...form, telefono: e2.target.value }), placeholder: "+34 600 000 000" })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Correo electr\xF3nico" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "email", value: form.email, onChange: (e2) => setForm({ ...form, email: e2.target.value }), placeholder: "pedidos@proveedor.com" })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Condiciones de pago (texto libre)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: form.condiciones, onChange: (e2) => setForm({ ...form, condiciones: e2.target.value }), placeholder: "Transferencia 45 d\xEDas F/F" })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "D\xEDas de pago (para calcular vencimientos)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", value: form.diasPago, onChange: (e2) => setForm({ ...form, diasPago: e2.target.value }), placeholder: "45" })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Tiempo de entrega (d\xEDas)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", value: form.leadTime, onChange: (e2) => setForm({ ...form, leadTime: e2.target.value }), placeholder: "5" }))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "mb-2" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] font-medium mb-1", style: { color: C2.inkSoft } }, "\xBFQu\xE9 d\xEDas reparte? (opcional)"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-1.5" }, DIAS_REPARTO.map((d2) => {
     const activo = (form.diasReparto || []).includes(d2.valor);
     return /* @__PURE__ */ import_react4.default.createElement(
       "button",
