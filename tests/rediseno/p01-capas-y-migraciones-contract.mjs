@@ -40,11 +40,11 @@ import assert from 'node:assert/strict';
 // son más baratas que un despliegue que sirve lo de ayer y lo da por bueno.
 
 const CAPAS = [
-  { archivo: 'la-apariencia.css', marca: 'ap1b-20261226', huella: 'cc790769bb909c9d', etiqueta: 'link' },
+  { archivo: 'la-apariencia.css', marca: 'ap2a-20261226', huella: '1ccc89dedc9d4291', etiqueta: 'link' },
   { archivo: 'la-pase.css', marca: 'inv24p1-20261225', huella: 'f22f5002b7eeb0f1', etiqueta: 'link' },
   { archivo: 'la-apariencia.js', marca: 'ap1b-20261226', huella: '4d86ee73a476fabc', etiqueta: 'script' },
   { archivo: 'la-apariencia-editor.js', marca: 'apar5-20261226', huella: '0b25304d8fffa5a3', etiqueta: 'script' },
-  { archivo: 'la-orbita-shell.js', marca: 'ap1b-20261226', huella: 'ec25bc1cddc8cc57', etiqueta: 'script' },
+  { archivo: 'la-orbita-shell.js', marca: 'ap2a-20261226', huella: '3c8150399b145e18', etiqueta: 'script' },
   { archivo: 'la-plantillas-orbita.js', marca: 'qa-orbita-plantillas-v2-20261122', huella: '74cdf874f16ed04a', etiqueta: 'script' },
   { archivo: 'la-pase-panel.js', marca: 'ap1b-20261226', huella: '025d60ce6b1b8fde', etiqueta: 'script' },
   { archivo: 'la-tablas-fichas.js', marca: 'qa-tablas-fichas-20261113', huella: 'bea4568d3b696332', etiqueta: 'script' },

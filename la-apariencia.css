@@ -5234,3 +5234,59 @@ html[data-la-diseno] #root main[data-la-orbita-module] summary {
   }
   html[data-la-diseno] #root [data-la-desplazable]:focus-visible { outline-color: Highlight; }
 }
+
+/* AP-2A: TPV en el móvil (AP-03, AP-04, AP-22) · 26/12/2026.
+   A 390 × 844 el primer producto empezaba en el píxel 635 (583 en Órbita) y solo se veían dos productos
+   enteros: la cabecera medía 164 px (112 en Órbita) y encima de los productos iban el título «TPV», la tarjeta
+   «Modo de venta» y su botón de arqueo. Ahora la cabecera es una sola línea de 56 px y el modo de venta va
+   en la misma fila que «Modo caja». Decisión: la cabecera no se esconde al bajar. Esconderla cambia el
+   alto de la rejilla mientras el dedo se mueve y provoca toques equivocados; con 56 px ya se cumple el
+   objetivo. Contrato: tests/rediseno/ap2a-tpv-movil-contract.mjs. Medida: docs/auditoria-apariencia/15_ENTREGA_2A.md */
+#root :is([data-tpv-arqueo-movil], .tpv-vaciar-movil) { display: none; }
+/* La lupa del buscador del TPV va dentro del campo: el texto empieza después (en todas las anchuras; algunos
+   diseños fijan el relleno con «html[data-la-diseno] #root .px-4 … !important» y pisaban el del propio campo). */
+html[data-la-diseno] #root [data-tpv-buscar] input { padding-inline-start: 40px !important; }
+#root .tpv-terminal-navegador:empty { display: none; }
+@media (max-width: 767px) {
+  /* AP-22: una sola línea con la marca, el local, buscar y el perfil. Avisos y Apariencia van en el menú del perfil. */
+  html:not([data-tpv-caja="1"]) #root .la-orbita-shell { --la-shell-header-height: 56px; grid-template-rows: 56px minmax(0, 1fr) auto; }
+  html:not([data-tpv-caja="1"]) #root .la-orbita-header { grid-template-columns: auto minmax(0, 1fr) 44px 44px; grid-template-rows: 56px; min-height: 56px; align-items: center; gap: 0 8px; padding-inline: 10px; }
+  html:not([data-tpv-caja="1"]) #root .la-orbita-header :is(.la-orbita-header-upper, .la-orbita-header-lower) { display: contents; }
+  html:not([data-tpv-caja="1"]) #root .la-orbita-header .la-orbita-brand { display: inline-flex; grid-column: 1; grid-row: 1; min-width: 0; max-width: 34vw; }
+  html:not([data-tpv-caja="1"]) #root .la-orbita-brand .la-marca-negocio-con { display: none; }
+  html:not([data-tpv-caja="1"]) #root .la-orbita-brand .la-marca-negocio-nombre { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+  html:not([data-tpv-caja="1"]) #root .la-orbita-brand-logo { width: 52px; height: 36px; }
+  html:not([data-tpv-caja="1"]) #root .la-marca-negocio-cabecera .la-marca-negocio-logo img { max-height: 36px; max-width: 72px; }
+  html:not([data-tpv-caja="1"]) #root .la-orbita-header-context { grid-column: 2; grid-row: 1; min-width: 0; gap: 5px; }
+  html:not([data-tpv-caja="1"]) #root .la-orbita-context { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+  html:not([data-tpv-caja="1"]) #root .la-orbita-header-search { grid-column: 3; grid-row: 1; width: 44px; min-width: 44px; height: 44px; margin: 0; padding: 0 !important; justify-content: center; background: var(--c-bg); }
+  html:not([data-tpv-caja="1"]) #root .la-orbita-header-search-label { display: none; }
+  html:not([data-tpv-caja="1"]) #root .la-orbita-header-actions { grid-column: 4; grid-row: 1; }
+  html:not([data-tpv-caja="1"]) #root .la-orbita-shell [data-la-orbita-alertas], #root .la-orbita-shell .la-orbita-appearance { display: none !important; }
+  html:not([data-tpv-caja="1"]) #root .la-orbita-shell .la-orbita-profile-menu, #root .la-orbita-shell .la-orbita-context-menu { inset-block-start: 52px; }
+
+  /* AP-03: «Modo caja» y el modo de venta en una fila; el título «TPV» queda para lectores de pantalla. */
+  html:not([data-tpv-caja="1"]) #root .tpv-raiz { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; align-items: center; }
+  html:not([data-tpv-caja="1"]) #root .tpv-raiz > * { grid-column: 1 / -1; min-width: 0; }
+  /* .tpv-capa es «display: contents»: sus hijos también son piezas de la rejilla y ocupan toda la anchura. */
+  html:not([data-tpv-caja="1"]) #root .tpv-raiz > .tpv-capa > * { grid-column: 1 / -1; min-width: 0; }
+  html:not([data-tpv-caja="1"]) #root .tpv-raiz > .tpv-cabecera { grid-column: 1; grid-row: 1; margin-bottom: 8px; padding-bottom: 0; border-bottom: 0; }
+  html:not([data-tpv-caja="1"]) #root .tpv-raiz > .tpv-selector-modo { grid-column: 2; grid-row: 1; margin: 0 0 8px !important; padding: 0 !important; border: 0 !important; background: transparent !important; box-shadow: none !important; }
+  html:not([data-tpv-caja="1"]) #root .tpv-raiz > .tpv-capa > .tpv-terminal-navegador { margin-bottom: 8px; }
+  html[data-la-diseno]:not([data-tpv-caja="1"]) #root main[data-la-orbita-module] .tpv-terminal-navegador > [role="status"] { min-height: 0 !important; padding: 0 !important; border: 0 !important; background: transparent !important; line-height: 18px; }
+  html:not([data-tpv-caja="1"]) #root .tpv-main > [data-tpv-buscar] { margin-bottom: 8px; }
+  html:not([data-tpv-caja="1"]) #root .tpv-main > [data-tpv-categorias] { margin-bottom: 8px; padding: 0 !important; border: 0 !important; background: transparent !important; min-height: 44px; }
+  html:not([data-tpv-caja="1"]) #root .tpv-cabecera > h2 { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  html:not([data-tpv-caja="1"]) #root .tpv-cabecera .tpv-vaciar-cabecera { display: none !important; }
+  html:not([data-tpv-caja="1"]) #root .tpv-selector-modo :is(.tpv-modo-cabecera, .tpv-modo-arqueo, .tpv-modo-largo) { display: none; }
+  html:not([data-tpv-caja="1"]) #root .tpv-selector-modo [role="group"] { gap: 6px; }
+  /* «Abrir arqueo y cierre» baja al final de los productos (Cajero/a no tiene Caja en la barra de abajo) y
+     «Vaciar» pasa a la tarjeta «Carrito». */
+  html:not([data-tpv-caja="1"]) #root :is([data-tpv-arqueo-movil], .tpv-vaciar-movil) { display: block; }
+  html:not([data-tpv-caja="1"]) #root .tpv-carrito-cabecera { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  html:not([data-tpv-caja="1"]) #root .tpv-vaciar-movil { min-height: 44px; padding: 0 12px; border: 1px solid var(--c-border-control, var(--c-line)); border-radius: 10px; background: transparent; color: var(--c-ink); font: 600 12px/1.2 var(--la-font, inherit); cursor: pointer; }
+  html:not([data-tpv-caja="1"]) #root [data-tpv-buscar] input { min-height: 44px; padding-block: 8px !important; }
+  /* AP-04: el aviso «Guardado en este equipo» / «Subiendo…» sube por encima de la barra del total. */
+  body:has([data-la-barra-inferior]):has(.tpv-dock) #estado-guardado { bottom: calc(150px + env(safe-area-inset-bottom, 0px)) !important; }
+}
+/* fin AP-2A */

@@ -808,6 +808,33 @@
         return;
       }
       perfilMenu = h("div", { class: "la-orbita-profile-menu", role: "menu" });
+      /* AP-2A (AP-22): en el móvil la cabecera es una sola línea de 56 px y no caben la campana ni Apariencia.
+         Pasan aquí, al principio del menú. En tableta y ordenador siguen en la cabecera y este menú no cambia.
+         Contrato: tests/rediseno/ap2a-tpv-movil-contract.mjs */
+      var cerrarPerfil = function () {
+        if (perfilMenu) perfilMenu.remove();
+        perfilMenu = null;
+        perfil.setAttribute("aria-expanded", "false");
+      };
+      var esMovil = typeof window.matchMedia === "function" && window.matchMedia("(max-width: 767px)").matches;
+      if (esMovil) {
+        var cantidadAvisos = marco.querySelectorAll(".la-orbita-alert").length;
+        if (cantidadAvisos) {
+          var irAvisos = h("button", { type: "button", role: "menuitem", texto: "Avisos " + cantidadAvisos });
+          irAvisos.addEventListener("click", function () {
+            cerrarPerfil();
+            var aviso = marco.querySelector(".la-orbita-alert");
+            if (aviso && typeof aviso.scrollIntoView === "function") aviso.scrollIntoView({ block: "nearest" });
+          });
+          perfilMenu.appendChild(irAvisos);
+        }
+        var irApariencia = h("button", { type: "button", role: "menuitem", texto: "Apariencia" });
+        irApariencia.addEventListener("click", function () {
+          cerrarPerfil();
+          if (typeof window.LAApariencia?.abrirEditor === "function") window.LAApariencia.abrirEditor();
+        });
+        perfilMenu.appendChild(irApariencia);
+      }
       [
         { label: "Cuenta y seguridad", pattern: /seguridad|perfil/i },
         { label: "Cambiar tema", pattern: /claro|oscuro|tema/i },
