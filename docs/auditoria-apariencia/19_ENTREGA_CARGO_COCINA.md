@@ -1,6 +1,6 @@
 # Entrega «Cargo Cocina» (AP-56)
 
-Fecha: 26/12/2026. Estado: **hecha en la rama** `claude/determined-noether-ezmebw`. Falta aplicarla en QA, desplegar tres funciones de servidor y probarla en QA. Cada paso necesita permiso.
+Fecha: 26/12/2026. Estado: **hecha en la rama** `claude/determined-noether-ezmebw` y **aplicada en QA** (migración y tres funciones de servidor). Falta probarla en QA-A2 y llevarla a producción. Cada paso necesita permiso.
 
 El propietario eligió la opción **A**: un cargo «Cocina» de verdad, como entrega aparte (ver la sección AP-56 de [18 Entrega 2D](18_ENTREGA_2D.md)).
 
@@ -86,11 +86,11 @@ Hay que **volver a desplegarlas** (con permiso):
 
 ## Pasos que faltan (cada uno con permiso)
 
-1. **QA:** comprobación previa, aplicar la migración en QA, comprobación posterior.
-2. **QA:** desplegar las tres funciones de servidor.
+1. ~~**QA:** comprobación previa, aplicar la migración en QA, comprobación posterior.~~ Hecho el 26/12/2026. Todo bien. Los permisos de las 12 funciones no cambiaron.
+2. ~~**QA:** desplegar las tres funciones de servidor.~~ Hecho el 26/12/2026. Se desplegó lo que ya había en QA más «Cocina», porque lo desplegado no era igual a la rama. Detalle en el README del paquete.
 3. **QA-A2:** crear una cuenta «Cocina» de pruebas y probar: menú, comandas, producción, recepción, merma con límite, conteo, fichar. Comprobar que no puede vender ni abrir caja. Después, cambiarle el cargo y deshacer lo que no deba quedar.
-4. **Producción:** comprobación previa (solo lectura), aplicar, comprobación posterior, desplegar las funciones de servidor y publicar el programa.
+4. **Producción:** comprobación previa (solo lectura), aplicar, comprobación posterior, desplegar las funciones de servidor y publicar el programa. Antes hay que decidir qué versión de cada función de servidor va a producción (ver el README del paquete).
 
 ## Horas
 
-16 a 20 horas de una persona de desarrollo, estimadas, con la prueba incluida. Hecho hasta aquí: unas 12. Quedan unas 4 a 6 (QA y producción).
+16 a 20 horas de una persona de desarrollo, estimadas, con la prueba incluida. Hecho hasta aquí: unas 13. Quedan unas 3 a 5 (prueba en QA-A2 y producción).

@@ -61,5 +61,26 @@ Ejecutar `POSTFLIGHT_AP56_cargo_cocina_solo_lectura.sql`. Tienen que salir a `tr
 
 | Entorno | Estado |
 |---|---|
-| QA | Pendiente (necesita permiso) |
+| QA | **Aplicada el 26/12/2026.** Comprobación previa y posterior bien; permisos de las 12 funciones sin cambios. Funciones de servidor desplegadas (ver abajo) |
 | Producción | Pendiente (necesita permiso) |
+
+## Funciones de servidor en QA: qué se desplegó
+
+Lo desplegado en QA no era igual a la rama en ninguna de las tres funciones:
+
+- `crear-cuenta-empleado` (QA v8) es igual a la de producción (v14), pero más antigua que la rama: no tiene el endurecimiento de #220 (contraseña de 8 letras mínimo, borrado seguro de la cuenta a medias).
+- `qa-crear-empleado` (QA v9) tampoco tiene la contraseña de 8 letras.
+- `enviar-notificacion` (QA v9) tiene cosas que la rama no tiene: límite de espera de 12 s por aviso y la prueba AUD-010. Vienen de un cambio que después se revirtió en la rama.
+
+Para no quitar ni meter nada sin probar, en QA se desplegó **lo que ya había, más «Cocina»**:
+
+| Función | Antes | Ahora | Único cambio |
+|---|---|---|---|
+| `crear-cuenta-empleado` | v8 | v9 | «Cocina» en los cargos válidos |
+| `qa-crear-empleado` | v9 | v10 | «Cocina» en los cargos válidos |
+| `enviar-notificacion` | v9 | v10 | «Cocina» recibe Stock bajo, Lote caducado y Lote a punto de caducar |
+
+Cada archivo desplegado se comparó antes con la versión de git de la que salió (82ea5130, 01439bec y ff91046a): iguales salvo las líneas de «Cocina».
+
+**Antes de producción** hay que decidir qué versión de cada función se despliega allí. La diferencia entre la rama y lo desplegado es anterior a esta entrega.
+
