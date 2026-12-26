@@ -1,10 +1,10 @@
 # Avance de los arreglos
 
-## Entrega 5 · Llega a todos los equipos y se puede volver atrás · hecha en la rama, sin publicar
+## Entrega 5 · Llega a todos los equipos y se puede volver atrás · publicada el 26/12/2026
 
 Arregla A14, A15, el historial de A19 y A31.
 
-Probada en QA-A2; no está en producción. Trae **una migración nueva que solo lee**: `supabase/migrations/20261230100000_apar5_apariencia_historial.sql`. Está aplicada en QA (26/12/2026), no en producción. Para quitarla está `supabase/production-migrations/apariencia/RAP5_deshacer_apar5_historial.sql`, que borra solo esa lectura. El historial que ya guarda el servidor no se toca. Mientras la migración no esté, el programa funciona igual y la lista de cambios dice «Los cambios anteriores todavía no están disponibles.»
+Probada en QA-A2 y publicada en producción el 26/12/2026. Trae **una migración nueva que solo lee**: `supabase/migrations/20261230100000_apar5_apariencia_historial.sql`. Está aplicada en QA y en producción (26/12/2026). Para quitarla está `supabase/production-migrations/apariencia/RAP5_deshacer_apar5_historial.sql`, que borra solo esa lectura. El historial que ya guarda el servidor no se toca. Mientras la migración no esté, el programa funciona igual y la lista de cambios dice «Los cambios anteriores todavía no están disponibles.»
 
 ### Qué cambia para quien usa el programa
 
@@ -109,9 +109,19 @@ posterior (las dos solo leen), deshacer, orden y huellas. Primero la migración 
   deshacer sin la migración, todo bien. Con datos ficticios, la Propietario ve sus cambios; Cajero/a y sin sesión no.
 - **Prueba nueva:** `tests/rediseno/apar5-paquete-produccion-contract.mjs` ata el paquete a la migración
   (huellas, solo lectura, permisos y orden). Falló antes de escribir el README; ahora pasa.
-- **Falta:** autorización para aplicar la migración en producción y para fusionar y publicar el programa.
 
-## Entrega 4 · El logo, donde importa · hecha en la rama, sin publicar
+## Publicación (26/12/2026)
+
+Con el visto bueno del propietario:
+
+- **Migración en producción:** comprobación previa justo antes, sin cambios (`true / true / true`, recuentos 1 / 0 / 4). Aplicada con `apply_migration` (`apar5_apariencia_historial`), sin error. Comprobación posterior: 10 de 10, recuentos iguales.
+- **Programa:** PR [Plopezm1990/Almacen#322](https://github.com/Plopezm1990/Almacen/pull/322) (rama → `main`) fusionada con las comprobaciones en verde. PR [Plopezm1990/Almacen#323](https://github.com/Plopezm1990/Almacen/pull/323) (`main` → `release`) fusionada a las 11:48 UTC, con todas las comprobaciones en verde, `node-y-postgres` y `gate-final` incluidas.
+- A las 11:49 UTC producción ya pedía `fuente.js`, `la-apariencia.js`, `la-apariencia.css` y `la-apariencia-editor.js` con `?v=apar5-20261226`. El motor publicado llama a la lectura del historial.
+- **Chromium contra producción, sin entrar:** pantalla de entrada en Órbita, motor de apariencia con la lectura del historial, sin el botón de apariencia (correcto antes de entrar) y sin errores.
+
+**Las entregas 1 a 5 están publicadas.** Queda por ver, con datos reales: el ticket con logo en una impresora de 80 mm y la prueba con propietarios reales.
+
+## Entrega 4 · El logo, donde importa · publicada el 26/12/2026
 
 Arregla A12, A13, A24 y A25.
 
@@ -160,7 +170,7 @@ No está en QA ni en producción. No toca la base de datos. El logo se sigue gua
 - Imprimir un ticket en una impresora real de 80 mm.
 - **Riesgo:** medio. Lo que más se nota sin abrir nada: el logo del negocio en el menú en lugar del de L&A, y el PDF del inventario con cabecera blanca.
 
-## Entrega 3 · Ventana nueva · hecha en la rama, sin publicar
+## Entrega 3 · Ventana nueva · publicada el 26/12/2026
 
 Arregla A07, A08, A09, A10, A16, A17, A20, A26, A27, A29 y A30, y A11 en parte. A18 no se hace, por decisión del propietario.
 
@@ -229,7 +239,7 @@ No está en QA ni en producción. No toca la base de datos ni lo que cada empres
 - La aceptación del plan (5 propietarios, 4 terminan en menos de 5 minutos) está pendiente; necesita personas reales.
 - **Riesgo:** medio. Sin abrir la ventana, lo que se nota es la barra de prueba nueva, «Apariencia de la empresa» en Organización y los nombres en Ascua y Pase.
 
-## Entrega 2 · La ventana dice la verdad · hecha en la rama, sin publicar
+## Entrega 2 · La ventana dice la verdad · publicada el 26/12/2026
 
 Arregla A05, A06, A21, A22, A23, A32 y A33. A28 ya quedó arreglado en la entrega 1.
 
@@ -289,7 +299,7 @@ Antes del arreglo fallaban 18 de las 24; ahora pasan todas.
 - **Riesgo:** bajo. Lo único que se nota sin abrir la ventana es que desaparecen el botón «Oscuro» y la etiqueta «Producción», y que Sello y Ascua cambian de letra en los títulos.
 - **Volver atrás:** publicar la versión anterior. No hay nada que deshacer en la base de datos.
 
-## Entrega 1 · El color llega a todo y siempre se lee · hecha en la rama, sin publicar
+## Entrega 1 · El color llega a todo y siempre se lee · publicada el 26/12/2026
 
 Arregla A01, A02, A03 y A04, juntos como pedía el plan. De paso arregla A28 (el nombre del local en el menú de Claro no se leía) y tres textos más que no se leían y que encontró la medición.
 
