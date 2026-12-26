@@ -9,8 +9,8 @@ Estado el 25/12/2026:
 - entrega 5 (lotes, INV-14): servidor y pantalla hechos; migración aplicada en QA y probada en QA-A2 el
   25/12/2026; **completa en producción** el 25/12/2026: migración aplicada (posterior 36 de 36) y
   programa publicado (PR 312 a `main` y PR 313 a `release`);
-- entrega 6 (comparador de proveedores, INV-27): **pantalla hecha el 26/12/2026, sin migración**.
-  Falta probarla en QA-A2 y publicarla. La fase 4 no está terminada.
+- entrega 6 (comparador de proveedores, INV-27): **pantalla hecha y probada en QA-A2 el 26/12/2026, sin migración**.
+  Falta publicarla. La fase 4 no está terminada.
   Orden propuesto con la fase 5 en [21_PLAN_FASE_5.md](21_PLAN_FASE_5.md).
 
 | Entrega | Tarea | Qué cambia | Estado | Pruebas |
@@ -2661,8 +2661,38 @@ Empezada el 26/12/2026. Plan en `19_PLAN_FASE_4.md`, «Entrega 6».
     frente a 10,00 €/l (+11,1 %).
 - Batería completa: 551 de 551 en verde.
 
+### Prueba en QA-A2 (26/12/2026)
+
+Con el visto bueno del propietario. Web de la rama construida en el equipo (`fuente.js?v=inv27-20261226`),
+cuenta de pruebas reactivada solo durante la prueba, a 1440, 820 y 390 px. Las lecturas pasaban y cualquier
+escritura se bloqueaba.
+
+**Comprobación previa.** QA estaba igual que en la foto de referencia de la fase 5. QA-A2 tiene 8 albaranes
+confirmados, todos del mismo proveedor, con 8 líneas de 5 productos.
+
+| Qué se miró | Resultado en los tres anchos |
+|---|---|
+| Proveedores enseña «Lista de proveedores» (marcado) y «Comparar precios» | Sí, los dos de 44 px |
+| Al abrir el comparador con el filtro puesto | «Ningún producto se compra todavía a dos proveedores» y cómo ver el resto |
+| Al quitar el filtro | 5 tarjetas, cada una con «Solo se compra a un proveedor» |
+| Precios frente a la base de datos (importe ÷ unidades y coste de recepción de cada línea) | Coinciden: 1,00 €/kg en los cuatro productos por kilo y 0,50 €/unidad en el de unidades; número de compras y «Mismo precio que la compra anterior» correctos |
+| Buscar algo que no existe | «Ningún producto coincide con «…»» |
+| Volver a «Lista de proveedores» | Vuelve la lista |
+| Letra mínima, desborde, errores de página, peticiones a producción | 12 px, ninguno, ninguno, ninguna |
+
+El comparador aparece al instante (unos 70 ms). Las escrituras bloqueadas fueron las del arranque en un
+equipo nuevo, ya apuntadas para revisar aparte (`inv09_reconciliar_stock`, `enviar-notificacion`,
+`abc_productos_guardar_lista` y `clientes_empresa`). El comparador no escribe nada. Al bloquear el guardado del
+catálogo sale el aviso rojo «Un cambio no se ha podido guardar (catálogo de productos)». Es efecto de la prueba.
+
+Con un solo proveedor en QA no se pudo ver una comparación entre dos proveedores con datos de QA. Eso lo cubren
+la prueba automática y Chromium con datos inventados (apartado anterior).
+
+**Cierre.** Cuenta desactivada otra vez: bloqueada, sin membresía ni perfil activos, contraseña aleatoria y 0
+sesiones. Foto posterior idéntica a la previa: stock de QA-A1 y QA-A2, movimientos 1588/120, registro 899/7,
+11 albaranes, último movimiento 1890, pagos de QA-A1, productos, almacenamiento de la empresa, listas, lotes y
+mermas pendientes. La clave temporal y la web construida se borraron.
+
 ### Siguiente paso
 
-Probar en QA-A2 con la cuenta de pruebas, que tiene 11 albaranes confirmados de un solo proveedor: se verá el
-comparador con un proveedor por producto y la lista vacía con el filtro puesto. No guarda nada. Después,
-publicar. No hay migración que aplicar.
+Publicar: PR de la rama a `main` y de `main` a `release`. No hay migración que aplicar en producción.
