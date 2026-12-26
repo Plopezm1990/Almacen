@@ -140,15 +140,19 @@ const montarCierre = (env, props = {}) => montar(React.createElement(mod.CocinaA
   productos: [], local: { id: env.L }, configEmpresa: { id: env.E }, listarEstacionesA10: env.A, rolPerfil: env.s.rol,
   listarComandasA10: async () => ({ ok: true, comandas: [] }), crearEstacionA10: async () => ({ ok: true }), actualizarEstacionA10: async () => ({ ok: true }),
   asignarProductoEstacionA10: async () => ({ ok: true }), enviarCambioComandaA10: async () => ({ ok: true }), reimprimirComandaA10: async () => ({ ok: true }), resolverMermaComandaA10: async () => ({ ok: true }),
+  // Entrega 2D de apariencia (AP-07): el cierre de caja se pinta en la pantalla Caja, con CocinaA10 en modo caja.
+  soloCierre: true,
   ...props
 }));
+// Desde la 2D el cierre ya no está tras «Mostrar gestión avanzada»; se pulsa solo si existe.
+const abrirAvanzada = async () => { const b = boton('Mostrar gestión avanzada'); if (b) await clic(b); };
 
 try {
   // ================= H-38b · pantalla de cierre =================
   {
     const env = entorno({ rol: 'Cajero/a', ventasSinDocumento: [5, 7.5] });
     await montarCierre(env);
-    await clic(boton('Mostrar gestión avanzada'));
+    await abrirAvanzada();
     await esperar(40);
     ok('B1 con dos ventas sin documento aparece el panel con su recuento', texto().includes('Ventas cobradas sin documento fiscal (2)'), texto().slice(0, 600));
     ok('B2 cada venta tiene su botón «Emitir documento pendiente» y se ve su importe', botones('Emitir documento pendiente').length === 2 && texto().includes('€5,00') && texto().includes('€7,50'), texto().slice(0, 800));
@@ -172,7 +176,7 @@ try {
     // Sin ventas pendientes no hay panel.
     const env = entorno({ rol: 'Cajero/a', ventasSinDocumento: [] });
     await montarCierre(env);
-    await clic(boton('Mostrar gestión avanzada'));
+    await abrirAvanzada();
     await esperar(40);
     ok('B10 sin ventas pendientes no se ve el panel ni el botón', !texto().includes('Ventas cobradas sin documento') && botones('Emitir documento pendiente').length === 0, texto().slice(0, 500));
   }
@@ -180,7 +184,7 @@ try {
     // La emisión falla: se dice por qué y la venta sigue en la lista (no se da por emitida).
     const env = entorno({ rol: 'Cajero/a', ventasSinDocumento: [3], emisionFalla: true });
     await montarCierre(env);
-    await clic(boton('Mostrar gestión avanzada'));
+    await abrirAvanzada();
     await esperar(40);
     await clic(botones('Emitir documento pendiente')[0]);
     ok('B11 si el servidor rechaza la emisión, la venta sigue pendiente y no aparece «Documento emitido»',
@@ -191,7 +195,7 @@ try {
     // La lista no se puede leer: no se inventa nada.
     const env = entorno({ rol: 'Cajero/a', ventasSinDocumento: [4], listaFalla: true });
     await montarCierre(env);
-    await clic(boton('Mostrar gestión avanzada'));
+    await abrirAvanzada();
     await esperar(40);
     ok('B13 si no se puede leer la lista no se pinta un panel inventado', !texto().includes('Ventas cobradas sin documento fiscal') && botones('Emitir documento pendiente').length === 0, texto().slice(0, 500));
   }
@@ -256,7 +260,7 @@ try {
       abrirSesionCajaA10: abrirSesion
     })));
     ok('A11 sin sesión abierta el esperado está «No disponible»', document.querySelector('[data-arqueo-esperado="error"]') !== null, document.querySelector('[data-arqueo-esperado]')?.outerHTML);
-    await clic(boton('Abrir sesión de caja'));
+    await clic(boton('Abrir caja'));
     await esperar(40);
     ok('A12 al abrir la sesión desde la pantalla, el esperado se pide de nuevo y aparece sin pulsar «Actualizar»', document.querySelector('[data-arqueo-esperado="ok"]')?.textContent === '€0,00', document.querySelector('[data-arqueo-esperado]')?.outerHTML);
   }
@@ -265,7 +269,7 @@ try {
   {
     const env = entorno({ rol: 'Propietario', esperado: 0, bloqueosProvisional: ['EFECTOS_PENDIENTES', 'PAGOS_PENDIENTES', 'VENTAS_SIN_DOCUMENTO'], ensayoBloqueos: ['EFECTOS_PENDIENTES', 'VENTAS_SIN_DOCUMENTO'] });
     await montarCierre(env);
-    await clic(boton('Mostrar gestión avanzada'));
+    await abrirAvanzada();
     await clic(boton('Iniciar cierre'));
     const contado = document.querySelector('input[type=number][step="0.01"]');
     const set = Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value').set;
@@ -289,7 +293,7 @@ try {
   {
     const env = entorno({ rol: 'Propietario', esperado: 0 });
     await montarCierre(env);
-    await clic(boton('Mostrar gestión avanzada'));
+    await abrirAvanzada();
     await esperar(40);
     const cab = () => document.querySelector('[data-f2-01-estado-confirmado]');
     ok('F2-01a con el servidor respondiendo, la cabecera dice «ABIERTA» y figura como confirmada', cab()?.textContent === 'Cierre de sesión de caja · ABIERTA' && cab()?.getAttribute('data-f2-01-estado-confirmado') === '1', cab()?.outerHTML);
@@ -301,7 +305,7 @@ try {
     const env = entorno({ rol: 'Propietario', esperado: 0 });
     env.A.consultarCierreCajaA10 = async () => ({ ok: false, error: 'terminal_sin_sesion_abierta' });
     await montarCierre(env);
-    await clic(boton('Mostrar gestión avanzada'));
+    await abrirAvanzada();
     await esperar(40);
     const cab = document.querySelector('[data-f2-01-estado-confirmado]');
     ok('F2-01c sin estado del servidor la cabecera NO dice «ABIERTA»: dice que el estado está sin confirmar', cab && cab.getAttribute('data-f2-01-estado-confirmado') === '0' && cab.textContent === 'Cierre de sesión de caja · estado sin confirmar desde este terminal' && !cab.textContent.includes('ABIERTA'), cab?.outerHTML);

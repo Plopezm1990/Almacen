@@ -1,15 +1,15 @@
 {
   "schema": "la-suite-puerta-ci-inventario-v1",
-  "total_inventory": 600,
+  "total_inventory": 601,
   "expected_counts": {
-    "active_contract": 580,
+    "active_contract": 581,
     "historical_expected_fail": 1,
     "utility": 14,
     "diagnostic": 5
   },
   "expected_environment_counts": {
     "node": {
-      "active_contract": 481,
+      "active_contract": 482,
       "historical_expected_fail": 0,
       "utility": 12,
       "diagnostic": 5
@@ -3032,6 +3032,11 @@
     },
     {
       "path": "tests/rediseno/ap2c-cocina-conexion-contract.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/rediseno/ap2d-caja-contract.mjs",
       "classification": "active_contract",
       "environment": "node"
     }

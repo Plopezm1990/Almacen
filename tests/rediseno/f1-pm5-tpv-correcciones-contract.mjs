@@ -52,7 +52,7 @@ for (const marca of [
   assert.match(fuente, /select\("id,estado,version,caja_id"\)/, 'el contexto del cierre debe leer caja_id de la sesión');
   assert.match(
     fuente,
-    /localId: localActivoId \|\| "",\s*localNombre: \(locales\.find\(\(l22\) => l22\.id === localActivoId\) \|\| \{\}\)\.nombre \|\| "",\s*irACierreCaja:/,
+    /localId: localActivoId \|\| "",\s*localNombre: \(locales\.find\(\(l22\) => l22\.id === localActivoId\) \|\| \{\}\)\.nombre \|\| "",\s*renderAbrirCerrarCaja:/,
     'la App debe pasar el local activo y su nombre al arqueo',
   );
   assert.match(fuente, /const nombresPM5 = await nombresContextoCierrePM5\(contexto\);/);
@@ -393,7 +393,7 @@ for (const marca of [
     assert.match(texto, /iniciarCierreSesionCajaA10, confirmarCierreProvisionalA10, finalizarCierreSesionCajaA10, reabrirCierreProvisionalA10, consultarCierreCajaA10: consultarCierreCajaA10Directo/, nombre);
     // Sin sesión abierta se distingue de «no identificada».
     assert.match(texto, /\? "Sin sesi\\xF3n abierta" : "No identificada"\)/, nombre);
-    assert.match(texto, /ni un cierre que consultar\. Para empezar, usa «Abrir sesión de caja»\./, nombre);
+    assert.match(texto, /ni un cierre que consultar\. Para empezar, usa «Abrir caja»\./, nombre);
   }
 }
 

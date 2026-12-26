@@ -218,8 +218,10 @@ const arqueoB = entre(bundle, "function ArqueoCaja(", "\nvar PLANTILLAS_TURNO", 
 assert.equal(arqueoR, arqueoB, "la pantalla ArqueoCaja es idéntica en ambas fuentes");
 assert.match(arqueoR, /abrirSesionCajaA10/, "ArqueoCaja recibe la apertura de sesión existente");
 assert.match(arqueoR, /data-c01-apertura-sesion/, "ArqueoCaja pinta la tarjeta de apertura");
-assert.match(arqueoR, /Abrir sesión de caja/, "ArqueoCaja muestra el botón de apertura");
-assert.match(arqueoR, /La sesión es la caja operativa del turno/, "ArqueoCaja explica la diferencia entre sesión y arqueo");
+// Entrega 2D de apariencia (AP-55): «Abrir caja» con una línea de ayuda; AP-07: Caja monta la pieza de abrir y cerrar.
+assert.match(arqueoR, /"Abriendo…" : "Abrir caja"\)/, "ArqueoCaja muestra el botón de apertura");
+assert.match(arqueoR, /"Cuenta el dinero que hay en el caj\\xF3n y escr\\xEDbelo\."/, "ArqueoCaja dice en una línea qué hacer");
+assert.match(arqueoR, /renderAbrirCerrarCaja\(/, "ArqueoCaja pinta la pieza de abrir y cerrar caja cuando la recibe");
 assert.match(bundle, /ArqueoCaja, \{ key: localActivoId \|\| "todos"[\s\S]*?abrirSesionCajaA10[, }]/, "la aplicación pasa la apertura a ArqueoCaja");
 
 // 8. El contrato vivo y la prueba de ejecución existen y cubren los casos exigidos.

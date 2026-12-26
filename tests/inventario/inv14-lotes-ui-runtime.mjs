@@ -75,7 +75,7 @@ for (const [nombre, t] of [['fuente', fuente], ['espejo', espejo]]) {
   const tpv = extraer(t, 'VentaRapida') || '';
   check(`E8 [${nombre}] la caja avisa al añadir un producto con un lote bloqueado, sin bloquear la venta`, tpv.includes('const avisoINV14 = avisoAlAgregarINV14(lotesBloqueadosINV14, producto);') && tpv.includes('if (avisoINV14) setAvisoLoteINV14(avisoINV14);') && tpv.includes('avisoLoteINV14 ? ') && tpv.includes('lotesBloqueadosINV14 = null'));
 }
-check('E9 index.html pide una versión nueva de fuente.js', /fuente\.js\?v=(inv14l1-20261225|f5e5h1-20261225|f5e6h1-20261225|lst1-20261226|inv27-20261226|apar1-20261226|apar2-20261226|apar3-20261226|apar4-20261226|apar5-20261226|ap1a-20261226|ap1b-20261226|ap2a-20261226|ap2b-20261226|ap2c-20261226)/.test(leer('index.html')));
+check('E9 index.html pide una versión nueva de fuente.js', /fuente\.js\?v=(inv14l1-20261225|f5e5h1-20261225|f5e6h1-20261225|lst1-20261226|inv27-20261226|apar1-20261226|apar2-20261226|apar3-20261226|apar4-20261226|apar5-20261226|ap1a-20261226|ap1b-20261226|ap2a-20261226|ap2b-20261226|ap2c-20261226|ap2d-20261226)/.test(leer('index.html')));
 if (faltan.length) { console.log(`\nINV14_LOTES_UI=FAIL (${fallos})`); process.exit(1); }
 
 // ---------- montaje ----------

@@ -298,7 +298,8 @@ var TAB_PRIORITIES_MOVIL = {
   "Propietario": ["dashboard", "venta", "caja", "resultados"],
   "Encargado": ["dashboard", "venta", "cocina", "fichaje"],
   "Est\xE1ndar": ["dashboard", "venta", "cocina", "fichaje"],
-  "Cajero/a": ["dashboard", "venta", "cocina", "fichaje"],
+  // AP-29 (entrega 2D de apariencia): el cajero tiene Caja en la barra de abajo.
+  "Cajero/a": ["dashboard", "venta", "caja", "fichaje"],
   "Camarero/a": ["dashboard", "venta", "cocina", "fichaje"],
   "Churrero/a": ["dashboard", "produccion", "cocina", "fichaje"],
   "B\xE1sico": ["dashboard", "venta", "fichaje"]
@@ -7863,7 +7864,7 @@ function GestionAlmacen() {
       movimientos: movimientosDelLocalActivo,
       setTab: cambiarTabPM15
     }
-  ), /* @__PURE__ */ import_react4.default.createElement(FranjaConexionAP28, null), /* @__PURE__ */ import_react4.default.createElement(AvisoModoLocalNoGuardaD19, null), /* @__PURE__ */ import_react4.default.createElement(AvisoCambiosModoLocalD19, { empresaId: empresaDelLocalActivo?.id || "", empresaNombre: empresaDelLocalActivo?.nombre || "", localId: localActivoId || "" }), tab === "venta" && (localInformeId && localActivoId === localInformeId ? /* @__PURE__ */ import_react4.default.createElement(VentaRapida, { productos: productosDelLocalActivo, venderCarrito: venderCarritoA02, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, asignarMesaCuentaA07, listarResponsablesCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, nombreResponsableActualA07: miPerfil?.nombre || nombreActivoEmpleado || "", anularVenta, puedeAnularVenta: !(typeof window !== "undefined" && window.__nubeActiva === true) || ["Propietario", "Encargado"].includes(String(miPerfil?.rol || "")), rolPerfil: miPerfil?.rol || "", movimientos: movimientosDelLocalActivo, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, registrarAuditoria, iniciarCobroCuentaF4, reintentarCobroF4, reanudarEmisionesPendientesF4, venderRapidoEfectivoA02, leerEstadoCobroF4, emitirCheckoutFiscalC07D, resolverTarjetaSimuladaQa, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, declararDatafonoF4, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, abrirSesionCajaA10, irACaja: () => setTab("caja"), irADevoluciones: puedeConsultarPantallaPM13("devoluciones") ? irADevolucionesDesdeTpv : null, aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCategoriasTpv, configurarCategoriasTpv, temaOscuro, setTemaOscuro, local: locales.find((l22) => l22.id === localActivoId) || null, configEmpresa: empresaDelLocalActivo, listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, mesaDestino: mesaDestinoTpv, lotesBloqueadosINV14: lotesBloqueadosTpvINV14, cerrarCuentasSinActividadA06, puedeLimpiarCuentasA06: typeof window !== "undefined" && window.__nubeActiva === true && ["Propietario", "Encargado"].includes(String(miPerfil?.rol || "")), cargarSalaDestino: () => cargarMapaSalaA07({ paraPanel: true }), listarCuentasAparcadasA06, unirCuentasA08 }) : /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement(Card, { className: "p-5 mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[16px] font-semibold mb-2" }, "TPV"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]", style: { color: C2.inkSoft } }, "El TPV no puede abrirse en Todos los locales. Selecciona un local concreto: cada venta, stock y caja pertenecen a un único local.")), /* @__PURE__ */ import_react4.default.createElement(SelectorLocalInformes, { locales: localesEmpresaActiva, empresas, empresaActivaId: empresaDelLocalActivo?.id || "", onCambiarEmpresa: seleccionarContextoEmpresaPM32, valor: localInformeId, onChange: seleccionarContextoLocal }))), tab === "cocina" && /* @__PURE__ */ import_react4.default.createElement(CocinaA10, { productos: productosDelLocalActivo, local: localActivoId ? locales.find((l22) => l22.id === localActivoId) || null : null, configEmpresa: empresaDelLocalActivo, listarEstacionesA10, listarComandasA10, crearEstacionA10, actualizarEstacionA10, asignarProductoEstacionA10, enviarCambioComandaA10, reimprimirComandaA10, confirmarRecepcionComandaA10, resolverMermaComandaA10, rolPerfil: miPerfil?.rol || "", pedidoDestino: pedidoDestinoCocina, limpiarPedidoDestino: () => setPedidoDestinoCocina(null) }), tab === "encargos" && /* @__PURE__ */ import_react4.default.createElement(
+  ), /* @__PURE__ */ import_react4.default.createElement(FranjaConexionAP28, null), /* @__PURE__ */ import_react4.default.createElement(AvisoModoLocalNoGuardaD19, null), /* @__PURE__ */ import_react4.default.createElement(AvisoCambiosModoLocalD19, { empresaId: empresaDelLocalActivo?.id || "", empresaNombre: empresaDelLocalActivo?.nombre || "", localId: localActivoId || "" }), tab === "venta" && (localInformeId && localActivoId === localInformeId ? /* @__PURE__ */ import_react4.default.createElement(VentaRapida, { productos: productosDelLocalActivo, venderCarrito: venderCarritoA02, enviarPedidoA05, leerPedidoOperativoA05, accionPedidoA05, recuperarCuentaA06, cargarMapaSalaA07, asignarMesaCuentaA07, listarResponsablesCuentaA07, moverMesaCuentaA07, cambiarResponsableCuentaA07, nombreResponsableActualA07: miPerfil?.nombre || nombreActivoEmpleado || "", anularVenta, puedeAnularVenta: !(typeof window !== "undefined" && window.__nubeActiva === true) || ["Propietario", "Encargado"].includes(String(miPerfil?.rol || "")), rolPerfil: miPerfil?.rol || "", movimientos: movimientosDelLocalActivo, listarCuentasRepartoA08, moverCantidadLineaCuentaA08, registrarAuditoria, iniciarCobroCuentaF4, reintentarCobroF4, reanudarEmisionesPendientesF4, venderRapidoEfectivoA02, leerEstadoCobroF4, emitirCheckoutFiscalC07D, resolverTarjetaSimuladaQa, leerConfiguracionEmisionC07D, leerEstadoFiscalC07D, declararDatafonoF4, abrirIncidenciaCobroF4, resolverIncidenciaCobroF4, abrirSesionCajaA10, irACaja: () => setTab("caja"), irADevoluciones: puedeConsultarPantallaPM13("devoluciones") ? irADevolucionesDesdeTpv : null, aplicarDescuentoCuentaA09, listarAutorizacionesDescuentoA09, resolverAutorizacionDescuentoA09, listarCategoriasTpv, configurarCategoriasTpv, temaOscuro, setTemaOscuro, local: locales.find((l22) => l22.id === localActivoId) || null, configEmpresa: empresaDelLocalActivo, listarModalidadesA02, leerContextoCuentaA02, respuestaErrorA06, mesaDestino: mesaDestinoTpv, lotesBloqueadosINV14: lotesBloqueadosTpvINV14, cerrarCuentasSinActividadA06, puedeLimpiarCuentasA06: typeof window !== "undefined" && window.__nubeActiva === true && ["Propietario", "Encargado"].includes(String(miPerfil?.rol || "")), cargarSalaDestino: () => cargarMapaSalaA07({ paraPanel: true }), listarCuentasAparcadasA06, unirCuentasA08 }) : /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement(Card, { className: "p-5 mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[16px] font-semibold mb-2" }, "TPV"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px]", style: { color: C2.inkSoft } }, "El TPV no puede abrirse en Todos los locales. Selecciona un local concreto: cada venta, stock y caja pertenecen a un único local.")), /* @__PURE__ */ import_react4.default.createElement(SelectorLocalInformes, { locales: localesEmpresaActiva, empresas, empresaActivaId: empresaDelLocalActivo?.id || "", onCambiarEmpresa: seleccionarContextoEmpresaPM32, valor: localInformeId, onChange: seleccionarContextoLocal }))), tab === "cocina" && /* @__PURE__ */ import_react4.default.createElement(CocinaA10, { productos: productosDelLocalActivo, local: localActivoId ? locales.find((l22) => l22.id === localActivoId) || null : null, configEmpresa: empresaDelLocalActivo, listarEstacionesA10, listarComandasA10, crearEstacionA10, actualizarEstacionA10, asignarProductoEstacionA10, enviarCambioComandaA10, reimprimirComandaA10, confirmarRecepcionComandaA10, resolverMermaComandaA10, rolPerfil: miPerfil?.rol || "", pedidoDestino: pedidoDestinoCocina, limpiarPedidoDestino: () => setPedidoDestinoCocina(null), onIrACaja: (!modoEmpleado || itemsPermitidosEmpleado.includes("caja")) && puedeConsultarPantallaPM13("caja") ? () => cambiarTabPM15("caja") : void 0 }), tab === "encargos" && /* @__PURE__ */ import_react4.default.createElement(
     Encargos,
     {
       encargosPendientes: encargosPendientesDelLocalActivo,
@@ -7931,13 +7932,7 @@ function GestionAlmacen() {
         setTab("pagos");
       }
     }
-  ), tab === "libroiva" && /* @__PURE__ */ import_react4.default.createElement(LibroIva, { movimientos: movimientosInforme, productos: productosInforme, albaranes: albaranesInforme, proveedorPorId, facturasDirectas: facturasDirectasInforme }), tab === "caja" && /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement(LineaActualizadoA54, { hora: horaDatosA54 }), /* @__PURE__ */ import_react4.default.createElement(ArqueoCaja, { key: localActivoId || "todos", movimientos: movimientosDelLocalActivo, arqueos: arqueosDelLocalActivo, addArqueo, deleteArqueo, encargos: encargosDelLocalActivo, movimientosCaja: movimientosCajaDelLocalActivo, registrarMovimientoCaja, eliminarMovimientoCaja, leerBorradorArqueo, leerBorradorMovimientoCaja, abrirSesionCajaA10, consultarEsperadoServidor: modoSincronizadoPM08() ? consultarEsperadoCajaA24 : null, iniciarCierreSesionCajaA10, confirmarCierreProvisionalA10, finalizarCierreSesionCajaA10, reabrirCierreProvisionalA10, consultarCierreCajaA10, registrarDiferenciaCajaA10, decidirDiferenciaCajaA10, empresaId: empresaDelLocalActivo?.id || "", localId: localActivoId || "", localNombre: (locales.find((l22) => l22.id === localActivoId) || {}).nombre || "", irACierreCaja: () => {
-      try {
-        window.sessionStorage.setItem("la_suite_abrir_gestion_cocina_v1", "1");
-      } catch (error) {
-      }
-      setTab("cocina");
-    } })), tab === "tesoreria" && /* @__PURE__ */ import_react4.default.createElement(Tesoreria, { proyeccionTesoreria, promedioDiarioVentas }), tab === "estacionalidad" && /* @__PURE__ */ import_react4.default.createElement(Estacionalidad, { ingresosPorMes }), tab === "turnos" && /* @__PURE__ */ import_react4.default.createElement(
+  ), tab === "libroiva" && /* @__PURE__ */ import_react4.default.createElement(LibroIva, { movimientos: movimientosInforme, productos: productosInforme, albaranes: albaranesInforme, proveedorPorId, facturasDirectas: facturasDirectasInforme }), tab === "caja" && /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement(LineaActualizadoA54, { hora: horaDatosA54 }), /* @__PURE__ */ import_react4.default.createElement(ArqueoCaja, { key: localActivoId || "todos", movimientos: movimientosDelLocalActivo, arqueos: arqueosDelLocalActivo, addArqueo, deleteArqueo, encargos: encargosDelLocalActivo, movimientosCaja: movimientosCajaDelLocalActivo, registrarMovimientoCaja, eliminarMovimientoCaja, leerBorradorArqueo, leerBorradorMovimientoCaja, abrirSesionCajaA10, consultarEsperadoServidor: modoSincronizadoPM08() ? consultarEsperadoCajaA24 : null, iniciarCierreSesionCajaA10, confirmarCierreProvisionalA10, finalizarCierreSesionCajaA10, reabrirCierreProvisionalA10, consultarCierreCajaA10, registrarDiferenciaCajaA10, decidirDiferenciaCajaA10, empresaId: empresaDelLocalActivo?.id || "", localId: localActivoId || "", localNombre: (locales.find((l22) => l22.id === localActivoId) || {}).nombre || "", renderAbrirCerrarCaja: modoSincronizadoPM08() ? (alCambiar) => /* @__PURE__ */ import_react4.default.createElement(CocinaA10, { productos: [], local: localActivoId ? locales.find((l22) => l22.id === localActivoId) || null : null, configEmpresa: empresaDelLocalActivo, listarEstacionesA10, rolPerfil: miPerfil?.rol || "", soloCierre: true, onCambioSesion: alCambiar }) : null })), tab === "tesoreria" && /* @__PURE__ */ import_react4.default.createElement(Tesoreria, { proyeccionTesoreria, promedioDiarioVentas }), tab === "estacionalidad" && /* @__PURE__ */ import_react4.default.createElement(Estacionalidad, { ingresosPorMes }), tab === "turnos" && /* @__PURE__ */ import_react4.default.createElement(
     Turnos,
     {
       empleados: empleadosDelLocalActivo,
@@ -8118,7 +8113,8 @@ function GestionAlmacen() {
     setOrigenDevolucionOrbita("proveedor");
     return true;
   };
-  const pestanasFijasMovil = pick(TAB_PRIORITIES_MOVIL[rolNavegacionMovil] || ["dashboard"]);
+  // AP-29 (entrega 2D de apariencia): el cajero cobra; para él la pestaña de venta se llama «TPV».
+  const pestanasFijasMovil = pick(TAB_PRIORITIES_MOVIL[rolNavegacionMovil] || ["dashboard"]).map((it2) => rolNavegacionMovil === "Cajero/a" && it2.id === "venta" ? { ...it2, etiquetaBarra: "TPV" } : it2);
   const ambitoRumbo = miPerfilUsuarioId && empresaDelLocalActivo?.id
     ? JSON.stringify([miPerfilUsuarioId, empresaDelLocalActivo.id, localActivoId, miPerfil?.rol, usuarioActivoId]) : null;
   return /* @__PURE__ */ import_react4.default.createElement("div", { "data-tema": temaOscuro ? "oscuro" : "claro", "data-la-contenedor": disenoNavegacion || undefined, style: { background: C2.bg, color: C2.ink, fontFamily: "'IBM Plex Sans', ui-sans-serif, system-ui" }, className: "w-full min-h-[700px] flex flex-col md:flex-row text-[14px]" }, /* @__PURE__ */ import_react4.default.createElement(SaltarContenidoAP1B, null), fallosGuardado.length > 0 && /* @__PURE__ */ import_react4.default.createElement(
@@ -20949,7 +20945,7 @@ function NavInferiorOrbitaEspacios({ tab, setTab, grupos, pestanasFijas, mostrar
   // AP-1A (AP-44): si la pantalla abierta no está en la barra, se enciende «Más» (antes no se encendía ninguna).
   const masActivoAP1A = !pestanasFijas.some((p) => p.id === tab);
   return h(import_react4.default.Fragment, null,
-    h("div", { "data-la-barra-inferior": "", className: "md:hidden flex shrink-0 la-orbita-bottom-nav", style: { background: C2.surface, borderTop: `1px solid ${C2.line}` } }, pestanasFijas.map((it2) => { const Icon2 = it2.icon; const active = tab === it2.id; return h("button", { key: it2.id, type: "button", "aria-current": active ? "page" : undefined, onClick: () => setTab(it2.id), className: "flex-1 flex flex-col items-center gap-0.5 py-2 relative", style: { minHeight: 48 } }, active && h("span", { className: "absolute top-0 left-1/2 -translate-x-1/2 rounded-b", style: { width: 22, height: 2.5, background: C2.accentFill } }), h(Icon2, { size: 20, color: active ? C2.accent : C2.inkSoft }), h("span", { className: "text-[10.5px] font-medium", style: { color: active ? C2.accent : C2.inkSoft } }, ETIQUETA_PESTANA[it2.id] || it2.label)); }), h("button", { type: "button", onClick: abrirDirectorio, "aria-current": masActivoAP1A ? "page" : undefined, className: "flex-1 flex flex-col items-center gap-0.5 py-2", style: { minHeight: 48 } }, h(Ellipsis, { size: 20, color: masActivoAP1A ? C2.accent : C2.inkSoft }), h("span", { className: "text-[10.5px] font-medium", style: { color: masActivoAP1A ? C2.accent : C2.inkSoft } }, "Más"))),
+    h("div", { "data-la-barra-inferior": "", className: "md:hidden flex shrink-0 la-orbita-bottom-nav", style: { background: C2.surface, borderTop: `1px solid ${C2.line}` } }, pestanasFijas.map((it2) => { const Icon2 = it2.icon; const active = tab === it2.id; return h("button", { key: it2.id, type: "button", "aria-current": active ? "page" : undefined, onClick: () => setTab(it2.id), className: "flex-1 flex flex-col items-center gap-0.5 py-2 relative", style: { minHeight: 48 } }, active && h("span", { className: "absolute top-0 left-1/2 -translate-x-1/2 rounded-b", style: { width: 22, height: 2.5, background: C2.accentFill } }), h(Icon2, { size: 20, color: active ? C2.accent : C2.inkSoft }), h("span", { className: "text-[10.5px] font-medium", style: { color: active ? C2.accent : C2.inkSoft } }, it2.etiquetaBarra || ETIQUETA_PESTANA[it2.id] || it2.label)); }), h("button", { type: "button", onClick: abrirDirectorio, "aria-current": masActivoAP1A ? "page" : undefined, className: "flex-1 flex flex-col items-center gap-0.5 py-2", style: { minHeight: 48 } }, h(Ellipsis, { size: 20, color: masActivoAP1A ? C2.accent : C2.inkSoft }), h("span", { className: "text-[10.5px] font-medium", style: { color: masActivoAP1A ? C2.accent : C2.inkSoft } }, "Más"))),
     abierto && h(Modal, { onClose: () => { setAbierto(false); setVista("espacios"); setModulo(null); }, title: vista === "modulo" && modulo ? modulo.titulo : vista === "todos" ? "Todos los módulos" : "Más" }, contenidoModal)
   );
 }
@@ -21002,7 +20998,7 @@ function NavInferior({ tab, setTab, grupos, pestanasFijas, mostrarEnlaceDevoluci
       { key: it2.id, type: "button", "aria-current": active ? "page" : undefined, onClick: () => setTab(it2.id), className: "flex-1 flex flex-col items-center gap-0.5 py-2 relative", style: { minHeight: 48 } },
       active && /* @__PURE__ */ import_react4.default.createElement("span", { className: "absolute top-0 left-1/2 -translate-x-1/2 rounded-b", style: { width: 22, height: 2.5, background: C2.accentFill } }),
       /* @__PURE__ */ import_react4.default.createElement(Icon2, { size: 20, color: active ? C2.accent : C2.inkSoft }),
-      /* @__PURE__ */ import_react4.default.createElement("span", { className: "text-[10.5px] font-medium", style: { color: active ? C2.accent : C2.inkSoft } }, ETIQUETA_PESTANA[it2.id] || it2.label),
+      /* @__PURE__ */ import_react4.default.createElement("span", { className: "text-[10.5px] font-medium", style: { color: active ? C2.accent : C2.inkSoft } }, it2.etiquetaBarra || ETIQUETA_PESTANA[it2.id] || it2.label),
       !!it2.badge && /* @__PURE__ */ import_react4.default.createElement("span", { className: "absolute top-1.5 right-[28%] w-2 h-2 rounded-full", style: { background: C2.red } })
     );
   }), /* @__PURE__ */ import_react4.default.createElement(
@@ -32024,7 +32020,7 @@ function useCajaAperturaC01(abrir) {
   return { cajaId, render, refrescar, info };
 }
 
-function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, encargos = [], movimientosCaja = [], registrarMovimientoCaja, eliminarMovimientoCaja, leerBorradorArqueo, leerBorradorMovimientoCaja, abrirSesionCajaA10, consultarEsperadoServidor, iniciarCierreSesionCajaA10, confirmarCierreProvisionalA10, finalizarCierreSesionCajaA10, reabrirCierreProvisionalA10, consultarCierreCajaA10, registrarDiferenciaCajaA10, decidirDiferenciaCajaA10, irACierreCaja = null, empresaId = "", localId = "", localNombre = "" }) {
+function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, encargos = [], movimientosCaja = [], registrarMovimientoCaja, eliminarMovimientoCaja, leerBorradorArqueo, leerBorradorMovimientoCaja, abrirSesionCajaA10, consultarEsperadoServidor, iniciarCierreSesionCajaA10, confirmarCierreProvisionalA10, finalizarCierreSesionCajaA10, reabrirCierreProvisionalA10, consultarCierreCajaA10, registrarDiferenciaCajaA10, decidirDiferenciaCajaA10, renderAbrirCerrarCaja = null, empresaId = "", localId = "", localNombre = "" }) {
   const h3 = import_react4.default.createElement;
   const valoresDenominacionCompleta = [500, 200, 100, 50, 20, 10, 5, 2, 1, 0.5, 0.2, 0.1, 0.05, 0.02, 0.01];
   const imagenDenominacion = (valor) => valor >= 5 ? `./assets/euro/banknotes/banknote-${valor}.jpg` : `./assets/euro/coins/coin-${valor < 1 ? valor.toFixed(2) : valor}.png`;
@@ -32477,24 +32473,22 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
     "div",
     { className: "w-full max-w-[1440px] mx-auto", "data-arqueo-responsive": "1" },
     h3(SectionTitle, null, "Arqueo de caja"),
-    typeof abrirSesionCajaA10 === "function" ? h3(Card, { className: "mb-4", "data-c01-apertura-sesion": "1", style: { background: C2.accentSoft, border: "none" } },
-      h3("div", { className: "text-[12.5px] font-semibold mb-1" }, "Apertura de sesión de caja"),
-      h3("div", { className: "text-[11.5px] mb-3", style: { color: C2.inkSoft } }, "La sesión es la caja operativa del turno. El arqueo que aparece debajo es el cierre y contado diario; son pasos distintos. Introduce el fondo inicial para abrir la sesión desde aquí."),
+    // AP-07 (entrega 2D de apariencia): abrir y cerrar la caja sin salir de Caja, con la pieza de cierre de siempre.
+    typeof renderAbrirCerrarCaja === "function" ? h3("div", { "data-ap07-caja": "1" }, renderAbrirCerrarCaja(() => setRefrescoEsperado((n2) => n2 + 1))) : null,
+    typeof renderAbrirCerrarCaja !== "function" && typeof abrirSesionCajaA10 === "function" ? h3(Card, { className: "mb-4", "data-c01-apertura-sesion": "1", style: { background: C2.accentSoft, border: "none" } },
+      h3("div", { className: "text-[12.5px] font-semibold mb-1" }, "Abrir caja"),
+      // AP-55: una línea de ayuda en vez de explicar «sesión» y «arqueo».
+      h3("div", { className: "text-[12px] mb-3", style: { color: C2.inkSoft } }, "Cuenta el dinero que hay en el caj\xF3n y escr\xEDbelo."),
       seleccionCaja.render(abriendoSesion),
-      h3(Field, { label: "Fondo inicial (€)" }, h3(Input, { type: "number", min: "0", step: "0.01", value: fondoInicialSesion, disabled: abriendoSesion, onChange: (e2) => setFondoInicialSesion(e2.target.value) })),
-      h3(Btn, { small: true, onClick: abrirSesion, disabled: abriendoSesion || !seleccionCaja.cajaId || !String(fondoInicialSesion).trim() }, abriendoSesion ? "Abriendo…" : "Abrir sesión de caja"),
+      h3(Field, { label: "Dinero en el caj\xF3n (€)" }, h3(Input, { type: "number", min: "0", step: "0.01", value: fondoInicialSesion, disabled: abriendoSesion, onChange: (e2) => setFondoInicialSesion(e2.target.value) })),
+      h3(Btn, { small: true, onClick: abrirSesion, disabled: abriendoSesion || !seleccionCaja.cajaId || !String(fondoInicialSesion).trim() }, abriendoSesion ? "Abriendo…" : "Abrir caja"),
       // AP-1B (AP-49): el botón desactivado dice qué falta.
-      !abriendoSesion && (!seleccionCaja.cajaId || !String(fondoInicialSesion).trim()) ? h3("p", { className: "text-[12px] mt-2", style: { color: C2.inkSoft } }, !seleccionCaja.cajaId ? "Elige una caja para abrir la sesi\xF3n." : "Escribe el fondo inicial para abrir la sesi\xF3n.") : null,
+      !abriendoSesion && (!seleccionCaja.cajaId || !String(fondoInicialSesion).trim()) ? h3("p", { className: "text-[12px] mt-2", style: { color: C2.inkSoft } }, !seleccionCaja.cajaId ? "Elige una caja para abrirla." : "Escribe el dinero del caj\xF3n para abrir la caja.") : null,
       errorSesion ? h3("div", { role: "alert", className: "text-[12px] mt-2", style: { color: C2.red } }, errorSesion) : null,
       exitoSesion ? h3("div", { role: "status", className: "text-[12px] mt-2", style: { color: C2.accent } }, exitoSesion) : null
     ) : null,
-    // H-25 (auditoria del TPV): el cierre de la sesion de caja estaba solo en Cocina y comandas > gestion avanzada. Una entrada «Cerrar caja» desde aqui.
-    typeof irACierreCaja === "function" ? h3(Card, { className: "mb-4", "data-cierre-caja-entrada": "1" },
-      h3("div", { className: "text-[12.5px] font-semibold mb-1" }, "Cerrar caja"),
-      h3("div", { className: "text-[11.5px] mb-3", style: { color: C2.inkSoft } }, "El cierre de la sesi\u00f3n de caja del turno (contar, justificar diferencias y cerrar) se hace en Cocina y comandas, en la gesti\u00f3n avanzada. Este bot\u00f3n te lleva directo."),
-      h3(Btn, { small: true, variant: "ghost", onClick: irACierreCaja }, "Ir al cierre de la sesi\u00f3n de caja")
-    ) : null,
-    typeof iniciarCierreSesionCajaA10 === "function" ? h3(Card, { className: "mb-4", "data-arqueo-cierre-flujo": "1", style: { background: C2.bg } },
+    // H-25 y AP-07: el enlace a Cocina ya no hace falta; la caja se cierra aquí arriba.
+    typeof renderAbrirCerrarCaja !== "function" && typeof iniciarCierreSesionCajaA10 === "function" ? h3(Card, { className: "mb-4", "data-arqueo-cierre-flujo": "1", style: { background: C2.bg } },
       h3("div", { className: "text-[12.5px] font-semibold mb-1" }, "Flujo de cierre de sesión"),
       h3("div", { className: "text-[11.5px] mb-2", style: { color: C2.inkSoft } }, "Guardar arqueo registra el conteo. El cierre provisional bloquea la sesión para revisión y el definitivo la deja cerrada; son acciones distintas."),
       h3("div", { className: "text-[11.5px] mb-2", "data-arqueo-cierre-estado": estadoCierre?.sessionEstado || "cargando" }, estadoCierre?.sessionEstado === "ABIERTA" ? "Sesión abierta: inicia el cierre cuando hayas terminado de operar." : estadoCierre?.sessionEstado === "EN_CIERRE" ? "Cierre iniciado: confirma el provisional con el importe contado." : estadoCierre?.sessionEstado === "CIERRE_PROVISIONAL" ? "Cierre provisional: revisa diferencias y finaliza cuando esté autorizado." : estadoCierre?.sessionEstado === "CERRADA_FINAL" ? "Sesión cerrada definitivamente. El arqueo queda bloqueado." : estadoCierre?.estado === "ERROR" ? `Estado no disponible: ${estadoCierre.error}` : "Consultando el estado de la sesión…"),
@@ -32539,7 +32533,7 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
         h3("div", null, h3("div", { style: { color: C2.inkSoft } }, "Sesi\xF3n"), h3("div", { className: "font-semibold", "data-arqueo-contexto-sesion": "1" }, estadoCierre?.sessionId || estadoCierre?.session_id || esperadoServidor.sessionId ? ({ ABIERTA: "Abierta", EN_CIERRE: "En cierre", CIERRE_PROVISIONAL: "Cierre provisional", CERRADA_FINAL: "Cerrada" }[estadoCierre?.sessionEstado || esperadoServidor.sessionEstado] || "Identificada") : estadoCierre?.estado === "ERROR" ? (/no tiene una sesi[oó]n de caja abierta/i.test(String(estadoCierre.error || "")) ? "Sin sesi\xF3n abierta" : "No identificada") : "Consultando\u2026")),
         h3("div", null, h3("div", { style: { color: C2.inkSoft } }, "D\xEDa operativo"), h3("div", { className: "font-semibold" }, estadoCierre?.operating_day || estadoCierre?.operatingDay || esperadoServidor.operatingDay || fecha))
       ),
-      estadoCierre?.estado === "ERROR" && h3("div", { className: "text-[10.5px] mt-2", style: { color: C2.ink }, role: "status", "data-arqueo-contexto-motivo": "1" }, /no tiene una sesi[oó]n de caja abierta/i.test(String(estadoCierre.error || "")) ? "Este terminal no tiene ninguna sesi\xF3n de caja abierta ni un cierre que consultar. Para empezar, usa «Abrir sesión de caja»." : ["No se ha podido identificar la sesi\xF3n de caja de este terminal: ", estadoCierre.error || "motivo desconocido"]),
+      estadoCierre?.estado === "ERROR" && h3("div", { className: "text-[10.5px] mt-2", style: { color: C2.ink }, role: "status", "data-arqueo-contexto-motivo": "1" }, /no tiene una sesi[oó]n de caja abierta/i.test(String(estadoCierre.error || "")) ? "Este terminal no tiene ninguna sesi\xF3n de caja abierta ni un cierre que consultar. Para empezar, usa «Abrir caja»." : ["No se ha podido identificar la sesi\xF3n de caja de este terminal: ", estadoCierre.error || "motivo desconocido"]),
       h3("div", { className: "text-[10.5px] mt-2", style: { color: C2.inkSoft } }, esperadoDelServidor ? "El servidor valida local, terminal, sesi\xF3n y d\xEDa operativo al guardar." : "Modo local: el contexto de sesi\xF3n se validar\xE1 al sincronizar.")
     ),
     h3(Card, { className: "mb-4", style: { background: C2.accentSoft, border: "none" }, "data-arqueo-info": "1" }, h3("div", { className: "text-[12.5px]" }, "El efectivo esperado se calcula con la sesi\xF3n activa y el libro de caja; el contado admite 0 \u20AC y nunca se borra f\xEDsicamente.")),
@@ -39225,7 +39219,15 @@ async function mesasDeComandasAP05(supabase, empresaId, localId, comandas) {
     return {};
   }
 }
-function CocinaA10({ productos = [], local = null, configEmpresa = null, listarEstacionesA10, listarComandasA10, crearEstacionA10, actualizarEstacionA10, asignarProductoEstacionA10, enviarCambioComandaA10, reimprimirComandaA10, confirmarRecepcionComandaA10, resolverMermaComandaA10, rolPerfil = "", pedidoDestino, limpiarPedidoDestino }) {
+// AP-07 (entrega 2D de apariencia): en qué paso del cierre está la caja.
+// 1 contar (abierta o en cierre), 2 explicar la diferencia, 3 cerrar; 0 si no hay caja abierta.
+function pasoCierreAP07(estado, bloqueosDiferencia) {
+  const e = String(estado || "");
+  if (e === "ABIERTA" || e === "EN_CIERRE") return 1;
+  if (e === "CIERRE_PROVISIONAL") return Array.isArray(bloqueosDiferencia) && bloqueosDiferencia.length > 0 ? 2 : 3;
+  return 0;
+}
+function CocinaA10({ productos = [], local = null, configEmpresa = null, listarEstacionesA10, listarComandasA10, crearEstacionA10, actualizarEstacionA10, asignarProductoEstacionA10, enviarCambioComandaA10, reimprimirComandaA10, confirmarRecepcionComandaA10, resolverMermaComandaA10, rolPerfil = "", pedidoDestino, limpiarPedidoDestino, soloCierre = false, onCambioSesion, onIrACaja }) {
   const h3 = import_react4.default.createElement;
   const abrirSesionCajaA10 = typeof listarEstacionesA10?.abrirSesionCajaA10 === "function" ? listarEstacionesA10.abrirSesionCajaA10 : null;
   const consultarSesionCajaC01 = typeof listarEstacionesA10?.consultarSesionCajaC01 === "function" ? listarEstacionesA10.consultarSesionCajaC01 : null;
@@ -39340,7 +39342,8 @@ function CocinaA10({ productos = [], local = null, configEmpresa = null, listarE
   });
   const puedeElegirEstacion = !(typeof window !== "undefined" && window.__nubeActiva === true) || ["Propietario", "Encargado"].includes(String(rolPerfil || ""));
   const bloqueosDiferencia = Array.isArray(cierreInfo?.bloqueos) ? cierreInfo.bloqueos : [];
-  const gestionCocinaVisible = mostrarGestionCocina || requiereApertura || estadoCierre !== "ABIERTA";
+  // AP-07: en modo caja (pantalla Caja) el cierre se ve siempre.
+  const gestionCocinaVisible = soloCierre || mostrarGestionCocina || requiereApertura || estadoCierre !== "ABIERTA";
 
   const productosActivos = (productos || []).filter((producto) => producto && producto.activo !== false);
   const estacionSeleccionada = estaciones.find((estacion) => String(estacion.id) === String(estacionId)) || null;
@@ -39439,8 +39442,10 @@ function CocinaA10({ productos = [], local = null, configEmpresa = null, listarE
     const resultado = await listarEstacionesA10();
     setCargando(false);
     if (!resultado?.ok) {
-      setRequiereApertura(String(resultado?.error || "").toLowerCase().includes("sesión de caja"));
-      setError(resultado?.error || "No se pudieron cargar las estaciones.");
+      const sinSesionCaja = String(resultado?.error || "").toLowerCase().includes("sesi\xF3n de caja");
+      setRequiereApertura(sinSesionCaja);
+      // AP-07: en la pantalla Caja la tarjeta «Abrir caja» ya dice qué hacer; no se añade un aviso rojo.
+      if (!(soloCierre && sinSesionCaja)) setError(resultado?.error || "No se pudieron cargar las estaciones.");
       return;
     }
     setRequiereApertura(false);
@@ -39496,6 +39501,7 @@ function CocinaA10({ productos = [], local = null, configEmpresa = null, listarE
 
   (0, import_react4.useEffect)(() => {
     setComandas([]);
+    if (soloCierre) return () => { ultimaConsultaComandas.current++; };
     if (local?.id && configEmpresa?.id) refrescarComandas();
     return () => { ultimaConsultaComandas.current++; };
   }, [estacionId, local?.id, configEmpresa?.id, pedidoIdVisible]);
@@ -39508,7 +39514,7 @@ function CocinaA10({ productos = [], local = null, configEmpresa = null, listarE
 
   // AP-54: la cocina vuelve a leer sola cada 30 s, con la pantalla a la vista y con red.
   (0, import_react4.useEffect)(() => {
-    if (!local?.id || !configEmpresa?.id || typeof listarComandasA10 !== "function") return void 0;
+    if (soloCierre || !local?.id || !configEmpresa?.id || typeof listarComandasA10 !== "function") return void 0;
     const reloj = setInterval(() => {
       if (cargando || procesando || document.visibilityState === "hidden" || navigator.onLine === false) return;
       refrescarComandas({ silencioso: true });
@@ -39550,9 +39556,10 @@ function CocinaA10({ productos = [], local = null, configEmpresa = null, listarE
     setEstadoCierreConfirmado(true);
     setArqueoPrevio(null);
     setBloqueosCierre([]);
-    setMensaje(`Sesión de caja abierta en ${resultado.caja_nombre || "la caja principal"} con fondo inicial de €${fmt(fondoInicial || 0)}.`);
+    setMensaje(`Caja abierta en ${resultado.caja_nombre || "la caja principal"} con €${fmt(fondoInicial || 0)} en el caj\xF3n.`);
     await refrescarEstaciones();
-    await refrescarComandas();
+    if (!soloCierre) await refrescarComandas();
+    if (typeof onCambioSesion === "function") onCambioSesion();
   }
 
   async function relevarResponsableC01() {
@@ -39625,6 +39632,7 @@ function CocinaA10({ productos = [], local = null, configEmpresa = null, listarE
     setEstadoCierreConfirmado(true);
     setMensaje("Cierre iniciado. Revisa el efectivo contado y confirma el cierre provisional.");
     await refrescarCierreInfo();
+    if (typeof onCambioSesion === "function") onCambioSesion();
   }
 
   async function confirmarProvisional() {
@@ -39649,6 +39657,7 @@ function CocinaA10({ productos = [], local = null, configEmpresa = null, listarE
     setBloqueosCierre(Array.isArray(resultado.blockers) ? resultado.blockers : []);
     setMensaje(`Cierre provisional registrado: contado €${fmt(resultado.counted_amount || contado)}, esperado €${fmt(resultado.expected_amount || 0)}, diferencia €${fmt(resultado.difference || 0)}. ${Number(resultado.difference || 0) !== 0 ? "Hay una diferencia: registra su motivo antes de finalizar." : "Puedes finalizarlo o reabrirlo con motivo."}`);
     await refrescarCierreInfo();
+    if (typeof onCambioSesion === "function") onCambioSesion();
   }
 
   async function ensayarCierre() {
@@ -39692,6 +39701,7 @@ function CocinaA10({ productos = [], local = null, configEmpresa = null, listarE
     setMotivoDiferencia("");
     setMotivoDecision("");
     setMensaje("Sesión cerrada definitivamente por el servidor. Para operar de nuevo, abre una nueva sesión.");
+    if (typeof onCambioSesion === "function") onCambioSesion();
   }
 
   async function reabrirProvisional() {
@@ -39720,7 +39730,8 @@ function CocinaA10({ productos = [], local = null, configEmpresa = null, listarE
     setMotivoDecision("");
     setMensaje("Cierre provisional reabierto. La sesión vuelve a estar disponible para operar.");
     await refrescarEstaciones();
-    await refrescarComandas();
+    if (!soloCierre) await refrescarComandas();
+    if (typeof onCambioSesion === "function") onCambioSesion();
   }
 
   async function registrarDiferencia() {
@@ -39959,46 +39970,24 @@ function CocinaA10({ productos = [], local = null, configEmpresa = null, listarE
   const comandasVisibles = mostrarTodasComandas ? comandas : comandas.slice(-8);
 
   if (!local?.id || !configEmpresa?.id) {
+    // AP-07: en la pantalla Caja, sin un local concreto se dice en palabras de caja.
+    if (soloCierre) return h3(Card, { className: "mb-4", "data-ap07-sin-local": "1" }, h3("div", { className: "text-[12.5px]", style: { color: C2.inkSoft } }, "Elige un local concreto para abrir o cerrar su caja."));
     return h3(Card, { className: "p-5" }, h3("div", { className: "text-[16px] font-semibold mb-2" }, "Cocina y comandas"), h3("div", { className: "text-[12.5px]", style: { color: C2.inkSoft } }, "Selecciona un local concreto para consultar estaciones y comandas."));
   }
 
-  return h3("div", { className: "la-operacion la-operacion-cocina" },
-    h3("div", { className: "flex items-center justify-between mb-3" }, h3("h2", { className: "text-[16px] font-semibold" }, "Cocina y comandas"), h3(Btn, { small: true, variant: "ghost", onClick: () => { refrescarEstaciones(); refrescarComandas(); }, disabled: !!procesando || cargando }, cargando ? "Actualizando…" : "Actualizar")),
-    // A10: la cocina no mueve stock, no cobra ni emite fiscalidad (lo vigila tests/f3/a10/a10-ui.test.mjs).
-    // AP-27 (entrega 2C de apariencia): esa frase técnica ya no se enseña en la pantalla.
-    error ? h3("div", { role: "alert", className: "text-[12px] mb-3 p-2 rounded-lg", style: { background: "#FCE8E6", color: C2.red } }, "⚠ ", error) : null,
-    mensaje ? h3("div", { className: "text-[12px] mb-3 p-2 rounded-lg", style: { background: C2.accentSoft } }, mensaje) : null,
-    requiereApertura ? h3(Card, { className: "mb-4", style: { background: C2.redSoft || "#FCE8E6", border: "none" } },
-      h3("div", { className: "text-[12.5px] font-semibold mb-1" }, "Abrir sesión de caja"),
-      h3("div", { className: "text-[11.5px] mb-3", style: { color: C2.inkSoft } }, "Este terminal necesita una sesión abierta para crear estaciones y recibir comandas. La apertura queda registrada por el servidor; no genera una venta."),
-      seleccionCaja.render(!!procesando),
-      h3(Field, { label: "Fondo inicial (€)" }, h3(Input, { type: "number", min: "0", step: "0.01", value: fondoInicial, onChange: (e2) => setFondoInicial(e2.target.value) })),
-      h3(Btn, { small: true, onClick: abrirSesion, disabled: !!procesando || !seleccionCaja.cajaId || !String(fondoInicial).trim() }, procesando === "abrir-sesion" ? "Abriendo…" : "Abrir sesión")
-    ) : null,
-    gestionCocinaVisible && !requiereApertura && estadoCierre === "ABIERTA" && sesionCajaC01 ? h3(Card, { className: "mb-4", "data-c01-sesion": "1" },
-      h3("div", { className: "text-[12.5px] font-semibold mb-1" }, "Sesión, responsable y terminales"),
-      h3("div", { className: "text-[11.5px] mb-3", style: { color: C2.inkSoft } }, "Sesión de caja ", ({ ABIERTA: "abierta", EN_CIERRE: "en cierre", CIERRE_PROVISIONAL: "en cierre provisional", CERRADA_FINAL: "cerrada" })[String(sesionCajaC01.sesion?.estado || "ABIERTA")] || "abierta", " · Responsable: ", responsableActivoC01?.nombre || "Usuario activo"),
-      sesionCajaC01.responsablesError ? h3("div", { className: "text-[11px] mb-2", style: { color: C2.amber } }, "No se pudo cargar la lista de responsables: ", sesionCajaC01.responsablesError) : null,
-      (sesionCajaC01.responsables || []).length > 1 ? h3("div", { className: "mb-3" },
-        h3("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-2" },
-          h3(Field, { label: "Nuevo responsable" }, h3("select", { value: responsableCajaC01, onChange: (e2) => setResponsableCajaC01(e2.target.value), className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: "1px solid " + C2.line, background: C2.surface, color: C2.ink } }, h3("option", { value: "" }, "Selecciona…"), (sesionCajaC01.responsables || []).filter((responsable) => String(responsable.user_id) !== String(sesionCajaC01.responsableActivo?.user_id || "")).map((responsable) => h3("option", { key: responsable.user_id, value: responsable.user_id }, responsable.nombre || "Usuario", " · ", responsable.rol || "")))),
-          h3(Field, { label: "Motivo del relevo" }, h3(Input, { value: motivoRelevoC01, onChange: (e2) => setMotivoRelevoC01(e2.target.value), placeholder: "Cambio de turno…", maxLength: 500 }))
-        ),
-        h3(Btn, { small: true, onClick: relevarResponsableC01, disabled: !!procesando || !responsableCajaC01 || !motivoRelevoC01.trim() }, procesando === "relevo-c01" ? "Registrando…" : "Registrar relevo")
-      ) : null,
-      h3("div", { className: "text-[11.5px] font-semibold mb-1" }, "Terminales vinculados"),
-      h3("div", { className: "space-y-1 mb-3" }, terminalesVinculadosC01.map((terminal) => h3("div", { key: terminal.terminal_id, className: "flex items-center justify-between gap-2" }, h3("span", { className: "text-[11px]" }, terminal.nombre, String(terminal.terminal_id) === String(sesionCajaC01.terminalActualId) ? " · este terminal" : " · auxiliar"), String(terminal.terminal_id) === String(sesionCajaC01.terminalActualId) ? null : h3(Btn, { small: true, variant: "ghost", onClick: () => desvincularTerminalC01(terminal.terminal_id), disabled: !!procesando || !motivoDesvinculoC01.trim() }, procesando === "desvincular-terminal-c01:" + terminal.terminal_id ? "Desvinculando…" : "Desvincular")))),
-      terminalesVinculadosC01.some((terminal) => String(terminal.terminal_id) !== String(sesionCajaC01.terminalActualId)) ? h3(Field, { label: "Motivo para desvincular un terminal auxiliar" }, h3(Input, { value: motivoDesvinculoC01, onChange: (e2) => setMotivoDesvinculoC01(e2.target.value), placeholder: "Fin de apoyo…", maxLength: 500 })) : null,
-      terminalesDisponiblesC01.length > 0 ? h3("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-2 items-end" },
-        h3(Field, { label: "Añadir terminal a esta sesión" }, h3("select", { value: terminalCajaC01, onChange: (e2) => setTerminalCajaC01(e2.target.value), className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: "1px solid " + C2.line, background: C2.surface, color: C2.ink } }, terminalesDisponiblesC01.map((terminal) => h3("option", { key: terminal.id, value: terminal.id }, terminal.nombre || "Terminal")))),
-        h3(Btn, { small: true, onClick: vincularTerminalC01, disabled: !!procesando || !terminalCajaC01 }, procesando === "vincular-terminal-c01" ? "Vinculando…" : "Vincular terminal")
-      ) : h3("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, "No hay otros terminales activos disponibles en este local.")
-    ) : null,
-    h3("div", { className: "mb-4 flex items-center justify-between gap-2" },
-      h3("div", { className: "text-[12px] font-medium", style: { color: C2.inkSoft } }, "Gestión de sesión, estaciones y cierre"),
-      h3(Btn, { small: true, variant: "ghost", onClick: () => setMostrarGestionCocina((v) => !v), "aria-expanded": gestionCocinaVisible }, gestionCocinaVisible ? "Ocultar gestión avanzada" : "Mostrar gestión avanzada")
-    ),
-    gestionCocinaVisible && !requiereApertura && iniciarCierreSesionCajaA10 ? h3(Card, { className: "mb-4", style: { background: C2.amberSoft, border: "none" } },
+  // AP-55 (entrega 2D de apariencia): abrir la caja con una línea de ayuda.
+  const tarjetaAbrirCaja = requiereApertura ? h3(Card, { className: "mb-4", "data-ap55-abrir-caja": "1", style: { background: soloCierre ? C2.accentSoft : C2.redSoft || "#FCE8E6", border: "none" } },
+    soloCierre ? null : h3("div", { className: "text-[12.5px] font-semibold mb-1" }, "Abrir caja"),
+    h3("div", { className: "text-[12px] mb-1", style: { color: C2.inkSoft } }, "Cuenta el dinero que hay en el caj\xF3n y escr\xEDbelo."),
+    soloCierre ? null : h3("div", { className: "text-[12px] mb-1", style: { color: C2.inkSoft } }, "La cocina necesita la caja abierta para recibir comandas."),
+    h3("div", { className: "mb-2" }),
+    seleccionCaja.render(!!procesando),
+    h3(Field, { label: "Dinero en el caj\xF3n (€)" }, h3(Input, { type: "number", min: "0", step: "0.01", value: fondoInicial, onChange: (e2) => setFondoInicial(e2.target.value) })),
+    h3(Btn, { small: true, onClick: abrirSesion, disabled: !!procesando || !seleccionCaja.cajaId || !String(fondoInicial).trim() }, procesando === "abrir-sesion" ? "Abriendo…" : "Abrir caja"),
+    !procesando && (!seleccionCaja.cajaId || !String(fondoInicial).trim()) ? h3("p", { className: "text-[12px] mt-2", style: { color: C2.inkSoft } }, !seleccionCaja.cajaId ? "Elige una caja para abrirla." : "Escribe el dinero del caj\xF3n para abrir la caja.") : null
+  ) : null;
+  // AP-07: el cierre de caja (el mismo de antes, con su lógica probada) solo se pinta en modo caja.
+  const tarjetaCierre = soloCierre && gestionCocinaVisible && !requiereApertura && iniciarCierreSesionCajaA10 ? h3(Card, { className: "mb-4", style: { background: C2.amberSoft, border: "none" } },
       h3("div", { className: "text-[12.5px] font-semibold mb-1", "data-f2-01-estado-confirmado": estadoCierreConfirmado ? "1" : "0" }, "Cierre de sesión de caja · ", estadoCierreConfirmado ? estadoCierre : "estado sin confirmar desde este terminal"),
       ventasSinDocumento && ventasSinDocumento.length > 0 ? h3("div", { className: "mb-3 p-2 rounded-lg", style: { background: C2.redSoft || "#FCE8E6" }, "data-h38b-ventas-sin-documento": String(ventasSinDocumento.length) },
         h3("div", { className: "text-[11.5px] font-semibold mb-1", style: { color: C2.red } }, `Ventas cobradas sin documento fiscal (${ventasSinDocumento.length})`),
@@ -40040,6 +40029,63 @@ function CocinaA10({ productos = [], local = null, configEmpresa = null, listarE
           puedeReabrirCierre === false ? null : h3(Btn, { small: true, variant: "ghost", onClick: reabrirProvisional, disabled: !!procesando || !motivoReapertura.trim() }, procesando === "reabrir-cierre" ? "Reabriendo…" : "Reabrir cierre provisional")
         )
       ) : null
+    ) : null;
+  // AP-07: en modo caja, «Cerrar caja» en tres pasos: contar, explicar la diferencia y cerrar.
+  const pasoCierre = pasoCierreAP07(estadoCierre, bloqueosDiferencia);
+  const ayudaPasoCierre = pasoCierre === 1 ? estadoCierre === "EN_CIERRE" ? "Cuenta el dinero del caj\xF3n y escr\xEDbelo." : "Cuando dejes de vender, pulsa \xABIniciar cierre\xBB y cuenta el dinero del caj\xF3n." : pasoCierre === 2 ? bloqueosDiferencia.includes("DIFERENCIA_PENDIENTE_APROBACION") ? "El motivo est\xE1 guardado. Falta que el Propietario apruebe la diferencia." : bloqueosDiferencia.includes("DIFERENCIA_RECHAZADA") ? "El Propietario rechaz\xF3 la diferencia. Reabre el cierre y vuelve a contar." : "Falta o sobra dinero. Escribe por qu\xE9." : pasoCierre === 3 ? "Comprueba que todo est\xE1 bien y cierra la caja." : "";
+  if (soloCierre) return h3("div", { className: "la-operacion la-operacion-cocina la-caja-cierre", "data-ap07-modo-caja": "1" },
+    error ? h3("div", { role: "alert", className: "text-[12px] mb-3 p-2 rounded-lg", style: { background: "#FCE8E6", color: C2.red } }, "⚠ ", error) : null,
+    mensaje ? h3("div", { role: "status", className: "text-[12px] mb-3 p-2 rounded-lg", style: { background: C2.accentSoft } }, mensaje) : null,
+    h3("div", { className: "flex items-center justify-between gap-2 mb-2" },
+      h3("h2", { className: "text-[16px] font-semibold" }, requiereApertura ? "Abrir caja" : "Cerrar caja"),
+      h3(Btn, { small: true, variant: "ghost", onClick: () => { refrescarEstaciones(); }, disabled: !!procesando || cargando }, cargando ? "Actualizando…" : "Actualizar")
+    ),
+    tarjetaAbrirCaja,
+    !requiereApertura && iniciarCierreSesionCajaA10 && pasoCierre > 0 ? h3("div", { className: "mb-3", "data-ap07-cerrar-caja": "1" },
+      h3("ol", { className: "la-caja-pasos", "aria-label": "Pasos para cerrar la caja", "data-ap07-pasos": String(pasoCierre) },
+        [[1, "Contar"], [2, "Explicar la diferencia"], [3, "Cerrar"]].map(([numero, texto]) => h3("li", { key: numero, className: "la-caja-paso", "aria-current": pasoCierre === numero ? "step" : undefined, "data-hecho": pasoCierre > numero ? "1" : undefined },
+          h3("span", { className: "la-caja-paso-numero", "aria-hidden": "true" }, pasoCierre > numero ? "\u2713" : String(numero)),
+          h3("span", null, texto)))
+      ),
+      ayudaPasoCierre ? h3("p", { className: "text-[13px] mt-2", "data-ap07-ayuda": "1" }, ayudaPasoCierre) : null
+    ) : null,
+    tarjetaCierre
+  );
+  return h3("div", { className: "la-operacion la-operacion-cocina" },
+    h3("div", { className: "flex items-center justify-between mb-3" }, h3("h2", { className: "text-[16px] font-semibold" }, "Cocina y comandas"), h3(Btn, { small: true, variant: "ghost", onClick: () => { refrescarEstaciones(); refrescarComandas(); }, disabled: !!procesando || cargando }, cargando ? "Actualizando…" : "Actualizar")),
+    // A10: la cocina no mueve stock, no cobra ni emite fiscalidad (lo vigila tests/f3/a10/a10-ui.test.mjs).
+    // AP-27 (entrega 2C de apariencia): esa frase técnica ya no se enseña en la pantalla.
+    error ? h3("div", { role: "alert", className: "text-[12px] mb-3 p-2 rounded-lg", style: { background: "#FCE8E6", color: C2.red } }, "⚠ ", error) : null,
+    mensaje ? h3("div", { className: "text-[12px] mb-3 p-2 rounded-lg", style: { background: C2.accentSoft } }, mensaje) : null,
+    tarjetaAbrirCaja,
+    gestionCocinaVisible && !requiereApertura && estadoCierre === "ABIERTA" && sesionCajaC01 ? h3(Card, { className: "mb-4", "data-c01-sesion": "1" },
+      h3("div", { className: "text-[12.5px] font-semibold mb-1" }, "Sesión, responsable y terminales"),
+      h3("div", { className: "text-[11.5px] mb-3", style: { color: C2.inkSoft } }, "Sesión de caja ", ({ ABIERTA: "abierta", EN_CIERRE: "en cierre", CIERRE_PROVISIONAL: "en cierre provisional", CERRADA_FINAL: "cerrada" })[String(sesionCajaC01.sesion?.estado || "ABIERTA")] || "abierta", " · Responsable: ", responsableActivoC01?.nombre || "Usuario activo"),
+      sesionCajaC01.responsablesError ? h3("div", { className: "text-[11px] mb-2", style: { color: C2.amber } }, "No se pudo cargar la lista de responsables: ", sesionCajaC01.responsablesError) : null,
+      (sesionCajaC01.responsables || []).length > 1 ? h3("div", { className: "mb-3" },
+        h3("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-2" },
+          h3(Field, { label: "Nuevo responsable" }, h3("select", { value: responsableCajaC01, onChange: (e2) => setResponsableCajaC01(e2.target.value), className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: "1px solid " + C2.line, background: C2.surface, color: C2.ink } }, h3("option", { value: "" }, "Selecciona…"), (sesionCajaC01.responsables || []).filter((responsable) => String(responsable.user_id) !== String(sesionCajaC01.responsableActivo?.user_id || "")).map((responsable) => h3("option", { key: responsable.user_id, value: responsable.user_id }, responsable.nombre || "Usuario", " · ", responsable.rol || "")))),
+          h3(Field, { label: "Motivo del relevo" }, h3(Input, { value: motivoRelevoC01, onChange: (e2) => setMotivoRelevoC01(e2.target.value), placeholder: "Cambio de turno…", maxLength: 500 }))
+        ),
+        h3(Btn, { small: true, onClick: relevarResponsableC01, disabled: !!procesando || !responsableCajaC01 || !motivoRelevoC01.trim() }, procesando === "relevo-c01" ? "Registrando…" : "Registrar relevo")
+      ) : null,
+      h3("div", { className: "text-[11.5px] font-semibold mb-1" }, "Terminales vinculados"),
+      h3("div", { className: "space-y-1 mb-3" }, terminalesVinculadosC01.map((terminal) => h3("div", { key: terminal.terminal_id, className: "flex items-center justify-between gap-2" }, h3("span", { className: "text-[11px]" }, terminal.nombre, String(terminal.terminal_id) === String(sesionCajaC01.terminalActualId) ? " · este terminal" : " · auxiliar"), String(terminal.terminal_id) === String(sesionCajaC01.terminalActualId) ? null : h3(Btn, { small: true, variant: "ghost", onClick: () => desvincularTerminalC01(terminal.terminal_id), disabled: !!procesando || !motivoDesvinculoC01.trim() }, procesando === "desvincular-terminal-c01:" + terminal.terminal_id ? "Desvinculando…" : "Desvincular")))),
+      terminalesVinculadosC01.some((terminal) => String(terminal.terminal_id) !== String(sesionCajaC01.terminalActualId)) ? h3(Field, { label: "Motivo para desvincular un terminal auxiliar" }, h3(Input, { value: motivoDesvinculoC01, onChange: (e2) => setMotivoDesvinculoC01(e2.target.value), placeholder: "Fin de apoyo…", maxLength: 500 })) : null,
+      terminalesDisponiblesC01.length > 0 ? h3("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-2 items-end" },
+        h3(Field, { label: "Añadir terminal a esta sesión" }, h3("select", { value: terminalCajaC01, onChange: (e2) => setTerminalCajaC01(e2.target.value), className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: "1px solid " + C2.line, background: C2.surface, color: C2.ink } }, terminalesDisponiblesC01.map((terminal) => h3("option", { key: terminal.id, value: terminal.id }, terminal.nombre || "Terminal")))),
+        h3(Btn, { small: true, onClick: vincularTerminalC01, disabled: !!procesando || !terminalCajaC01 }, procesando === "vincular-terminal-c01" ? "Vinculando…" : "Vincular terminal")
+      ) : h3("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, "No hay otros terminales activos disponibles en este local.")
+    ) : null,
+    h3("div", { className: "mb-4 flex items-center justify-between gap-2" },
+      h3("div", { className: "text-[12px] font-medium", style: { color: C2.inkSoft } }, "Gestión de sesión, estaciones y cierre"),
+      h3(Btn, { small: true, variant: "ghost", onClick: () => setMostrarGestionCocina((v) => !v), "aria-expanded": gestionCocinaVisible }, gestionCocinaVisible ? "Ocultar gestión avanzada" : "Mostrar gestión avanzada")
+    ),
+    // AP-07 (entrega 2D de apariencia): la caja se cierra en la pantalla Caja. Aquí solo se dice dónde.
+    !soloCierre && gestionCocinaVisible && !requiereApertura && typeof onIrACaja === "function" ? h3(Card, { className: "mb-4", "data-ap07-cierre-en-caja": "1" },
+      h3("div", { className: "text-[12.5px] font-semibold mb-1" }, "Cerrar caja"),
+      h3("div", { className: "text-[12px] mb-2", style: { color: C2.inkSoft } }, estadoCierre === "ABIERTA" ? "El cierre de caja se hace en la pantalla Caja." : "La caja se est\xE1 cerrando. Term\xEDnalo en la pantalla Caja."),
+      h3(Btn, { small: true, variant: "ghost", onClick: onIrACaja }, "Ir a Caja")
     ) : null,
     gestionCocinaVisible && h3(Card, { className: "mb-4" },
       h3("div", { className: "text-[12.5px] font-semibold mb-2" }, "Estaciones y rutas"),

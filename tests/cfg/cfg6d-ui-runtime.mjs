@@ -242,6 +242,8 @@ try {
       productos: [], local: { id: env.L }, configEmpresa: { id: env.E }, listarEstacionesA10: A, rolPerfil: env.s.rol,
       listarComandasA10: async () => ({ ok: true, comandas: [] }), crearEstacionA10: async () => ({ ok: true }), actualizarEstacionA10: async () => ({ ok: true }),
       asignarProductoEstacionA10: async () => ({ ok: true }), enviarCambioComandaA10: async () => ({ ok: true }), reimprimirComandaA10: async () => ({ ok: true }), resolverMermaComandaA10: async () => ({ ok: true }),
+      // Entrega 2D de apariencia (AP-07): el cierre de caja se pinta en la pantalla Caja, con CocinaA10 en modo caja.
+      soloCierre: true,
       ...props
     };
     await act(async () => { raiz.render(React.createElement(mod.CocinaA10, p)); });
@@ -269,7 +271,7 @@ try {
     // abre primero y luego se mira.
     const avanzadaB1 = boton('Mostrar gestión avanzada');
     if (avanzadaB1) await clic(avanzadaB1);
-    ok('B1.1 con la caja abierta se ve «Iniciar cierre» y no «Abrir sesión de caja»', !!boton('Iniciar cierre') && !texto().includes('Abrir sesión de caja'), texto().slice(0, 400));
+    ok('B1.1 con la caja abierta se ve «Iniciar cierre» y no «Abrir caja»', !!boton('Iniciar cierre') && !texto().includes('Abrir caja'), texto().slice(0, 400));
     const avanzada1 = boton('Mostrar gestión avanzada');
     if (avanzada1) await clic(avanzada1);
     await clic(boton('Iniciar cierre'));
@@ -283,7 +285,7 @@ try {
     ok('B1.4 sin diferencia no hay caja de diferencia y se puede finalizar', !document.querySelector('[data-diferencia-caja]') && boton('Finalizar cierre') && !boton('Finalizar cierre').disabled, texto().slice(0, 600));
     ok('B1.5 tras el ensayo apto se mantiene disponible el cierre definitivo', texto().includes('la sesión está preparada para el cierre definitivo') && boton('Finalizar cierre') && !boton('Finalizar cierre').disabled, texto().slice(0, 700));
     await clic(boton('Finalizar cierre'));
-    ok('B1.6 finalizar cierra la sesión y pide abrir otra', env.s.sesiones[0].estado === 'CERRADA_FINAL' && texto().includes('Sesión cerrada definitivamente') && texto().includes('Abrir sesión de caja'), texto().slice(0, 700));
+    ok('B1.6 finalizar cierra la sesión y pide abrir otra', env.s.sesiones[0].estado === 'CERRADA_FINAL' && texto().includes('Sesión cerrada definitivamente') && texto().includes('Abrir caja'), texto().slice(0, 700));
   }
   {
     // B1b: el ensayo explica los documentos pendientes y no modifica el cierre
@@ -310,7 +312,7 @@ try {
     // el Propietario entra en el mismo terminal
     env.s.rol = 'Propietario';
     await montar(env, { rolPerfil: 'Propietario' });
-    ok('B2.8 recargar la pantalla en cierre provisional recupera el estado del servidor (no vuelve a «ABIERTA»)', texto().includes('CIERRE_PROVISIONAL') && !boton('Iniciar cierre') && !texto().includes('Abrir sesión de caja') && texto().includes('Motivo registrado: «Cambio mal dado»'), texto().slice(0, 900));
+    ok('B2.8 recargar la pantalla en cierre provisional recupera el estado del servidor (no vuelve a «ABIERTA»)', texto().includes('CIERRE_PROVISIONAL') && !boton('Iniciar cierre') && !texto().includes('Abrir caja') && texto().includes('Motivo registrado: «Cambio mal dado»'), texto().slice(0, 900));
     ok('B2.9 el Propietario ve «Aprobar diferencia» y «Rechazar diferencia», desactivados hasta escribir su motivo', !!boton('Aprobar diferencia') && !!boton('Rechazar diferencia') && boton('Aprobar diferencia').disabled && boton('Rechazar diferencia').disabled, texto().slice(0, 900));
     await escribir(campo('Motivo de tu decisión'), 'Visto bueno');
     await clic(boton('Aprobar diferencia'));
@@ -340,7 +342,7 @@ try {
     const env = entorno({ esperado: 0, rol: 'Cajero/a' });
     await env.A.iniciarCierreSesionCajaA10();
     await montar(env);
-    ok('B4.1 con el cierre ya iniciado la pantalla muestra el efectivo contado (no «Iniciar cierre» ni «Abrir sesión»)', !!contado() && !boton('Iniciar cierre') && !texto().includes('Abrir sesión de caja') && texto().includes('EN_CIERRE'), texto().slice(0, 600));
+    ok('B4.1 con el cierre ya iniciado la pantalla muestra el efectivo contado (no «Iniciar cierre» ni «Abrir sesión»)', !!contado() && !boton('Iniciar cierre') && !texto().includes('Abrir caja') && texto().includes('EN_CIERRE'), texto().slice(0, 600));
     await escribir(contado(), '0');
     await clic(boton('Confirmar cierre provisional'));
     ok('B4.2 y se puede continuar hasta el provisional', texto().includes('CIERRE_PROVISIONAL'), texto().slice(0, 500));
@@ -443,12 +445,12 @@ try {
     const env = entorno({ esperado: 0, rol: 'Cajero/a' });
     env.s.vinculos[0].hasta = '2026-10-02T21:00:00Z';
     await montar(env);
-    ok('B12.1 sin sesión vinculada se pide abrir sesión', texto().includes('Abrir sesión de caja'), texto().slice(0, 500));
+    ok('B12.1 sin sesión vinculada se pide abrir sesión', texto().includes('Abrir caja'), texto().slice(0, 500));
     const nueva = globalThis.crypto.randomUUID();
     env.s.sesiones.push({ id: nueva, empresa_id: env.E, local_id: env.L, estado: 'EN_CIERRE', version: 2, caja_id: env.s.ids.C });
     env.s.vinculos.push({ empresa_id: env.E, local_id: env.L, session_id: nueva, terminal_id: env.s.ids.T, desde: '2026-10-02T21:30:00Z', hasta: null });
     await clic(boton('Actualizar'));
-    ok('B12.2 «Actualizar» recupera el cierre en marcha y deja de pedir abrir sesión', !texto().includes('Abrir sesión de caja') && texto().includes('EN_CIERRE') && !!contado(), texto().slice(0, 600));
+    ok('B12.2 «Actualizar» recupera el cierre en marcha y deja de pedir abrir sesión', !texto().includes('Abrir caja') && texto().includes('EN_CIERRE') && !!contado(), texto().slice(0, 600));
   }
   {
     // B12b: lo escrito y no enviado no se arrastra al reabrir el cierre

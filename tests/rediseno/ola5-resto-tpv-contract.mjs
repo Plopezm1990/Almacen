@@ -75,8 +75,9 @@ for (const [nombre, t] of [['fuente.js', src], ['source-recovery/fuente-recupera
   tiene('C8 «Anular venta» solo se muestra con permiso', 'v22.estado === "ACTIVA" && anularVenta && puedeAnularVenta ? h3(Btn, { variant: "danger", onClick: () => {');
   tiene('C9 sin permiso se explica en vez de mostrar un botón que no funciona', '"data-anular-sin-permiso": "1", className: "text-[11.5px]", style: { color: C2.inkSoft } }, "Solo el Propietario y el Encargado pueden anular una venta.")');
   // H-25
-  tiene('C10 el arqueo tiene una entrada «Cerrar caja»', 'h3("div", { className: "text-[12.5px] font-semibold mb-1" }, "Cerrar caja"),');
-  tiene('C11 la entrada lleva a Cocina con la gestión avanzada abierta (marca de sesión)', 'window.sessionStorage.setItem("la_suite_abrir_gestion_cocina_v1", "1");');
+  // Entrega 2D de apariencia (AP-07): el cierre ya no lleva a Cocina; se hace en la propia pantalla Caja.
+  tiene('C10 el arqueo cierra la caja en la propia pantalla («Cerrar caja»)', 'h3("h2", { className: "text-[16px] font-semibold" }, requiereApertura ? "Abrir caja" : "Cerrar caja")');
+  tiene('C11 Caja monta la pieza de cierre en modo caja', 'renderAbrirCerrarCaja(() => setRefrescoEsperado((n2) => n2 + 1))');
   tiene('C12 Cocina abre la gestión avanzada si llega con esa marca y la borra después', 'return window.sessionStorage.getItem("la_suite_abrir_gestion_cocina_v1") === "1";');
   // H-16
   tiene('C13 las columnas salen del ancho real de la rejilla (tarjetas de 140 px como mínimo)', 'Math.floor((el.clientWidth + hueco) / (140 + hueco))');

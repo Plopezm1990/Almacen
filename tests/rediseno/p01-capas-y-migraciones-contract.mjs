@@ -40,7 +40,7 @@ import assert from 'node:assert/strict';
 // son más baratas que un despliegue que sirve lo de ayer y lo da por bueno.
 
 const CAPAS = [
-  { archivo: 'la-apariencia.css', marca: 'ap2c-20261226', huella: '675047f569c9c4d7', etiqueta: 'link' },
+  { archivo: 'la-apariencia.css', marca: 'ap2d-20261226', huella: '3b5743dd3e824a99', etiqueta: 'link' },
   { archivo: 'la-pase.css', marca: 'inv24p1-20261225', huella: 'f22f5002b7eeb0f1', etiqueta: 'link' },
   { archivo: 'la-apariencia.js', marca: 'ap1b-20261226', huella: '4d86ee73a476fabc', etiqueta: 'script' },
   { archivo: 'la-apariencia-editor.js', marca: 'apar5-20261226', huella: '0b25304d8fffa5a3', etiqueta: 'script' },

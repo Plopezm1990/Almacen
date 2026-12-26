@@ -199,7 +199,8 @@ ambos('AP-49a el botón desactivado no se apaga con opacidad ni gris: texto suav
   const btn = funcion(t, 'Btn');
   return btn && !/opacity: disabled \? 0\.45/.test(btn) && !/grayscale/.test(btn) && /disabled \? \{ background: C2\.surface, color: C2\.inkSoft, border: `1px dashed \$\{C2\.borderControl\}` \}/.test(btn);
 });
-ambos('AP-49b «Abrir sesión de caja» dice qué falta', (t) => /"Elige una caja para abrir la sesi\\xF3n\."/.test(t) && /"Escribe el fondo inicial para abrir la sesi\\xF3n\."/.test(t));
+// Entrega 2D (AP-55): el botón se llama «Abrir caja» y las frases hablan de caja y cajón.
+ambos('AP-49b «Abrir caja» dice qué falta', (t) => /"Elige una caja para abrirla\."/.test(t) && /"Escribe el dinero del caj\\xF3n para abrir la caja\."/.test(t));
 
 // ---------- AP-50: alto contraste de Windows
 {

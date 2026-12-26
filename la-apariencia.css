@@ -5373,3 +5373,19 @@ html[data-la-diseno] #root main[data-la-orbita-module] .la-operacion-cocina butt
 #root .la-cocina-detalle { margin-top: 8px; }
 #root .la-cocina-detalle > summary { cursor: pointer; font-size: 13px; color: var(--c-ink-soft, #5F5F5F); min-height: 44px !important; display: inline-flex; align-items: center; }
 /* fin AP-2C */
+/* AP-2D: abrir y cerrar caja en la pantalla Caja (AP-07). docs/auditoria-apariencia/18_ENTREGA_2D.md */
+#root .la-caja-pasos { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; padding: 0; }
+#root .la-caja-paso {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 12px 4px 4px; border-radius: 999px;
+  font-size: 14px; font-weight: 600; color: var(--c-ink, #1F1F1F); background: var(--c-bg, #F4F4F4); border: 1px solid var(--c-divider, #D0D0D0);
+}
+#root .la-caja-paso-numero {
+  display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 999px;
+  font-size: 14px; font-weight: 700; background: var(--c-surface, #FFFFFF); color: var(--c-ink, #1F1F1F); border: 1px solid var(--c-divider, #D0D0D0);
+}
+/* El paso en el que está la caja: lleno con el color de acento (no solo por color: también lleva aria-current y el número). */
+#root .la-caja-paso[aria-current="step"] { background: var(--c-accent-fill, #1A73E8); color: var(--c-on-accent, #FFFFFF); }
+#root .la-caja-paso[aria-current="step"] .la-caja-paso-numero { border-color: transparent; }
+#root .la-caja-paso[data-hecho="1"] { background: var(--c-accent-soft, #E8F0FE); color: var(--c-ink, #1F1F1F); }
+#root .la-caja-paso[data-hecho="1"] .la-caja-paso-numero { border-color: transparent; }
+/* fin AP-2D */

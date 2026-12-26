@@ -506,7 +506,8 @@ async function parte2() {
     listar.finalizarCierreSesionCajaA10 = async () => ({ ok: true });
     listar.reabrirCierreProvisionalA10 = async ({ motivo }) => { reabrirLlamadas.push(motivo); return { ok: true }; };
     listar.abrirSesionCajaA10 = async () => ({ ok: true });
-    const props = { productos: [], local, configEmpresa: empresa, listarEstacionesA10: listar, listarComandasA10: async () => ({ ok: true, comandas: [] }), crearEstacionA10: async () => ({ ok: true }), actualizarEstacionA10: async () => ({ ok: true }), asignarProductoEstacionA10: async () => ({ ok: true }), enviarCambioComandaA10: async () => ({ ok: true }), reimprimirComandaA10: async () => ({ ok: true }), resolverMermaComandaA10: async () => ({ ok: true }), rolPerfil };
+    // Entrega 2D de apariencia (AP-07): el cierre se pinta en la pantalla Caja, con CocinaA10 en modo caja (soloCierre).
+    const props = { soloCierre: true, productos: [], local, configEmpresa: empresa, listarEstacionesA10: listar, listarComandasA10: async () => ({ ok: true, comandas: [] }), crearEstacionA10: async () => ({ ok: true }), actualizarEstacionA10: async () => ({ ok: true }), asignarProductoEstacionA10: async () => ({ ok: true }), enviarCambioComandaA10: async () => ({ ok: true }), reimprimirComandaA10: async () => ({ ok: true }), resolverMermaComandaA10: async () => ({ ok: true }), rolPerfil };
     await act(async () => { raiz.render(React.createElement(mod.CocinaA10, props)); });
     await esperar(20);
     // 18/11/2026: la sesión, las estaciones y el cierre se plegaron tras «Mostrar
