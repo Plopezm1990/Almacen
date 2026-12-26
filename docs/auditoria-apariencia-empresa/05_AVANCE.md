@@ -77,7 +77,11 @@ La caja de QA-A2 está en modo Sala, donde poner productos abre una cuenta en el
 
 **Lo que queda en QA:** la función del historial, y 6 cambios de apariencia nuevos en el historial de QA-EMP-A (revisiones 37 a 42). La apariencia vuelve a ser la de partida: Órbita con sus colores. No se tocó nada más de QA-A1 ni de QA-A2.
 
-**Pendiente:** desactivar otra vez la cuenta de pruebas y comprobar que la foto final de QA coincide con la de partida. El servidor pidió confirmación al propietario y no llegó a tiempo. La contraseña temporal ya se borró del equipo.
+**Cierre:**
+
+- Cuenta desactivada: bloqueada hasta 2100, membresía y perfil inactivos, 0 sesiones y contraseña cambiada por una al azar. La temporal se borró del equipo.
+- La foto de QA después de la prueba es idéntica a la de partida: stock de QA-A1 y QA-A2, 1.588/120 movimientos y 899/7 registros, 11 albaranes, último movimiento 1890, 98 pagos, datos de la empresa en `almacen_kv` y 4 lotes.
+- Apariencia de QA-EMP-A: Órbita con sus colores, como al principio (revisión 42). Los 6 cambios nuevos del historial son los de la prueba (37 a 42, todos «APLICAR», Granada y Órbita alternos).
 
 ### Archivos
 
@@ -87,7 +91,7 @@ Huellas md5: migración `077b6e9e025b4aa5aa66b1e5a29a3168`, deshacer `b2626aec60
 
 ### Antes de publicar
 
-- Hecho en QA-A2 (ver arriba). Falta desactivar la cuenta de pruebas.
+- Hecho en QA-A2 (ver arriba).
 - La migración tiene que estar en producción antes de publicar el programa, o la lista dirá que aún no está disponible.
 - **Riesgo:** medio. Lo que más se nota: el cambio de apariencia llega solo a todos los equipos.
 
