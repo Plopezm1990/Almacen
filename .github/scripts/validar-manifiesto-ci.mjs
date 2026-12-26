@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const INVENTORY = 610;
+const INVENTORY = 611;
 const CLASSES = ['active_contract', 'historical_expected_fail', 'utility', 'diagnostic'];
 const ENVIRONMENTS = ['node', 'postgres', 'pglite', 'supabase_full_stack'];
 const PAIRS = {
@@ -12,9 +12,9 @@ const PAIRS = {
   pglite: ['active_contract', 'utility'],
   supabase_full_stack: ['active_contract'],
 };
-const COUNTS = { active_contract: 589, historical_expected_fail: 1, utility: 15, diagnostic: 5 };
+const COUNTS = { active_contract: 590, historical_expected_fail: 1, utility: 15, diagnostic: 5 };
 const ENVIRONMENT_COUNTS = {
-  node: { active_contract: 489, historical_expected_fail: 0, utility: 13, diagnostic: 5 },
+  node: { active_contract: 490, historical_expected_fail: 0, utility: 13, diagnostic: 5 },
   postgres: { active_contract: 31, historical_expected_fail: 1, utility: 0, diagnostic: 0 },
   pglite: { active_contract: 66, historical_expected_fail: 0, utility: 2, diagnostic: 0 },
   supabase_full_stack: { active_contract: 3, historical_expected_fail: 0, utility: 0, diagnostic: 0 },

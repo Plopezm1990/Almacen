@@ -113,7 +113,7 @@ const inicioApp = (t) => t.indexOf('\nvar fmt = (n2) =>');
 const PIEZAS = ['unidadAP3A', 'milesAP3A', 'eurAP3A', 'fechaListaAP3A', 'fechaPapelAP3A', 'semanaAP3A', 'plAP3A', 'nombrePantallaAP3A', 'NOMBRES_PANTALLA_AP3A'];
 const distintas = PIEZAS.filter((n) => !extraer(fuente, n) || extraer(fuente, n) !== extraer(espejo, n));
 check('E1 las piezas existen y la copia legible es idéntica', distintas.length === 0, distintas.join(', '));
-check('E2 index.html pide la versión nueva de fuente.js', /fuente\.js\?v=(ap3a-20261226|ap3b-20261226|ap3c-20261226)/.test(leer('index.html')), (leer('index.html').match(/fuente\.js\?v=[^"]*/) || [''])[0]);
+check('E2 index.html pide la versión nueva de fuente.js', /fuente\.js\?v=(ap3a-20261226|ap3b-20261226|ap3c-20261226|ap3d-20261226)/.test(leer('index.html')), (leer('index.html').match(/fuente\.js\?v=[^"]*/) || [''])[0]);
 
 // ---------- D: dinero (AP-32) ----------
 const eur = cargar('eurAP3A');

@@ -28,6 +28,7 @@ Empieza por el [resumen](01_RESUMEN_EJECUTIVO.md). Si solo vas a leer dos, el ot
 | [22 Entrega 3A](22_ENTREGA_3A.md) | Nombres, dinero y fechas: lista única de nombres, «2,50 €», «26 dic 2026» y plurales sin «(s)»; 0 casos en 45 pantallas: hecho en la rama; falta QA |
 | [23 Entrega 3B](23_ENTREGA_3B.md) | Mensajes y ayudas: un traductor de errores, «Cómo funciona» en 18 pantallas, «Corregir existencias», «Movimientos» y sin «cargados.»; 0 palabras prohibidas en 45 pantallas: hecho en la rama; falta QA |
 | [24 Entrega 3C](24_ENTREGA_3C.md) | Botones y filtros: un botón principal por pantalla (11 pantallas → 0), «Filtros (n)» en el móvil, menú «⋯» para Eliminar y Cancelar, Clientes sin filtros repetidos; primer producto a 244 px (antes 618): hecho en la rama; falta QA |
+| [25 Entrega 3D](25_ENTREGA_3D.md) | Tablet, listas y vacíos: a 820 px, menú de 88 px con icono y nombre en los 9 diseños (al contenido le quedan 732 px, antes 556), Turnos con la semana en una línea y la tira de 7 días, dos cifras por fila en el móvil, pantallas vacías con su botón, Auditoría con el título primero: hecho en la rama; falta QA |
 
 Esta auditoría no cambia el programa. La anterior, más corta, está en `docs/auditoria-apariencia-empresa/`; sus arreglos ya están publicados.
 

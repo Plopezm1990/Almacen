@@ -1,15 +1,15 @@
 {
   "schema": "la-suite-puerta-ci-inventario-v1",
-  "total_inventory": 610,
+  "total_inventory": 611,
   "expected_counts": {
-    "active_contract": 589,
+    "active_contract": 590,
     "historical_expected_fail": 1,
     "utility": 15,
     "diagnostic": 5
   },
   "expected_environment_counts": {
     "node": {
-      "active_contract": 489,
+      "active_contract": 490,
       "historical_expected_fail": 0,
       "utility": 13,
       "diagnostic": 5
@@ -3082,6 +3082,11 @@
     },
     {
       "path": "tests/rediseno/ap3c-botones-filtros-contract.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/rediseno/ap3d-tablet-listas-vacios-contract.mjs",
       "classification": "active_contract",
       "environment": "node"
     }

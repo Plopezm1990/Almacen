@@ -5426,3 +5426,54 @@ html[data-la-diseno] #root .la-ui-button-elegido, #root .la-ui-button-elegido { 
   #root .la-productos-vista .la-productos-acciones > .la-ui-button-primary { flex: 1 1 auto; }
   #root .la-productos-vista .la-productos-acciones .la-menu-mas-ap3c button { white-space: nowrap; }
 }
+
+/* AP-3D (AP-36): tablet en vertical (768-1199 px). El menú ocupaba 264 px de 820 y apretaba títulos y filtros.
+   Ahora es una franja de 88 px: en cada entrada, el icono arriba y el nombre debajo, a 12 px y en varias líneas.
+   Vale para los 9 diseños: Claro (menú del marco), los de menú de React y Órbita (espacios). El panel que
+   Órbita abre encima (data-la-panel-tablet) conserva sus 280 px. La marca, los títulos de grupo y el botón de
+   plegar no caben en 88 px: la marca ya está en la cabecera y «Modo empleado» sigue en el menú de la cuenta. */
+@media (min-width: 768px) and (max-width: 1199px) {
+  html .la-orbita-shell:has(> aside.la-orbita-sidebar) { --la-shell-width: 88px !important; }
+  html .la-orbita-shell > aside.la-orbita-sidebar:not([data-la-panel-tablet="true"]) { width: 88px !important; min-width: 88px; padding: 12px 6px !important; overflow-x: hidden; }
+  /* Claro y los diseños con menú de React */
+  html .la-orbita-shell > aside.la-orbita-sidebar:not(.la-orbita-espacios-sidebar) > div:first-child { display: none !important; }
+  html .la-orbita-shell > aside.la-orbita-sidebar:not(.la-orbita-espacios-sidebar) :is(.la-orbita-sidebar-title, [data-la-orbita-sidebar-title], .la-orbita-zone-label) { display: none !important; }
+  html .la-orbita-shell > aside.la-orbita-sidebar:not(.la-orbita-espacios-sidebar) :is(.la-orbita-sidebar-group, .la-orbita-sidebar-section) + :is(.la-orbita-sidebar-group, .la-orbita-sidebar-section) { margin-top: 4px !important; padding-top: 4px; border-top: 1px solid color-mix(in srgb, var(--c-on-chrome, #fff) 18%, transparent); }
+  html .la-orbita-shell > aside.la-orbita-sidebar:not(.la-orbita-espacios-sidebar) [data-la-orbita-nav-item] {
+    position: relative; display: flex !important; flex-direction: column; align-items: center; justify-content: center;
+    gap: 4px; width: 100%; min-height: 56px; padding: 8px 2px !important; text-align: center !important;
+    font-size: 12px !important; line-height: 1.15; white-space: normal; hyphens: auto; overflow-wrap: break-word;
+  }
+  html .la-orbita-shell > aside.la-orbita-sidebar:not(.la-orbita-espacios-sidebar) [data-la-orbita-nav-item] .la-shell-label {
+    display: block !important; max-width: 100%; margin: 0 !important; font-size: 12px !important; line-height: 1.15; white-space: normal !important; overflow: visible; text-overflow: clip; text-align: center; hyphens: auto; overflow-wrap: break-word;
+  }
+  html .la-orbita-shell > aside.la-orbita-sidebar:not(.la-orbita-espacios-sidebar) [data-la-orbita-nav-item] :is(.la-claro-cuenta, .ml-auto) { position: absolute; top: 2px; right: 2px; margin: 0 !important; }
+  /* Órbita (espacios) */
+  html .la-orbita-shell > aside.la-orbita-espacios-sidebar:not([data-la-panel-tablet="true"]) .la-orbita-espacios-module-main {
+    flex-direction: column; justify-content: center; gap: 4px; width: 100%; min-height: 56px; padding: 8px 2px; border-radius: 9px; text-align: center;
+  }
+  html .la-orbita-shell > aside.la-orbita-espacios-sidebar:not([data-la-panel-tablet="true"]) .la-orbita-espacios-module-main .la-orbita-espacios-label {
+    display: block !important; max-width: 100%; font-size: 12px; line-height: 1.15; white-space: normal; overflow: visible; text-overflow: clip; text-align: center; hyphens: auto; overflow-wrap: break-word;
+  }
+  html .la-orbita-shell > aside.la-orbita-espacios-sidebar:not([data-la-panel-tablet="true"]) :is(.la-orbita-espacios-chevron, .la-orbita-espacios-module-main > svg:last-child:not(:first-child)) { display: none !important; }
+}
+
+/* AP-3D (AP-73): dos cifras por fila en el móvil (Saldo de almacén, horas de Turnos y Estacionalidad). Gana a la
+   regla de cada módulo que pone las rejillas a una columna; si hay tres cifras, la tercera ocupa la fila entera. */
+@media (max-width: 767px) {
+  html[data-la-diseno] #root .grid.la-dos-cifras-ap3d,
+  #root .grid.la-dos-cifras-ap3d { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  #root .grid.la-dos-cifras-ap3d.grid-cols-3 > :nth-child(3):last-child { grid-column: 1 / -1; }
+}
+.grid.la-dos-cifras-ap3d { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+@media (min-width: 768px) { .grid.la-dos-cifras-ap3d.grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; } }
+
+/* AP-3D (AP-74): la tira de los 7 días de Turnos no se apila en el móvil. */
+html[data-la-diseno] #root .grid.la-tira-dias-ap3d,
+.grid.la-tira-dias-ap3d { grid-template-columns: repeat(7, minmax(0, 1fr)) !important; }
+/* A 320 px cada día mide unos 36 px de ancho: el mínimo general de 44 px los montaba unos sobre otros. Siguen
+   por encima de 24 × 24 px (WCAG 2.2, 2.5.8) y miden 48 px de alto. */
+#root .grid.la-tira-dias-ap3d > button { min-width: 0 !important; }
+
+/* AP-3D (AP-102): un nombre largo ocupa hasta dos líneas antes de cortarse con «…». */
+.la-dos-lineas-ap3d { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; min-width: 0; }

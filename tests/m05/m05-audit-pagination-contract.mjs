@@ -29,8 +29,9 @@ for (const [nombre, texto] of fuentes) {
     "const [auditoriaCargando, setAuditoriaCargando]",
     "const [auditoriaError, setAuditoriaError]",
     "setAuditoria((actual) => reiniciar || !auditoriaDesdeServidor ? datos : [...actual, ...datos])",
-    "auditoriaDesdeServidor ? auditoriaHayMas ? \"Mostrando una parte del registro; puedes cargar mas.\" : \"Registro completo cargado.\"",
-    "Cargar mas registros",
+    // AP-3D (AP-103): textos más cortos y con tildes; la lógica de páginas no cambia.
+    "auditoriaDesdeServidor ? auditoriaHayMas ? \"Ves una parte del registro.\" : \"Registro completo.\" : \"Ves los \\xFAltimos registros.\"",
+    "auditoriaDesdeServidor ? \"Cargar m\\xE1s\" : \"Cargar todos\"",
   ]) assert.ok(texto.includes(marca), `${nombre}: falta la guarda de paginacion ${marca}`);
   assert.equal((texto.match(/function AuditoriaPaginacion\(/g) || []).length, 1, `${nombre}: control visible de paginacion`);
   assert.match(texto, /createElement\(Auditoria, \{ auditoria, cargarPaginaAuditoria, auditoriaDesdeServidor, auditoriaHayMas, auditoriaCargando, auditoriaError \}\)/,

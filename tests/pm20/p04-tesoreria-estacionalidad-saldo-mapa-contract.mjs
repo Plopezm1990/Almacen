@@ -57,7 +57,8 @@ const cuerpoGestion = src.slice(iniGestion, finGestion);
   const ini = src.indexOf('function MapaAlmacen({');
   const fin = src.indexOf('function EscanerCodigoBarras(', ini);
   const cuerpo = src.slice(ini, fin);
-  assert.match(cuerpo, /function MapaAlmacen\(\{ productos, proveedorPorId, stockBajo = \[\] \}\)/, 'MapaAlmacen debe recibir stockBajo ya calculado');
+  // AP-3D (AP-75): MapaAlmacen recibe además setTab para el botón «Ir a Productos» de la pantalla vacía.
+  assert.match(cuerpo, /function MapaAlmacen\(\{ productos, proveedorPorId, stockBajo = \[\], setTab = null \}\)/, 'MapaAlmacen debe recibir stockBajo ya calculado');
   assert.match(cuerpo, /const idsStockBajo = \(0, import_react4\.useMemo\)\(\(\) => new Set\(stockBajo\.map\(\(p22\) => p22\.id\)\), \[stockBajo\]\);/, 'MapaAlmacen debe indexar el conjunto ya calculado, no recalcularlo');
   assert.match(cuerpo, /const bajos = g2\.items\.filter\(\(p22\) => idsStockBajo\.has\(p22\.id\)\)\.length;/, 'el contador de bajos por zona debe usar el conjunto único');
   assert.match(cuerpo, /const bajo = idsStockBajo\.has\(p22\.id\);/, 'el indicador por producto debe usar el conjunto único');
@@ -68,7 +69,7 @@ const cuerpoGestion = src.slice(iniGestion, finGestion);
 // ---- 5. Composición: MapaAlmacen recibe exactamente stockBajoDelLocalActivo -- el
 // mismo conjunto que ya usan Dashboard y Saldo para el mismo local activo. ----
 {
-  assert.match(cuerpoGestion, /createElement\(MapaAlmacen, \{ productos: productosDelLocalActivo, proveedorPorId, stockBajo: stockBajoDelLocalActivo \}\)/, 'la composición debe pasar stockBajoDelLocalActivo a MapaAlmacen');
+  assert.match(cuerpoGestion, /createElement\(MapaAlmacen, \{ setTab: cambiarTabPM15, productos: productosDelLocalActivo, proveedorPorId, stockBajo: stockBajoDelLocalActivo \}\)/, 'la composición debe pasar stockBajoDelLocalActivo a MapaAlmacen');
   console.log('P04_PM20_WIRING_MAPAALMACEN_STOCKBAJO=PASS');
 }
 
