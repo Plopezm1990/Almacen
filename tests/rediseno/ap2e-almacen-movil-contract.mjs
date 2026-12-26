@@ -114,7 +114,7 @@ async function montar(elemento) {
 const PIEZAS = ['esMovilAP2E', 'avisoVistoAP2E', 'ConteoUnoAUnoF5E6', 'InventarioCiego', 'Mermas', 'MermasPendientesINV28', 'Recepcion', 'Produccion'];
 const distintas = PIEZAS.filter((n) => !extraer(fuente, n) || extraer(fuente, n) !== extraer(espejo, n));
 check('E1 las piezas existen y la copia legible es idéntica', distintas.length === 0, distintas.join(', '));
-check('E2 index.html pide la versión nueva de fuente.js', /fuente\.js\?v=(ap2e-20261226|ap2f-20261226|ap3a-20261226|ap3b-20261226)/.test(leer('index.html')), (leer('index.html').match(/fuente\.js\?v=[^"]*/) || [''])[0]);
+check('E2 index.html pide la versión nueva de fuente.js', /fuente\.js\?v=(ap2e-20261226|ap2f-20261226|ap3a-20261226|ap3b-20261226|ap3c-20261226)/.test(leer('index.html')), (leer('index.html').match(/fuente\.js\?v=[^"]*/) || [''])[0]);
 for (const [nombre, t] of [['fuente.js', fuente], ['espejo', espejo]]) {
   check(`E3 [${nombre}] la aplicación dice a Producción si se puede abrir «Recetas y costes» y cómo ir allí`,
     t.includes('createElement(Produccion, { fichasCosto: fichasCostoDelLocalActivo, productos: productosDelLocalActivo, ordenesProduccion: ordenesProduccionDelLocalActivo, producir, anularProduccion, traspasarStock, puedeCrearProductoVenta: puedeVerPanelRediseno("fichas"), onIrARecetas: () => setTab("fichas") })'));
@@ -275,7 +275,8 @@ await montar(React.createElement(Recepcion, {
 }));
 const recibir = boton(/^Recibir$/);
 const principales = botones().filter(esPrincipal);
-check('F1 por pedido hay un solo botón principal, «Recibir»', !!recibir && principales.length === 1 && principales[0] === recibir, principales.map(textoDe));
+// AP-3C (AP-35): «Recibir» se repite en cada pedido, así que va en gris; el único principal de la pantalla queda fuera de las filas.
+check('F1 por pedido hay un solo botón, «Recibir», y no es principal (uno por pantalla, AP-3C)', !!recibir && principales.length === 0 && /data-ui-variant="ghost"/.test(recibir.outerHTML), principales.map(textoDe));
 check('F2 ya no están los tres botones ni el párrafo que los explicaba', !boton(/Recibir con albar/) && !boton(/Recibir con foto/) && !boton(/Recibir sin albar/) && !/Con albar[aá]n registras/.test(textoDe(document.body)));
 await clic(recibir);
 const pregunta = document.querySelector('[data-pregunta-albaran]');

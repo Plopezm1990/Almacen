@@ -5406,3 +5406,23 @@ html[data-la-diseno] #root main[data-la-orbita-module] [role="status"][data-ap30
    Contrato: tests/rediseno/ap3b-mensajes-ayudas-contract.mjs */
 #root [role="status"]:empty, #root .la-ui-alert:empty,
 html[data-la-diseno] #root [role="status"]:empty, html[data-la-diseno] #root .la-ui-alert:empty { padding: 0 !important; margin: 0 !important; border: 0 !important; background: transparent !important; min-height: 0 !important; box-shadow: none !important; }
+
+/* AP-35, AP-70 y AP-71 (entrega 3C): botones y filtros.
+   - «Elegido» (una pestaña o vista elegida) no compite con el botón principal: borde del acento y negrita.
+   - En el móvil, los filtros van plegados tras «Filtros (N)»; en el ordenador, a la vista.
+   - «Solo en el móvil» y «solo en el ordenador» (Importar y Ajuste van en «⋯» en el móvil).
+   Contrato: tests/rediseno/ap3c-botones-filtros-contract.mjs */
+html[data-la-diseno] #root .la-ui-button-elegido, #root .la-ui-button-elegido { background: var(--c-accent-soft) !important; border: 2px solid var(--c-accent) !important; color: var(--c-ink) !important; font-weight: 700; }
+/* AP-71: «⋯» queda a 16 px de los demás botones también cuando la fila ocupa dos líneas. */
+#root :has(> [data-menu-mas-ap3c]), html[data-la-diseno] #root .flex:has(> [data-menu-mas-ap3c]) { row-gap: 16px !important; }
+@media (min-width: 768px) {
+  #root .la-filtros-boton-ap3c, #root .la-solo-movil-ap3c { display: none !important; }
+  #root .la-filtros-contenido-ap3c { display: contents; }
+}
+@media (max-width: 767px) {
+  #root .la-filtros-panel-ap3c:not([data-abierto="1"]), #root .la-solo-ancho-ap3c, #root .la-texto-ancho-ap3c { display: none !important; }
+  #root .la-filtros-panel-ap3c[data-abierto="1"] { display: grid; gap: 10px; margin: 0 0 12px; min-width: 0; }
+  #root .la-productos-vista .la-productos-acciones { flex-direction: row !important; align-items: center; }
+  #root .la-productos-vista .la-productos-acciones > .la-ui-button-primary { flex: 1 1 auto; }
+  #root .la-productos-vista .la-productos-acciones .la-menu-mas-ap3c button { white-space: nowrap; }
+}

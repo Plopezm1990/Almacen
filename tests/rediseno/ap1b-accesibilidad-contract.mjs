@@ -182,8 +182,9 @@ check('AP-47e ni la barra del modo caja ni el Inicio de Órbita usan «order»',
 
 check('AP-47f la hoja de estilos no invierte filas ni columnas (column-reverse/row-reverse cambian el orden de lo que se ve, no el del Tab)',
   !/flex-direction:\s*(column|row)-reverse/.test(cssSinComentarios));
+// AP-3C: detrás va el menú «⋯» del móvil (Importar y Ajuste), que no cambia el orden.
 ambos('AP-47g en Productos el botón principal va primero en el código y en pantalla', (t) =>
-  /className: "la-productos-acciones flex gap-2" \}, [^\n]*?createElement\(Btn, \{ onClick: \(\) => setShowForm\(\(s22\) => !s22\) \}, [^\n]*?" Nuevo producto"\), [^\n]*?" Importar \/ exportar"\), [\s\S]{0,400}?" Ajuste entre productos"\)\) \}, "Productos"\)/.test(t));
+  /className: "la-productos-acciones flex gap-2" \}, [^\n]*?createElement\(Btn, \{ onClick: \(\) => setShowForm\(\(s22\) => !s22\) \}, [^\n]*?" Nuevo producto"\), [^\n]*?" Importar \/ exportar"\), [\s\S]{0,400}?" Ajuste entre productos"\), [^\n]*?createElement\(MenuMasAP3C, [\s\S]{0,900}?\] \}\)\) \}, "Productos"\)/.test(t));
 
 // ---------- AP-48: casillas
 check('AP-48a las casillas con texto miden 24 px, con fondo de tarjeta y borde de control',
