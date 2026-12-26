@@ -953,7 +953,62 @@ Con autorización del propietario:
 
 No hubo migración ni cambios en la base de datos de producción.
 
+## Arreglo: las listas de la empresa llegan a un equipo nuevo (26/12/2026)
+
+Arregla el hallazgo de la prueba en QA-A2 de la entrega 6 (sección «Hallazgo que ya existía»). Sin migración: no
+cambia nada en la base de datos.
+
+### Por qué pasaba
+
+Al arrancar, el programa pide las listas cuando todavía no sabe de qué empresa es la cuenta. La lectura va a la
+empresa de relleno, el servidor no tiene nada para ella y el programa se queda con la copia del equipo: vacía en un
+equipo nuevo y atrasada en uno antiguo. Solo el catálogo se volvía a pedir al conocer la empresa (F1-01).
+
+### Qué hace ahora
+
+- Cuando ya se sabe la empresa y el cargo de la cuenta, el programa vuelve a pedir 11 listas: pedidos a proveedor,
+  conteos, recetas, órdenes de producción, encargos, traspasos, turnos, nóminas, freidoras, aceite y entrevistas.
+  Lo hace después del catálogo y antes del stock y la caja.
+- Junta lo que llega con lo que hay en pantalla con **la misma regla que ya se usa al guardar**:
+  - lo que cambió este equipo después de cargar manda;
+  - lo que este equipo no tocó lo da el servidor;
+  - lo nuevo del servidor entra;
+  - lo que se borró en este equipo no vuelve.
+- Si la lista está pendiente de subir en este equipo, la lectura devuelve la copia del equipo y no se pisa nada.
+- Lo que llega igual que en el servidor **no se vuelve a subir**. No hay escrituras de más al arrancar.
+- Si una lectura falla o no trae una lista, esa lista se queda como estaba y se sigue con las demás. Si se cambia de
+  local o de empresa a mitad, se para sin pintar nada.
+- Cada cargo recibe lo mismo que ya recibía, porque la lectura pasa por los mismos filtros de permisos de siempre.
+- Lo que un equipo antiguo tenía y otro equipo borró desaparece de la pantalla, igual que ya pasaba al guardar. La copia
+  de seguridad automática del día, que el programa hace al arrancar, guarda lo que había antes.
+
+**Fuera de este arreglo:** apariencia, tema y los datos de la empresa no son listas, y los espacios tienen su propia
+lectura en el servidor. Se comprobarán en la prueba en QA.
+
+### Archivos
+
+- `index-storage-bootstrap.js` ofrece la regla de fusión a la pantalla (`window.fusionarConNubeAlmacen`).
+- `fuente.js` y su espejo `source-recovery/fuente-recuperado.js`, con cambios idénticos:
+  - `rehidratarListasEmpresaLST`;
+  - el salto de una vez en `saveKey`;
+  - las bases guardadas al terminar la carga;
+  - la llamada al conocer la empresa.
+- `index.html` pide las versiones nuevas: `fuente.js?v=lst1-20261226` e `index-storage-bootstrap.js?v=lst1-20261226`.
+
+### Pruebas
+
+- `tests/inventario/lst-listas-equipo-nuevo-runtime.mjs`, nueva, con 36 comprobaciones. Se escribió primero y falló en
+  10 antes del arreglo. La comprobación A6 reproduce la causa: sin empresa no llegan los pedidos y con empresa sí.
+- Se adaptaron las pruebas que miran la versión de `index.html` o la forma exacta del arranque. Siguen comprobando
+  lo mismo; también aceptan la relectura.
+- Manifiesto válido: 587 en total, 567 contratos activos y 469 de Node.
+- Batería completa: **550 de 550 pruebas sin fallos**.
+- Chromium con la web construida: arranca sin errores de página y carga la regla de fusión.
+
 ### Siguiente paso
-- Arreglar el hallazgo de las listas que no llegan a un equipo nuevo.
+
+- Probarlo en QA-A2 con la cuenta de pruebas, en un navegador nuevo: comprobar que aparecen los 466 conteos, los
+  15 traspasos, los 10 encargos, el pedido y la receta, y que no se escribe nada al arrancar. Hace falta reactivar
+  la cuenta de pruebas, con autorización del propietario.
 - Después, INV-27 (comparador de proveedores).
 
