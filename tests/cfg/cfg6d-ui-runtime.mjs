@@ -15,6 +15,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { crearServidorFalso } from './lib/servidor-caja-falso.mjs';
 import { cargarMotorStockINV31 } from '../helpers/motor-stock-inv31.mjs';
+import '../helpers/ap3a-formatos-global.mjs'; // 3A: funciones comunes de nombres, dinero, fechas y plurales
 
 const depsDir = process.env.CFG6D_UI_DEPS || process.env.CFG6_UI_DEPS;
 if (!depsDir) {
@@ -300,8 +301,8 @@ try {
     const env = entorno({ esperado: 10, rol: 'Cajero/a' });
     await montar(env);
     await cerrarHastaProvisional(env, 8);
-    ok('B2.1 aparece la diferencia con contado, esperado y diferencia', !!document.querySelector('[data-diferencia-caja]') && texto().includes('Diferencia de caja: €-2.00 (contado €8.00, esperado €10.00)'), texto().slice(0, 900));
-    ok('B2.2 el mensaje pide registrar el motivo y explica el umbral', texto().includes('Hay una diferencia: registra su motivo antes de finalizar.') && texto().includes('supera el umbral de €0.00'), texto().slice(0, 900));
+    ok('B2.1 aparece la diferencia con contado, esperado y diferencia', !!document.querySelector('[data-diferencia-caja]') && texto().includes('Diferencia de caja: \u22122,00\u00A0€ (contado 8,00\u00A0€, esperado 10,00\u00A0€)'), texto().slice(0, 900));
+    ok('B2.2 el mensaje pide registrar el motivo y explica el umbral', texto().includes('Hay una diferencia: registra su motivo antes de finalizar.') && texto().includes('supera el umbral de 0,00\u00A0€'), texto().slice(0, 900));
     ok('B2.3 «Finalizar cierre» está desactivado y «Registrar motivo» también hasta escribir', boton('Finalizar cierre').disabled && boton('Registrar motivo').disabled, texto().slice(0, 600));
     await escribir(campo('Motivo de la diferencia'), 'Cambio mal dado');
     ok('B2.4 al escribir el motivo se activa «Registrar motivo»', !boton('Registrar motivo').disabled, null);
@@ -391,7 +392,7 @@ try {
     const env = entorno({ esperado: 10, umbral: 5, rol: 'Cajero/a' });
     await montar(env);
     await cerrarHastaProvisional(env, 8);
-    ok('B8.1 se explica que no supera el umbral', texto().includes('no supera el umbral de €5.00') && texto().includes('no necesita aprobación'), texto().slice(0, 700));
+    ok('B8.1 se explica que no supera el umbral', texto().includes('no supera el umbral de 5,00\u00A0€') && texto().includes('no necesita aprobación'), texto().slice(0, 700));
     await escribir(campo('Motivo de la diferencia'), 'Redondeo');
     await clic(boton('Registrar motivo'));
     ok('B8.2 tras el motivo se puede finalizar sin aprobación', texto().includes('Motivo guardado. Ya se puede finalizar el cierre.') && !boton('Finalizar cierre').disabled && !boton('Aprobar diferencia'), texto().slice(0, 800));

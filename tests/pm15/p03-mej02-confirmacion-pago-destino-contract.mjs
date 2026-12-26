@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
+import { instalarFormatosAP3A } from '../helpers/ap3a-formatos-global.mjs'; // 3A: funciones comunes de nombres, dinero, fechas y plurales
 
 // PM15 P03 (MEJ-02): "Pago confirmado con importe y destino; corrección mediante reverso
 // trazable, no borrado silencioso."
@@ -27,7 +28,7 @@ const fin = src.indexOf('function CuentasPorPagar(', ini);
 assert.ok(fin > ini, 'no se pudo acotar mensajeConfirmacionPagoPM15');
 
 const ctx = {};
-vm.createContext(ctx);
+vm.createContext(instalarFormatosAP3A(ctx));
 vm.runInContext(src.slice(ini, fin), ctx);
 const mensajeConfirmacionPagoPM15 = ctx.mensajeConfirmacionPagoPM15;
 assert.equal(typeof mensajeConfirmacionPagoPM15, 'function');
@@ -38,7 +39,7 @@ assert.equal(typeof mensajeConfirmacionPagoPM15, 'function');
   const msg = mensajeConfirmacionPagoPM15(factura, 245.5);
   assert.match(msg, /Harinas del Sur/, 'debe nombrar al proveedor');
   assert.match(msg, /Factura F-2026-004/, 'debe nombrar el documento');
-  assert.match(msg, /245\.50/, 'debe mostrar el importe máximo');
+  assert.match(msg, /245,50\u00A0€/, 'debe mostrar el importe máximo (formato español de la 3A: «245,50 €»)');
   console.log('P03_MEJ02_MERCANCIA_CON_PROVEEDOR_Y_NUMERO=PASS');
 }
 

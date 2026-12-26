@@ -186,7 +186,7 @@ assert.match(dif, /Number\(info\.difference\) === 0\) return null;/, "sin difere
 assert.match(dif, /const esPropietarioCierre = rolPerfil === "Propietario";/, "decide solo el Propietario");
 assert.match(dif, /const pideMotivo = !registro \|\| bloqueosDiferencia\.includes\("DIFERENCIA_SIN_MOTIVO"\) \|\| bloqueosDiferencia\.includes\("DIFERENCIA_CAMBIADA"\);/);
 assert.match(dif, /"data-diferencia-caja": "1"/);
-for (const txt of ["Diferencia de caja: €", "Toda diferencia exige un motivo y queda en la auditoría. ", "Motivo de la diferencia (obligatorio)", "Registrar motivo", "Motivo registrado: «", "Aprobada por el Propietario: «", "Rechazada por el Propietario: «",
+for (const txt of ["Diferencia de caja: ", "Toda diferencia exige un motivo y queda en la auditoría. ", "Motivo de la diferencia (obligatorio)", "Registrar motivo", "Motivo registrado: «", "Aprobada por el Propietario: «", "Rechazada por el Propietario: «",
   "Motivo guardado. Ya se puede finalizar el cierre.", "Motivo de tu decisión (obligatorio)", "Aprobar diferencia", "Rechazar diferencia", "Pendiente de aprobación del Propietario. El cierre no se puede finalizar hasta entonces."])
   assert.ok(dif.includes(txt), "la caja de diferencia dice: " + txt);
 assert.match(dif, /registro\.estado === "REGISTRADA" && info\.requiereAprobacion \? \(esPropietarioCierre \? h3\("div", null,/, "los botones de decidir solo si hay que aprobar y es Propietario");
@@ -198,7 +198,7 @@ assert.match(c, /reábrelo para corregir la sesión\."\),\s+renderDiferencia\(\)
 assert.match(c, /onClick: finalizarCierre, disabled: !!procesando \|\| bloqueosDiferencia\.length > 0 \}/, "«Finalizar cierre» no se ofrece con bloqueos de diferencia");
 assert.equal(c.split("renderDiferencia(),").length - 1, 1, "la caja de diferencia se pinta en un único sitio");
 const ensayoUi = funcion(c, "  function renderEnsayoC12() {", "renderEnsayoC12");
-for (const txt of ["data-c12-ensayo", "Comprobación del cierre: ", "Efectivo esperado €", "documentos conciliados "])
+for (const txt of ["data-c12-ensayo", "Comprobación del cierre: ", "Efectivo esperado ", "documentos conciliados "])
   assert.ok(ensayoUi.includes(txt), "el informe C12 muestra: " + txt);
 // H-26: la traducción de los bloqueos es única (ensayo C12 y cierre provisional) y vive a nivel de módulo.
 assert.ok(ensayoUi.includes("etiquetaBloqueoCierre(bloqueo)"), "el informe C12 traduce los bloqueos con la traducción común");

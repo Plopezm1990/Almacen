@@ -155,7 +155,7 @@ try {
     await abrirAvanzada();
     await esperar(40);
     ok('B1 con dos ventas sin documento aparece el panel con su recuento', texto().includes('Ventas cobradas sin documento fiscal (2)'), texto().slice(0, 600));
-    ok('B2 cada venta tiene su botón «Emitir documento pendiente» y se ve su importe', botones('Emitir documento pendiente').length === 2 && texto().includes('€5,00') && texto().includes('€7,50'), texto().slice(0, 800));
+    ok('B2 cada venta tiene su botón «Emitir documento pendiente» y se ve su importe', botones('Emitir documento pendiente').length === 2 && texto().includes('5,00\u00A0€') && texto().includes('7,50\u00A0€'), texto().slice(0, 800));
     ok('B3 la pantalla pidió la lista al servidor con la sesión y el terminal reales',
       (() => { const l = env.llamadas('abc_c04_listar_ventas_sin_documento')[0]; return l && l.params.p_session_id === env.s.ids.S && l.params.p_empresa_id === env.E && l.params.p_local_id === env.L; })(), env.llamadas('abc_c04_listar_ventas_sin_documento'));
     ok('B4 el panel explica que el cierre definitivo no se completa hasta emitirlos', texto().includes('El cierre definitivo no se puede completar hasta emitir el documento de cada una.'));
@@ -213,23 +213,23 @@ try {
   {
     const env = entorno({ rol: 'Cajero/a', esperado: 0 });
     await montar(React.createElement(mod.ArqueoCaja, propsArqueo(env, { consultarEsperadoServidor: env.logica.consultarEsperadoCajaA24 })));
-    ok('A1 con el servidor esperando 0,00 € la pantalla muestra 0,00 € (no la cifra local)', document.querySelector('[data-arqueo-esperado="ok"]')?.textContent === '€0,00', document.querySelector('[data-arqueo-esperado]')?.outerHTML);
-    ok('A2 explica que la cifra es del servidor, con fondo, entradas y salidas', texto().includes('Calculado por el servidor para la sesión de caja abierta: fondo inicial €0,00 · entradas €0,00 · salidas €0,00.'), texto().slice(0, 800));
+    ok('A1 con el servidor esperando 0,00 € la pantalla muestra 0,00 € (no la cifra local)', document.querySelector('[data-arqueo-esperado="ok"]')?.textContent === '0,00\u00A0€', document.querySelector('[data-arqueo-esperado]')?.outerHTML);
+    ok('A2 explica que la cifra es del servidor, con fondo, entradas y salidas', texto().includes('Calculado por el servidor para la sesión de caja abierta: fondo inicial 0,00\u00A0€ · entradas 0,00\u00A0€ · salidas 0,00\u00A0€.'), texto().slice(0, 800));
     const preview = env.llamadas('abc_previsualizar_arqueo_caja')[0];
     ok('A3 pidió la vista previa con la sesión y el terminal reales, en euros', preview && preview.params.p_session_id === env.s.ids.S && preview.params.p_terminal_id === env.s.ids.T && preview.params.p_currency_code === 'EUR', preview);
     ok('A4 separa el esperado del servidor del resumen informativo de ventas',
-      !texto().includes('Base efectivo') && document.querySelector('[data-arqueo-esperado="ok"]')?.textContent === '€0,00'
-      && document.querySelector('[data-arqueo-medio="efectivo"]')?.textContent.includes('€2,65')
+      !texto().includes('Base efectivo') && document.querySelector('[data-arqueo-esperado="ok"]')?.textContent === '0,00\u00A0€'
+      && document.querySelector('[data-arqueo-medio="efectivo"]')?.textContent.includes('2,65\u00A0€')
       && document.querySelector('[data-arqueo-conciliacion-alcance="informativo"]') !== null, texto().slice(0, 800));
   }
   {
     const env = entorno({ rol: 'Cajero/a', esperado: 12.5 });
     await montar(React.createElement(mod.ArqueoCaja, propsArqueo(env, { consultarEsperadoServidor: env.logica.consultarEsperadoCajaA24 })));
-    ok('A5 con otro esperado del servidor muestra ese (12,50 €)', document.querySelector('[data-arqueo-esperado="ok"]')?.textContent === '€12,50', document.querySelector('[data-arqueo-esperado]')?.outerHTML);
+    ok('A5 con otro esperado del servidor muestra ese (12,50 €)', document.querySelector('[data-arqueo-esperado="ok"]')?.textContent === '12,50\u00A0€', document.querySelector('[data-arqueo-esperado]')?.outerHTML);
     const entrada = document.querySelector('input[type=number][step="0.01"]');
     const set = Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value').set;
     await act(async () => { set.call(entrada, '10'); entrada.dispatchEvent(new dom.window.Event('input', { bubbles: true })); });
-    ok('A6 la diferencia se calcula contra el esperado del servidor (contado 10 → faltan 2,50 €)', texto().includes('Faltan €2,50'), texto().slice(0, 900));
+    ok('A6 la diferencia se calcula contra el esperado del servidor (contado 10 → faltan 2,50 €)', texto().includes('Faltan 2,50\u00A0€'), texto().slice(0, 900));
   }
   {
     const env = entorno({ rol: 'Cajero/a', esperado: 4 });
@@ -262,7 +262,7 @@ try {
     ok('A11 sin sesión abierta el esperado está «No disponible»', document.querySelector('[data-arqueo-esperado="error"]') !== null, document.querySelector('[data-arqueo-esperado]')?.outerHTML);
     await clic(boton('Abrir caja'));
     await esperar(40);
-    ok('A12 al abrir la sesión desde la pantalla, el esperado se pide de nuevo y aparece sin pulsar «Actualizar»', document.querySelector('[data-arqueo-esperado="ok"]')?.textContent === '€0,00', document.querySelector('[data-arqueo-esperado]')?.outerHTML);
+    ok('A12 al abrir la sesión desde la pantalla, el esperado se pide de nuevo y aparece sin pulsar «Actualizar»', document.querySelector('[data-arqueo-esperado="ok"]')?.textContent === '0,00\u00A0€', document.querySelector('[data-arqueo-esperado]')?.outerHTML);
   }
 
   // ================= H-26 · los bloqueos del cierre se explican =================

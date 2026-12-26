@@ -51,12 +51,12 @@ assert.equal(localAccessBlock(source), localAccessBlock(recovery),
   'el acceso local debe conservar paridad entre fuente y recuperación');
 
 assert.match(index, /la-apariencia\.css\?v=(aviso-guardado-20261224|inv24p1-20261225|apar1-20261226|apar2-20261226|apar3-20261226|apar4-20261226|apar5-20261226|ap1a-20261226|ap1b-20261226|ap2a-20261226|ap2b-20261226|ap2c-20261226|ap2d-20261226|ap2d2-20261226|ap56-20261226)/);
-assert.match(index, /fuente\.js\?v=(ap1a-20261226|ap1b-20261226|ap2a-20261226|ap2b-20261226|ap2c-20261226|ap2d-20261226|ap2d2-20261226|ap56-20261226|ap2e-20261226|ap2f-20261226)/, 'fuente.js debe invalidar la caché tras cada cambio suyo (el último: impresión, Total del mes, barra de abajo y caja sin servidor, AP-1A)');
+assert.match(index, /fuente\.js\?v=(ap1a-20261226|ap1b-20261226|ap2a-20261226|ap2b-20261226|ap2c-20261226|ap2d-20261226|ap2d2-20261226|ap56-20261226|ap2e-20261226|ap2f-20261226|ap3a-20261226)/, 'fuente.js debe invalidar la caché tras cada cambio suyo (el último: impresión, Total del mes, barra de abajo y caja sin servidor, AP-1A)');
 // 25/11/2026: el menú Más del móvil ya no lleva una lista fija de Compras;
 // enseña «En <área>» con las pestañas de AREAS_ORBITA (tabla de
 // equivalencias aprobada). Albaranes sigue expuesto: está en la tabla y el
 // menú móvil construye sus entradas con itemPorId(id, etiqueta).
-assert.match(source, /\["albaranes", "Albaranes"\]/, 'El menú móvil Órbita debe exponer Albaranes');
+assert.match(source, /\["albaranes", nombrePantallaAP3A\("albaranes"\)\]/, 'El menú móvil Órbita debe exponer Albaranes');
 assert.match(source, /: itemPorId\(id, etiqueta\)\)\.filter\(Boolean\);/, 'El menú móvil Órbita construye sus entradas desde AREAS_ORBITA');
 assert.match(index, /data-la-diseno="orbita"/, 'el arranque debe fijar Órbita antes del primer render');
 assert.match(appearance, /return aplicar\(empresa \|\| \{ diseno: "orbita" \}, empresa \? "empresa" : "base"\)/,

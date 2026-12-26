@@ -18,6 +18,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readFile } from 'node:fs/promises';
+import '../helpers/ap3a-formatos-global.mjs'; // 3A: funciones comunes de nombres, dinero, fechas y plurales
 
 const raiz = path.resolve(fileURLToPath(new URL('../../', import.meta.url)));
 const src = await readFile(process.env.H05_FUENTE || path.join(raiz, 'fuente.js'), 'utf8');
@@ -53,7 +54,7 @@ if (ini > 0 && fin > ini) {
   let { fn, llamadas } = entorno({ encargos: [E] });
   let r = await fn('E1', 'El cliente cancela la fecha');
   check('A1 devuelve la señal: revierte EL pago de la señal de ese encargo, con el motivo', r.ok === true && r.importe === 20 && llamadas.revertir.length === 1 && llamadas.revertir[0][0] === 'pago-encargo:E1:senal' && llamadas.revertir[0][1] === 'Devolución de anticipo: El cliente cancela la fecha', JSON.stringify({ r, rev: llamadas.revertir }));
-  check('A2 después deja la señal del encargo a 0 (el encargo sigue pendiente, no se cancela) y lo anota en la auditoría', llamadas.actualizar.length === 1 && llamadas.actualizar[0][0] === 'E1' && JSON.stringify(llamadas.actualizar[0][1]) === '{"señal":0}' && llamadas.auditoria.length === 1 && /Devolver anticipo/.test(llamadas.auditoria[0][0]) && /20\.00/.test(llamadas.auditoria[0][1]));
+  check('A2 después deja la señal del encargo a 0 (el encargo sigue pendiente, no se cancela) y lo anota en la auditoría', llamadas.actualizar.length === 1 && llamadas.actualizar[0][0] === 'E1' && JSON.stringify(llamadas.actualizar[0][1]) === '{"señal":0}' && llamadas.auditoria.length === 1 && /Devolver anticipo/.test(llamadas.auditoria[0][0]) && /20,00\u00A0€/.test(llamadas.auditoria[0][1])); // 3A: importe en formato español
 
   ({ fn, llamadas } = entorno({ encargos: [E] }));
   r = await fn('E1', '   ');

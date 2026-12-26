@@ -100,7 +100,7 @@ assert.deepEqual(
 // No por su numero de linea, para que mover codigo no rompa el contrato por el
 // motivo equivocado.
 assert.ok(
-  /ariaLabel: `A\\xF1adir turno el \$\{DIAS_SEMANA\[\w+\]\} \$\{fecha\}`/.test(src),
+  /ariaLabel: `A\\xF1adir turno el \$\{DIAS_SEMANA\[\w+\]\} \$\{fechaListaAP3A\(fecha\)\}`/.test(src),
   'El mas de cada dia del cuadrante de turnos ya no nombra el dia. Eran siete botones iguales; ' +
     'sin el dia en el nombre vuelven a ser indistinguibles.',
 );

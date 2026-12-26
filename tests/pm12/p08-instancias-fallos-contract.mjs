@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { fuenteConMotorINV31 } from '../helpers/motor-stock-inv31.mjs'; // INV-31: el motor de stock vive en su propio archivo
+import '../helpers/ap3a-formatos-global.mjs'; // 3A: funciones comunes de nombres, dinero, fechas y plurales
 const w={}; vm.runInNewContext(fs.readFileSync('pm12-conteo-estados-v1.js','utf8'),{globalThis:w});
 for(const file of ['fuente.js','source-recovery/fuente-recuperado.js']) {
  const src=fuenteConMotorINV31(fs.readFileSync(file,'utf8'));

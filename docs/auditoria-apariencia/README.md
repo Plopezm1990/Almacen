@@ -25,6 +25,7 @@ Empieza por el [resumen](01_RESUMEN_EJECUTIVO.md). Si solo vas a leer dos, el ot
 | [19 Entrega «Cargo Cocina»](19_ENTREGA_CARGO_COCINA.md) | Cargo técnico «Cocina» (AP-56), con migración y su deshacer: hecho en la rama y aplicado en QA; falta la prueba en QA-A2 |
 | [20 Entrega 2E](20_ENTREGA_2E.md) | Almacén en el móvil: empezar a contar en 2 toques, merma arriba, «Recibir» con una pregunta: hecho en la rama; falta QA |
 | [21 Entrega 2F](21_ENTREGA_2F.md) | Menú «Más»: buscador, «Lo que más usas» y grupos plegados; Productos en 2 toques: hecho en la rama; falta QA |
+| [22 Entrega 3A](22_ENTREGA_3A.md) | Nombres, dinero y fechas: lista única de nombres, «2,50 €», «26 dic 2026» y plurales sin «(s)»; 0 casos en 45 pantallas: hecho en la rama; falta QA |
 
 Esta auditoría no cambia el programa. La anterior, más corta, está en `docs/auditoria-apariencia-empresa/`; sus arreglos ya están publicados.
 

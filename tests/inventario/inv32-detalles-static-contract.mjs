@@ -92,7 +92,7 @@ for (const nombre of ['Empty', 'Traspasos', 'EtiquetasCatalogo', 'DiagnosticoSto
 // Kardex y el inventario por zonas escribían el número tal cual («5.5 kg»).
 for (const [nombre, texto] of [['fuente.js', leer('fuente.js')], ['espejo', leer('source-recovery/fuente-recuperado.js')]]) {
   check(`D6 ${nombre}: ningún stock sin formato junto a su unidad`, !/[a-zA-Z0-9_]+\.stock, " ", [a-zA-Z0-9_]+\.unidad/.test(texto));
-  check(`D6 ${nombre}: el stock de esos tres sitios usa el formato español de cantidades`, (texto.match(/cantidadTarjetaTpv\(p22\.stock\), " ", p22\.unidad/g) || []).length === 3);
+  check(`D6 ${nombre}: el stock de esos tres sitios usa el formato español de cantidades`, (texto.match(/cantidadTarjetaTpv\(p22\.stock\), " ", unidadAP3A\(p22\.stock, p22\.unidad\)/g) || []).length === 3);
 }
 const fmtCantidad = new Function(`${leer('source-recovery/fuente-recuperado.js').match(/var cantidadTarjetaTpv = [^\n]+/)[0]}; return cantidadTarjetaTpv;`)();
 check('D6: el formato escribe 5,5 / 3 / 1,25 / 0,125', [fmtCantidad(5.5), fmtCantidad(3), fmtCantidad('1.25'), fmtCantidad(0.125)].join(' ') === '5,5 3 1,25 0,125', [fmtCantidad(5.5), fmtCantidad(3), fmtCantidad('1.25'), fmtCantidad(0.125)]);

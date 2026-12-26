@@ -153,7 +153,7 @@ ambos('D1. el TPV sabe si hay ratón (pointer: fine) y escucha el cambio', (t) =
 ambos('D2. el buscador dice «(F2)» solo con ratón', (t) => /placeholder: punteroFinoTpv \? "Buscar o escanear \(F2\)" : "Buscar o escanear",/.test(venta(t)));
 ambos('D3. el botón dice «F9 ·» solo con ratón', (t) => {
   const v = venta(t);
-  return /`\$\{punteroFinoTpv \? "F9 · " : ""\}Guardar pedido \\u20AC\$\{fmt\(total\)\}`/.test(v) && !/`F9 · Guardar pedido/.test(v);
+  return /`\$\{punteroFinoTpv \? "F9 · " : ""\}Guardar pedido \$\{eurAP3A\(total\)\}`/.test(v) && !/`F9 · Guardar pedido/.test(v);
 });
 
 // ------------------------------------------------------------------ E. AP-98: un solo aviso por error, junto a lo que falló

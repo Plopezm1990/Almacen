@@ -80,7 +80,7 @@ for (const [nombre, t] of [['fuente', fuente], ['espejo', espejo]]) {
     check(`E2 [${nombre}] ${comp} usa el selector único (${veces}) y ya no la lista vieja`, cuerpo !== '' && n === veces && quedan.length === 0, { montajes: n, quedan });
   }
 }
-check('E3 index.html pide una versión nueva de fuente.js', /fuente\.js\?v=(inv33s1-20261225|inv22f1-20261225|inv14l1-20261225|f5e5h1-20261225|f5e6h1-20261225|lst1-20261226|inv27-20261226|apar1-20261226|apar2-20261226|apar3-20261226|apar4-20261226|apar5-20261226|ap1a-20261226|ap1b-20261226|ap2a-20261226|ap2b-20261226|ap2c-20261226|ap2d-20261226|ap2d2-20261226|ap56-20261226|ap2e-20261226|ap2f-20261226)/.test(leer('index.html')), (leer('index.html').match(/fuente\.js\?v=[^"]*/) || [''])[0]);
+check('E3 index.html pide una versión nueva de fuente.js', /fuente\.js\?v=(inv33s1-20261225|inv22f1-20261225|inv14l1-20261225|f5e5h1-20261225|f5e6h1-20261225|lst1-20261226|inv27-20261226|apar1-20261226|apar2-20261226|apar3-20261226|apar4-20261226|apar5-20261226|ap1a-20261226|ap1b-20261226|ap2a-20261226|ap2b-20261226|ap2c-20261226|ap2d-20261226|ap2d2-20261226|ap56-20261226|ap2e-20261226|ap2f-20261226|ap3a-20261226)/.test(leer('index.html')), (leer('index.html').match(/fuente\.js\?v=[^"]*/) || [''])[0]);
 if (faltan.length) { console.log(`\nINV33S_SELECTOR=FAIL (${fallos})`); process.exit(1); }
 
 // ---------- montaje ----------

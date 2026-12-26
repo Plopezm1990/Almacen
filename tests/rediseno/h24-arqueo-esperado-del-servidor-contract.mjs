@@ -63,7 +63,7 @@ for (const [nombre, codigo] of fuentes) {
   assert.match(arqueo, /Calculado por el servidor para la sesión de caja abierta: fondo inicial/,
     `${nombre}: la pantalla explica de dónde sale la cifra`);
   assert.match(arqueo, /No se muestra ninguna cifra estimada/, `${nombre}: el error del servidor se muestra tal cual`);
-  assert.match(arqueo, /\["\\u20AC", fmt\(efectivoEsperado\)\]/, `${nombre}: el importe mostrado es el esperado resuelto`);
+  assert.match(arqueo, /\[eurAP3A\(efectivoEsperado\)\]/, `${nombre}: el importe mostrado es el esperado resuelto`);
 
   // 3. Lo que ya no puede pasar: que la cifra mostrada salga solo del historial local cuando hay servidor.
   const lineas = arqueo.split('\n').filter((l) => /fmt\(efectivoEsperadoLocal\)|efectivoEsperadoLocal\)/.test(l));
