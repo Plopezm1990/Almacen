@@ -133120,6 +133120,19 @@ function ResguardoArqueoPM08({ resguardo, onClose }) {
     )
   );
 }
+// AP-2B (AP-23, AP-24): resumen de las cajas del local, para el TPV y para el selector. Una caja abierta permite vender;
+// la nota es neutra (no es un error que todas estén abiertas).
+function resumenCajasC01(cajas) {
+  const lista = Array.isArray(cajas) ? cajas : [];
+  const abiertas = lista.filter((caja) => caja.estado === "ABIERTA");
+  const disponibles = lista.filter((caja) => caja.estado === "DISPONIBLE");
+  const linea = abiertas.length === 1 ? `${abiertas[0].nombre || "Caja"} abierta` : abiertas.length > 1 ? `${abiertas.length} cajas abiertas` : "";
+  let nota = "";
+  if (lista.length > 0 && disponibles.length === 0) {
+    nota = abiertas.length === 1 ? "La caja ya está abierta. Puedes vender." : abiertas.length > 1 ? "Las cajas ya están abiertas. Puedes vender." : "Ninguna caja está libre para abrir ahora.";
+  }
+  return { abiertas, disponibles, linea, nota };
+}
 // Selector compartido por TPV, Arqueo y Cocina. No persiste una caja entre locales.
 function useCajaAperturaC01(abrir) {
   const h3 = import_react4.default.createElement;
@@ -133147,6 +133160,7 @@ function useCajaAperturaC01(abrir) {
   }, [contextoKey, revision]);
   const actual = datos.key === contextoKey && !datos.cargando;
   const cajaId = actual && datos.cajas.some((caja) => caja.id === datos.elegida && caja.estado === "DISPONIBLE") ? datos.elegida : "";
+  const info = { cargando: !actual, error: datos.error, cajas: actual ? datos.cajas : [], ...resumenCajasC01(actual ? datos.cajas : []) };
   function refrescar() {
     setDatos((previo) => ({ ...previo, elegida: "", cargando: true }));
     setRevision((valor) => valor + 1);
@@ -133156,16 +133170,16 @@ function useCajaAperturaC01(abrir) {
     return h3("div", { "data-c01-selector-caja": "1", className: "mb-3", style: { minWidth: 0 } },
       h3("label", { style: { display: "block" } }, "Caja física",
         h3("select", { "aria-label": "Caja física para abrir", value: cajaId, disabled: disabled || !actual || !!datos.error, onChange: (evento) => setDatos((previo) => ({ ...previo, elegida: evento.target.value })), style: { display: "block", width: "100%", maxWidth: "100%", minHeight: 44, padding: "8px", borderRadius: 10, background: C2.surface, color: C2.ink, border: `1px solid ${C2.line}` } },
-          h3("option", { value: "" }, !actual ? "Consultando cajas…" : "Selecciona una caja"),
+          h3("option", { value: "" }, !actual ? "Consultando cajas…" : info.error || info.disponibles.length ? "Selecciona una caja" : "Ninguna caja libre"),
           actual && datos.cajas.map((caja) => h3("option", { key: caja.id, value: caja.id, disabled: caja.estado !== "DISPONIBLE" }, `${caja.nombre} · ${estados[caja.estado] || caja.estado}`))
         )
       ),
       datos.error ? h3("div", { role: "alert" }, datos.error) : actual && !datos.cajas.length ? h3("div", { role: "status" }, "No hay cajas físicas activas en este local. Revisa Terminales y cajas en Configuración.") : null,
-      actual && datos.cajas.length > 0 && !datos.cajas.some((caja) => caja.estado === "DISPONIBLE") ? h3("div", { role: "status" }, "Todas las cajas activas tienen una sesión en curso.") : null,
+      info.nota ? h3("div", { role: "status", "data-c01-caja-nota": "1" }, info.nota) : null,
       h3(Btn, { small: true, variant: "ghost", disabled: disabled || !actual, onClick: refrescar }, "Actualizar cajas")
     );
   }
-  return { cajaId, render, refrescar };
+  return { cajaId, render, refrescar, info };
 }
 
 function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, encargos = [], movimientosCaja = [], registrarMovimientoCaja, eliminarMovimientoCaja, leerBorradorArqueo, leerBorradorMovimientoCaja, abrirSesionCajaA10, consultarEsperadoServidor, iniciarCierreSesionCajaA10, confirmarCierreProvisionalA10, finalizarCierreSesionCajaA10, reabrirCierreProvisionalA10, consultarCierreCajaA10, registrarDiferenciaCajaA10, decidirDiferenciaCajaA10, irACierreCaja = null, empresaId = "", localId = "", localNombre = "" }) {
@@ -135908,6 +135922,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
   const [abriendoSesionTPV, setAbriendoSesionTPV] = (0, import_react4.useState)(false);
   const [errorSesionTPV, setErrorSesionTPV] = (0, import_react4.useState)("");
   const [exitoSesionTPV, setExitoSesionTPV] = (0, import_react4.useState)("");
+  const [abrirOtraCajaTPV, setAbrirOtraCajaTPV] = (0, import_react4.useState)(false);
   const [filtroVentasTexto, setFiltroVentasTexto] = (0, import_react4.useState)("");
   const [filtroVentasDesde, setFiltroVentasDesde] = (0, import_react4.useState)("");
   const [filtroVentasHasta, setFiltroVentasHasta] = (0, import_react4.useState)("");
@@ -136702,6 +136717,8 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
   const [pedidoOperativoA05, setPedidoOperativoA05] = (0, import_react4.useState)(() => c07dD24PedidoFixtureInicial());
   const [borradorCargadoA06, setBorradorCargadoA06] = (0, import_react4.useState)(false);
   const [estadoBorradorA06, setEstadoBorradorA06] = (0, import_react4.useState)({ estado: "VACIO", lineas: [] });
+  // AP-2B (AP-52): el aviso del borrador solo sale al volver con un pedido sin terminar, no con cada carrito lleno.
+  const [borradorRecuperadoA06, setBorradorRecuperadoA06] = (0, import_react4.useState)(false);
   const [conflictoA06, setConflictoA06] = (0, import_react4.useState)(null);
   const omitirPersistenciaInicialA06Ref = (0, import_react4.useRef)(true);
   const [mapaSalaA07, setMapaSalaA07] = (0, import_react4.useState)(null);
@@ -136805,6 +136822,22 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
     };
   }, [configEmpresa?.id, local?.id, rolPerfil]);
   const [errorVenta, setErrorVenta] = (0, import_react4.useState)("");
+  /* AP-2B (AP-98): un solo aviso por error. Si falla al tocar un producto, el aviso sale arriba, junto a los productos; el resto
+     (guardar, cobrar, venta rápida) sale junto al botón. Si el aviso queda fuera de la pantalla, se acerca. */
+  const errorVentaProductoRef = (0, import_react4.useRef)("");
+  const errorVentaEnProducto = !!errorVenta && errorVenta === errorVentaProductoRef.current;
+  (0, import_react4.useEffect)(() => {
+    if (!errorVenta || typeof document === "undefined" || typeof window === "undefined") return;
+    const aviso = document.querySelector(errorVentaEnProducto ? "[data-error-venta-producto]" : "[data-error-venta]");
+    if (!aviso || typeof aviso.getBoundingClientRect !== "function" || typeof aviso.scrollIntoView !== "function") return;
+    const caja = aviso.getBoundingClientRect();
+    // El aviso del lado empuja hacia abajo el botón que falló: también ese botón tiene que verse.
+    // Entre el aviso y el botón puede haber capas vacías (sin altura): se saltan.
+    let detras = aviso.nextElementSibling;
+    while (detras && detras.getBoundingClientRect().height === 0) detras = detras.nextElementSibling;
+    const fin = Math.max(caja.bottom, detras ? detras.getBoundingClientRect().bottom : 0);
+    if (caja.top < 0 || fin > window.innerHeight) aviso.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [errorVenta]);
   // INV-14: aviso (no bloquea) al añadir un producto con un lote bloqueado.
   const [avisoLoteINV14, setAvisoLoteINV14] = (0, import_react4.useState)("");
   // El modo se recuerda: un comercio de mostrador no tiene que pulsar
@@ -136934,6 +136967,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
     omitirPersistenciaInicialA06Ref.current = true;
     const lectura = leerBorradorTpvA06(empresaId, localId);
     setEstadoBorradorA06(lectura);
+    setBorradorRecuperadoA06(lectura.estado === "ACTIVO" && (lectura.lineas || []).length > 0);
     setCarrito(lectura.estado === "ACTIVO" ? lectura.lineas : []);
     setBorradorCargadoA06(true);
     setConflictoA06(null);
@@ -136945,6 +136979,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
       omitirPersistenciaInicialA06Ref.current = false;
       return;
     }
+    setBorradorRecuperadoA06(false);
     const empresaId = configEmpresa?.id || null;
     const localId = local?.id || null;
     setEstadoBorradorA06(guardarBorradorTpvA06(empresaId, localId, carrito));
@@ -137779,6 +137814,16 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
     window.addEventListener("resize", alCambiar);
     return () => window.removeEventListener("resize", alCambiar);
   }, []);
+  // AP-2B (AP-97): los atajos F2 y F9 solo se enseñan con ratón; en una pantalla táctil no hay teclas F. Las teclas siguen funcionando.
+  const [punteroFinoTpv, setPunteroFinoTpv] = (0, import_react4.useState)(() => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(pointer: fine)").matches);
+  (0, import_react4.useEffect)(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return void 0;
+    const consulta = window.matchMedia("(pointer: fine)");
+    if (typeof consulta.addEventListener !== "function") return void 0;
+    const alCambiar = () => setPunteroFinoTpv(consulta.matches);
+    consulta.addEventListener("change", alCambiar);
+    return () => consulta.removeEventListener("change", alCambiar);
+  }, []);
   /* Modo caja de Órbita: pantalla fija. Las filas de la rejilla salen del
      alto real disponible, para que una página de productos quepa entera
      sin desplazar la pantalla. Fuera de ese modo, FILAS_REJILLA_TPV. */
@@ -138018,15 +138063,16 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
     if (avisoINV14) setAvisoLoteINV14(avisoINV14);
     setErrorVenta("");
     setErrorA04("");
+    const avisarErrorProducto = (mensaje) => { errorVentaProductoRef.current = mensaje; setErrorVenta(mensaje); };
     const empresaId = configEmpresa?.id || producto?.empresaId || null;
     const localId = local?.id || producto?.localId || null;
     if (!empresaId || !localId) {
-      setErrorVenta("No se pudo determinar empresa y local para cargar las variantes del producto.");
+      avisarErrorProducto("No se pudo determinar empresa y local para cargar las variantes del producto.");
       return;
     }
     const hayConexion = typeof window !== "undefined" && window.__nubeActiva && typeof window.getSupabaseClient === "function";
     if (!hayConexion) {
-      setErrorVenta("El TPV necesita conexión con el servidor para comprobar variantes y modificadores.");
+      avisarErrorProducto("El TPV necesita conexión con el servidor para comprobar variantes y modificadores.");
       return;
     }
     setCargandoA04(true);
@@ -138123,9 +138169,9 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
       });
     } catch (error) {
       const msg = String(error?.message || error || "");
-      if (msg.includes("moneda_tpv_ambigua")) setErrorVenta("El producto tiene más de una moneda TPV activa y no puede configurarse de forma inequívoca.");
-      else if (msg.includes("producto_tpv_no_disponible")) setErrorVenta("El producto no está disponible todavía en el catálogo TPV del servidor.");
-      else setErrorVenta("No se pudieron cargar las variantes y modificadores del producto.");
+      if (msg.includes("moneda_tpv_ambigua")) avisarErrorProducto("El producto tiene más de una moneda TPV activa y no puede configurarse de forma inequívoca.");
+      else if (msg.includes("producto_tpv_no_disponible")) avisarErrorProducto("El producto no está disponible todavía en el catálogo TPV del servidor.");
+      else avisarErrorProducto("No se pudieron cargar las variantes y modificadores del producto.");
     } finally {
       setCargandoA04(false);
     }
@@ -138699,6 +138745,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
         return;
       }
       seleccionCaja.refrescar();
+      setAbrirOtraCajaTPV(false);
       setExitoSesionTPV(`Sesión abierta${resultado.caja_nombre ? ` en ${resultado.caja_nombre}` : ""}. Ya puedes cobrar en el TPV.`);
     } catch (e2) {
       setErrorSesionTPV(String(e2?.message || "No se pudo abrir la sesión de caja."));
@@ -138708,6 +138755,19 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
   }
   function renderCajaTPV() {
     if (typeof abrirSesionCajaA10 !== "function") return null;
+    /* AP-2B (AP-23): con una caja abierta no hace falta el formulario del fondo (a 1440 px tapaba «Guardar pedido»): basta una línea.
+       El formulario sale solo si no hay ninguna abierta y queda alguna libre, o si se pide abrir otra. */
+    const info = seleccionCaja.info;
+    const mostrarFormulario = !info.cargando && !info.error && info.disponibles.length > 0 && (info.abiertas.length === 0 || abrirOtraCajaTPV);
+    if (!mostrarFormulario) return /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", "data-c01-tpv-caja": "1", "data-tpv-caja-resumen": "1" },
+      /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center gap-2 flex-wrap" },
+        info.error ? /* @__PURE__ */ import_react4.default.createElement("div", { role: "alert", className: "text-[12.5px] w-full", style: { color: C2.red } }, info.error) : /* @__PURE__ */ import_react4.default.createElement("div", { "aria-live": "polite", className: "text-[13px] font-semibold flex-1" }, info.cargando ? "Consultando la caja…" : info.linea || info.nota || "No hay cajas físicas activas en este local. Revisa Terminales y cajas en Configuración."),
+        info.error ? /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: seleccionCaja.refrescar }, "Reintentar") : null,
+        info.disponibles.length > 0 && info.abiertas.length > 0 ? /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => setAbrirOtraCajaTPV(true) }, "Abrir otra caja") : null,
+        typeof irACaja === "function" ? /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: irACaja }, "Ver arqueo") : null
+      ),
+      exitoSesionTPV ? /* @__PURE__ */ import_react4.default.createElement("div", { role: "status", className: "text-[12px] mt-2", style: { color: C2.accent } }, exitoSesionTPV) : null
+    );
     return /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", "data-c01-tpv-caja": "1", style: { background: C2.accentSoft, border: "none" } },
       /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] font-semibold mb-1" }, "Caja del TPV"),
       /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mb-3", style: { color: C2.inkSoft } }, "El fondo abre la sesión operativa de este terminal. El arqueo es el cierre y contado; puedes abrirlo desde aquí y entrar después en su pantalla completa."),
@@ -138715,6 +138775,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
         seleccionCaja.render(abriendoSesionTPV),
         /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Fondo inicial (€)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", min: "0", step: "0.01", value: fondoInicialTPV, disabled: abriendoSesionTPV, onChange: (e2) => setFondoInicialTPV(e2.target.value) })),
         /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, onClick: abrirSesionDesdeTPV, disabled: abriendoSesionTPV || !seleccionCaja.cajaId || !String(fondoInicialTPV).trim() }, abriendoSesionTPV ? "Abriendo…" : "Abrir fondo"),
+        abrirOtraCajaTPV ? /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => setAbrirOtraCajaTPV(false) }, "Cancelar") : null,
         typeof irACaja === "function" ? /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: irACaja }, "Ver arqueo y cierre") : null
       ),
       errorSesionTPV ? /* @__PURE__ */ import_react4.default.createElement("div", { role: "alert", className: "text-[12px] mt-2", style: { color: C2.red } }, errorSesionTPV) : null,
@@ -140039,7 +140100,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
     /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px]" }, "Borrador local caducado: se descartó porque superó la política de 24 h.")
   ) : estadoBorradorA06?.estado === "INVALIDO" || estadoBorradorA06?.estado === "NO_DISPONIBLE" ? /* @__PURE__ */ import_react4.default.createElement("div", { role: "alert", className: "text-[12px] mb-4 p-2 rounded-lg", style: { background: "#FCE8E6", color: C2.red } }, estadoBorradorA06.error || "No se puede usar el borrador local.") : null,
   avisoLoteINV14 ? /* @__PURE__ */ import_react4.default.createElement("div", { role: "status", className: "text-[13px] mb-4 p-2 rounded-lg flex flex-wrap items-center gap-2", style: { background: C2.amberSoft, color: C2.ink, border: `1px solid ${C2.amber}` } }, /* @__PURE__ */ import_react4.default.createElement("span", { className: "flex-1" }, "⚠ ", avisoLoteINV14), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => setAvisoLoteINV14("") }, "Entendido")) : null,
-  errorVenta ? /* @__PURE__ */ import_react4.default.createElement("div", { role: "alert", className: "text-[12.5px] mb-4 p-2 rounded-lg", style: { background: "#FCE8E6", color: C2.red } }, "⚠ ", errorVenta) : null,
+  errorVentaEnProducto ? /* @__PURE__ */ import_react4.default.createElement("div", { role: "alert", "data-error-venta-producto": "1", className: "text-[12.5px] mb-4 p-2 rounded-lg", style: { background: "#FCE8E6", color: C2.red } }, "⚠ ", errorVenta) : null,
   conflictoA06 ? /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: "#FCE8E6", border: "1px solid " + C2.red } },
     /* @__PURE__ */ import_react4.default.createElement("div", { role: "alert", className: "text-[12px] font-semibold", style: { color: C2.red } }, "Conflicto de edición: otro terminal cambió esta cuenta."),
     /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] mt-1", style: { color: C2.inkSoft } }, conflictoA06.recuperado ? "Se ha recargado la versión del servidor. Tu borrador local no se ha borrado: revísalo antes de repetir la acción." : "No se ha sobrescrito el servidor. Tu borrador local se conserva; recarga la cuenta antes de repetir la acción."),
@@ -140056,7 +140117,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
       value: busqueda,
       onChange: (e2) => setBusqueda(e2.target.value),
       onKeyDown: manejarEnterEscaneo,
-      placeholder: "Buscar o escanear (F2)",
+      placeholder: punteroFinoTpv ? "Buscar o escanear (F2)" : "Buscar o escanear",
       "aria-label": "Buscar producto o escanear código",
       autoFocus: true,
       className: "w-full rounded-xl px-4 py-3 text-[14px]",
@@ -140121,9 +140182,10 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
         cantidadTarjetaTpv(cantidadEnCarrito)
       )
     );
-  }))), paginasRejilla > 1 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between gap-2 mb-4", "data-tpv-paginas": "1" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", disabled: paginaRejillaSegura <= 0, onClick: () => setPaginaRejilla(Math.max(0, paginaRejillaSegura - 1)) }, "\u2190 Anteriores"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px]", style: { color: C2.inkSoft } }, "P\u00e1gina ", paginaRejillaSegura + 1, " de ", paginasRejilla, " \u00b7 ", visibles.length, " productos"), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", disabled: paginaRejillaSegura >= paginasRejilla - 1, onClick: () => setPaginaRejilla(Math.min(paginasRejilla - 1, paginaRejillaSegura + 1)) }, "Siguientes \u2192")), typeof irACaja === "function" ? import_react4.default.createElement("button", { type: "button", "data-tpv-arqueo-movil": "1", onClick: irACaja, className: "w-full rounded-lg px-3 py-2 mt-3 text-[12px] font-semibold tpv-arqueo-movil", style: { minHeight: 44, background: C2.accentSoft, color: C2.ink, border: `1px solid ${C2.accent}` } }, "Abrir arqueo y cierre") : null), /* @__PURE__ */ import_react4.default.createElement("div", { className: "tpv-side", ref: refTicketTpv, "data-tpv-lineas": lineasCarrito.length > 0 ? "1" : "0" }, cajaOrbita ? import_react4.default.createElement("div", { className: "tpv-caja-cuenta-cabecera" }, import_react4.default.createElement("strong", null, "Cuenta"), lineasCarrito.length > 0 ? botonCaja("modalidad", MODALIDADES_ETIQUETA_A02[modalidadActualA02] || "Modalidad", { "aria-label": "Modalidad del pedido" }) : null, botonCaja("cuenta", "\xB7\xB7\xB7", { "aria-label": "M\xE1s opciones de la cuenta" })) : null, cajaOrbita && lineasCarrito.length === 0 ? import_react4.default.createElement("div", { className: "tpv-caja-vacio" }, "Toca un producto para empezar el pedido.") : null, estadoBorradorA06?.estado === "ACTIVO" ? /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: C2.accentSoft, border: "none" } },
-    /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] font-semibold" }, "Borrador local activo"),
-    /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] mt-1", style: { color: C2.inkSoft } }, carrito.length, " línea(s) · se conserva 24 h desde la última modificación · caduca ", estadoBorradorA06.expiresAtMs ? new Date(estadoBorradorA06.expiresAtMs).toLocaleString("es-ES") : "")
+  }))), paginasRejilla > 1 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between gap-2 mb-4", "data-tpv-paginas": "1" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", disabled: paginaRejillaSegura <= 0, onClick: () => setPaginaRejilla(Math.max(0, paginaRejillaSegura - 1)) }, "\u2190 Anteriores"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px]", style: { color: C2.inkSoft } }, "P\u00e1gina ", paginaRejillaSegura + 1, " de ", paginasRejilla, " \u00b7 ", visibles.length, " productos"), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", disabled: paginaRejillaSegura >= paginasRejilla - 1, onClick: () => setPaginaRejilla(Math.min(paginasRejilla - 1, paginaRejillaSegura + 1)) }, "Siguientes \u2192")), typeof irACaja === "function" ? import_react4.default.createElement("button", { type: "button", "data-tpv-arqueo-movil": "1", onClick: irACaja, className: "w-full rounded-lg px-3 py-2 mt-3 text-[12px] font-semibold tpv-arqueo-movil", style: { minHeight: 44, background: C2.accentSoft, color: C2.ink, border: `1px solid ${C2.accent}` } }, "Abrir arqueo y cierre") : null), /* @__PURE__ */ import_react4.default.createElement("div", { className: "tpv-side", ref: refTicketTpv, "data-tpv-lineas": lineasCarrito.length > 0 ? "1" : "0" }, cajaOrbita ? import_react4.default.createElement("div", { className: "tpv-caja-cuenta-cabecera" }, import_react4.default.createElement("strong", null, "Cuenta"), lineasCarrito.length > 0 ? botonCaja("modalidad", MODALIDADES_ETIQUETA_A02[modalidadActualA02] || "Modalidad", { "aria-label": "Modalidad del pedido" }) : null, botonCaja("cuenta", "\xB7\xB7\xB7", { "aria-label": "M\xE1s opciones de la cuenta" })) : null, cajaOrbita && lineasCarrito.length === 0 ? import_react4.default.createElement("div", { className: "tpv-caja-vacio" }, "Toca un producto para empezar el pedido.") : null, estadoBorradorA06?.estado === "ACTIVO" && borradorRecuperadoA06 ? /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4 tpv-borrador-aviso", style: { background: C2.accentSoft, border: "none" } },
+    /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] font-semibold" }, "Tienes un pedido sin terminar"),
+    /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mt-1", style: { color: C2.inkSoft } }, "Se guarda en este equipo 24 h desde el último cambio."),
+    /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2 mt-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, onClick: () => setBorradorRecuperadoA06(false) }, "Seguir"), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: vaciarCarrito }, "Vaciar"))
 ) : null, lineasCarrito.length > 0 && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] font-semibold mb-2 tpv-carrito-cabecera" }, "Carrito", import_react4.default.createElement("button", { type: "button", className: "tpv-vaciar-movil", onClick: vaciarCarrito }, "Vaciar")), /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-1.5 mb-3" }, lineasCarrito.map((l22) => /* @__PURE__ */ import_react4.default.createElement("div", { key: l22.claveCarrito || l22.productoId, className: "flex items-center justify-between text-[12.5px]" }, /* @__PURE__ */ import_react4.default.createElement("span", { className: "flex-1" }, /* @__PURE__ */ import_react4.default.createElement("div", null, l22.producto.nombre), l22.configuracionA04?.etiquetas?.length ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] mt-0.5", style: { color: C2.inkSoft } }, l22.configuracionA04.etiquetas.join(" · ")) : null), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center gap-1.5" }, /* @__PURE__ */ import_react4.default.createElement("button", { onClick: () => cambiarCantidad(l22.claveCarrito || l22.productoId, -1), "aria-label": "Quitar una unidad", className: "rounded-md p-1 flex items-center justify-center", style: { border: `1px solid ${C2.line}`, minWidth: 44, minHeight: 44 } }, /* @__PURE__ */ import_react4.default.createElement(Minus, { size: 12 })), /* @__PURE__ */ import_react4.default.createElement(
     "input",
     {
@@ -140139,7 +140201,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
       className: "mono text-center rounded-md py-1",
       style: { width: 54, border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink, fontSize: 13, minHeight: 44 }
     }
-  ), /* @__PURE__ */ import_react4.default.createElement("button", { onClick: () => cambiarCantidad(l22.claveCarrito || l22.productoId, 1), "aria-label": "Añadir una unidad", className: "rounded-md p-1 flex items-center justify-center", style: { border: `1px solid ${C2.line}`, minWidth: 44, minHeight: 44 } }, /* @__PURE__ */ import_react4.default.createElement(Plus, { size: 12 })), /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono font-semibold w-16 text-right" }, "\u20AC", fmt(l22.subtotal)), /* @__PURE__ */ import_react4.default.createElement("button", { onClick: () => quitar(l22.claveCarrito || l22.productoId), "aria-label": "Quitar producto", className: "flex items-center justify-center", style: { minWidth: 44, minHeight: 44 } }, /* @__PURE__ */ import_react4.default.createElement(X2, { size: 14, color: C2.inkSoft })))))), faltaStock.length > 0 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px] mb-2", style: { color: C2.red } }, "Vas a dejar en negativo: ", faltaStock.map((l22) => l22.producto.nombre).join(", "), "."), avisosStockServidorTpv.length > 0 && /* @__PURE__ */ import_react4.default.createElement("div", { role: "status", "data-aviso-stock-piso": "1", className: "text-[11px] mb-2" }, avisosStockServidorTpv.map((l22) => /* @__PURE__ */ import_react4.default.createElement("div", { key: l22.producto.id, style: { color: l22.reparto.sinStock > 0 ? C2.red : C2.amber } }, textoAvisoStockVentaTpv(l22.producto.nombre, l22.reparto)))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between pt-2", style: { borderTop: `1px solid ${C2.line}` } }, /* @__PURE__ */ import_react4.default.createElement("span", { className: "font-semibold" }, "Total"), /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono font-bold text-[19px]", "data-tpv-total": "1", style: { color: C2.accent } }, "\u20AC", fmt(total)))), errorVenta && /* @__PURE__ */ import_react4.default.createElement("div", { role: "alert", "data-error-venta": "1", className: "text-[12.5px] mb-3 p-2 rounded-lg", style: { background: C2.redSoft, color: C2.red } }, "\u26A0 ", errorVenta), capaCaja("modalidad", "Modalidad del pedido", lineasCarrito.length > 0 && renderSelectorModalidadA02()), lineasCarrito.length > 0 && /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: confirmarCobro, disabled: enviandoVenta || cargandoA04, claseExtra: cajaOrbita ? "tpv-caja-principal" : void 0 }, enviandoVenta ? "Guardando pedido\u2026" : `F9 · Guardar pedido \u20AC${fmt(total)}`), capaCaja("cuenta", "Cuenta", renderCuentasAparcadasA06(), bloqueSalaCaja ? null : renderSalaA07(), renderRepartoProductosA08(), renderUnirCuentasA08(), renderPedidoOperativoA05(), renderDescuentoCuentaA09()), capaCaja("cobro", "Cobro", renderCobroF4()), cajaOrbita && lineasCarrito.length > 0 ? import_react4.default.createElement("div", { className: "tpv-caja-total" }, import_react4.default.createElement("span", null, "Total"), import_react4.default.createElement("strong", { className: "mono" }, "\u20AC", fmt(total))) : null, cajaOrbita && lineasCarrito.length === 0 ? import_react4.default.createElement("button", { type: "button", className: cobroPrincipalCaja ? "tpv-caja-cobrar tpv-caja-principal" : "tpv-caja-cobrar", onClick: () => setCapaCajaOrbita("cobro") }, "Cobrar") : null)), renderEditorCategoriasTpv(), renderConfiguradorA04(), false && showCobro && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => setShowCobro(false), title: "Cobrar" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-center mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px]", style: { color: C2.inkSoft } }, "Total"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[28px] font-bold mono", style: { color: C2.accent } }, "\u20AC", fmt(total))), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Medio de pago" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: medioPago, onChange: (e2) => setMedioPago(e2.target.value), className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } }, /* @__PURE__ */ import_react4.default.createElement("option", null, "Efectivo"), /* @__PURE__ */ import_react4.default.createElement("option", null, "Tarjeta"), /* @__PURE__ */ import_react4.default.createElement("option", null, "Mixto"), /* @__PURE__ */ import_react4.default.createElement("option", null, "Transferencia"), /* @__PURE__ */ import_react4.default.createElement("option", null, "Otro"))), medioPago === "Efectivo" && /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Efectivo entregado por el cliente (\u20AC)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", step: "0.01", value: efectivoRecibido, onChange: (e2) => setEfectivoRecibido(e2.target.value), autoFocus: true })), cambio !== null && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] mb-3", style: { color: cambio < 0 ? C2.red : C2.accent } }, cambio < 0 ? `Faltan \u20AC${fmt(Math.abs(cambio))}` : `Cambio a devolver: \u20AC${fmt(cambio)}`)), medioPago === "Mixto" && /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Paga con tarjeta (\u20AC)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", step: "0.01", min: "0", max: total, value: importeTarjetaMixto, onChange: (e2) => setImporteTarjetaMixto(e2.target.value), autoFocus: true })), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-3", style: { color: C2.inkSoft } }, "Resto en efectivo: ", /* @__PURE__ */ import_react4.default.createElement("b", { className: "mono", style: { color: C2.ink } }, "\u20AC", fmt(restoEfectivoMixto))), restoEfectivoMixto > 0 && /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Efectivo entregado por el cliente (\u20AC)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", step: "0.01", value: efectivoRecibido, onChange: (e2) => setEfectivoRecibido(e2.target.value) })), cambio !== null && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] mb-3", style: { color: cambio < 0 ? C2.red : C2.accent } }, cambio < 0 ? `Faltan \u20AC${fmt(Math.abs(cambio))}` : `Cambio a devolver: \u20AC${fmt(cambio)}`))), errorVenta && /* @__PURE__ */ import_react4.default.createElement("div", { role: "alert", className: "text-[12.5px] mb-3 p-2 rounded-lg", style: { background: "#FCE8E6", color: C2.red } }, "\u26A0 ", errorVenta), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(
+  ), /* @__PURE__ */ import_react4.default.createElement("button", { onClick: () => cambiarCantidad(l22.claveCarrito || l22.productoId, 1), "aria-label": "Añadir una unidad", className: "rounded-md p-1 flex items-center justify-center", style: { border: `1px solid ${C2.line}`, minWidth: 44, minHeight: 44 } }, /* @__PURE__ */ import_react4.default.createElement(Plus, { size: 12 })), /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono font-semibold w-16 text-right" }, "\u20AC", fmt(l22.subtotal)), /* @__PURE__ */ import_react4.default.createElement("button", { onClick: () => quitar(l22.claveCarrito || l22.productoId), "aria-label": "Quitar producto", className: "flex items-center justify-center", style: { minWidth: 44, minHeight: 44 } }, /* @__PURE__ */ import_react4.default.createElement(X2, { size: 14, color: C2.inkSoft })))))), faltaStock.length > 0 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px] mb-2", style: { color: C2.red } }, "Vas a dejar en negativo: ", faltaStock.map((l22) => l22.producto.nombre).join(", "), "."), avisosStockServidorTpv.length > 0 && /* @__PURE__ */ import_react4.default.createElement("div", { role: "status", "data-aviso-stock-piso": "1", className: "text-[11px] mb-2" }, avisosStockServidorTpv.map((l22) => /* @__PURE__ */ import_react4.default.createElement("div", { key: l22.producto.id, style: { color: l22.reparto.sinStock > 0 ? C2.red : C2.amber } }, textoAvisoStockVentaTpv(l22.producto.nombre, l22.reparto)))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between pt-2", style: { borderTop: `1px solid ${C2.line}` } }, /* @__PURE__ */ import_react4.default.createElement("span", { className: "font-semibold" }, "Total"), /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono font-bold text-[19px]", "data-tpv-total": "1", style: { color: C2.accent } }, "\u20AC", fmt(total)))), errorVenta && !errorVentaEnProducto && /* @__PURE__ */ import_react4.default.createElement("div", { role: "alert", "data-error-venta": "1", className: "text-[12.5px] mb-3 p-2 rounded-lg", style: { background: C2.redSoft, color: C2.red } }, "\u26A0 ", errorVenta), capaCaja("modalidad", "Modalidad del pedido", lineasCarrito.length > 0 && renderSelectorModalidadA02()), lineasCarrito.length > 0 && /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: confirmarCobro, disabled: enviandoVenta || cargandoA04, claseExtra: cajaOrbita ? "tpv-caja-principal" : void 0 }, enviandoVenta ? "Guardando pedido\u2026" : `${punteroFinoTpv ? "F9 · " : ""}Guardar pedido \u20AC${fmt(total)}`), capaCaja("cuenta", "Cuenta", renderCuentasAparcadasA06(), bloqueSalaCaja ? null : renderSalaA07(), renderRepartoProductosA08(), renderUnirCuentasA08(), renderPedidoOperativoA05(), renderDescuentoCuentaA09()), capaCaja("cobro", "Cobro", renderCobroF4()), cajaOrbita && lineasCarrito.length > 0 ? import_react4.default.createElement("div", { className: "tpv-caja-total" }, import_react4.default.createElement("span", null, "Total"), import_react4.default.createElement("strong", { className: "mono" }, "\u20AC", fmt(total))) : null, cajaOrbita && lineasCarrito.length === 0 ? import_react4.default.createElement("button", { type: "button", className: cobroPrincipalCaja ? "tpv-caja-cobrar tpv-caja-principal" : "tpv-caja-cobrar", onClick: () => setCapaCajaOrbita("cobro") }, "Cobrar") : null)), renderEditorCategoriasTpv(), renderConfiguradorA04(), false && showCobro && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => setShowCobro(false), title: "Cobrar" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-center mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px]", style: { color: C2.inkSoft } }, "Total"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[28px] font-bold mono", style: { color: C2.accent } }, "\u20AC", fmt(total))), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Medio de pago" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: medioPago, onChange: (e2) => setMedioPago(e2.target.value), className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } }, /* @__PURE__ */ import_react4.default.createElement("option", null, "Efectivo"), /* @__PURE__ */ import_react4.default.createElement("option", null, "Tarjeta"), /* @__PURE__ */ import_react4.default.createElement("option", null, "Mixto"), /* @__PURE__ */ import_react4.default.createElement("option", null, "Transferencia"), /* @__PURE__ */ import_react4.default.createElement("option", null, "Otro"))), medioPago === "Efectivo" && /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Efectivo entregado por el cliente (\u20AC)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", step: "0.01", value: efectivoRecibido, onChange: (e2) => setEfectivoRecibido(e2.target.value), autoFocus: true })), cambio !== null && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] mb-3", style: { color: cambio < 0 ? C2.red : C2.accent } }, cambio < 0 ? `Faltan \u20AC${fmt(Math.abs(cambio))}` : `Cambio a devolver: \u20AC${fmt(cambio)}`)), medioPago === "Mixto" && /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Paga con tarjeta (\u20AC)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", step: "0.01", min: "0", max: total, value: importeTarjetaMixto, onChange: (e2) => setImporteTarjetaMixto(e2.target.value), autoFocus: true })), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-3", style: { color: C2.inkSoft } }, "Resto en efectivo: ", /* @__PURE__ */ import_react4.default.createElement("b", { className: "mono", style: { color: C2.ink } }, "\u20AC", fmt(restoEfectivoMixto))), restoEfectivoMixto > 0 && /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Efectivo entregado por el cliente (\u20AC)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", step: "0.01", value: efectivoRecibido, onChange: (e2) => setEfectivoRecibido(e2.target.value) })), cambio !== null && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] mb-3", style: { color: cambio < 0 ? C2.red : C2.accent } }, cambio < 0 ? `Faltan \u20AC${fmt(Math.abs(cambio))}` : `Cambio a devolver: \u20AC${fmt(cambio)}`))), errorVenta && /* @__PURE__ */ import_react4.default.createElement("div", { role: "alert", className: "text-[12.5px] mb-3 p-2 rounded-lg", style: { background: "#FCE8E6", color: C2.red } }, "\u26A0 ", errorVenta), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(
     Btn,
     {
       onClick: confirmarCobro,

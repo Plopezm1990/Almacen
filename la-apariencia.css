@@ -5290,3 +5290,32 @@ html[data-la-diseno] #root [data-tpv-buscar] input { padding-inline-start: 40px 
   body:has([data-la-barra-inferior]):has(.tpv-dock) #estado-guardado { bottom: calc(150px + env(safe-area-inset-bottom, 0px)) !important; }
 }
 /* fin AP-2A */
+
+/* AP-2B: TPV en tablet y ordenador (AP-23, AP-24, AP-25 y AP-52). docs/auditoria-apariencia/16_ENTREGA_2B.md */
+/* «Guardar pedido» se lee en todos los diseños. La regla que pinta de superficie cada hijo de la columna de la cuenta
+   (`main[data-la-orbita-module="tpv"] .tpv-side > *`) también pintaba el botón principal: en Claro salía blanco sobre blanco y en
+   Órbita, oscuro sobre oscuro. El modo caja de Órbita tiene sus propias reglas para el botón. */
+html[data-la-diseno]:not([data-la-diseno="orbita"][data-tpv-caja="1"]) #root main[data-la-orbita-module="tpv"] .tpv-side > .la-ui-button-primary { border-color: transparent !important; background: var(--c-accent-fill) !important; color: var(--c-on-accent) !important; }
+/* AP-24: la nota de la caja («La caja ya está abierta. Puedes vender.») es texto normal, no un aviso con color de error. */
+html[data-la-diseno] #root main[data-la-orbita-module] [data-c01-selector-caja] > [data-c01-caja-nota][role="status"] { min-height: 0 !important; padding: 0 !important; border: 0 !important; background: transparent !important; color: var(--c-ink-soft) !important; }
+/* AP-52: «Tienes un pedido sin terminar» tiene su propio hueco en la cuenta del modo caja; antes la tarjeta del borrador
+   compartía el hueco de las líneas y se montaba encima. */
+html[data-la-diseno="orbita"][data-tpv-caja="1"] #root .tpv-side > .tpv-borrador-aviso { grid-area: borrador; }
+html[data-la-diseno="orbita"][data-tpv-caja="1"] #root .tpv-side { grid-template-rows: auto auto auto minmax(0, 1fr); grid-template-areas: "cab total" "borrador total" "aviso total" "lineas accion"; }
+@media (max-width: 767px) {
+  html[data-la-diseno="orbita"][data-tpv-caja="1"] #root .tpv-side { grid-template-rows: auto auto auto minmax(0, 1fr) auto; grid-template-areas: "cab cab" "borrador borrador" "aviso aviso" "lineas lineas" "total accion"; }
+}
+/* AP-25: a 1024 px o más, los productos a la izquierda (2/3) y la cuenta a la derecha (1/3), de arriba abajo, con el botón de
+   cobrar siempre abajo y a la vista. Antes la cuenta iba en una banda al pie y quedaba un gran hueco vacío en medio. */
+@media (min-width: 1024px) {
+  html[data-la-diseno="orbita"][data-tpv-caja="1"] #root .tpv-raiz > .tpv-layout { grid-template-columns: minmax(0, 2fr) minmax(320px, 1fr); grid-template-rows: minmax(0, 1fr); }
+  html[data-la-diseno="orbita"][data-tpv-caja="1"] #root .tpv-side { height: auto; min-height: 0; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto minmax(0, 1fr) auto auto; grid-template-areas: "cab" "borrador" "aviso" "lineas" "total" "accion"; }
+}
+/* De 1024 a 1279 px la cuenta mide unos 330 a 410 px: el nombre del producto va en su propia línea y los botones debajo, a la
+   derecha. Si no, el nombre quedaba partido en tres líneas. */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  html[data-la-diseno="orbita"][data-tpv-caja="1"] #root .tpv-side > .la-ui-card > .space-y-1\.5 > div { flex-wrap: wrap; row-gap: 4px; }
+  html[data-la-diseno="orbita"][data-tpv-caja="1"] #root .tpv-side > .la-ui-card > .space-y-1\.5 > div > .flex-1 { flex-basis: 100%; }
+  html[data-la-diseno="orbita"][data-tpv-caja="1"] #root .tpv-side > .la-ui-card > .space-y-1\.5 > div > :last-child { margin-left: auto; }
+}
+/* fin AP-2B */

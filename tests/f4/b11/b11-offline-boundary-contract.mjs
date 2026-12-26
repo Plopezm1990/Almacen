@@ -76,7 +76,7 @@ assert.match(decision, /Sin conexión confirmable se pueden consultar datos loca
 assert.match(decision, /Se bloquean en modo sincronizado las mutaciones críticas.*venta\/stock, recepción, pago, devolución\/reembolso, traspaso y cierre\/arqueo/i);
 assert.match(source, /function claveBorradorTpvA06\(/);
 assert.match(source, /estado: "BORRADOR_LOCAL"/);
-assert.match(source, /Borrador local activo/);
+assert.match(source, /Tienes un pedido sin terminar/); // AP-52 (entrega 2B de apariencia): antes «Borrador local activo»
 assert.match(source, /No se puede acceder al borrador local del TPV/);
 assert.match(recoveredSource, /estado: "BORRADOR_LOCAL"/);
 assert.match(source, /VentaRapida, \{ productos: productosDelLocalActivo, venderCarrito: venderCarritoA02,/);

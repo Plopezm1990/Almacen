@@ -113,8 +113,9 @@ console.log("A06_2_BACKEND_OPTIMISTIC_LOCK=PASS");
     "Conflicto de edición: otro terminal cambió esta cuenta.",
     "No se ha sobrescrito el servidor.",
     "Tu borrador local no se ha borrado",
-    "Borrador local activo",
-    "se conserva 24 h desde la última modificación",
+    // Entrega 2B de apariencia (AP-52): el borrador avisa solo al volver, con texto llano.
+    "Tienes un pedido sin terminar",
+    "Se guarda en este equipo 24 h desde el último cambio.",
     "Borrador local caducado"
   ]) {
     assert.ok(src.includes(marker), `A06.2 estado visible ausente: ${marker}`);

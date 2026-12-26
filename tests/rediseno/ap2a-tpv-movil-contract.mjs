@@ -113,7 +113,7 @@ ambos('C4. «Vaciar carrito» de la cabecera lleva clase propia y la tarjeta «C
 ambos('C5. el buscador del TPV tiene nombre, lupa y un texto corto que cabe en 390 px', (t) => {
   const b = entre(t, '"data-tpv-buscar": "1" }', 'avisoEscaneo && ');
   return /className: "tpv-buscar-lupa", "aria-hidden": "true"/.test(b) && /"aria-label": "Buscar producto o escanear código"/.test(b)
-    && /placeholder: "Buscar o escanear \(F2\)"/.test(b) && !/Escanea un c/.test(b);
+    && /placeholder: (?:punteroFinoTpv \? )?"Buscar o escanear \(F2\)"/.test(b) && !/Escanea un c/.test(b);
 });
 const css2 = (n, re) => check(n, re.test(movil));
 css2('C6. el título «TPV» queda solo para lectores de pantalla y «Vaciar carrito» sale de la cabecera',
@@ -149,8 +149,9 @@ check('C11b. en el móvil, «Terminal de este navegador: …» es una línea de 
   && !/\.tpv-terminal-navegador > \[role="alert"\]/.test(movil));
 
 // ------------------------------------------------------------------ D. AP-04: el total a la vista al añadir, sin saltos
-ambos('D1. «Borrador local activo» va dentro de la columna de la cuenta, no encima de los productos', (t) => {
-  const iActivo = t.indexOf('"Borrador local activo"');
+// Desde la 2B (AP-52) el aviso del borrador se llama «Tienes un pedido sin terminar» y solo sale al volver.
+ambos('D1. el aviso del borrador va dentro de la columna de la cuenta, no encima de los productos', (t) => {
+  const iActivo = t.indexOf('"Tienes un pedido sin terminar"');
   return iActivo > t.indexOf('className: "tpv-side"') && iActivo < t.indexOf('"Carrito"', t.indexOf('className: "tpv-side"'))
     && /estadoBorradorA06\?\.estado === "CADUCADO" \?/.test(t) && !/estadoBorradorA06\?\.estado === "ACTIVO" \? \/\* @__PURE__ \*\/ import_react4\.default\.createElement\(Card, \{ className: "mb-4", style: \{ background: C2\.accentSoft, border: "none" \} \},\n    \/\* @__PURE__ \*\/ import_react4\.default\.createElement\("div", \{ className: "text-\[12px\] font-semibold" \}, "Borrador local activo"\),\n[^\n]*\n  \) : estadoBorradorA06\?\.estado === "CADUCADO"/.test(t);
 });
