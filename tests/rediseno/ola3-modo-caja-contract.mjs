@@ -92,7 +92,9 @@ for (const [nombre, t] of [['fuente.js', src], ['source-recovery/fuente-recupera
   tiene('B8 el escaneo (Intro en el buscador) se ignora con una capa abierta', 'function manejarEnterEscaneo(e2) {\n    if (e2.key !== "Enter") return;\n    if (capaCajaOrbita) return;');
   tiene('B9 los atajos se vuelven a enlazar al cambiar la capa', '}, [lineasCarrito.length, enviandoVenta, cargandoA04, confirmarCobro, capaCajaOrbita]);');
   // H-13 / H-10
-  tiene('B10 el botón de tema no se muestra en el modo caja de Órbita', 'typeof setTemaOscuro === "function" && !cajaOrbita ?');
+  // APAR-2 (A21): el botón de tema se retiró de todo el programa (no hacía nada), así que
+  // tampoco puede aparecer en el modo caja.
+  check(`B10 el botón de tema no se muestra en el modo caja de Órbita (ni en ningún otro sitio) [${nombre}]`, !t.includes('BotonTema'));
   tiene('B11 «Salir del modo caja» lleva su clase (fija a la vista en móvil)', 'claseExtra: modoCajaTpv ? "tpv-caja-salir" : void 0, onClick: () => setModoCajaTpv(!modoCajaTpv) }, modoCajaTpv ? "Salir del modo caja" : "Modo caja")');
   tiene('B12 Btn admite una clase extra', 'ariaLabel, ariaPressed, ariaExpanded, ariaControls, claseExtra }) {');
   tiene('B13 Btn la añade a su clase', '${claseExtra ? " " + claseExtra : ""}`');

@@ -17,7 +17,7 @@ import assert from 'node:assert/strict';
 const src = fs.readFileSync('fuente.js', 'utf8');
 const ini = src.indexOf('function crearLogicaPrefiltros(');
 assert.ok(ini >= 0, 'crearLogicaPrefiltros no encontrada');
-const fin = src.indexOf('function BotonTema(', ini);
+const fin = src.indexOf('function debeMostrarLogoutPropietarioPM17(', ini);
 assert.ok(fin > ini, 'no se pudo acotar crearLogicaPrefiltros');
 
 function montar(respuestas) {

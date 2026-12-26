@@ -69,7 +69,9 @@ const icono = (n) => () => React.createElement('svg', { 'data-icono': n, 'aria-h
 const ICONOS = { FileText: icono('FileText'), Plus: icono('Plus'), Trash2: icono('Trash2'), TriangleAlert: icono('TriangleAlert'), X2: icono('X2') };
 const base = ['Card', 'SectionTitle', 'Btn', 'Input', 'Field', 'Modal', 'Empty', 'CampoCategoria', 'C2', 'fmt', 'todayISO', 'aISO', 'CATEGORIAS_GASTO', 'LOGO_PROYECTO', 'ESTILO_IMPRESION_CLARO',
   // INV-18 (23/12/2026): el valor del inventario dice «Sin coste» si falta el coste.
-  'costeConocidoINV18', 'textoValorINV18', 'notaSinCosteINV18'];
+  'costeConocidoINV18', 'textoValorINV18', 'notaSinCosteINV18',
+  // APAR-4 (26/12/2026): la cabecera impresa usa el logo para el papel o, sin él, el nombre del negocio.
+  'logoParaPapelAPAR4', 'NOMBRE_PROYECTO'];
 const import_react4 = Object.assign({ default: React }, React);
 const codigo = base.map((n) => { const t = extraer(n); if (!t) throw new Error('falta ' + n); return t; }).join('\n') + '\n' + b59 + '\n' + bFuente +
   '\nreturn { Reportes, estadoRotacionH60, diasTextoH60, numeroH60, nivelMargenH60 };';

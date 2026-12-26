@@ -36,6 +36,31 @@
 
   function textoVisible(node) { return String(node && node.textContent || "").replace(/\s+/g, " ").trim(); }
 
+  /* APAR-4 (A12): la cabecera enseña la marca del negocio, su logo sobre un
+     recuadro blanco o, sin logo, su nombre, y debajo «Con L&A Suite». Sin
+     empresa (pantalla de entrada) sigue el logo de L&A Suite. El programa
+     publica la marca en window.__laMarcaNegocio y avisa con «la:marca-negocio». */
+  function pintarMarcaNegocio(contenedor) {
+    if (!contenedor) return;
+    var datos = window.__laMarcaNegocio;
+    var hijo;
+    if (datos && (datos.nombre || datos.logo)) {
+      hijo = h("span", { class: "la-marca-negocio la-marca-negocio-cabecera", "data-la-marca-negocio": "cabecera" }, [
+        datos.logo
+          ? h("span", { class: "la-marca-negocio-logo" }, [h("img", { src: datos.logo, alt: "Logo de " + (datos.nombre || "la empresa") })])
+          : h("span", { class: "la-marca-negocio-nombre", texto: datos.nombre }),
+        h("span", { class: "la-marca-negocio-con", texto: "Con L&A Suite" })
+      ]);
+    } else {
+      hijo = h("img", { class: "la-orbita-brand-logo", src: "./la-suite-logo.svg", alt: "L&A Suite", width: "128", height: "94" });
+    }
+    while (contenedor.firstChild) contenedor.removeChild(contenedor.firstChild);
+    contenedor.appendChild(hijo);
+  }
+  window.addEventListener("la:marca-negocio", function () {
+    Array.prototype.forEach.call(document.querySelectorAll(".la-orbita-brand"), pintarMarcaNegocio);
+  });
+
   function iconoCabecera(path) {
     var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     svg.setAttribute("viewBox", "0 0 24 24");
@@ -199,6 +224,12 @@
     if (contextoBoton) contextoBoton.setAttribute("aria-expanded", "true");
   }
 
+  var PALABRAS_APARIENCIA = "apariencia colores logo imagen tema diseño marca estilo";
+  /* «diseno» y «diseño» encuentran lo mismo. */
+  function sinTildes(texto) {
+    return String(texto || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("es");
+  }
+
   function abrirBusqueda() {
     if (dialogo && dialogo.isConnected) { dialogo.querySelector("input")?.focus(); return; }
     dialogo = h("dialog", { class: "la-orbita-search-dialog", "aria-labelledby": "la-orbita-search-title" });
@@ -209,7 +240,7 @@
     var vistos = new Set();
     var puenteEspacios = window.__laNavegacionEspacios;
     var items = puenteEspacios && typeof puenteEspacios.listar === "function" ? puenteEspacios.listar().map(function (item) {
-      return { label: item.label + " · " + item.modulo, navegar: function () { return puenteEspacios.navegar(item.id); } };
+      return { id: item.id, label: item.label + " · " + item.modulo, palabras: item.palabras || "", navegar: function () { return puenteEspacios.navegar(item.id); } };
     }).filter(function (item) {
       if (!item.label || vistos.has(item.label)) return false;
       vistos.add(item.label);
@@ -221,10 +252,16 @@
       vistos.add(item.label);
       return true;
     });
+    /* APAR-3 (A08): la ventana de apariencia no es una pantalla del menú en
+       todos los diseños, así que el buscador la añade siempre, con las
+       palabras con las que la gente la busca. */
+    if (typeof window.LAApariencia?.abrirEditor === "function" && !items.some(function (item) { return item.id === "apariencia_empresa"; })) {
+      items.push({ id: "apariencia_empresa", label: "Apariencia de la empresa · Organización", palabras: PALABRAS_APARIENCIA, navegar: function () { window.LAApariencia.abrirEditor(); return true; } });
+    }
     function render() {
-      var consulta = input.value.trim().toLocaleLowerCase("es");
+      var consulta = sinTildes(input.value.trim());
       lista.replaceChildren();
-      var encontrados = items.filter(function (item) { return !consulta || item.label.toLocaleLowerCase("es").includes(consulta); });
+      var encontrados = items.filter(function (item) { return !consulta || sinTildes(item.label + " " + (item.palabras || "")).includes(consulta); });
       encontrados.slice(0, 24).forEach(function (item) {
         var option = h("button", { type: "button", role: "option", class: "la-orbita-search-option", texto: item.label });
         option.addEventListener("click", function () { var aceptada = item.navegar ? item.navegar() : (item.button.click(), true); if (aceptada !== false) dialogo.close(); });
@@ -425,7 +462,7 @@
 
   function crearSidebarParaClaro(legacy) {
     if (!legacy || marco.querySelector(".la-orbita-sidebar")) return marco.querySelector(".la-orbita-sidebar");
-    var sidebar = h("aside", { class: "la-orbita-sidebar", "aria-label": "Navegación principal" });
+    var sidebar = h("aside", { class: "la-orbita-sidebar", "aria-label": "Navegación principal", "data-la-orbita-sidebar-claro": "" });
     var marca = legacy.querySelector(".la-claro-marca");
     if (marca) sidebar.appendChild(marca.cloneNode(true));
     var areas = legacy.querySelectorAll(".la-claro-area");
@@ -462,6 +499,11 @@
     });
   }
 
+  function quitarSidebarClaro() {
+    var viejo = marco.querySelector(":scope > [data-la-orbita-sidebar-claro]");
+    if (viejo && viejo.parentNode) viejo.parentNode.removeChild(viejo);
+  }
+
   function prepararSidebar() {
     var legacy = marco.querySelector(":scope > .la-claro-cabecera");
     if (legacy) {
@@ -471,6 +513,9 @@
       marcarZonasSidebar(sidebarClaro);
       return sidebarClaro;
     }
+    /* APAR-3 (A29): el menú que el marco dibuja para Claro se quita al pasar a
+       otro diseño; antes se quedaba y se veían dos menús hasta recargar. */
+    quitarSidebarClaro();
     var sidebar = marco.querySelector(":scope > aside");
     if (sidebar) {
       sidebar.classList.add("la-orbita-sidebar");
@@ -678,7 +723,10 @@
     var qa = cabecera.querySelector("[data-la-orbita-qa]");
     if (qa) {
       var esQa = window.__modoPruebasQA === true || /deploy-preview-/i.test(location.hostname);
-      textoSiCambia(qa, esQa ? "QA" : "Producción");
+      /* APAR-2 (A32): en el programa normal no se muestra nada; «Producción» no
+         decía nada al propietario y en hostelería se confundía con la cocina. */
+      textoSiCambia(qa, "QA");
+      qa.hidden = !esQa;
       qa.dataset.qa = esQa ? "qa" : "produccion";
     }
     var avisos = cabecera.querySelector("[data-la-orbita-alertas]");
@@ -704,9 +752,8 @@
     contexto.setAttribute("aria-expanded", "false");
     contextoBoton = contexto;
     contexto.addEventListener("click", abrirContexto);
-    var marca = h("span", { class: "la-orbita-brand" }, [
-      h("img", { class: "la-orbita-brand-logo", src: "./la-suite-logo.svg", alt: "L&A Suite", width: "128", height: "94" })
-    ]);
+    var marca = h("span", { class: "la-orbita-brand" });
+    pintarMarcaNegocio(marca);
     var izquierda = h("div", { class: "la-orbita-header-context" }, [contexto]);
     var qa = h("span", { class: "la-orbita-qa", "data-la-orbita-qa": "", texto: "QA" });
     izquierda.appendChild(qa);
@@ -841,6 +888,7 @@
     });
     medirAvisos();
     var menuEspacios = marco.querySelector(':scope > [data-la-navegacion="espacios-v1"]');
+    if (menuEspacios) quitarSidebarClaro();
     var sidebar = menuEspacios || prepararSidebar();
     if (!sidebar) return;
     if (!menuEspacios) {
