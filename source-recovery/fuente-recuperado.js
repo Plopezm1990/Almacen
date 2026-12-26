@@ -8060,7 +8060,7 @@ function GestionAlmacen() {
     /* @__PURE__ */ import_react4.default.createElement("button", { onClick: () => setFallosCarga([]), style: { color: "#fff", fontWeight: 600 } }, "\u2715")
   ), /* @__PURE__ */ import_react4.default.createElement("style", null, `
         @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap');
-        :root, [data-tema="claro"] {
+        :root, html:not([data-la-diseno]) [data-tema="claro"] {
           --c-bg: #F7F2E8;
           --c-surface: #FFFDF8;
           --c-ink: #1B2420;
@@ -8083,7 +8083,7 @@ function GestionAlmacen() {
           --c-on-red: #FFFFFF;
           --c-red-soft: #F9E3E0;
         }
-        [data-tema="oscuro"] {
+        html:not([data-la-diseno]) [data-tema="oscuro"] {
           --c-bg: #0B1712;
           --c-surface: #12211A;
           --c-ink: #EEE7D8;
@@ -20726,7 +20726,7 @@ function SidebarGrupos(props) {
   if (props.diseno === "orbita") return import_react4.default.createElement(SidebarOrbitaEspacios, props);
   const { grupos, tab, setTab, temaOscuro, setTemaOscuro, modoEmpleado, salirModoEmpleado, empleados, usuarioActivoId, entrarComoEmpleado, pinPropietario, miPerfil, contextoActivoPM15 = "", mostrarEnlaceDevolucionProveedor = false, irADevolucionProveedor, origenDevolucion = "cliente" } = props;
   const devolucionProveedorActiva = tab === "devoluciones" && (props.diseno !== "orbita" || origenDevolucion === "proveedor");
-  return /* @__PURE__ */ import_react4.default.createElement("aside", { style: { background: C2.chrome, color: "#fff" }, className: "hidden md:flex md:w-64 shrink-0 p-4 md:p-5 md:flex-col gap-1" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "rounded-xl px-3 py-3.5 mb-2.5", style: { background: "rgba(184,139,69,0.07)", border: "1px solid rgba(184,139,69,0.24)" } }, /* @__PURE__ */ import_react4.default.createElement("img", { src: LOGO_PROYECTO, alt: "", style: { width: "100%", height: "auto", display: "block" } })), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px] tracking-widest uppercase mb-3", style: { color: "#9CB6A9" } }, LEMA_PROYECTO), contextoActivoPM15 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] font-medium mb-3", style: { color: "#E2D3B8" } }, contextoActivoPM15), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center gap-1.5 flex-wrap" }, /* @__PURE__ */ import_react4.default.createElement(BotonTema, { temaOscuro, setTemaOscuro }), /* @__PURE__ */ import_react4.default.createElement(BotonSeguridadCuenta, null), /* @__PURE__ */ import_react4.default.createElement(BotonModoEmpleado, { modoEmpleado, salirModoEmpleado, empleados, usuarioActivoId, entrarComoEmpleado, pinPropietario, miPerfil }))), grupos.map((g2, gi) => (g2.items || []).length === 0 ? null : /* @__PURE__ */ import_react4.default.createElement("div", { key: gi, className: "mb-1" }, g2.titulo && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] font-semibold uppercase tracking-wide mt-3 mb-1 px-3", style: { color: "#7E9186" } }, g2.titulo), g2.items.map((it2) => {
+  return /* @__PURE__ */ import_react4.default.createElement("aside", { style: { background: C2.chrome, color: "#fff" }, className: "hidden md:flex md:w-64 shrink-0 p-4 md:p-5 md:flex-col gap-1" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "rounded-xl px-3 py-3.5 mb-2.5", style: { background: "rgba(184,139,69,0.07)", border: "1px solid rgba(184,139,69,0.24)" } }, /* @__PURE__ */ import_react4.default.createElement("img", { src: LOGO_PROYECTO, alt: "", style: { width: "100%", height: "auto", display: "block" } })), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11px] tracking-widest uppercase mb-3", style: { color: "#9CB6A9" } }, LEMA_PROYECTO), contextoActivoPM15 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] font-medium mb-3", style: { color: "#E2D3B8" } }, contextoActivoPM15), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center gap-1.5 flex-wrap" }, /* @__PURE__ */ import_react4.default.createElement(BotonTema, { temaOscuro, setTemaOscuro }), /* @__PURE__ */ import_react4.default.createElement(BotonSeguridadCuenta, null), /* @__PURE__ */ import_react4.default.createElement(BotonModoEmpleado, { modoEmpleado, salirModoEmpleado, empleados, usuarioActivoId, entrarComoEmpleado, pinPropietario, miPerfil }))), grupos.map((g2, gi) => (g2.items || []).length === 0 ? null : /* @__PURE__ */ import_react4.default.createElement("div", { key: gi, className: "mb-1" }, g2.titulo && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[10.5px] font-semibold uppercase tracking-wide mt-3 mb-1 px-3", style: { color: "color-mix(in srgb, var(--c-on-chrome, #FFFFFF) 78%, transparent)" } }, g2.titulo), g2.items.map((it2) => {
     const Icon2 = it2.icon;
     const active = tab === it2.id && !(props.diseno === "orbita" && it2.id === "devoluciones" && origenDevolucion === "proveedor");
     return /* @__PURE__ */ import_react4.default.createElement(
@@ -21193,6 +21193,13 @@ const PANELES_REDISENO = {
   sello: { titulo: "Panel de gesti\xF3n", indicadores: ["saldo", "margen", "pedidos", "personal"], accesos: ["clientes", "facturas", "reportes"] },
   orbita: { titulo: "El turno,", destacado: "en movimiento.", indicadores: ["ventas", "mesasocupadas", "comandasactivas"], accesos: ["venta", "cocina", "resultados"] }
 };
+// APAR-1 (A03): un diseño sin portada propia (Rumbo, o uno que aún no conozca este programa) usaba
+// null e Inicio quedaba vacío. Usa la de Claro. Ascua y Pase tienen su panel de servicio aparte.
+function panelRedisenoPara(diseno) {
+  if (Object.prototype.hasOwnProperty.call(PANELES_REDISENO, diseno)) return PANELES_REDISENO[diseno];
+  if (diseno === "ascua" || diseno === "pase") return null;
+  return PANELES_REDISENO.claro;
+}
 const ACCESOS_PANEL_REDISENO = {
   venta: ["Abrir TPV", ShoppingBag],
   cocina: ["Ir a Cocina", Factory],
@@ -21222,7 +21229,7 @@ function PanelDiseno({ diseno, contexto, tarjetas, movimientos = [], pedidosPend
     observador.observe(nodo);
     return () => observador.disconnect();
   }, [diseno, puedeConsultar]);
-  const panel = Object.prototype.hasOwnProperty.call(PANELES_REDISENO, diseno) ? PANELES_REDISENO[diseno] : null;
+  const panel = panelRedisenoPara(diseno);
   if (!panel) return null;
   const indicadores = panel.indicadores.map((id) => tarjetas.find((item) => item.id === id))
     .filter((item) => item && puedeConsultar(item.tab));
@@ -23262,9 +23269,10 @@ function Productos({ productos, proveedores, proveedorPorId, addProducto, update
       onClick: () => setFiltroDepartamento(d2),
       className: "text-[11.5px] font-medium px-3 py-1 rounded-full whitespace-nowrap",
       style: {
-        background: filtroDepartamento === d2 ? C2.accent : C2.surface,
-        color: filtroDepartamento === d2 ? "#fff" : C2.inkSoft,
-        border: `1px solid ${filtroDepartamento === d2 ? C2.accent : C2.line}`
+        // APAR-1: el elegido usa el par botón + texto del botón (antes blanco sobre el color de los enlaces: 2,23:1 en Órbita).
+        background: filtroDepartamento === d2 ? C2.accentFill : C2.surface,
+        color: filtroDepartamento === d2 ? C2.onAccent : C2.inkSoft,
+        border: `1px solid ${filtroDepartamento === d2 ? C2.accentFill : C2.line}`
       }
     },
     d2 === "todos" ? "Todos los departamentos" : d2

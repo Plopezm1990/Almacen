@@ -75,7 +75,7 @@ for (const n of [...NUEVAS, ...CAMBIADAS]) {
   const f = extraer(fuente, n), e = extraer(espejo, n);
   check(`E0 [${n}] está en fuente.js y es igual en el espejo`, !!f && f === e);
 }
-check('E1 index.html carga la versión nueva de fuente.js', /fuente\.js\?v=(inv13p5-20261224|inv13p6-20261224|inv13p8-20261224|inv33p1-20261225|inv24p1-20261225|inv33s1-20261225|inv22f1-20261225|inv14l1-20261225|f5e5h1-20261225|f5e6h1-20261225|lst1-20261226|inv27-20261226)/.test(indexHtml), (indexHtml.match(/fuente\.js\?v=[^"']+/) || [])[0]);
+check('E1 index.html carga la versión nueva de fuente.js', /fuente\.js\?v=(inv13p5-20261224|inv13p6-20261224|inv13p8-20261224|inv33p1-20261225|inv24p1-20261225|inv33s1-20261225|inv22f1-20261225|inv14l1-20261225|f5e5h1-20261225|f5e6h1-20261225|lst1-20261226|inv27-20261226|apar1-20261226)/.test(indexHtml), (indexHtml.match(/fuente\.js\?v=[^"']+/) || [])[0]);
 
 // ---------- A: la ventana de anular, dentro de la pantalla del historial ----------
 for (const [archivo, t] of [['fuente', fuente], ['espejo', espejo]]) {

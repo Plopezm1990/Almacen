@@ -6,7 +6,7 @@ Entregas pequeñas, en orden. Cada una empieza con una prueba automática que fa
 
 | Entrega | Qué consigue | Horas | Riesgo |
 |---|---|---|---|
-| 1 | El color llega a todo y siempre se lee | 18 | Medio |
+| 1 | El color llega a todo y siempre se lee · **hecha en la rama, sin publicar** ([avance](05_AVANCE.md)) | 18 | Medio |
 | 2 | La ventana dice la verdad | 6,5 | Bajo |
 | 3 | Ventana nueva | 28 | Medio |
 | 4 | El logo, donde importa | 17,5 | Medio |
@@ -17,6 +17,7 @@ Se hace todo en la rama de trabajo. Se prueba en QA y se publica solo con autori
 ---
 
 ## Entrega 1 · El color llega a todo y siempre se lee · 18 h
+- **Estado:** hecha en la rama, sin publicar. Medidas y diferencias con este plan en [05_AVANCE.md](05_AVANCE.md). La prueba quedó en un solo archivo, `tests/rediseno/apar1-apariencia-color-contract.mjs`; la medición en navegador se hizo con Chromium fuera de la CI.
 - **Arregla:** A01, A02 (corrección automática y ventana siempre legible), A03 y A04. **Deben salir juntas:** con A01 sola, los avisos dejarían de leerse en 37 de 63 combinaciones.
 - **Archivos:** `fuente.js` y su copia en `source-recovery/`, `la-apariencia.js`, `la-apariencia.css`, `la-apariencia-editor.js`.
 - **Prueba primero:** `tests/rediseno/apar1-color-llega-runtime.mjs`. Abre el programa con fondo amarillo y botón rosa y mide esos colores dentro de Inicio, TPV, Cocina, Caja y Productos. Hoy falla. `tests/rediseno/apar1-contraste-contract.mjs`: 63 combinaciones de fábrica y 4.096 colores propios contra los mínimos; hoy falla. Y los 9 diseños con portada.

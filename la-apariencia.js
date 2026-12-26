@@ -98,9 +98,10 @@
     }).join("");
   }
 
-  /* Tinta legible sobre un relleno: blanca u oscura, la de mayor contraste. */
+  /* Tinta legible sobre un relleno: blanca o negra, la de mayor contraste.
+     Con negro puro (y no casi negro) cualquier relleno llega a 4,58:1 como minimo. */
   function tintaSobre(fondo) {
-    return contraste(fondo, "#FFFFFF") >= contraste(fondo, "#10140F") ? "#FFFFFF" : "#10140F";
+    return contraste(fondo, "#FFFFFF") >= contraste(fondo, "#000000") ? "#FFFFFF" : "#000000";
   }
 
   /**
@@ -130,35 +131,142 @@
     return mejor;
   }
 
+  /*
+   * APAR-1 (A02 y A04). Colores de error, aviso y correcto: fijos, uno para
+   * fondos claros y otro para fondos oscuros, siempre con icono y palabra en
+   * pantalla. No dependen del diseno ni de lo que elija el propietario, para que
+   * siempre se entiendan.
+   */
+  var ESTADOS = {
+    claro: {
+      "--c-red": "#A32620", "--c-red-fill": "#A32620", "--c-on-red": "#FFFFFF", "--c-red-soft": "#FCE9E7",
+      "--c-amber": "#7A4B00", "--c-amber-fill": "#7A4B00", "--c-on-amber": "#FFFFFF", "--c-amber-soft": "#FFF3DC",
+      "--c-green": "#17663A", "--c-green-soft": "#E5F4EB"
+    },
+    oscuro: {
+      "--c-red": "#FFB5A9", "--c-red-fill": "#8E2A1E", "--c-on-red": "#FFFFFF", "--c-red-soft": "#472420",
+      "--c-amber": "#FFCE89", "--c-amber-fill": "#6B4A00", "--c-on-amber": "#FFFFFF", "--c-amber-soft": "#42321A",
+      "--c-green": "#8FE0B0", "--c-green-soft": "#1E3A2B"
+    }
+  };
+
+  /* Claro u oscuro: lo que diga el fondo (el texto negro o el blanco, el que mas contraste). */
+  function modoDe(fondo) {
+    return contraste(fondo, "#000000") >= contraste(fondo, "#FFFFFF") ? "claro" : "oscuro";
+  }
+
+  /*
+   * Aclara (modo claro) u oscurece (modo oscuro) un fondo lo justo para que los
+   * textos de error, aviso y correcto se lean encima. Un fondo de tono medio
+   * (gris, rojo vivo) no deja leer ni texto claro ni oscuro: se acerca al blanco
+   * o al negro conservando su tono.
+   */
+  function asegurarFondo(color, modo) {
+    var base = normalizarHex(color);
+    var estados = ESTADOS[modo];
+    var textos = [estados["--c-red"], estados["--c-amber"], estados["--c-green"]];
+    var destino = modo === "claro" ? "#FFFFFF" : "#000000";
+    function vale(c) { return textos.every(function (t) { return contraste(t, c) >= 4.5; }); }
+    if (vale(base)) return base;
+    for (var paso = 1; paso <= 40; paso++) {
+      var intento = mezclar(base, destino, paso / 40);
+      if (vale(intento)) return intento;
+    }
+    return destino;
+  }
+
+  /* El primer color de la serie (de mas cercano a `desde` a `hasta`) que cumple `vale`. */
+  function primeraMezcla(desde, hasta, proporciones, vale) {
+    for (var i = 0; i < proporciones.length; i++) {
+      var c = mezclar(desde, hasta, proporciones[i]);
+      if (vale(c)) return c;
+    }
+    return normalizarHex(desde);
+  }
+
   /**
-   * Resuelve los seis campos del propietario en los tokens que el programa
-   * usa, ajustando los que tienen un minimo de contraste exigible.
-   * `detalle` se conserva tal cual como separador decorativo y se deriva de el
-   * un borde funcional legible (WCAG 2.2, 1.4.11).
+   * Resuelve los seis campos del propietario en los colores que el programa
+   * usa y los corrige lo justo para que todo se lea (APAR-1, A02):
+   * texto, texto suave y enlaces 4,5:1 sobre fondo y tarjetas; boton 3:1 con
+   * el fondo y su texto 4,5:1; bordes y foco 3:1; avisos 4,5:1.
+   * Un color que ya se lee no se toca. `ajustes` dice cuales se han cambiado,
+   * para poder decirselo al propietario. Lo guardado no cambia: se corrige al
+   * aplicarlo, tambien en lo que ya estaba guardado.
    */
   function resolverColores(colores) {
-    var fondos = [colores.fondo, colores.tarjetas];
-    var enlaces = ajustarContraste(colores.enlaces, fondos, 4.5);
-    var borde = ajustarContraste(colores.detalle, fondos, 3);
+    var original = normalizarColores(colores) || colores;
+    var modo = modoDe(original.fondo);
+    var fondo = asegurarFondo(original.fondo, modo);
+    /* Las tarjetas van en el mismo modo que el fondo: un texto no puede leerse
+       a la vez sobre un fondo negro y sobre tarjetas blancas. */
+    var tarjetas = asegurarFondo(modoDe(original.tarjetas) === modo ? original.tarjetas : mezclar(original.tarjetas, modo === "claro" ? "#FFFFFF" : "#000000", 0.5), modo);
+    var fondos = [fondo, tarjetas];
+    var texto = ajustarContraste(original.texto, fondos, 4.5);
+    var enlaces = ajustarContraste(original.enlaces, fondos, 4.5);
+    var boton = ajustarContraste(original.boton, fondos, 3);
+    var borde = ajustarContraste(original.detalle, fondos, 3);
+    function legibleSobreFondos(minimo) {
+      return function (c) { return fondos.every(function (f) { return contraste(c, f) >= minimo; }); };
+    }
+    var textoSuave = primeraMezcla(texto, fondo, [0.32, 0.26, 0.2, 0.14, 0.08, 0.04, 0], legibleSobreFondos(4.5));
+    var acentoSuave = primeraMezcla(fondo, enlaces, [0.14, 0.1, 0.07, 0.04, 0.02, 0], function (c) {
+      return contraste(enlaces, c) >= 4.5 && contraste(texto, c) >= 4.5;
+    });
+    var chrome = modo === "oscuro" ? mezclar(fondo, "#000000", 0.25) : boton;
     return {
-      fondo: colores.fondo,
-      tarjetas: colores.tarjetas,
-      texto: colores.texto,
+      modo: modo,
+      fondo: fondo,
+      tarjetas: tarjetas,
+      texto: texto,
+      textoSuave: textoSuave,
       enlaces: enlaces,
-      boton: colores.boton,
-      detalle: colores.detalle,
+      boton: boton,
+      detalle: original.detalle,
       borde: borde,
-      tintaBoton: tintaSobre(colores.boton),
+      acentoSuave: acentoSuave,
+      chrome: chrome,
+      tintaChrome: tintaSobre(chrome),
+      tintaBoton: tintaSobre(boton),
       ajustes: {
-        enlaces: enlaces !== normalizarHex(colores.enlaces),
-        borde: borde !== normalizarHex(colores.detalle)
+        fondo: fondo !== normalizarHex(original.fondo),
+        tarjetas: tarjetas !== normalizarHex(original.tarjetas),
+        texto: texto !== normalizarHex(original.texto),
+        enlaces: enlaces !== normalizarHex(original.enlaces),
+        boton: boton !== normalizarHex(original.boton),
+        borde: borde !== normalizarHex(original.detalle)
       }
     };
   }
 
+  /** El juego completo de variables que el programa recibe para unos colores. */
+  function tokensDeColores(colores) {
+    var r = resolverColores(colores);
+    var t = {
+      "--c-bg": r.fondo,
+      "--c-surface": r.tarjetas,
+      "--c-ink": r.texto,
+      "--c-ink-soft": r.textoSuave,
+      /* Borde funcional legible; el detalle original queda como separador. */
+      "--c-line": r.borde,
+      "--c-border-control": r.borde,
+      "--c-divider": r.detalle,
+      "--c-accent": r.enlaces,
+      "--c-accent-fill": r.boton,
+      "--c-on-accent": r.tintaBoton,
+      "--c-accent-soft": r.acentoSuave,
+      "--c-focus-ring": r.enlaces,
+      "--c-badge-ring": r.modo === "oscuro" ? "#FFFFFF" : "transparent",
+      "--c-chrome": r.chrome,
+      "--c-on-chrome": r.tintaChrome
+    };
+    var estados = ESTADOS[r.modo];
+    Object.keys(estados).forEach(function (k) { t[k] = estados[k]; });
+    return t;
+  }
+
   /* Informe de contraste de una combinacion ya resuelta, para el editor. */
   function revisarContraste(colores) {
-    var r = resolverColores(normalizarColores(colores) || colores);
+    var r = resolverColores(colores);
     var avisos = [];
     function exigir(nombre, texto, fondo, minimo) {
       var ratio = contraste(texto, fondo);
@@ -227,34 +335,22 @@
   var raiz = document.documentElement;
   var estado = { config: null, origen: "base" };
 
+  var VARIABLES = ["--c-bg", "--c-surface", "--c-ink", "--c-ink-soft", "--c-line", "--c-border-control",
+    "--c-divider", "--c-accent", "--c-accent-fill", "--c-on-accent", "--c-accent-soft",
+    "--c-focus-ring", "--c-badge-ring", "--c-chrome", "--c-on-chrome",
+    "--c-red", "--c-red-fill", "--c-on-red", "--c-red-soft",
+    "--c-amber", "--c-amber-fill", "--c-on-amber", "--c-amber-soft",
+    "--c-green", "--c-green-soft"];
+
   function limpiarVariables() {
     var estilo = raiz.style;
-    ["--c-bg", "--c-surface", "--c-ink", "--c-ink-soft", "--c-line", "--c-border-control",
-      "--c-divider", "--c-accent", "--c-accent-fill", "--c-on-accent", "--c-accent-soft",
-      "--c-focus-ring", "--c-badge-ring", "--c-chrome"].forEach(function (t) {
-        estilo.removeProperty(t);
-      });
+    VARIABLES.forEach(function (t) { estilo.removeProperty(t); });
   }
 
   function aplicarColores(colores) {
     var estilo = raiz.style;
-    var r = resolverColores(colores);
-    var oscuro = luminancia(r.fondo) < 0.35;
-    estilo.setProperty("--c-bg", r.fondo);
-    estilo.setProperty("--c-surface", r.tarjetas);
-    estilo.setProperty("--c-ink", r.texto);
-    estilo.setProperty("--c-ink-soft", mezclar(r.texto, r.fondo, 0.32));
-    /* Borde funcional legible; el detalle original queda como separador. */
-    estilo.setProperty("--c-line", r.borde);
-    estilo.setProperty("--c-border-control", r.borde);
-    estilo.setProperty("--c-divider", r.detalle);
-    estilo.setProperty("--c-accent", r.enlaces);
-    estilo.setProperty("--c-accent-fill", r.boton);
-    estilo.setProperty("--c-on-accent", r.tintaBoton);
-    estilo.setProperty("--c-accent-soft", mezclar(r.fondo, r.enlaces, 0.14));
-    estilo.setProperty("--c-focus-ring", r.enlaces);
-    estilo.setProperty("--c-badge-ring", oscuro ? "#FFFFFF" : "transparent");
-    estilo.setProperty("--c-chrome", oscuro ? mezclar(r.fondo, "#000000", 0.25) : r.boton);
+    var t = tokensDeColores(colores);
+    Object.keys(t).forEach(function (k) { estilo.setProperty(k, t[k]); });
   }
 
   /* Los seis colores de una paleta de biblioteca, sin tokens derivados. */
@@ -262,6 +358,14 @@
     var p = paletaPorId(id);
     if (!p) return null;
     return { fondo: p.fondo, tarjetas: p.tarjetas, texto: p.texto, enlaces: p.enlaces, boton: p.boton, detalle: p.detalle };
+  }
+
+  /** Lo que el motor escribe en la pagina para una configuracion. Vacio si mandan los colores del diseno. */
+  function tokensDe(entrada) {
+    var config = normalizarConfig(entrada);
+    if (!config) return {};
+    var colores = config.colores || (config.paleta ? coloresDePaleta(config.paleta) : null);
+    return colores ? tokensDeColores(colores) : {};
   }
 
   /** Aplica una configuracion ya normalizada. `null` devuelve la interfaz base. */
@@ -756,6 +860,7 @@
     coloresDe: coloresDe,
     coloresDePaleta: coloresDePaleta,
     resolverColores: resolverColores,
+    tokensDe: tokensDe,
     ajustarContraste: ajustarContraste,
     revisarContraste: revisarContraste,
     contraste: contraste,

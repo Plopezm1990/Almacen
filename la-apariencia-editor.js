@@ -25,6 +25,10 @@
   /* ------------------------------------------------------------- estilos */
 
   var CSS = [
+    /* APAR-1 (A02): la ventana tiene sus propios colores fijos. Antes usaba los
+       de la empresa y, con unos colores ilegibles, la ventana para arreglarlos
+       tampoco se podia leer. La vista previa sigue pintando lo elegido. */
+    ".la-ed-fondo,.la-ed-lanzador{--c-bg:#F4F5F7;--c-surface:#FFFFFF;--c-ink:#1C2126;--c-ink-soft:#4A5561;--c-divider:#D5DAE0;--c-line:#6B7682;--c-border-control:#6B7682;--c-accent:#1F4E8C;--c-accent-fill:#1F4E8C;--c-on-accent:#FFFFFF;--c-accent-soft:#E6EEF8;--c-focus-ring:#1F4E8C;--c-amber:#7A4B00;--c-amber-soft:#FFF3DC;--c-red:#A32620;--c-red-soft:#FCE9E7;--c-green:#17663A;--c-green-soft:#E5F4EB;--c-badge-ring:transparent}",
     ".la-ed-fondo{position:fixed;inset:0;z-index:10070;background:rgba(8,14,11,.62);display:flex;align-items:center;justify-content:center;padding:16px}",
     ".la-ed{background:var(--c-surface);color:var(--c-ink);border:1px solid var(--c-divider);border-radius:16px;width:min(1100px,100%);max-height:min(92vh,900px);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.35);font-family:var(--la-font)}",
     ".la-ed header{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--c-divider)}",
@@ -259,13 +263,14 @@
         ])
       : el("div", { class: "la-ed-mensaje ok", role: "status", texto: "Todas las combinaciones comprobadas alcanzan el contraste minimo." });
 
-    var ajustados = [];
-    if (c.ajustes.enlaces) ajustados.push("Enlaces (" + c.enlaces + ")");
-    if (c.ajustes.borde) ajustados.push("borde funcional derivado de Detalle (" + c.borde + ")");
+    /* APAR-1 (A02): el programa corrige solo lo que no se leeria y lo dice. */
+    var NOMBRES_AJUSTE = { fondo: "el fondo", tarjetas: "las tarjetas", texto: "el texto", enlaces: "los enlaces", boton: "el bot\u00F3n", borde: "los bordes" };
+    var ajustados = Object.keys(NOMBRES_AJUSTE).filter(function (k) { return c.ajustes[k]; }).map(function (k) { return NOMBRES_AJUSTE[k]; });
     var notaAjustes = ajustados.length
-      ? el("div", { class: "la-ed-mensaje aviso", role: "status", texto:
-          "Para alcanzar el contraste minimo se ha aclarado u oscurecido: " + ajustados.join(" y ") +
-          ". El color que elegiste se conserva como separador y en la configuracion guardada." })
+      ? el("div", { class: "la-ed-mensaje aviso", role: "status", "data-la-ed-ajustes": "", texto:
+          "Para que todo se lea bien hemos aclarado u oscurecido un poco " +
+          (ajustados.length > 1 ? ajustados.slice(0, -1).join(", ") + " y " + ajustados[ajustados.length - 1] : ajustados[0]) +
+          ". La vista previa ya lo muestra as\u00ED. Tu logo no cambia." })
       : null;
 
     return el("section", { class: "la-ed-bloque" }, [

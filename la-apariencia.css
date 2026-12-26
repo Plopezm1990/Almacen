@@ -519,6 +519,8 @@ html[data-la-diseno="orbita"][data-tpv-caja="1"] #root .tpv-capa-volver {
 .la-orbita-sidebar.la-orbita-colapsada { width: 76px !important; }
 .la-orbita-sidebar > div:first-child,
 .la-orbita-sidebar > .la-claro-marca { position: relative; }
+/* APAR-1: en el menú, el nombre del local va con el texto del menú (antes gris sobre azul, 1,99:1). */
+.la-orbita-sidebar > .la-claro-marca { color: var(--c-on-chrome, #FFFFFF); }
 .la-orbita-sidebar .la-orbita-sidebar-toggle {
   position: absolute; inset-block-start: 0; inset-inline-end: 0;
   /* Es una acción táctil real del shell, también en escritorio. */
@@ -1716,6 +1718,7 @@ html[data-la-diseno] body > [role="dialog"][aria-labelledby="la-m03-titulo"] sum
 .la-claro-destinos button { width: 100%; }
 .la-claro-destinos svg { flex: none; }
 .la-claro-cuenta { margin-inline-start: auto; color: var(--c-ink-soft); }
+.la-orbita-sidebar .la-claro-cuenta { color: var(--c-on-chrome, #FFFFFF); }
 .la-rumbo-acceso { margin-block-end: 12px; }
 .la-rumbo-acceso > button {
   border: 1px solid var(--c-border-control);
@@ -2241,7 +2244,7 @@ html[data-la-diseno="ascua"] {
 html[data-la-diseno="pase"] {
   --c-bg: #F3F3EC;  --c-surface: #FFFFFF;
   --c-ink: #19221D; --c-ink-soft: #536258;
-  --c-line: #829184; --c-border-control: #829184; --c-divider: #DDE1D6;
+  --c-line: #7F8E81; --c-border-control: #7F8E81; --c-divider: #DDE1D6;
   --c-badge-ring: transparent; --c-focus-ring: #285A3A;
   --c-accent: #27533B; --c-accent-fill: #15251E; --c-on-accent: #F0F5E8; --c-accent-soft: #E4EFE4;
   --c-amber: #734710; --c-amber-fill: #734710; --c-on-amber: #FFFFFF; --c-amber-soft: #F1F6D8;
@@ -2547,10 +2550,13 @@ html[data-la-diseno="orbita"] #root > div {
   font-family: var(--la-font) !important;
 }
 
+/* APAR-1: la barra inferior del móvil (también .md:hidden) va con el color de
+   las tarjetas, no con el del menú; y el texto sobre el menú usa el texto del
+   menú. Con unos colores propios, el menú puede ser claro y la barra rosa. */
 html[data-la-diseno="orbita"] #root [data-la-contenedor] > aside,
-html[data-la-diseno="orbita"] #root [data-la-contenedor] > .md\:hidden {
+html[data-la-diseno="orbita"] #root [data-la-contenedor] > .md\:hidden:not([data-la-barra-inferior]) {
   background: var(--c-chrome) !important;
-  color: var(--c-ink) !important;
+  color: var(--c-on-chrome, var(--c-ink)) !important;
 }
 
 html[data-la-diseno="orbita"] #root [data-la-contenedor] main {
