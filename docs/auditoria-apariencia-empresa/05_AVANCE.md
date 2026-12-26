@@ -1,5 +1,63 @@
 # Avance de los arreglos
 
+## Entrega 5 · Llega a todos los equipos y se puede volver atrás · hecha en la rama, sin publicar
+
+Arregla A14, A15, el historial de A19 y A31.
+
+No está en QA ni en producción. Trae **una migración nueva que solo lee**: `supabase/migrations/20261230100000_apar5_apariencia_historial.sql`. No está aplicada en ningún sitio. Hay que aplicarla primero en QA, con autorización. Para quitarla está `supabase/production-migrations/apariencia/RAP5_deshacer_apar5_historial.sql`, que borra solo esa lectura. El historial que ya guarda el servidor no se toca. Mientras la migración no esté, el programa funciona igual y la lista de cambios dice «Los cambios anteriores todavía no están disponibles.»
+
+### Qué cambia para quien usa el programa
+
+- **Los demás equipos ven el cambio en menos de un minuto (A14).** Cada equipo pregunta al servidor cada 30 segundos si la apariencia ha cambiado, y también al volver a la pestaña o a la ventana. Si no ha cambiado, no repinta nada. Con la pestaña escondida no pregunta.
+- **Nunca cambia en mitad de un cobro (A14).** Mientras hay productos en la cuenta de la caja o se está guardando el pedido, la caja lo avisa y la apariencia espera. Al terminar el cobro se pone la nueva. Tampoco cambia con la ventana «Apariencia de la empresa» abierta ni durante «Probar en el programa».
+- **Sin conexión o al arrancar se ve la última apariencia de esa empresa (A15).** Cada equipo guarda una copia por empresa de la última apariencia confirmada por el servidor. Al arrancar la pone enseguida, antes de que conteste el servidor. Sin conexión, usa la copia. Al cambiar de empresa, pone la copia de la nueva empresa o Órbita; nunca la de otra empresa. Si el servidor dice que la empresa ya no tiene apariencia, se borra la copia. La pantalla de entrada, antes de elegir empresa, sigue en Órbita.
+- **Cambios anteriores (A19).** La ventana tiene un bloque nuevo al final, «Cambios anteriores», con los 10 últimos cambios: una muestra pequeña de los colores, el diseño y los colores, la fecha y quién lo hizo. El que está puesto dice «Ahora». Los demás tienen «Volver a esta». Pulsarlo carga ese cambio en la ventana y en la vista previa, sin guardarlo: hay que pulsar «Usar en toda la empresa» para quedárselo. Así se recupera un cambio de hace tres guardados.
+- **«Volver a la apariencia original» (A19).** Debajo de la lista. Carga Órbita con sus colores en la ventana, igual: se guarda solo al pulsar «Usar en toda la empresa».
+- **Quién ve la lista (A19).** Solo quien puede cambiar la apariencia, y solo la de su empresa. El servidor lo comprueba. A un cargo sin ese permiso no le sale el bloque. La lista enseña el nombre de la persona, nunca su identificador interno.
+- **La esfera de Órbita sigue el color del negocio (A31).** Con colores propios o con una paleta, la esfera, sus puntos y sus anillos de la portada salen con el color del negocio. Con Órbita y sus colores, la esfera sigue como siempre. Con «reducir movimiento» del sistema, no se mueve.
+
+### Diferencias con el plan
+
+- **La caja avisa del cobro.** Para A14 hacía falta saber cuándo hay un cobro en marcha. Es un cambio de 10 líneas en `fuente.js` (y su copia legible): la caja pone una señal mientras hay productos en la cuenta o se guarda el pedido. El plan no nombraba `fuente.js`.
+- **El historial no guarda directamente.** «Volver a esta» y «Volver a la apariencia original» cargan el cambio en la ventana. Así se ve antes de usarlo y sirven el aviso de cambios sin guardar y la comprobación de que nadie lo ha cambiado a la vez.
+- **Cada 30 segundos y al volver.** El plan decía «menos de un minuto». En Chromium, el cambio hecho «desde otro equipo» llegó en 24 segundos sin tocar nada.
+- Si el servidor tarda o falla al leer la lista, sale «No se ha podido cargar la lista de cambios. Comprueba la conexión.» con «Volver a intentar».
+
+### Cómo se ha comprobado
+
+**Pruebas automáticas nuevas** (entran en la CI). Antes de cada arreglo fallaban; ahora pasan.
+
+- `tests/rediseno/apar5-equipos-runtime.mjs`: motor y ventana reales en un navegador simulado, con un servidor falso compartido por dos equipos. Comprueba el aviso entre equipos, el cobro, la pestaña escondida, sin conexión, la copia por empresa, el cambio de empresa, la lista de cambios, volver a un cambio de hace tres guardados, la original, el cargo sin permiso, la migración sin aplicar, el error y la esfera.
+- `tests/rediseno/apar5-historial-pglite-contract.mjs` (27 comprobaciones): la lectura nueva en un Postgres de pruebas. Solo lee quien puede cambiar la apariencia, solo su empresa, como mucho 10 cambios, del más nuevo al más viejo, con el nombre y sin el identificador. El navegador anónimo no puede llamarla. Prueba también el archivo de deshacer.
+
+**En un navegador real** (Chromium, programa construido igual que para publicar, modo «solo en este equipo», servidor falso con 4 cambios):
+
+| Comprobación | Resultado |
+|---|---|
+| Lista de cambios a 1440 y 390 px | 4 filas, la última con «Ahora»; sin desplazamiento lateral |
+| «Volver a esta» en un cambio de hace tres guardados y guardar | Se puso Sello con Granada; el servidor pasó a la revisión 5 y la lista la enseña arriba |
+| Teclado | Los botones «Volver a esta» tienen nombre completo, con la fecha y el cambio |
+| Otro equipo cambia la apariencia | Llegó en 24 s sin tocar nada |
+| Esfera de Órbita con amarillo y con rosa | Fondo de la esfera distinto en cada color y distinto del de Órbita |
+| Caja abierta | La señal de cobro existe y vale «no hay cobro» con la cuenta vacía |
+| Errores en la página | Ninguno |
+
+En el modo «solo en este equipo» la caja no tiene productos en el piso, así que el cobro con productos se comprobó con la prueba automática.
+
+**Batería:** las 475 pruebas de navegador simulado y de contrato de la CI en verde, las cinco de PGlite que tocan estos archivos, la copia legible de `fuente.js` y la prueba de lo que se publica. Dos pruebas antiguas se pusieron al día: la de la foto F7 (la migración nueva se excluye, apoyada en su prueba propia, como las anteriores) y la de componentes de Órbita (al cambiar de empresa se pone la copia de la nueva empresa o Órbita).
+
+### Archivos
+
+`la-apariencia.js` (copia por empresa, aviso entre equipos, lista de cambios), `la-apariencia-editor.js` (bloque «Cambios anteriores»), `la-apariencia.css` (esfera), `fuente.js` y `source-recovery/fuente-recuperado.js` (señal de cobro), `index.html` (marcas `apar5-20261226`), la migración y su deshacer, las dos pruebas nuevas, las que fijan versiones, la de la foto F7, la de componentes de Órbita y el manifiesto de la CI.
+
+Huellas md5: migración `077b6e9e025b4aa5aa66b1e5a29a3168`, deshacer `b2626aec604fbc215f1a877ca91732fc`.
+
+### Antes de publicar
+
+- Aplicar la migración del historial en QA (necesita autorización) y probar en QA-A2 las entregas 1 a 5 juntas, con dos navegadores: cambiar la apariencia en uno y verla llegar al otro; cambiarla con una cuenta abierta en la caja y ver que espera.
+- La migración tiene que estar en producción antes de publicar el programa, o la lista dirá que aún no está disponible.
+- **Riesgo:** medio. Lo que más se nota: el cambio de apariencia llega solo a todos los equipos.
+
 ## Entrega 4 · El logo, donde importa · hecha en la rama, sin publicar
 
 Arregla A12, A13, A24 y A25.

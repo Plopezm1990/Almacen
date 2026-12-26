@@ -10,7 +10,7 @@ Entregas pequeñas, en orden. Cada una empieza con una prueba automática que fa
 | 2 | La ventana dice la verdad · **hecha en la rama, sin publicar** ([avance](05_AVANCE.md)) | 6,5 | Bajo |
 | 3 | Ventana nueva · **hecha en la rama, sin publicar** ([avance](05_AVANCE.md)) | 28 | Medio |
 | 4 | El logo, donde importa · **hecha en la rama, sin publicar** ([avance](05_AVANCE.md)) | 17,5 | Medio |
-| 5 | Llega a todos los equipos y se puede volver atrás | 11,5 | Medio |
+| 5 | Llega a todos los equipos y se puede volver atrás · **hecha en la rama, sin publicar** ([avance](05_AVANCE.md)) | 11,5 | Medio |
 
 Se hace todo en la rama de trabajo. Se prueba en QA y se publica solo con autorización del propietario, entrega por entrega.
 
@@ -57,6 +57,7 @@ Se hace todo en la rama de trabajo. Se prueba en QA y se publica solo con autori
 - **Prueba primero:** `tests/rediseno/apar5-equipos-runtime.mjs` (dos equipos, sin conexión, cobro en marcha, cambio de empresa) y `tests/rediseno/apar5-historial-pglite-contract.mjs` (solo lee quien puede cambiarla y solo su empresa).
 - **Riesgo:** medio, porque añade una lectura en el servidor. Primero en QA.
 - **Volver atrás:** archivo de deshacer que quita solo esa lectura; el historial no se toca.
+- **Estado:** hecha en la rama, sin publicar. La migración del historial no está aplicada en ningún sitio: primero en QA, con autorización. La caja avisa de un cobro en marcha (un cambio pequeño en `fuente.js`). Medidas y diferencias en [05_AVANCE.md](05_AVANCE.md).
 
 ## A20
 Desaparece al retirar Ascua y Pase en la entrega 3. Si el propietario prefiere conservarlos, se arregla en la entrega 2 (1 hora más).

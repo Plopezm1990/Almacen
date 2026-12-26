@@ -23,6 +23,8 @@
   var CLAVE = "apariencia";
   var CLAVE_PRUEBA = "la:apariencia:prueba";
   var CLAVE_BIBLIOTECA = "la:apariencia:biblioteca";
+  /* APAR-5 (A15): última apariencia confirmada por el servidor, por empresa. */
+  var CLAVE_ULTIMA = "la:apariencia:ultima:";
 
   var DISENOS = [
     { id: "oliva",  nombre: "Oliva",  resumen: "Verde y dorado. El de referencia." },
@@ -329,6 +331,34 @@
     };
   }
 
+  /* ------------------------------------------- copia en el equipo (A15) */
+  /* APAR-5 (A15): lo último que el servidor confirmó para una empresa queda en
+     este equipo. Se pone al arrancar, antes de que conteste el servidor, y se usa
+     si no contesta. Va por empresa: nunca se pone la de otra. Solo se escribe con
+     lo que dice el servidor, nunca con una prueba ni con un guardado solo local. */
+  function guardarCopia(empresa, config) {
+    if (!empresa) return;
+    try {
+      if (!config) { localStorage.removeItem(CLAVE_ULTIMA + empresa); return; }
+      localStorage.setItem(CLAVE_ULTIMA + empresa, JSON.stringify({
+        diseno: config.diseno, paleta: config.paleta, colores: config.colores, revision: config.revision
+      }));
+    } catch (e) {}
+  }
+
+  function leerCopia(empresa) {
+    if (!empresa) return null;
+    try {
+      var bruto = localStorage.getItem(CLAVE_ULTIMA + empresa);
+      return bruto ? normalizarConfig(JSON.parse(bruto)) : null;
+    } catch (e) { return null; }
+  }
+
+  /* Lo que se ve de una configuración: si coincide, no hace falta repintar. */
+  function claveVista(c) {
+    return c ? JSON.stringify([c.diseno, c.paleta || null, c.colores || null, c.revision || null]) : "";
+  }
+
   /* --------------------------------------------------------------- aplicar */
 
   var raiz = document.documentElement;
@@ -539,7 +569,9 @@
         if (contexto !== contextoApariencia()) return null;
         if (!r.error) {
           servidor = { disponible: true, puedeAplicar: !!(r.data && r.data.puede_aplicar), motivo: "" };
-          return desdeRpc(r.data);
+          var leida = desdeRpc(r.data);
+          guardarCopia(empresa, leida);
+          return leida;
         }
         /* 42883: la funcion no existe todavia en este entorno. */
         servidor = {
@@ -549,9 +581,16 @@
             ? "contrato-no-desplegado"
             : (r.error.code || "error") + ": " + (r.error.message || "")
         };
+        /* APAR-5 (A15): sin respuesta útil del servidor, la última confirmada. */
+        if (servidor.motivo !== "contrato-no-desplegado" && !/apariencia_no_autorizada/.test(r.error.message || "")) {
+          var copiaError = leerCopia(empresa);
+          if (copiaError) return copiaError;
+        }
       } catch (error) {
         if (contexto !== contextoApariencia()) return null;
         servidor = { disponible: false, puedeAplicar: null, motivo: "sin-respuesta" };
+        var copia = leerCopia(empresa);
+        if (copia) return copia;
       }
     }
     try {
@@ -605,6 +644,7 @@
       if (!r.error) {
         servidor.disponible = true;
         var guardadoServidor = desdeRpc(r.data);
+        guardarCopia(empresa, guardadoServidor);
         aplicar(guardadoServidor, "empresa");
         return { ok: true, config: guardadoServidor, servidor: true };
       }
@@ -672,6 +712,43 @@
   function delegar(rol) { return llamarDelegacion("abc_apariencia_delegar", { p_rol: rol }); }
   function retirarDelegacion(rol) { return llamarDelegacion("abc_apariencia_retirar_delegacion", { p_rol: rol }); }
 
+  /* APAR-5 (A19): los últimos 10 cambios de la empresa. Solo lee; volver a uno
+     antiguo es guardarlo otra vez con guardarEmpresa, contra la revisión vigente. */
+  async function leerHistorial() {
+    var sb = clienteNube();
+    var empresa = empresaActiva();
+    if (!sb || !empresa) return { ok: false, motivo: "sin-conexion" };
+    var contexto = contextoApariencia();
+    var r;
+    try {
+      r = await sb.rpc("abc_apariencia_historial", { p_empresa_id: empresa });
+    } catch (error) {
+      return { ok: false, motivo: "sin-respuesta" };
+    }
+    if (contexto !== contextoApariencia()) return { ok: false, motivo: "contexto-cambiado" };
+    if (r.error) {
+      if (contratoAusente(r.error)) return { ok: false, motivo: "contrato-no-desplegado" };
+      if (/apariencia_no_autorizada/.test((r.error.message || "") + " " + (r.error.details || ""))) return { ok: false, motivo: "sin-permiso" };
+      return { ok: false, motivo: "error" };
+    }
+    var lista = (r.data && Array.isArray(r.data.revisiones)) ? r.data.revisiones : [];
+    return {
+      ok: true,
+      revisiones: lista.filter(function (x) { return x && esDisenoRegistrado(x.diseno); }).map(function (x) {
+        return {
+          revision: Number(x.revision),
+          diseno: x.diseno,
+          paleta: typeof x.paleta === "string" && paletaPorId(x.paleta) ? x.paleta : null,
+          colores: normalizarColores(x.colores),
+          accion: x.accion === "RESTAURAR" ? "RESTAURAR" : "APLICAR",
+          creadoEn: typeof x.creado_en === "string" ? x.creado_en : "",
+          actorNombre: typeof x.actor_nombre === "string" ? x.actor_nombre : "",
+          vigente: x.vigente === true
+        };
+      })
+    };
+  }
+
   async function restaurarAnterior(revisionLeida) {
     var contexto = contextoApariencia();
     var empresa = empresaActiva();
@@ -690,6 +767,7 @@
       if (contexto !== contextoApariencia()) return { ok: false, motivo: "contexto-cambiado" };
       if (!r.error) {
         var restaurado = desdeRpc(r.data);
+        guardarCopia(empresa, restaurado);
         aplicar(restaurado, "empresa");
         return { ok: true, config: restaurado, servidor: true };
       }
@@ -893,6 +971,10 @@
       }, function () {});
       return aplicada;
     }
+    /* APAR-5 (A15): mientras contesta el servidor, la última confirmada en este
+       equipo para esta empresa. Así no se ve un instante la de fábrica. */
+    var copia = leerCopia(empresaActiva());
+    if (copia && claveVista(copia) !== claveVista(estado.origen === "empresa" ? estado.config : null)) aplicar(copia, "empresa");
     var empresa = await leerEmpresa();
     if (contexto !== contextoApariencia()) return false;
     /* Órbita es el marco visual base de la suite. Antes, la ausencia de una
@@ -922,13 +1004,73 @@
          paso no es un cambio de empresa y antes borraba la prueba. */
       if (cambiaDeEmpresa(anterior, actual)) limpiarPruebasDelNavegador();
       servidor = { disponible: null, puedeAplicar: null, motivo: "" };
-      aplicar({ diseno: "orbita" }, "base");
+      /* APAR-5 (A15): la copia de la nueva empresa, si este equipo la tiene. */
+      var copiaNueva = leerCopia(empresaActiva());
+      aplicar(copiaNueva || { diseno: "orbita" }, copiaNueva ? "empresa" : "base");
       window.dispatchEvent(new CustomEvent("la-apariencia:contexto-cambiado"));
       resolver();
     }, 1500);
     /* APAR-3 (A26): ya no se borra al salir de la página, para que la prueba
        aguante una recarga. Sigue sin salir de esta pestaña (se guarda solo en
        la sesión del navegador) y se borra al cambiar de empresa o de persona. */
+  }
+
+  /* ------------------------------------------- otros equipos (A14) */
+  /* APAR-5 (A14): si alguien cambia la apariencia en otro equipo, este la vuelve
+     a leer al regresar a la ventana del programa y cada 30 segundos mientras se
+     ve (menos de un minuto en total). No cambia nada mientras hay un cobro en
+     marcha (la caja lo marca en window.__laCobroEnCurso), mientras la ventana de
+     apariencia está abierta ni durante una prueba: lo deja pendiente y lo pone
+     en cuanto se puede, sin esperar otra vuelta. */
+  var CADA_MS = 30000;
+  var vigia = { ultima: 0, ultimoAviso: 0, pendiente: false, enCurso: null };
+
+  function bloqueoActual() {
+    if (window.__laCobroEnCurso === true) return "cobro";
+    if (document.querySelector(".la-ed")) return "ventana-abierta";
+    return "";
+  }
+
+  async function revisarCambios() {
+    if (!clienteNube() || !empresaActiva()) return { cambiado: false, motivo: "sin-servidor" };
+    if (servidor.motivo === "contrato-no-desplegado") return { cambiado: false, motivo: "contrato-no-desplegado" };
+    if (bloqueoActual()) { vigia.pendiente = true; return { cambiado: false, motivo: bloqueoActual() }; }
+    if (vigia.enCurso) return vigia.enCurso;
+    vigia.enCurso = (async function () {
+      vigia.ultima = Date.now();
+      vigia.pendiente = false;
+      var contexto = contextoApariencia();
+      var leida = await leerEmpresa();
+      if (contexto !== contextoApariencia()) return { cambiado: false, motivo: "contexto-cambiado" };
+      if (servidor.disponible !== true) return { cambiado: false, motivo: "sin-respuesta" };
+      if (estado.origen === "prueba") { fijarPapel(leida); return { cambiado: false, motivo: "prueba" }; }
+      if (bloqueoActual()) { vigia.pendiente = true; return { cambiado: false, motivo: bloqueoActual() }; }
+      if (claveVista(leida) === claveVista(estado.origen === "empresa" ? estado.config : null)) return { cambiado: false, motivo: "igual" };
+      aplicar(leida || { diseno: "orbita" }, leida ? "empresa" : "base");
+      return { cambiado: true, motivo: "" };
+    })();
+    try { return await vigia.enCurso; } finally { vigia.enCurso = null; }
+  }
+
+  function seVe() { return document.visibilityState !== "hidden"; }
+
+  function alVolver() {
+    if (!seVe()) return;
+    /* Varios avisos seguidos (foco y visibilidad a la vez) cuentan como uno. */
+    if (Date.now() - vigia.ultimoAviso < 3000) return;
+    vigia.ultimoAviso = Date.now();
+    revisarCambios();
+  }
+
+  function vigilarCambios() {
+    vigia.ultima = Date.now();
+    setInterval(function () {
+      if (!seVe()) return;
+      if (vigia.pendiente && !bloqueoActual()) { revisarCambios(); return; }
+      if (Date.now() - vigia.ultima >= CADA_MS) revisarCambios();
+    }, 5000);
+    window.addEventListener("focus", alVolver);
+    document.addEventListener("visibilitychange", alVolver);
   }
 
   window.__laApariencia = true;
@@ -944,6 +1086,8 @@
     estadoServidor: function () { return { disponible: servidor.disponible, puedeAplicar: servidor.puedeAplicar, motivo: servidor.motivo }; },
     guardarEmpresa: guardarEmpresa,
     restaurarAnterior: restaurarAnterior,
+    leerHistorial: leerHistorial,
+    revisarCambios: revisarCambios,
     listarDelegaciones: listarDelegaciones,
     delegar: delegar,
     retirarDelegacion: retirarDelegacion,
@@ -970,9 +1114,10 @@
   };
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", function () { resolver(); vigilarContexto(); });
+    document.addEventListener("DOMContentLoaded", function () { resolver(); vigilarContexto(); vigilarCambios(); });
   } else {
     resolver();
     vigilarContexto();
+    vigilarCambios();
   }
 })();

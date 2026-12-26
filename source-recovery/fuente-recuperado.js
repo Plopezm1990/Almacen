@@ -36977,6 +36977,16 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
     return { ...l22, cantidadNum: cant, producto: p22, precioUnitario: precioConIva, subtotal: precioConIva * cant };
   }).filter(Boolean);
   const total = lineasCarrito.reduce((a22, l22) => a22 + l22.subtotal, 0);
+  // APAR-5 (A14): mientras hay productos en la cuenta o se está guardando el
+  // pedido, la apariencia de la empresa no cambia aunque otro equipo la cambie.
+  // El motor (la-apariencia.js) lo lee y espera a que termine.
+  (0, import_react4.useEffect)(() => {
+    if (typeof window === "undefined") return;
+    window.__laCobroEnCurso = lineasCarrito.length > 0 || enviandoVenta;
+    return () => {
+      window.__laCobroEnCurso = false;
+    };
+  }, [lineasCarrito.length, enviandoVenta]);
   // OJO: este efecto va aqui y no arriba. Su array de dependencias lee
   // lineasCarrito y cargandoA04, y los arrays de dependencias se evaluan al
   // renderizar, no cuando el efecto corre. Colocado antes de esas dos

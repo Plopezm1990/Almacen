@@ -73,6 +73,15 @@
     ".la-ed textarea{width:100%;min-height:72px;border:1px solid var(--c-border-control);border-radius:8px;background:var(--c-bg);color:var(--c-ink);padding:8px 10px;font:14px/1.4 ui-monospace,monospace;box-sizing:border-box}",
     ".la-ed input[type='text'].la-ed-nombre{width:100%;min-height:44px;border:1px solid var(--c-border-control);border-radius:8px;background:var(--c-bg);color:var(--c-ink);padding:0 10px;font:14px/1 var(--la-font);text-transform:none;box-sizing:border-box}",
     ".la-ed-fila{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}",
+    /* APAR-5 (A19): cambios anteriores, con miniatura de sus seis colores. */
+    ".la-ed-historial ul{list-style:none;margin:0 0 4px;padding:0;display:grid;gap:6px}",
+    ".la-ed-historial li{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:8px 10px;border:1px solid var(--c-divider);border-radius:10px;background:var(--c-bg)}",
+    ".la-ed-miniatura{display:grid;grid-template-columns:repeat(3,12px);grid-auto-rows:12px;gap:2px;flex:none}",
+    ".la-ed-miniatura span{border-radius:3px;border:1px solid rgba(0,0,0,.18)}",
+    ".la-ed-historial-texto{flex:1;min-width:150px;font-size:14px;font-weight:600}",
+    ".la-ed-historial-texto small{display:block;font-weight:400;font-size:13px;color:var(--c-ink-soft);margin-top:2px}",
+    ".la-ed-ahora{font:700 13px/1 var(--la-font);color:var(--c-green);padding:0 6px}",
+    ".la-ed-historial p{margin:0 0 6px;font-size:13px;color:var(--c-ink-soft)}",
     ".la-ed-btn{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--c-border-control);background:var(--c-bg);color:var(--c-ink);font:600 14px/1 var(--la-font);cursor:pointer}",
     ".la-ed-btn.primario{background:var(--c-accent-fill);color:var(--c-on-accent);border-color:var(--c-accent-fill)}",
     ".la-ed-btn[disabled]{opacity:.55;cursor:not-allowed}",
@@ -475,6 +484,109 @@
     ]);
   }
 
+  /* -------------------------------------------- cambios anteriores (A19) */
+  /* APAR-5 (A19): los últimos 10 cambios de la empresa, del servidor. Elegir uno
+     no guarda nada: lo carga en la ventana para verlo en la vista previa, y se
+     guarda con «Usar en toda la empresa», como cualquier otro cambio. */
+  var historial = { estado: "sin-pedir", revisiones: [] };
+
+  function nombreDiseno(id) {
+    var d = motor().DISENOS.filter(function (x) { return x.id === id; })[0];
+    return d ? d.nombre : id;
+  }
+  function nombreColores(c) {
+    if (c.colores) return "colores propios";
+    if (c.paleta) {
+      var p = motor().PALETAS.filter(function (x) { return x.id === c.paleta; })[0];
+      if (p) return p.nombre;
+    }
+    return "sus colores";
+  }
+  function fechaCambio(iso) {
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return "";
+    try {
+      return d.toLocaleString("es-ES", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+    } catch (e) { return d.toISOString().slice(0, 16).replace("T", " "); }
+  }
+
+  function cargarEnVentana(config, texto) {
+    borrador = Object.assign({ diseno: config.diseno, paleta: config.paleta || null, colores: config.colores || null }, datosLogo(borrador));
+    actualizar();
+    mostrarMensaje("ok", texto);
+  }
+
+  function bloqueHistorial() {
+    refs.historial = el("div", { class: "la-ed-historial" });
+    var original = el("button", {
+      type: "button", class: "la-ed-btn", "data-la-ed-accion": "original", texto: "Volver a la apariencia original",
+      onclick: function () {
+        cargarEnVentana({ diseno: "orbita" },
+          "Cargada la apariencia original: Órbita con sus colores. Mírala en la vista previa y pulsa «Usar en toda la empresa» para quedártela.");
+      }
+    });
+    return el("section", { class: "la-ed-bloque", "data-la-ed-bloque": "historial" }, [
+      el("h3", { texto: "Cambios anteriores" }),
+      el("p", { class: "la-ed-ayuda", texto: "Los últimos 10 cambios de toda la empresa. Al elegir uno se carga aquí, para verlo antes de guardarlo." }),
+      refs.historial,
+      el("div", { class: "la-ed-fila" }, [original])
+    ]);
+  }
+
+  async function cargarHistorial() {
+    var m = motor();
+    if (!refs || !refs.historial) return;
+    historial = { estado: "cargando", revisiones: [] };
+    pintarHistorial();
+    var r = await m.leerHistorial();
+    if (!dialogo || contextoAbierto !== m.contexto()) return;
+    if (r.ok) historial = { estado: "listo", revisiones: r.revisiones };
+    else if (r.motivo === "contrato-no-desplegado" || r.motivo === "sin-permiso") historial = { estado: "no-disponible", revisiones: [] };
+    else historial = { estado: "error", revisiones: [] };
+    pintarHistorial();
+  }
+
+  function pintarHistorial() {
+    if (!refs || !refs.historial) return;
+    var m = motor();
+    var lista = refs.historial;
+    lista.innerHTML = "";
+    if (historial.estado === "cargando") { lista.appendChild(el("p", { texto: "Cargando cambios anteriores…" })); return; }
+    if (historial.estado === "solo-equipo") {
+      lista.appendChild(el("p", { texto: "Los cambios anteriores se guardan cuando la apariencia se usa en toda la empresa con la sesión iniciada." }));
+      return;
+    }
+    if (historial.estado === "no-disponible") { lista.appendChild(el("p", { texto: "Los cambios anteriores todavía no están disponibles." })); return; }
+    if (historial.estado === "error") {
+      lista.appendChild(el("div", { class: "la-ed-mensaje aviso" }, [
+        el("span", { texto: "No se ha podido cargar la lista de cambios. Comprueba la conexión." }),
+        el("div", {}, [el("button", { type: "button", class: "la-ed-btn", texto: "Volver a intentar", onclick: function () { cargarHistorial(); } })])
+      ]));
+      return;
+    }
+    if (!historial.revisiones.length) { lista.appendChild(el("p", { texto: "Todavía no hay cambios guardados." })); return; }
+    lista.appendChild(el("ul", {}, historial.revisiones.map(function (rev) {
+      var colores = m.coloresDe(rev);
+      var titulo = nombreDiseno(rev.diseno) + " · " + nombreColores(rev);
+      var fecha = fechaCambio(rev.creadoEn);
+      var detalle = [fecha, rev.actorNombre, rev.accion === "RESTAURAR" ? "volvió atrás" : ""].filter(Boolean).join(" · ");
+      var final = rev.vigente
+        ? el("span", { class: "la-ed-ahora", texto: "Ahora" })
+        : el("button", {
+          type: "button", class: "la-ed-btn", texto: "Volver a esta",
+          "aria-label": "Volver a la apariencia del " + fecha + ": " + titulo,
+          onclick: function () {
+            cargarEnVentana(rev, "Cargada la apariencia del " + fecha + " (" + titulo + "). Mírala en la vista previa y pulsa «Usar en toda la empresa» para quedártela.");
+          }
+        });
+      return el("li", { "data-la-ed-historial-rev": String(rev.revision) }, [
+        el("span", { class: "la-ed-miniatura", "aria-hidden": "true" }, m.CAMPOS.map(function (campo) { return pinta(el("span"), colores[campo.id]); })),
+        el("span", { class: "la-ed-historial-texto" }, [el("span", { texto: titulo }), el("small", { texto: detalle })]),
+        final
+      ]);
+    })));
+  }
+
   /* ------------------------------------------------ delegación por cargo */
   /* La lista llega del servidor y solo el propietario la ve. Mientras no se
      sabe, no se dibuja nada; si no está disponible o el cargo no es
@@ -722,6 +834,7 @@
       actualizarAplicar();
       if (r.soloLocal) mostrarMensaje("aviso", "Guardado solo en este equipo. Inicia sesión para usarlo en toda la empresa.");
       else mostrarMensaje("ok", "Listo. Toda la empresa usa ya esta apariencia.");
+      if (r.config && r.servidor) cargarHistorial();
       return;
     }
     actualizarAplicar();
@@ -812,6 +925,7 @@
           claveInicial = claveTodo(borrador);
           actualizar();
           mostrarMensaje("ok", "Listo. Se ha vuelto a la apariencia anterior.");
+          if (r.servidor) cargarHistorial();
           return;
         }
         if (r.motivo === "revision-obsoleta") {
@@ -824,7 +938,11 @@
       }
     });
 
-    var colIzq = el("div", { class: "la-ed-col" }, [bloqueLogo(), bloqueEstilo(), bloquePaleta(), bloqueColores(), bloqueMas(), refs.delegacion]);
+    /* APAR-5 (A19): un cargo que solo puede mirar no ve los cambios anteriores. */
+    var bloques = [bloqueLogo(), bloqueEstilo(), bloquePaleta(), bloqueColores(), bloqueMas()];
+    if (!cargoRestringido) bloques.push(bloqueHistorial());
+    bloques.push(refs.delegacion);
+    var colIzq = el("div", { class: "la-ed-col" }, bloques);
     var colDer = el("div", { class: "la-ed-col la-ed-col-previa" }, [bloqueVistaPrevia()]);
 
     caja = el("div", { class: "la-ed", role: "dialog", "aria-modal": "true", "aria-labelledby": "la-ed-titulo" }, [
@@ -852,6 +970,11 @@
        disponible, la sección simplemente no se dibuja. */
     delegacion = { estado: "sin-pedir", delegaciones: [], cargos: [] };
     if (!cargoRestringido) cargarDelegaciones();
+    historial = { estado: acceso.disponible === true ? "sin-pedir" : "solo-equipo", revisiones: [] };
+    if (!cargoRestringido) {
+      if (acceso.disponible === true) cargarHistorial();
+      else pintarHistorial();
+    }
   }
 
   /* ------------------------------------------------------------ cerrar */

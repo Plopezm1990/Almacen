@@ -5057,3 +5057,30 @@ html[data-la-diseno] #root .la-ui-empty-detalle {
 .la-orbita-sidebar.la-orbita-colapsada .la-marca-negocio-logo img { max-width: 48px !important; max-height: 40px !important; }
 .la-orbita-espacios-sidebar[data-la-navegacion-contraida="true"] .la-marca-negocio-con,
 .la-orbita-espacios-sidebar[data-la-navegacion-contraida="true"] .la-marca-negocio-nombre { display: none; }
+
+/* APAR-5 (A31): con colores propios, la esfera de la portada de Órbita deja el
+   morado fijo y toma el color del botón de la empresa, muy suave: mezclado con
+   el fondo oscuro de la esfera. Sin colores propios sigue la de Órbita. La regla
+   lleva #root para ganar a la de la portada, que va dentro de main[...]. */
+html[data-la-diseno="orbita"]:is([data-la-paleta],[data-la-personalizada]) #root main[data-la-orbita-module="inicio"] [data-la-panel="orbita"] .la-panel-orbita-sphere,
+html[data-la-diseno="orbita"]:is([data-la-paleta],[data-la-personalizada]) .la-panel-orbita-sphere {
+  background: radial-gradient(circle at 33% 26%,
+    color-mix(in srgb, var(--c-accent-fill) 45%, #ffffff) 0 4%,
+    color-mix(in srgb, var(--c-accent-fill) 62%, #1c203d) 18%,
+    color-mix(in srgb, var(--c-accent-fill) 38%, #1c203d) 42%,
+    color-mix(in srgb, var(--c-accent-fill) 16%, #1c203d) 68%,
+    #151725 100%);
+  box-shadow: inset -18px -15px 26px rgba(5,6,18,.48), inset 10px 7px 19px rgba(255,255,255,.14), 0 0 36px color-mix(in srgb, var(--c-accent-fill) 32%, transparent);
+}
+html[data-la-diseno="orbita"]:is([data-la-paleta],[data-la-personalizada]) .la-panel-orbita-point-coral,
+html[data-la-diseno="orbita"]:is([data-la-paleta],[data-la-personalizada]) .la-panel-orbita-point-violet {
+  color: color-mix(in srgb, var(--c-accent-fill) 70%, #ffffff);
+}
+html[data-la-diseno="orbita"]:is([data-la-paleta],[data-la-personalizada]) .la-panel-orbita-ring {
+  border-color: color-mix(in srgb, var(--c-accent-fill) 45%, rgba(255,255,255,.35));
+  box-shadow: 0 0 18px color-mix(in srgb, var(--c-accent-fill) 18%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-la-diseno="orbita"]:is([data-la-paleta],[data-la-personalizada]) .la-panel-orbita-sphere { animation-name: la-orbita-esfera-marca; }
+  @keyframes la-orbita-esfera-marca { 50% { box-shadow: inset -18px -15px 26px rgba(5,6,18,.48), inset 10px 7px 19px rgba(255,255,255,.14), 0 0 48px color-mix(in srgb, var(--c-accent-fill) 45%, transparent); } }
+}
