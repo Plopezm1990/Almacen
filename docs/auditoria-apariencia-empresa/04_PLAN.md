@@ -26,6 +26,7 @@ Se hace todo en la rama de trabajo. Se prueba en QA y se publica solo con autori
 - **Aceptación:** capturas a 390, 820 y 1440 px con un color llamativo y con Órbita, que debe quedar igual que hoy.
 
 ## Entrega 2 · La ventana dice la verdad · 6,5 h
+- **Estado:** hecha en la rama, sin publicar. Medidas y diferencias con este plan en [05_AVANCE.md](05_AVANCE.md). A28 ya salió en la entrega 1. Para A33 se trae «Source Serif 4» con el programa en vez de Georgia, que no está en todos los equipos.
 - **Arregla:** A05, A06, A21, A22, A23, A28, A32, A33.
 - **Archivos:** `la-apariencia-editor.js`, `la-apariencia.js`, `la-apariencia.css`, `la-orbita-shell.js`, `fuente.js` y su copia.
 - **Prueba primero:** `tests/rediseno/apar2-ventana-honesta-runtime.mjs`: lo marcado es lo que se ve; «Colores originales» no depende de lo probado antes; no hay botón de apariencia en la entrada.

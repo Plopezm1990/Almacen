@@ -20,6 +20,11 @@
   var ultimoFoco = null;
   var borrador = null;      /* { diseno, paleta, colores } */
   var revisionLeida = null;
+  /* APAR-2 (A05): lo que la empresa tiene de verdad. «Aplicar a la empresa»
+     solo se enciende cuando el borrador es distinto. */
+  var guardado = null;
+  var botonAplicar = null;
+  var aplicarBloqueado = false;
   var vistaPrevia = "escritorio";
 
   /* ------------------------------------------------------------- estilos */
@@ -57,7 +62,9 @@
     ".la-ed-mensaje{font-size:12.5px;padding:8px 10px;border-radius:8px;margin-bottom:10px}",
     ".la-ed-mensaje.aviso{background:var(--c-amber-soft);color:var(--c-amber);border:1px solid var(--c-amber)}",
     ".la-ed-mensaje.error{background:var(--c-red-soft);color:var(--c-red);border:1px solid var(--c-red)}",
-    ".la-ed-mensaje.ok{background:var(--c-accent-soft);color:var(--c-ink);border:1px solid var(--c-accent-fill)}",
+    ".la-ed-mensaje.ok{background:var(--c-green-soft);color:var(--c-green);border:1px solid var(--c-green)}",
+    /* APAR-2 (A22): el «todo bien» es verde y con su marca; antes parecía un error. */
+    ".la-ed-mensaje.ok::before{content:\"\\2713 \";font-weight:700}",
     ".la-ed-previa{border:1px solid var(--c-divider);border-radius:12px;overflow:hidden}",
     ".la-ed-previa .marco{padding:12px;display:flex;flex-direction:column;gap:10px}",
     ".la-ed-previa .marco.movil{max-width:320px;margin:0 auto}",
@@ -71,6 +78,7 @@
     ".la-ed-conmutador button{min-height:44px;padding:0 14px;border:0;background:var(--c-bg);color:var(--c-ink);font:600 12.5px/1 var(--la-font);cursor:pointer}",
     ".la-ed-conmutador button[aria-pressed='true']{background:var(--c-accent-fill);color:var(--c-on-accent)}",
     ".la-ed :focus-visible{outline:3px solid var(--c-focus-ring);outline-offset:2px}",
+    ".la-ed-lanzador[hidden]{display:none!important}",
     ".la-ed-lanzador{position:fixed;right:14px;bottom:max(14px,env(safe-area-inset-bottom));z-index:10040;min-height:44px;padding:0 14px;border-radius:22px;border:1px solid var(--c-accent-fill);background:var(--c-surface);color:var(--c-ink);font:600 12.5px/1 var(--la-font);cursor:pointer;box-shadow:0 8px 22px rgba(0,0,0,.18)}",
     "@media(max-width:860px){.la-ed .la-ed-cuerpo{grid-template-columns:minmax(0,1fr)}.la-ed .la-ed-col+.la-ed-col{border-left:0;border-top:1px solid var(--c-divider)}}",
     "@media(prefers-reduced-motion:reduce){.la-ed,.la-ed-fondo{transition:none!important;animation:none!important}}"
@@ -106,6 +114,16 @@
       if (p) return p;
     }
     return m.coloresDe({ diseno: borrador.diseno });
+  }
+
+  function claveConfig(c) {
+    return JSON.stringify(c ? [c.diseno || null, c.paleta || null, c.colores || null] : null);
+  }
+  function hayCambios() {
+    return claveConfig(borrador) !== claveConfig(guardado);
+  }
+  function actualizarAplicar() {
+    if (botonAplicar) botonAplicar.disabled = aplicarBloqueado || !hayCambios();
   }
 
   /* ------------------------------------------------------------- secciones */
@@ -373,6 +391,7 @@
     if (deleg) contenedorIzq.appendChild(deleg);
     contenedorDer.innerHTML = "";
     contenedorDer.appendChild(bloqueVistaPrevia());
+    actualizarAplicar();
   }
 
   /* ---------------------------------------------------------------- abrir */
@@ -390,11 +409,15 @@
     var acceso = m.estadoServidor();
     var cargoRestringido = acceso.disponible === true && acceso.puedeAplicar === false;
     var enPrueba = m.enPrueba() ? m.estado().config : null;
-    var base = enPrueba || actual;
+    /* APAR-2 (A05): si la empresa nunca eligió, se empieza por lo que se está
+       viendo (Órbita), no por Oliva. */
+    var visto = m.estado().config || { diseno: "orbita" };
+    var base = enPrueba || actual || visto;
     revisionLeida = actual ? actual.revision : null;
-    borrador = base
-      ? { diseno: base.diseno, paleta: base.paleta, colores: base.colores }
-      : { diseno: "oliva", paleta: null, colores: null };
+    /* Lo que está probando no está guardado: sin nada guardado, lo vigente es Órbita. */
+    var vigente = actual || (enPrueba ? { diseno: "orbita" } : visto);
+    guardado = { diseno: vigente.diseno, paleta: vigente.paleta, colores: vigente.colores };
+    borrador = { diseno: base.diseno, paleta: base.paleta, colores: base.colores };
 
     contenedorIzq = el("div", { class: "la-ed-col" });
     contenedorDer = el("div", { class: "la-ed-col" });
@@ -413,15 +436,16 @@
 
     var aplicar = el("button", {
       type: "button", class: "la-ed-btn primario", texto: "Aplicar a la empresa",
-      disabled: cargoRestringido ? "disabled" : null,
+      disabled: "disabled",
       onclick: async function () {
         if (contexto !== m.contexto()) { cerrarDialogo(); return; }
         aplicar.disabled = true;
         var r = await m.guardarEmpresa(borrador, revisionLeida);
         if (!dialogo || contexto !== m.contexto()) return;
-        aplicar.disabled = false;
         if (r.ok) {
           revisionLeida = r.config.revision;
+          guardado = { diseno: r.config.diseno, paleta: r.config.paleta, colores: r.config.colores };
+          actualizarAplicar();
           if (r.soloLocal) {
             mostrarMensaje("aviso", "Guardado como revision " + r.config.revision +
               ", pero SOLO en este navegador: el contrato de servidor de la apariencia no esta " +
@@ -432,6 +456,7 @@
           }
           return;
         }
+        actualizarAplicar();
         if (r.motivo === "sin-permiso") {
           mostrarMensaje("error", "El servidor ha rechazado el cambio: tu cargo no puede aplicar la " +
             "apariencia de esta empresa. Pide al propietario que delegue esa accion en tu cargo.");
@@ -463,6 +488,7 @@
         if (r.ok) {
           revisionLeida = r.config.revision;
           borrador = { diseno: r.config.diseno, paleta: r.config.paleta, colores: r.config.colores };
+          guardado = { diseno: r.config.diseno, paleta: r.config.paleta, colores: r.config.colores };
           repintar();
           mostrarMensaje("ok", "Se ha restaurado la apariencia anterior como revision " + r.config.revision + ".");
           return;
@@ -484,6 +510,8 @@
       el("footer", {}, [probar, restaurar, el("div", { class: "la-ed-espacio" }), aplicar])
     ]);
 
+    botonAplicar = aplicar;
+    aplicarBloqueado = cargoRestringido;
     dialogo = el("div", { class: "la-ed-fondo" }, [caja]);
     dialogo.addEventListener("mousedown", function (e) { if (e.target === dialogo) cerrarDialogo(); });
     document.addEventListener("keydown", alTeclado, true);
@@ -514,14 +542,26 @@
     if (!dialogo) return;
     document.removeEventListener("keydown", alTeclado, true);
     if (dialogo.parentNode) dialogo.parentNode.removeChild(dialogo);
-    dialogo = null; contenedorIzq = null; contenedorDer = null; zonaMensaje = null;
+    dialogo = null; contenedorIzq = null; contenedorDer = null; zonaMensaje = null; botonAplicar = null;
     if (ultimoFoco && typeof ultimoFoco.focus === "function") ultimoFoco.focus();
   }
 
   /* ------------------------------------------------------------ lanzador */
 
+  /* APAR-2 (A23): en la pantalla de entrada no hay empresa a la que aplicar
+     nada, así que el botón no se ofrece. Aparece al entrar en una empresa. */
+  function hayEmpresa() {
+    var m = motor();
+    try { return Boolean(m && JSON.parse(m.contexto())[0]); } catch (e) { return false; }
+  }
+
+  function sincronizarLanzador() {
+    var boton = document.getElementById("la-ed-lanzador");
+    if (boton) boton.hidden = !hayEmpresa();
+  }
+
   function montarLanzador() {
-    if (document.getElementById("la-ed-lanzador")) return;
+    if (document.getElementById("la-ed-lanzador")) { sincronizarLanzador(); return; }
     inyectarEstilos();
     var boton = el("button", {
       id: "la-ed-lanzador", type: "button", class: "la-ed-lanzador",
@@ -529,10 +569,14 @@
       onclick: function () { abrir(); }
     });
     document.body.appendChild(boton);
+    sincronizarLanzador();
   }
 
   window.addEventListener("la-apariencia:abrir-editor", function () { abrir(); });
-  window.addEventListener("la-apariencia:contexto-cambiado", function () { if (dialogo) cerrarDialogo(); });
+  window.addEventListener("la-apariencia:contexto-cambiado", function () {
+    if (dialogo) cerrarDialogo();
+    sincronizarLanzador();
+  });
   if (window.LAApariencia) window.LAApariencia.abrirEditor = abrir;
 
   if (document.readyState === "loading") {

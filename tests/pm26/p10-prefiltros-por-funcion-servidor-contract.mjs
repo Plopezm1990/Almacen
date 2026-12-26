@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 for (const fichero of ['fuente.js', 'source-recovery/fuente-recuperado.js']) {
   const src = fs.readFileSync(fichero, 'utf8');
   const ini = src.indexOf('function crearLogicaPrefiltros(');
-  const fin = src.indexOf('function BotonTema(', ini);
+  const fin = src.indexOf('function debeMostrarLogoutPropietarioPM17(', ini);
   assert.ok(ini >= 0 && fin > ini, `${fichero}: no se pudo acotar crearLogicaPrefiltros`);
 
   function montar({ rpc, tabla }) {

@@ -23,7 +23,6 @@
   var CLAVE = "apariencia";
   var CLAVE_PRUEBA = "la:apariencia:prueba";
   var CLAVE_BIBLIOTECA = "la:apariencia:biblioteca";
-  var VERDE_MARCA = "#123B2D";
 
   var DISENOS = [
     { id: "oliva",  nombre: "Oliva",  resumen: "Verde y oro de la marca. Referencia general." },
@@ -730,41 +729,32 @@
     return { ok: true, colores: salida, conservadoSexto: hex.length === 5 };
   }
 
-  /* Colores efectivos de una configuracion, leidos del CSS ya aplicado. */
+  /* APAR-2 (A06): los colores de cada diseño, fijos. Antes se leían del CSS ya
+     aplicado, y si la empresa tenía una paleta puesta, sus colores tapaban los
+     del diseño: «Colores originales» devolvía los de la paleta. Deben coincidir
+     con los bloques html[data-la-diseno="…"] de la-apariencia.css; lo vigila
+     tests/rediseno/apar2-ventana-honesta-runtime.mjs. */
+  var COLORES_DISENO = {
+    oliva:  { fondo: "#F7F2E8", tarjetas: "#FFFDF8", texto: "#1B2420", enlaces: "#7A5718", boton: "#123B2D", detalle: "#8F8470" },
+    claro:  { fondo: "#F6F8FC", tarjetas: "#FFFFFF", texto: "#17263B", enlaces: "#244EBC", boton: "#213760", detalle: "#728198" },
+    pulso:  { fondo: "#0B121B", tarjetas: "#131F2D", texto: "#EFF7FF", enlaces: "#78E2EE", boton: "#78E2EE", detalle: "#7790A8" },
+    patio:  { fondo: "#FFF7ED", tarjetas: "#FFFCF7", texto: "#37261E", enlaces: "#963C2E", boton: "#55362B", detalle: "#927366" },
+    rumbo:  { fondo: "#F6F3FC", tarjetas: "#FEFDFF", texto: "#261D38", enlaces: "#5838A7", boton: "#34234F", detalle: "#837494" },
+    sello:  { fondo: "#F6F4EE", tarjetas: "#FFFFFF", texto: "#1B211E", enlaces: "#846622", boton: "#14432F", detalle: "#858E85" },
+    orbita: { fondo: "#17191C", tarjetas: "#202328", texto: "#F1F3F6", enlaces: "#FF8E7D", boton: "#FF4B32", detalle: "#737D88" },
+    ascua:  { fondo: "#FFF7ED", tarjetas: "#FFFCF8", texto: "#341514", enlaces: "#9C3425", boton: "#7F1D1D", detalle: "#A87969" },
+    pase:   { fondo: "#F3F3EC", tarjetas: "#FFFFFF", texto: "#19221D", enlaces: "#27533B", boton: "#15251E", detalle: "#7F8E81" }
+  };
+
+  /* Colores de una configuracion: los propios, los de su paleta o los de su diseño. */
   function coloresDe(config) {
     if (config && config.colores) return config.colores;
     if (config && config.paleta) {
       var p = paletaPorId(config.paleta);
       if (p) return { fondo: p.fondo, tarjetas: p.tarjetas, texto: p.texto, enlaces: p.enlaces, boton: p.boton, detalle: p.detalle };
     }
-    var previo = raiz.getAttribute("data-la-diseno");
-    try {
-      if (config && config.diseno) raiz.setAttribute("data-la-diseno", config.diseno);
-      var calculado = getComputedStyle(raiz);
-      var salida = {
-        fondo: normalizarHex(aHex(calculado.getPropertyValue("--c-bg"))) || "#F7F2E8",
-        tarjetas: normalizarHex(aHex(calculado.getPropertyValue("--c-surface"))) || "#FFFDF8",
-        texto: normalizarHex(aHex(calculado.getPropertyValue("--c-ink"))) || "#1B2420",
-        enlaces: normalizarHex(aHex(calculado.getPropertyValue("--c-accent"))) || "#7A5718",
-        boton: normalizarHex(aHex(calculado.getPropertyValue("--c-accent-fill"))) || VERDE_MARCA,
-        detalle: normalizarHex(aHex(calculado.getPropertyValue("--c-line"))) || "#8F8470"
-      };
-      return salida;
-    } finally {
-      if (previo) raiz.setAttribute("data-la-diseno", previo);
-      else if (config && config.diseno) raiz.removeAttribute("data-la-diseno");
-    }
-  }
-
-  function aHex(valor) {
-    var v = String(valor || "").trim();
-    if (!v) return null;
-    if (v[0] === "#") return v;
-    var m = v.match(/rgba?\((\d+)[,\s]+(\d+)[,\s]+(\d+)/);
-    if (!m) return null;
-    return "#" + [m[1], m[2], m[3]].map(function (n) {
-      return Number(n).toString(16).padStart(2, "0");
-    }).join("");
+    var id = config && Object.prototype.hasOwnProperty.call(COLORES_DISENO, config.diseno) ? config.diseno : "orbita";
+    return Object.assign({}, COLORES_DISENO[id]);
   }
 
   /* ------------------------------------------------------------- aviso UI */

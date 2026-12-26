@@ -678,7 +678,10 @@
     var qa = cabecera.querySelector("[data-la-orbita-qa]");
     if (qa) {
       var esQa = window.__modoPruebasQA === true || /deploy-preview-/i.test(location.hostname);
-      textoSiCambia(qa, esQa ? "QA" : "Producción");
+      /* APAR-2 (A32): en el programa normal no se muestra nada; «Producción» no
+         decía nada al propietario y en hostelería se confundía con la cocina. */
+      textoSiCambia(qa, "QA");
+      qa.hidden = !esQa;
       qa.dataset.qa = esQa ? "qa" : "produccion";
     }
     var avisos = cabecera.querySelector("[data-la-orbita-alertas]");

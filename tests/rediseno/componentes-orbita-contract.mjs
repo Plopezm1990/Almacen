@@ -34,7 +34,8 @@ assert.match(css, /\.la-orbita-espacios-sidebar\[data-la-navegacion="espacios-v1
   'las acciones ya disponibles en AV no se duplican en el lateral de espacios');
 assert.doesNotMatch(css, /(^|\})\s*\.la-orbita-espacios-tools\s*\{\s*display:\s*none/i,
   'las acciones no deben ocultarse fuera del lateral nuevo de Órbita');
-assert.match(source, /className: "la-orbita-espacios-tools"[\s\S]{0,500}BotonTema[\s\S]{0,500}BotonSeguridadCuenta[\s\S]{0,500}BotonModoEmpleado/,
+// APAR-2 (A21): el botón «Oscuro» se retiró porque no hacía nada.
+assert.match(source, /className: "la-orbita-espacios-tools"[\s\S]{0,500}BotonSeguridadCuenta[\s\S]{0,500}BotonModoEmpleado/,
   'las acciones ocultas del lateral siguen presentes para que AV reutilice sus manejadores');
 
 const normalizeNewlines = (text) => text.replace(/\r\n/g, '\n');
@@ -49,8 +50,8 @@ assert.match(source, /function entrarSinNube\(\)[\s\S]*__modoPruebasLocal = true
 assert.equal(localAccessBlock(source), localAccessBlock(recovery),
   'el acceso local debe conservar paridad entre fuente y recuperación');
 
-assert.match(index, /la-apariencia\.css\?v=(aviso-guardado-20261224|inv24p1-20261225|apar1-20261226)/);
-assert.match(index, /fuente\.js\?v=apar1-20261226/, 'fuente.js debe invalidar la caché tras cada cambio suyo (el último: color de la empresa en todo el programa, APAR-1)');
+assert.match(index, /la-apariencia\.css\?v=(aviso-guardado-20261224|inv24p1-20261225|apar1-20261226|apar2-20261226)/);
+assert.match(index, /fuente\.js\?v=apar2-20261226/, 'fuente.js debe invalidar la caché tras cada cambio suyo (el último: fuera el botón «Oscuro» que no hacía nada, APAR-2)');
 // 25/11/2026: el menú Más del móvil ya no lleva una lista fija de Compras;
 // enseña «En <área>» con las pestañas de AREAS_ORBITA (tabla de
 // equivalencias aprobada). Albaranes sigue expuesto: está en la tabla y el
