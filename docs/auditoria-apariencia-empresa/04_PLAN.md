@@ -7,8 +7,8 @@ Entregas pequeñas, en orden. Cada una empieza con una prueba automática que fa
 | Entrega | Qué consigue | Horas | Riesgo |
 |---|---|---|---|
 | 1 | El color llega a todo y siempre se lee · **hecha en la rama, sin publicar** ([avance](05_AVANCE.md)) | 18 | Medio |
-| 2 | La ventana dice la verdad | 6,5 | Bajo |
-| 3 | Ventana nueva | 28 | Medio |
+| 2 | La ventana dice la verdad · **hecha en la rama, sin publicar** ([avance](05_AVANCE.md)) | 6,5 | Bajo |
+| 3 | Ventana nueva · **hecha en la rama, sin publicar** ([avance](05_AVANCE.md)) | 28 | Medio |
 | 4 | El logo, donde importa | 17,5 | Medio |
 | 5 | Llega a todos los equipos y se puede volver atrás | 11,5 | Medio |
 
@@ -34,6 +34,7 @@ Se hace todo en la rama de trabajo. Se prueba en QA y se publica solo con autori
 - **Volver atrás:** publicar la versión anterior.
 
 ## Entrega 3 · Ventana nueva · 28 h
+- **Estado:** hecha en la rama, sin publicar. Por decisión del propietario se mantienen los 9 diseños (A18 no se hace; A20 sí) y los seis colores (A11 queda en muestras y pasos; A30 se arregla con «Borrar»). Medidas y diferencias en [05_AVANCE.md](05_AVANCE.md).
 - **Arregla:** A07, A08, A09, A10, A11, A16, A17, A18, A26, A27, A29 y A30. Las horas son menores que la suma de las fichas porque se escribe una sola vez.
 - **Archivos:** `la-apariencia-editor.js` (se reescribe siguiendo `03_PROPUESTA.html`), `la-apariencia.js`, `la-orbita-shell.js`, buscador y menú en `fuente.js` y su copia.
 - **Cómo se guarda:** igual que ahora, con los seis colores que el servidor ya admite, calculados desde uno. No hace falta cambiar la base de datos.

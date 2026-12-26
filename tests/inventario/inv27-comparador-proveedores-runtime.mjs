@@ -99,7 +99,7 @@ check('E4 la copia legible pasa lo mismo a Proveedores', espejoLlamada === llama
 check('E5 no se toca la base de datos: el comparador no llama al servidor', !/rpc\(|getSupabaseClient|storage\.set/.test((extraer(fuente, 'compararProveedoresINV27') || '') + (extraer(fuente, 'ComparadorProveedoresINV27') || '')));
 
 const indexHtml = leer('index.html');
-check('E6 index.html pide la versión nueva de fuente.js', /fuente\.js\?v=(inv27-20261226|apar1-20261226|apar2-20261226)/.test(indexHtml), (indexHtml.match(/fuente\.js\?v=[^"]*/) || [''])[0]);
+check('E6 index.html pide la versión nueva de fuente.js', /fuente\.js\?v=(inv27-20261226|apar1-20261226|apar2-20261226|apar3-20261226)/.test(indexHtml), (indexHtml.match(/fuente\.js\?v=[^"]*/) || [''])[0]);
 
 // ---------- P: el cálculo ----------
 const HOY = '2026-12-26';

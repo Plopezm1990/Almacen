@@ -1,5 +1,74 @@
 # Avance de los arreglos
 
+## Entrega 3 · Ventana nueva · hecha en la rama, sin publicar
+
+Arregla A07, A08, A09, A10, A16, A17, A20, A26, A27, A29 y A30, y A11 en parte. A18 no se hace, por decisión del propietario.
+
+No está en QA ni en producción. No toca la base de datos ni lo que cada empresa tiene guardado.
+
+### Decisiones del propietario (26/12/2026)
+
+- **Se mantienen los 9 diseños.** No se retira ni se junta ninguno, así que A18 no se hace. Como Ascua y Pase siguen, A20 sí se arregla (era 1 hora).
+- **Se mantienen los seis colores.** No se pasa a un solo color de marca. A11 se queda en lo pedido: las paletas enseñan sus colores y la ventana va por pasos. A30 se arregla con un botón para borrar, no quitando las paletas guardadas.
+
+### Qué cambia para quien usa el programa
+
+- **Ventana por pasos (A11, en parte):** «1. Estilo», «2. Color de tu marca» y «3. Ajustar cada color». Cada paleta enseña sus seis colores. «Colores originales» enseña los del estilo elegido.
+- **Vista previa de verdad (A07):** pestañas Inicio, Caja y Ticket, con el nombre del negocio y los mismos cálculos que el programa. En el ordenador, el botón «Cobrar» de la vista previa tiene el mismo color que el botón del programa después de guardar. El ticket sale en blanco y negro y lo dice. La regla que pintaba de negro un botón verde ya no entra en la vista previa.
+- **El teclado no pierde el sitio (A09).** Los controles se dibujan una sola vez; al elegir solo cambian las marcas, los valores y la vista previa. El selector de color sigue en la página mientras se mueve.
+- **No se pierden cambios (A10).** Cerrar o pulsar Escape con cambios pregunta «Tienes cambios sin guardar», con «Seguir aquí» y «Salir sin guardar». Pulsar fuera de la ventana no la cierra. Si otra persona guarda a la vez, la ventana lo dice, conserva lo elegido y ofrece «Usar los míos».
+- **Textos claros (A16):** con tildes y sin palabras técnicas. Los botones dicen «Probar en el programa», «Volver a la apariencia anterior» y «Usar en toda la empresa». Los mensajes dicen «Listo. Toda la empresa usa ya esta apariencia.» o «Guardado solo en este equipo. Inicia sesión para usarlo en toda la empresa.»
+- **En el móvil, la vista previa va arriba (A17):** fija, de 212 px, y se ve mientras se elige.
+- **Letra de 13 px o más en la ventana (A27).**
+- **Las paletas guardadas se pueden borrar (A30)**, con un botón «Borrar» al lado de cada una.
+- **Se encuentra (A08).** En Órbita está en Gestión → Organización → «Apariencia de la empresa». El buscador la encuentra con apariencia, colores, logo, imagen, tema, diseño y marca, con o sin tilde. En los demás diseños se llega por el buscador y por el botón «Apariencia», que se mantiene.
+- **La prueba se puede guardar y aguanta una recarga (A26).** La barra es de una línea: «Estás probando · Usar en toda la empresa · Salir». A un cargo que solo puede mirar no se le ofrece «Usar en toda la empresa». La prueba se quita al cambiar de empresa y al cerrar la pestaña.
+- **Un solo menú al cambiar de diseño (A29).** El menú que el marco dibuja para Claro se quita al pasar a otro diseño.
+- **Ascua y Pase enseñan nombres (A20):** «Local Centro · Cafetería Demo, S.L.» en vez de los códigos internos.
+
+### Diferencias con el plan
+
+- A18 no se hace (decisión del propietario) y A20 sí.
+- A11 queda reducido a muestras y pasos; no hay color único (decisión del propietario).
+- A30 se arregla con «Borrar», no quitando la función.
+- El menú Organización solo existe en Órbita. En los otros ocho diseños la opción está en el buscador y en el botón «Apariencia».
+- La letra mínima es 13 px, uno más que lo que pedía el plan.
+
+### Cómo se ha comprobado
+
+**Prueba automática** `tests/rediseno/apar3-ventana-runtime.mjs` (entra en la CI; 56 comprobaciones). Usa el motor, la ventana y el marco reales en un navegador simulado, y la función de `fuente.js` que arma el menú. Antes de cada arreglo, las comprobaciones nuevas fallaban (48 en total); ahora pasan las 56.
+
+`tests/rediseno/apar2-ventana-honesta-runtime.mjs` busca ahora los bloques por su marca y no por el título antiguo, y usa los nombres nuevos («Órbita», «Usar en toda la empresa»). Sus 24 comprobaciones siguen pasando.
+
+**En un navegador real** (Chromium, programa construido igual que para publicar, modo «solo en este equipo»):
+
+| Comprobación | Resultado |
+|---|---|
+| Intro en «Pulso» con el teclado (1440 px) | El foco sigue en «Pulso», marcado; el tabulador va a «Patio» |
+| Cerrar con cambios | Pregunta; Escape vuelve a la ventana; pulsar fuera no cierra |
+| Letra más pequeña en la ventana | 13 px |
+| «Cobrar» en la vista previa (Patio) y botón del programa tras guardar | Los dos `rgb(85, 54, 43)` |
+| Buscador con «logo» | «Apariencia de la empresa · Organización»; al elegirla se abre la ventana |
+| Gestión → Organización (Órbita) | Sale «Apariencia de la empresa» y abre la ventana |
+| Claro → Rumbo → Ascua | Un solo menú |
+| Portada de Ascua | «Local Centro · Cafetería Demo, S.L.» |
+| Probar Sello y recargar | Sigue la prueba con la barra; «Usar en toda la empresa» la guarda y quita la barra |
+| Barra de prueba | Una línea: 68 px a 1440 y 57 px a 390, sin desbordar |
+| Vista previa a 390 px con la lista desplazada | Arriba del todo, 212 px de alto, sin desplazamiento lateral |
+| Errores en la página | Ninguno |
+
+**Batería:** las 473 pruebas de navegador simulado y de contrato de la CI en verde, más las tres de PGlite que leen `fuente.js`, la copia legible de `fuente.js` y la prueba de lo que se publica.
+
+### Archivos
+
+`la-apariencia-editor.js` (rehecho), `la-apariencia.js`, `la-apariencia.css`, `la-orbita-shell.js`, `la-pase-panel.js`, `fuente.js` y `source-recovery/fuente-recuperado.js`, `index.html` (marcas `apar3-20261226`), la prueba nueva, la de la entrega 2, las que fijan versiones y el manifiesto de la CI.
+
+### Antes de publicar
+
+- Probar en QA-A2 las entregas 1, 2 y 3 juntas (necesita autorización).
+- La aceptación del plan (5 propietarios, 4 terminan en menos de 5 minutos) está pendiente; necesita personas reales.
+- **Riesgo:** medio. Sin abrir la ventana, lo que se nota es la barra de prueba nueva, «Apariencia de la empresa» en Organización y los nombres en Ascua y Pase.
+
 ## Entrega 2 · La ventana dice la verdad · hecha en la rama, sin publicar
 
 Arregla A05, A06, A21, A22, A23, A32 y A33. A28 ya quedó arreglado en la entrega 1.

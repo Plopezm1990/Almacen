@@ -50,8 +50,8 @@ assert.match(source, /function entrarSinNube\(\)[\s\S]*__modoPruebasLocal = true
 assert.equal(localAccessBlock(source), localAccessBlock(recovery),
   'el acceso local debe conservar paridad entre fuente y recuperación');
 
-assert.match(index, /la-apariencia\.css\?v=(aviso-guardado-20261224|inv24p1-20261225|apar1-20261226|apar2-20261226)/);
-assert.match(index, /fuente\.js\?v=apar2-20261226/, 'fuente.js debe invalidar la caché tras cada cambio suyo (el último: fuera el botón «Oscuro» que no hacía nada, APAR-2)');
+assert.match(index, /la-apariencia\.css\?v=(aviso-guardado-20261224|inv24p1-20261225|apar1-20261226|apar2-20261226|apar3-20261226)/);
+assert.match(index, /fuente\.js\?v=apar3-20261226/, 'fuente.js debe invalidar la caché tras cada cambio suyo (el último: «Apariencia de la empresa» en Organización y nombres para Ascua y Pase, APAR-3)');
 // 25/11/2026: el menú Más del móvil ya no lleva una lista fija de Compras;
 // enseña «En <área>» con las pestañas de AREAS_ORBITA (tabla de
 // equivalencias aprobada). Albaranes sigue expuesto: está en la tabla y el
@@ -109,7 +109,7 @@ assert.ok(css.includes('#la-plataforma-root .lap-btn'), 'Plataforma previa no no
 assert.ok(css.includes('#la-plataforma-root .lap-campo textarea'), 'Plataforma previa no normaliza áreas de texto');
 assert.ok(css.includes('.la-acceso button:focus-visible') && css.includes('.lap-btn:focus-visible'), 'Acceso y Plataforma no exponen foco Órbita');
 assert.match(index, /plataforma-panel\.js\?v=(qa-orbita-platform-v4-20261122|inv24p1-20261225)/, 'Plataforma no invalida la caché tras marcar la superficie externa');
-assert.match(index, /la-pase-panel\.js\?v=qa-orbita-pase-v6-20261123/, 'Pase no invalida la caché tras excluirse del Inicio de Órbita');
+assert.match(index, /la-pase-panel\.js\?v=apar3-20261226/, 'Pase no invalida la caché tras enseñar nombres en vez de códigos (APAR-3)');
 assert.match(pasePanel, /return diseno === "pase" \|\| diseno === "ascua";/, 'esPanelServicio no debe volver a montar el panel heredado de Pase sobre el Inicio nativo de Órbita');
 assert.match(pasePanel, /destino\.querySelector\(":scope > \.la-panel-diseno"\)/, 'Pase no busca el panel principal como ancla de composición');
 assert.match(pasePanel, /destino\.insertBefore\(nodo, ancla\.nextSibling\)/, 'Pase vuelve a insertarse antes del panel y rompe la jerarquía Órbita');

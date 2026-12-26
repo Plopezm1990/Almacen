@@ -106486,6 +106486,9 @@ function GestionAlmacen() {
       tabActual: tab,
       empresaId: empresaDelLocalActivo?.id || null,
       localId: localActivoId,
+      /* APAR-3 (A20): Ascua y Pase enseñan los nombres, no los códigos. */
+      empresaNombre: empresaDelLocalActivo ? String(empresaDelLocalActivo.razonSocial || empresaDelLocalActivo.marca || empresaDelLocalActivo.nombre || "").trim() : "",
+      localNombre: String(locales.find((l22) => l22 && l22.id === localActivoId)?.nombre || "").trim(),
       rol: miPerfil?.rol || "",
       modoEmpleado,
       cargarMapaSala: () => cargarMapaSalaA07({ paraPanel: true }),
@@ -106900,6 +106903,8 @@ function GestionAlmacen() {
     // almacen_kv está segregado por empresa; el bootstrap de almacenamiento
     // usa este identificador para no leer ni escribir una fila global.
     window.__empresaActivaIdParaContexto = empresaDelLocalActivo?.id ? String(empresaDelLocalActivo.id) : null;
+    /* APAR-3 (A07): la vista previa de «Apariencia de la empresa» enseña el nombre del negocio. */
+    window.__empresaActivaNombreParaApariencia = empresaDelLocalActivo ? String(empresaDelLocalActivo.marca || empresaDelLocalActivo.razonSocial || empresaDelLocalActivo.nombre || "").trim() || null : null;
   }, [empresaDelLocalActivo]);
   const empleadosIdentidadKeyPM11 = empleados.map((empleado) => `${empleado?.id || ""}:${empleado?.empresaId || ""}:${empleado?.localId || ""}`).sort().join("|");
   (0, import_react4.useEffect)(() => {
@@ -121416,6 +121421,11 @@ function crearModeloEspaciosOrbita(grupos, { mostrarEnlaceDevolucionProveedor = 
         pantallas.push({ ...devolucion, id: "devolucion_proveedor", label: "Devoluciones a proveedor", accion: "devolucionProveedor", tab: "devoluciones" });
       }
     }
+    /* APAR-3 (A08): «Apariencia de la empresa» se encuentra en Organización y en
+       el buscador. No es una pantalla: abre la ventana de apariencia. */
+    if (areaId === "organizacion" && pantallas.length > 0 && typeof window !== "undefined" && typeof window.LAApariencia?.abrirEditor === "function") {
+      pantallas.push({ id: "apariencia_empresa", label: "Apariencia de la empresa", accion: "apariencia", icon: Cog, palabras: "apariencia colores logo imagen tema dise\xF1o marca estilo" });
+    }
     if (pantallas.length === 0) return null;
     return {
       id: area.id,
@@ -121787,6 +121797,11 @@ function SidebarOrbitaEspacios(props) {
   const espacioActual = espacios.find((espacio) => espacio.id === espacioExplorado) || espacios[0] || null;
   const navegar = (pantalla) => {
     if (!pantalla) return false;
+    if (pantalla.accion === "apariencia") {
+      if (panelTabletAbierto) cerrarPanelTablet();
+      requestAnimationFrame(() => window.LAApariencia?.abrirEditor?.());
+      return true;
+    }
     const aceptada = pantalla.accion === "devolucionProveedor" ? !!irADevolucionProveedor?.() : setTab(pantalla.id);
     if (!aceptada) return false;
     if (panelTabletAbierto) cerrarPanelTablet();
@@ -121796,7 +121811,7 @@ function SidebarOrbitaEspacios(props) {
     if (typeof window === "undefined") return undefined;
     window.__laNavegacionEspacios = {
       version: 1,
-      listar: () => modelo.todosLosModulos.flatMap((item) => item.pantallas.map((pantalla) => ({ id: pantalla.id, label: pantalla.label, modulo: item.titulo, accion: pantalla.accion || null }))),
+      listar: () => modelo.todosLosModulos.flatMap((item) => item.pantallas.map((pantalla) => ({ id: pantalla.id, label: pantalla.label, modulo: item.titulo, accion: pantalla.accion || null, palabras: pantalla.palabras || "" }))),
       navegar: (id) => {
         const pantalla = modelo.todosLosModulos.flatMap((item) => item.pantallas).find((candidata) => candidata.id === id);
         return navegar(pantalla);
@@ -121954,6 +121969,11 @@ function NavInferiorOrbitaEspacios({ tab, setTab, grupos, pestanasFijas, mostrar
   }, [tab, origenDevolucion, ubicacion?.espacioId, ubicacion?.moduloId]);
   const navegar = (pantalla) => {
     if (!pantalla) return false;
+    if (pantalla.accion === "apariencia") {
+      setAbierto(false);
+      requestAnimationFrame(() => window.LAApariencia?.abrirEditor?.());
+      return true;
+    }
     if (pantalla.accion === "devolucionProveedor") return !!irADevolucionProveedor?.();
     const aceptada = setTab(pantalla.id);
     if (aceptada) setAbierto(false);

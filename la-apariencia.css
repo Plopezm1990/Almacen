@@ -2315,8 +2315,10 @@ html[data-la-paleta="ascua"] {
    El verde de marca se escribe como color fijo en algunos elementos; aqui se
    reencamina al token para que el disenno de la empresa lo gobierne.
    ========================================================================== */
-html[data-la-diseno] [style*="#123B2D"],
-html[data-la-paleta] [style*="#123B2D"] {
+/* APAR-3 (A07): no dentro de la vista previa de la ventana de apariencia, que
+   enseña el color elegido tal cual. */
+html[data-la-diseno] [style*="#123B2D"]:not(.la-ed-previa *),
+html[data-la-paleta] [style*="#123B2D"]:not(.la-ed-previa *) {
   background-color: var(--c-chrome) !important;
 }
 
@@ -2352,12 +2354,13 @@ html[data-la-paleta] body {
 @media (max-width: 767px) {
   body:has(#root [data-la-barra-inferior]) #la-ed-lanzador { display: none; }
   .la-ed-lanzador { inset-block: max(12px, env(safe-area-inset-top)) auto !important; }
+  /* APAR-3 (A26): una sola línea también en el móvil. */
   .la-apariencia-aviso {
     position: sticky;
     inset: 0 auto auto;
     transform: none;
-    flex-wrap: wrap;
-    gap: 6px 8px;
+    flex-wrap: nowrap;
+    gap: 6px;
     max-width: none;
     border: 0;
     border-bottom: 1px solid var(--c-border-control);
@@ -2365,7 +2368,8 @@ html[data-la-paleta] body {
     padding: 6px 10px;
     box-shadow: none;
   }
-  .la-apariencia-aviso span { flex: 1 0 100%; }
+  .la-apariencia-aviso span { flex: 1 1 auto; min-width: 0; }
+  .la-apariencia-aviso button { padding: 0 10px; white-space: nowrap; }
 }
 
 @media (prefers-reduced-motion: reduce) {

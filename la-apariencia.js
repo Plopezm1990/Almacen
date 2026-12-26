@@ -25,31 +25,31 @@
   var CLAVE_BIBLIOTECA = "la:apariencia:biblioteca";
 
   var DISENOS = [
-    { id: "oliva",  nombre: "Oliva",  resumen: "Verde y oro de la marca. Referencia general." },
-    { id: "claro",  nombre: "Claro",  resumen: "Luminoso y compacto, con areas en la cabecera." },
-    { id: "pulso",  nombre: "Pulso",  resumen: "Oscuro, analitico y denso." },
-    { id: "patio",  nombre: "Patio",  resumen: "Calido y orientado a tareas." },
-    { id: "rumbo",  nombre: "Rumbo",  resumen: "Navegacion por busqueda global." },
-    { id: "sello",  nombre: "Sello",  resumen: "Corporativa clasica, verde botella y oro." },
-    { id: "orbita", nombre: "Orbita", resumen: "Panel oscuro de carbon, acero y coral." },
-    { id: "ascua",  nombre: "Ascua",  resumen: "Panel calido de rojo, naranja y crema." },
-    { id: "pase",   nombre: "Pase",   resumen: "Panel de servicio con plano de sala y cola." }
+    { id: "oliva",  nombre: "Oliva",  resumen: "Verde y dorado. El de referencia." },
+    { id: "claro",  nombre: "Claro",  resumen: "Blanco y azul, con mucha luz." },
+    { id: "pulso",  nombre: "Pulso",  resumen: "Oscuro, con muchas cifras a la vista." },
+    { id: "patio",  nombre: "Patio",  resumen: "Crema y marrón, cálido." },
+    { id: "rumbo",  nombre: "Rumbo",  resumen: "Lila, para moverse buscando." },
+    { id: "sello",  nombre: "Sello",  resumen: "Clásico, verde botella y dorado." },
+    { id: "orbita", nombre: "Órbita", resumen: "Oscuro, gris carbón y coral." },
+    { id: "ascua",  nombre: "Ascua",  resumen: "Cálido: rojo, naranja y crema." },
+    { id: "pase",   nombre: "Pase",   resumen: "Para el servicio: sala y cola de pedidos." }
   ];
 
   /* Los seis campos semanticos del editor, en el orden de la especificacion. */
   var CAMPOS = [
-    { id: "fondo",    etiqueta: "Fondo",    token: "--c-bg" },
-    { id: "tarjetas", etiqueta: "Tarjetas", token: "--c-surface" },
-    { id: "texto",    etiqueta: "Texto",    token: "--c-ink" },
-    { id: "enlaces",  etiqueta: "Enlaces",  token: "--c-accent" },
-    { id: "boton",    etiqueta: "Boton",    token: "--c-accent-fill" },
-    { id: "detalle",  etiqueta: "Detalle",  token: "--c-line" }
+    { id: "fondo",    etiqueta: "Fondo",    ayuda: "Detrás de todo", token: "--c-bg" },
+    { id: "tarjetas", etiqueta: "Tarjetas", ayuda: "Cajas y listas", token: "--c-surface" },
+    { id: "texto",    etiqueta: "Texto",    ayuda: "Letra normal", token: "--c-ink" },
+    { id: "enlaces",  etiqueta: "Enlaces",  ayuda: "Enlaces y marcas", token: "--c-accent" },
+    { id: "boton",    etiqueta: "Botón",    ayuda: "Botón principal", token: "--c-accent-fill" },
+    { id: "detalle",  etiqueta: "Detalle",  ayuda: "Líneas y bordes", token: "--c-line" }
   ];
 
   var PALETAS = [
     { id: "bosque",       nombre: "Bosque",       fondo: "#0F1F17", tarjetas: "#1E3A2E", texto: "#C7CBB8", enlaces: "#6B7F67", boton: "#3E5A3F", detalle: "#3D4337" },
-    { id: "cafe-tostado", nombre: "Cafe tostado", fondo: "#1A120E", tarjetas: "#3A2418", texto: "#D5C4AE", enlaces: "#A88462", boton: "#6B4A2E", detalle: "#4A4A46" },
-    { id: "azul-ambar",   nombre: "Azul y ambar", fondo: "#0B132B", tarjetas: "#1C2541", texto: "#F4D6B0", enlaces: "#5BC0DE", boton: "#D97706", detalle: "#3A506B" },
+    { id: "cafe-tostado", nombre: "Café tostado", fondo: "#1A120E", tarjetas: "#3A2418", texto: "#D5C4AE", enlaces: "#A88462", boton: "#6B4A2E", detalle: "#4A4A46" },
+    { id: "azul-ambar",   nombre: "Azul y ámbar", fondo: "#0B132B", tarjetas: "#1C2541", texto: "#F4D6B0", enlaces: "#5BC0DE", boton: "#D97706", detalle: "#3A506B" },
     { id: "amatista",     nombre: "Amatista",     fondo: "#0E0B1D", tarjetas: "#2A1E4D", texto: "#C9C2E3", enlaces: "#8B7CC7", boton: "#5A3B8C", detalle: "#3A3A52" },
     { id: "granada",      nombre: "Granada",      fondo: "#1A0F2E", tarjetas: "#3B1B4F", texto: "#F4D7D4", enlaces: "#D6598F", boton: "#FF6B6B", detalle: "#7A2E6F" },
     { id: "ascua",        nombre: "Ascua",        fondo: "#FFF7ED", tarjetas: "#FFE4C7", texto: "#7F1D1D", enlaces: "#F97316", boton: "#DC2626", detalle: "#FDBA74" }
@@ -678,7 +678,7 @@
     return aplicar(empresa, empresa ? "empresa" : "base");
   }
 
-  /* La previsualizacion desaparece al salir o al cambiar de empresa. */
+  /* La prueba desaparece al cambiar de empresa o de persona, y al cerrar la pestaña. */
   function limpiarPruebasDelNavegador() {
     try {
       for (var i = sessionStorage.length - 1; i >= 0; i--) {
@@ -709,6 +709,17 @@
       localStorage.setItem(claveBiblioteca(), JSON.stringify(lista));
     } catch (error) { return { ok: false, motivo: "no-guardado" }; }
     return { ok: true, reemplazada: existente >= 0, lista: lista };
+  }
+
+  /* APAR-3 (A30): una paleta guardada se puede borrar. */
+  function borrarDeBiblioteca(nombre) {
+    var lista = leerBiblioteca();
+    var resto = lista.filter(function (p) { return p.nombre !== nombre; });
+    if (resto.length === lista.length) return { ok: false, motivo: "no-existe" };
+    try {
+      localStorage.setItem(claveBiblioteca(), JSON.stringify(resto));
+    } catch (error) { return { ok: false, motivo: "no-guardado" }; }
+    return { ok: true, lista: resto };
   }
 
   /**
@@ -761,6 +772,9 @@
 
   var aviso = null;
 
+  /* APAR-3 (A26): una sola línea, «Estás probando · Usar en toda la empresa ·
+     Salir». Antes solo dejaba editar o salir: para guardar había que volver a
+     abrir la ventana. */
   function pintarAviso() {
     try {
       if (estado.origen !== "prueba") {
@@ -773,23 +787,45 @@
       aviso.className = "la-apariencia-aviso";
       aviso.setAttribute("role", "status");
       var texto = document.createElement("span");
-      texto.textContent = "Prueba de apariencia activa. Los cambios no estan guardados.";
-      var editar = document.createElement("button");
-      editar.type = "button";
-      editar.textContent = "Editar apariencia";
-      editar.addEventListener("click", function () {
-        window.dispatchEvent(new CustomEvent("la-apariencia:abrir-editor"));
-      });
+      texto.textContent = "Estás probando";
+      var usar = document.createElement("button");
+      usar.type = "button";
+      usar.textContent = "Usar en toda la empresa";
+      /* Un cargo que solo puede mirar no ve el botón: le diría que no al pulsarlo. */
+      if (servidor.puedeAplicar === false) usar.hidden = true;
+      usar.addEventListener("click", function () { usarPrueba(usar, texto); });
       var salir = document.createElement("button");
       salir.type = "button";
       salir.className = "secundario";
-      salir.textContent = "Salir de la prueba";
+      salir.textContent = "Salir";
+      salir.setAttribute("aria-label", "Salir de la prueba");
       salir.addEventListener("click", function () { salirPrueba(); });
       aviso.appendChild(texto);
-      aviso.appendChild(editar);
+      aviso.appendChild(usar);
       aviso.appendChild(salir);
       document.body.prepend(aviso);
     } catch (e) {}
+  }
+
+  async function usarPrueba(boton, texto) {
+    var prueba = leerPrueba();
+    if (!prueba) return;
+    var contexto = contextoApariencia();
+    boton.disabled = true;
+    var actual = await leerEmpresa();
+    if (contexto !== contextoApariencia()) return;
+    var r = await guardarEmpresa(prueba, actual ? actual.revision : null);
+    boton.disabled = false;
+    if (r.ok) {
+      try { sessionStorage.removeItem(claveSesion()); } catch (e) {}
+      pintarAviso();
+      return;
+    }
+    texto.textContent = r.motivo === "sin-permiso"
+      ? "Solo el propietario puede usarla en toda la empresa"
+      : r.motivo === "revision-obsoleta"
+        ? "Otra persona acaba de cambiarla. Pulsa otra vez"
+        : "No se ha guardado. Inténtalo otra vez";
   }
 
   /* ------------------------------------------------------------- arranque */
@@ -811,18 +847,31 @@
     return aplicar(empresa || { diseno: "orbita" }, empresa ? "empresa" : "base");
   }
 
+  function cambiaDeEmpresa(anterior, actual) {
+    try {
+      var a = JSON.parse(anterior)[0], b = JSON.parse(actual)[0];
+      return Boolean(a) && Boolean(b) && a !== b;
+    } catch (e) { return true; }
+  }
+
   function vigilarContexto() {
     setInterval(function () {
       var actual = contextoApariencia();
       if (actual === contextoVigilado) return;
+      var anterior = contextoVigilado;
       contextoVigilado = actual;
-      limpiarPruebasDelNavegador();
+      /* APAR-3 (A26): la prueba solo se quita al pasar de una empresa a otra.
+         Al recargar, el programa arranca sin empresa y la pone después; ese
+         paso no es un cambio de empresa y antes borraba la prueba. */
+      if (cambiaDeEmpresa(anterior, actual)) limpiarPruebasDelNavegador();
       servidor = { disponible: null, puedeAplicar: null, motivo: "" };
       aplicar({ diseno: "orbita" }, "base");
       window.dispatchEvent(new CustomEvent("la-apariencia:contexto-cambiado"));
       resolver();
     }, 1500);
-    window.addEventListener("pagehide", limpiarPruebasDelNavegador);
+    /* APAR-3 (A26): ya no se borra al salir de la página, para que la prueba
+       aguante una recarga. Sigue sin salir de esta pestaña (se guarda solo en
+       la sesión del navegador) y se borra al cambiar de empresa o de persona. */
   }
 
   window.__laApariencia = true;
@@ -846,11 +895,13 @@
     enPrueba: function () { return estado.origen === "prueba"; },
     leerBiblioteca: leerBiblioteca,
     guardarEnBiblioteca: guardarEnBiblioteca,
+    borrarDeBiblioteca: borrarDeBiblioteca,
     importarHex: importarHex,
     coloresDe: coloresDe,
     coloresDePaleta: coloresDePaleta,
     resolverColores: resolverColores,
     tokensDe: tokensDe,
+    tokensDeColores: tokensDeColores,
     ajustarContraste: ajustarContraste,
     revisarContraste: revisarContraste,
     contraste: contraste,

@@ -67,17 +67,21 @@ function nuevaPagina() {
   w.eval(editorJs);
   return w;
 }
-const pulsado = (w, titulo) => {
-  const bloque = [...w.document.querySelectorAll('.la-ed-bloque')].find((b) => b.querySelector('h3')?.textContent === titulo);
+// Los bloques se buscan por su marca (data-la-ed-bloque) y no por el título, que la entrega 3
+// reescribió («Disenno base» pasó a «1. Estilo» y «Paleta» a «2. Color de tu marca»).
+const bloqueDe = (w, id) => w.document.querySelector(`[data-la-ed-bloque="${id}"]`);
+const pulsado = (w, id) => {
+  const bloque = bloqueDe(w, id);
   return bloque ? [...bloque.querySelectorAll('.la-ed-opcion[aria-pressed="true"]')].map((b) => b.querySelector('span').textContent) : null;
 };
-const opcion = (w, titulo, nombre) => {
-  const bloque = [...w.document.querySelectorAll('.la-ed-bloque')].find((b) => b.querySelector('h3')?.textContent === titulo);
+const opcion = (w, id, nombre) => {
+  const bloque = bloqueDe(w, id);
   return bloque && [...bloque.querySelectorAll('.la-ed-opcion')].find((b) => b.querySelector('span').textContent === nombre);
 };
-const botonAplicar = (w) => [...w.document.querySelectorAll('.la-ed footer button')].find((b) => b.textContent === 'Aplicar a la empresa');
+const botonAplicar = (w) => w.document.querySelector('[data-la-ed-accion="aplicar"]');
 const valorCampo = (w, campo) => w.document.getElementById('la-ed-' + campo)?.value?.toUpperCase();
-const TITULO_DISENO = 'Disenno base';
+const TITULO_DISENO = 'estilo';
+const BLOQUE_PALETA = 'paleta';
 
 /* -------------------------------------------- A06 colores de cada diseño */
 {
@@ -98,11 +102,11 @@ const TITULO_DISENO = 'Disenno base';
   M.aplicar({ diseno: 'orbita' }, 'base'); // la empresa nunca eligió: se ve Órbita
   await M.abrirEditor();
   await espera(5);
-  check('A05a sin nada guardado, la ventana marca el diseño que se ve (Órbita)', JSON.stringify(pulsado(w, TITULO_DISENO)) === '["Orbita"]', pulsado(w, TITULO_DISENO));
-  check('A05b «Aplicar a la empresa» está apagado mientras no hay cambios', botonAplicar(w)?.disabled === true);
+  check('A05a sin nada guardado, la ventana marca el diseño que se ve (Órbita)', JSON.stringify(pulsado(w, TITULO_DISENO)) === '["Órbita"]', pulsado(w, TITULO_DISENO));
+  check('A05b «Usar en toda la empresa» (antes «Aplicar a la empresa») está apagado mientras no hay cambios', botonAplicar(w)?.disabled === true);
   opcion(w, TITULO_DISENO, 'Oliva')?.click();
   check('A05c al elegir otro diseño se enciende', botonAplicar(w)?.disabled === false);
-  opcion(w, TITULO_DISENO, 'Orbita')?.click();
+  opcion(w, TITULO_DISENO, 'Órbita')?.click();
   check('A05d al volver a lo que se ve se apaga otra vez', botonAplicar(w)?.disabled === true);
 }
 
@@ -113,9 +117,9 @@ const TITULO_DISENO = 'Disenno base';
   M.aplicar({ diseno: 'orbita', paleta: 'granada' }, 'empresa');
   await M.abrirEditor();
   await espera(5);
-  check('A05e con una paleta puesta, la ventana marca esa paleta', JSON.stringify(pulsado(w, 'Paleta')) === '["Granada"]', pulsado(w, 'Paleta'));
+  check('A05e con una paleta puesta, la ventana marca esa paleta', JSON.stringify(pulsado(w, BLOQUE_PALETA)) === '["Granada"]', pulsado(w, BLOQUE_PALETA));
   opcion(w, TITULO_DISENO, 'Claro')?.click();
-  opcion(w, 'Paleta', 'Colores originales')?.click();
+  opcion(w, BLOQUE_PALETA, 'Colores originales')?.click();
   const claro = deLaHoja('claro');
   const vistos = Object.fromEntries(Object.keys(CAMPO_TOKEN).map((k) => [k, valorCampo(w, k)]));
   check('A06d Claro + «Colores originales» muestra los colores de Claro', JSON.stringify(vistos) === JSON.stringify(claro), { vistos, claro });
