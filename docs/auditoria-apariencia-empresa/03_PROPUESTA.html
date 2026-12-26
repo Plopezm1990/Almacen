@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Propuesta · Apariencia de la empresa</title>
+<style>
+/* La ventana usa colores propios y fijos: nunca depende de lo que elija el negocio. */
+:root{--v-fondo:#F4F5F7;--v-caja:#FFFFFF;--v-texto:#1C2126;--v-suave:#525B66;--v-linea:#7A8490;--v-raya:#DDE1E6;--v-marca:#1F4E8C;--v-marca-suave:#E8F0FA;--v-ok:#17663A;--v-ok-suave:#E5F4EB;--v-aviso:#7A4B00;--v-aviso-suave:#FFF3DC;--v-mal:#A32620;--v-mal-suave:#FCE9E7}
+*{box-sizing:border-box}
+html{scroll-padding:16px 0 96px}
+[hidden]{display:none!important}
+body{margin:0;background:var(--v-fondo);color:var(--v-texto);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+h1,h2,h3,p{margin:0}
+button,input,select{font:inherit;color:inherit}
+.btn{min-height:44px;padding:10px 16px;border:1px solid var(--v-linea);border-radius:10px;background:var(--v-caja);font-weight:600;cursor:pointer}
+.btn:hover{background:var(--v-fondo)}
+.btn.principal{background:var(--v-marca);border-color:var(--v-marca);color:#fff}
+.btn.principal:hover{background:#173C6D}
+.btn.texto{border-color:transparent;background:transparent;color:var(--v-marca);text-decoration:underline;text-underline-offset:3px}
+.btn[aria-disabled=true],.btn.principal[aria-disabled=true]:hover{background:#E7EAED;border-color:#E7EAED;color:#525B66;cursor:not-allowed}
+:focus-visible{outline:3px solid #1F4E8C;outline-offset:2px}
+.cab{display:flex;gap:16px;align-items:center;justify-content:space-between;padding:14px 24px;background:var(--v-caja);border-bottom:1px solid var(--v-raya)}
+.cab h1{font-size:22px;line-height:1.25}
+.cab p{color:var(--v-suave);font-size:15px;margin-top:2px}
+.cuerpo{display:grid;grid-template-columns:minmax(380px,460px) 1fr;gap:24px;max-width:1360px;margin:0 auto;padding:24px 24px 120px}
+.pasos{display:grid;gap:16px;align-content:start;min-width:0}
+.paso{background:var(--v-caja);border:1px solid var(--v-raya);border-radius:14px;padding:18px}
+.paso h2{font-size:18px;margin-bottom:4px}
+.ayuda{color:var(--v-suave);font-size:14px}
+.fila{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+.caja-logo{width:120px;height:76px;border:1px solid var(--v-raya);border-radius:10px;display:grid;place-items:center;overflow:hidden;background:#fff;flex:none}
+.caja-logo img{max-width:100px;max-height:60px;object-fit:contain}
+fieldset{border:0;margin:0;padding:0;min-width:0}
+legend{padding:0;font-weight:600;font-size:15px}
+.estilos{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.op{position:relative;display:block;cursor:pointer}
+.op input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer}
+.op>span{display:block;height:100%;border:2px solid var(--v-raya);border-radius:12px;padding:10px;background:var(--v-caja)}
+.op:hover>span{border-color:var(--v-linea)}
+.op input:checked+span{border-color:var(--v-marca);background:var(--v-marca-suave)}
+.op input:focus-visible+span{outline:3px solid #1F4E8C;outline-offset:2px}
+.op b{display:flex;justify-content:space-between;gap:6px;font-size:15px}
+.op input:checked+span b::after{content:"✓ Elegido";color:var(--v-marca);font-size:13px;white-space:nowrap}
+.op small{display:block;font-size:13px;color:var(--v-suave);margin-top:2px}
+.sugerido{display:inline-block;margin-top:6px;font-size:13px;font-weight:600;color:var(--v-ok);background:var(--v-ok-suave);border-radius:6px;padding:2px 8px}
+.mini{display:grid;grid-template-columns:22px 1fr;height:56px;border-radius:7px;overflow:hidden;border:1px solid var(--v-raya);margin-bottom:8px}
+.mini i{display:block}
+.mini .m{padding:7px;display:grid;gap:5px;grid-template-rows:1fr 12px}
+.mini .t{border-radius:4px}.mini .b{border-radius:4px;width:50%}
+.colores{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+.color>span{display:flex;gap:8px;align-items:center;min-height:44px;padding:6px 12px 6px 8px;font-size:14px;font-weight:600}
+.color i{width:28px;height:28px;border-radius:50%;border:1px solid var(--v-linea);flex:none}
+.color input:checked+span::after{content:"✓";color:var(--v-marca)}
+.otro{display:flex;gap:10px;align-items:center;margin-top:12px;min-height:44px}
+.otro input{width:56px;height:44px;border:1px solid var(--v-linea);border-radius:10px;padding:4px;background:#fff;cursor:pointer}
+select{min-height:44px;border:1px solid var(--v-linea);border-radius:10px;padding:8px 12px;background:#fff;max-width:100%}
+.nota{margin-top:12px;padding:10px 12px;border-radius:10px;font-size:14px;background:var(--v-ok-suave);color:var(--v-ok)}
+.nota.aj{background:var(--v-marca-suave);color:#173C6D}
+.ver{min-width:0}
+.ver-pega{position:sticky;top:16px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
+.tabs [role=tab]{min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid transparent;background:transparent;font-weight:600;cursor:pointer}
+.tabs [aria-selected=true]{background:var(--v-caja);border-color:var(--v-linea)}
+.tabs span{margin-left:auto;color:var(--v-suave);font-size:14px}
+.acc{position:fixed;left:0;right:0;bottom:0;background:var(--v-caja);border-top:1px solid var(--v-raya);padding:12px 24px;z-index:5}
+.acc>div{max-width:1312px;margin:0 auto;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.acc .estado{margin-right:auto;font-size:14px;color:var(--v-suave)}
+.msg{max-width:1312px;margin:16px auto 0;padding:12px 16px;border-radius:12px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:15px}
+.msg p{flex:1 1 260px}
+.msg.ok{background:var(--v-ok-suave);color:var(--v-ok)}.msg.av{background:var(--v-aviso-suave);color:var(--v-aviso)}.msg.mal{background:var(--v-mal-suave);color:var(--v-mal)}
+.zona-msg{padding:0 24px}
+dialog{border:0;border-radius:16px;padding:22px;max-width:520px;width:calc(100% - 32px);color:var(--v-texto);box-shadow:0 20px 60px #0005}
+dialog::backdrop{background:#10151a99}
+dialog h2{font-size:20px;margin-bottom:6px}
+.hist{list-style:none;margin:14px 0;padding:0;display:grid;gap:10px}
+.hist li{display:grid;grid-template-columns:84px 1fr auto;gap:12px;align-items:center;border:1px solid var(--v-raya);border-radius:12px;padding:10px}
+.hist .mini{margin:0}
+.maq{max-width:1360px;margin:0 auto;padding:0 24px 120px;font-size:14px;color:var(--v-suave)}
+.maq .fila{margin-top:6px}
+/* ---- Pantallas del programa: solo aquí se usan los colores del negocio ---- */
+.pv{border-radius:14px;overflow:hidden;border:1px solid var(--v-raya);background:var(--fondo);color:var(--texto);display:grid;grid-template-columns:176px 1fr;min-height:470px;font-size:14px}
+.pv nav{background:var(--menu);color:#fff;padding:14px 12px;display:grid;gap:4px;align-content:start}
+.pv .l{background:#fff;border-radius:9px;display:grid;place-items:center;height:62px;margin-bottom:8px}
+.pv .l img{max-width:120px;max-height:46px;object-fit:contain}
+.pv nav span{padding:8px 10px;border-radius:8px}
+.pv nav span.on{background:#ffffff2b;font-weight:700}
+.pv nav small{margin-top:14px;font-size:12px;opacity:.9}
+.pv .p{padding:18px;min-width:0}
+.pv h3{font-size:20px;margin-bottom:12px;letter-spacing:-.01em}
+.pv.clasico h3{font-family:Georgia,"Times New Roman",serif}
+.pv .g{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.pv .c{background:var(--tarjeta);border:1px solid var(--raya);border-radius:var(--radio);padding:12px;min-width:0}
+.pv .c em{font-style:normal;color:var(--suave);display:block;font-size:13px}
+.pv .c b{white-space:nowrap;font-size:20px;font-variant-numeric:tabular-nums}
+.pv .b{display:inline-block;background:var(--boton);color:var(--tinta);border-radius:var(--radio);padding:11px 16px;font-weight:700}
+.pv .en{color:var(--enlace);text-decoration:underline;text-underline-offset:3px;font-weight:600}
+.pv .av{margin-top:10px;border-radius:var(--radio);padding:9px 12px;font-weight:600;font-size:13px}
+.pv .a1{background:var(--mal-s);color:var(--mal)}.pv .a2{background:var(--avi-s);color:var(--avi)}.pv .a3{background:var(--bien-s);color:var(--bien)}
+.pv .caja{display:grid;grid-template-columns:1fr 200px;gap:12px}
+.pv .prod{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pv .prod .c{min-height:70px;font-weight:600}
+.pv .cu div{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid var(--raya)}
+.pv .cu .b{display:block;text-align:center;margin-top:12px}
+.papel{background:#fff;color:#111;max-width:270px;margin:0 auto;padding:18px;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;text-align:center;box-shadow:0 3px 14px #0002}
+.papel img{max-width:150px;max-height:64px;object-fit:contain;filter:grayscale(1) contrast(1.3)}
+.papel div.r{display:flex;justify-content:space-between;text-align:left}
+.papel .qr{width:104px;height:104px;margin:0 auto 12px;border:1px dashed #777;display:grid;place-items:center;font-size:12px}
+.papel hr{border:0;border-top:1px dashed #777}
+.pv.ticket{grid-template-columns:1fr}.pv.ticket nav{display:none}
+@media (max-width:900px){
+ html{scroll-padding:290px 0 140px}
+ .cuerpo{grid-template-columns:1fr;gap:16px;padding:12px 16px 24px}
+ .ver{order:-1;position:sticky;top:0;z-index:4;background:var(--v-fondo);padding:8px 0}
+ .ver-pega{position:static}
+ .tabs{margin-bottom:6px}.tabs span{display:none}.tabs [role=tab]{padding:8px 12px}
+ .pv{min-height:0;height:212px;grid-template-columns:78px 1fr}
+ .pv nav{padding:8px;gap:2px}.pv nav span{padding:5px 6px;font-size:12px}.pv nav small,.pv nav span.x{display:none}
+ .pv .l{height:38px;margin-bottom:4px}.pv .l img{max-width:54px;max-height:28px}
+ .pv .p{padding:10px;overflow:hidden}.pv h3{font-size:16px;margin-bottom:6px}
+ .pv .g{grid-template-columns:1.5fr 1fr 1fr;gap:6px}.pv .c{padding:7px 8px}.pv .c em{font-size:12px}.pv .c b{font-size:15px}
+ .pv .av{margin-top:6px;padding:5px 8px;font-size:12px}.pv .b{padding:7px 10px;font-size:13px}
+ .pv .caja{grid-template-columns:1fr 118px;gap:8px}.pv .prod{grid-template-columns:1fr 1fr;gap:6px}.pv .prod .c{min-height:44px;font-size:12px}
+ .pv .prod .c:nth-child(n+5){display:none}.pv .cu .b{margin-top:6px}.pv .cu{font-size:12px}
+ .papel .qr{display:none}.papel{padding:8px 12px;font-size:12px;line-height:1.35}.papel img{max-height:34px}
+ .cab{padding:12px 16px}.cab h1{font-size:19px}.cab p{display:none}
+ .zona-msg{padding:0 16px}.maq{padding:0 16px 190px}
+ .acc{padding:10px 16px}.acc .estado{flex-basis:100%;margin:0}.acc .btn{flex:1 1 auto;padding:10px 12px}
+}
+@media (max-width:360px){.estilos{grid-template-columns:1fr}}
+@media (max-height:560px){html{scroll-padding:16px 0}.ver{position:static}.acc{position:static}}
+</style>
+</head>
+<body>
+<header class="cab">
+  <div><h1 id="titulo" tabindex="-1">Apariencia de la empresa</h1><p>Pon tu logo, elige un estilo y tu color. Verás el resultado antes de guardarlo.</p></div>
+  <button class="btn" id="cerrar">Cerrar</button>
+</header>
+<div class="zona-msg" id="zona" role="status" aria-live="polite"></div>
+
+<main class="cuerpo">
+  <div class="pasos">
+    <section class="paso" aria-labelledby="p1">
+      <h2 id="p1">1. Tu logo</h2>
+      <p class="ayuda">Saldrá en el menú, en el ticket y en tus documentos. Vale cualquier forma: lo encajamos sin deformarlo.</p>
+      <div class="fila">
+        <div class="caja-logo"><img id="logo" alt="Logo actual"></div>
+        <div>
+          <input type="file" id="archivo" accept="image/png,image/jpeg,image/webp" hidden>
+          <button class="btn" id="subir">Subir logo</button>
+          <button class="btn texto" id="quitar">Quitar</button>
+          <p class="ayuda">PNG, JPG o WEBP, de hasta 8 MB.</p>
+        </div>
+      </div>
+      <p class="nota" id="notaLogo" hidden></p>
+    </section>
+
+    <section class="paso">
+      <h2 id="p2">2. Estilo</h2>
+      <label class="ayuda" for="tipo">¿Qué negocio tienes? Te sugerimos uno.</label>
+      <div class="fila" style="margin-top:6px"><select id="tipo"><option value="calido">Cafetería, pastelería u obrador</option><option value="clasico">Restaurante</option><option value="noche">Bar de copas</option><option value="claro">Comida rápida o para llevar</option></select></div>
+      <fieldset aria-labelledby="p2"><div class="estilos" id="estilos"></div></fieldset>
+    </section>
+
+    <section class="paso">
+      <h2 id="p3">3. Color de tu marca</h2>
+      <p class="ayuda" id="deLogo">Sacados de tu logo. Elige uno y nosotros combinamos el resto.</p>
+      <fieldset aria-labelledby="p3"><div class="colores" id="colores"></div></fieldset>
+      <label class="otro"><input type="color" id="otro" value="#8A1538"> <span>Elegir otro color</span></label>
+      <p class="nota" id="notaColor" role="status"></p>
+      <p class="ayuda" style="margin-top:10px">Los colores de error, aviso y correcto no cambian. Así todo el equipo los reconoce siempre.</p>
+    </section>
+
+    <section class="paso">
+      <h2>¿Quieres volver atrás?</h2>
+      <p class="ayuda">Guardamos cada cambio. Puedes recuperar cualquiera cuando quieras.</p>
+      <div class="fila"><button class="btn" id="verHist">Ver cambios anteriores</button><button class="btn texto" id="original">Volver a la apariencia original</button></div>
+    </section>
+  </div>
+
+  <section class="ver" aria-label="Así se verá">
+    <div class="ver-pega">
+      <div class="tabs" role="tablist" aria-label="Pantalla que quieres ver">
+        <button role="tab" id="t-inicio" aria-controls="pantalla" aria-selected="true">Inicio</button>
+        <button role="tab" id="t-caja" aria-controls="pantalla" aria-selected="false" tabindex="-1">Caja</button>
+        <button role="tab" id="t-ticket" aria-controls="pantalla" aria-selected="false" tabindex="-1">Ticket</button>
+        <span>Así se verá · datos de ejemplo</span>
+      </div>
+      <div class="pv" id="pantalla" role="tabpanel" aria-labelledby="t-inicio">
+        <nav aria-hidden="true"><div class="l"><img class="lg" alt=""></div><span class="on" id="m1">Inicio</span><span id="m2">Caja</span><span>Cocina</span><span class="x">Almacén</span><span class="x">Informes</span><small>Con L&amp;A Suite</small></nav>
+        <div class="p" id="contenido"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<aside class="maq" aria-label="Solo para esta maqueta">
+  <b>Solo para la maqueta:</b> prueba qué diría la ventana en cada caso.
+  <div class="fila"><select id="caso" aria-label="Caso que quieres probar"><option value="ok">Todo va bien</option><option value="red">No hay conexión</option><option value="otro">Otra persona lo cambió a la vez</option><option value="permiso">Entra alguien sin permiso</option></select></div>
+</aside>
+
+<section class="acc" aria-label="Guardar"><div>
+  <p class="estado" id="estado">Sin cambios</p>
+  <button class="btn" id="probar">Probar en el programa</button>
+  <button class="btn principal" id="usar" aria-disabled="true">Usar en toda la empresa</button>
+</div></section>
+
+<dialog id="dHist" aria-labelledby="hh"><h2 id="hh">Cambios anteriores</h2><p class="ayuda">Elige uno para verlo. No se guarda hasta que pulses «Usar en toda la empresa».</p><ul class="hist" id="hist"></ul><button class="btn" data-cierra>Cerrar</button></dialog>
+<dialog id="dSalir" aria-labelledby="hs"><h2 id="hs">Tienes cambios sin guardar</h2><p>Si sales ahora, la empresa se queda como estaba.</p><div class="fila"><button class="btn principal" data-cierra>Seguir aquí</button><button class="btn" id="salir">Salir sin guardar</button></div></dialog>
+
+<script>
+(function(){
+"use strict";
+var $=function(s){return document.querySelector(s)};
+/* ---------- Color: el negocio elige uno y el programa garantiza que se lea ---------- */
+function rgb(h){return [1,3,5].map(function(i){return parseInt(h.substr(i,2),16)})}
+function hex(a){return "#"+a.map(function(v){return Math.round(Math.max(0,Math.min(255,v))).toString(16).padStart(2,"0")}).join("").toUpperCase()}
+function lum(h){var c=rgb(h).map(function(v){v/=255;return v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4)});return .2126*c[0]+.7152*c[1]+.0722*c[2]}
+function con(a,b){var x=lum(a),y=lum(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)}
+function mez(a,b,t){var x=rgb(a),y=rgb(b);return hex(x.map(function(v,i){return v+(y[i]-v)*t}))}
+/* Acerca el color a blanco o negro, lo mínimo, hasta que se distinga de todos los fondos. */
+function ajustar(c,fondos,min){
+  var ok=function(k){return fondos.every(function(f){return con(k,f)>=min})};
+  if(ok(c))return c;
+  var hacia=lum(fondos[0])>.18?"#000000":"#FFFFFF";
+  for(var t=.02;t<=1;t+=.02){var k=mez(c,hacia,t);if(ok(k))return k}
+  return hacia;
+}
+var CLARO={mal:"#A32620","mal-s":"#FCE9E7",avi:"#7A4B00","avi-s":"#FFF3DC",bien:"#17663A","bien-s":"#E5F4EB"};
+var OSCURO={mal:"#FFB5A9","mal-s":"#472420",avi:"#FFCE89","avi-s":"#42321A",bien:"#8FE0B0","bien-s":"#1E3A2B"};
+var EST={
+ claro:{n:"Claro",d:"Blanco y limpio. Se ve bien con mucha luz.",fondo:"#F5F7FA",tarjeta:"#FFFFFF",texto:"#1B2430",suave:"#525D6B",raya:"#DCE1E8",radio:"10px",s:CLARO},
+ calido:{n:"Cálido",d:"Tonos crema y formas suaves.",fondo:"#FBF5EC",tarjeta:"#FFFDF9",texto:"#2B211A",suave:"#665748",raya:"#E8DCCB",radio:"14px",s:CLARO},
+ clasico:{n:"Clásico",d:"Serio, con títulos de letra tradicional.",fondo:"#F4F3EE",tarjeta:"#FFFFFF",texto:"#1E2320",suave:"#565E58",raya:"#D9D8CE",radio:"4px",s:CLARO},
+ noche:{n:"Noche",d:"Oscuro. Cansa menos con poca luz.",fondo:"#17191C",tarjeta:"#22262B",texto:"#F1F3F6",suave:"#A9B3BD",raya:"#3A4048",radio:"12px",s:OSCURO}
+};
+function calcular(id,c){
+  var e=EST[id],o={};["fondo","tarjeta","texto","suave","raya","radio"].forEach(function(k){o[k]=e[k]});
+  o.boton=ajustar(c,[e.tarjeta,e.fondo],3);
+  o.tinta=con("#FFFFFF",o.boton)>=con("#000000",o.boton)?"#FFFFFF":"#000000";
+  o.enlace=ajustar(c,[e.tarjeta,e.fondo],4.5);
+  o.menu=id==="noche"?"#101215":ajustar(mez(c,"#14171A",.45),["#FFFFFF"],8);
+  for(var k in e.s)o[k]=e.s[k];
+  return o;
+}
+window.PROPUESTA={calcular:calcular,contraste:con,estilos:Object.keys(EST)};
+
+/* ---------- Logo inventado ---------- */
+var LOGO="data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="360" height="140" viewBox="0 0 360 140"><circle cx="70" cy="70" r="52" fill="#8A1538"/><path d="M46 60h40v18a20 20 0 0 1-40 0z" fill="#fff"/><path d="M86 64h6a9 9 0 0 1 0 18h-7" fill="none" stroke="#fff" stroke-width="5"/><text x="140" y="66" font-family="Georgia,serif" font-size="40" fill="#8A1538">Café</text><text x="140" y="108" font-family="Georgia,serif" font-size="40" fill="#B8742A">Demo</text></svg>');
+var NOMBRE="data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="100"><text x="150" y="64" text-anchor="middle" font-family="Georgia,serif" font-size="42" fill="#1C2126">Café Demo</text></svg>');
+function sacarColores(img){
+  var c=document.createElement("canvas"),w=c.width=80,h=c.height=80,x=c.getContext("2d");x.drawImage(img,0,0,w,h);
+  var d=x.getImageData(0,0,w,h).data,m={},blancos=0,vis=0;
+  for(var i=0;i<d.length;i+=4){if(d[i+3]<200)continue;vis++;var a=[d[i],d[i+1],d[i+2]],mx=Math.max.apply(0,a),mn=Math.min.apply(0,a);if(mn>235){blancos++;continue}if(mx-mn<28)continue;
+    var k=a.map(function(v){return Math.round(v/40)}).join();(m[k]=m[k]||{n:0,s:[0,0,0]}).n++;for(var j=0;j<3;j++)m[k].s[j]+=a[j]}
+  var l=Object.values(m).sort(function(a,b){return b.n-a.n}).map(function(g){return hex(g.s.map(function(v){return v/g.n}))}),r=[];
+  l.forEach(function(q){if(r.length<3&&r.every(function(z){var A=rgb(q),B=rgb(z);return Math.hypot(A[0]-B[0],A[1]-B[1],A[2]-B[2])>70}))r.push(q)});
+  return {colores:r,blanco:vis>0&&blancos/vis>.95};
+}
+/* ---------- Estado ---------- */
+var guardado={estilo:"claro",color:"#1F5FA8",logo:LOGO},b=Object.assign({},guardado),sug=["#8A1538","#B8742A"];
+var hist=[{q:"Ahora",e:"claro",c:"#1F5FA8"},{q:"12 de diciembre, 18:40 · Ana",e:"calido",c:"#2F6B4F"},{q:"3 de diciembre, 10:15 · Luis",e:"noche",c:"#E4572E"}];
+var pantalla="inicio",abierto=true;
+function mini(e,c){var v=calcular(e,c);return '<span class="mini" aria-hidden="true"><i style="background:'+v.menu+'"></i><span class="m" style="background:'+v.fondo+'"><i class="t" style="background:'+v.tarjeta+';border:1px solid '+v.raya+'"></i><i class="b" style="background:'+v.boton+'"></i></span></span>'}
+/* Se dibujan una vez; después solo cambian los colores, para no perder el foco del teclado. */
+$("#estilos").innerHTML=Object.keys(EST).map(function(k){return '<label class="op"><input type="radio" name="estilo" value="'+k+'"><span><span data-mini="'+k+'"></span><b>'+EST[k].n+'</b><small>'+EST[k].d+'</small><span class="sugerido" data-sug="'+k+'" hidden>Sugerido para ti</span></span></label>'}).join("");
+function pintarColores(){$("#colores").innerHTML=sug.map(function(c,i){return '<label class="op color"><input type="radio" name="color" value="'+c+'"><span><i style="background:'+c+'"></i>Color '+(i+1)+'</span></label>'}).join("")}
+var VISTAS={
+ inicio:'<h3>Hoy en Local Centro</h3><div class="g"><div class="c"><em>Ventas</em><b>1.248,40 €</b></div><div class="c"><em>Tickets</em><b>86</b></div><div class="c"><em>Mesas</em><b>7 de 12</b></div></div><p style="margin:12px 0 2px"><span class="b">Abrir caja</span> &nbsp; <span class="en">Ver ventas</span></p><div class="av a1">✕ Error: la impresora de cocina no responde</div><div class="av a2">⚠ Aviso: quedan 2 cajas de leche</div><div class="av a3">✓ Correcto: inventario guardado</div>',
+ caja:'<h3>Mesa 4</h3><div class="caja"><div class="prod">'+["Café con leche","Cruasán","Zumo","Tostada","Bocadillo","Agua"].map(function(n){return '<div class="c">'+n+'</div>'}).join("")+'</div><div class="c cu"><div><span>2 cafés</span><span>3,20 €</span></div><div><span>1 cruasán</span><span>1,90 €</span></div><div><b>Total</b><b>5,10 €</b></div><span class="b">Cobrar</span></div></div>',
+ ticket:'<div class="papel"><div class="qr">Código QR fiscal<br>(no cambia)</div><img class="lg" alt=""><div>Café Demo · Local Centro</div><hr><div class="r"><span>2 Café con leche</span><span>3,20</span></div><div class="r"><span>1 Cruasán</span><span>1,90</span></div><hr><div class="r"><b>TOTAL</b><b>5,10 €</b></div><hr><div>Gracias por tu visita</div></div>'
+};
+function ponerLogo(){document.querySelectorAll(".lg,#logo").forEach(function(i){i.src=b.logo||NOMBRE})}
+function verPantalla(p){pantalla=p;$("#contenido").innerHTML=VISTAS[p];$("#pantalla").classList.toggle("ticket",p==="ticket");$("#m1").className=p==="inicio"?"on":"";$("#m2").className=p==="caja"?"on":"";
+ ["inicio","caja","ticket"].forEach(function(k){var t=$("#t-"+k);t.setAttribute("aria-selected",k===p);t.tabIndex=k===p?0:-1});$("#pantalla").setAttribute("aria-labelledby","t-"+p);ponerLogo()}
+function cambiado(){return b.estilo!==guardado.estilo||b.color!==guardado.color||b.logo!==guardado.logo}
+function pintar(){
+  var v=calcular(b.estilo,b.color),pv=$("#pantalla");for(var k in v)pv.style.setProperty("--"+k,v[k]);
+  pv.classList.toggle("clasico",b.estilo==="clasico");
+  document.querySelectorAll("[data-mini]").forEach(function(m){m.innerHTML=mini(m.dataset.mini,b.color)});
+  document.querySelectorAll("[data-sug]").forEach(function(s){s.hidden=s.dataset.sug!==$("#tipo").value});
+  document.querySelectorAll("[name=estilo]").forEach(function(r){r.checked=r.value===b.estilo});
+  document.querySelectorAll("[name=color]").forEach(function(r){r.checked=r.value===b.color});
+  $("#otro").value=b.color.toLowerCase();
+  var n=$("#notaColor"),aj=v.boton!==b.color;
+  n.className="nota"+(aj?" aj":"");n.textContent=aj?"Hemos "+(lum(v.boton)<lum(b.color)?"oscurecido":"aclarado")+" un poco tu color para que los botones se distingan bien. Tu logo no cambia.":"Tu color se ve bien tal cual.";
+  var sin=$("#caso").value==="permiso",c=cambiado()&&!sin;
+  $("#usar").setAttribute("aria-disabled",!c);$("#estado").textContent=sin?"Solo puedes mirar y probar":c?"Cambios sin guardar":"Sin cambios";
+}
+function mensaje(tipo,t,boton,fn){var z=$("#zona");z.innerHTML="";if(!t)return;var d=document.createElement("div");d.className="msg "+tipo;var p=document.createElement("p");p.textContent=({ok:"✓ ",av:"⚠ ",mal:"✕ "})[tipo]+t;d.appendChild(p);
+  if(boton){var x=document.createElement("button");x.className="btn";x.textContent=boton;x.onclick=fn;d.appendChild(x)}z.appendChild(d);d.scrollIntoView({block:"nearest"})}
+$("#estilos").onchange=function(e){b.estilo=e.target.value;pintar()};
+$("#colores").onchange=function(e){b.color=e.target.value;pintar()};
+$("#otro").oninput=function(e){b.color=e.target.value.toUpperCase();pintar()};
+$("#tipo").onchange=pintar;
+$("#subir").onclick=function(){$("#archivo").click()};
+$("#archivo").onchange=function(){var f=this.files[0],n=$("#notaLogo");this.value="";if(!f)return;n.hidden=false;n.className="nota aj";
+  if(!/image\/(png|jpeg|webp)/.test(f.type)||f.size>8388608){n.textContent="No hemos podido usar ese archivo. Elige una imagen PNG, JPG o WEBP de hasta 8 MB.";return}
+  var r=new FileReader();r.onload=function(){var i=new Image();i.onerror=function(){n.textContent="Ese archivo no se puede abrir. Prueba con otra imagen."};i.onload=function(){b.logo=r.result;var s=sacarColores(i);
+    if(s.colores.length){sug=s.colores;b.color=sug[0];$("#deLogo").textContent="Sacados de tu logo. Elige uno y nosotros combinamos el resto."}else $("#deLogo").textContent="Tu logo no tiene un color claro que podamos sacar. Elige el que más te guste.";
+    $(".caja-logo").style.background=s.blanco?"#1C2126":"#fff";n.className="nota"+(s.blanco?" aj":"");n.textContent=s.blanco?"Tu logo es blanco. En el ticket no se vería: sube también una versión oscura.":"Logo listo.";pintarColores();ponerLogo();pintar()};i.src=r.result};r.readAsDataURL(f)};
+$("#quitar").onclick=function(){b.logo="";$("#notaLogo").hidden=false;$("#notaLogo").className="nota";$("#notaLogo").textContent="Sin logo pondremos el nombre de tu negocio.";ponerLogo();pintar()};
+$("#usar").onclick=function(){
+  if(this.getAttribute("aria-disabled")==="true")return;var caso=$("#caso").value;
+  if(caso==="red"){mensaje("mal","No se ha guardado porque no hay conexión. Tus cambios siguen aquí.","Reintentar",function(){$("#caso").value="ok";$("#usar").click()});return}
+  if(caso==="otro"){mensaje("av","Ana cambió la apariencia hace un momento. Tus cambios siguen aquí. ¿Quieres poner los tuyos?","Usar los míos",function(){$("#caso").value="ok";$("#usar").click()});return}
+  var antes=Object.assign({},guardado);guardado=Object.assign({},b);hist[0].q="Hace un momento";hist.unshift({q:"Ahora",e:b.estilo,c:b.color});pintar();
+  mensaje("ok","Listo. Toda la empresa usa ya esta apariencia. Los demás equipos la verán en menos de un minuto.","Deshacer",function(){guardado=Object.assign({},antes);b=Object.assign({},antes);hist.shift();hist[0].q="Ahora";ponerLogo();pintar();mensaje("ok","Hecho. Has vuelto a la apariencia de antes.")});
+};
+$("#probar").onclick=function(){mensaje("av","Estás probando esta apariencia solo en este equipo. Recorre el programa y decide.","Usar en toda la empresa",function(){$("#usar").click()})};
+$("#original").onclick=function(){b={estilo:"noche",color:"#FF4B32",logo:b.logo};pintar();mensaje("av","Esta es la apariencia original. Pulsa «Usar en toda la empresa» si la quieres.")};
+$("#verHist").onclick=function(){$("#hist").innerHTML=hist.map(function(h,i){return "<li>"+mini(h.e,h.c)+"<div><b>"+EST[h.e].n+'</b><div class="ayuda">'+h.q+"</div></div>"+(i?'<button class="btn" data-h="'+i+'" aria-label="Ver '+EST[h.e].n+", "+h.q+'">Ver</button>':"")+"</li>"}).join("");$("#dHist").showModal()};
+$("#hist").onclick=function(e){var i=e.target.dataset.h;if(!i)return;b.estilo=hist[i].e;b.color=hist[i].c;$("#dHist").close();pintar();mensaje("av","Estás viendo un cambio anterior. Pulsa «Usar en toda la empresa» si lo quieres.")};
+$("#cerrar").onclick=function(){if(cambiado())$("#dSalir").showModal();else mensaje("ok","Aquí volverías al programa.")};
+$("#salir").onclick=function(){b=Object.assign({},guardado);ponerLogo();pintar();$("#dSalir").close();mensaje("ok","Aquí volverías al programa. La empresa sigue como estaba.")};
+document.querySelectorAll("[data-cierra]").forEach(function(x){x.onclick=function(){x.closest("dialog").close()}});
+$("#caso").onchange=function(){pintar();if(this.value==="permiso")mensaje("av","Puedes mirar y probar, pero solo el propietario puede cambiar la apariencia de la empresa.");else mensaje()};
+document.querySelector(".tabs").onclick=function(e){if(e.target.id)verPantalla(e.target.id.slice(2))};
+document.querySelector(".tabs").onkeydown=function(e){var o=["inicio","caja","ticket"],i=o.indexOf(pantalla),d=e.key==="ArrowRight"?1:e.key==="ArrowLeft"?-1:0;if(!d)return;e.preventDefault();verPantalla(o[(i+d+3)%3]);$("#t-"+pantalla).focus()};
+pintarColores();verPantalla("inicio");pintar();
+})();
+</script>
+</body>
+</html>
