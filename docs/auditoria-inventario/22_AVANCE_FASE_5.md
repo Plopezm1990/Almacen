@@ -1005,10 +1005,55 @@ lectura en el servidor. Se comprobarán en la prueba en QA.
 - Batería completa: **550 de 550 pruebas sin fallos**.
 - Chromium con la web construida: arranca sin errores de página y carga la regla de fusión.
 
+### Prueba en QA-A2 (26/12/2026)
+
+Con autorización del propietario se reactivó la cuenta de pruebas (Propietario de QA-EMP-A). Se abrieron dos
+navegadores nuevos, sin nada guardado, en QA-A2 a 1440 px:
+
+- uno con la web publicada (`fuente.js?v=f5e6h1-20261225`);
+- otro con la web construida desde la rama (`lst1-20261226`).
+
+En los dos, las lecturas llegaban a QA y **cualquier escritura se bloqueaba en el navegador** y se apuntaba.
+
+| | Web publicada | Rama |
+|---|---|---|
+| Listas pedidas con la empresa de relleno | 11, sin nada | 11, sin nada (igual que antes) |
+| Listas pedidas con la empresa real (QA-EMP-A) | ninguna | las 11 |
+| Lo que queda en el equipo | nada en ninguna lista | conteos 466, traspasos 15, encargos 10, entrevistas 2, pedidos 1, recetas 1, nóminas 1; freidoras, aceite y órdenes de producción 0 (igual que el servidor); turnos no existe en el servidor |
+| Escrituras de listas al arrancar | ninguna | ninguna |
+| Otras escrituras intentadas al arrancar | 11 | 10, de los mismos tipos |
+| Errores de página / peticiones a producción | 0 / 0 | 0 / 0 |
+
+En Inventario ciego, la rama muestra los conteos de QA-A2 con todos sus datos: cobertura, responsable, cierre,
+ajustes y motivo de cancelación.
+
+**Escrituras intentadas que ya existían:** al arrancar en un equipo nuevo, las dos versiones intentan lo mismo:
+
+- conciliar el stock;
+- enviar avisos;
+- guardar el catálogo;
+- guardar clientes.
+
+En la prueba quedaron bloqueadas, y por eso sale el aviso rojo «Un cambio no se ha podido guardar (catálogo de
+productos)». No las provoca este arreglo. Queda anotado para revisarlo aparte.
+
+**Cierre:**
+
+- Cuenta desactivada: bloqueada hasta 2100, membresía y perfil inactivos y 0 sesiones.
+- Contraseña temporal borrada.
+- La foto de QA después de la prueba es idéntica a la de partida:
+  - stock de QA-A1 y QA-A2;
+  - 1588/120 movimientos y 899/7 registros;
+  - 11 albaranes; último movimiento 1890;
+  - 98 pagos;
+  - huellas de productos y de toda la empresa en `almacen_kv`;
+  - mismas listas;
+  - 4 lotes y 2 consumos.
+
 ### Siguiente paso
 
-- Probarlo en QA-A2 con la cuenta de pruebas, en un navegador nuevo: comprobar que aparecen los 466 conteos, los
-  15 traspasos, los 10 encargos, el pedido y la receta, y que no se escribe nada al arrancar. Hace falta reactivar
-  la cuenta de pruebas, con autorización del propietario.
+- Publicar el arreglo (PR de la rama a `main` y de `main` a `release`) cuando el propietario lo autorice. No
+  lleva migración.
+- Revisar aparte las escrituras que la web intenta al arrancar en un equipo nuevo.
 - Después, INV-27 (comparador de proveedores).
 
