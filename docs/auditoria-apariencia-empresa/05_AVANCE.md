@@ -95,6 +95,22 @@ Huellas md5: migración `077b6e9e025b4aa5aa66b1e5a29a3168`, deshacer `b2626aec60
 - La migración tiene que estar en producción antes de publicar el programa, o la lista dirá que aún no está disponible.
 - **Riesgo:** medio. Lo que más se nota: el cambio de apariencia llega solo a todos los equipos.
 
+## Preparación de la publicación de las entregas 1 a 5 (26/12/2026)
+
+Paquete para producción en `supabase/production-migrations/apariencia/README.md`: comprobación previa y
+posterior (las dos solo leen), deshacer, orden y huellas. Primero la migración del historial, después el programa.
+
+- **Comprobación previa en producción** (solo lectura): el historial no está aplicado; las cinco funciones de
+  apariencia de las que depende son iguales que en QA; las 18 columnas existen.
+- **Empresas a avisar:** en producción hay **1 empresa con apariencia guardada**, ninguna con diseño propio
+  (todas en Órbita sin paleta), y 4 cambios guardados. El cambio visual de las entregas 1 a 4 le llegará al publicar.
+- **Comprobación posterior en QA** (donde la migración ya está): 10 de 10.
+- **Ensayo en la copia local de producción:** aplicar, comprobar, aplicar dos veces, deshacer, volver a aplicar y
+  deshacer sin la migración, todo bien. Con datos ficticios, la Propietario ve sus cambios; Cajero/a y sin sesión no.
+- **Prueba nueva:** `tests/rediseno/apar5-paquete-produccion-contract.mjs` ata el paquete a la migración
+  (huellas, solo lectura, permisos y orden). Falló antes de escribir el README; ahora pasa.
+- **Falta:** autorización para aplicar la migración en producción y para fusionar y publicar el programa.
+
 ## Entrega 4 · El logo, donde importa · hecha en la rama, sin publicar
 
 Arregla A12, A13, A24 y A25.

@@ -57,7 +57,7 @@ Se hace todo en la rama de trabajo. Se prueba en QA y se publica solo con autori
 - **Prueba primero:** `tests/rediseno/apar5-equipos-runtime.mjs` (dos equipos, sin conexión, cobro en marcha, cambio de empresa) y `tests/rediseno/apar5-historial-pglite-contract.mjs` (solo lee quien puede cambiarla y solo su empresa).
 - **Riesgo:** medio, porque añade una lectura en el servidor. Primero en QA.
 - **Volver atrás:** archivo de deshacer que quita solo esa lectura; el historial no se toca.
-- **Estado:** hecha en la rama, sin publicar. Probada en QA-A2 el 26/12/2026, con la migración del historial aplicada en QA (no en producción). La caja avisa de un cobro en marcha (un cambio pequeño en `fuente.js`). Medidas y diferencias en [05_AVANCE.md](05_AVANCE.md).
+- **Estado:** hecha en la rama, sin publicar. Probada en QA-A2 el 26/12/2026, con la migración del historial aplicada en QA (no en producción). La caja avisa de un cobro en marcha (un cambio pequeño en `fuente.js`). Medidas y diferencias en [05_AVANCE.md](05_AVANCE.md). Paquete para producción preparado y ensayado (`supabase/production-migrations/apariencia/`); falta autorización para aplicarlo y publicar.
 
 ## A20
 Desaparece al retirar Ascua y Pase en la entrega 3. Si el propietario prefiere conservarlos, se arregla en la entrega 2 (1 hora más).
