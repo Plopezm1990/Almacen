@@ -785,11 +785,22 @@ html[data-la-diseno="orbita"] .la-orbita-pestana:focus-visible {
 }
 .la-orbita-bottom-item svg { width: var(--la-icon-md); height: var(--la-icon-md); flex: 0 0 auto; }
 .la-orbita-bottom-item[aria-current="page"],
-.la-orbita-bottom-item:hover,
 .la-orbita-bottom-item:focus-visible {
   border-color: var(--c-accent-fill) !important;
   background: var(--c-accent-soft) !important;
   color: var(--c-accent) !important;
+}
+/* AP-1A (AP-10): en pantallas táctiles el «hover» se queda pegado en lo último que se tocó y parecía la pestaña activa. */
+@media (hover: hover) {
+  .la-orbita-bottom-item:hover {
+    border-color: var(--c-accent-fill) !important;
+    background: var(--c-accent-soft) !important;
+    color: var(--c-accent) !important;
+  }
+}
+/* AP-1A (AP-11): en el móvil, el aviso de guardado sube por encima de la barra de abajo (tapaba «Resultados» y «Más»). */
+@media (max-width: 767px) {
+  body:has([data-la-barra-inferior]) #estado-guardado { bottom: calc(76px + env(safe-area-inset-bottom, 0px)) !important; }
 }
 .la-orbita-bottom-item:focus-visible { outline: 3px solid var(--c-focus-ring); outline-offset: 1px; }
 @media (min-width: 768px) {
@@ -5083,4 +5094,48 @@ html[data-la-diseno="orbita"]:is([data-la-paleta],[data-la-personalizada]) .la-p
 @media (prefers-reduced-motion: no-preference) {
   html[data-la-diseno="orbita"]:is([data-la-paleta],[data-la-personalizada]) .la-panel-orbita-sphere { animation-name: la-orbita-esfera-marca; }
   @keyframes la-orbita-esfera-marca { 50% { box-shadow: inset -18px -15px 26px rgba(5,6,18,.48), inset 10px 7px 19px rgba(255,255,255,.14), 0 0 48px color-mix(in srgb, var(--c-accent-fill) 45%, transparent); } }
+}
+
+/* AP-1A (AP-01): al imprimir el ticket o el arqueo, el velo oscuro de la ventana no sale en el papel.
+   La regla del tema (#root .la-ui-modal-backdrop) pesaba más que la de impresión y teñía el rollo de gris. */
+@media print {
+  html[data-la-diseno] #root .la-ui-modal-backdrop:is(.modal-ticket-impresion, .modal-arqueo-impresion) {
+    background: transparent !important;
+    backdrop-filter: none !important;
+  }
+  html[data-la-diseno] #root .la-ui-modal-backdrop:is(.modal-ticket-impresion, .modal-arqueo-impresion) :is(.la-ui-modal, .la-orbita-dialog, .zona-impresion) { box-shadow: none !important; border-color: transparent !important; }
+}
+
+/* AP-1A (AP-08): Ctrl+P en una pantalla sin zona de papel imprime la pantalla. En los diseños oscuros (Órbita, Pulso)
+   el contenedor vuelve a poner sus colores con !important y la hoja salía negra; sin «gráficos de fondo» el texto claro
+   casi no se veía. El papel siempre en claro. Pesa un poco más que la regla de Órbita (lleva «body»). */
+@media print {
+  html[data-la-diseno]:not(.ticket-printing):not(:has(.zona-impresion)) body #root [data-la-contenedor] {
+    color-scheme: light;
+    --c-bg: #FFFFFF !important;
+    --c-surface: #FFFFFF !important;
+    --c-ink: #17241C !important;
+    --c-ink-soft: #4F5B55 !important;
+    --c-line: #8A938C !important;
+    --c-border-control: #8A938C !important;
+    --c-divider: #DDD8CA !important;
+    --c-badge-ring: transparent !important;
+    --c-accent: #6E5420 !important;
+    --c-accent-fill: #6E5420 !important;
+    --c-on-accent: #FFFFFF !important;
+    --c-accent-soft: #F1E7CE !important;
+    --c-amber: #7A5A18 !important;
+    --c-amber-fill: #7A5A18 !important;
+    --c-on-amber: #FFFFFF !important;
+    --c-amber-soft: #F6EAD2 !important;
+    --c-red: #A3392D !important;
+    --c-red-fill: #A3392D !important;
+    --c-on-red: #FFFFFF !important;
+    --c-red-soft: #F7E5E1 !important;
+    --c-green: #2F6B45 !important;
+    --c-green-soft: #E3F0E6 !important;
+    --c-chrome: #FFFFFF !important;
+    background: #FFFFFF !important;
+    color: #17241C !important;
+  }
 }

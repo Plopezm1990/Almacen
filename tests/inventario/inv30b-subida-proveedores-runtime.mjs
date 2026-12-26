@@ -90,7 +90,7 @@ const L = (id) => ({ id, empresaId: 'E1', nombre: id });
 }
 // 4. el puente pide la versión nueva
 const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
-check('4. index.html pide una versión del puente de almacenamiento con este cambio (inv30c o posterior)', /index-storage-bootstrap\.js\?v=(inv30c-20261223|inv16e-20261224|aviso-guardado-20261224|inv16f-20261224|lst1-20261226)/.test(html));
+check('4. index.html pide una versión del puente de almacenamiento con este cambio (inv30c o posterior)', /index-storage-bootstrap\.js\?v=(inv30c-20261223|inv16e-20261224|aviso-guardado-20261224|inv16f-20261224|lst1-20261226|ap1a-20261226)/.test(html));
 
 console.log(`\nINV30B_SUBIDA=${fallos ? 'FAIL (' + fallos + ')' : 'PASS'}`);
 process.exit(fallos ? 1 : 0);

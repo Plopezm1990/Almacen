@@ -116,39 +116,17 @@
     Array.prototype.forEach.call(bottom.querySelectorAll(":scope > button, :scope > a"), function (button) {
       button.setAttribute("data-la-orbita-nav-item", "");
       button.classList.add("la-orbita-bottom-item");
-      /* Los handlers pertenecen al componente React; solo conservamos una
-         marca semántica para que el shell pueda buscar y pintar el activo. */
-      if (!button.dataset.laOrbitaBound) {
-        button.dataset.laOrbitaBound = "1";
-        button.addEventListener("click", function () {
-          Array.prototype.forEach.call(bottom.querySelectorAll("[data-la-orbita-nav-item]"), function (item) {
-            item.removeAttribute("aria-current");
-          });
-          button.setAttribute("aria-current", "page");
-        });
-      }
+      /* AP-1A (AP-10): qué pestaña está encendida lo dice la pantalla (aria-current según la pantalla abierta, también «Más»).
+         El marco ya no lo toca: al pulsar dejaba encendida la anterior y se peleaba con la pantalla. */
     });
   }
 
   function sincronizarBarraInferior(bottom, ruta) {
-    if (!bottom) return;
-    var patrones = {
-      inicio: /inicio|panel general|dashboard/i,
-      tpv: /tpv|venta|sala/i,
-      cocina: /cocina/i,
-      caja: /caja|arqueo/i,
-      personal: /fichaje|personal|empleado/i
-    };
-    var patron = patrones[ruta];
-    if (!patron) return;
-    var encontrado = Array.prototype.slice.call(bottom.querySelectorAll("[data-la-orbita-nav-item]"))
-      .find(function (item) { return patron.test(textoVisible(item)); });
-    if (!encontrado) return;
-    Array.prototype.forEach.call(bottom.querySelectorAll("[data-la-orbita-nav-item]"), function (item) {
-      if (item === encontrado) item.setAttribute("aria-current", "page");
-      else item.removeAttribute("aria-current");
-    });
+    /* AP-1A (AP-10): antes adivinaba la pestaña por el texto y la ruta, y si no la reconocía dejaba encendida la anterior.
+       La pantalla ya marca la suya (y «Más» cuando la pantalla no está en la barra); aquí no hay nada que hacer. */
+    return { bottom: bottom, ruta: ruta };
   }
+
 
   function contextoActual() {
     var selector = selectorsContexto()[0];

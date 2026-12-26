@@ -226,7 +226,7 @@ const sinServidor = (lista) => (lista || []).filter((m) => m._pm07Servidor !== t
 }
 
 const index = await readFile(new URL("../../index.html", import.meta.url), "utf8");
-check("9. index.html pide la versión nueva del almacenamiento", /index-storage-bootstrap\.js\?v=lst1-20261226/.test(index));
+check("9. index.html pide la versión nueva del almacenamiento", /index-storage-bootstrap\.js\?v=(lst1-20261226|ap1a-20261226)/.test(index));
 
 if (fallos) { console.log(`\n${fallos} comprobación(es) fallida(s)`); process.exit(1); }
 console.log("\nINV-16 paso 5c (tope de los movimientos en el equipo): todo correcto");

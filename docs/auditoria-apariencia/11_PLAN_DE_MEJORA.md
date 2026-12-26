@@ -26,6 +26,8 @@
 | Fase 6 · Belleza | 38 |
 | **Total** | **479,5** |
 
+**Avance:** la 1A está hecha en la rama ([13 Entrega 1A](13_ENTREGA_1A.md)). Falta probarla en QA y publicarla.
+
 La fase 1 se puede publicar sola. Es la que recomendamos hacer ya. El orden de la 4 a la 6 se puede cambiar.
 
 ## Fase 1 · Que nada falle

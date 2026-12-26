@@ -574,7 +574,7 @@
     if (!el) {
       el = document.createElement("div");
       el.id = "estado-guardado";
-      el.style.cssText = "position:fixed;bottom:8px;right:8px;padding:5px 11px;border-radius:14px;font-family:sans-serif;font-size:11px;z-index:9998;pointer-events:none;opacity:0.9;";
+      el.style.cssText = "position:fixed;bottom:8px;right:8px;padding:5px 11px;border-radius:14px;font-family:sans-serif;font-size:12px;z-index:9998;pointer-events:none;opacity:0.9;";
       document.body.appendChild(el);
     }
     var sinSubir = pendientes().filter(pendienteEsDelContexto).length;

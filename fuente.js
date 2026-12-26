@@ -109390,8 +109390,15 @@ function GestionAlmacen() {
         @media print {
           @page { size: A4; margin: 12mm; }
           html, body, #root { margin: 0 !important; padding: 0 !important; height: var(--ticket-print-height, auto) !important; max-height: var(--ticket-print-height, none) !important; overflow: hidden !important; background: #fff !important; }
-          body * { visibility: hidden !important; }
+          /* AP-1A (AP-08): se oculta todo solo si hay algo que imprimir (.zona-impresion). Sin zona, sale la pantalla sin menú (más abajo). */
+          body:where(:has(.zona-impresion)) * { visibility: hidden !important; } /* :where = mismo peso que «body *»: .zona-impresion sigue ganando */
           .zona-impresion, .zona-impresion * { visibility: visible !important; }
+          /* AP-1A (AP-01): el ticket se reimprime también desde listas con desplazamiento propio («Ver historial completo»). Lo que lo
+             contiene deja de desplazarse y de recortar: así el ticket queda arriba de la hoja y no fuera de ella (salía en blanco). */
+          html.ticket-printing body *:has(.modal-ticket-impresion) {
+            position: static !important; overflow: visible !important; transform: none !important;
+            filter: none !important; contain: none !important; max-height: none !important;
+          }
           .modal-ticket-impresion {
      position: absolute !important;
             inset: auto !important;
@@ -109473,8 +109480,8 @@ function GestionAlmacen() {
           html:not(.ticket-printing) .zona-impresion .grid > *,
           html:not(.ticket-printing) .zona-impresion li,
           html:not(.ticket-printing) .zona-impresion tr { break-inside: avoid; page-break-inside: avoid; }
-          html:not(.ticket-printing) .zona-impresion table,
-          html:not(.ticket-printing) .zona-impresion table.la-tabla-fichas { display: table !important; width: 100% !important; border-collapse: collapse; }
+          html:not(.ticket-printing) .zona-impresion table:not(.solo-pantalla-h60),
+          html:not(.ticket-printing) .zona-impresion table.la-tabla-fichas:not(.solo-pantalla-h60) { display: table !important; width: 100% !important; border-collapse: collapse; }
           html:not(.ticket-printing) .zona-impresion table.la-tabla-fichas > thead { display: table-header-group !important; }
           html:not(.ticket-printing) .zona-impresion table.la-tabla-fichas > tbody { display: table-row-group !important; }
           html:not(.ticket-printing) .zona-impresion table.la-tabla-fichas > tbody > tr { display: table-row !important; margin: 0 !important; padding: 0 !important; border: 0 !important; border-bottom: 1px solid #E2DBC7 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; }
@@ -109498,6 +109505,14 @@ function GestionAlmacen() {
           html:not(.ticket-printing) .zona-impresion th.text-center { text-align: center !important; }
           /* Cajas con scroll propio dentro del informe (p. ej. la tabla del inventario ciego): en el papel no hay scroll, se ve todo. */
           html:not(.ticket-printing) .zona-impresion [style*="overflow"] { overflow: visible !important; max-height: none !important; }
+          /* AP-1A (AP-08): Ctrl+P en una pantalla sin zona de papel (Caja, TPV, Cocina...) sacaba una hoja en blanco. Ahora sale la
+             pantalla entera, sin menú, cabecera, barra de abajo ni avisos flotantes. */
+          html:not(.ticket-printing):not(:has(.zona-impresion)) :is(aside, .la-orbita-sidebar, .la-orbita-header, .la-orbita-pestanas, [data-la-barra-inferior], .no-imprimir, #estado-guardado, #la-ed-lanzador) { display: none !important; }
+          html:not(.ticket-printing):not(:has(.zona-impresion)),
+          html:not(.ticket-printing):not(:has(.zona-impresion)) :is(body, #root, #root *:has(main), main) {
+            height: auto !important; min-height: 0 !important; max-height: none !important;
+            overflow: visible !important; position: static !important; display: block !important;
+          }
           /* Lo impreso siempre en claro, sin importar el tema activo en pantalla */
           :root, [data-tema="oscuro"], [data-tema="claro"] {
             --c-bg: #F7F3E9 !important;
@@ -117856,6 +117871,8 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
       const localId = localActivoId || null;
       if (!empresaId || !localId) throw new Error("contexto_local_requerido");
       const supabase = await window.getSupabaseClient();
+      // AP-1A (AP-12): en modo local no hay servidor. Antes se veía «Cannot read properties of null (reading 'from')».
+      if (!supabase || typeof supabase.from !== "function") return { ok: false, error: "Estás trabajando solo en este equipo. Para abrir una caja, inicia sesión." };
       const [cajas, sesiones] = await Promise.all([
         supabase.from("cajas_fisicas").select("id,nombre").eq("empresa_id", empresaId).eq("local_id", localId).eq("activo", true).order("nombre", { ascending: true }),
         supabase.from("caja_sesiones").select("caja_id,estado").eq("empresa_id", empresaId).eq("local_id", localId).in("estado", ["PREPARANDO_APERTURA", "ABIERTA", "EN_CIERRE", "CIERRE_PROVISIONAL"])
@@ -117876,6 +117893,8 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
       if (!empresaId || !localId) throw new Error("contexto_local_requerido");
       if (!Number.isFinite(fondo) || fondo < 0) throw new Error("fondo_inicial_invalido");
       const supabase = await window.getSupabaseClient();
+      // AP-1A (AP-12): en modo local no hay servidor. Antes se veía «Cannot read properties of null (reading 'from')».
+      if (!supabase || typeof supabase.from !== "function") return { ok: false, error: "Estás trabajando solo en este equipo. Para abrir una caja, inicia sesión." };
       const contexto = await contextoTerminalA02(supabase, empresaId, localId, { permitirSinSesion: true });
       // Releer al confirmar: una selección antigua nunca autoriza otra caja/local.
       const resultado = await listarCajasAperturaC01();
@@ -122082,8 +122101,10 @@ function NavInferiorOrbitaEspacios({ tab, setTab, grupos, pestanasFijas, mostrar
   const contenidoTodos = vista === "todos" ? h("section", { className: "la-orbita-mobile-directory-detail", "aria-label": "Todos los módulos" }, h("button", { type: "button", className: "la-orbita-mobile-back", onClick: () => setVista("espacios") }, "‹ Volver"), h("div", { className: "la-orbita-mobile-directory-title" }, "Todos los módulos"), modelo.todosLosModulos.map(renderModulo)) : contenido;
   const selectorEspacios = h("div", { className: "la-orbita-mobile-space-switcher", role: "group", "aria-label": "Espacio" }, modelo.espacios.map((espacio) => h("button", { key: espacio.id, type: "button", "aria-pressed": espacio.id === espacioId, className: espacio.id === espacioId ? "is-active" : "", onClick: () => { setEspacioId(espacio.id); setVista("espacios"); setModulo(null); } }, espacio.titulo)));
   const contenidoModal = vista === "espacios" ? h(import_react4.default.Fragment, null, selectorEspacios, contenidoTodos) : contenidoTodos;
+  // AP-1A (AP-44): si la pantalla abierta no está en la barra, se enciende «Más» (antes no se encendía ninguna).
+  const masActivoAP1A = !pestanasFijas.some((p) => p.id === tab);
   return h(import_react4.default.Fragment, null,
-    h("div", { "data-la-barra-inferior": "", className: "md:hidden flex shrink-0 la-orbita-bottom-nav", style: { background: C2.surface, borderTop: `1px solid ${C2.line}` } }, pestanasFijas.map((it2) => { const Icon2 = it2.icon; const active = tab === it2.id; return h("button", { key: it2.id, type: "button", "aria-current": active ? "page" : undefined, onClick: () => setTab(it2.id), className: "flex-1 flex flex-col items-center gap-0.5 py-2 relative", style: { minHeight: 48 } }, active && h("span", { className: "absolute top-0 left-1/2 -translate-x-1/2 rounded-b", style: { width: 22, height: 2.5, background: C2.accentFill } }), h(Icon2, { size: 20, color: active ? C2.accent : C2.inkSoft }), h("span", { className: "text-[10.5px] font-medium", style: { color: active ? C2.accent : C2.inkSoft } }, ETIQUETA_PESTANA[it2.id] || it2.label)); }), h("button", { type: "button", onClick: abrirDirectorio, className: "flex-1 flex flex-col items-center gap-0.5 py-2", style: { minHeight: 48 } }, h(Ellipsis, { size: 20, color: C2.inkSoft }), h("span", { className: "text-[10.5px] font-medium", style: { color: C2.inkSoft } }, "Más"))),
+    h("div", { "data-la-barra-inferior": "", className: "md:hidden flex shrink-0 la-orbita-bottom-nav", style: { background: C2.surface, borderTop: `1px solid ${C2.line}` } }, pestanasFijas.map((it2) => { const Icon2 = it2.icon; const active = tab === it2.id; return h("button", { key: it2.id, type: "button", "aria-current": active ? "page" : undefined, onClick: () => setTab(it2.id), className: "flex-1 flex flex-col items-center gap-0.5 py-2 relative", style: { minHeight: 48 } }, active && h("span", { className: "absolute top-0 left-1/2 -translate-x-1/2 rounded-b", style: { width: 22, height: 2.5, background: C2.accentFill } }), h(Icon2, { size: 20, color: active ? C2.accent : C2.inkSoft }), h("span", { className: "text-[10.5px] font-medium", style: { color: active ? C2.accent : C2.inkSoft } }, ETIQUETA_PESTANA[it2.id] || it2.label)); }), h("button", { type: "button", onClick: abrirDirectorio, "aria-current": masActivoAP1A ? "page" : undefined, className: "flex-1 flex flex-col items-center gap-0.5 py-2", style: { minHeight: 48 } }, h(Ellipsis, { size: 20, color: masActivoAP1A ? C2.accent : C2.inkSoft }), h("span", { className: "text-[10.5px] font-medium", style: { color: masActivoAP1A ? C2.accent : C2.inkSoft } }, "Más"))),
     abierto && h(Modal, { onClose: () => { setAbierto(false); setVista("espacios"); setModulo(null); }, title: vista === "modulo" && modulo ? modulo.titulo : vista === "todos" ? "Todos los módulos" : "Más" }, contenidoModal)
   );
 }
@@ -122126,12 +122147,14 @@ function NavInferior({ tab, setTab, grupos, pestanasFijas, mostrarEnlaceDevoluci
     import_react4.default.createElement("div", { key: "herramientas-titulo", className: "la-orbita-more-title text-[11px] font-semibold uppercase tracking-wide mb-1", style: { color: C2.inkSoft } }, "Herramientas"),
     import_react4.default.createElement("div", { key: "herramientas-items", className: "la-orbita-more-grid" }, accionesHerramientas.map((accion) => import_react4.default.createElement("button", { key: accion.id, type: "button", onClick: accion.onPick, className: "w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-left mb-1", style: { background: C2.bg, color: C2.ink } }, [import_react4.default.createElement(accion.icon, { key: "icon", size: 17, color: C2.inkSoft }), import_react4.default.createElement("span", { key: "label", className: "text-[13px] font-medium" }, accion.label)])))
   ]);
+  // AP-1A (AP-10): la barra dice qué pantalla está abierta, y «Más» si no está en la barra (antes lo adivinaba el marco por el texto).
+  const masActivoAP1A = !pestanasFijas.some((p) => p.id === tab);
   return /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement("div", { "data-la-barra-inferior": "", className: "md:hidden flex shrink-0", style: { background: C2.surface, borderTop: `1px solid ${C2.line}` } }, pestanasFijas.map((it2) => {
     const Icon2 = it2.icon;
     const active = tab === it2.id;
     return /* @__PURE__ */ import_react4.default.createElement(
       "button",
-      { key: it2.id, onClick: () => setTab(it2.id), className: "flex-1 flex flex-col items-center gap-0.5 py-2 relative", style: { minHeight: 48 } },
+      { key: it2.id, type: "button", "aria-current": active ? "page" : undefined, onClick: () => setTab(it2.id), className: "flex-1 flex flex-col items-center gap-0.5 py-2 relative", style: { minHeight: 48 } },
       active && /* @__PURE__ */ import_react4.default.createElement("span", { className: "absolute top-0 left-1/2 -translate-x-1/2 rounded-b", style: { width: 22, height: 2.5, background: C2.accentFill } }),
       /* @__PURE__ */ import_react4.default.createElement(Icon2, { size: 20, color: active ? C2.accent : C2.inkSoft }),
       /* @__PURE__ */ import_react4.default.createElement("span", { className: "text-[10.5px] font-medium", style: { color: active ? C2.accent : C2.inkSoft } }, ETIQUETA_PESTANA[it2.id] || it2.label),
@@ -122139,9 +122162,10 @@ function NavInferior({ tab, setTab, grupos, pestanasFijas, mostrarEnlaceDevoluci
     );
   }), /* @__PURE__ */ import_react4.default.createElement(
     "button",
-    { onClick: () => setAbierto(true), className: "flex-1 flex flex-col items-center gap-0.5 py-2 relative", style: { minHeight: 48 } },
-    /* @__PURE__ */ import_react4.default.createElement(Ellipsis, { size: 20, color: C2.inkSoft }),
-    /* @__PURE__ */ import_react4.default.createElement("span", { className: "text-[10.5px] font-medium", style: { color: C2.inkSoft } }, "M\xE1s"),
+    { type: "button", "aria-current": masActivoAP1A ? "page" : undefined, onClick: () => setAbierto(true), className: "flex-1 flex flex-col items-center gap-0.5 py-2 relative", style: { minHeight: 48 } },
+    masActivoAP1A && /* @__PURE__ */ import_react4.default.createElement("span", { className: "absolute top-0 left-1/2 -translate-x-1/2 rounded-b", style: { width: 22, height: 2.5, background: C2.accentFill } }),
+    /* @__PURE__ */ import_react4.default.createElement(Ellipsis, { size: 20, color: masActivoAP1A ? C2.accent : C2.inkSoft }),
+    /* @__PURE__ */ import_react4.default.createElement("span", { className: "text-[10.5px] font-medium", style: { color: masActivoAP1A ? C2.accent : C2.inkSoft } }, "M\xE1s"),
     hayBadgeEnOtros && /* @__PURE__ */ import_react4.default.createElement("span", { className: "absolute top-1.5 right-[28%] w-2 h-2 rounded-full", style: { background: C2.red } })
   )), abierto && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => setAbierto(false), title: "M\xE1s" }, orbitaMenu.map(renderOrbitaGrupo), accionesHerramientas.length > 0 && renderHerramientas()));
 }
@@ -131636,7 +131660,8 @@ function Facturas({ albaranes = [], facturasDirectas = [], pagosFacturas = [], p
     !mostrarAlta && mensaje && h("div", { className: "text-[12px] mb-3", style: { color: C2.accent } }, mensaje),
     borradores.length > 0 && h(Card, { className: "mb-3", style: { background: C2.amberSoft, border: "none" } }, h("div", { className: "text-[13px] font-semibold mb-2" }, `Borradores pendientes (${borradores.length})`), borradores.map((f22) => h("div", { key: f22.id, className: "flex items-center justify-between gap-2 py-2", style: { borderTop: `1px solid ${C2.line}` } }, h("div", { className: "text-[11.5px]" }, h("div", { className: "font-semibold" }, f22.numeroFactura || f22.concepto || "Factura sin número"), h("div", { style: { color: C2.inkSoft } }, `${f22.fecha || "sin fecha"} · ${f22.albaranesImportados?.length || 0} albarán(es)`)), h(Btn, { small: true, variant: "ghost", onClick: () => abrirBorrador(f22) }, "Revisar")))),
     h(Card, { className: "mb-3" }, h(Field, { label: "Mes" }, h(Input, { type: "month", value: mes, onChange: (e2) => setMes(e2.target.value) }))),
-    h(Card, { className: "mb-4", style: { background: C2.chrome, color: "#fff" } }, h("div", { className: "text-[11px] tracking-wide uppercase", style: { color: "#9CB6A9" } }, "Total del mes"), h("div", { className: "grid grid-cols-3 gap-3 mt-3" }, [["Base", totalMes.base], ["IVA", totalMes.iva], ["Total", totalMes.total]].map(([label, valor]) => h("div", { key: label }, h("div", { className: "text-[11px]", style: { color: "#9CB6A9" } }, label), h("div", { className: "mono text-[18px] font-semibold" }, `€${fmt(valor)}`)))), h("div", { className: "text-[11px] mt-3", style: { color: "#9CB6A9" } }, `${delMes.length} factura(s) confirmada(s)`)),
+    // AP-1A (AP-02): colores comunes. Antes: cifras blancas sobre la tarjeta clara que pone el diseño (1,01:1, no se veían).
+    h(Card, { className: "mb-4" }, h("div", { className: "text-[12px] font-semibold tracking-wide uppercase", style: { color: C2.inkSoft } }, "Total del mes"), h("div", { className: "grid grid-cols-3 gap-3 mt-3" }, [["Base", totalMes.base], ["IVA", totalMes.iva], ["Total", totalMes.total]].map(([label, valor]) => h("div", { key: label }, h("div", { className: "text-[12px]", style: { color: C2.inkSoft } }, label), h("div", { className: "mono text-[18px] font-semibold", style: { color: C2.ink } }, `€${fmt(valor)}`)))), h("div", { className: "text-[12px] mt-3", style: { color: C2.inkSoft } }, `${delMes.length} factura(s) confirmada(s)`)),
     delMes.length === 0 ? h(Empty, { text: "No hay facturas confirmadas en este mes." }) : delMes.map((f22) => h(Card, { key: f22.id, className: "mb-2" }, h("div", { className: "flex items-start justify-between gap-2" }, h("div", null, h("div", { className: "text-[13px] font-semibold" }, f22.proveedorNombre), h("div", { className: "text-[11px]", style: { color: C2.inkSoft } }, `${f22.numero} · ${f22.fecha || "sin fecha"}${f22.albaranesVinculados?.length ? ` · ${f22.albaranesVinculados.length} albarán(es)` : ""}`)), h("div", { className: "mono font-semibold" }, `€${fmt(f22.total)}`)), h("div", { className: "mt-2" }, h(Btn, { small: true, variant: "ghost", onClick: () => f22.tipoOrigen === "albaran" ? irAAlbaran?.(f22.idReal) : irAFacturaDirecta?.(f22.idReal) }, "Ver detalle"))))
   );
 }
