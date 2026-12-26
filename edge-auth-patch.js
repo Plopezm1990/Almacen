@@ -472,6 +472,12 @@
     "freidoras", "registrosAceite", "traspasos"
   ];
 
+  // AP-56: cargo técnico «Cocina». Las mismas claves que le deja guardar el servidor
+  // (private.plataforma_kv_rol_puede, migración 20261231100000_ap56_cargo_cocina.sql).
+  var CLAVES_COCINA = [
+    "pedidos", "conteos", "albaranes", "catalogoProv", "ordenesProduccion"
+  ];
+
   var CLAVES_SOLO_PROPIETARIO = [
     "historialRespaldos", "gastosGenerales", "empleados", "clientes",
     "encargos", "pinPropietario", "facturasDirectas", "nominas",
@@ -491,6 +497,7 @@
     CLAVES_ENCARGADO,
     CLAVES_CAJERO,
     CLAVES_CHURRERO,
+    CLAVES_COCINA,
     CLAVES_SOLO_PROPIETARIO
   ]);
 
@@ -505,6 +512,7 @@
     if (rol === "Encargado" && estaEn(CLAVES_ENCARGADO, key)) return true;
     if (rol === "Cajero/a" && estaEn(CLAVES_CAJERO, key)) return true;
     if (rol === "Churrero/a" && estaEn(CLAVES_CHURRERO, key)) return true;
+    if (rol === "Cocina" && estaEn(CLAVES_COCINA, key)) return true;
     return false;
   }
 
@@ -517,6 +525,7 @@
     if (rol === "Encargado" && estaEn(CLAVES_ENCARGADO, key)) return true;
     if (rol === "Cajero/a" && estaEn(CLAVES_CAJERO, key)) return true;
     if (rol === "Churrero/a" && estaEn(CLAVES_CHURRERO, key)) return true;
+    if (rol === "Cocina" && estaEn(CLAVES_COCINA, key)) return true;
     return false;
   }
 
@@ -996,10 +1005,10 @@ function avisarModoLocalNoGuarda(key) {
       if (!(await permisoConsultaPM13(contexto, "PM13_PERSONAL_CONSULTAR"))) return respuestaStorage(key, []);
       return respuestaStorage(key, Array.isArray(contexto.empleadosFichaje) ? contexto.empleadosFichaje : []);
     }
-    if (key === "proveedores" && (rol === "Cajero/a" || rol === "Churrero/a")) {
+    if (key === "proveedores" && (rol === "Cajero/a" || rol === "Churrero/a" || rol === "Cocina")) {
       return respuestaStorage(key, Array.isArray(contexto.proveedores) ? contexto.proveedores : []);
     }
-    if (key === "fichasCosto" && rol === "Churrero/a") {
+    if (key === "fichasCosto" && (rol === "Churrero/a" || rol === "Cocina")) {
       return respuestaStorage(key, Array.isArray(contexto.fichasProduccion) ? contexto.fichasProduccion : []);
     }
     if (key === "encargos" && rol === "Cajero/a") {
@@ -1034,8 +1043,8 @@ function avisarModoLocalNoGuarda(key) {
     if (rol !== "Propietario") {
       var resumenSoloLectura =
         key === "empleados" ||
-        (key === "proveedores" && (rol === "Cajero/a" || rol === "Churrero/a")) ||
-        (key === "fichasCosto" && rol === "Churrero/a") ||
+        (key === "proveedores" && (rol === "Cajero/a" || rol === "Churrero/a" || rol === "Cocina")) ||
+        (key === "fichasCosto" && (rol === "Churrero/a" || rol === "Cocina")) ||
         (key === "encargos" && rol === "Cajero/a");
       if (resumenSoloLectura || !puedeEscribir(rol, key)) {
         return { key: key, value: value, shared: false };

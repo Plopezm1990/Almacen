@@ -502,6 +502,8 @@ const EXCLUIDAS = new Set([
   '20261229100000_inv14_lotes.sql',
   // APAR-5: leer el historial de la apariencia de la empresa (auditoría de apariencia, entrega 5, 26/12).
   '20261230100000_apar5_apariencia_historial.sql',
+  // AP-56: cargo técnico «Cocina» (auditoría de apariencia, entrega 2D, 26/12).
+  '20261231100000_ap56_cargo_cocina.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----

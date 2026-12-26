@@ -7,6 +7,7 @@ const ROLES_VALIDOS = new Set([
   "Camarero/a",
   "Cajero/a",
   "Churrero/a",
+  "Cocina",
 ]);
 
 function origenPermitido(origen: string) {

@@ -1,13 +1,13 @@
 # 18 · Entrega 2D · Caja, fichar y cargos
 
-Fecha: 26/12/2026. Estado: la parte 1 (Caja) y el fichaje de la parte 2 (AP-30) están hechos en la rama `claude/determined-noether-ezmebw`. El cargo «Cocina» (AP-56) espera una decisión del propietario: ver [«Cargo «Cocina» (AP-56)»](#cargo-cocina-ap-56-decisión-pendiente). Falta probar en QA y publicar (cada paso con permiso).
+Fecha: 26/12/2026. Estado: la parte 1 (Caja) y el fichaje de la parte 2 (AP-30) están hechos en la rama `claude/determined-noether-ezmebw`. El cargo «Cocina» (AP-56): el propietario eligió la opción A y se hizo como entrega aparte, ver [19 Entrega «Cargo Cocina»](19_ENTREGA_CARGO_COCINA.md). Falta probar en QA y publicar (cada paso con permiso).
 
 Todo se midió en este equipo, con datos inventados («Café Demo»). No se tocó QA ni producción. El modo local no tiene sesiones de caja en el servidor. Para ver el recorrido completo, se simuló dentro del navegador un servidor de caja falso: abrir, iniciar el cierre, contar, explicar la diferencia y cerrar.
 
 La 2D tiene dos partes:
 
 - **Parte 1 (esta):** AP-07 (el cierre de caja estaba escondido en la Cocina), AP-55 (la tarjeta «Abrir caja» hablaba de sesión y arqueo) y AP-29 (la barra de abajo del cajero).
-- **Parte 2:** AP-30 (cada empleado ficha solo él, con su botón grande): **hecho**, ver [«Parte 2: fichar (AP-30)»](#parte-2-fichar-ap-30). AP-56 (cargo «Cocina»): **pendiente de decisión**. Es mucho más grande de lo previsto.
+- **Parte 2:** AP-30 (cada empleado ficha solo él, con su botón grande): **hecho**, ver [«Parte 2: fichar (AP-30)»](#parte-2-fichar-ap-30). AP-56 (cargo «Cocina»): **hecho como entrega aparte** (opción A), ver [19 Entrega «Cargo Cocina»](19_ENTREGA_CARGO_COCINA.md).
 
 ## Decisiones del propietario que se dan por buenas
 
@@ -96,6 +96,8 @@ Además:
 - Manifiesto: 602 pruebas, 582 activas, 483 de Node.
 
 ## Cargo «Cocina» (AP-56): decisión pendiente
+
+**Decisión (26/12/2026):** el propietario eligió la **A**. Está hecha en la rama: ver [19 Entrega «Cargo Cocina»](19_ENTREGA_CARGO_COCINA.md). Lo de abajo es el estudio que se hizo antes de decidir.
 
 El plan pedía un cargo «Cocina» que vea Inicio, Cocina, Producción, Recepción, Conteo, Mermas y Fichar. Estaba estimado en 4 horas. Al estudiarlo, es bastante más:
 

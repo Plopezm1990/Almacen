@@ -523,7 +523,8 @@ async function parte2() {
 
   try {
     // roles retirados
-    ok('R1 los tres roles retirados no están en la lista de alta', mod.NOMBRES_ROLES_ALTA.join('|') === 'Camarero/a|Cajero/a|Encargado' && mod.ROLES_RETIRADOS.length === 3 && mod.NOMBRES_ROLES.includes('Churrero/a'), mod.NOMBRES_ROLES_ALTA);
+    // AP-56 (26/12/2026): el cargo técnico «Cocina» también se puede asignar a alguien nuevo.
+    ok('R1 los tres roles retirados no están en la lista de alta', mod.NOMBRES_ROLES_ALTA.join('|') === 'Camarero/a|Cajero/a|Cocina|Encargado' && mod.ROLES_RETIRADOS.length === 3 && mod.NOMBRES_ROLES.includes('Churrero/a'), mod.NOMBRES_ROLES_ALTA);
 
     llamadas = []; respuestaCaps = caps({ Propietario: true, Encargado: false, 'Cajero/a': false, 'Camarero/a': false });
     await montarCocina('Propietario');

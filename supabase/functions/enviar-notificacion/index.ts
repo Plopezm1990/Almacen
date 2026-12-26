@@ -36,9 +36,9 @@ const ROLES_DESTINO: Record<string, string[]> = {
   "Prefiltro completado": ["Propietario", "Encargado"],
   "Caja descuadrada": ["Propietario", "Encargado", "Cajero/a"],
   "Caja cerrada, ahora desactualizada": ["Propietario", "Encargado", "Cajero/a"],
-  "Stock bajo": ["Propietario", "Encargado", "Churrero/a"],
-  "Lote caducado": ["Propietario", "Encargado", "Churrero/a"],
-  "Lote a punto de caducar": ["Propietario", "Encargado", "Churrero/a"],
+  "Stock bajo": ["Propietario", "Encargado", "Churrero/a", "Cocina"],
+  "Lote caducado": ["Propietario", "Encargado", "Churrero/a", "Cocina"],
+  "Lote a punto de caducar": ["Propietario", "Encargado", "Churrero/a", "Cocina"],
   "Error en el programa": ["Propietario", "Encargado"],
 };
 

@@ -43642,6 +43642,15 @@ var init_index_es = __esm({
     "registrosAceite",
     "traspasos"
   ];
+  // AP-56: cargo técnico «Cocina». Las mismas claves que le deja guardar el servidor
+  // (private.plataforma_kv_rol_puede, migración 20261231100000_ap56_cargo_cocina.sql).
+  var CLAVES_COCINA = [
+    "pedidos",
+    "conteos",
+    "albaranes",
+    "catalogoProv",
+    "ordenesProduccion"
+  ];
   var CLAVES_SOLO_PROPIETARIO = [
     "historialRespaldos",
     "gastosGenerales",
@@ -43668,6 +43677,7 @@ var init_index_es = __esm({
     CLAVES_ENCARGADO,
     CLAVES_CAJERO,
     CLAVES_CHURRERO,
+    CLAVES_COCINA,
     CLAVES_SOLO_PROPIETARIO
   ]);
   function estaEn(lista, key) {
@@ -43680,6 +43690,7 @@ var init_index_es = __esm({
     if (rol === "Encargado" && estaEn(CLAVES_ENCARGADO, key)) return true;
     if (rol === "Cajero/a" && estaEn(CLAVES_CAJERO, key)) return true;
     if (rol === "Churrero/a" && estaEn(CLAVES_CHURRERO, key)) return true;
+    if (rol === "Cocina" && estaEn(CLAVES_COCINA, key)) return true;
     return false;
   }
   function puedeEscribir(rol, key) {
@@ -43689,6 +43700,7 @@ var init_index_es = __esm({
     if (rol === "Encargado" && estaEn(CLAVES_ENCARGADO, key)) return true;
     if (rol === "Cajero/a" && estaEn(CLAVES_CAJERO, key)) return true;
     if (rol === "Churrero/a" && estaEn(CLAVES_CHURRERO, key)) return true;
+    if (rol === "Cocina" && estaEn(CLAVES_COCINA, key)) return true;
     return false;
   }
   async function clienteSupabase() {
@@ -44068,10 +44080,10 @@ var init_index_es = __esm({
       if (!(await permisoConsultaPM13(contexto, "PM13_PERSONAL_CONSULTAR"))) return respuestaStorage(key, []);
       return respuestaStorage(key, Array.isArray(contexto.empleadosFichaje) ? contexto.empleadosFichaje : []);
     }
-    if (key === "proveedores" && (rol === "Cajero/a" || rol === "Churrero/a")) {
+    if (key === "proveedores" && (rol === "Cajero/a" || rol === "Churrero/a" || rol === "Cocina")) {
       return respuestaStorage(key, Array.isArray(contexto.proveedores) ? contexto.proveedores : []);
     }
-    if (key === "fichasCosto" && rol === "Churrero/a") {
+    if (key === "fichasCosto" && (rol === "Churrero/a" || rol === "Cocina")) {
       return respuestaStorage(key, Array.isArray(contexto.fichasProduccion) ? contexto.fichasProduccion : []);
     }
     if (key === "encargos" && rol === "Cajero/a") {
@@ -44111,7 +44123,7 @@ var init_index_es = __esm({
       return { key, value, shared: false };
     }
     if (rol !== "Propietario") {
-      var resumenSoloLectura = key === "empleados" || key === "proveedores" && (rol === "Cajero/a" || rol === "Churrero/a") || key === "fichasCosto" && rol === "Churrero/a" || key === "encargos" && rol === "Cajero/a";
+      var resumenSoloLectura = key === "empleados" || key === "proveedores" && (rol === "Cajero/a" || rol === "Churrero/a" || rol === "Cocina") || key === "fichasCosto" && (rol === "Churrero/a" || rol === "Cocina") || key === "encargos" && rol === "Cajero/a";
       if (resumenSoloLectura || !puedeEscribir(rol, key)) {
         return { key, value, shared: false };
       }
@@ -101412,6 +101424,8 @@ var ROLES_EMPLEADO = {
   "Camarero/a": ["dashboard", "venta", "cocina", "fichaje"],
   "Cajero/a": ["dashboard", "venta", "cocina", "fichaje", "caja", "devoluciones"],
   "Churrero/a": ["dashboard", "produccion", "aceite", "cocina", "fichaje", "recepcion", "conteo"],
+  // AP-56: cargo técnico «Cocina» (sustituye a Churrero/a). Sin caja, ventas ni aceite.
+  "Cocina": ["dashboard", "cocina", "produccion", "recepcion", "conteo", "mermas", "fichaje"],
   // Encargado ve todo lo de los tres puestos combinado, más lo que ya
   // tenía antes (pedidos, productos, proveedores) — es intencionadamente
   // el rol más amplio, sin llegar a las cifras de negocio del Propietario.
@@ -101469,6 +101483,7 @@ var TAB_PRIORITIES_MOVIL = {
   "Cajero/a": ["dashboard", "venta", "caja", "fichaje"],
   "Camarero/a": ["dashboard", "venta", "cocina", "fichaje"],
   "Churrero/a": ["dashboard", "produccion", "cocina", "fichaje"],
+  "Cocina": ["dashboard", "cocina", "produccion", "fichaje"],
   "B\xE1sico": ["dashboard", "venta", "fichaje"]
 };
 var ESTILO_IMPRESION_CLARO = {
@@ -103923,7 +103938,7 @@ function ConfigPermisos({ empresaId, localId, localNombre = "" }) {
       Card,
       { className: "mb-3" },
       h("div", { className: "font-semibold mb-1" }, "Roles retirados"),
-      h("div", { className: "text-[12px] mb-2", style: { color: C2.inkSoft } }, "Básico, Estándar y Churrero/a ya no se pueden asignar a nadie nuevo y no tienen ningún permiso. Si alguien aún los tiene, reasígnalo a Encargado, Cajero/a o Camarero/a desde Personal."),
+      h("div", { className: "text-[12px] mb-2", style: { color: C2.inkSoft } }, "Básico, Estándar y Churrero/a ya no se pueden asignar a nadie nuevo y no tienen ningún permiso. Si alguien aún los tiene, reasígnalo a Encargado, Cajero/a, Camarero/a o Cocina desde Personal."),
       h(Btn, { small: true, variant: "ghost", onClick: verRetirados, disabled: ocupado || cargandoRetirados }, cargandoRetirados ? "Buscando…" : "Ver quién tiene un rol retirado en este local"),
       retirados ? (retirados.personas || []).length === 0 ? h("div", { className: "text-[12px] mt-2" }, "Nadie tiene un rol retirado en este local.") : h(
         "ul",
@@ -105796,7 +105811,7 @@ function MfaMiCuenta() {
 }
 function MfaPoliticaCargos() {
   const h = import_react4.default.createElement;
-  const CARGOS_MFA = ["Propietario", "Encargado", "Cajero/a", "Camarero/a", "Churrero/a"];
+  const CARGOS_MFA = ["Propietario", "Encargado", "Cajero/a", "Camarero/a", "Churrero/a", "Cocina"];
   const [cargando, setCargando] = (0, import_react4.useState)(true);
   const [error, setError] = (0, import_react4.useState)("");
   const [aviso, setAviso] = (0, import_react4.useState)("");
@@ -106208,6 +106223,7 @@ function PoliticasDescuentos({ empresa = null, localId = "", localNombre = "", e
     "Cajero/a": crearPoliticaVacia("Cajero/a"),
     "Camarero/a": crearPoliticaVacia("Camarero/a"),
     "Churrero/a": crearPoliticaVacia("Churrero/a"),
+    "Cocina": crearPoliticaVacia("Cocina"),
     "Básico": crearPoliticaVacia("Básico")
   };
   const [politicas, setPoliticas] = (0, import_react4.useState)([]);
@@ -130223,7 +130239,7 @@ function SeleccionPersonal({ entrevistas, crearEntrevista, actualizarEntrevista,
   } }, "Eliminar"))), verResumenPrefiltro && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => setVerResumenPrefiltro(null), title: `Prefiltro \xB7 ${verResumenPrefiltro.candidato_nombre}` }, import_react4.default.createElement(ResumenPrefiltroNeutralPM17, { resumen: verResumenPrefiltro.resumen }), /* @__PURE__ */ import_react4.default.createElement(Card, null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] font-semibold mb-2" }, "Respuestas completas"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-1.5 text-[12px]" }, /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("b", null, "Nombre completo:"), " ", verResumenPrefiltro.respuestas?.nombreCompleto), /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("b", null, "Experiencia laboral:"), " ", verResumenPrefiltro.respuestas?.experienciaLaboral), /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("b", null, "Por qu\xE9 busca trabajo:"), " ", verResumenPrefiltro.respuestas?.motivoBusqueda), /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("b", null, "Experiencia en hosteler\xEDa/cara al p\xFAblico:"), " ", verResumenPrefiltro.respuestas?.experienciaHosteleria), /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("b", null, "Funciones en el \xFAltimo trabajo:"), " ", verResumenPrefiltro.respuestas?.funcionesUltimoTrabajo), /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("b", null, "Horarios rotativos y partidos:"), " ", verResumenPrefiltro.respuestas?.horariosRotativos), /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("b", null, "Disponibilidad inmediata:"), " ", verResumenPrefiltro.respuestas?.disponibilidadInmediata), /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("b", null, "Zona / barrio / c\xF3digo postal:"), " ", verResumenPrefiltro.respuestas?.zona), /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("b", null, "Motivo del inter\xE9s:"), " ", verResumenPrefiltro.respuestas?.motivoSanGines), /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("b", null, "DNI/NIE en regla:"), " ", verResumenPrefiltro.respuestas?.papeles), /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("b", null, "Tel\xE9fono:"), " ", verResumenPrefiltro.respuestas?.telefono), verResumenPrefiltro.respuestas?.preguntas && /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("b", null, "Preguntas del candidato:"), " ", verResumenPrefiltro.respuestas.preguntas)))), confirmarEliminarPrefiltro && /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => setConfirmarEliminarPrefiltro(null), title: "Eliminar prefiltro" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[13px] mb-2" }, "\xBFEliminar el prefiltro de ", /* @__PURE__ */ import_react4.default.createElement("b", null, confirmarEliminarPrefiltro.candidato_nombre), "?"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-4 p-3 rounded-lg", style: { background: C2.surfaceSoft, color: C2.inkSoft } }, confirmarEliminarPrefiltro.estado === "completado" ? "El enlace deja de funcionar y se borran tambi\xE9n las respuestas que envi\xF3. No se puede deshacer." : "El enlace deja de funcionar: si ya se lo mandaste, no podr\xE1 responder. No se puede deshacer."), errorBorrarPrefiltro ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-3", role: "alert", style: { color: C2.red } }, errorBorrarPrefiltro) : null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setConfirmarEliminarPrefiltro(null) }, "Volver"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "danger", onClick: borrarPrefiltro }, "S\xED, eliminar"))));
 }
 function ModalCrearCuenta({ empleado, cuentaForm, setCuentaForm, onCancelar, onCrear, error, creando, creadaOk }) {
-  return /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: onCancelar, title: "Crear cuenta de acceso" }, creadaOk ? /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-3" }, "Cuenta creada para ", /* @__PURE__ */ import_react4.default.createElement("b", null, cuentaForm.nombre), ". Comun\xEDcale el correo y la contrase\xF1a en persona o por WhatsApp \u2014 puede cambiarla luego."), /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: onCancelar }, "Entendido")) : /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-3", style: { color: C2.inkSoft } }, "Esto crea una cuenta de acceso real para ", empleado?.nombre, " \u2014 con correo y contrase\xF1a propios, no solo el PIN. T\xFA decides la contrase\xF1a inicial; el empleado podr\xE1 cambiarla despu\xE9s."), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Correo del empleado" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "email", value: cuentaForm.email, onChange: (e2) => setCuentaForm({ ...cuentaForm, email: e2.target.value }), placeholder: "nombre@ejemplo.com" })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Contrase\xF1a inicial (m\xEDnimo 8 caracteres)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "text", value: cuentaForm.password, onChange: (e2) => setCuentaForm({ ...cuentaForm, password: e2.target.value }), placeholder: "Se la comunicas t\xFA en persona" })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Rol" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: cuentaForm.rol, onChange: (e2) => setCuentaForm({ ...cuentaForm, rol: e2.target.value }), className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: `1px solid ${C2.line}`, background: C2.surface } }, /* @__PURE__ */ import_react4.default.createElement("option", { value: "Encargado" }, "Encargado"), /* @__PURE__ */ import_react4.default.createElement("option", { value: "Camarero/a" }, "Camarero/a"), /* @__PURE__ */ import_react4.default.createElement("option", { value: "Cajero/a" }, "Cajero/a"), /* @__PURE__ */ import_react4.default.createElement("option", { value: "Churrero/a" }, "Churrero/a"))), error && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mb-3", role: "alert", style: { color: C2.red } }, error), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: onCrear, disabled: creando }, creando ? "Creando\u2026" : "Crear cuenta"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: onCancelar, disabled: creando }, "Cancelar"))));
+  return /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: onCancelar, title: "Crear cuenta de acceso" }, creadaOk ? /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-3" }, "Cuenta creada para ", /* @__PURE__ */ import_react4.default.createElement("b", null, cuentaForm.nombre), ". Comun\xEDcale el correo y la contrase\xF1a en persona o por WhatsApp \u2014 puede cambiarla luego."), /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: onCancelar }, "Entendido")) : /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12.5px] mb-3", style: { color: C2.inkSoft } }, "Esto crea una cuenta de acceso real para ", empleado?.nombre, " \u2014 con correo y contrase\xF1a propios, no solo el PIN. T\xFA decides la contrase\xF1a inicial; el empleado podr\xE1 cambiarla despu\xE9s."), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Correo del empleado" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "email", value: cuentaForm.email, onChange: (e2) => setCuentaForm({ ...cuentaForm, email: e2.target.value }), placeholder: "nombre@ejemplo.com" })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Contrase\xF1a inicial (m\xEDnimo 8 caracteres)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "text", value: cuentaForm.password, onChange: (e2) => setCuentaForm({ ...cuentaForm, password: e2.target.value }), placeholder: "Se la comunicas t\xFA en persona" })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Rol" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: cuentaForm.rol, onChange: (e2) => setCuentaForm({ ...cuentaForm, rol: e2.target.value }), className: "w-full rounded-lg px-3 py-2 text-[13px]", style: { border: `1px solid ${C2.line}`, background: C2.surface } }, /* @__PURE__ */ import_react4.default.createElement("option", { value: "Encargado" }, "Encargado"), /* @__PURE__ */ import_react4.default.createElement("option", { value: "Camarero/a" }, "Camarero/a"), /* @__PURE__ */ import_react4.default.createElement("option", { value: "Cajero/a" }, "Cajero/a"), /* @__PURE__ */ import_react4.default.createElement("option", { value: "Churrero/a" }, "Churrero/a"), /* @__PURE__ */ import_react4.default.createElement("option", { value: "Cocina" }, "Cocina"))), error && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[11.5px] mb-3", role: "alert", style: { color: C2.red } }, error), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: onCrear, disabled: creando }, creando ? "Creando\u2026" : "Crear cuenta"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: onCancelar, disabled: creando }, "Cancelar"))));
 }
 function etiquetaContextoPM15(local, empresa) {
   const nombreLocal = local && local.nombre ? local.nombre : "";
