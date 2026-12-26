@@ -1334,6 +1334,13 @@
     }
     return { resultado: ahora, conflictos: [] }; // números, textos y preferencias del propio equipo
   }
+  // Hallazgo de QA-A2 (25/12/2026): al arrancar, las listas se piden antes de saber la empresa y un
+  // equipo nuevo se quedaba sin pedidos, conteos ni recetas. La pantalla las vuelve a pedir al conocer
+  // la empresa y las junta con lo que tiene con ESTA misma regla, la de guardar.
+  // Contrato: tests/inventario/lst-listas-equipo-nuevo-runtime.mjs
+  window.fusionarConNubeAlmacen = function (enNube, antes, ahora) {
+    return fusionarValor(enNube, antes, ahora);
+  };
 
   function normalizarListaProductosParaRpc(lista) {
     if (!Array.isArray(lista)) return lista;

@@ -9,7 +9,7 @@ Empezada el 25/12/2026. Plan: [21_PLAN_FASE_5.md](21_PLAN_FASE_5.md).
 | 3 | [INV-33](11_ERRORES_Y_RIESGOS.md#inv-33) (encontrar un producto) | Un solo selector de producto: se escribe el nombre, el código o el EAN, se escanea o se elige entre los últimos usados; también con el teclado. En Mermas, Traspasos, Pedidos a proveedor, Albaranes, Recetas y costes, Devoluciones a proveedor, Ajuste entre productos y Fusionar | **Publicada en producción el 25/12/2026** (PR 308 y 309). Sin migración |
 | 4 | [INV-22](11_ERRORES_Y_RIESGOS.md#inv-22) | Formularios cortos: en Nuevo y Editar producto, albarán y receta se ven solo los campos de cada día; el resto va en secciones que se abren y dicen lo que tienen. «Guardar y crear otro». La barra de guardar no tapa ningún campo | **Publicada el 25/12/2026** (PR 310 y 311). Sin migración |
 | 5 | Portada «Hoy» (documento 12) | El Resumen de almacén abre con «Por hacer»: qué se acaba antes de la próxima entrega, qué caduca, qué pedidos llegan hoy o van con retraso, conteos, reposición, descuadres y mermas por aprobar, cada cosa con su botón. Debajo, valor del stock, merma de la semana y diferencia del último conteo | **Publicada el 25/12/2026** (PR 314 y 315). Sin migración |
-| 6 | Contar, recibir y producir | Contar de uno en uno y por zona en el móvil, sin ver la cantidad esperada. Recibir lo pedido frente a lo que llega, con «Llega todo» y «Falta algo». Producir las recetas habituales con − y + | Hecha y probada en QA-A2 (25/12/2026). Sin migración. Falta publicarla |
+| 6 | Contar, recibir y producir | Contar de uno en uno y por zona en el móvil, sin ver la cantidad esperada. Recibir lo pedido frente a lo que llega, con «Llega todo» y «Falta algo». Producir las recetas habituales con − y + | Publicada (26/12/2026). Sin migración |
 
 ## Entrega 1 · INV-33: unidades
 
@@ -940,9 +940,126 @@ Con permiso del propietario se abrió la PR de la rama a `main`:
 Después de fusionarla, otra PR de `main` a `release` publica la web, que debe pedir `fuente.js?v=f5e6h1-20261225`.
 Fusionar las dos necesita la autorización del propietario.
 
+### Publicación del programa (26/12/2026)
+
+Con autorización del propietario:
+
+1. [PR 316](https://github.com/Plopezm1990/Almacen/pull/316) (rama → `main`) fusionada con todas las comprobaciones
+   en verde.
+2. [PR 317](https://github.com/Plopezm1990/Almacen/pull/317) (`main` → `release`) fusionada después de sus 39
+   comprobaciones: 35 bien y 4 neutras de Netlify. Entre ellas, las de Supabase completo y la de Node y Postgres.
+3. La web de producción pide `fuente.js?v=f5e6h1-20261225` desde las 06:26 UTC. Ese archivo ya trae «Contar uno a
+   uno» y «Producción del día».
+
+No hubo migración ni cambios en la base de datos de producción.
+
+## Arreglo: las listas de la empresa llegan a un equipo nuevo (26/12/2026)
+
+Arregla el hallazgo de la prueba en QA-A2 de la entrega 6 (sección «Hallazgo que ya existía»). Sin migración: no
+cambia nada en la base de datos.
+
+### Por qué pasaba
+
+Al arrancar, el programa pide las listas cuando todavía no sabe de qué empresa es la cuenta. La lectura va a la
+empresa de relleno, el servidor no tiene nada para ella y el programa se queda con la copia del equipo: vacía en un
+equipo nuevo y atrasada en uno antiguo. Solo el catálogo se volvía a pedir al conocer la empresa (F1-01).
+
+### Qué hace ahora
+
+- Cuando ya se sabe la empresa y el cargo de la cuenta, el programa vuelve a pedir 11 listas: pedidos a proveedor,
+  conteos, recetas, órdenes de producción, encargos, traspasos, turnos, nóminas, freidoras, aceite y entrevistas.
+  Lo hace después del catálogo y antes del stock y la caja.
+- Junta lo que llega con lo que hay en pantalla con **la misma regla que ya se usa al guardar**:
+  - lo que cambió este equipo después de cargar manda;
+  - lo que este equipo no tocó lo da el servidor;
+  - lo nuevo del servidor entra;
+  - lo que se borró en este equipo no vuelve.
+- Si la lista está pendiente de subir en este equipo, la lectura devuelve la copia del equipo y no se pisa nada.
+- Lo que llega igual que en el servidor **no se vuelve a subir**. No hay escrituras de más al arrancar.
+- Si una lectura falla o no trae una lista, esa lista se queda como estaba y se sigue con las demás. Si se cambia de
+  local o de empresa a mitad, se para sin pintar nada.
+- Cada cargo recibe lo mismo que ya recibía, porque la lectura pasa por los mismos filtros de permisos de siempre.
+- Lo que un equipo antiguo tenía y otro equipo borró desaparece de la pantalla, igual que ya pasaba al guardar. La copia
+  de seguridad automática del día, que el programa hace al arrancar, guarda lo que había antes.
+
+**Fuera de este arreglo:** apariencia, tema y los datos de la empresa no son listas, y los espacios tienen su propia
+lectura en el servidor. Se comprobarán en la prueba en QA.
+
+### Archivos
+
+- `index-storage-bootstrap.js` ofrece la regla de fusión a la pantalla (`window.fusionarConNubeAlmacen`).
+- `fuente.js` y su espejo `source-recovery/fuente-recuperado.js`, con cambios idénticos:
+  - `rehidratarListasEmpresaLST`;
+  - el salto de una vez en `saveKey`;
+  - las bases guardadas al terminar la carga;
+  - la llamada al conocer la empresa.
+- `index.html` pide las versiones nuevas: `fuente.js?v=lst1-20261226` e `index-storage-bootstrap.js?v=lst1-20261226`.
+
+### Pruebas
+
+- `tests/inventario/lst-listas-equipo-nuevo-runtime.mjs`, nueva, con 36 comprobaciones. Se escribió primero y falló en
+  10 antes del arreglo. La comprobación A6 reproduce la causa: sin empresa no llegan los pedidos y con empresa sí.
+- Se adaptaron las pruebas que miran la versión de `index.html` o la forma exacta del arranque. Siguen comprobando
+  lo mismo; también aceptan la relectura.
+- Manifiesto válido: 587 en total, 567 contratos activos y 469 de Node.
+- Batería completa: **550 de 550 pruebas sin fallos**.
+- Chromium con la web construida: arranca sin errores de página y carga la regla de fusión.
+
+### Prueba en QA-A2 (26/12/2026)
+
+Con autorización del propietario se reactivó la cuenta de pruebas (Propietario de QA-EMP-A). Se abrieron dos
+navegadores nuevos, sin nada guardado, en QA-A2 a 1440 px:
+
+- uno con la web publicada (`fuente.js?v=f5e6h1-20261225`);
+- otro con la web construida desde la rama (`lst1-20261226`).
+
+En los dos, las lecturas llegaban a QA y **cualquier escritura se bloqueaba en el navegador** y se apuntaba.
+
+| | Web publicada | Rama |
+|---|---|---|
+| Listas pedidas con la empresa de relleno | 11, sin nada | 11, sin nada (igual que antes) |
+| Listas pedidas con la empresa real (QA-EMP-A) | ninguna | las 11 |
+| Lo que queda en el equipo | nada en ninguna lista | conteos 466, traspasos 15, encargos 10, entrevistas 2, pedidos 1, recetas 1, nóminas 1; freidoras, aceite y órdenes de producción 0 (igual que el servidor); turnos no existe en el servidor |
+| Escrituras de listas al arrancar | ninguna | ninguna |
+| Otras escrituras intentadas al arrancar | 11 | 10, de los mismos tipos |
+| Errores de página / peticiones a producción | 0 / 0 | 0 / 0 |
+
+En Inventario ciego, la rama muestra los conteos de QA-A2 con todos sus datos: cobertura, responsable, cierre,
+ajustes y motivo de cancelación.
+
+**Escrituras intentadas que ya existían:** al arrancar en un equipo nuevo, las dos versiones intentan lo mismo:
+
+- conciliar el stock;
+- enviar avisos;
+- guardar el catálogo;
+- guardar clientes.
+
+En la prueba quedaron bloqueadas, y por eso sale el aviso rojo «Un cambio no se ha podido guardar (catálogo de
+productos)». No las provoca este arreglo. Queda anotado para revisarlo aparte.
+
+**Cierre:**
+
+- Cuenta desactivada: bloqueada hasta 2100, membresía y perfil inactivos y 0 sesiones.
+- Contraseña temporal borrada.
+- La foto de QA después de la prueba es idéntica a la de partida:
+  - stock de QA-A1 y QA-A2;
+  - 1588/120 movimientos y 899/7 registros;
+  - 11 albaranes; último movimiento 1890;
+  - 98 pagos;
+  - huellas de productos y de toda la empresa en `almacen_kv`;
+  - mismas listas;
+  - 4 lotes y 2 consumos.
+
+### Preparación de la publicación (26/12/2026)
+
+Con permiso del propietario se abrió la PR de la rama a `main`:
+[PR 318](https://github.com/Plopezm1990/Almacen/pull/318). No lleva migración ni cambia nada bajo `supabase/`.
+Después de fusionarla, otra PR de `main` a `release` publica la web, que debe pedir `fuente.js?v=lst1-20261226`.
+Fusionar las dos necesita la autorización del propietario.
+
 ### Siguiente paso
 
-- Fusionar la PR 316 y publicar (`main` → `release`), cuando el propietario lo autorice.
-- Arreglar el hallazgo de las listas que no llegan a un equipo nuevo.
+- Fusionar la PR 318 y publicar (`main` → `release`) cuando el propietario lo autorice.
+- Revisar aparte las escrituras que la web intenta al arrancar en un equipo nuevo.
 - Después, INV-27 (comparador de proveedores).
 

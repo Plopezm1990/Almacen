@@ -102345,6 +102345,7 @@ function textoRechazoProductosS4(rechazo, nombre) {
 }
 // ==== FIN AVISO RECHAZO PRODUCTOS ====
 async function saveKey(key, value) {
+  if (listaYaEnServidorLST(key, value)) return;
   // PM12 espacios: plantas y espacios tienen una fuente de verdad propia en
   // Supabase y se modifican mediante RPC. No vuelvas a enviarlos a
   // `almacen_kv` cuando hay nube activa: además de duplicar el estado, esa
@@ -102746,6 +102747,58 @@ async function leerCatalogoPm07INV16(supabase, empresaId, localActivoId) {
   } catch (_e) {
     return null;
   }
+}
+var LISTAS_EMPRESA_LST = ["pedidos", "conteos", "fichasCosto", "ordenesProduccion", "encargos", "traspasos", "turnos", "nominas", "freidoras", "registrosAceite", "entrevistas"];
+// Hallazgo de QA-A2 (25/12/2026): al arrancar, estas listas se piden antes de saber la empresa, así que
+// un equipo nuevo se quedaba vacío y uno antiguo con su copia atrasada. Al conocer la empresa se vuelven
+// a pedir y se juntan con lo que hay en pantalla con la regla de guardar (window.fusionarConNubeAlmacen):
+// lo que cambió este equipo manda, lo que no tocó lo da el servidor, lo nuevo del servidor entra y lo
+// borrado aquí no vuelve. Lo que llega igual que en el servidor no se vuelve a subir.
+// Contrato: tests/inventario/lst-listas-equipo-nuevo-runtime.mjs
+function listaYaEnServidorLST(key, value) {
+  if (typeof window === "undefined" || !window.__listasYaEnServidorLST) return false;
+  const firma = window.__listasYaEnServidorLST[key];
+  if (typeof firma !== "string") return false;
+  delete window.__listasYaEnServidorLST[key];
+  return firma === JSON.stringify(value);
+}
+async function rehidratarListasEmpresaLST({ bases = {}, setters = {}, esContextoVigente = () => true } = {}) {
+  if (typeof window === "undefined" || !window.__nubeActiva || !window.storage || typeof window.storage.get !== "function") return { ok: false, offline: true };
+  const fusionar = window.fusionarConNubeAlmacen;
+  if (typeof fusionar !== "function") return { ok: false, sinFusion: true };
+  for (const key of LISTAS_EMPRESA_LST) {
+    const setLista = setters[key];
+    if (typeof setLista !== "function") continue;
+    let respuesta = null;
+    try {
+      respuesta = await window.storage.get(key);
+    } catch (e2) {
+      if (!esContextoVigente()) return { ok: false, obsoleto: true };
+      continue;
+    }
+    if (!esContextoVigente()) return { ok: false, obsoleto: true };
+    let servidor = null;
+    try {
+      servidor = respuesta && typeof respuesta.value === "string" && respuesta.value ? JSON.parse(respuesta.value) : null;
+    } catch (e2) {
+      servidor = null;
+    }
+    if (!Array.isArray(servidor)) continue;
+    const base = Array.isArray(bases[key]) ? bases[key] : [];
+    bases[key] = servidor;
+    setLista((actual) => {
+      const ahora = Array.isArray(actual) ? actual : [];
+      const fusion = fusionar(servidor, base, ahora);
+      const resultado = fusion && Array.isArray(fusion.resultado) ? fusion.resultado : null;
+      if (!resultado || JSON.stringify(resultado) === JSON.stringify(ahora)) return actual;
+      if (JSON.stringify(resultado) === JSON.stringify(servidor)) {
+        window.__listasYaEnServidorLST = window.__listasYaEnServidorLST || {};
+        window.__listasYaEnServidorLST[key] = JSON.stringify(resultado);
+      }
+      return resultado;
+    });
+  }
+  return { ok: true };
 }
 async function sincronizarContextoPm07(args) {
   const { setProductos, empresaId, localActivoId, esContextoVigente = () => true } = args || {};
@@ -106535,6 +106588,7 @@ function GestionAlmacen() {
   const suprimirGuardadoMovimientosRef = import_react4.default.useRef(0);
   const suprimirGuardadoConteosRef = import_react4.default.useRef(0);
   const primeraSincronizacionContextoRef = import_react4.default.useRef(true);
+  const basesListasLSTRef = import_react4.default.useRef({});
   const ultimaFirmaProductosGuardadaRef = import_react4.default.useRef(null);
   const autoSnapshotRef = import_react4.default.useRef(false);
   const [proveedores, setProveedores] = (0, import_react4.useState)([]);
@@ -106630,6 +106684,10 @@ function GestionAlmacen() {
         if (!esContextoVigente()) return;
         if (perfilContextoListo && miPerfil.rol !== "Propietario") {
           await rehidratarCatalogoLocalF101({ setProductos, empresaId: empresaContexto, localActivoId, esContextoVigente });
+          if (!esContextoVigente()) return;
+        }
+        if (perfilContextoListo) {
+          await rehidratarListasEmpresaLST({ bases: basesListasLSTRef.current, setters: { pedidos: setPedidos, conteos: setConteos, fichasCosto: setFichasCosto, ordenesProduccion: setOrdenesProduccion, encargos: setEncargos, traspasos: setTraspasos, turnos: setTurnos, nominas: setNominas, freidoras: setFreidoras, registrosAceite: setRegistrosAceite, entrevistas: setEntrevistas }, esContextoVigente });
           if (!esContextoVigente()) return;
         }
         await sincronizarStockPm07({ setProductos, setMovimientos: setMovimientosContexto, empresaId: empresaContexto, localActivoId, esContextoVigente });
@@ -107322,6 +107380,7 @@ function GestionAlmacen() {
       if (JSON.stringify(registrosAppccFinales) !== JSON.stringify(ra || [])) await saveKey("registrosAppcc", registrosAppccFinales);
       if (JSON.stringify(freidorasFinales) !== JSON.stringify(fre || [])) await saveKey("freidoras", freidorasFinales);
       if (JSON.stringify(registrosAceiteFinales) !== JSON.stringify(rac || [])) await saveKey("registrosAceite", registrosAceiteFinales);
+      basesListasLSTRef.current = { pedidos: pedidosFinales, conteos: coMigrado, fichasCosto: fichasCostoFinales, ordenesProduccion: ordenesProduccionFinales, encargos: encargosFinales, traspasos: tr || [], turnos: turnosFinales, nominas: nominasFinales, freidoras: freidorasFinales, registrosAceite: registrosAceiteFinales, entrevistas: entr || [] };
       setReady(true);
       if (habiaFotos) await saveKey("albaranes", albaranesFinales);
       setTimeout(() => {
