@@ -9,7 +9,7 @@ Empezada el 25/12/2026. Plan: [21_PLAN_FASE_5.md](21_PLAN_FASE_5.md).
 | 3 | [INV-33](11_ERRORES_Y_RIESGOS.md#inv-33) (encontrar un producto) | Un solo selector de producto: se escribe el nombre, el código o el EAN, se escanea o se elige entre los últimos usados; también con el teclado. En Mermas, Traspasos, Pedidos a proveedor, Albaranes, Recetas y costes, Devoluciones a proveedor, Ajuste entre productos y Fusionar | **Publicada en producción el 25/12/2026** (PR 308 y 309). Sin migración |
 | 4 | [INV-22](11_ERRORES_Y_RIESGOS.md#inv-22) | Formularios cortos: en Nuevo y Editar producto, albarán y receta se ven solo los campos de cada día; el resto va en secciones que se abren y dicen lo que tienen. «Guardar y crear otro». La barra de guardar no tapa ningún campo | **Publicada el 25/12/2026** (PR 310 y 311). Sin migración |
 | 5 | Portada «Hoy» (documento 12) | El Resumen de almacén abre con «Por hacer»: qué se acaba antes de la próxima entrega, qué caduca, qué pedidos llegan hoy o van con retraso, conteos, reposición, descuadres y mermas por aprobar, cada cosa con su botón. Debajo, valor del stock, merma de la semana y diferencia del último conteo | **Publicada el 25/12/2026** (PR 314 y 315). Sin migración |
-| 6 | Contar, recibir y producir | Contar de uno en uno y por zona en el móvil, sin ver la cantidad esperada. Recibir lo pedido frente a lo que llega, con «Llega todo» y «Falta algo». Producir las recetas habituales con − y + | Hecha y probada en QA-A2 (25/12/2026). Sin migración. Falta publicarla |
+| 6 | Contar, recibir y producir | Contar de uno en uno y por zona en el móvil, sin ver la cantidad esperada. Recibir lo pedido frente a lo que llega, con «Llega todo» y «Falta algo». Producir las recetas habituales con − y + | Publicada (26/12/2026). Sin migración |
 
 ## Entrega 1 · INV-33: unidades
 
@@ -940,9 +940,20 @@ Con permiso del propietario se abrió la PR de la rama a `main`:
 Después de fusionarla, otra PR de `main` a `release` publica la web, que debe pedir `fuente.js?v=f5e6h1-20261225`.
 Fusionar las dos necesita la autorización del propietario.
 
-### Siguiente paso
+### Publicación del programa (26/12/2026)
 
-- Fusionar la PR 316 y publicar (`main` → `release`), cuando el propietario lo autorice.
+Con autorización del propietario:
+
+1. [PR 316](https://github.com/Plopezm1990/Almacen/pull/316) (rama → `main`) fusionada con todas las comprobaciones
+   en verde.
+2. [PR 317](https://github.com/Plopezm1990/Almacen/pull/317) (`main` → `release`) fusionada después de sus 39
+   comprobaciones: 35 bien y 4 neutras de Netlify. Entre ellas, las de Supabase completo y la de Node y Postgres.
+3. La web de producción pide `fuente.js?v=f5e6h1-20261225` desde las 06:26 UTC. Ese archivo ya trae «Contar uno a
+   uno» y «Producción del día».
+
+No hubo migración ni cambios en la base de datos de producción.
+
+### Siguiente paso
 - Arreglar el hallazgo de las listas que no llegan a un equipo nuevo.
 - Después, INV-27 (comparador de proveedores).
 
