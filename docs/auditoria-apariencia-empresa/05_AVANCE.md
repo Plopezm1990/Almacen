@@ -4,7 +4,7 @@
 
 Arregla A14, A15, el historial de A19 y A31.
 
-No está en QA ni en producción. Trae **una migración nueva que solo lee**: `supabase/migrations/20261230100000_apar5_apariencia_historial.sql`. No está aplicada en ningún sitio. Hay que aplicarla primero en QA, con autorización. Para quitarla está `supabase/production-migrations/apariencia/RAP5_deshacer_apar5_historial.sql`, que borra solo esa lectura. El historial que ya guarda el servidor no se toca. Mientras la migración no esté, el programa funciona igual y la lista de cambios dice «Los cambios anteriores todavía no están disponibles.»
+Probada en QA-A2; no está en producción. Trae **una migración nueva que solo lee**: `supabase/migrations/20261230100000_apar5_apariencia_historial.sql`. Está aplicada en QA (26/12/2026), no en producción. Para quitarla está `supabase/production-migrations/apariencia/RAP5_deshacer_apar5_historial.sql`, que borra solo esa lectura. El historial que ya guarda el servidor no se toca. Mientras la migración no esté, el programa funciona igual y la lista de cambios dice «Los cambios anteriores todavía no están disponibles.»
 
 ### Qué cambia para quien usa el programa
 
@@ -46,6 +46,39 @@ En el modo «solo en este equipo» la caja no tiene productos en el piso, así q
 
 **Batería:** las 475 pruebas de navegador simulado y de contrato de la CI en verde, las cinco de PGlite que tocan estos archivos, la copia legible de `fuente.js` y la prueba de lo que se publica. Dos pruebas antiguas se pusieron al día: la de la foto F7 (la migración nueva se excluye, apoyada en su prueba propia, como las anteriores) y la de componentes de Órbita (al cambiar de empresa se pone la copia de la nueva empresa o Órbita).
 
+### Prueba en QA-A2 (26/12/2026)
+
+Con autorización del propietario.
+
+**Migración en QA.** Antes: la función no existía; QA-EMP-A tenía Órbita con sus colores (revisión 36, 36 cambios guardados), y es la única empresa de QA con apariencia guardada. Se aplicó `apar5_apariencia_historial`. Después: la función existe, es de solo lectura, solo la puede llamar una sesión iniciada (el navegador anónimo no) y su código es idéntico al del repositorio (misma huella).
+
+**En el navegador.** Se reactivó la cuenta de pruebas (Propietario de QA-EMP-A) solo para esto. Dos navegadores nuevos («equipo A» y «equipo B») con la web de la rama (`apar5-20261226`), en QA-A2. Pasaban las lecturas y los guardados de la apariencia; cualquier otra escritura se bloqueaba en el navegador.
+
+| Comprobación | Resultado |
+|---|---|
+| Arranque de los dos equipos | Órbita con sus colores; cada uno guarda su copia de QA-EMP-A (revisión 36) |
+| «Cambios anteriores» en A | 10 filas (revisiones 36 a 27), la 36 con «Ahora», muestra de colores y nombre en todas |
+| «Volver a esta» en la 35 (Órbita · Granada) y «Usar en toda la empresa» | Se guarda como revisión 37 y sale arriba con «Ahora» |
+| B sin tocar nada | Pasó a Granada en 3 s (le tocaba revisar justo entonces). Otra vez, sin cobro, tardó 30 s |
+| Esfera de Órbita con Granada | Sale rojiza; con los colores de Órbita, como siempre |
+| B con un producto en la cuenta (Venta rápida) mientras A cambia a Granada | B se quedó 45 s con la de antes y no preguntó al servidor |
+| B quita una unidad (queda otra en la cuenta) | Sigue esperando, correcto |
+| B sale de la caja | Granada llega en 3 s |
+| «Volver a la apariencia original» en A y guardar | Órbita con sus colores; llega a B en 25 s |
+| B abre otra página y el servidor no contesta a la lectura de la apariencia | Se ve la última apariencia de QA-EMP-A (la copia) |
+| «Cambios anteriores» a 390 px | 10 filas, sin desplazamiento lateral |
+| Errores de página / peticiones a producción | 0 / 0 |
+
+La caja de QA-A2 está en modo Sala, donde poner productos abre una cuenta en el servidor; por eso el cobro se probó en Venta rápida, que deja la cuenta en el equipo.
+
+**Escrituras bloqueadas que ya existían:** al arrancar, como en pruebas anteriores, el programa intenta conciliar el stock, enviar avisos, guardar el catálogo y los clientes. Por eso sale el aviso rojo del catálogo. No lo provoca esta entrega.
+
+**Detalle visto en el móvil:** a 390 px la vista previa y los botones de abajo quedan fijos y la lista de cambios se ve en un hueco pequeño. Se puede usar, pero se podría mejorar.
+
+**Lo que queda en QA:** la función del historial, y 6 cambios de apariencia nuevos en el historial de QA-EMP-A (revisiones 37 a 42). La apariencia vuelve a ser la de partida: Órbita con sus colores. No se tocó nada más de QA-A1 ni de QA-A2.
+
+**Pendiente:** desactivar otra vez la cuenta de pruebas y comprobar que la foto final de QA coincide con la de partida. El servidor pidió confirmación al propietario y no llegó a tiempo. La contraseña temporal ya se borró del equipo.
+
 ### Archivos
 
 `la-apariencia.js` (copia por empresa, aviso entre equipos, lista de cambios), `la-apariencia-editor.js` (bloque «Cambios anteriores»), `la-apariencia.css` (esfera), `fuente.js` y `source-recovery/fuente-recuperado.js` (señal de cobro), `index.html` (marcas `apar5-20261226`), la migración y su deshacer, las dos pruebas nuevas, las que fijan versiones, la de la foto F7, la de componentes de Órbita y el manifiesto de la CI.
@@ -54,7 +87,7 @@ Huellas md5: migración `077b6e9e025b4aa5aa66b1e5a29a3168`, deshacer `b2626aec60
 
 ### Antes de publicar
 
-- Aplicar la migración del historial en QA (necesita autorización) y probar en QA-A2 las entregas 1 a 5 juntas, con dos navegadores: cambiar la apariencia en uno y verla llegar al otro; cambiarla con una cuenta abierta en la caja y ver que espera.
+- Hecho en QA-A2 (ver arriba). Falta desactivar la cuenta de pruebas.
 - La migración tiene que estar en producción antes de publicar el programa, o la lista dirá que aún no está disponible.
 - **Riesgo:** medio. Lo que más se nota: el cambio de apariencia llega solo a todos los equipos.
 
