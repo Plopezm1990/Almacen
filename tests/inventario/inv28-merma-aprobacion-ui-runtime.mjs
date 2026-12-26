@@ -153,7 +153,7 @@ const escribir = async (input, valor) => {
   const c = clienteFalso({ pendientes: PEND, limite: 50 });
   const { cont, root } = await montar({ esPropietario: false }, c);
   const txt = cont.textContent;
-  check('R1 Encargado: ve el límite y su merma pendiente', txt.includes('Las mermas de más de 50,00 € necesitan la aprobación del Propietario.') && txt.includes('Harina') && txt.includes('7 kg') && txt.includes('56,00 €') && txt.includes('Pedida por Encargado Prueba') && txt.includes('Pendiente de aprobar'), txt);
+  check('R1 Encargado: ve el límite y su merma pendiente', txt.includes('Límite sin aprobación: 50,00 €. Por encima, la aprueba el Propietario.') && txt.includes('Harina') && txt.includes('7 kg') && txt.includes('56,00 €') && txt.includes('Pedida por Encargado Prueba') && txt.includes('Pendiente de aprobar'), txt);
   check('R2 Encargado: no puede aprobar ni cambiar el límite', !boton(cont, 'Aprobar') && !boton(cont, 'Rechazar') && !boton(cont, 'Guardar límite'));
   check('R2b lee solo el local y las pendientes', c.llamadas.some((l) => l.from === 'inv28_mermas_pendientes'));
   await act(async () => root.unmount());
@@ -168,7 +168,7 @@ const escribir = async (input, valor) => {
   const c = clienteFalso({ pendientes: PEND, limite: 50 });
   let refrescos = 0;
   const { cont, root } = await montar({ esPropietario: true, refrescarStock: () => { refrescos++; } }, c);
-  check('R4 Propietario: ve Aprobar y Rechazar', !!boton(cont, 'Aprobar') && !!boton(cont, 'Rechazar') && cont.textContent.includes('Las mermas de más de 50,00 € que registre el Encargado esperan tu aprobación.'), cont.textContent);
+  check('R4 Propietario: ve Aprobar y Rechazar', !!boton(cont, 'Aprobar') && !!boton(cont, 'Rechazar') && cont.textContent.includes('Límite sin aprobación: 50,00 €.') && cont.textContent.includes('Mermas por aprobar'), cont.textContent);
   c.estado.pendientes = [];
   await clic(boton(cont, 'Aprobar'));
   const ap = c.llamadas.find((l) => l.rpc === 'inv28_resolver_merma');
@@ -193,17 +193,23 @@ const escribir = async (input, valor) => {
 {
   const c = clienteFalso({ pendientes: [], limite: null });
   const { cont, root } = await montar({ esPropietario: true }, c);
-  check('R9 Propietario sin límite: lo explica y deja fijarlo', cont.textContent.includes('Sin límite: todas las mermas se registran al momento.') && !!boton(cont, 'Guardar límite') && !boton(cont, 'Quitar límite'), cont.textContent);
-  const campo = cont.querySelector('input[aria-label="Límite de merma en euros"]');
+  // AP-99 (entrega 2E): el límite es una línea; la casilla sale al pulsar «Fijar límite» o «Cambiar».
+  check('R9 Propietario sin límite: lo explica y deja fijarlo', cont.textContent.includes('Sin límite de aprobación: todas las mermas se registran al momento.') && !!boton(cont, 'Fijar límite') && !boton(cont, 'Guardar límite'), cont.textContent);
+  await clic(boton(cont, 'Fijar límite'));
+  check('R9b «Fijar límite» abre la casilla, sin «Quitar límite» porque no hay límite', !!boton(cont, 'Guardar límite') && !boton(cont, 'Quitar límite'), cont.textContent);
+  let campo = cont.querySelector('input[aria-label="Límite de merma en euros"]');
   await escribir(campo, '25,5');
   c.estado.limite = 25.5;
   await clic(boton(cont, 'Guardar límite'));
   const fl = c.llamadas.find((l) => l.rpc === 'inv28_fijar_limite_merma');
   check('R10 guarda el límite (coma decimal)', fl && fl.params.p_empresa_id === 'E1' && fl.params.p_limite === 25.5 && cont.textContent.includes('25,50 €'), JSON.stringify(fl) + ' ' + cont.textContent);
   c.estado.limite = null;
+  await clic(boton(cont, 'Cambiar'));
   await clic(boton(cont, 'Quitar límite'));
   const ql = c.llamadas.filter((l) => l.rpc === 'inv28_fijar_limite_merma').at(-1);
   check('R11 quitar el límite', ql && ql.params.p_limite === null && cont.textContent.includes('Sin límite'), JSON.stringify(ql));
+  await clic(boton(cont, 'Fijar límite'));
+  campo = cont.querySelector('input[aria-label="Límite de merma en euros"]');
   await escribir(campo, '0');
   const antes = c.llamadas.length;
   await clic(boton(cont, 'Guardar límite'));
