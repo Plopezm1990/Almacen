@@ -2693,6 +2693,13 @@ sesiones. Foto posterior idéntica a la previa: stock de QA-A1 y QA-A2, movimien
 11 albaranes, último movimiento 1890, pagos de QA-A1, productos, almacenamiento de la empresa, listas, lotes y
 mermas pendientes. La clave temporal y la web construida se borraron.
 
+### Preparación de la publicación (26/12/2026)
+
+Con el visto bueno del propietario se abrió el PR de la rama a `main`:
+[Plopezm1990/Almacen#320](https://github.com/Plopezm1990/Almacen/pull/320). No hay migración que aplicar en
+producción.
+
 ### Siguiente paso
 
-Publicar: PR de la rama a `main` y de `main` a `release`. No hay migración que aplicar en producción.
+Con autorización: fusionar el PR 320, abrir y fusionar el de `main` a `release`, y comprobar que producción pide
+`fuente.js?v=inv27-20261226`.
