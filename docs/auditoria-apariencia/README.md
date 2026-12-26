@@ -21,13 +21,13 @@ Empieza por el [resumen](01_RESUMEN_EJECUTIVO.md). Si solo vas a leer dos, el ot
 | [15 Entrega 2A](15_ENTREGA_2A.md) | TPV en el móvil: hecha en la rama, falta QA |
 | [16 Entrega 2B](16_ENTREGA_2B.md) | TPV en tablet y ordenador: hecha en la rama, falta QA |
 | [17 Entrega 2C](17_ENTREGA_2C.md) | Cocina y conexión: hecha en la rama, falta QA |
-| [18 Entrega 2D](18_ENTREGA_2D.md) | Caja, fichar y cargos: parte 1 (Caja) hecha en la rama; falta la parte 2 y QA |
+| [18 Entrega 2D](18_ENTREGA_2D.md) | Caja, fichar y cargos: Caja y fichar hechos en la rama; el cargo «Cocina» espera una decisión; falta QA |
 
 Esta auditoría no cambia el programa. La anterior, más corta, está en `docs/auditoria-apariencia-empresa/`; sus arreglos ya están publicados.
 
 ## Las capturas
 
-- 349 imágenes en `capturas/`, con el nombre `pantalla_diseno_ancho_cargo.png`. Las 4 que empiezan por `ap1a-` muestran la entrega 1A ya arreglada; las 3 que empiezan por `ap1b-`, la entrega 1B, las 4 que empiezan por `ap2a-`, la entrega 2A, las 3 que empiezan por `ap2b-`, la entrega 2B, las 2 que empiezan por `ap2c-`, la entrega 2C, y las 2 que empiezan por `ap2d-`, la entrega 2D.
+- 350 imágenes en `capturas/`, con el nombre `pantalla_diseno_ancho_cargo.png`. Las 4 que empiezan por `ap1a-` muestran la entrega 1A ya arreglada; las 3 que empiezan por `ap1b-`, la entrega 1B, las 4 que empiezan por `ap2a-`, la entrega 2A, las 3 que empiezan por `ap2b-`, la entrega 2B, las 2 que empiezan por `ap2c-`, la entrega 2C, y las 3 que empiezan por `ap2d-`, la entrega 2D.
 - Hay 45 pantallas en Órbita a tres anchos, 7 pantallas clave en los otros 8 diseños, los cargos y los casos especiales.
 - Se midieron 1.575 combinaciones. Las demás capturas no se entregan por su peso.
 - Todo es inventado: «Café Demo», «Cliente Demo Uno», teléfonos 600000000.

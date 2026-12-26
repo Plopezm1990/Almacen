@@ -73,7 +73,7 @@ for (const [nombre, t] of [['fuente', fuente], ['espejo', espejo]]) {
     /createElement\(\s*FichasCosto,\s*\{[^}]*empresaId: empresaDelLocalActivo\?\.id \|\| null,\s*localActivoId,\s*esPropietario: esPropietarioPM29/.test(t));
   check(`E2 [${nombre}] una ficha nueva empieza «Se fabrica antes»`, extraer(t, 'fichaVacia').includes('modoVenta: "FABRICADO"'));
 }
-check('E3 index.html carga la versión nueva de fuente.js', /fuente\.js\?v=(inv13f-20261224|inv13v-20261224|inv13c-20261224|inv13p5-20261224|inv13p6-20261224|inv13p8-20261224|inv33p1-20261225|inv24p1-20261225|inv33s1-20261225|inv22f1-20261225|inv14l1-20261225|f5e5h1-20261225|f5e6h1-20261225|lst1-20261226|inv27-20261226|apar1-20261226|apar2-20261226|apar3-20261226|apar4-20261226|apar5-20261226|ap1a-20261226|ap1b-20261226|ap2a-20261226|ap2b-20261226|ap2c-20261226|ap2d-20261226)/.test(indexHtml), (indexHtml.match(/fuente\.js\?v=[^"']+/) || [])[0]);
+check('E3 index.html carga la versión nueva de fuente.js', /fuente\.js\?v=(inv13f-20261224|inv13v-20261224|inv13c-20261224|inv13p5-20261224|inv13p6-20261224|inv13p8-20261224|inv33p1-20261225|inv24p1-20261225|inv33s1-20261225|inv22f1-20261225|inv14l1-20261225|f5e5h1-20261225|f5e6h1-20261225|lst1-20261226|inv27-20261226|apar1-20261226|apar2-20261226|apar3-20261226|apar4-20261226|apar5-20261226|ap1a-20261226|ap1b-20261226|ap2a-20261226|ap2b-20261226|ap2c-20261226|ap2d-20261226|ap2d2-20261226)/.test(indexHtml), (indexHtml.match(/fuente\.js\?v=[^"']+/) || [])[0]);
 
 // ---------- montaje ----------
 const import_react4 = Object.assign({ default: React }, React);
