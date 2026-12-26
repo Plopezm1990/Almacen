@@ -1050,10 +1050,16 @@ productos)». No las provoca este arreglo. Queda anotado para revisarlo aparte.
   - mismas listas;
   - 4 lotes y 2 consumos.
 
+### Preparación de la publicación (26/12/2026)
+
+Con permiso del propietario se abrió la PR de la rama a `main`:
+[PR 318](https://github.com/Plopezm1990/Almacen/pull/318). No lleva migración ni cambia nada bajo `supabase/`.
+Después de fusionarla, otra PR de `main` a `release` publica la web, que debe pedir `fuente.js?v=lst1-20261226`.
+Fusionar las dos necesita la autorización del propietario.
+
 ### Siguiente paso
 
-- Publicar el arreglo (PR de la rama a `main` y de `main` a `release`) cuando el propietario lo autorice. No
-  lleva migración.
+- Fusionar la PR 318 y publicar (`main` → `release`) cuando el propietario lo autorice.
 - Revisar aparte las escrituras que la web intenta al arrancar en un equipo nuevo.
 - Después, INV-27 (comparador de proveedores).
 
