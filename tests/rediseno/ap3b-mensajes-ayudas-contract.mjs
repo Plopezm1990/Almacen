@@ -118,7 +118,7 @@ const dec = (t) => t.replace(/\\x([0-9A-Fa-f]{2})/g, (_, h) => String.fromCharCo
 const PIEZAS = ['traducirErrorAP3B', 'AyudaAP3B', 'EstadoCargaDatosPM12', 'configMensajeError', 'NOMBRES_COLECCION_AVISO_F101'];
 const distintas = PIEZAS.filter((n) => !extraer(fuente, n) || extraer(fuente, n) !== extraer(espejo, n));
 check('E1 las piezas existen y la copia legible es idéntica', distintas.length === 0, distintas.join(', '));
-check('E2 index.html pide la versión nueva de fuente.js', /fuente\.js\?v=(ap3b-20261226|ap3b-20261226|ap3c-20261226|ap3d-20261226|ap4a-20261227|ap4b-20261227|ap4c-20261227)/.test(leer('index.html')), (leer('index.html').match(/fuente\.js\?v=[^"]*/) || [''])[0]);
+check('E2 index.html pide la versión nueva de fuente.js', /fuente\.js\?v=(ap3b-20261226|ap3b-20261226|ap3c-20261226|ap3d-20261226|ap4a-20261227|ap4b-20261227|ap4c-20261227|ap4d-20261227)/.test(leer('index.html')), (leer('index.html').match(/fuente\.js\?v=[^"]*/) || [''])[0]);
 
 // ---------- T: traductor de errores (AP-34) ----------
 const enviados = [];
@@ -204,7 +204,7 @@ const DENTRO = [
   'Corregir existencias', 'Movimientos — ', 'Pide ya: se acaba antes de que llegue el proveedor', 'Panel general, Resultados y Libro de IVA se ven por local. El resto, por empresa.',
   'Las devoluciones sin reembolso quedan pendientes de revisar con tu gestoría.', 'Cada venta cuenta en su fecha, con el IVA de ese día.',
   'Sin conexión. No llegan comandas nuevas. Avisa en sala.', 'No sabemos qué caja es este equipo. Elígela en Configuración.', 'Solo el propietario puede cambiar esto.',
-  'Usar solo en este equipo', 'De esta receta sale ', 'Faltan datos de coste de algunos empleados.', 'Si no coinciden, pulsa «Corregir existencias».',
+  'Trabajar solo en este equipo', 'De esta receta sale ', 'Faltan datos de coste de algunos empleados.', 'Si no coinciden, pulsa «Corregir existencias».',
 ];
 for (const [nombre, t] of [['fuente.js', fuente], ['espejo', espejo]]) {
   const app = dec(t.slice(inicioApp(t)));

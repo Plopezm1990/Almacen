@@ -17,7 +17,7 @@
     input{width:100%;min-height:var(--la-control-height,44px);padding:0 14px;border:1px solid var(--c-border-control,#737D88);border-radius:var(--la-radius-md,10px);background:var(--c-bg,#17191C);color:var(--c-ink,#F1F3F6);font:inherit;outline:none}
     input:focus{border-color:var(--c-accent-fill,#FF4B32);box-shadow:0 0 0 3px color-mix(in srgb,var(--c-accent-fill,#FF4B32) 18%,transparent)}
     button{width:100%;min-height:var(--la-control-height-large,48px);margin-top:var(--la-space-4,16px);padding:0 14px;border:1px solid var(--c-accent-fill,#FF4B32);border-radius:var(--la-radius-md,10px);background:var(--c-accent-fill,#FF4B32);color:var(--c-on-accent,#17191C);font:inherit;font-weight:800;cursor:pointer;box-shadow:var(--la-shadow-1,0 2px 12px rgba(0,0,0,.08))}
-    button:disabled{opacity:.55;cursor:default}.msg{margin-top:12px;min-height:20px;font-size:var(--la-type-label,12px);line-height:1.4;color:var(--c-ink-soft,#929DA7)}.msg.error{color:var(--c-red,#FFB5A9)}.ok{padding:13px;border-radius:var(--la-radius-md,10px);background:var(--c-accent-soft,#342727);border:1px solid var(--c-divider,#343941);color:var(--c-ink,#F1F3F6);margin-top:14px;font-size:var(--la-type-label,12px);line-height:1.5}.volver{display:flex;align-items:center;justify-content:center;margin-top:18px;text-align:center;color:var(--c-accent,#FF8E7D);font-size:var(--la-type-label,12px);text-underline-offset:3px;min-height:var(--la-control-height,44px);line-height:1.2}.hidden{display:none!important}
+    button:disabled{opacity:.55;cursor:default}.msg{margin-top:12px;min-height:20px;font-size:var(--la-type-label,12px);line-height:1.4;color:var(--c-ink-soft,#929DA7)}.msg.error{color:var(--c-red,#FFB5A9)}.ok{padding:13px;border-radius:var(--la-radius-md,10px);background:var(--c-accent-soft,#342727);border:1px solid var(--c-divider,#343941);color:var(--c-ink,#F1F3F6);margin-top:14px;font-size:var(--la-type-label,12px);line-height:1.5}.volver{display:flex;align-items:center;justify-content:center;margin-top:18px;text-align:center;color:var(--c-accent,#FF8E7D);font-size:var(--la-type-label,12px);text-underline-offset:3px;min-height:var(--la-control-height,44px);line-height:1.2}.hidden{display:none!important}.ver{width:auto;min-height:44px;margin-top:10px;padding:0 14px;border:1px solid var(--c-border-control,#737D88);background:transparent;color:var(--c-ink,#F1F3F6);font-weight:600;box-shadow:none}
   </style>
 </head>
 <body>
@@ -26,29 +26,31 @@
     <h1>L&amp;A Suite</h1>
     <p class="sub" id="intro">Recupera el acceso a tu cuenta sin modificar ningún dato del negocio.</p>
 
-    <section id="solicitar">
+    <!-- AP-4D: formularios de verdad, para que Intro envíe. -->
+    <form id="solicitar" novalidate>
       <label for="email">Correo de la cuenta</label>
       <input id="email" type="email" autocomplete="email" placeholder="correo@ejemplo.com">
-      <button id="enviar" type="button">Enviar enlace de recuperación</button>
-      <div id="msgEnviar" class="msg" aria-live="polite"></div>
-    </section>
+      <button id="enviar" type="submit">Enviar enlace de recuperación</button>
+      <div id="msgEnviar" class="msg" role="status" aria-live="polite"></div>
+    </form>
 
-    <section id="cambiar" class="hidden">
+    <form id="cambiar" class="hidden" novalidate>
       <label for="pass1">Nueva contraseña</label>
       <input id="pass1" type="password" autocomplete="new-password" minlength="8">
       <label for="pass2">Repetir contraseña</label>
       <input id="pass2" type="password" autocomplete="new-password" minlength="8">
-      <button id="guardar" type="button">Guardar nueva contraseña</button>
-      <div id="msgGuardar" class="msg" aria-live="polite"></div>
-    </section>
+      <button id="verClaves" class="ver" type="button" aria-pressed="false" aria-controls="pass1 pass2">Ver las contraseñas</button>
+      <button id="guardar" type="submit">Guardar nueva contraseña</button>
+      <div id="msgGuardar" class="msg" role="status" aria-live="polite"></div>
+    </form>
 
     <section id="final" class="hidden">
-      <div class="ok">Contraseña actualizada correctamente. Ya puedes volver a L&amp;A Suite e iniciar sesión con la nueva contraseña.</div>
+      <div class="ok" tabindex="-1">Contraseña actualizada correctamente. Ya puedes volver a L&amp;A Suite e iniciar sesión con la nueva contraseña.</div>
     </section>
 
     <a class="volver" href="./">Volver a L&amp;A Suite</a>
   </main>
 
-<script src="./restablecer-contrasena.js"></script>
+<script src="./restablecer-contrasena.js?v=ap4d-20261227"></script>
 </body>
 </html>

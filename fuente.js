@@ -142878,6 +142878,9 @@ function AppConSesion() {
   const [email, setEmail] = (0, import_react4.useState)("");
   const [password, setPassword] = (0, import_react4.useState)("");
   const [error, setError] = (0, import_react4.useState)("");
+  // AP-4D (AP-81 y AP-42): ver la contraseña y confirmar antes de trabajar sin la nube.
+  const [verClave, setVerClave] = (0, import_react4.useState)(false);
+  const [confirmarLocal, setConfirmarLocal] = (0, import_react4.useState)(false);
   const [cargando, setCargando] = (0, import_react4.useState)(false);
   const [intentosFallidos, setIntentosFallidos] = (0, import_react4.useState)(0);
   const [bloqueoHasta, setBloqueoHasta] = (0, import_react4.useState)(0);
@@ -142886,6 +142889,26 @@ function AppConSesion() {
     validacionSesionRef.current.fase = siguiente;
     setFaseReact(siguiente);
   }
+  // AP-4D: el cursor empieza en el correo. Mientras se comprueba la instalación,
+  // #root está oculto (visibility:hidden) y autoFocus no llega; se espera a que se vea.
+  (0, import_react4.useEffect)(() => {
+    if (fase !== "login" || typeof document === "undefined") return;
+    const html = document.documentElement;
+    const ponerFoco = () => {
+      if (html.classList.contains("la-installation-checking")) return false;
+      const activo = document.activeElement;
+      if (activo && activo !== document.body && activo !== html) return true;
+      const campo = document.getElementById("la-acceso-correo");
+      if (campo) campo.focus();
+      return true;
+    };
+    if (ponerFoco()) return;
+    const obs = new MutationObserver(() => {
+      if (ponerFoco()) obs.disconnect();
+    });
+    obs.observe(html, { attributes: true, attributeFilter: ["class"] });
+    return () => obs.disconnect();
+  }, [fase]);
   (0, import_react4.useEffect)(() => {
     if (!bloqueoHasta) return;
     const temporizador = setInterval(() => {
@@ -142971,6 +142994,16 @@ function AppConSesion() {
       subscription?.data?.subscription?.unsubscribe?.();
     };
   }, []);
+  // AP-4D: tras un error, el foco vuelve a la contraseña con el texto seleccionado.
+  function enfocarClaveAP4D() {
+    setTimeout(() => {
+      const campo = typeof document !== "undefined" ? document.getElementById("la-acceso-clave") : null;
+      if (campo) {
+        campo.focus();
+        campo.select();
+      }
+    }, 0);
+  }
   async function entrar(e2) {
     e2.preventDefault();
     if (!cliente || cargando) return;
@@ -142991,6 +143024,7 @@ function AppConSesion() {
       } else {
         setIntentosFallidos(nuevosIntentos);
         setError("Correo o contrase\xF1a incorrectos.");
+        enfocarClaveAP4D();
       }
       return;
     }
@@ -143064,6 +143098,23 @@ function AppConSesion() {
         text-decoration: underline; text-underline-offset: 3px; }
       .la-acceso-nota { margin: 18px 0 0; font-size: 12px; line-height: 1.5; color: var(--c-ink-soft, #4F5B55); }
       .la-acceso :focus-visible { outline: 3px solid var(--c-focus-ring, #C69A52); outline-offset: 2px; }
+      .la-acceso-campo .la-acceso-clave { display: flex; gap: 8px; align-items: stretch; margin-bottom: 0; }
+      .la-acceso-campo .la-acceso-clave input { flex: 1; min-width: 0; }
+      .la-acceso-ver { flex: none; min-width: 44px; min-height: 44px; padding: 0 14px; border-radius: 12px; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600;
+        border: 1px solid var(--c-border-control, #8F8470); background: var(--c-surface, #FFFDF8); color: var(--c-ink, #1B2420); }
+      .la-acceso-otras { font-size: 12.5px; }
+      .la-acceso-otras summary { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; color: var(--c-ink-soft, #4F5B55); font-weight: 600; }
+      .la-acceso-otras[open] summary { margin-bottom: 4px; }
+      .la-acceso-confirmar { margin-top: 8px; padding: 12px; border-radius: 12px; border: 1px solid var(--c-border-control, #8F8470); background: var(--c-surface, #FFFDF8); }
+      .la-acceso-confirmar p { margin: 0 0 10px; font-size: 13px; line-height: 1.45; color: var(--c-ink, #1B2420); }
+      .la-acceso-confirmar div { display: flex; flex-wrap: wrap; gap: 8px; }
+      .la-acceso-confirmar button { min-height: 44px; padding: 0 14px; border-radius: 10px; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; text-decoration: none;
+        border: 1px solid var(--c-border-control, #8F8470); background: var(--c-bg, #F7F3E9); color: var(--c-ink, #1B2420); }
+      .la-acceso-marca-movil { display: none; align-items: center; gap: 10px; margin: 0 0 18px; font-size: 15px; font-weight: 700; }
+      .la-acceso-marca-movil img { width: 36px; height: 36px; border-radius: 8px; display: block; }
+      @media (max-width: 767px) {
+        .la-acceso-marca-movil { display: flex; }
+      }
       @media (max-width: 860px) {
         .la-acceso { grid-template-columns: minmax(0, 1fr); }
         .la-acceso-arte { padding: 26px 22px; gap: 14px; }
@@ -143103,9 +143154,15 @@ function AppConSesion() {
         /* @__PURE__ */ import_react4.default.createElement(
           "form",
           { onSubmit: entrar },
+          /* @__PURE__ */ import_react4.default.createElement(
+            "div",
+            { className: "la-acceso-marca-movil" },
+            /* @__PURE__ */ import_react4.default.createElement("img", { src: "la-suite-icon.svg", alt: "" }),
+            /* @__PURE__ */ import_react4.default.createElement("span", null, NOMBRE_PROYECTO)
+          ),
           /* @__PURE__ */ import_react4.default.createElement("h1", null, "Iniciar sesi\xF3n"),
           /* @__PURE__ */ import_react4.default.createElement("p", { className: "la-acceso-intro" }, "Acceso al espacio de trabajo de tu local."),
-          error ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "la-acceso-error", role: "alert" }, error) : null,
+          error ? /* @__PURE__ */ import_react4.default.createElement("div", { className: "la-acceso-error", id: "la-acceso-error", role: "alert" }, error) : null,
           /* @__PURE__ */ import_react4.default.createElement(
             "label",
             { className: "la-acceso-campo" },
@@ -143114,7 +143171,10 @@ function AppConSesion() {
               type: "email",
               required: true,
               autoFocus: true,
+              id: "la-acceso-correo",
               autoComplete: "username",
+              "aria-invalid": error ? "true" : void 0,
+              "aria-describedby": error ? "la-acceso-error" : void 0,
               value: email,
               onChange: (e2) => setEmail(e2.target.value)
             })
@@ -143123,13 +143183,32 @@ function AppConSesion() {
             "label",
             { className: "la-acceso-campo" },
             /* @__PURE__ */ import_react4.default.createElement("span", null, "Contrase\xF1a"),
-            /* @__PURE__ */ import_react4.default.createElement("input", {
-              type: "password",
-              required: true,
-              autoComplete: "current-password",
-              value: password,
-              onChange: (e2) => setPassword(e2.target.value)
-            })
+            /* @__PURE__ */ import_react4.default.createElement(
+              "span",
+              { className: "la-acceso-clave" },
+              /* @__PURE__ */ import_react4.default.createElement("input", {
+                id: "la-acceso-clave",
+                type: verClave ? "text" : "password",
+                required: true,
+                autoComplete: "current-password",
+                "aria-invalid": error ? "true" : void 0,
+                "aria-describedby": error ? "la-acceso-error" : void 0,
+                value: password,
+                onChange: (e2) => setPassword(e2.target.value)
+              }),
+              /* @__PURE__ */ import_react4.default.createElement(
+                "button",
+                {
+                  type: "button",
+                  className: "la-acceso-ver",
+                  "aria-pressed": verClave ? "true" : "false",
+                  "aria-controls": "la-acceso-clave",
+                  "aria-label": verClave ? "Ocultar la contrase\xF1a" : "Ver la contrase\xF1a",
+                  onClick: () => setVerClave((v) => !v)
+                },
+                verClave ? "Ocultar" : "Ver"
+              )
+            )
           ),
           /* @__PURE__ */ import_react4.default.createElement(
             "button",
@@ -143139,8 +143218,27 @@ function AppConSesion() {
           /* @__PURE__ */ import_react4.default.createElement(
             "div",
             { className: "la-acceso-alt" },
-            /* @__PURE__ */ import_react4.default.createElement("a", { href: "./restablecer-contrasena.html" }, "\xBFOlvidaste tu contrase\xF1a?"),
-            /* @__PURE__ */ import_react4.default.createElement("button", { type: "button", onClick: entrarSinNube }, "Usar solo en este equipo")
+            /* @__PURE__ */ import_react4.default.createElement("a", { href: "./restablecer-contrasena.html" }, "\xBFOlvidaste tu contrase\xF1a?")
+          ),
+          /* AP-4D (AP-42): trabajar sin la nube va guardado y pide confirmación. */
+          /* @__PURE__ */ import_react4.default.createElement(
+            "details",
+            { className: "la-acceso-otras" },
+            /* @__PURE__ */ import_react4.default.createElement("summary", null, "Otras opciones"),
+            /* @__PURE__ */ import_react4.default.createElement("div", { className: "la-acceso-alt" },
+              /* @__PURE__ */ import_react4.default.createElement("button", { type: "button", "aria-expanded": confirmarLocal ? "true" : "false", onClick: () => setConfirmarLocal(true) }, "Trabajar solo en este equipo")
+            ),
+            confirmarLocal ? /* @__PURE__ */ import_react4.default.createElement(
+              "div",
+              { className: "la-acceso-confirmar", role: "group", "aria-labelledby": "la-acceso-confirmar-texto" },
+              /* @__PURE__ */ import_react4.default.createElement("p", { id: "la-acceso-confirmar-texto" }, "Lo que hagas no llegar\xE1 a los dem\xE1s equipos."),
+              /* @__PURE__ */ import_react4.default.createElement(
+                "div",
+                null,
+                /* @__PURE__ */ import_react4.default.createElement("button", { type: "button", autoFocus: true, onClick: () => setConfirmarLocal(false) }, "Cancelar"),
+                /* @__PURE__ */ import_react4.default.createElement("button", { type: "button", onClick: entrarSinNube }, "S\xED, trabajar solo aqu\xED")
+              )
+            ) : null
           ),
           typeof window !== "undefined" && typeof window.__modoLocalEquipoReclamado === "function" && window.__modoLocalEquipoReclamado() === true ? /* @__PURE__ */ import_react4.default.createElement("p", { className: "la-acceso-nota", "data-d19-acceso-equipo-reclamado": "1" }, "En este equipo ya ha entrado una cuenta: sin sesi\xF3n no se guardan los datos de la empresa.") : null,
           /* @__PURE__ */ import_react4.default.createElement(
