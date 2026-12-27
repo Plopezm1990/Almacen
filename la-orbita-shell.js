@@ -8,6 +8,12 @@
  * un punto de entrada común.
  */
 (function () {
+  /* AP-4B (AP-77): «Apariencia» solo para quien puede cambiarla. Sin respuesta del
+     servidor todavía, o sin servidor, se puede. */
+  function puedeCambiarAparienciaAP4B() {
+    var m = window.LAApariencia;
+    return !(m && typeof m.puedeCambiar === "function" && m.puedeCambiar() === false);
+  }
   "use strict";
   if (window.__laOrbitaShell) return;
   window.__laOrbitaShell = true;
@@ -233,7 +239,7 @@
     /* APAR-3 (A08): la ventana de apariencia no es una pantalla del menú en
        todos los diseños, así que el buscador la añade siempre, con las
        palabras con las que la gente la busca. */
-    if (typeof window.LAApariencia?.abrirEditor === "function" && !items.some(function (item) { return item.id === "apariencia_empresa"; })) {
+    if (typeof window.LAApariencia?.abrirEditor === "function" && puedeCambiarAparienciaAP4B() && !items.some(function (item) { return item.id === "apariencia_empresa"; })) {
       items.push({ id: "apariencia_empresa", label: "Apariencia de la empresa · Organización", palabras: PALABRAS_APARIENCIA, navegar: function () { window.LAApariencia.abrirEditor(); return true; } });
     }
     function render() {
@@ -828,12 +834,14 @@
           });
           perfilMenu.appendChild(irAvisos);
         }
-        var irApariencia = h("button", { type: "button", role: "menuitem", texto: "Apariencia" });
-        irApariencia.addEventListener("click", function () {
-          cerrarPerfil();
-          if (typeof window.LAApariencia?.abrirEditor === "function") window.LAApariencia.abrirEditor();
-        });
-        perfilMenu.appendChild(irApariencia);
+        if (puedeCambiarAparienciaAP4B()) {
+          var irApariencia = h("button", { type: "button", role: "menuitem", texto: "Apariencia" });
+          irApariencia.addEventListener("click", function () {
+            cerrarPerfil();
+            if (typeof window.LAApariencia?.abrirEditor === "function") window.LAApariencia.abrirEditor();
+          });
+          perfilMenu.appendChild(irApariencia);
+        }
       }
       [
         { label: "Cuenta y seguridad", pattern: /seguridad|perfil/i },

@@ -5477,3 +5477,8 @@ html[data-la-diseno] #root .grid.la-tira-dias-ap3d,
 
 /* AP-3D (AP-102): un nombre largo ocupa hasta dos líneas antes de cortarse con «…». */
 .la-dos-lineas-ap3d { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; min-width: 0; }
+
+/* AP-4B (AP-77): el botón «Apariencia» de la cabecera solo para quien puede cambiarla.
+   El motor marca la página con data-la-apariencia-cambia="no" cuando el servidor dice que no. */
+html[data-la-apariencia-cambia="no"] [data-la-orbita-appearance],
+html[data-la-apariencia-cambia="no"] #la-ed-lanzador { display: none !important; }

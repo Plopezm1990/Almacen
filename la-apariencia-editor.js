@@ -56,6 +56,12 @@
     ".la-ed-rejilla{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}",
     ".la-ed-opcion{min-height:44px;width:100%;text-align:left;padding:9px 11px;border-radius:10px;border:1px solid var(--c-border-control);background:var(--c-bg);color:var(--c-ink);cursor:pointer;font:600 14px/1.25 var(--la-font)}",
     ".la-ed-opcion small{display:block;font-weight:400;font-size:13px;color:var(--c-ink-soft);margin-top:2px}",
+    /* AP-4B (AP-41): miniatura de cada diseño con su menú, una tarjeta y un botón. */
+    ".la-ed-mini{display:flex;width:120px;height:72px;max-width:100%;border-radius:8px;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(0,0,0,.18);margin-bottom:8px}",
+    ".la-ed-mini .mini-menu{width:24px;flex:none}",
+    ".la-ed-mini .mini-cuerpo{flex:1;display:flex;flex-direction:column;gap:6px;padding:8px}",
+    ".la-ed-mini .mini-tarjeta{flex:1;border-radius:5px;border-width:1px;border-style:solid}",
+    ".la-ed-mini .mini-boton{height:14px;width:62%;border-radius:4px}",
     ".la-ed-opcion[aria-pressed='true']{border:2px solid var(--c-accent-fill);background:var(--c-accent-soft)}",
     ".la-ed-muestra{display:flex;gap:3px;margin-top:6px}",
     ".la-ed-muestra>span{flex:1;height:14px;border-radius:4px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.18)}",
@@ -87,6 +93,9 @@
     ".la-ed-btn[disabled]{opacity:.55;cursor:not-allowed}",
     ".la-ed footer{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 18px;border-top:1px solid var(--c-divider);background:var(--c-bg)}",
     ".la-ed footer .la-ed-espacio{flex:1}",
+    /* AP-4B (AP-78): en el móvil, lo secundario va en «⋯»; «Usar en toda la empresa» siempre a la vista. */
+    ".la-ed-secundarias{display:flex;flex-wrap:wrap;gap:8px}",
+    ".la-ed-mas{display:none}",
     ".la-ed-mensajes:empty{display:none}",
     ".la-ed-mensajes{padding:10px 18px 0}",
     ".la-ed-mensaje{font-size:14px;padding:8px 10px;border-radius:8px;margin-bottom:10px}",
@@ -144,7 +153,7 @@
     ".la-ed-lanzador{position:fixed;right:14px;bottom:max(14px,env(safe-area-inset-bottom));z-index:10040;min-height:44px;padding:0 14px;border-radius:22px;border:1px solid var(--c-accent-fill);background:var(--c-surface);color:var(--c-ink);font:600 14px/1 var(--la-font);cursor:pointer;box-shadow:0 8px 22px rgba(0,0,0,.18)}",
     /* APAR-3 (A17): en pantalla estrecha, la vista previa va arriba y fija para
        ver el resultado mientras se elige. */
-    "@media(max-width:860px){.la-ed .la-ed-cuerpo{display:flex;flex-direction:column}.la-ed .la-ed-col{flex-shrink:0}.la-ed .la-ed-col+.la-ed-col{border-left:0}.la-ed .la-ed-col-previa{order:-1;position:sticky;top:0;z-index:2;max-height:212px;overflow:auto;background:var(--c-surface);border-bottom:1px solid var(--c-divider);padding:10px 12px}.la-ed .la-ed-previa .pantalla{min-height:0}}",
+    "@media(max-width:860px){.la-ed .la-ed-cuerpo{display:flex;flex-direction:column}.la-ed .la-ed-col{flex-shrink:0}.la-ed .la-ed-col+.la-ed-col{border-left:0}.la-ed .la-ed-col-previa{order:-1;position:sticky;top:0;z-index:2;max-height:120px;overflow:auto;background:var(--c-surface);border-bottom:1px solid var(--c-divider);padding:10px 12px}.la-ed .la-ed-previa .pantalla{min-height:0}.la-ed .la-ed-secundarias{display:none}.la-ed .la-ed-secundarias.abierta{display:flex;order:3;flex-basis:100%}.la-ed .la-ed-mas{display:inline-flex;align-items:center;justify-content:center;min-width:44px;font-size:20px}}",
     "@media(prefers-reduced-motion:reduce){.la-ed,.la-ed-fondo{transition:none!important;animation:none!important}}"
   ].join("\n");
 
@@ -327,13 +336,26 @@
     }
   }
 
+  /* AP-4B (AP-41): cómo se ve cada diseño, con sus colores ya corregidos. */
+  function miniatura(id) {
+    var m = motor();
+    var r = m.resolverColores(m.coloresDe({ diseno: id }));
+    return pinta(el("span", { class: "la-ed-mini", "aria-hidden": "true" }, [
+      pinta(el("span", { class: "mini-menu" }), r.chrome),
+      el("span", { class: "mini-cuerpo" }, [
+        pinta(el("span", { class: "mini-tarjeta" }), r.tarjetas, null, r.borde),
+        pinta(el("span", { class: "mini-boton" }), r.boton)
+      ])
+    ]), r.fondo);
+  }
+
   function bloqueEstilo() {
     var m = motor();
     var opciones = m.DISENOS.map(function (d) {
       return el("button", {
         type: "button", class: "la-ed-opcion", "data-la-ed-id": d.id, "aria-pressed": "false",
         onclick: function () { borrador.diseno = d.id; actualizar(); }
-      }, [el("span", { texto: d.nombre }), el("small", { texto: d.resumen })]);
+      }, [miniatura(d.id), el("span", { texto: d.nombre }), el("small", { texto: d.resumen })]);
     });
     refs.estilos = opciones;
     return el("section", { class: "la-ed-bloque", "data-la-ed-bloque": "estilo" }, [
@@ -743,8 +765,25 @@
     panel.appendChild(pantalla);
 
     refs.notas.innerHTML = "";
+    /* AP-4B (AP-40): un color que se parece al rojo de los errores se avisa
+       aunque se lea bien, con un parecido para usarlo de un toque. */
+    var parecidos = typeof m.parecidosAlRojoDeError === "function" ? m.parecidosAlRojoDeError(coloresDelBorrador()) : [];
+    if (parecidos.length) {
+      var NOMBRES_CAMPO = { enlaces: "Enlaces", boton: "Botón", detalle: "Detalle" };
+      refs.notas.appendChild(el("div", { class: "la-ed-mensaje aviso", role: "status", "data-la-ed-parecido": "" }, [
+        el("b", { texto: "Tu color se parece al rojo de los errores. Prueba uno más oscuro o más azul." }),
+        el("div", { texto: parecidos.map(function (p) { return NOMBRES_CAMPO[p.campo] + ": " + p.color + " → " + p.sugerido; }).join(" · ") }),
+        el("button", { type: "button", class: "la-ed-btn", texto: "Usar el parecido", onclick: function () {
+          var nuevos = Object.assign({}, coloresDelBorrador());
+          parecidos.forEach(function (p) { nuevos[p.campo] = p.sugerido; });
+          borrador.paleta = null;
+          borrador.colores = nuevos;
+          actualizar();
+        } })
+      ]));
+    }
     var avisos = m.revisarContraste(c);
-    refs.notas.appendChild(avisos.length
+    if (avisos.length || !parecidos.length) refs.notas.appendChild(avisos.length
       ? el("div", { class: "la-ed-mensaje aviso", role: "status" }, [
           el("b", { texto: avisos.length === 1 ? "Hay 1 combinación que se lee mal:" : "Hay " + avisos.length + " combinaciones que se leen mal:" }),
           el("ul", { style: "margin:6px 0 0 18px;padding:0" }, avisos.map(function (a) { return el("li", { texto: a.mensaje }); }))
@@ -938,6 +977,18 @@
       }
     });
 
+    /* AP-4B (AP-78): en el móvil, «Probar» y «Volver atrás» van en «⋯». */
+    var secundarias = el("div", { class: "la-ed-secundarias", id: "la-ed-secundarias" }, [probar, restaurar]);
+    var mas = el("button", {
+      type: "button", class: "la-ed-btn la-ed-mas", "data-la-ed-accion": "mas", texto: "\u22EF",
+      "aria-label": "Más acciones", "aria-expanded": "false", "aria-controls": "la-ed-secundarias",
+      onclick: function () {
+        var abrirlas = !secundarias.classList.contains("abierta");
+        secundarias.classList.toggle("abierta", abrirlas);
+        mas.setAttribute("aria-expanded", String(abrirlas));
+      }
+    });
+
     /* APAR-5 (A19): un cargo que solo puede mirar no ve los cambios anteriores. */
     var bloques = [bloqueLogo(), bloqueEstilo(), bloquePaleta(), bloqueColores(), bloqueMas()];
     if (!cargoRestringido) bloques.push(bloqueHistorial());
@@ -949,7 +1000,7 @@
       el("header", {}, [el("h2", { id: "la-ed-titulo", texto: "Apariencia de la empresa" }), cerrar]),
       refs.mensajes,
       el("div", { class: "la-ed-cuerpo" }, [colIzq, colDer]),
-      el("footer", {}, [probar, restaurar, el("div", { class: "la-ed-espacio" }), aplicar])
+      el("footer", {}, [mas, secundarias, el("div", { class: "la-ed-espacio" }), aplicar])
     ]);
 
     botonAplicar = aplicar;
@@ -1015,7 +1066,12 @@
     if (e.key !== "Tab") return;
     var raiz = preguntaAbierta() || dialogo;
     var focalizables = raiz.querySelectorAll("button:not(:disabled), input:not(:disabled), textarea:not(:disabled), summary, a[href]:not([tabindex='-1']), select:not(:disabled), [role='tabpanel']");
-    var lista = Array.prototype.filter.call(focalizables, function (n) { return n.getAttribute("tabindex") !== "-1"; });
+    var estrecha = typeof window.matchMedia === "function" && window.matchMedia("(max-width: 860px)").matches;
+    var lista = Array.prototype.filter.call(focalizables, function (n) {
+      if (n.getAttribute("tabindex") === "-1") return false;
+      /* AP-4B (AP-78): lo que está plegado en «⋯» no recibe el foco. */
+      return !(estrecha && n.closest(".la-ed-secundarias:not(.abierta)"));
+    });
     if (!lista.length) return;
     var primero = lista[0], ultimo = lista[lista.length - 1];
     if (e.shiftKey && document.activeElement === primero) { e.preventDefault(); ultimo.focus(); }
@@ -1039,9 +1095,15 @@
     try { return Boolean(m && JSON.parse(m.contexto())[0]); } catch (e) { return false; }
   }
 
+  /* AP-4B (AP-77): solo para quien puede cambiar la apariencia. */
+  function puedeCambiar() {
+    var m = motor();
+    return !(m && typeof m.puedeCambiar === "function" && m.puedeCambiar() === false);
+  }
+
   function sincronizarLanzador() {
     var boton = document.getElementById("la-ed-lanzador");
-    if (boton) boton.hidden = !hayEmpresa();
+    if (boton) boton.hidden = !hayEmpresa() || !puedeCambiar();
   }
 
   function montarLanzador() {
@@ -1057,6 +1119,7 @@
   }
 
   window.addEventListener("la-apariencia:abrir-editor", function () { abrir(); });
+  window.addEventListener("la-apariencia:permiso", function () { sincronizarLanzador(); });
   window.addEventListener("la-apariencia:contexto-cambiado", function () {
     if (dialogo) cerrarDialogo(true);
     sincronizarLanzador();

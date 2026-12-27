@@ -293,6 +293,76 @@
     return avisos;
   }
 
+  /*
+   * AP-4B (AP-40). Un color de la empresa que se parece al rojo de los errores
+   * confunde: un botón o un borde «rojo error» parece un fallo. El contraste no lo
+   * ve (#C00000 se lee bien), así que se mira el tono: rojo vivo, ni muy oscuro ni
+   * muy claro para el fondo. El granate (más oscuro y más azul) no avisa.
+   */
+  function aHsl(hex) {
+    var rgb = aRgb(hex);
+    if (!rgb) return null;
+    var r = rgb[0] / 255, g = rgb[1] / 255, b = rgb[2] / 255;
+    var max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+    var l = (max + min) / 2, h = 0, s = 0;
+    if (d) {
+      s = d / (1 - Math.abs(2 * l - 1));
+      if (max === r) h = 60 * (((g - b) / d) % 6);
+      else if (max === g) h = 60 * ((b - r) / d + 2);
+      else h = 60 * ((r - g) / d + 4);
+    }
+    return [(h + 360) % 360, s, l];
+  }
+  function desdeHsl(h, s, l) {
+    var c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l - c / 2;
+    var p = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+    return "#" + p.map(function (v) { return Math.round((v + m) * 255).toString(16).padStart(2, "0").toUpperCase(); }).join("");
+  }
+  var TONO_ROJO_ERROR = 3;
+  function pareceRojoError(hex, modo) {
+    var hsl = aHsl(hex);
+    if (!hsl) return false;
+    var dist = Math.abs(hsl[0] - TONO_ROJO_ERROR);
+    dist = Math.min(dist, 360 - dist);
+    /* En fondo oscuro, un rojo vivo también se lee como error, aunque el rojo
+       de los errores de ese modo sea más claro. */
+    var luz = modo === "oscuro" ? [0.32, 0.85] : [0.32, 0.62];
+    return dist <= 10 && hsl[1] >= 0.55 && hsl[2] >= luz[0] && hsl[2] <= luz[1];
+  }
+  /* «Usar el parecido»: el mismo color, un poco más azul (granate) y más oscuro
+     en fondo claro o más claro en fondo oscuro. */
+  function sugerirLejosDelRojo(hex, modo) {
+    var hsl = aHsl(hex);
+    if (!hsl) return normalizarHex(hex);
+    var l = modo === "oscuro" ? Math.min(0.9, Math.max(hsl[2], 0.72)) : Math.min(hsl[2] * 0.8, 0.3);
+    return desdeHsl(345, Math.min(1, hsl[1]), l);
+  }
+  /* Los colores que ya trae cada diseño y cada paleta no avisan: los eligió
+     quien diseñó el programa. Se avisa de lo que elige la empresa. */
+  var coloresPropios = null;
+  function esColorPropio(hex) {
+    if (!coloresPropios) {
+      coloresPropios = {};
+      DISENOS.forEach(function (d) {
+        var c = coloresDe({ diseno: d.id });
+        Object.keys(c || {}).forEach(function (k) { var h = normalizarHex(c[k]); if (h) coloresPropios[h] = true; });
+      });
+      PALETAS.forEach(function (p) {
+        ["fondo", "tarjetas", "texto", "enlaces", "boton", "detalle"].forEach(function (k) { var h = normalizarHex(p[k]); if (h) coloresPropios[h] = true; });
+      });
+    }
+    return coloresPropios[normalizarHex(hex)] === true;
+  }
+  function parecidosAlRojoDeError(colores) {
+    var c = normalizarColores(colores) || colores || {};
+    var modo = modoDe(normalizarHex(c.fondo) || "#FFFFFF");
+    return ["enlaces", "boton", "detalle"].filter(function (campo) {
+      return normalizarHex(c[campo]) && !esColorPropio(c[campo]) && pareceRojoError(c[campo], modo);
+    }).map(function (campo) {
+      return { campo: campo, color: normalizarHex(c[campo]), sugerido: sugerirLejosDelRojo(c[campo], modo) };
+    });
+  }
+
   /* ------------------------------------------------------- normalizacion */
 
   function esDisenoRegistrado(id) {
@@ -525,6 +595,19 @@
   /* Estado del contrato de servidor, para que el editor pueda decirlo claro. */
   var servidor = { disponible: null, puedeAplicar: null, motivo: "" };
 
+  /* AP-4B (AP-77): el botón «Apariencia» solo para quien puede cambiarla. Sin
+     servidor (todo en este equipo) o sin respuesta todavía, se puede. La página
+     lo marca para que la hoja y el marco escondan el botón. */
+  function puedeCambiar() { return servidor.puedeAplicar !== false; }
+  var permisoMarcado = null;
+  function marcarPermiso() {
+    var valor = puedeCambiar() ? "si" : "no";
+    if (document.documentElement) document.documentElement.setAttribute("data-la-apariencia-cambia", valor);
+    if (valor === permisoMarcado) return;
+    permisoMarcado = valor;
+    try { window.dispatchEvent(new CustomEvent("la-apariencia:permiso", { detail: { puedeCambiar: valor === "si" } })); } catch (e) { /* sin eventos */ }
+  }
+
   function clienteNube() {
     return window.__nubeActiva ? (window.__nubeCliente || null) : null;
   }
@@ -562,6 +645,10 @@
    * demas locales ni a las demas sesiones.
    */
   async function leerEmpresa() {
+    try { return await leerEmpresaDelServidor(); } finally { marcarPermiso(); }
+  }
+
+  async function leerEmpresaDelServidor() {
     var contexto = contextoApariencia();
     var empresa = empresaActiva();
     var sb = clienteNube();
@@ -1006,6 +1093,7 @@
          paso no es un cambio de empresa y antes borraba la prueba. */
       if (cambiaDeEmpresa(anterior, actual)) limpiarPruebasDelNavegador();
       servidor = { disponible: null, puedeAplicar: null, motivo: "" };
+      marcarPermiso();
       /* APAR-5 (A15): la copia de la nueva empresa, si este equipo la tiene. */
       var copiaNueva = leerCopia(empresaActiva());
       aplicar(copiaNueva || { diseno: "orbita" }, copiaNueva ? "empresa" : "base");
@@ -1107,6 +1195,8 @@
     tokensDeColores: tokensDeColores,
     ajustarContraste: ajustarContraste,
     revisarContraste: revisarContraste,
+    parecidosAlRojoDeError: parecidosAlRojoDeError,
+    puedeCambiar: puedeCambiar,
     contraste: contraste,
     tintaSobre: tintaSobre,
     colorParaPapel: colorParaPapel,

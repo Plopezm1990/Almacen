@@ -244,7 +244,7 @@ const rgb = (hex) => `rgb(${parseInt(hex.slice(1, 3), 16)}, ${parseInt(hex.slice
   const css = q(w, '#la-ed-estilos')?.textContent || '';
   const movil = css.match(/@media\s*\(max-width:\s*860px\)\s*\{([\s\S]*?)\}\s*\}/)?.[1] || '';
   check('A17b en pantalla estrecha las columnas no se encogen (la vista previa quedaba en 21 px)', /\.la-ed \.la-ed-col\{[^}]*flex-shrink:0/.test(movil), movil.slice(0, 300));
-  check('A17 en pantalla estrecha la vista previa va arriba, fija y de 212 px', /\.la-ed-col-previa\{[^}]*position:sticky/.test(movil) && /\.la-ed-col-previa\{[^}]*order:-1/.test(movil) && /\.la-ed-col-previa\{[^}]*max-height:212px/.test(movil), movil.slice(0, 400));
+  check('A17 en pantalla estrecha la vista previa va arriba, fija y de 120 px (AP-4B)', /\.la-ed-col-previa\{[^}]*position:sticky/.test(movil) && /\.la-ed-col-previa\{[^}]*order:-1/.test(movil) && /\.la-ed-col-previa\{[^}]*max-height:120px/.test(movil), movil.slice(0, 400));
 }
 
 /* ------------------------------------------------------------------ A26 */
