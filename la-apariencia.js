@@ -475,6 +475,29 @@
     else raiz.style.removeProperty("--la-color-papel");
   }
 
+  /* AP-4E (AP-106, fase 1): la barra del navegador y la de la app instalada
+     (<meta name="theme-color">) llevan el color de la marca de la empresa, el
+     mismo de la barra lateral. Sin apariencia vuelve al de L&A Suite. El nombre
+     y el icono de la app por empresa quedan para la decisión 7. */
+  var BARRA_BASE = "#15171B";
+
+  function fijarBarra(config, colores) {
+    try {
+      var color = BARRA_BASE;
+      if (config) {
+        var vivo = normalizarHex((raiz.style.getPropertyValue("--c-chrome") || "").trim());
+        color = vivo || normalizarHex(resolverColores(colores || coloresDe(config)).chrome) || BARRA_BASE;
+      }
+      var meta = document.querySelector('meta[name="theme-color"]');
+      if (!meta) {
+        meta = document.createElement("meta");
+        meta.setAttribute("name", "theme-color");
+        (document.head || raiz).appendChild(meta);
+      }
+      if (meta.getAttribute("content") !== color) meta.setAttribute("content", color);
+    } catch (e) { /* la barra del navegador no es imprescindible */ }
+  }
+
   /* APAR-4 (A13): encaja un logo en una caja sin deformarlo. Sin medidas
      válidas devuelve null: mejor no dibujarlo que dibujarlo estirado. */
   function encajarLogo(ancho, alto, maxAncho, maxAlto) {
@@ -638,6 +661,7 @@
         estado = { config: config, origen: origen || "empresa" };
       }
       marcarLetra();
+      fijarBarra(estado.config, colores);
       /* APAR-4 (A25): el color del papel sigue a lo guardado; una prueba no lo cambia. */
       if (!config || estado.origen === "base") fijarPapel(null);
       else if (estado.origen !== "prueba") fijarPapel(config);
@@ -654,6 +678,7 @@
         raiz.removeAttribute("data-la-origen");
       } catch (e) {}
       estado = { config: null, origen: "base" };
+      fijarBarra(null);
       return false;
     }
   }

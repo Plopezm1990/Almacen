@@ -49,7 +49,8 @@ for (const [nombre, t] of [['fuente.js', fuente], ['espejo', espejo]]) {
   tiene(3, 'html:not(.ticket-printing) .zona-impresion .la-ui-card,\n          html[data-la-diseno]:not(.ticket-printing) #root .zona-impresion .la-ui-card { box-shadow: none !important;', 'tarjetas planas, sin sombras de pantalla');
   tiene(4, 'html:not(.ticket-printing) .zona-impresion table.la-tabla-fichas > tbody > tr > td::before { content: none !important; }', 'las tablas siguen siendo tablas (no fichas) en el papel del móvil');
   tiene(5, 'html:not(.ticket-printing) .zona-impresion .grid.grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }', 'las etiquetas salen de 3 en 3 (el tema las ponía en una columna)');
-  tiene(6, 'html:not(.ticket-printing) .zona-impresion { --c-chrome: #F1E7CE; --c-on-chrome: #17241C; }', 'cabeceras de tabla en tono claro, no en el color de marca oscuro');
+  // AP-4E (AP-85): el tono claro sale ahora del color de la empresa (antes beige fijo #F1E7CE).
+  tiene(6, 'html:not(.ticket-printing) .zona-impresion { --c-chrome: color-mix(in srgb, var(--la-color-papel, #8C6D2A) 14%, #FFFFFF); --c-on-chrome: #1A1A1A; }', 'cabeceras de tabla en tono claro, no en el color de marca oscuro');
   tiene(7, 'html:not(.ticket-printing) .zona-impresion td.text-right,', 'los números alineados a la derecha también en el papel');
   tiene(8, 'html:not(.ticket-printing) .zona-impresion [style*="overflow"] { overflow: visible !important; max-height: none !important; }', 'las cajas con scroll dentro del informe se ven enteras');
   tiene(9, 'html:not(.ticket-printing) .zona-impresion tr { break-inside: avoid; page-break-inside: avoid; }', 'ni filas ni etiquetas se parten entre páginas');

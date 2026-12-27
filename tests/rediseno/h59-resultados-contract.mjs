@@ -105,7 +105,7 @@ let M = fabricar();
   check('P11 con una variación de más del 200 % o un cambio de signo se da la diferencia en euros, no un porcentaje absurdo',
     g1.texto === '+102.145,64 € vs. 1–31 oct' && g1.tono === 'mal' && g2.texto === '−104.566,24 € vs. 1–31 oct' && g2.tono === 'mal' && g3.texto === '+200 % vs. x' && g4.texto === '−25 % vs. x' && g4.tono === 'mal', [g1, g2, g3, g4]);
   const css = M.cssImpresionResultadosH59();
-  check('P12 los colores claros de papel solo se aplican al imprimir', /^@media print\{/.test(css) && /\.la-resultados-h59 \.zona-impresion\{--c-bg:#F7F3E9;[^}]*background:#FFFFFF/.test(css), css.slice(0, 160));
+  check('P12 los colores claros de papel solo se aplican al imprimir', /^@media print\{/.test(css) && /\.la-resultados-h59 \.zona-impresion\{--c-bg:#F6F6F5;[^}]*background:#FFFFFF/.test(css), css.slice(0, 160));
   // PDF del usuario (30/11/2026): hueco en blanco arriba e informe cortado en la primera hoja por la regla global de impresión de tickets.
   check('P13 al imprimir, los contenedores del informe crecen y dejan de recortar', css.includes('html:has(.la-resultados-h59),body:has(.la-resultados-h59),#root:has(.la-resultados-h59),body *:has(.la-resultados-h59){height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;position:static!important'));
   check('P13b al imprimir, los contenedores pasan a bloque (sin la fila vacía de 150 px de la carcasa, visto en el PDF del móvil del #238)', css.includes('transform:none!important;display:block!important;grid-row:auto!important;grid-column:auto!important;'));
