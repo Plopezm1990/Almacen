@@ -31,6 +31,7 @@ Empieza por el [resumen](01_RESUMEN_EJECUTIVO.md). Si solo vas a leer dos, el ot
 | [25 Entrega 3D](25_ENTREGA_3D.md) | Tablet, listas y vacíos: a 820 px, menú de 88 px con icono y nombre en los 9 diseños (al contenido le quedan 732 px, antes 556), Turnos con la semana en una línea y la tira de 7 días, dos cifras por fila en el móvil, pantallas vacías con su botón, Auditoría con el título primero: hecho en la rama; falta QA |
 | [26 Entrega 4A](26_ENTREGA_4A.md) | Colores con sentido: con la empresa en granate, 0 zonas en verde fijo (antes 3); opción elegida con el color de la empresa; bien en verde y mal en rojo en todos los diseños; «▲» y «▼» en Resultados; chapas con fondo válido; «Sin nóminas este mes» en gris: hecho en la rama; falta QA |
 | [27 Entrega 4B](27_ENTREGA_4B.md) | Editor más claro: elegir #C00000 enseña «Tu color se parece al rojo de los errores» con «Usar el parecido»; 9 miniaturas de 120 × 72 px; «Apariencia» solo para quien puede cambiarla; en el móvil, vista previa de 120 px y «⋯»: hecho en la rama; falta QA |
+| [28 Entrega 4C](28_ENTREGA_4C.md) | Modo oscuro y letra grande por equipo: ventana «Este equipo» con «Como la empresa · Claro · Oscuro · Como el equipo» y «Letra grande»; los 9 diseños en claro y oscuro con 0 fallos de contraste; se guarda solo en ese equipo; la empresa lo puede apagar (decisión 3 según la recomendación): hecho en la rama; falta QA |
 
 Esta auditoría no cambia el programa. La anterior, más corta, está en `docs/auditoria-apariencia-empresa/`; sus arreglos ya están publicados.
 

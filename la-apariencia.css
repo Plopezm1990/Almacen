@@ -5482,3 +5482,25 @@ html[data-la-diseno] #root .grid.la-tira-dias-ap3d,
    El motor marca la página con data-la-apariencia-cambia="no" cuando el servidor dice que no. */
 html[data-la-apariencia-cambia="no"] [data-la-orbita-appearance],
 html[data-la-apariencia-cambia="no"] #la-ed-lanzador { display: none !important; }
+
+/* AP-4C (AP-80): «Letra grande» en este equipo. Todo el programa crece un 25 %,
+   como el zoom del navegador: el texto normal pasa de 13 a 16 px y en Cocina nada
+   baja de 20 px (plato 25, nota 22,5, hora 23,8). El ancho se recoloca solo. */
+html[data-la-letra="grande"] #root { zoom: 1.25; }
+
+/* AP-4C (AP-79): Órbita llevado a claro en un equipo. El marco de Órbita vuelve
+   a fijar sus colores oscuros sobre el contenedor (regla de arriba, con
+   !important). Con el modo del equipo, el contenedor hereda los colores ya
+   convertidos por el motor. */
+html[data-la-diseno="orbita"][data-la-modo-equipo]:not([data-la-paleta]):not([data-la-personalizada]) body #root [data-la-contenedor] {
+  --c-bg: inherit !important; --c-surface: inherit !important;
+  --c-ink: inherit !important; --c-ink-soft: inherit !important;
+  --c-line: inherit !important; --c-border-control: inherit !important; --c-divider: inherit !important;
+  --c-badge-ring: inherit !important; --c-focus-ring: inherit !important;
+  --c-accent: inherit !important; --c-accent-fill: inherit !important; --c-on-accent: inherit !important; --c-accent-soft: inherit !important;
+  --c-amber: inherit !important; --c-amber-fill: inherit !important; --c-on-amber: inherit !important; --c-amber-soft: inherit !important;
+  --c-red: inherit !important; --c-red-fill: inherit !important; --c-on-red: inherit !important; --c-red-soft: inherit !important;
+  --c-green: inherit !important; --c-green-soft: inherit !important;
+  --c-chrome: inherit !important;
+  --la-esquema: inherit !important;
+}

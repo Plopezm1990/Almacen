@@ -69,7 +69,7 @@ const AVISO = 'Tu color se parece al rojo de los errores. Prueba uno más oscuro
 
 /* --------------------------------------------------------------- E */
 check('E1 index.html pide la versión ap4b del motor, la ventana y el marco',
-  /la-apariencia\.js\?v=ap4b-/.test(index) && /la-apariencia-editor\.js\?v=ap4b-/.test(index) && /la-orbita-shell\.js\?v=ap4b-/.test(index) && /fuente\.js\?v=ap4b-/.test(index));
+  /la-apariencia\.js\?v=ap4[b-e]-/.test(index) && /la-apariencia-editor\.js\?v=ap4[b-e]-/.test(index) && /la-orbita-shell\.js\?v=ap4[b-e]-/.test(index) && /fuente\.js\?v=ap4[b-e]-/.test(index));
 
 /* ------------------------------------------------------------ AP-40 */
 {

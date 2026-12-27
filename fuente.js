@@ -107156,6 +107156,19 @@ function GestionAlmacen() {
         }
       };
     }
+    /* AP-4C (AP-79): la empresa decide en su ficha si cada equipo puede verse en claro u oscuro. */
+    if (!empresaDelLocalActivo) window.__laEmpresaEquipo = null;
+    else {
+      const idEmpresaEquipo = empresaDelLocalActivo.id;
+      window.__laEmpresaEquipo = {
+        permitido: empresaDelLocalActivo.aparienciaPorEquipo !== false,
+        async guardar(valor) {
+          setEmpresas((lista) => lista.map((e2) => e2.id === idEmpresaEquipo ? { ...e2, aparienciaPorEquipo: valor === true } : e2));
+          return { ok: true };
+        }
+      };
+    }
+    window.dispatchEvent(new Event("la:empresa-equipo"));
   }, [empresaDelLocalActivo]);
   const empleadosIdentidadKeyPM11 = empleados.map((empleado) => `${empleado?.id || ""}:${empleado?.empresaId || ""}:${empleado?.localId || ""}`).sort().join("|");
   (0, import_react4.useEffect)(() => {
@@ -122382,6 +122395,7 @@ function NavInferior({ tab, setTab, grupos, pestanasFijas, mostrarEnlaceDevoluci
   ].filter((g2) => g2.items.length > 0) : otros;
   const accionesHerramientas = diseno === "orbita" ? [
     typeof window.LAApariencia?.abrirEditor === "function" && window.LAApariencia?.puedeCambiar?.() !== false ? { id: "apariencia", label: "Apariencia", icon: Cog, onPick: () => { setAbierto(false); requestAnimationFrame(() => window.LAApariencia.abrirEditor()); } } : null,
+    typeof window.LAApariencia?.abrirEquipo === "function" ? { id: "equipo", label: "Este equipo", icon: Cog, onPick: () => { setAbierto(false); requestAnimationFrame(() => window.LAApariencia.abrirEquipo()); } } : null,
     { id: "buscar-suite", label: "Buscar en la suite", icon: Search, onPick: () => { setAbierto(false); document.querySelector('[aria-label="Buscar (Ctrl K)"]')?.click(); } }
   ].filter(Boolean) : [];
   const renderOrbitaGrupo = (g2, gi) => import_react4.default.createElement("div", { key: gi, className: "la-orbita-more-group mb-3" }, g2.titulo && import_react4.default.createElement("div", { className: "la-orbita-more-title text-[11px] font-semibold uppercase tracking-wide mb-1", style: { color: C2.inkSoft } }, g2.titulo), import_react4.default.createElement("div", { className: "la-orbita-more-grid" }, g2.items.map((it2) => import_react4.default.createElement(BotonItemSheet, { key: it2.id + "-" + g2.titulo, it: it2, tab, onPick: () => {

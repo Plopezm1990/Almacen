@@ -516,6 +516,93 @@
     return colores ? tokensDeColores(colores) : {};
   }
 
+  /* ------------------------------------------------ este equipo (AP-4C) */
+  /*
+   * AP-4C (AP-79 y AP-80). Cada equipo puede verse en claro u oscuro y con letra
+   * grande, sin cambiar la empresa. Decisión 3 del propietario sin respuesta: se
+   * sigue la recomendación del informe (de cada equipo; la empresa lo puede
+   * apagar en «Apariencia de la empresa»). Se guarda solo en este navegador
+   * (localStorage), nunca en el almacén que viaja a los demás equipos.
+   *   modo: "empresa" (como la eligió la empresa), "claro", "oscuro" o
+   *         "sistema" (sigue el ajuste claro u oscuro del equipo).
+   */
+  var CLAVE_EQUIPO = "la:apariencia:equipo";
+  var MODOS_EQUIPO = ["empresa", "claro", "oscuro", "sistema"];
+
+  function preferenciasEquipo() {
+    var p = null;
+    try { p = JSON.parse(localStorage.getItem(CLAVE_EQUIPO) || "null"); } catch (e) { p = null; }
+    if (!p || typeof p !== "object") p = {};
+    return { modo: MODOS_EQUIPO.indexOf(p.modo) >= 0 ? p.modo : "empresa", letraGrande: p.letraGrande === true };
+  }
+
+  /* La empresa decide en su ficha si cada equipo puede elegir claro u oscuro. */
+  function empresaPermiteEquipo() {
+    var e = window.__laEmpresaEquipo;
+    return !(e && e.permitido === false);
+  }
+
+  function sistemaOscuro() {
+    try { return typeof window.matchMedia === "function" && window.matchMedia("(prefers-color-scheme: dark)").matches === true; } catch (e) { return false; }
+  }
+
+  /* El modo que este equipo pide ahora, o null si manda la empresa. */
+  function modoEquipo() {
+    var p = preferenciasEquipo();
+    if (p.modo === "empresa" || !empresaPermiteEquipo()) return null;
+    if (p.modo === "sistema") return sistemaOscuro() ? "oscuro" : "claro";
+    return p.modo;
+  }
+
+  /*
+   * Los colores de la empresa llevados a claro u oscuro. Se queda la marca (el
+   * botón, los enlaces y un toque del botón en el fondo) y cambian el fondo, las
+   * tarjetas y el texto. resolverColores corrige después lo justo para que todo
+   * se lea. Si ya está en ese modo, no se toca.
+   */
+  function coloresParaModo(colores, modo) {
+    var c = normalizarColores(colores);
+    if (!c || (modo !== "claro" && modo !== "oscuro") || modoDe(c.fondo) === modo) return colores;
+    if (modo === "oscuro") {
+      return {
+        fondo: mezclar("#141619", c.boton, 0.06),
+        tarjetas: mezclar("#1E2125", c.boton, 0.06),
+        texto: "#EEF0F3",
+        enlaces: c.enlaces,
+        boton: c.boton,
+        detalle: mezclar(c.detalle, "#FFFFFF", 0.25)
+      };
+    }
+    return {
+      fondo: mezclar("#F7F7F5", c.boton, 0.04),
+      tarjetas: "#FFFFFF",
+      texto: "#1A1D21",
+      enlaces: c.enlaces,
+      boton: c.boton,
+      detalle: mezclar(c.detalle, "#000000", 0.2)
+    };
+  }
+
+  function marcarLetra() {
+    if (preferenciasEquipo().letraGrande) raiz.setAttribute("data-la-letra", "grande");
+    else raiz.removeAttribute("data-la-letra");
+  }
+
+  function reaplicarEquipo() {
+    marcarLetra();
+    if (estado && estado.config) aplicar(estado.config, estado.origen);
+    try { window.dispatchEvent(new CustomEvent("la-apariencia:equipo", { detail: preferenciasEquipo() })); } catch (e) {}
+  }
+
+  function guardarPreferenciasEquipo(cambios) {
+    var p = preferenciasEquipo();
+    if (cambios && MODOS_EQUIPO.indexOf(cambios.modo) >= 0) p.modo = cambios.modo;
+    if (cambios && typeof cambios.letraGrande === "boolean") p.letraGrande = cambios.letraGrande;
+    try { localStorage.setItem(CLAVE_EQUIPO, JSON.stringify(p)); } catch (e) { /* sin almacenamiento: vale para esta visita */ }
+    reaplicarEquipo();
+    return p;
+  }
+
   /** Aplica una configuracion ya normalizada. `null` devuelve la interfaz base. */
   function aplicar(config, origen) {
     try {
@@ -525,6 +612,7 @@
         raiz.removeAttribute("data-la-paleta");
         raiz.removeAttribute("data-la-personalizada");
         raiz.removeAttribute("data-la-origen");
+        raiz.removeAttribute("data-la-modo-equipo");
         estado = { config: null, origen: "base" };
       } else {
         raiz.setAttribute("data-la-diseno", config.diseno);
@@ -536,10 +624,20 @@
            los enlaces y los bordes funcionales alcancen su contraste minimo.
            Los bloques de la hoja de estilos quedan como reserva sin JS. */
         var colores = config.colores || (config.paleta ? coloresDePaleta(config.paleta) : null);
+        /* AP-4C: el modo de este equipo. Durante una prueba se ve tal cual. */
+        var objetivo = origen === "prueba" ? null : modoEquipo();
+        var base = colores || coloresDe(config);
+        if (objetivo && modoDe(normalizarHex(base.fondo) || "#FFFFFF") !== objetivo) {
+          colores = coloresParaModo(base, objetivo);
+          raiz.setAttribute("data-la-modo-equipo", objetivo);
+        } else {
+          raiz.removeAttribute("data-la-modo-equipo");
+        }
         if (colores) aplicarColores(colores);
         raiz.setAttribute("data-la-origen", origen || "empresa");
         estado = { config: config, origen: origen || "empresa" };
       }
+      marcarLetra();
       /* APAR-4 (A25): el color del papel sigue a lo guardado; una prueba no lo cambia. */
       if (!config || estado.origen === "base") fijarPapel(null);
       else if (estado.origen !== "prueba") fijarPapel(config);
@@ -1196,6 +1294,11 @@
     ajustarContraste: ajustarContraste,
     revisarContraste: revisarContraste,
     parecidosAlRojoDeError: parecidosAlRojoDeError,
+    preferenciasEquipo: preferenciasEquipo,
+    guardarPreferenciasEquipo: guardarPreferenciasEquipo,
+    coloresParaModo: coloresParaModo,
+    modoEquipo: modoEquipo,
+    empresaPermiteEquipo: empresaPermiteEquipo,
     puedeCambiar: puedeCambiar,
     contraste: contraste,
     tintaSobre: tintaSobre,
@@ -1204,6 +1307,17 @@
     esLogoClaro: esLogoClaro,
     normalizarHex: normalizarHex
   };
+
+  /* AP-4C: la letra grande de este equipo, desde el primer momento. Y se vuelve a
+     poner si la empresa cambia el permiso o el equipo pasa de claro a oscuro. */
+  marcarLetra();
+  window.addEventListener("la:empresa-equipo", reaplicarEquipo);
+  try {
+    var sistema = typeof window.matchMedia === "function" ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+    var alCambiarSistema = function () { if (preferenciasEquipo().modo === "sistema") reaplicarEquipo(); };
+    if (sistema && typeof sistema.addEventListener === "function") sistema.addEventListener("change", alCambiarSistema);
+    else if (sistema && typeof sistema.addListener === "function") sistema.addListener(alCambiarSistema);
+  } catch (e) { /* navegador sin preferencias de color */ }
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", function () { resolver(); vigilarContexto(); vigilarCambios(); });

@@ -95,6 +95,17 @@
     ".la-ed footer .la-ed-espacio{flex:1}",
     /* AP-4B (AP-78): en el móvil, lo secundario va en «⋯»; «Usar en toda la empresa» siempre a la vista. */
     ".la-ed-secundarias{display:flex;flex-wrap:wrap;gap:8px}",
+    /* AP-4C (AP-79 y AP-80): ventana «Este equipo» y casilla de la empresa. */
+    ".la-ed.la-equipo{width:min(480px,100%)}",
+    ".la-equipo .la-equipo-cuerpo{padding:16px 18px;overflow:auto;flex:1}",
+    ".la-equipo fieldset{border:0;padding:0;margin:0 0 14px}",
+    ".la-equipo legend{font-weight:700;font-size:15px;margin-bottom:8px;padding:0}",
+    ".la-equipo-opcion,.la-ed-casilla{display:flex;gap:10px;align-items:flex-start;min-height:44px;padding:10px 12px;border:1px solid var(--c-border-control);border-radius:10px;margin-bottom:8px;cursor:pointer;background:var(--c-bg)}",
+    ".la-equipo-opcion input,.la-ed-casilla input{width:20px;height:20px;margin:2px 0 0;flex:none;accent-color:var(--c-accent-fill)}",
+    ".la-equipo-opcion b{display:block;font:600 15px/1.3 var(--la-font)}",
+    ".la-equipo-opcion small{display:block;font-size:13px;color:var(--c-ink-soft);margin-top:2px}",
+    ".la-equipo-opcion:has(input:disabled){opacity:.6;cursor:not-allowed}",
+    ".la-ed-casilla span{font:600 14px/1.35 var(--la-font)}",
     ".la-ed-mas{display:none}",
     ".la-ed-mensajes:empty{display:none}",
     ".la-ed-mensajes{padding:10px 18px 0}",
@@ -991,6 +1002,7 @@
 
     /* APAR-5 (A19): un cargo que solo puede mirar no ve los cambios anteriores. */
     var bloques = [bloqueLogo(), bloqueEstilo(), bloquePaleta(), bloqueColores(), bloqueMas()];
+    if (!cargoRestringido) bloques.push(bloqueEquipoEmpresa());
     if (!cargoRestringido) bloques.push(bloqueHistorial());
     bloques.push(refs.delegacion);
     var colIzq = el("div", { class: "la-ed-col" }, bloques);
@@ -1078,6 +1090,102 @@
     else if (!e.shiftKey && document.activeElement === ultimo) { e.preventDefault(); primero.focus(); }
   }
 
+  /* AP-4C (AP-79): la empresa decide si cada equipo puede elegir claro u oscuro.
+     Va en la ficha de empresa (llega a todos los equipos) y se guarda al momento. */
+  function bloqueEquipoEmpresa() {
+    var puente = window.__laEmpresaEquipo;
+    if (!puente || typeof puente.guardar !== "function") return null;
+    var casilla = el("input", { type: "checkbox" });
+    casilla.checked = puente.permitido !== false;
+    var aviso = el("p", { class: "la-ed-ayuda", role: "status" });
+    casilla.addEventListener("change", function () {
+      var valor = casilla.checked;
+      Promise.resolve(puente.guardar(valor)).then(function (r) {
+        aviso.textContent = r && r.ok === false ? "No se pudo guardar. Prueba otra vez."
+          : valor ? "Guardado: cada equipo puede elegir." : "Guardado: todos los equipos se ven como la empresa.";
+      }, function () { aviso.textContent = "No se pudo guardar. Prueba otra vez."; });
+    });
+    return el("section", { class: "la-ed-bloque", "data-la-ed-bloque": "equipo" }, [
+      el("h3", { texto: "Cada equipo" }),
+      el("label", { class: "la-ed-casilla" }, [casilla, el("span", { texto: "Cada equipo puede elegir claro u oscuro" })]),
+      el("p", { class: "la-ed-ayuda", texto: "Por ejemplo, la cocina en oscuro y la caja en claro. Siempre con los colores de la empresa. Se guarda al momento." }),
+      aviso
+    ]);
+  }
+
+  /* ---------------------------------------------------- «Este equipo» (4C) */
+  /* AP-4C (AP-79 y AP-80): cualquiera puede elegir cómo se ve SU equipo: claro,
+     oscuro o como el ajuste del equipo, y letra grande. No cambia la empresa. */
+  var equipoDialogo = null, equipoFoco = null;
+
+  function abrirEquipo() {
+    var m = motor();
+    if (!m || typeof m.preferenciasEquipo !== "function") return;
+    inyectarEstilos();
+    if (equipoDialogo) return;
+    equipoFoco = document.activeElement;
+    var pref = m.preferenciasEquipo();
+    var permitido = m.empresaPermiteEquipo();
+    var OPCIONES = [
+      ["empresa", "Como la empresa", "Los colores que eligió la empresa."],
+      ["claro", "Claro", "Fondo claro, con los colores de la empresa."],
+      ["oscuro", "Oscuro", "Fondo oscuro, con los colores de la empresa. Cansa menos con poca luz."],
+      ["sistema", "Como el equipo", "Sigue el ajuste claro u oscuro de este equipo."]
+    ];
+    var opciones = OPCIONES.map(function (o) {
+      var radio = el("input", { type: "radio", name: "la-equipo-modo", value: o[0] });
+      radio.checked = pref.modo === o[0];
+      radio.disabled = !permitido;
+      radio.addEventListener("change", function () { if (radio.checked) m.guardarPreferenciasEquipo({ modo: o[0] }); });
+      return el("label", { class: "la-equipo-opcion" }, [radio, el("span", {}, [el("b", { texto: o[1] }), el("small", { texto: o[2] })])]);
+    });
+    var letra = el("input", { type: "checkbox", "data-la-equipo-letra": "" });
+    letra.checked = pref.letraGrande;
+    letra.addEventListener("change", function () { m.guardarPreferenciasEquipo({ letraGrande: letra.checked }); });
+    var grupo = [el("legend", { texto: "Colores" })].concat(opciones);
+    if (!permitido) grupo.push(el("p", { class: "la-ed-mensaje aviso", texto: "La empresa ha elegido que todos los equipos se vean igual." }));
+    var caja = el("div", { class: "la-ed la-equipo", role: "dialog", "aria-modal": "true", "aria-labelledby": "la-equipo-titulo", "data-la-equipo": "" }, [
+      el("header", {}, [
+        el("h2", { id: "la-equipo-titulo", texto: "Este equipo" }),
+        el("button", { type: "button", class: "la-ed-btn", texto: "Cerrar", onclick: cerrarEquipo })
+      ]),
+      el("div", { class: "la-equipo-cuerpo" }, [
+        el("p", { class: "la-ed-ayuda", texto: "Solo cambia este equipo. Los demás equipos y la empresa siguen igual." }),
+        el("fieldset", {}, grupo),
+        el("label", { class: "la-equipo-opcion" }, [letra, el("span", {}, [
+          el("b", { texto: "Letra grande" }),
+          el("small", { texto: "El texto pasa de 13 a 16 px. En Cocina, los platos y las notas, de 22 px o más." })
+        ])])
+      ]),
+      el("footer", {}, [el("div", { class: "la-ed-espacio" }), el("button", { type: "button", class: "la-ed-btn primario", texto: "Listo", onclick: cerrarEquipo })])
+    ]);
+    equipoDialogo = el("div", { class: "la-ed-fondo", "data-la-equipo-fondo": "" }, [caja]);
+    equipoDialogo.addEventListener("mousedown", function (e) { if (e.target === equipoDialogo) cerrarEquipo(); });
+    document.addEventListener("keydown", tecladoEquipo, true);
+    document.body.appendChild(equipoDialogo);
+    var primero = caja.querySelector('input[name="la-equipo-modo"]:checked:not(:disabled)') || letra;
+    primero.focus();
+  }
+
+  function tecladoEquipo(e) {
+    if (!equipoDialogo) return;
+    if (e.key === "Escape") { e.stopPropagation(); cerrarEquipo(); return; }
+    if (e.key !== "Tab") return;
+    var lista = Array.prototype.filter.call(equipoDialogo.querySelectorAll("button, input:not(:disabled)"), function (n) { return n.type !== "radio" || n.checked || !equipoDialogo.querySelector('input[name="' + n.name + '"]:checked'); });
+    if (!lista.length) return;
+    var primero = lista[0], ultimo = lista[lista.length - 1];
+    if (e.shiftKey && document.activeElement === primero) { e.preventDefault(); ultimo.focus(); }
+    else if (!e.shiftKey && document.activeElement === ultimo) { e.preventDefault(); primero.focus(); }
+  }
+
+  function cerrarEquipo() {
+    if (!equipoDialogo) return;
+    document.removeEventListener("keydown", tecladoEquipo, true);
+    if (equipoDialogo.parentNode) equipoDialogo.parentNode.removeChild(equipoDialogo);
+    equipoDialogo = null;
+    if (equipoFoco && typeof equipoFoco.focus === "function" && equipoFoco.isConnected) equipoFoco.focus();
+  }
+
   function cerrarDialogo() {
     if (!dialogo) return;
     document.removeEventListener("keydown", alTeclado, true);
@@ -1125,6 +1233,7 @@
     sincronizarLanzador();
   });
   if (window.LAApariencia) window.LAApariencia.abrirEditor = abrir;
+  if (window.LAApariencia) window.LAApariencia.abrirEquipo = abrirEquipo;
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", montarLanzador);

@@ -843,6 +843,15 @@
           perfilMenu.appendChild(irApariencia);
         }
       }
+      /* AP-4C (AP-79 y AP-80): cada persona elige cómo se ve SU equipo. */
+      if (typeof window.LAApariencia?.abrirEquipo === "function") {
+        var irEquipo = h("button", { type: "button", role: "menuitem", texto: "Este equipo" });
+        irEquipo.addEventListener("click", function () {
+          cerrarPerfil();
+          window.LAApariencia.abrirEquipo();
+        });
+        perfilMenu.appendChild(irEquipo);
+      }
       [
         { label: "Cuenta y seguridad", pattern: /seguridad|perfil/i },
         { label: "Cambiar tema", pattern: /claro|oscuro|tema/i },
