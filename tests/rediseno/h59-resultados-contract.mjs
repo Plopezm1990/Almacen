@@ -175,7 +175,8 @@ const MOVS = [venta('2026-11-10', 1000, 3, 1), venta('2026-11-20', 500, 3, 1), v
   // noviembre: 1500 uds × 3 € = 4500; coste 1500; gastos fijos 1200 (mes completo); resultado 1800
   check('R4 importes a la española y gastos fijos de un mes completo = una cuota', p.texto(p.q('[data-cifra="ingresos"]')) === '4.500,00 €' && p.texto(p.q('[data-cifra="gastos"]')) === '1.200,00 €' && p.texto(p.q('[data-cifra="resultado"]')) === '1.800,00 €',
     [p.texto(p.q('[data-cifra="ingresos"]')), p.texto(p.q('[data-cifra="gastos"]')), p.texto(p.q('[data-cifra="resultado"]'))]);
-  check('R5 la comparación con octubre se dice en texto, con signo', p.texto(p.q('[data-variacion="ingresos"]')) === '+50 % vs. 1–31 oct' && p.texto(p.q('[data-variacion="gastos"]')) === 'igual que 1–31 oct', [p.texto(p.q('[data-variacion="ingresos"]')), p.texto(p.q('[data-variacion="gastos"]'))]);
+  // AP-4A (AP-39): delante va «▲» o «▼» (escondida al lector de pantalla); el texto con signo no cambia.
+  check('R5 la comparación con octubre se dice en texto, con signo', p.texto(p.q('[data-variacion="ingresos"]')) === '▲ +50 % vs. 1–31 oct' && p.texto(p.q('[data-variacion="gastos"]')) === 'igual que 1–31 oct', [p.texto(p.q('[data-variacion="ingresos"]')), p.texto(p.q('[data-variacion="gastos"]'))]);
   check('R6 punto de equilibrio en palabras de negocio', /Ya cubres los gastos de este periodo|Te faltan .* de ventas/.test(p.texto(p.q('[data-equilibrio]'))), p.texto(p.q('[data-equilibrio]')));
   check('R7 «Cómo se calcula» explica la fórmula con los importes', /Ingresos 4\.500,00 € − coste de lo vendido 1\.500,00 € − gastos 1\.200,00 €/.test(p.texto(p.q('details'))), p.texto(p.q('details')));
   // Arreglos visuales tras ver el Deploy Preview #236 en tema oscuro.

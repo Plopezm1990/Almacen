@@ -75,7 +75,7 @@ for (const n of [...NUEVAS, ...CAMBIADAS]) {
   const f = extraer(fuente, n), e = extraer(espejo, n);
   check(`E0 [${n}] está en fuente.js y es igual en el espejo`, !!f && f === e);
 }
-check('E1 index.html carga la versión nueva de fuente.js', /fuente\.js\?v=(inv13p5-20261224|inv13p6-20261224|inv13p8-20261224|inv33p1-20261225|inv24p1-20261225|inv33s1-20261225|inv22f1-20261225|inv14l1-20261225|f5e5h1-20261225|f5e6h1-20261225|lst1-20261226|inv27-20261226|apar1-20261226|apar2-20261226|apar3-20261226|apar4-20261226|apar5-20261226|ap1a-20261226|ap1b-20261226|ap2a-20261226|ap2b-20261226|ap2c-20261226|ap2d-20261226|ap2d2-20261226|ap56-20261226|ap2e-20261226|ap2f-20261226|ap3a-20261226|ap3b-20261226|ap3c-20261226|ap3d-20261226)/.test(indexHtml), (indexHtml.match(/fuente\.js\?v=[^"']+/) || [])[0]);
+check('E1 index.html carga la versión nueva de fuente.js', /fuente\.js\?v=(inv13p5-20261224|inv13p6-20261224|inv13p8-20261224|inv33p1-20261225|inv24p1-20261225|inv33s1-20261225|inv22f1-20261225|inv14l1-20261225|f5e5h1-20261225|f5e6h1-20261225|lst1-20261226|inv27-20261226|apar1-20261226|apar2-20261226|apar3-20261226|apar4-20261226|apar5-20261226|ap1a-20261226|ap1b-20261226|ap2a-20261226|ap2b-20261226|ap2c-20261226|ap2d-20261226|ap2d2-20261226|ap56-20261226|ap2e-20261226|ap2f-20261226|ap3a-20261226|ap3b-20261226|ap3c-20261226|ap3d-20261226|ap4a-20261227)/.test(indexHtml), (indexHtml.match(/fuente\.js\?v=[^"']+/) || [])[0]);
 
 // ---------- A: la ventana de anular, dentro de la pantalla del historial ----------
 for (const [archivo, t] of [['fuente', fuente], ['espejo', espejo]]) {
@@ -211,8 +211,9 @@ for (const [archivo, t] of [['fuente', fuente], ['espejo', espejo]]) {
     hp.includes('const efecto = cantidadHistorialProductoINV13(m22);')
     && hp.includes('motivoKardexV6(m22, (id) => productos.find((x3) => x3.id === id)?.nombre)')
     && !hp.includes('m22.motivo || m22.referencia || "\\u2014"'));
+  // AP-4A (AP-38): la entrada se pinta en verde (bien), no en el color de la empresa.
   check(`H15 [${archivo}] y una línea sin movimiento de stock sale con «±» y sin color de entrada`,
-    hp.includes('efecto > 0 ? "+" : efecto < 0 ? "\\u2212" : "\\xB1"') && hp.includes('efecto > 0 ? C2.accent : efecto < 0 ? C2.red : C2.inkSoft'));
+    hp.includes('efecto > 0 ? "+" : efecto < 0 ? "\\u2212" : "\\xB1"') && hp.includes('efecto > 0 ? C2.green : efecto < 0 ? C2.red : C2.inkSoft'));
 }
 
 console.log(`\nINV13_PASO5B_PANTALLAS=${fallos ? `FAIL (${fallos})` : 'OK'}`);
