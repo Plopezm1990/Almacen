@@ -249,11 +249,12 @@ ambos('F4. el hueco de arriba mide lo que la franja y dura mientras se ve', (t) 
 });
 check('F5. el CSS usa la altura medida de la franja',
   /html\[data-la-sin-conexion="1"\] body\s*\{[^}]*padding-top:\s*var\(--la-franja-alto,\s*44px\)/.test(css));
-check('F3. tamaños de la cocina: plato 20 px, nota 18 px, más grandes con «Letra grande», «Recibida» de 56 px',
-  /#root \.la-cocina-plato\s*\{[^}]*font-size:\s*20px !important/.test(css)
-  && /#root \.la-cocina-nota\s*\{[^}]*font-size:\s*18px !important/.test(css)
-  && /#root \.la-cocina-letra-grande \.la-cocina-plato\s*\{[^}]*font-size:\s*26px !important/.test(css)
-  && /#root \.la-cocina-letra-grande \.la-cocina-nota\s*\{[^}]*font-size:\s*22px !important/.test(css)
+// AP-5B: los tamaños salen de la escala del documento 10 (t-3 16, t-4 20, t-5 28).
+check('F3. tamaños de la cocina: plato 20 px, nota 16 px, más grandes con «Letra grande» (28 y 20), «Recibida» de 56 px',
+  /#root \.la-cocina-plato\s*\{[^}]*font-size:\s*var\(--t-4\) !important/.test(css)
+  && /#root \.la-cocina-nota\s*\{[^}]*font-size:\s*var\(--t-3\) !important/.test(css)
+  && /#root \.la-cocina-letra-grande \.la-cocina-plato\s*\{[^}]*font-size:\s*var\(--t-5\) !important/.test(css)
+  && /#root \.la-cocina-letra-grande \.la-cocina-nota\s*\{[^}]*font-size:\s*var\(--t-4\) !important/.test(css)
   && /#root button\.la-cocina-recibida\s*\{[^}]*min-height:\s*56px !important[^}]*width:\s*100% !important/.test(css));
 
 console.log(fallos ? `\n${fallos} comprobaciones fallan` : '\nTodo en verde');

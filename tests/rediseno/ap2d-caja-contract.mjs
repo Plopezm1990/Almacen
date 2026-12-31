@@ -38,7 +38,7 @@ const entre = (texto, desde, hasta) => {
 const cocina = (t) => entre(t, '\nfunction CocinaA10(', '\nfunction Traspasos(');
 const arqueo = (t) => entre(t, '\nfunction ArqueoCaja(', '\nfunction ');
 const llamadaArqueo = (t) => entre(t, 'createElement(ArqueoCaja, {', 'tab === "tesoreria"');
-const vistaCocina = (t) => entre(cocina(t), '\n  return h3("div", { className: "la-operacion la-operacion-cocina" },', '\n    gestionCocinaVisible && h3(Card, { className: "mb-4" },\n      h3("div", { className: "text-[12.5px] font-semibold mb-2" }, "Estaciones y rutas")');
+const vistaCocina = (t) => entre(cocina(t), '\n  return h3("div", { className: "la-operacion la-operacion-cocina" },', '\n    gestionCocinaVisible && h3(Card, { className: "mb-4" },\n      h3("div", { className: "text-[12px] font-semibold mb-2" }, "Estaciones y rutas")');
 
 // ------------------------------------------------------------------ A. Regla pura del paso
 let paso = null;
@@ -119,7 +119,7 @@ ambos('C10. en modo caja hay «Actualizar» siempre (también antes de abrir), p
 ambos('C10b. en modo caja la cabecera dice «Abrir caja» o «Cerrar caja» (nunca vacía) y la tarjeta de abrir no repite el título', (t) => {
   const c = cocina(t);
   return c.includes('h3("h2", { className: "text-[16px] font-semibold" }, requiereApertura ? "Abrir caja" : "Cerrar caja")')
-    && c.includes('soloCierre ? null : h3("div", { className: "text-[12.5px] font-semibold mb-1" }, "Abrir caja"),');
+    && c.includes('soloCierre ? null : h3("div", { className: "text-[12px] font-semibold mb-1" }, "Abrir caja"),');
 });
 ambos('C11. en modo caja, sin local concreto, se dice en palabras de caja (no «Cocina y comandas»)', (t) =>
   /if \(soloCierre\) return h3\(Card, \{ className: "mb-4", "data-ap07-sin-local": "1" \}, [^\n]*"Elige un local concreto para abrir o cerrar su caja\."/.test(cocina(t)));

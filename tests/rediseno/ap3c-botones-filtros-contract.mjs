@@ -117,7 +117,7 @@ const dec = (t) => t.replace(/\\x([0-9A-Fa-f]{2})/g, (_, h) => String.fromCharCo
 const PIEZAS = ['Btn', 'MenuMasAP3C', 'BotonFiltrosAP3C'];
 const distintas = PIEZAS.filter((n) => !extraer(fuente, n) || extraer(fuente, n) !== extraer(espejo, n));
 check('E1 las piezas existen y la copia legible es idéntica', distintas.length === 0, distintas.join(', '));
-check('E2 index.html pide la versión nueva de fuente.js y de la-apariencia.css', /fuente\.js\?v=(ap3c-20261226|ap3c-20261226|ap3d-20261226|ap4a-20261227|ap4b-20261227|ap4c-20261227|ap4d-20261227|ap4e-20261227|ap5a-20261231)/.test(leer('index.html')) && /la-apariencia\.css\?v=(ap3c-20261226|ap3c-20261226|ap3d-20261226|ap4a-20261227|ap4b-20261227|ap4c-20261227|ap4e-20261227|ap5a-20261231)/.test(leer('index.html')), (leer('index.html').match(/fuente\.js\?v=[^"]*/) || [''])[0]);
+check('E2 index.html pide la versión nueva de fuente.js y de la-apariencia.css', /fuente\.js\?v=(ap3c-20261226|ap3c-20261226|ap3d-20261226|ap4a-20261227|ap4b-20261227|ap4c-20261227|ap4d-20261227|ap4e-20261227|ap5a-20261231|ap5b-20261231)/.test(leer('index.html')) && /la-apariencia\.css\?v=(ap3c-20261226|ap3c-20261226|ap3d-20261226|ap4a-20261227|ap4b-20261227|ap4c-20261227|ap4e-20261227|ap5a-20261231|ap5b-20261231)/.test(leer('index.html')), (leer('index.html').match(/fuente\.js\?v=[^"]*/) || [''])[0]);
 
 const app = dec(fuente.slice(inicioApp(fuente)));
 // Las propiedades del botón (Btn) que está justo antes de un texto.
@@ -238,7 +238,7 @@ check('C3 Clientes: «Filtros (N)» junto al buscador en el móvil', (app.match(
 const cliIni = app.indexOf('  const viewBar = ');
 const cli = app.slice(cliIni, app.indexOf('  const formView', cliIni));
 check('C4 Clientes: «Guardar vista» va dentro del panel de filtros, no en una tarjeta aparte', /const viewBar = h\("div", \{ className: "la-vistas-clientes-ap3c/.test(cli) && /Empresas"\)\)\),\s*viewBar\)/.test(cli) && !/\n    viewBar,\n/.test(app.slice(cliIni, cliIni + 20000)), cli.slice(0, 200));
-check('C5 Clientes: en el móvil la fecha de la última compra va en su línea y los botones caben juntos', /h\("span", \{ className: "text-\[11\.5px\] mr-auto w-full sm:w-auto", style: \{ color: C2\.inkSoft \} \}, c22\.ultima \? `Última compra/.test(app));
+check('C5 Clientes: en el móvil la fecha de la última compra va en su línea y los botones caben juntos', /h\("span", \{ className: "text-\[12px\] mr-auto w-full sm:w-auto", style: \{ color: C2\.inkSoft \} \}, c22\.ultima \? `Última compra/.test(app));
 
 check('R10 Productos: los botones de cada fila saltan de línea en el móvil y no se pisan', /className: "flex gap-2 justify-end flex-wrap" \}, \/\* @__PURE__ \*\/ import_react4\.default\.createElement\(Btn, \{ small: true, variant: "ghost", onClick: \(\) => setKardexId/.test(fuente));
 

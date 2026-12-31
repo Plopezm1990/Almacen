@@ -1,6 +1,6 @@
 // INV-23 (fase 5, entrega 2): ningún texto de pantalla por debajo de 12 px.
 //
-// El problema: la apariencia reunía los tamaños pequeños de las pantallas (`text-[10px]`, `text-[11px]`…) en un
+// El problema: la apariencia reunía los tamaños pequeños de las pantallas (`text-[12px]`, `text-[12px]`…) en un
 // valor común de 11 px, y varias reglas de la hoja de estilos escribían 9, 10 u 11 px a mano. En Chromium salían
 // 1.427 textos por debajo de 12 px en Compras, Inventario, TPV, Cocina y Caja.
 //
@@ -49,9 +49,11 @@ const lineaDe = (texto, pos) => texto.slice(0, pos).split('\n').length;
 
 // T1
 const apariencia = leer('la-apariencia.css');
-const caption = apariencia.match(/--la-type-caption:\s*([0-9.]+)px/);
+// AP-5B: el valor común puede apuntar a la escala (--t-1); se resuelve.
+const resolver = (nombre) => { const m = apariencia.match(new RegExp(nombre + ':\\s*(?:([0-9.]+)px|var\\((--[a-z0-9-]+)\\))')); return !m ? null : m[1] ? m : resolver(m[2]); };
+const caption = resolver('--la-type-caption');
 check('T1 --la-type-caption es de al menos 12 px', !!caption && Number(caption[1]) >= MINIMO, caption && caption[1]);
-const label = apariencia.match(/--la-type-label:\s*([0-9.]+)px/);
+const label = resolver('--la-type-label');
 check('T1 --la-type-label es de al menos 12 px', !!label && Number(label[1]) >= MINIMO, label && label[1]);
 
 // T2
@@ -62,7 +64,7 @@ for (const m of apariencia.matchAll(/:where\(([^)]*)\)\s*\{\s*font-size:\s*var\(
 for (const archivo of ['source-recovery/fuente-recuperado.js', 'fuente.js']) {
   const usados = new Set([...leer(archivo).matchAll(/text-\[([0-9]+(?:\.[0-9]+)?)px\]/g)].map((m) => m[1]).filter((v) => Number(v) < MINIMO));
   const fuera = [...usados].filter((v) => !mapeados.has(v));
-  check(`T2 ${archivo}: los ${usados.size} tamaños pequeños pasan por el valor común`, usados.size > 0 && fuera.length === 0, { fuera });
+  check(`T2 ${archivo}: los ${usados.size} tamaños pequeños pasan por el valor común`, fuera.length === 0, { fuera }); // AP-5B: ya no queda ninguno, y eso también vale
 }
 
 // T3 y T4

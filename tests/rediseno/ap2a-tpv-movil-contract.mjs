@@ -127,7 +127,7 @@ check('C7b. el resto de bloques ocupa toda la anchura y el selector se coloca a 
   /\.tpv-raiz > \* \{ grid-column: 1 \/ -1; min-width: 0; \}/.test(movil) && /\.tpv-raiz > \.tpv-cabecera \{ grid-column: 1; grid-row: 1;/.test(movil) && /\.tpv-raiz > \.tpv-selector-modo \{ grid-column: 2; grid-row: 1; margin: 0 0 8px !important;/.test(movil));
 check('C7c. el selector del móvil es solo el par de botones de 44 px',
   /\.tpv-selector-modo :is\(\.tpv-modo-cabecera, \.tpv-modo-arqueo, \.tpv-modo-largo\) \{ display: none; \}/.test(movil)
-  && /\.tpv-selector-modo \[role="group"\] \{ gap: 6px; \}/.test(movil));
+  && /\.tpv-selector-modo \[role="group"\] \{ gap: 8px; \}/.test(movil));
 check('C8. el arqueo de abajo y el «Vaciar» del carrito solo existen en el móvil y fuera del modo caja',
   /#root :is\(\[data-tpv-arqueo-movil\], \.tpv-vaciar-movil\) \{ display: none; \}/.test(sinComentarios)
   && /:is\(\[data-tpv-arqueo-movil\], \.tpv-vaciar-movil\) \{ display: block; \}/.test(movil));

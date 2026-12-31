@@ -67,7 +67,7 @@ for (const [nombre, t] of [["fuente recuperado", recuperado], ["bundle", bundle]
   assert.equal(cuenta('resolverMermaComandaA10, rolPerfil: miPerfil?.rol || "", pedidoDestino: pedidoDestinoCocina'), 1, nombre + ": y se le pasa el rol del perfil");
   assert.equal(cuenta('const [puedeReabrirCierre, setPuedeReabrirCierre] = (0, import_react4.useState)(null);'), 1);
   assert.equal(cuenta('puedeReabrirCierre === false ? null : h3('), 2, nombre + ": el motivo y el botón de reabrir solo se ocultan cuando se SABE que no hay permiso");
-  assert.equal(cuenta('puedeReabrirCierre === false ? h3("div", { className: "text-[11.5px]", style: { color: C2.inkSoft } }, "Solo el Propietario (o quien él autorice en Configuración) puede reabrir un cierre provisional.") : null,'), 1);
+  assert.equal(cuenta('puedeReabrirCierre === false ? h3("div", { className: "text-[12px]", style: { color: C2.inkSoft } }, "Solo el Propietario (o quien él autorice en Configuración) puede reabrir un cierre provisional.") : null,'), 1);
   assert.equal(cuenta('includes("abc_caja_no_autorizado")) return { ok: false, error: "Solo el Propietario (o quien él autorice en Configuración) puede reabrir un cierre provisional."'), 1, nombre + ": el rechazo del servidor al reabrir se explica");
   assert.equal(cuenta('find((c3) => c3.capacidad === "ABC_CIERRE_REABRIR")'), 1, nombre + ": mira el permiso real de la capacidad nueva");
   assert.equal(cuenta('const celda = fila ? (fila.roles || []).find((r2) => r2.rol === rolPerfil) : null;\n        if (activo) setPuedeReabrirCierre(celda ? celda.efectivo === true : false);'), 1, nombre + ": un rol que no está en la matriz no puede reabrir");

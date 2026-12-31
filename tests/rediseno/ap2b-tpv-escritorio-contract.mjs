@@ -94,7 +94,7 @@ ambos('A9. AP-23: con caja abierta, una línea «Caja 1 abierta · Ver arqueo» 
     && /"Consultando la caja…"/.test(corto)
     && /"Reintentar"/.test(corto)
     // El aviso de error ocupa toda la fila; los botones van debajo (medido a 1440 px: si no, el texto quedaba en una columna estrecha).
-    && /role: "alert", className: "text-\[12\.5px\] w-full"/.test(corto);
+    && /role: "alert", className: "text-\[12px\] w-full"/.test(corto);
 });
 ambos('A10. al abrir con éxito se vuelve a la línea corta (abrirOtraCajaTPV en falso)', (t) => {
   const f = entre(venta(t), '  async function abrirSesionDesdeTPV()', '  function renderCajaTPV() {');

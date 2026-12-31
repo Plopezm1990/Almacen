@@ -118,7 +118,7 @@ const dec = (t) => t.replace(/\\x([0-9A-Fa-f]{2})/g, (_, h) => String.fromCharCo
 const PIEZAS = ['traducirErrorAP3B', 'AyudaAP3B', 'EstadoCargaDatosPM12', 'configMensajeError', 'NOMBRES_COLECCION_AVISO_F101'];
 const distintas = PIEZAS.filter((n) => !extraer(fuente, n) || extraer(fuente, n) !== extraer(espejo, n));
 check('E1 las piezas existen y la copia legible es idéntica', distintas.length === 0, distintas.join(', '));
-check('E2 index.html pide la versión nueva de fuente.js', /fuente\.js\?v=(ap3b-20261226|ap3b-20261226|ap3c-20261226|ap3d-20261226|ap4a-20261227|ap4b-20261227|ap4c-20261227|ap4d-20261227|ap4e-20261227|ap5a-20261231)/.test(leer('index.html')), (leer('index.html').match(/fuente\.js\?v=[^"]*/) || [''])[0]);
+check('E2 index.html pide la versión nueva de fuente.js', /fuente\.js\?v=(ap3b-20261226|ap3b-20261226|ap3c-20261226|ap3d-20261226|ap4a-20261227|ap4b-20261227|ap4c-20261227|ap4d-20261227|ap4e-20261227|ap5a-20261231|ap5b-20261231)/.test(leer('index.html')), (leer('index.html').match(/fuente\.js\?v=[^"]*/) || [''])[0]);
 
 // ---------- T: traductor de errores (AP-34) ----------
 const enviados = [];

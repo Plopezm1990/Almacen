@@ -333,7 +333,7 @@ for (const marca of [
 
   // Diseño: «Categorías» no se superpone a la lista y «SALA» no se parte.
   assert.match(fuente, /\)\), !cajaOrbita && presentacionCategorias\.puedeConfigurar \? \/\* @__PURE__ \*\/ import_react4\.default\.createElement\(Btn, \{ small: true, variant: "ghost", onClick: abrirEditorCategorias, claseExtra: "shrink-0 whitespace-nowrap" \}, "Categor\\u00edas"\) : null\), flechaCategoriasCaja\(1\), cajaOrbita && presentacionCategorias\.puedeConfigurar/);
-  assert.match(fuente, /"text-\[10px\] font-semibold uppercase tracking-wide whitespace-nowrap shrink-0", style: \{ color: C2\.accent \}, "data-tpv-modo-etiqueta": "1" \}, esRapida \? "MOSTRADOR" : "SALA"\)/);
+  assert.match(fuente, /"text-\[12px\] font-semibold uppercase tracking-wide whitespace-nowrap shrink-0", style: \{ color: C2\.accent \}, "data-tpv-modo-etiqueta": "1" \}, esRapida \? "MOSTRADOR" : "SALA"\)/);
 
   // Descuentos y cortesías sin «A09» visible.
   const visibles = [...fuente.matchAll(/"((?:[^"\\\n]|\\.){0,300})"/g)].map((m) => m[1]).filter((t) => t.includes('A09') && t.includes(' '));

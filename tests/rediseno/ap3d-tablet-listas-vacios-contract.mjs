@@ -123,7 +123,7 @@ const css = leer('la-apariencia.css');
 const PIEZAS = ['Turnos', 'Empty', 'Encargos', 'Recepcion', 'MapaAlmacen', 'Auditoria', 'AuditoriaPaginacion', 'AuditoriaContenido', 'DiagnosticoStock', 'Estacionalidad'];
 const distintas = PIEZAS.filter((n) => !extraer(fuente, n) || extraer(fuente, n) !== extraer(espejo, n));
 check('E1 las piezas existen y la copia legible es idéntica', distintas.length === 0, distintas.join(', '));
-check('E2 index.html pide la versión nueva de fuente.js y de la-apariencia.css', /fuente\.js\?v=(ap3d-20261226|ap3d-20261226|ap4a-20261227|ap4b-20261227|ap4c-20261227|ap4d-20261227|ap4e-20261227|ap5a-20261231)/.test(leer('index.html')) && /la-apariencia\.css\?v=(ap3d-20261226|ap3d-20261226|ap4a-20261227|ap4b-20261227|ap4c-20261227|ap4e-20261227|ap5a-20261231)/.test(leer('index.html')), (leer('index.html').match(/fuente\.js\?v=[^"]*/) || [''])[0]);
+check('E2 index.html pide la versión nueva de fuente.js y de la-apariencia.css', /fuente\.js\?v=(ap3d-20261226|ap3d-20261226|ap4a-20261227|ap4b-20261227|ap4c-20261227|ap4d-20261227|ap4e-20261227|ap5a-20261231|ap5b-20261231)/.test(leer('index.html')) && /la-apariencia\.css\?v=(ap3d-20261226|ap3d-20261226|ap4a-20261227|ap4b-20261227|ap4c-20261227|ap4e-20261227|ap5a-20261231|ap5b-20261231)/.test(leer('index.html')), (leer('index.html').match(/fuente\.js\?v=[^"]*/) || [''])[0]);
 
 const app = dec(fuente.slice(inicioApp(fuente)));
 
@@ -134,7 +134,7 @@ check('M1 hay un bloque para la tablet en vertical (768-1199 px)', /@media \(min
 check('M2 el marco reserva 88 px para el menú, también si estaba plegado', /\.la-orbita-shell:has\(> aside\.la-orbita-sidebar\)\s*\{\s*--la-shell-width: 88px !important;/.test(bloqueMenu));
 check('M3 el menú mide 88 px, salvo el panel que se abre encima', /aside\.la-orbita-sidebar:not\(\[data-la-panel-tablet="true"\]\)\s*\{[^}]*width: 88px !important/.test(bloqueMenu));
 check('M4 cada entrada pone el icono arriba y el nombre debajo', /\[data-la-orbita-nav-item\][^{]*\{[^}]*flex-direction: column/.test(bloqueMenu) && /\.la-orbita-espacios-module-main[^{]*\{[^}]*flex-direction: column/.test(bloqueMenu));
-check('M5 el nombre se ve (aunque el menú estuviera plegado), a 12 px y en varias líneas', /\.la-shell-label[^{]*\{[^}]*display: block !important;[^}]*font-size: 12px !important;[^}]*white-space: normal !important/.test(bloqueMenu) && /\.la-orbita-espacios-label[^{]*\{[^}]*display: block !important;[^}]*font-size: 12px/.test(bloqueMenu));
+check('M5 el nombre se ve (aunque el menú estuviera plegado), a 12 px y en varias líneas', /\.la-shell-label[^{]*\{[^}]*display: block !important;[^}]*font-size: (?:12px|var\(--t-1\)) !important;[^}]*white-space: normal !important/.test(bloqueMenu) && /\.la-orbita-espacios-label[^{]*\{[^}]*display: block !important;[^}]*font-size: (?:12px|var\(--t-1\))/.test(bloqueMenu));
 check('M6 la marca, los títulos de grupo y el botón de plegar no ocupan sitio en la franja de 88 px', /:not\(\.la-orbita-espacios-sidebar\) > div:first-child[^{]*\{\s*display: none !important/.test(bloqueMenu) && /\.la-orbita-sidebar-title, \[data-la-orbita-sidebar-title\], \.la-orbita-zone-label/.test(bloqueMenu));
 check('M7 el contador de cada entrada va en la esquina, sin empujar el nombre', /\.la-claro-cuenta, \.ml-auto[^{]*\{[^}]*position: absolute/.test(bloqueMenu));
 
@@ -188,10 +188,10 @@ check('V la función que cambia de pantalla existe con ese nombre', /\n  functio
 // ---------- E: AP-101, enlaces de Encargos ----------
 check('L1 «Ver encargos entregados» solo sale si hay alguno', /entregados\.length > 0 && \/\* @__PURE__ \*\/ import_react4\.default\.createElement\("button", \{ onClick: \(\) => setVerEntregados/.test(fuente));
 check('L2 «Ver historial» solo sale si hay alguno', /historial\.length > 0 && \/\* @__PURE__ \*\/ import_react4\.default\.createElement\("button", \{ onClick: \(\) => setVerHistorial/.test(fuente));
-check('L3 los dos enlaces van separados 16 px', /className: "la-enlaces-encargos-ap3d flex flex-wrap gap-4 mt-4 mb-2"/.test(fuente) && !/className: "text-\[12\.5px\] font-medium mt-[24] mb-2"/.test(extraer(fuente, 'Encargos') || ''));
+check('L3 los dos enlaces van separados 16 px', /className: "la-enlaces-encargos-ap3d flex flex-wrap gap-4 mt-4 mb-2"/.test(fuente) && !/className: "text-\[12px\] font-medium mt-[24] mb-2"/.test(extraer(fuente, 'Encargos') || ''));
 
 // ---------- R: AP-102, nombre de producto en Reconciliación ----------
-check('R1 en Reconciliación el nombre del producto puede ocupar dos líneas', /text-\[13px\] font-medium la-dos-lineas-ap3d" \}, d2\.nombre\)/.test(fuente) && !/text-\[13px\] font-medium truncate" \}, d2\.nombre\)/.test(fuente));
+check('R1 en Reconciliación el nombre del producto puede ocupar dos líneas', /text-\[14px\] font-medium la-dos-lineas-ap3d" \}, d2\.nombre\)/.test(fuente) && !/text-\[14px\] font-medium truncate" \}, d2\.nombre\)/.test(fuente));
 check('R2 la clase corta a la tercera línea, no a la primera', /\.la-dos-lineas-ap3d\s*\{[^}]*-webkit-line-clamp: 2;[^}]*overflow-wrap: anywhere/.test(css));
 
 // ---------- P: AP-103, Respaldos (el título ya iba primero; a 390 px el botón «Guardar copia» se salía) ----------

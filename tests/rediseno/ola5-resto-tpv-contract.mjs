@@ -73,7 +73,7 @@ for (const [nombre, t] of [['fuente.js', src], ['source-recovery/fuente-recupera
   // H-34
   tiene('C7 la pantalla recibe si se puede anular: sin nube vale; con nube solo Propietario y Encargado', 'puedeAnularVenta: !(typeof window !== "undefined" && window.__nubeActiva === true) || ["Propietario", "Encargado"].includes(String(miPerfil?.rol || "")),');
   tiene('C8 «Anular venta» solo se muestra con permiso', 'v22.estado === "ACTIVA" && anularVenta && puedeAnularVenta ? h3(Btn, { variant: "danger", onClick: () => {');
-  tiene('C9 sin permiso se explica en vez de mostrar un botón que no funciona', '"data-anular-sin-permiso": "1", className: "text-[11.5px]", style: { color: C2.inkSoft } }, "Solo el Propietario y el Encargado pueden anular una venta.")');
+  tiene('C9 sin permiso se explica en vez de mostrar un botón que no funciona', '"data-anular-sin-permiso": "1", className: "text-[12px]", style: { color: C2.inkSoft } }, "Solo el Propietario y el Encargado pueden anular una venta.")');
   // H-25
   // Entrega 2D de apariencia (AP-07): el cierre ya no lleva a Cocina; se hace en la propia pantalla Caja.
   tiene('C10 el arqueo cierra la caja en la propia pantalla («Cerrar caja»)', 'h3("h2", { className: "text-[16px] font-semibold" }, requiereApertura ? "Abrir caja" : "Cerrar caja")');

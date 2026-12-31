@@ -84,7 +84,7 @@ hay(`grid-template-areas: "cab total" "aviso total" "lineas accion";`, 'banda de
 // Comprobado en vivo el 25/11/2026: sin «align-items: stretch» la zona de
 // productos no llenaba su fila (la rejilla del TPV trae align-items:start) y
 // quedaba un hueco de ~170 px sobre la cuenta.
-hay('grid-template-rows: minmax(0, 1fr) auto; gap: 10px; align-items: stretch;', 'el catálogo llena su fila, sin hueco');
+hay('grid-template-rows: minmax(0, 1fr) auto; gap: 12px; align-items: stretch;', 'el catálogo llena su fila, sin hueco');
 // En móvil la cabecera es una barra deslizable (la barra, no la página).
 hay(`${O} .tpv-cabecera { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }`, 'cabecera de una fila en móvil');
 hay(`${O} .tpv-capa[data-activa="1"] { display: none; }`, 'capas cerradas en caja');
@@ -102,7 +102,7 @@ for (const linea of bloque.split('\n')) {
 // Ahora va dentro de la tarjeta en modo caja, crece con el texto y no fuerza decimales.
 for (const ruta of ['fuente.js', 'source-recovery/fuente-recuperado.js']) {
   const t = fs.readFileSync(ruta, 'utf8');
-  assert.ok(t.includes('className: (cajaOrbita ? "absolute top-1 right-1" : "absolute -top-2 -right-2") + " rounded-full text-[11px] font-bold flex items-center justify-center",'), `${ruta}: contador dentro de la tarjeta en modo caja`);
+  assert.ok(t.includes('className: (cajaOrbita ? "absolute top-1 right-1" : "absolute -top-2 -right-2") + " rounded-full text-[12px] font-bold flex items-center justify-center",'), `${ruta}: contador dentro de la tarjeta en modo caja`);
   assert.ok(t.includes('style: { background: C2.accentFill, color: C2.onAccent, minWidth: 22, height: 22, padding: "0 6px" }'), `${ruta}: el contador crece con el texto`);
   assert.ok(t.includes('cantidadTarjetaTpv(cantidadEnCarrito)'), `${ruta}: cantidad sin decimales forzados`);
   assert.ok(!t.includes('fmt(cantidadEnCarrito)'), `${ruta}: ya no usa el formato de importes`);
