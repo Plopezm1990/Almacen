@@ -50,8 +50,8 @@ assert.match(source, /function entrarSinNube\(\)[\s\S]*__modoPruebasLocal = true
 assert.equal(localAccessBlock(source), localAccessBlock(recovery),
   'el acceso local debe conservar paridad entre fuente y recuperación');
 
-assert.match(index, /la-apariencia\.css\?v=(aviso-guardado-20261224|inv24p1-20261225|apar1-20261226|apar2-20261226|apar3-20261226|apar4-20261226|apar5-20261226|ap1a-20261226|ap1b-20261226|ap2a-20261226|ap2b-20261226|ap2c-20261226|ap2d-20261226|ap2d2-20261226|ap56-20261226|ap3b-20261226|ap3c-20261226|ap3d-20261226|ap4a-20261227|ap4b-20261227|ap4c-20261227|ap4e-20261227|ap5a-20261231|ap5b-20261231)/);
-assert.match(index, /fuente\.js\?v=(ap1a-20261226|ap1b-20261226|ap2a-20261226|ap2b-20261226|ap2c-20261226|ap2d-20261226|ap2d2-20261226|ap56-20261226|ap2e-20261226|ap2f-20261226|ap3a-20261226|ap3b-20261226|ap3c-20261226|ap3d-20261226|ap4a-20261227|ap4b-20261227|ap4c-20261227|ap4d-20261227|ap4e-20261227|ap5a-20261231|ap5b-20261231)/, 'fuente.js debe invalidar la caché tras cada cambio suyo (el último: impresión, Total del mes, barra de abajo y caja sin servidor, AP-1A)');
+assert.match(index, /la-apariencia\.css\?v=(aviso-guardado-20261224|inv24p1-20261225|apar1-20261226|apar2-20261226|apar3-20261226|apar4-20261226|apar5-20261226|ap1a-20261226|ap1b-20261226|ap2a-20261226|ap2b-20261226|ap2c-20261226|ap2d-20261226|ap2d2-20261226|ap56-20261226|ap3b-20261226|ap3c-20261226|ap3d-20261226|ap4a-20261227|ap4b-20261227|ap4c-20261227|ap4e-20261227|ap5a-20261231|ap5b-20261231|ap5c-20261231)/);
+assert.match(index, /fuente\.js\?v=(ap1a-20261226|ap1b-20261226|ap2a-20261226|ap2b-20261226|ap2c-20261226|ap2d-20261226|ap2d2-20261226|ap56-20261226|ap2e-20261226|ap2f-20261226|ap3a-20261226|ap3b-20261226|ap3c-20261226|ap3d-20261226|ap4a-20261227|ap4b-20261227|ap4c-20261227|ap4d-20261227|ap4e-20261227|ap5a-20261231|ap5b-20261231|ap5c-20261231)/, 'fuente.js debe invalidar la caché tras cada cambio suyo (el último: impresión, Total del mes, barra de abajo y caja sin servidor, AP-1A)');
 // 25/11/2026: el menú Más del móvil ya no lleva una lista fija de Compras;
 // enseña «En <área>» con las pestañas de AREAS_ORBITA (tabla de
 // equivalencias aprobada). Albaranes sigue expuesto: está en la tabla y el
@@ -176,9 +176,14 @@ const primitiveClasses = [
   'la-ui-button', 'la-ui-link-button', 'la-ui-input', 'la-ui-select',
   'la-ui-card', 'la-ui-section-title', 'la-ui-field', 'la-ui-badge',
   'la-ui-empty', 'la-ui-alert', 'la-ui-modal-backdrop', 'la-ui-modal',
-  'la-ui-modal-head', 'la-ui-icon-button', 'la-ui-dropdown', 'la-ui-filter',
-  'la-ui-pagination', 'la-ui-confirmation', 'la-ui-tooltip', 'la-ui-icon'
+  'la-ui-modal-head', 'la-ui-icon-button', 'la-ui-icon'
 ];
+// AP-89 (5C): la-ui-dropdown, la-ui-filter, la-ui-pagination, la-ui-confirmation
+// y la-ui-tooltip estaban en la hoja, pero ninguna pantalla las pintaba. Se
+// borraron. Si vuelven a la hoja, tiene que ser porque el programa las usa.
+for (const name of ['la-ui-dropdown', 'la-ui-filter', 'la-ui-pagination', 'la-ui-confirmation', 'la-ui-tooltip']) {
+  assert.ok(!css.includes(`.${name}`) || source.includes(name), `la hoja define ${name}, pero el programa no la usa`);
+}
 const sourcePrimitiveClasses = primitiveClasses.slice(0, 14);
 for (const name of sourcePrimitiveClasses) {
   assert.ok(source.includes(name), `fuente.js no expone el componente común ${name}`);

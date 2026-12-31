@@ -80,7 +80,10 @@ hay('.tpv-capa { display: contents; }', 'fuera del modo caja la capa no altera e
 hay(`${S} :is(.la-orbita-sidebar, .la-orbita-pestanas, .la-orbita-bottom-nav, .tpv-dock) { display: none !important; }`, 'pantalla completa');
 hay(`${O} main.la-orbita-main { height: 100dvh; max-height: 100dvh !important; overflow: hidden !important;`, 'la pantalla no se desplaza');
 hay(`grid-template-rows: repeat(var(--tpv-filas, 2), minmax(0, 1fr));`, 'filas de productos según el alto');
-hay(`grid-template-areas: "cab total" "aviso total" "lineas accion";`, 'banda de cuenta y cobro');
+// AP-89 (5C): la banda sin hueco para el borrador quedaba pisada siempre por la
+// de AP-52 (mismo selector, más abajo) y se borró.
+hay(`grid-template-areas: "cab total" "borrador total" "aviso total" "lineas accion";`, 'banda de cuenta y cobro');
+assert.ok(!css.includes(`grid-template-areas: "cab total" "aviso total" "lineas accion";`), 'la banda pisada no vuelve');
 // Comprobado en vivo el 25/11/2026: sin «align-items: stretch» la zona de
 // productos no llenaba su fila (la rejilla del TPV trae align-items:start) y
 // quedaba un hueco de ~170 px sobre la cuenta.

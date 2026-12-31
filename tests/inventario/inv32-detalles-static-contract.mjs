@@ -111,7 +111,9 @@ check('D3 css: la casilla común es del tamaño de un control, con borde y fondo
 check('D3 css: la fila de la casilla mide lo que un control', /\.la-casilla \{[^}]*min-height: var\(--la-control-height\)/.test(css));
 check('D4 css: en el móvil las cifras van de dos en dos', /@media \(max-width: 767px\)[\s\S]*?\.grid\.la-cifras \{\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\) !important;/.test(css));
 check('D5 css: Órbita define el verde', /--c-green: #[0-9A-F]{6} !important;\s*--c-green-soft: #[0-9A-F]{6} !important;/.test(css));
-check('D5 css: los verdes antiguos de inventario pasan al verde común, no al acento', /\[style\*="#16a34a"\],\s*html\[data-la-diseno\] #root main\[data-la-orbita-module="inventario"\] \[style\*="rgb\(22, 163, 74\)"\] \{\s*color: var\(--c-green\) !important;/.test(css));
+// AP-89 (5C): el navegador guarda el color del atributo style como rgb(), así que el
+// selector con #16a34a nunca casaba, y ese color ya no está en el programa. Queda el rgb().
+check('D5 css: los verdes antiguos de inventario pasan al verde común, no al acento', /\[style\*="rgb\(22, 163, 74\)"\] \{\s*color: var\(--c-green\) !important;/.test(css));
 
 console.log(fallos === 0 ? 'INV32_DETALLES=PASS' : `INV32_DETALLES=FAIL (${fallos})`);
 process.exit(fallos === 0 ? 0 : 1);

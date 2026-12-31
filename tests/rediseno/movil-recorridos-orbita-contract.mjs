@@ -38,8 +38,10 @@ assert.match(css, /min-height:\s*(?:var\(--la-control-height|44px)/);
 assert.match(css, /overflow-x:\s*clip/);
 assert.match(css, /max-width:\s*100%/);
 assert.match(css, /max-height:\s*calc\(100dvh/);
-assert.match(css, /la-ui-filter/);
-assert.match(css, /la-ui-pagination/);
+// AP-89 (5C): las clases la-ui-filter y la-ui-pagination no las usaba ninguna
+// pantalla. Los filtros y la paginación reales se pintan por su nombre accesible.
+assert.match(css, /\[aria-label\*="Filtro"\]/);
+assert.match(css, /nav\[aria-label\*="paginación"\]/);
 assert.match(css, /la-ui-empty/);
 assert.match(css, /loading-state|la-ui-loading/);
 assert.match(css, /error-state|la-ui-error/);

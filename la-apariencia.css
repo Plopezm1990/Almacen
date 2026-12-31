@@ -184,19 +184,16 @@ html[data-la-diseno] #root [class*="md:hidden"][class*="items-center"][class*="j
    de los estados; evita que los verdes/ámbar/rojos legacy rompan la paleta. */
 /* INV-32: el verde antiguo pasa al verde común, no al acento (en Órbita el acento
    es coral y «Correcto» se leía como un problema). */
-html[data-la-diseno] #root main[data-la-orbita-module="inventario"] [style*="#16a34a"],
 html[data-la-diseno] #root main[data-la-orbita-module="inventario"] [style*="rgb(22, 163, 74)"] {
   color: var(--c-green) !important;
 }
 html[data-la-diseno] #root main[data-la-orbita-module="inventario"] [style*="var(--c-accent)22"] {
   color: var(--c-accent) !important;
 }
-html[data-la-diseno] #root main[data-la-orbita-module="inventario"] [style*="#d97706"],
 html[data-la-diseno] #root main[data-la-orbita-module="inventario"] [style*="rgb(217, 119, 6)"],
 html[data-la-diseno] #root main[data-la-orbita-module="inventario"] [style*="var(--c-amber)22"] {
   color: var(--c-amber) !important;
 }
-html[data-la-diseno] #root main[data-la-orbita-module="inventario"] [style*="#dc2626"],
 html[data-la-diseno] #root main[data-la-orbita-module="inventario"] [style*="rgb(220, 38, 38)"],
 html[data-la-diseno] #root main[data-la-orbita-module="inventario"] [style*="var(--c-red)22"] {
   color: var(--c-red) !important;
@@ -205,18 +202,15 @@ html[data-la-diseno] #root main[data-la-orbita-module="inventario"] [style*="var
   background: var(--c-accent-soft) !important;
 }
 html[data-la-diseno] #root main[data-la-orbita-module="inventario"] [style*="rgba(22, 163, 74"],
-html[data-la-diseno] #root main[data-la-orbita-module="inventario"] [style*="#16a34a22"],
 html[data-la-diseno] #root main[data-la-orbita-module="inventario"] [style*="var(--c-green, #166534)22"] {
   background: var(--c-green-soft) !important;
 }
 html[data-la-diseno] #root main[data-la-orbita-module="inventario"] [style*="var(--c-amber)22"],
-html[data-la-diseno] #root main[data-la-orbita-module="inventario"] [style*="rgba(217, 119, 6"],
-html[data-la-diseno] #root main[data-la-orbita-module="inventario"] [style*="#d9770622"] {
+html[data-la-diseno] #root main[data-la-orbita-module="inventario"] [style*="rgba(217, 119, 6"] {
   background: var(--c-amber-soft) !important;
 }
 html[data-la-diseno] #root main[data-la-orbita-module="inventario"] [style*="var(--c-red)22"],
-html[data-la-diseno] #root main[data-la-orbita-module="inventario"] [style*="rgba(220, 38, 38"],
-html[data-la-diseno] #root main[data-la-orbita-module="inventario"] [style*="#dc262622"] {
+html[data-la-diseno] #root main[data-la-orbita-module="inventario"] [style*="rgba(220, 38, 38"] {
   background: var(--c-red-soft) !important;
 }
 
@@ -241,7 +235,7 @@ html[data-la-diseno] #root main[data-la-orbita-module="inventario"] [style*="#dc
   overscroll-behavior: none;
   background: var(--c-bg) !important;
 }
-.la-orbita-shell > .la-orbita-alert { position: fixed !important; inset: 0 0 auto; z-index: 10050; }
+.la-orbita-shell > .la-orbita-alert { position: fixed !important; inset: 0 0 auto; }
 /* F1-01 (fase 1 del TPV, 13/12/2026): el aviso rojo fijo arriba tapaba la cabecera (menú de perfil y cierre de sesión) y,
    en modo caja, la barra del TPV («Salir del modo caja», «Ventas del día», «Terminal»). Fuera del modo caja se coloca debajo
    de la cabecera y a la derecha del menú lateral, y el contenido reserva su franja; en modo caja entra en el flujo de la
@@ -326,8 +320,7 @@ html[data-la-diseno="orbita"][data-tpv-caja="1"] #root .tpv-main > [data-tpv-pag
 html[data-la-diseno="orbita"][data-tpv-caja="1"] #root [data-tpv-paginas] .la-ui-button { min-height: 44px; min-width: 120px; justify-content: center; }
 html[data-la-diseno="orbita"][data-tpv-caja="1"] #root .tpv-side {
   position: static !important; max-height: none !important; overflow: hidden; height: var(--tpv-caja-banda);
-  display: grid; grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: auto auto minmax(0, 1fr);
-  grid-template-areas: "cab total" "aviso total" "lineas accion"; gap: 8px 16px; padding: 12px;
+  display: grid; grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: auto auto minmax(0, 1fr); gap: 8px 16px; padding: 12px;
   border: 1px solid var(--c-line, #343941); border-radius: var(--r-normal); background: var(--c-surface, #202328);
 }
 html[data-la-diseno="orbita"][data-tpv-caja="1"] #root .tpv-side > *,
@@ -409,7 +402,6 @@ html[data-la-diseno="orbita"][data-tpv-caja="1"] #root .tpv-capa-volver {
   html[data-la-diseno="orbita"][data-tpv-caja="1"] #root .tpv-main > [data-tpv-paginas] { grid-row: 4; }
   html[data-la-diseno="orbita"][data-tpv-caja="1"] #root .tpv-side {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto;
-    grid-template-areas: "cab cab" "aviso aviso" "lineas lineas" "total accion";
   }
   html[data-la-diseno="orbita"][data-tpv-caja="1"] #root .tpv-caja-total { flex-direction: column; align-items: flex-start; gap: 0; }
   html[data-la-diseno="orbita"][data-tpv-caja="1"] #root .tpv-caja-total strong { font-size: var(--t-5); }
@@ -471,26 +463,26 @@ html[data-la-diseno="orbita"][data-tpv-caja="1"] #root .tpv-capa-volver {
 .la-orbita-espacios-switcher button { min-height: 44px; padding: 8px 8px; border: 1px solid transparent; border-radius: var(--r-pequeno); background: transparent; color: color-mix(in srgb, var(--c-on-chrome, #fff) 72%, transparent); font: 650 var(--t-1)/1.15 var(--la-font); cursor: pointer; }
 .la-orbita-espacios-switcher button.is-active, .la-orbita-espacios-directory.is-active { background: color-mix(in srgb, var(--c-accent, #D6B06A) 22%, transparent); border-color: color-mix(in srgb, var(--c-accent, #D6B06A) 55%, transparent); color: var(--c-on-chrome, #fff); }
 .la-orbita-espacios-module { margin-block: 2px; }
-.la-orbita-espacios-module-row { display: flex; align-items: stretch; min-width: 0; }
-.la-orbita-espacios-module-main, .la-orbita-espacios-chevron, .la-orbita-espacios-directory, .la-orbita-espacios-directory-item, .la-orbita-espacios-screen, .la-orbita-espacios-back { border: 0; cursor: pointer; font-family: var(--la-font); }
+.la-orbita-espacios-module-main,
+.la-orbita-espacios-directory,
+.la-orbita-espacios-screen,
+.la-orbita-espacios-back { border: 0; cursor: pointer; font-family: var(--la-font); }
 .la-orbita-espacios-module-main { display: flex; align-items: center; gap: 12px; flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 8px 12px; border-radius: var(--r-normal) 0 0 var(--r-normal); background: transparent; color: color-mix(in srgb, var(--c-on-chrome, #fff) 78%, transparent); font-size: var(--t-2); font-weight: 650; text-align: left; }
-.la-orbita-espacios-module-main svg, .la-orbita-espacios-screen svg, .la-orbita-espacios-directory svg, .la-orbita-espacios-directory-item svg { flex: none; }
+.la-orbita-espacios-module-main svg,
+.la-orbita-espacios-screen svg,
+.la-orbita-espacios-directory svg { flex: none; }
 .la-orbita-espacios-module-main span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.la-orbita-espacios-chevron { display: grid; place-items: center; width: 40px; min-height: 44px; border-radius: 0 var(--r-normal) var(--r-normal) 0; background: transparent; color: color-mix(in srgb, var(--c-on-chrome, #fff) 66%, transparent); }
-.la-orbita-espacios-module.is-active > .la-orbita-espacios-module-row, .la-orbita-espacios-module-main:hover, .la-orbita-espacios-chevron:hover, .la-orbita-espacios-screen:hover, .la-orbita-espacios-directory:hover, .la-orbita-espacios-directory-item:hover { background: color-mix(in srgb, var(--c-on-chrome, #fff) 12%, transparent); color: var(--c-on-chrome, #fff); }
+.la-orbita-espacios-module-main:hover,
+.la-orbita-espacios-screen:hover,
+.la-orbita-espacios-directory:hover { background: color-mix(in srgb, var(--c-on-chrome, #fff) 12%, transparent); color: var(--c-on-chrome, #fff); }
 .la-orbita-espacios-module.is-active .la-orbita-espacios-module-main { color: var(--c-on-chrome, #fff); }
-.la-orbita-espacios-module.is-active .la-orbita-espacios-chevron svg { transform: rotate(90deg); }
 .la-orbita-espacios-screens { display: grid; gap: 2px; margin: 2px 0 8px 24px; padding: 2px 0 2px 12px; border-inline-start: 1px solid color-mix(in srgb, var(--c-on-chrome, #fff) 22%, transparent); }
 .la-orbita-espacios-screen { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 44px; padding: 8px 12px; border-radius: var(--r-pequeno); background: transparent; color: color-mix(in srgb, var(--c-on-chrome, #fff) 70%, transparent); font-size: var(--t-1); font-weight: 500; text-align: left; }
 .la-orbita-espacios-screen span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .la-orbita-espacios-screen[aria-current="page"] { background: color-mix(in srgb, var(--c-accent, #D6B06A) 22%, transparent); color: var(--c-on-chrome, #fff); box-shadow: inset 3px 0 0 var(--c-accent, #D6B06A); }
 .la-orbita-espacios-badge { margin-inline-start: auto; padding: 2px 8px; border-radius: var(--r-redondo); background: var(--c-accent-fill, #D6B06A); color: var(--c-on-accent, #0B1712); font: 700 var(--t-1)/1.2 var(--la-mono); }
 .la-orbita-espacios-directory { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; margin: 4px 0 12px; padding: 8px 12px; border: 1px solid transparent; border-radius: var(--r-normal); background: transparent; color: color-mix(in srgb, var(--c-on-chrome, #fff) 78%, transparent); font-size: var(--t-2); font-weight: 650; text-align: left; }
-.la-orbita-espacios-directory-view { display: grid; gap: 2px; }
 .la-orbita-espacios-back { min-height: 44px; padding: 8px 12px; background: transparent; color: var(--c-on-chrome, #fff); font-size: var(--t-2); font-weight: 650; }
-.la-orbita-espacios-directory-item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 8px 12px; border-radius: var(--r-normal); background: transparent; color: color-mix(in srgb, var(--c-on-chrome, #fff) 78%, transparent); font-size: var(--t-2); font-weight: 600; text-align: left; }
-.la-orbita-espacios-directory-item span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.la-orbita-espacios-directory-item svg:last-child { margin-inline-start: auto; }
 .la-orbita-mobile-directory-home, .la-orbita-mobile-directory-detail { display: grid; gap: 8px; min-width: 0; }
 .la-orbita-mobile-directory-group { display: grid; gap: 4px; }
 .la-orbita-mobile-directory-title { padding: 8px 2px 4px; color: var(--c-ink-soft); font: 700 var(--t-1)/1.2 var(--la-font); letter-spacing: .08em; text-transform: uppercase; }
@@ -512,8 +504,7 @@ html[data-la-diseno="orbita"][data-tpv-caja="1"] #root .tpv-capa-volver {
 .la-orbita-espacios-sidebar[data-la-navegacion-contraida="true"] .la-orbita-espacios-switcher { grid-template-columns: 1fr; }
 .la-orbita-espacios-sidebar[data-la-navegacion-contraida="true"] .la-orbita-espacios-switcher button { font-size: 0; }
 .la-orbita-espacios-sidebar[data-la-navegacion-contraida="true"] .la-orbita-espacios-module-main, .la-orbita-espacios-sidebar[data-la-navegacion-contraida="true"] .la-orbita-espacios-directory { justify-content: center; padding-inline: 0; }
-.la-orbita-espacios-sidebar[data-la-navegacion-contraida="true"] .la-orbita-espacios-chevron { width: 24px; }
-.la-orbita-espacios-sidebar[data-la-navegacion-contraida="true"] .la-orbita-espacios-screens, .la-orbita-espacios-sidebar[data-la-navegacion-contraida="true"] .la-orbita-espacios-directory-view { display: none; }
+.la-orbita-espacios-sidebar[data-la-navegacion-contraida="true"] .la-orbita-espacios-screens { display: none; }
 /* Las acciones de cuenta viven en el menú AV; se conservan en el DOM para
    que ese menú pueda reutilizar sus manejadores, pero no se duplican en el
    lateral de espacios. */
@@ -533,12 +524,11 @@ html[data-la-diseno="orbita"][data-tpv-caja="1"] #root .tpv-capa-volver {
   .la-orbita-espacios-sidebar[data-la-navegacion-contraida="true"][data-la-panel-tablet="true"] .la-orbita-espacios-toggle { position: absolute; }
   .la-orbita-espacios-sidebar[data-la-navegacion-contraida="true"][data-la-panel-tablet="true"] .la-orbita-espacios-switcher { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .la-orbita-espacios-sidebar[data-la-navegacion-contraida="true"][data-la-panel-tablet="true"] .la-orbita-espacios-switcher button { font-size: var(--t-1); }
-  .la-orbita-espacios-sidebar[data-la-navegacion-contraida="true"][data-la-panel-tablet="true"] .la-orbita-espacios-screens, .la-orbita-espacios-sidebar[data-la-navegacion-contraida="true"][data-la-panel-tablet="true"] .la-orbita-espacios-directory-view { display: grid; }
+  .la-orbita-espacios-sidebar[data-la-navegacion-contraida="true"][data-la-panel-tablet="true"] .la-orbita-espacios-screens { display: grid; }
 }
 @media (max-width: 767px) {
   .la-orbita-shell:has(> aside[data-la-navegacion="espacios-v1"]) > aside[data-la-navegacion="espacios-v1"] { display: none !important; }
 }
-.la-orbita-sidebar-colapsada,
 .la-orbita-sidebar.la-orbita-colapsada { width: 76px !important; }
 .la-orbita-sidebar > div:first-child,
 .la-orbita-sidebar > .la-claro-marca { position: relative; }
@@ -682,7 +672,6 @@ html[data-la-diseno="orbita"] .la-orbita-pestana:focus-visible {
 .la-orbita-brand { display: inline-flex; flex: 0 0 auto; align-items: center; }
 .la-orbita-brand-logo { display: block; width: 128px; height: 94px; object-fit: contain; }
 .la-orbita-header-search { display: flex; align-items: center; gap: 12px; width: clamp(190px, 30vw, 480px); min-width: 0; margin-inline-start: auto; padding-inline: 16px !important; border-radius: var(--r-redondo) !important; text-align: left; }
-.la-orbita-header-search-icon { font-size: var(--t-4); line-height: 1; }
 .la-orbita-header-search-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-2); font-weight: 500; }
 .la-orbita-header-search-key { margin-inline-start: auto; white-space: nowrap; color: var(--c-ink-soft); font: var(--t-1)/1 var(--la-font); }
 .la-orbita-context, .la-orbita-header-button { min-height: 44px; padding: 0 12px; border: 1px solid var(--c-border-control); border-radius: var(--r-normal); background: var(--c-bg); color: var(--c-ink); font: 600 var(--t-1)/1.2 var(--la-font); cursor: pointer; }
@@ -693,7 +682,6 @@ html[data-la-diseno="orbita"] .la-orbita-pestana:focus-visible {
 .la-orbita-profile { min-width: 44px; width: 44px; padding-inline: 0; border-radius: 50%; background: var(--c-accent-soft); color: var(--c-accent); font-weight: 700; }
 .la-orbita-header-button:hover, .la-orbita-context:hover { border-color: var(--c-accent-fill); background: var(--c-accent-soft); }
 .la-orbita-qa { min-height: 26px; display: inline-flex; align-items: center; padding: 0 8px; border-radius: var(--r-redondo); background: var(--c-accent-soft); color: var(--c-accent); font: 700 var(--t-1)/1 var(--la-font); letter-spacing: .04em; }
-.la-orbita-qa[data-qa="qa"] { background: var(--c-amber-soft); color: var(--c-amber); }
 [data-la-orbita-qa][hidden] { display: none !important; }
 .la-orbita-appearance { border-color: var(--c-accent-fill); }
 @media (max-width: 1050px) and (min-width: 768px) {
@@ -1006,7 +994,6 @@ html[data-la-diseno] #root main[data-la-orbita-module="inventario"],
 html[data-la-diseno] #root main[data-la-orbita-module="personal"],
 html[data-la-diseno] #root main[data-la-orbita-module="configuracion"],
 html[data-la-diseno] #root main[data-la-orbita-module="plataforma"] {
-  min-width: 0;
   container-type: inline-size;
 }
 /* El código histórico todavía puede emitir minHeight inline (40px en
@@ -1061,7 +1048,6 @@ html[data-la-diseno] #root main[data-la-orbita-module="inventario"] .la-ui-card,
 html[data-la-diseno] #root main[data-la-orbita-module="personal"] .la-ui-card,
 html[data-la-diseno] #root main[data-la-orbita-module="configuracion"] .la-ui-card,
 html[data-la-diseno] #root main[data-la-orbita-module="plataforma"] .la-ui-card {
-  min-width: 0;
   border: 1px solid var(--c-divider) !important;
   border-radius: var(--la-radius-lg) !important;
   background: var(--c-surface) !important;
@@ -1082,18 +1068,9 @@ html[data-la-diseno] #root main[data-la-orbita-module="configuracion"] textarea,
 html[data-la-diseno] #root main[data-la-orbita-module="plataforma"] input,
 html[data-la-diseno] #root main[data-la-orbita-module="plataforma"] select,
 html[data-la-diseno] #root main[data-la-orbita-module="plataforma"] textarea {
-  min-height: var(--la-control-height);
   border-color: var(--c-border-control) !important;
-  border-radius: var(--la-radius-md) !important;
   background: var(--c-surface) !important;
   color: var(--c-ink) !important;
-}
-html[data-la-diseno] #root main[data-la-orbita-module="compras"] button,
-html[data-la-diseno] #root main[data-la-orbita-module="inventario"] button,
-html[data-la-diseno] #root main[data-la-orbita-module="personal"] button,
-html[data-la-diseno] #root main[data-la-orbita-module="configuracion"] button,
-html[data-la-diseno] #root main[data-la-orbita-module="plataforma"] button {
-  min-height: var(--la-control-height);
 }
 html[data-la-diseno] #root main[data-la-orbita-module="compras"] table,
 html[data-la-diseno] #root main[data-la-orbita-module="inventario"] table,
@@ -1129,8 +1106,6 @@ html[data-la-diseno] #root main[data-la-orbita-module="personal"] [role="alert"]
 html[data-la-diseno] #root main[data-la-orbita-module="configuracion"] [role="alert"],
 html[data-la-diseno] #root main[data-la-orbita-module="plataforma"] [role="alert"] {
   border: 1px solid color-mix(in srgb, var(--c-red) 42%, transparent) !important;
-  background: var(--c-red-soft) !important;
-  color: var(--c-red) !important;
 }
 html[data-la-diseno] #root main[data-la-orbita-module="compras"] [role="status"],
 html[data-la-diseno] #root main[data-la-orbita-module="inventario"] [role="status"],
@@ -1138,8 +1113,6 @@ html[data-la-diseno] #root main[data-la-orbita-module="personal"] [role="status"
 html[data-la-diseno] #root main[data-la-orbita-module="configuracion"] [role="status"],
 html[data-la-diseno] #root main[data-la-orbita-module="plataforma"] [role="status"] {
   border: 1px solid var(--c-divider) !important;
-  background: var(--c-accent-soft) !important;
-  color: var(--c-ink) !important;
 }
 /* Cabeceras y filas de las tablas heredadas adoptan la densidad y el
    contraste Órbita, sin alterar su ordenación ni sus controles. */
@@ -1187,9 +1160,7 @@ html[data-la-diseno] #root main[data-la-orbita-module="plataforma"] table tbody 
   html[data-la-diseno] #root main[data-la-orbita-module="personal"] table,
   html[data-la-diseno] #root main[data-la-orbita-module="configuracion"] table,
   html[data-la-diseno] #root main[data-la-orbita-module="plataforma"] table {
-    display: block;
     max-width: 100%;
-    overflow-x: auto;
   }
 }
 
@@ -1248,7 +1219,6 @@ html[data-la-diseno] #root main[data-la-orbita-module="cocina"] .la-operacion-co
    permanecen en sus componentes existentes.
    ======================================================================== */
 html[data-la-diseno] #root main[data-la-orbita-module="clientes"] {
-  min-width: 0;
   container-type: inline-size;
 }
 html[data-la-diseno] #root main[data-la-orbita-module="clientes"] h2 {
@@ -1258,7 +1228,6 @@ html[data-la-diseno] #root main[data-la-orbita-module="clientes"] h2 {
   letter-spacing: -.025em;
 }
 html[data-la-diseno] #root main[data-la-orbita-module="clientes"] .la-ui-card {
-  min-width: 0;
   border: 1px solid var(--c-divider) !important;
   border-radius: var(--la-radius-lg) !important;
   background: var(--c-surface) !important;
@@ -3036,7 +3005,6 @@ html[data-la-diseno] #root .la-ui-modal-backdrop {
 html[data-la-diseno] #root .la-ui-modal {
   border: 1px solid var(--c-border-control);
   background: var(--c-surface) !important;
-  box-shadow: var(--sombra-ventana);
   color: var(--c-ink);
 }
 html[data-la-diseno] #root .la-ui-modal-head { border-bottom: 1px solid var(--c-divider); padding-bottom: 12px; }
@@ -3063,10 +3031,8 @@ html[data-la-diseno] #root nav[aria-label*="paginación"] {
   border-top: 1px solid var(--c-divider);
   padding-top: 12px;
 }
-html[data-la-diseno] #root .la-ui-dropdown,
 html[data-la-diseno] #root [role="menu"],
-html[data-la-diseno] #root [role="listbox"],
-html[data-la-diseno] #root [data-dropdown] {
+html[data-la-diseno] #root [role="listbox"] {
   border: 1px solid var(--la-ui-control-border);
   border-radius: var(--r-normal);
   background: var(--c-surface) !important;
@@ -3074,23 +3040,15 @@ html[data-la-diseno] #root [data-dropdown] {
   color: var(--c-ink);
 }
 html[data-la-diseno] #root [role="menuitem"],
-html[data-la-diseno] #root [role="option"],
-html[data-la-diseno] #root .la-ui-dropdown-item {
+html[data-la-diseno] #root [role="option"] {
   min-height: var(--la-control-height) !important;
   border-radius: var(--r-pequeno);
   color: var(--c-ink);
 }
 html[data-la-diseno] #root [role="menuitem"]:hover,
-html[data-la-diseno] #root [role="option"]:hover,
-html[data-la-diseno] #root .la-ui-dropdown-item:hover { background: var(--la-ui-control-hover); }
-html[data-la-diseno] #root .la-ui-filter,
-html[data-la-diseno] #root [data-filter],
+html[data-la-diseno] #root [role="option"]:hover { background: var(--la-ui-control-hover); }
 html[data-la-diseno] #root [aria-label*="Filtro"],
 html[data-la-diseno] #root [aria-label*="filtro"] { border-radius: var(--r-normal); }
-html[data-la-diseno] #root .la-ui-pagination { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-html[data-la-diseno] #root .la-ui-confirmation,
-html[data-la-diseno] #root [data-confirmation] { border: 1px solid var(--c-divider); border-radius: var(--r-normal); background: var(--c-surface-soft, var(--c-bg)); }
-html[data-la-diseno] #root .la-ui-tooltip,
 html[data-la-diseno] #root [role="tooltip"] { border-radius: var(--r-pequeno); background: var(--c-chrome); color: var(--c-on-chrome); box-shadow: var(--la-ui-shadow); }
 html[data-la-diseno] #root .la-ui-icon,
 html[data-la-diseno] #root svg[aria-hidden="true"] { flex: 0 0 auto; }
@@ -3271,11 +3229,9 @@ html[data-la-diseno] #root .py-1 { padding-block: var(--la-space-1) !important; 
 html[data-la-diseno] #root .py-2 { padding-block: var(--la-space-2) !important; }
 html[data-la-diseno] #root .py-3 { padding-block: var(--la-space-3) !important; }
 html[data-la-diseno] #root .py-4 { padding-block: var(--la-space-4) !important; }
-html[data-la-diseno] #root .rounded-sm { border-radius: var(--la-radius-sm) !important; }
 html[data-la-diseno] #root .rounded-md { border-radius: var(--la-radius-md) !important; }
 html[data-la-diseno] #root .rounded-lg { border-radius: var(--la-radius-md) !important; }
 html[data-la-diseno] #root .rounded-xl { border-radius: var(--la-radius-lg) !important; }
-html[data-la-diseno] #root .rounded-2xl { border-radius: var(--la-radius-xl) !important; }
 
 /* Tipografía directa antigua: solo se agrupa en seis escalones legibles. */
 /* AP-5B: 9 y 10 px solo quedan en la pieza del QR tributario, que no se toca; en pantalla se leen a 12. */
@@ -3300,10 +3256,6 @@ html[data-la-diseno] #root [role="option"] {
 html[data-la-diseno] #root .la-ui-button-large { min-height: var(--la-control-height-large); }
 html[data-la-diseno] #root .la-ui-icon,
 html[data-la-diseno] #root .la-ui-icon svg { width: var(--la-icon-md); height: var(--la-icon-md); }
-html[data-la-diseno] #root .la-ui-icon-small,
-html[data-la-diseno] #root .la-ui-icon-small svg { width: var(--la-icon-sm); height: var(--la-icon-sm); }
-html[data-la-diseno] #root .la-ui-icon-large,
-html[data-la-diseno] #root .la-ui-icon-large svg { width: var(--la-icon-lg); height: var(--la-icon-lg); }
 
 /* ========================================================================
    Órbita · Inicio y panel general · superficie única
@@ -3449,20 +3401,17 @@ html[data-la-diseno] #root main[data-la-orbita-module="inicio"] .la-dashboard-v2
 /* Geometría común para tablas, tarjetas, paneles y estados. */
 html[data-la-diseno] #root table th,
 html[data-la-diseno] #root table td { padding-block: var(--la-space-3); padding-inline: var(--la-space-4); }
-html[data-la-diseno] #root .la-ui-card,
-html[data-la-diseno] #root .la-ui-panel { border-radius: var(--la-radius-lg) !important; box-shadow: var(--la-shadow-1); }
+html[data-la-diseno] #root .la-ui-card { border-radius: var(--la-radius-lg) !important; box-shadow: var(--la-shadow-1); }
 html[data-la-diseno] #root .la-ui-modal { border-radius: var(--la-radius-lg) !important; box-shadow: var(--la-shadow-2); }
 html[data-la-diseno] #root .la-ui-section,
 html[data-la-diseno] #root .la-ui-section-title { margin-block-end: var(--la-space-4); }
-html[data-la-diseno] #root .la-ui-divider { border-color: var(--c-divider) !important; }
 
 @media (max-width: 767px) {
   html[data-la-diseno] #root { font-size: var(--la-type-body); }
   html[data-la-diseno] #root table { min-width: 0; }
   html[data-la-diseno] #root table th,
   html[data-la-diseno] #root table td { padding-inline: var(--la-space-3); }
-  html[data-la-diseno] #root .la-ui-card,
-  html[data-la-diseno] #root .la-ui-panel { max-width: 100%; }
+  html[data-la-diseno] #root .la-ui-card { max-width: 100%; }
 }
 
 /* ========================================================================
@@ -4548,12 +4497,6 @@ html[data-la-diseno] #la-plataforma-cambio-root .lap-pill {
   font-weight: 200 900;
   font-display: swap;
 }
-.la-volver-modulos {
-  min-height: 44px;
-  color: var(--c-ink);
-  padding-inline: .75rem;
-  margin-bottom: .5rem;
-}
 html[data-la-diseno="orbita"] #root main[data-la-orbita-module="inicio"] .la-panel-diseno[data-la-panel="orbita"] {
   display: flex;
   flex-direction: column;
@@ -4745,16 +4688,8 @@ html[data-la-diseno="orbita"] #root main[data-la-orbita-module="caja"] [data-arq
   html[data-la-diseno="orbita"] #root main[data-la-orbita-module="caja"] [data-arqueo-responsive="1"] .grid.grid-cols-2 {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   }
-  html[data-la-diseno="orbita"] #root main[data-la-orbita-module="caja"] [data-arqueo-responsive="1"] [role="group"][aria-label="Billetes y monedas en euros"] {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  }
   html[data-la-diseno="orbita"] #root main[data-la-orbita-module="caja"] [data-arqueo-responsive="1"] [data-arqueo-total-fijo] {
     margin-inline: -2px;
-  }
-}
-@media (max-width: 360px) {
-  html[data-la-diseno="orbita"] #root main[data-la-orbita-module="caja"] [data-arqueo-responsive="1"] [role="group"][aria-label="Billetes y monedas en euros"] {
-    grid-template-columns: minmax(0, 1fr) !important;
   }
 }
 html[data-la-diseno="orbita"]:not([data-la-paleta]):not([data-la-personalizada]) #root [data-la-panel="orbita"] h2 em {
@@ -4814,15 +4749,13 @@ html[data-la-diseno="orbita"]:not([data-la-paleta]):not([data-la-personalizada])
     & .la-orbita-espacios-sidebar { padding: 12px 12px !important; min-height: 0; }
     & .la-orbita-espacios-nav { min-width: 0; }
     & .la-orbita-espacios-module-main span,
-    & .la-orbita-espacios-screen span,
-    & .la-orbita-espacios-directory-item span {
+& .la-orbita-espacios-screen span {
       white-space: normal; overflow-wrap: anywhere; text-overflow: clip;
     }
     & .la-orbita-espacios-switcher { margin: 8px 0; }
     & .la-orbita-espacios-screens { margin: 0; padding: 0; border: 0; }
     & .la-orbita-espacios-screen { min-height: 44px; font-size: var(--t-2); }
     & .la-orbita-espacios-back { text-align: left; width: 100%; }
-    & .la-orbita-espacios-detail-title { margin: 8px 12px; font-size: var(--t-2); }
     & .la-orbita-espacios-footer { flex: 0 0 auto; border-top: 1px solid var(--c-divider); padding-top: 4px; }
     & .la-orbita-espacios-footer .la-orbita-espacios-directory { margin: 0; }
     & .la-orbita-espacios-space-short { display: none; }
@@ -4836,7 +4769,6 @@ html[data-la-diseno="orbita"]:not([data-la-paleta]):not([data-la-personalizada])
       & .la-orbita-espacios-switcher button { font-size: var(--t-1); }
       & .la-orbita-espacios-space-short { display: inline; }
       & .la-orbita-espacios-module-main, & .la-orbita-espacios-directory { padding-inline: 0; justify-content: center; }
-      & .la-orbita-espacios-chevron { display: none; }
       & .la-orbita-espacios-module-main { min-width: 44px; width: 100%; border-radius: var(--r-normal); }
     }
   }
