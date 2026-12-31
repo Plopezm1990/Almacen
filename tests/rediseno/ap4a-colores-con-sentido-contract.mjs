@@ -122,7 +122,7 @@ const css = leer('la-apariencia.css');
 const PIEZAS = ['Pill2', 'estiloElegidoAP4A', 'fondoSuaveAP4A', 'flechaVariacionAP4A', 'DiagnosticoStock', 'FichasCosto', 'FacturasLegacy', 'LibroIva', 'Produccion', 'Resultados', 'PanelDireccion', 'CostePersonal', 'InicioEmpleado', 'Productos', 'SaldoAlmacen', 'VentaRapida'];
 const distintas = PIEZAS.filter((n) => !extraer(fuente, n) || extraer(fuente, n) !== extraer(espejo, n));
 check('E1 las piezas existen y son iguales en la copia legible', distintas.length === 0, distintas);
-check('E2 index.html pide la versión ap4a (o posterior) de fuente.js y de la hoja', /fuente\.js\?v=ap4[a-e]-/.test(leer('index.html')) && /la-apariencia\.css\?v=ap4[a-e]-/.test(leer('index.html')));
+check('E2 index.html pide la versión ap4a (o posterior) de fuente.js y de la hoja', /fuente\.js\?v=ap(4[a-e]|5[a-e])-/.test(leer('index.html')) && /la-apariencia\.css\?v=ap(4[a-e]|5[a-e])-/.test(leer('index.html')));
 
 const app = dec(fuente.slice(inicioApp(fuente)));
 
@@ -133,7 +133,7 @@ const usosChrome = (app.match(/C2\.chrome/g) || []).length;
 const permitidos = (app.match(/createElement\("aside", \{ style: \{ background: C2\.chrome/g) || []).length
   + (app.match(/md:hidden flex items-center justify-between px-4 py-2\.5 shrink-0", style: \{ background: C2\.chrome/g) || []).length
   + (app.match(/\{ className: "py-2 px-2 text-(left|center|right)", style: \{ background: C2\.chrome/g) || []).length
-  + (app.match(/const thStyle = \{ color: "#fff", background: C2\.chrome/g) || []).length;
+  + (app.match(/const thStyle = \{ color: (?:"#fff"|C2\.onChrome), background: C2\.chrome/g) || []).length;
 check('V1 C2.chrome solo en el menú, la cabecera del móvil y las cabeceras que se imprimen', usosChrome === permitidos, { usosChrome, permitidos });
 check('V2 TPV: «Venta rápida» y «Sala» con el aspecto «elegido» (no verde fijo ni botón principal)', /onClick: \(\) => setModoTPV\("SALA"\),[\s\S]{0,140}style: \{ minHeight: 44, \.\.\.estiloElegidoAP4A\(!esRapida\) \}/.test(app) && /style: \{ minHeight: 44, \.\.\.estiloElegidoAP4A\(esRapida\) \}/.test(app));
 check('V3 los filtros de Productos, Recetas y Saldo usan el aspecto «elegido»', (app.match(/estiloElegidoAP4A\((filtroTipo === t22\.id|filtroSeccion === "todas"|ubicacion === o22\.id)\)/g) || []).length === 3);

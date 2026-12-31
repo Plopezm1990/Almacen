@@ -4470,6 +4470,52 @@ html[data-la-diseno] #la-plataforma-cambio-root .lap-pill {
   font-style: italic;
   font-display: swap;
 }
+/* AP-5A (AP-87): IBM Plex Sans y Mono iban a Google en cada arranque (se enviaba la IP
+   a un tercero y, si la red bloqueaba Google, cambiaba la letra). Van con el programa,
+   como Inter y Source Serif 4: licencia OFL en recursos-orbita/ibm-plex-OFL.txt, solo
+   caracteres latinos, los mismos pesos que se pedían. */
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("recursos-orbita/ibm-plex-sans-latin-400.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("recursos-orbita/ibm-plex-sans-latin-500.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("recursos-orbita/ibm-plex-sans-latin-600.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("recursos-orbita/ibm-plex-sans-latin-700.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("recursos-orbita/ibm-plex-mono-latin-500.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("recursos-orbita/ibm-plex-mono-latin-600.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+}
 /* APAR-2 (A33): Sello y Ascua piden «Source Serif 4» para los títulos, pero no se
    cargaba y cada equipo ponía su letra de reserva. Va con el programa (licencia
    OFL en recursos-orbita/source-serif-4-OFL.txt; solo caracteres latinos, pesos

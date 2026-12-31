@@ -110,7 +110,9 @@ const headers = templateHeaders;
 for (const expected of [
   'Content-Security-Policy:',
   "script-src 'self'",
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  // AP-5A (AP-87): las letras van con el programa; ya no se abre Google Fonts.
+  "style-src 'self' 'unsafe-inline';",
+  "font-src 'self' data:;",
   'https://flqercbgpgmmfaakrwkc.supabase.co',
   'https://qjqorixtkilwsndqayyx.supabase.co',
   'X-Content-Type-Options: nosniff',
