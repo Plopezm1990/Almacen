@@ -87,5 +87,5 @@ Prueba: `tests/rediseno/q33-fichaje-mismo-minuto-runtime.mjs`.
 
 ## Lo que queda (necesita tu permiso)
 
-- Q34: el encargo se envía dos veces al crearlo. Es menor y no está arreglado.
+- Q34: arreglado en la rama ([45](45_ARREGLO_Q34_ENCARGO.md)); falta verlo en QA.
 - Publicar el programa y llevar a producción las migraciones de Cocina, Q18, Q19, Q22 y Q29.

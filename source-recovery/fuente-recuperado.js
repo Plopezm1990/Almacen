@@ -13553,6 +13553,21 @@ function funcionParcialNoDisponibleQ29(error) {
   const texto = `${error?.code || ""} ${error?.message || error || ""}`;
   return /PGRST202/.test(texto) || /abc_devolver_parte_pago_encargo_caja/.test(texto) && /(could not find|does not exist|no existe)/i.test(texto);
 }
+// Q34: un solo envío de registrar_encargo a la vez por encargo. Si ya va uno con los mismos datos,
+// se espera ese; si los datos cambian, el nuevo sale cuando termina el anterior. Así dos llamadas
+// seguidas (alta y cobro de la señal) no insertan el mismo encargo a la vez.
+const envioEncargoNubeQ34 = new Map();
+function enviarEncargoUnaVezQ34(id, firma, enviar) {
+  const previo = envioEncargoNubeQ34.get(id);
+  if (previo && previo.firma === firma) return previo.promesa;
+  const antes = previo ? previo.promesa.catch(() => null) : Promise.resolve();
+  const entrada = { firma, promesa: null };
+  entrada.promesa = antes.then(() => enviar()).finally(() => {
+    if (envioEncargoNubeQ34.get(id) === entrada) envioEncargoNubeQ34.delete(id);
+  });
+  envioEncargoNubeQ34.set(id, entrada);
+  return entrada.promesa;
+}
 function crearLogicaEncargos({ encargos, setEncargos, registrarAuditoria, productos, clientes = [], setProductos, setMovimientos, venderLote, devolverLote, localActivoId, empresaId = null, locales = [], confirmarVentaEncargoServidor = null, revertirVentaEncargoServidor = null }) {
   function localDeEncargo(e2) {
     if (!e2) return null;
@@ -13730,9 +13745,8 @@ function crearLogicaEncargos({ encargos, setEncargos, registrarAuditoria, produc
   async function sincronizarEncargoNube(encargo) {
     if (!hayConexionNubeEncargos() || !empresaId || !encargo || !encargo.localId) return { ok: false, offline: true };
     try {
-      const supabase = await window.getSupabaseClient();
       const total = Number(encargo.total) || (encargo.lineas || []).reduce((a22, l22) => a22 + (Number(l22.cantidad) || 0) * (Number(l22.precioUnitario) || 0), 0);
-      const r2 = await supabase.rpc("registrar_encargo", {
+      const args = {
         p_id: encargo.id,
         p_empresa_id: empresaId,
         p_local_id: encargo.localId,
@@ -13740,9 +13754,13 @@ function crearLogicaEncargos({ encargos, setEncargos, registrarAuditoria, produc
         p_total: total,
         p_estado: encargo.estado || "Pendiente",
         p_datos: {}
+      };
+      return await enviarEncargoUnaVezQ34(encargo.id, JSON.stringify(args), async () => {
+        const supabase = await window.getSupabaseClient();
+        const r2 = await supabase.rpc("registrar_encargo", args);
+        if (r2.error) throw r2.error;
+        return { ok: true };
       });
-      if (r2.error) throw r2.error;
-      return { ok: true };
     } catch (error) {
       return { ok: false, error: error?.message || "No se pudo guardar el encargo en el servidor." };
     }

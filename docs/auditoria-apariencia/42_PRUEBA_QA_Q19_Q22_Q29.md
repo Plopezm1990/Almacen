@@ -4,7 +4,7 @@ Fecha: 01/01/2027. Estado: las tres migraciones están **aplicadas en QA** y **p
 pruebas. Las tres funcionan. Falta publicarlo, y eso necesita permiso. Producción no se ha tocado.
 
 La prueba sacó cuatro fallos nuevos, del Q31 al Q34. Q31, Q32 y Q33 ya están arreglados en la rama
-([43 Arreglos Q31, Q32 y Q33](43_ARREGLOS_Q31_Q32_Q33.md)); Q34 sigue abierto.
+([43 Arreglos Q31, Q32 y Q33](43_ARREGLOS_Q31_Q32_Q33.md)), y Q34 también ([45](45_ARREGLO_Q34_ENCARGO.md)).
 
 ## En una frase
 
@@ -129,5 +129,5 @@ Foto final comparada con la de antes:
 
 ## Lo que queda (necesita tu permiso)
 
-- ~~Ver en QA los arreglos de Q31, Q32 y Q33~~: hecho en el [44](44_PRUEBA_QA_Q31_Q32_Q33.md). Q34 es menor y sigue abierto.
+- ~~Ver en QA los arreglos de Q31, Q32 y Q33~~: hecho en el [44](44_PRUEBA_QA_Q31_Q32_Q33.md). Q34 está arreglado en la rama ([45](45_ARREGLO_Q34_ENCARGO.md)).
 - Publicar el programa y llevar a producción las migraciones Q18, Q19, Q22 y Q29, además de la de Cocina.
