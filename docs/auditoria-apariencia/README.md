@@ -51,7 +51,7 @@ Empieza por el [resumen](01_RESUMEN_EJECUTIVO.md). Si solo vas a leer dos, el ot
 | [45 Arreglo Q34](45_ARREGLO_Q34_ENCARGO.md) | Al crear un encargo con señal, el encargo se registra en el servidor una sola vez: un solo envío a la vez por encargo. Solo programa; visto en QA-A2 en el 46 |
 | [46 Prueba en QA de Q34](46_PRUEBA_QA_Q34.md) | Encargo de prueba con señal en QA-A2: un solo registro y después el cobro; ya no sale el error 409. El encargo se canceló y la señal se devolvió |
 | [47 Preparar la publicación](47_PREPARAR_PUBLICACION.md) | Cocina, Q18, Q19, Q22 y Q29 listos para producción: previa en producción bien, ensayo en la copia local bien e igual que QA. Orden, funciones de servidor, programa y cómo deshacer. Nada aplicado |
-| [48 Publicación en producción](48_PUBLICACION_PRODUCCION.md) | Las cinco migraciones (AP-56, Q18, Q19, Q22 y Q29) aplicadas en producción con su previa y su posterior; `crear-cuenta-empleado` v15 y `enviar-notificacion` v10 con «Cocina» |
+| [48 Publicación en producción](48_PUBLICACION_PRODUCCION.md) | Las cinco migraciones (AP-56, Q18, Q19, Q22 y Q29) aplicadas en producción con su previa y su posterior; `crear-cuenta-empleado` v15 y `enviar-notificacion` v10 con «Cocina»; programa publicado (`fuente.js?v=q31-20270101`) |
 
 Esta auditoría no cambia el programa. La anterior, más corta, está en `docs/auditoria-apariencia-empresa/`; sus arreglos ya están publicados.
 

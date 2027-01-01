@@ -15,6 +15,8 @@
 //   C7. Cada README dice que está aplicado en producción el 01/01/2027 y ya no dice que falte aplicarlo.
 //   C8. El documento 48 da las cinco migraciones por aplicadas, con su posterior, y las dos funciones de
 //       servidor con su versión nueva (crear-cuenta-empleado v15, enviar-notificacion v10).
+//   C9. El documento 48 da el programa por publicado: las PR 324, 326 y 325, la versión que sirve
+//       producción (fuente.js?v=q31-20270101) y ningún «Pendiente» en la sección Programa.
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 
@@ -113,6 +115,13 @@ for (const m of ['ap56_cargo_cocina', 'q18_ficha_propia_fichaje', 'q19_fichaje_h
 check('C8: el documento 48 da la huella final de Q29', d48.includes('8528475ed2c0bd99ab6099a48c71cc3f'));
 check('C8: el documento 48 da crear-cuenta-empleado v15', /crear-cuenta-empleado[^\n]*v15/.test(d48));
 check('C8: el documento 48 da enviar-notificacion v10', /enviar-notificacion[^\n]*v10/.test(d48));
+
+// C9
+const programa = (d48.split(/^## Programa$/m)[1] || '').split(/^## /m)[0];
+check('C9: el documento 48 tiene la sección Programa', programa.trim() !== '');
+check('C9: la sección Programa no queda pendiente', !/pendiente/i.test(programa));
+for (const pr of ['324', '325', '326']) check(`C9: la sección Programa nombra la PR ${pr}`, programa.includes('#' + pr));
+check('C9: la sección Programa da la versión publicada', programa.includes('fuente.js?v=q31-20270101'));
 
 console.log(`\nPUBQ_PLAN_PUBLICACION=${fallos ? 'FAIL' : 'PASS'}${fallos ? ` (${fallos})` : ''}`);
 process.exit(fallos ? 1 : 0);
