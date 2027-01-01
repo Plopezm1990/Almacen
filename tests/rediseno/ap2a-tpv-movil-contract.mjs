@@ -36,7 +36,8 @@ const entre = (texto, desde, hasta) => {
 const bloque = entre(css, '/* AP-2A: TPV en el móvil', '/* fin AP-2A */');
 const sinComentarios = bloque.replace(/\/\*[\s\S]*?\*\//g, '');
 check('A0. la-apariencia.css tiene el bloque AP-2A, al final para ganar a las reglas anteriores', !!bloque && css.indexOf('/* fin AP-2A */') > css.lastIndexOf('/* AP-1B'));
-const movil = entre(sinComentarios, '@media (max-width: 767px)', '\n}');
+// AP-5D: sangría y !important quitados por las capas; la cascada se comprobó en Chromium
+const movil = entre(sinComentarios.replace(/\n  \}/g, '\n}'), '@media (max-width: 767px)', '\n}'); // AP-5D: el bloque va sangrado dentro de su capa
 const NC = 'html:not([data-tpv-caja="1"]) #root';
 check('A1. en el móvil el marco reserva 56 px a la cabecera (no 164 ni 112), fuera del modo caja',
   movil.includes(`${NC} .la-orbita-shell {`) && /--la-shell-header-height: 56px;/.test(movil) && /grid-template-rows: 56px minmax\(0, 1fr\) auto;/.test(movil));
@@ -44,7 +45,7 @@ check('A2. la cabecera es una sola fila de 56 px con marca, local, buscar y perf
   new RegExp(`${NC.replace(/[[\]().*+?^$|\\]/g, '\\$&')} \\.la-orbita-header \\{[^}]*grid-template-rows: 56px;[^}]*min-height: 56px;`).test(movil)
   && /grid-template-columns: auto minmax\(0, 1fr\) 44px 44px;/.test(movil));
 check('A3. Avisos y Apariencia salen de la cabecera del móvil (pasan al menú del perfil)',
-  /\[data-la-orbita-alertas\], #root \.la-orbita-shell \.la-orbita-appearance \{ display: none !important; \}/.test(movil));
+  /\[data-la-orbita-alertas\], #root \.la-orbita-shell \.la-orbita-appearance \{ display: none(?: !important)?; \}/.test(movil));
 check('A4. buscar queda como un botón de 44 × 44 con la lupa; el texto se oculta',
   /\.la-orbita-header-search \{[^}]*width: 44px;[^}]*height: 44px;/.test(movil) && /\.la-orbita-header-search-label \{ display: none; \}/.test(movil));
 check('A5. la marca se queda pequeña: sin «Con L&A Suite» y con el logo a 36 px de alto',
@@ -124,7 +125,7 @@ check('C6c. la cabecera del TPV no deja su raya inferior bajo «Modo caja» en e
 css2('C7. «Modo caja» y el modo de venta comparten una sola fila',
   /\.tpv-raiz \{ display: grid; grid-template-columns: auto minmax\(0, 1fr\); column-gap: 8px; align-items: center; \}/);
 check('C7b. el resto de bloques ocupa toda la anchura y el selector se coloca a la derecha de «Modo caja»',
-  /\.tpv-raiz > \* \{ grid-column: 1 \/ -1; min-width: 0; \}/.test(movil) && /\.tpv-raiz > \.tpv-cabecera \{ grid-column: 1; grid-row: 1;/.test(movil) && /\.tpv-raiz > \.tpv-selector-modo \{ grid-column: 2; grid-row: 1; margin: 0 0 8px !important;/.test(movil));
+  /\.tpv-raiz > \* \{ grid-column: 1 \/ -1; min-width: 0; \}/.test(movil) && /\.tpv-raiz > \.tpv-cabecera \{ grid-column: 1; grid-row: 1;/.test(movil) && /\.tpv-raiz > \.tpv-selector-modo \{ grid-column: 2; grid-row: 1; margin: 0 0 8px(?: !important)?;/.test(movil));
 check('C7c. el selector del móvil es solo el par de botones de 44 px',
   /\.tpv-selector-modo :is\(\.tpv-modo-cabecera, \.tpv-modo-arqueo, \.tpv-modo-largo\) \{ display: none; \}/.test(movil)
   && /\.tpv-selector-modo \[role="group"\] \{ gap: 8px; \}/.test(movil));
@@ -132,13 +133,13 @@ check('C8. el arqueo de abajo y el «Vaciar» del carrito solo existen en el mó
   /#root :is\(\[data-tpv-arqueo-movil\], \.tpv-vaciar-movil\) \{ display: none; \}/.test(sinComentarios)
   && /:is\(\[data-tpv-arqueo-movil\], \.tpv-vaciar-movil\) \{ display: block; \}/.test(movil));
 check('C9. el buscador mide 44 px en el móvil y, en todas las anchuras, el texto empieza después de la lupa',
-  /\[data-tpv-buscar\] input \{ min-height: 44px; padding-block: 8px !important; \}/.test(movil)
-  && /\nhtml\[data-la-diseno\] #root \[data-tpv-buscar\] input \{ padding-inline-start: 40px !important; \}/.test(sinComentarios));
+  /\[data-tpv-buscar\] input \{ min-height: 44px; padding-block: 8px(?: !important)?; \}/.test(movil)
+  && /\n\s*html\[data-la-diseno\] #root \[data-tpv-buscar\] input \{ padding-inline-start: 40px !important; \}/.test(sinComentarios));
 
 ambos('C10. la caja del terminal lleva clase propia, para que no ocupe sitio cuando no tiene nada que decir', (t) =>
   /return h\("div", \{ className: "mb-3 text-\[12px\] tpv-terminal-navegador", style: \{ color: C2\.inkSoft \} \},\n    terminal \? h\("p", \{ role: "status" \}, "Terminal de este navegador: "/.test(t));
 check('C10b. vacía, la caja del terminal no deja hueco (en todas las anchuras)',
-  /\n#root \.tpv-terminal-navegador:empty \{ display: none; \}/.test(sinComentarios));
+  /\n\s*#root \.tpv-terminal-navegador:empty \{ display: none; \}/.test(sinComentarios));
 check('C11. en el móvil, los huecos entre bloques bajan de 12 a 8 px y la tira de categorías pierde el marco (los botones siguen en 44 px)',
   /\.tpv-raiz > \.tpv-capa > \.tpv-terminal-navegador \{ margin-bottom: 8px; \}/.test(movil)
   && /\.tpv-main > \[data-tpv-buscar\] \{ margin-bottom: 8px; \}/.test(movil)

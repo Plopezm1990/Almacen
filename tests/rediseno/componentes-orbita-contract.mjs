@@ -30,7 +30,7 @@ for (const [name, text] of [['fuente.js', source], ['source-recovery/fuente-recu
 assert.match(source, /la-panel-orbita-resumen[\s\S]*Pulso de ventas[\s\S]*Pendientes del d\xEDa/, 'Inicio no conserva la composición de pulso y pendientes de la maqueta');
 assert.match(recovery, /la-panel-orbita-resumen[\s\S]*Pulso de ventas[\s\S]*Pendientes del d\xEDa/, 'source-recovery no conserva la composición de pulso y pendientes');
 assert.ok(css.includes('.la-panel-orbita-chart') && css.includes('.la-panel-orbita-pendientes'), 'la composición Órbita de Inicio no tiene reglas para gráfico y pendientes');
-assert.match(css, /\.la-orbita-espacios-sidebar\[data-la-navegacion="espacios-v1"\] \.la-orbita-espacios-tools\s*\{\s*display:\s*none\s*!important;/,
+assert.match(css, /\.la-orbita-espacios-sidebar\[data-la-navegacion="espacios-v1"\] \.la-orbita-espacios-tools\s*\{\s*display:\s*none(?:\s*!important)?;/,
   'las acciones ya disponibles en AV no se duplican en el lateral de espacios');
 assert.doesNotMatch(css, /(^|\})\s*\.la-orbita-espacios-tools\s*\{\s*display:\s*none/i,
   'las acciones no deben ocultarse fuera del lateral nuevo de Órbita');
@@ -50,8 +50,8 @@ assert.match(source, /function entrarSinNube\(\)[\s\S]*__modoPruebasLocal = true
 assert.equal(localAccessBlock(source), localAccessBlock(recovery),
   'el acceso local debe conservar paridad entre fuente y recuperación');
 
-assert.match(index, /la-apariencia\.css\?v=(aviso-guardado-20261224|inv24p1-20261225|apar1-20261226|apar2-20261226|apar3-20261226|apar4-20261226|apar5-20261226|ap1a-20261226|ap1b-20261226|ap2a-20261226|ap2b-20261226|ap2c-20261226|ap2d-20261226|ap2d2-20261226|ap56-20261226|ap3b-20261226|ap3c-20261226|ap3d-20261226|ap4a-20261227|ap4b-20261227|ap4c-20261227|ap4e-20261227|ap5a-20261231|ap5b-20261231|ap5c-20261231)/);
-assert.match(index, /fuente\.js\?v=(ap1a-20261226|ap1b-20261226|ap2a-20261226|ap2b-20261226|ap2c-20261226|ap2d-20261226|ap2d2-20261226|ap56-20261226|ap2e-20261226|ap2f-20261226|ap3a-20261226|ap3b-20261226|ap3c-20261226|ap3d-20261226|ap4a-20261227|ap4b-20261227|ap4c-20261227|ap4d-20261227|ap4e-20261227|ap5a-20261231|ap5b-20261231|ap5c-20261231)/, 'fuente.js debe invalidar la caché tras cada cambio suyo (el último: impresión, Total del mes, barra de abajo y caja sin servidor, AP-1A)');
+assert.match(index, /la-apariencia\.css\?v=(aviso-guardado-20261224|inv24p1-20261225|apar1-20261226|apar2-20261226|apar3-20261226|apar4-20261226|apar5-20261226|ap1a-20261226|ap1b-20261226|ap2a-20261226|ap2b-20261226|ap2c-20261226|ap2d-20261226|ap2d2-20261226|ap56-20261226|ap3b-20261226|ap3c-20261226|ap3d-20261226|ap4a-20261227|ap4b-20261227|ap4c-20261227|ap4e-20261227|ap5a-20261231|ap5b-20261231|ap5c-20261231|ap5d-20261231)/);
+assert.match(index, /fuente\.js\?v=(ap1a-20261226|ap1b-20261226|ap2a-20261226|ap2b-20261226|ap2c-20261226|ap2d-20261226|ap2d2-20261226|ap56-20261226|ap2e-20261226|ap2f-20261226|ap3a-20261226|ap3b-20261226|ap3c-20261226|ap3d-20261226|ap4a-20261227|ap4b-20261227|ap4c-20261227|ap4d-20261227|ap4e-20261227|ap5a-20261231|ap5b-20261231|ap5c-20261231|ap5d-20261231)/, 'fuente.js debe invalidar la caché tras cada cambio suyo (el último: impresión, Total del mes, barra de abajo y caja sin servidor, AP-1A)');
 // 25/11/2026: el menú Más del móvil ya no lleva una lista fija de Compras;
 // enseña «En <área>» con las pestañas de AREAS_ORBITA (tabla de
 // equivalencias aprobada). Albaranes sigue expuesto: está en la tabla y el
@@ -110,7 +110,7 @@ assert.ok(css.includes('#la-plataforma-root .lap-tarjeta'), 'Plataforma previa n
 assert.ok(css.includes('#la-plataforma-root .lap-btn'), 'Plataforma previa no normaliza controles');
 assert.ok(css.includes('#la-plataforma-root .lap-campo textarea'), 'Plataforma previa no normaliza áreas de texto');
 assert.ok(css.includes('.la-acceso button:focus-visible') && css.includes('.lap-btn:focus-visible'), 'Acceso y Plataforma no exponen foco Órbita');
-assert.match(index, /plataforma-panel\.js\?v=(qa-orbita-platform-v4-20261122|inv24p1-20261225)/, 'Plataforma no invalida la caché tras marcar la superficie externa');
+assert.match(index, /plataforma-panel\.js\?v=(qa-orbita-platform-v4-20261122|inv24p1-20261225|ap5d-20261231)/, 'Plataforma no invalida la caché tras marcar la superficie externa');
 assert.match(index, /la-pase-panel\.js\?v=(apar3-20261226|ap1b-20261226)/, 'Pase no invalida la caché tras enseñar nombres en vez de códigos (APAR-3)');
 assert.match(pasePanel, /return diseno === "pase" \|\| diseno === "ascua";/, 'esPanelServicio no debe volver a montar el panel heredado de Pase sobre el Inicio nativo de Órbita');
 assert.match(pasePanel, /destino\.querySelector\(":scope > \.la-panel-diseno"\)/, 'Pase no busca el panel principal como ancla de composición');
@@ -126,7 +126,7 @@ assert.match(platformPanel, /ROOT_CAMBIO_ID[\s\S]*data-la-orbita-template["']:\s
   'el primer acceso de Plataforma no declara la plantilla de formulario desde su primer render');
 assert.match(platformPanel, /data-la-orbita-mobile-template["']:\s*["']movil["']/g,
   'las superficies externas de Plataforma no declaran la plantilla móvil común');
-assert.match(css, /#la-plataforma-root\.lap-root[\s\S]{0,180}background:\s*var\(--c-bg\)/, 'el fondo Órbita no alcanza la raíz principal de Plataforma');
+assert.match(css, /#la-plataforma-root\.lap-root[\s\S]{0,220}background:\s*var\(--c-bg\)/, 'el fondo Órbita no alcanza la raíz principal de Plataforma');
 assert.match(css, /#la-plataforma-cambio-root\.lap-root[\s\S]{0,180}background:\s*var\(--c-bg\)/, 'el fondo Órbita no alcanza la raíz de primer acceso de Plataforma');
 assert.doesNotMatch(css, /var\(--la-font-sans\)/, 'Plataforma usa un token tipográfico inexistente');
 assert.ok(css.includes('.la-acceso .la-acceso-campo'), 'Acceso no normaliza campos');
@@ -143,7 +143,7 @@ assert.ok(css.includes('[style*="#C69A52"]') && css.includes('[class*="md:hidden
 assert.ok(css.includes('button[style*="rgba(255,255,255,0.08)"]') && css.includes('padding-inline: var(--la-space-3)'), 'Seguridad no remapea el botón heredado de la cabecera');
 assert.ok(css.includes('button:has(> svg:only-child)') && css.includes('min-width: var(--la-control-height)'), 'los botones solo icono no garantizan un objetivo táctil cuadrado');
 assert.match(shell, /la-orbita-icon-only/, 'el shell debe distinguir botones solo-icono de acciones con texto');
-const shellVisual = css.slice(css.indexOf('.la-orbita-sidebar'), css.indexOf('/* ========================================================================\n   Órbita · módulos de gestión'));
+const shellVisual = css.slice(css.indexOf('.la-orbita-sidebar'), css.search(/\/\* =+\n\s*Órbita · módulos de gestión/)) // AP-5D: el comentario va sangrado dentro de su capa;
 assert.doesNotMatch(shellVisual, /rgba\(255,255,255|#8CC3FF|#c7d5ce|#8fb0a1/i,
   'el shell no debe imponer colores literales sobre las paletas activas');
 assert.match(resetPassword, /data-la-diseno="orbita"/, 'la recuperación no fija la propuesta Órbita antes de iniciar sesión');
@@ -165,7 +165,7 @@ for (const token of laTokensUsados) {
   assert.ok(laTokensDefinidos.has(token) || laTokensDinamicos.has(token),
     `la capa visual usa --${token} sin declararlo ni documentarlo como dinámico`);
 }
-assert.match(index, /dashboard-premium-v2\.js\?v=(qa-orbita-panel-v5-20261121|inv24p1-20261225|apar4-20261226|ap1b-20261226)/);
+assert.match(index, /dashboard-premium-v2\.js\?v=(qa-orbita-panel-v5-20261121|inv24p1-20261225|apar4-20261226|ap1b-20261226|ap5d-20261231)/);
 assert.match(dashboardPremium, /la-dashboard-detail-hidden/);
 assert.match(dashboardPremium, /Ver detalle operativo/);
 assert.match(dashboardPremium, /laDetalleVisible/);

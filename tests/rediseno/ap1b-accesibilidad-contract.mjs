@@ -127,7 +127,7 @@ check('AP-17a el programa declara su esquema de color (claro u oscuro) desde una
   reglas.some((x) => /^html\[data-la-diseno\],\s*html\[data-la-diseno\] #root \[data-la-contenedor\]$/.test(x.sel) && /color-scheme: var\(--la-esquema, light\);/.test(x.cuerpo)));
 check('AP-17b Pulso y Órbita (sin colores propios) son oscuros',
   /html\[data-la-diseno="pulso"\] \{[^}]*--la-esquema: dark;/.test(css) &&
-  /html\[data-la-diseno="orbita"\]:not\(\[data-la-paleta\]\):not\(\[data-la-personalizada\]\) #root \[data-la-contenedor\] \{[^}]*--la-esquema: dark !important;/.test(css));
+  /html\[data-la-diseno="orbita"\]:not\(\[data-la-paleta\]\):not\(\[data-la-personalizada\]\) #root \[data-la-contenedor\] \{[^}]*--la-esquema: dark(?: !important)?;/.test(css)); // AP-5D: la capa basta
 check('AP-17c los colores propios dicen si son claros u oscuros',
   /"--la-esquema": r\.modo === "oscuro" \? "dark" : "light"/.test(motor) && /"--c-green", "--c-green-soft", "--la-esquema"\]/.test(motor));
 
@@ -189,7 +189,7 @@ ambos('AP-47g en Productos el botón principal va primero en el código y en pan
 // ---------- AP-48: casillas
 check('AP-48a las casillas con texto miden 24 px, con fondo de tarjeta y borde de control',
   reglas.some((x) => x.sel === 'html[data-la-diseno] #root main[data-la-orbita-module] label > input[type="checkbox"]' &&
-    /width: 24px !important;/.test(x.cuerpo) && /background: var\(--c-surface\)/.test(x.cuerpo) && /border: 2px solid var\(--c-border-control\)/.test(x.cuerpo) && /appearance: none;/.test(x.cuerpo)));
+    /width: 24px(?: !important)?;/.test(x.cuerpo) && /background: var\(--c-surface\)/.test(x.cuerpo) && /border: 2px solid var\(--c-border-control\)/.test(x.cuerpo) && /appearance: none;/.test(x.cuerpo)));
 check('AP-48b la marca se ve solo cuando está marcada',
   reglas.some((x) => x.sel === 'html[data-la-diseno] #root main[data-la-orbita-module] label > input[type="checkbox"]:checked' && /background: var\(--c-accent-fill\)/.test(x.cuerpo)));
 check('AP-48c la fila sigue siendo de 44 px para el dedo',

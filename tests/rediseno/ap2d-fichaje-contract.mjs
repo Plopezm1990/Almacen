@@ -100,7 +100,7 @@ ambos('C10. mientras carga, no avisa de nada; si su ficha no está, lo dice', (t
 
 // D. Estilo del botón grande.
 check('D1. botón de 56 px y ancho completo', /#root \.la-fichar-grande \{[^}]*min-height: 56px;[^}]*width: 100%;/.test(css));
-check('D2. el aviso del resultado no pinta una caja vacía', /\[data-ap30-resultado\]:empty \{[^}]*min-height: 0 !important;[^}]*border: 0 !important;[^}]*background: transparent !important;/.test(css));
+check('D2. el aviso del resultado no pinta una caja vacía', /\[data-ap30-resultado\]:empty \{[^}]*min-height: 0 !important;[^}]*border: 0(?: !important)?;[^}]*background: transparent !important;/.test(css)); // AP-5D: el borde ya no necesita !important
 
 console.log(fallos ? `\n${fallos} comprobaciones en rojo` : '\nTodo en verde');
 process.exit(fallos ? 1 : 0);

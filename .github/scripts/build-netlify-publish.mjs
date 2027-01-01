@@ -67,6 +67,8 @@ await execFileAsync(process.execPath, [
 
 const css = await readFile(tailwindOut, 'utf8');
 if (css.length < 10000) throw new Error(`Tailwind output is unexpectedly small: ${css.length} bytes`);
+// AP-5D (AP-90): Tailwind va en la capa «base», la más débil. Así la-apariencia.css le gana sin !important.
+await writeFile(tailwindOut, '@layer base, componentes, disenos, impresion;\n@layer base {\n' + css + '\n}\n', 'utf8');
 
 for (const required of [
   'index.html',

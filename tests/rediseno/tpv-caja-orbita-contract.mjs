@@ -91,7 +91,7 @@ hay('grid-template-rows: minmax(0, 1fr) auto; gap: 12px; align-items: stretch;',
 // En móvil la cabecera es una barra deslizable (la barra, no la página).
 hay(`${O} .tpv-cabecera { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }`, 'cabecera de una fila en móvil');
 hay(`${O} .tpv-capa[data-activa="1"] { display: none; }`, 'capas cerradas en caja');
-assert.match(css, /\.tpv-capa\[data-abierta="1"\] \{\n  display: flex; flex-direction: column; gap: 12px; position: fixed; inset: 0; z-index: 40;/, 'capa abierta a pantalla completa, por debajo de los diálogos (z-50)');
+assert.match(css, /\.tpv-capa\[data-abierta="1"\] \{\n\s*display: flex; flex-direction: column; gap: 12px; position: fixed; inset: 0; z-index: 40;/, 'capa abierta a pantalla completa, por debajo de los diálogos (z-50)');
 hay('.tpv-side > .tpv-capa > *:not(.tpv-capa-cabecera) {', 'las tarjetas dentro de una capa conservan su estilo fuera del modo caja');
 const ini = css.indexOf('/* Modo caja de Órbita, «doble banda»');
 const bloque = css.slice(ini, css.indexOf('.la-orbita-sidebar {', ini));

@@ -117,7 +117,7 @@ check('B3. el aviso del pedido sin terminar tiene su propio hueco en el modo caj
 const movilCaja = entre(sinComentarios, '@media (max-width: 767px)', '\n}');
 check('B4. en el móvil la banda de la cuenta también reserva el hueco del aviso',
   movilCaja.includes(`${CJ} .tpv-side { grid-template-rows: auto auto auto minmax(0, 1fr) auto; grid-template-areas: "cab cab" "borrador borrador" "aviso aviso" "lineas lineas" "total accion"; }`));
-const estrecha = entre(sinComentarios, '@media (min-width: 1024px) and (max-width: 1279px)', '\n}');
+const estrecha = entre(sinComentarios.replace(/\n  \}/g, '\n}'), '@media (min-width: 1024px) and (max-width: 1279px)', '\n}'); // AP-5D: el bloque va sangrado dentro de su capa
 check('B4b. de 1024 a 1279 px la cuenta es estrecha: el nombre va en su línea y los botones debajo, a la derecha',
   estrecha.includes(`${CJ} .tpv-side > .la-ui-card > .space-y-1\\.5 > div { flex-wrap: wrap; row-gap: 4px; }`)
   && estrecha.includes(`${CJ} .tpv-side > .la-ui-card > .space-y-1\\.5 > div > .flex-1 { flex-basis: 100%; }`)

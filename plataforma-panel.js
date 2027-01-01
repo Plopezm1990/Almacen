@@ -293,7 +293,7 @@
     if (document.getElementById(ESTILO_ID)) return;
     var st = document.createElement("style");
     st.id = ESTILO_ID;
-    st.textContent = ESTILOS;
+    st.textContent = "@layer base, componentes, disenos, impresion;@layer componentes{" + ESTILOS + "}"; // AP-5D: en capa
     (document.head || document.documentElement).appendChild(st);
   }
 

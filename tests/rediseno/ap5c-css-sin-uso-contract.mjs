@@ -102,7 +102,7 @@ check('N2. «la-ui-button-primary» y «la-marca-negocio-claro» se arman por pa
   hay('la-ui-button-primary') && hay('la-marca-negocio-claro') && !hay('la-ui-pagination-que-no-existe'));
 
 // N3: la hoja no vuelve a crecer sin control.
-const TOPE_BYTES = 292000;
+const TOPE_BYTES = 298000; // AP-5D: +8.279 bytes por los envoltorios @layer y la sangría (con gzip solo +151); el tope sigue frenando que vuelva CSS sin uso
 const bytes = statSync(join(REPO, 'la-apariencia.css')).size;
 check(`N3. la-apariencia.css pesa como mucho ${TOPE_BYTES} bytes (pesa ${bytes})`, bytes <= TOPE_BYTES);
 

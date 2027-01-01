@@ -172,7 +172,7 @@
     if (document.getElementById("la-ed-estilos")) return;
     var tag = document.createElement("style");
     tag.id = "la-ed-estilos";
-    tag.textContent = CSS;
+    tag.textContent = "@layer base, componentes, disenos, impresion;@layer componentes{" + CSS + "}"; // AP-5D: en capa
     document.head.appendChild(tag);
   }
 

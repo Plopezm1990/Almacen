@@ -218,6 +218,7 @@
     var style = document.createElement('style');
     style.id = STYLE_ID;
     style.textContent = [
+      '@layer base, componentes, disenos, impresion;@layer componentes{', // AP-5D: en capa
       '.pm12-p09-meta{margin-top:10px;padding-top:9px;border-top:1px solid rgba(107,122,110,.22);font-size:11.5px;line-height:1.45;color:#6B7A6E}',
       '.pm12-p09-meta-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 14px}',
       '.pm12-p09-meta strong{color:inherit;font-weight:600}',
@@ -238,7 +239,8 @@
       '  [data-pm12-p09-history-list="1"]{width:100%!important;max-width:100%!important}',
       '  [data-pm12-p09-history-list="1"]>*{min-width:0!important;max-width:100%!important}',
       '}',
-      '@media(max-width:380px){.pm12-p09-report-grid{grid-template-columns:minmax(0,1fr)!important}}'
+      '@media(max-width:380px){.pm12-p09-report-grid{grid-template-columns:minmax(0,1fr)!important}}',
+      '}'
     ].join('\n');
     document.head.appendChild(style);
   }

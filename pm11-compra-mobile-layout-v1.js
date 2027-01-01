@@ -27,6 +27,7 @@
     var style = document.createElement("style");
     style.id = STYLE_ID;
     style.textContent = [
+      "@layer base, componentes, disenos, impresion;@layer componentes{", // AP-5D: en capa
       "@media (max-width: 767px) {",
       "  html, body, #root { width: 100%; max-width: 100%; overflow-x: hidden !important; }",
       "  #root { min-width: 0 !important; }",
@@ -37,6 +38,7 @@
       "  .pm11-compra-product-row > * { width: 100% !important; max-width: 100% !important; min-width: 0 !important; margin-left: 0 !important; margin-right: 0 !important; }",
       "  .pm11-compra-product-row select, .pm11-compra-product-row input { width: 100% !important; max-width: 100% !important; min-width: 0 !important; }",
       "  .pm11-compra-width-safe { width: 100% !important; max-width: 100% !important; min-width: 0 !important; }",
+      "}",
       "}",
     ].join("\n");
     document.head.appendChild(style);

@@ -109,8 +109,8 @@ check('D2 css: la regla común de avisos deja fuera la lista vacía', css.includ
 check('D2 css: en todos los módulos la lista vacía queda en su caja discontinua, sin fondo de aviso', /html\[data-la-diseno\] #root main\[data-la-orbita-module\] \[role="status"\]\.la-ui-empty \{\s*border: 1px dashed var\(--c-divider\) !important;\s*background: color-mix\(in srgb, var\(--c-surface\) 82%, transparent\) !important;/.test(css) && css.lastIndexOf('[role="status"].la-ui-empty {') > css.lastIndexOf('main[data-la-orbita-module="plataforma"] [role="status"] {'));
 check('D3 css: la casilla común es del tamaño de un control, con borde y fondo de la paleta', /\.la-casilla input\[type="checkbox"\][^{]*\{[^}]*appearance: none[^}]*background: var\(--c-surface\)[^}]*border: 2px solid var\(--c-border-control\)/.test(css));
 check('D3 css: la fila de la casilla mide lo que un control', /\.la-casilla \{[^}]*min-height: var\(--la-control-height\)/.test(css));
-check('D4 css: en el móvil las cifras van de dos en dos', /@media \(max-width: 767px\)[\s\S]*?\.grid\.la-cifras \{\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\) !important;/.test(css));
-check('D5 css: Órbita define el verde', /--c-green: #[0-9A-F]{6} !important;\s*--c-green-soft: #[0-9A-F]{6} !important;/.test(css));
+check('D4 css: en el móvil las cifras van de dos en dos', /@media \(max-width: 767px\)[\s\S]*?\.grid\.la-cifras \{\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)(?: !important)?;/.test(css)); // AP-5D: la capa basta
+check('D5 css: Órbita define el verde', /--c-green: #[0-9A-F]{6}(?: !important)?;\s*--c-green-soft: #[0-9A-F]{6}(?: !important)?;/.test(css)); // AP-5D
 // AP-89 (5C): el navegador guarda el color del atributo style como rgb(), así que el
 // selector con #16a34a nunca casaba, y ese color ya no está en el programa. Queda el rgb().
 check('D5 css: los verdes antiguos de inventario pasan al verde común, no al acento', /\[style\*="rgb\(22, 163, 74\)"\] \{\s*color: var\(--c-green\) !important;/.test(css));

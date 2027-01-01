@@ -52,7 +52,7 @@ const css=`
   .la-premium-alerts{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 `;
-const style=document.createElement('style');style.id='la-dashboard-v2-style';style.textContent=css;document.head.appendChild(style);
+const style=document.createElement('style');style.id='la-dashboard-v2-style';style.textContent="@layer base, componentes, disenos, impresion;@layer componentes{" + css + "}";document.head.appendChild(style);
 
 function norm(v){return String(v||'').trim().replace(/\s+/g,' ').toLowerCase()}
 function textEq(el,t){return norm(el&&el.textContent)===norm(t)}

@@ -8322,7 +8322,7 @@ function GestionAlmacen() {
     },
     /* @__PURE__ */ import_react4.default.createElement("span", null, "\u26A0 No se han podido cargar tus datos guardados (", nombreColeccionAvisoF101(fallosCarga[0].key), fallosCarga[0].motivo === "corrupcion" ? " \u2014 el archivo local parece da\xF1ado" : fallosCarga[0].motivo === "cuota" ? " \u2014 sin espacio de almacenamiento" : " \u2014 revisa el acceso", "). No se ha sobrescrito nada; si tienes un respaldo, restaura desde Respaldos."),
     /* @__PURE__ */ import_react4.default.createElement("button", { onClick: () => setFallosCarga([]), style: { color: "#fff", fontWeight: 600 } }, "\u2715")
-  ), /* @__PURE__ */ import_react4.default.createElement("style", null, `
+  ), /* @__PURE__ */ import_react4.default.createElement("style", null, enCapa5D(`
         /* AP-5A (AP-87): IBM Plex Sans y Mono van con el programa (la-apariencia.css, recursos-orbita/). Ya no se piden a Google. */
         /* AP-1B (AP-16): «Saltar al contenido», fuera de la vista hasta que recibe el foco. */
         .la-saltar-contenido { position: absolute; left: 8px; top: -80px; z-index: 10070; padding: 12px 16px; border-radius: 8px; background: var(--c-accent-fill, #123B2D); color: var(--c-on-accent, #FFFFFF); font-weight: 700; font-size: 15px; text-decoration: none; }
@@ -8589,7 +8589,7 @@ function GestionAlmacen() {
         @media (max-width: 1023px) {
           [data-tpv-activo="1"] main { max-height: min(900px, 100dvh) !important; }
         }
-      `), /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement(BarraSuperiorMovil, { temaOscuro, setTemaOscuro, modoEmpleado, salirModoEmpleado, empleados, usuarioActivoId, entrarComoEmpleado, pinPropietario, miPerfil, contextoActivoPM15 }), /* @__PURE__ */ import_react4.default.createElement(
+      `)), /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement(BarraSuperiorMovil, { temaOscuro, setTemaOscuro, modoEmpleado, salirModoEmpleado, empleados, usuarioActivoId, entrarComoEmpleado, pinPropietario, miPerfil, contextoActivoPM15 }), /* @__PURE__ */ import_react4.default.createElement(
     SidebarGrupos,
     {
       grupos: GRUPOS,
@@ -22774,6 +22774,10 @@ function compararProveedoresINV27({ albaranes = [], productos = [], proveedores 
   });
   return { productos: resultado };
 }
+// AP-5D (AP-90): los estilos propios de cada pantalla van en la capa «componentes», igual que la-apariencia.css.
+function enCapa5D(css) {
+  return "@layer base, componentes, disenos, impresion;@layer componentes{" + css + "}";
+}
 function cssComparadorINV27() {
   return [
     ".la-cmp-vistas { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }",
@@ -22869,7 +22873,7 @@ function Proveedores({ proveedores, addProveedor, updateProveedor, deleteProveed
   const selectorVistaINV27 = verPrecios ? /* @__PURE__ */ import_react4.default.createElement(
     "div",
     { className: "la-cmp-vistas", role: "group", "aria-label": "Vista de proveedores" },
-    /* @__PURE__ */ import_react4.default.createElement("style", { "data-comparador": "" }, cssComparadorINV27()),
+    /* @__PURE__ */ import_react4.default.createElement("style", { "data-comparador": "" }, enCapa5D(cssComparadorINV27())),
     /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: verComparadorINV27 ? "ghost" : "elegido", ariaPressed: !verComparadorINV27, claseExtra: "la-cmp-vista", onClick: () => setVistaINV27("lista") }, "Lista de proveedores"),
     /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: verComparadorINV27 ? "elegido" : "ghost", ariaPressed: verComparadorINV27, claseExtra: "la-cmp-vista", onClick: () => setVistaINV27("comparar") }, "Comparar precios")
   ) : null;
@@ -24612,7 +24616,7 @@ function Recepcion({ pedidos: pedidos2, proveedorPorId, productoPorId, recibirPe
       [pedidoId]: { ...s22[pedidoId] || {}, [productoId]: { ...(s22[pedidoId] || {})[productoId] || {}, [campo]: val } }
     }));
   }
-  return /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("style", { "data-recepcion": "" }, cssRecepcionF5E6()), /* @__PURE__ */ import_react4.default.createElement(SectionTitle, null, "Recepci\xF3n"), almacenCongelado && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: C2.amberSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-start gap-2 text-[12px]" }, /* @__PURE__ */ import_react4.default.createElement(TriangleAlert, { size: 16, color: C2.amber, style: { marginTop: 2, flexShrink: 0 } }), /* @__PURE__ */ import_react4.default.createElement("span", null, /* @__PURE__ */ import_react4.default.createElement("b", null, "Almac\xE9n congelado por conteo en curso."), " Las entradas y salidas est\xE1n bloqueadas hasta que finalices el conteo en Inventario ciego."))), pendientes.length === 0 ? /* @__PURE__ */ import_react4.default.createElement(Empty, { text: "No hay pedidos pendientes de recibir.", detalle: "Aqu\xED llega lo que pides a tus proveedores: al recibirlo compruebas lo que viene y el stock sube solo.", accion: setTab ? { label: "Ir a Pedidos", onClick: () => setTab("pedidos") } : null }) : /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-3" }, pendientes.map((pe2) => {
+  return /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("style", { "data-recepcion": "" }, enCapa5D(cssRecepcionF5E6())), /* @__PURE__ */ import_react4.default.createElement(SectionTitle, null, "Recepci\xF3n"), almacenCongelado && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: C2.amberSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-start gap-2 text-[12px]" }, /* @__PURE__ */ import_react4.default.createElement(TriangleAlert, { size: 16, color: C2.amber, style: { marginTop: 2, flexShrink: 0 } }), /* @__PURE__ */ import_react4.default.createElement("span", null, /* @__PURE__ */ import_react4.default.createElement("b", null, "Almac\xE9n congelado por conteo en curso."), " Las entradas y salidas est\xE1n bloqueadas hasta que finalices el conteo en Inventario ciego."))), pendientes.length === 0 ? /* @__PURE__ */ import_react4.default.createElement(Empty, { text: "No hay pedidos pendientes de recibir.", detalle: "Aqu\xED llega lo que pides a tus proveedores: al recibirlo compruebas lo que viene y el stock sube solo.", accion: setTab ? { label: "Ir a Pedidos", onClick: () => setTab("pedidos") } : null }) : /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-3" }, pendientes.map((pe2) => {
     const prov = proveedorPorId(pe2.proveedorId);
     const estadoMeta = ESTADO_PEDIDO_META[pe2.estado] || {};
     const recibirSinAlbaranAP2E = async () => {
@@ -24902,7 +24906,7 @@ function ConteoUnoAUnoF5E6({ conteo, productoPorId, actualizarConteoItem, onCerr
     return h(
       "div",
       { className: "la-uno" },
-      h("style", { "data-contar-uno": "" }, cssContarUnoF5E6()),
+      h("style", { "data-contar-uno": "" }, enCapa5D(cssContarUnoF5E6())),
       titulo,
       selector,
       progreso,
@@ -24920,7 +24924,7 @@ function ConteoUnoAUnoF5E6({ conteo, productoPorId, actualizarConteoItem, onCerr
   return h(
     "div",
     { className: "la-uno" },
-    h("style", { "data-contar-uno": "" }, cssContarUnoF5E6()),
+    h("style", { "data-contar-uno": "" }, enCapa5D(cssContarUnoF5E6())),
     titulo,
     selector,
     progreso,
@@ -25191,7 +25195,7 @@ ${cuerpo}`;
     window.open(`https://wa.me/?text=${encodeURIComponent(textoResultadoConteo())}`, "_blank");
   }
   const controlesEspaciales = /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, errorConteoEspacial && /* @__PURE__ */ import_react4.default.createElement("div", { role: "alert", className: "mb-2 rounded-lg px-3 py-2 text-[12px]", style: { background: C2.redSoft, color: C2.red } }, errorConteoEspacial), activo?.modeloStock === "ESPACIOS" && /* @__PURE__ */ import_react4.default.createElement("span", { className: "text-[12px] px-2 py-1 rounded-lg", style: { background: C2.accentSoft, color: C2.ink } }, "Espacio: ", activo.espacioNombre || activo.espaciosIds?.[0] || "seleccionado"), stockEspacialActivo && !activo && espaciosActivosLocal.length > 0 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center gap-2 flex-wrap" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: espacioInventarioId, onChange: (e2) => { setEspacioInventarioId(e2.target.value); setErrorConteoEspacial(""); }, className: "rounded-lg px-2 py-1.5 text-[12px]", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } }, /* @__PURE__ */ import_react4.default.createElement("option", { value: "" }, "Espacio…"), espaciosActivosLocal.map((espacio) => /* @__PURE__ */ import_react4.default.createElement("option", { key: espacio.id, value: espacio.id }, espacio.nombre || espacio.id))), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, disabled: !espacioInventarioId || procesandoConteoEspacial, onClick: comenzarConteoEspacial }, procesandoConteoEspacial ? "Cargando…" : "Contar espacio")));
-  return /* @__PURE__ */ import_react4.default.createElement("div", { className: "la-uno-inicio" }, /* @__PURE__ */ import_react4.default.createElement("style", { "data-contar-uno-inicio": "" }, cssContarUnoF5E6()), enUnoAP2E ? null : /* @__PURE__ */ import_react4.default.createElement(
+  return /* @__PURE__ */ import_react4.default.createElement("div", { className: "la-uno-inicio" }, /* @__PURE__ */ import_react4.default.createElement("style", { "data-contar-uno-inicio": "" }, enCapa5D(cssContarUnoF5E6())), enUnoAP2E ? null : /* @__PURE__ */ import_react4.default.createElement(
     SectionTitle,
     {
       action: /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2 flex-wrap items-center" }, controlesEspaciales, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: () => setVerHoja(true) }, /* @__PURE__ */ import_react4.default.createElement(ClipboardList, { size: 15 }), " Hoja para contar"), activo && !activo.completado && !unoAUnoF5E6 && /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: () => setUnoAUnoF5E6(true), claseExtra: "la-uno-boton" }, "Contar uno a uno"), !activo && !stockEspacialActivo && /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: () => setElegirConteoAP2E((v2) => !v2), ariaExpanded: elegirConteoAP2E, claseExtra: "la-uno-boton" }, /* @__PURE__ */ import_react4.default.createElement(Plus, { size: 15 }), " Empezar a contar"))
@@ -25504,7 +25508,7 @@ function Reportes({ rotacionPorProducto, gastoPorProveedor, productosSinMovimien
   return h(
     "div",
     { "data-pantalla": "reportes-h60", className: "la-reportes-h60", ref: raizRef, style: { maxWidth: 1120, marginInline: "auto" } },
-    h("style", null, cssPantallaReportesH60()),
+    h("style", null, enCapa5D(cssPantallaReportesH60())),
     h(SectionTitle, { action: h(Btn, { small: true, variant: "ghost", onClick: () => window.print(), claseExtra: "no-imprimir whitespace-nowrap", ariaLabel: "Imprimir o guardar en PDF" }, h(FileText, { size: 13 }), " PDF") }, "Reportes y rotaci\xF3n"),
     h("div", { className: "text-[14px] -mt-3 mb-4", style: { color: C2.inkSoft }, "data-ambito": true }, `${nombreAmbito ? nombreAmbito + " \xB7 " : ""}\xFAltimos 90 d\xEDas \xB7 calculado a las ${calculadoA}`),
     h(
@@ -28941,7 +28945,7 @@ function Resultados({ movimientos, productos, productoPorId, gastosGenerales, ad
   return h(
     "div",
     { "data-pantalla": "resultados-h59", className: "la-resultados-h59", ref: raizRef, style: { maxWidth: 1120, marginInline: "auto" } },
-    h("style", null, cssPantallaResultadosH59()),
+    h("style", null, enCapa5D(cssPantallaResultadosH59())),
     h(SectionTitle, {
       action: h(Btn, { small: true, variant: "ghost", onClick: () => window.print(), claseExtra: "no-imprimir whitespace-nowrap", ariaLabel: "Imprimir o guardar en PDF" }, h(FileText, { size: 13 }), " PDF")
     }, "Resultados"),
@@ -33616,7 +33620,7 @@ function PortadaHoyF5E5({ productos = [], stockBajo = [], pisoVentaBajo = [], re
   return h(
     "div",
     { className: "la-portada-hoy" },
-    h("style", { "data-portada-hoy": "" }, cssPortadaHoyF5E5()),
+    h("style", { "data-portada-hoy": "" }, enCapa5D(cssPortadaHoyF5E5())),
     h(SectionTitle, { action: h(Btn, { variant: "ghost", onClick: onVistaAnterior, claseExtra: "la-hoy-accion" }, "Usar la vista anterior") }, "Hoy en el almac\xE9n"),
     h("p", { className: "text-[12px] mb-3", style: { color: C2.inkSoft, marginTop: -8 } }, fechaLarga.charAt(0).toUpperCase() + fechaLarga.slice(1)),
     h(
@@ -34259,7 +34263,7 @@ function ProduccionDelDiaF5E6({ fichasCosto = [], productos = [], ordenesProducc
   return h(
     "div",
     { "data-produccion-dia": "", className: "mb-4" },
-    h("style", { "data-produccion-dia": "" }, cssProduccionDiaF5E6()),
+    h("style", { "data-produccion-dia": "" }, enCapa5D(cssProduccionDiaF5E6())),
     h(
       Card,
       null,
@@ -41967,7 +41971,7 @@ function AppConSesion() {
     return /* @__PURE__ */ import_react4.default.createElement(
       "div",
       { className: "la-acceso" },
-      /* @__PURE__ */ import_react4.default.createElement("style", null, estiloAcceso),
+      /* @__PURE__ */ import_react4.default.createElement("style", null, enCapa5D(estiloAcceso)),
       /* @__PURE__ */ import_react4.default.createElement(
         "section",
         { className: "la-acceso-arte" },
