@@ -107,14 +107,26 @@ En la caja de la sesión quedó todo apuntado:
 
 ## Cómo quedó QA
 
-- QA-A2 tiene los fichajes, la sesión de caja cerrada, sus dos arqueos y los dos encargos cancelados de la prueba.
-  Es lo normal de una prueba y no se borra.
-- QA-A1 no cambió.
-- La contraseña de la cuenta de pruebas y su sesión ya no están en este equipo.
+Foto final comparada con la de antes:
+
+| Qué | Cambio | Por qué |
+|---|---|---|
+| QA-A1 (stock, movimientos, pagos, caja, arqueos) | Ninguno | No se tocó |
+| Stock y movimientos de QA-A2 | Ninguno | La prueba no movió stock |
+| Fichajes | +3 | Salida, entrada y salida de Q19 |
+| Arqueos de QA-A2 | +1 | El del segundo turno (Q22) |
+| Movimientos de caja de QA-A2 | +6 | Fondo, dos señales y tres devoluciones |
+| Sesiones de caja abiertas en QA-A2 | 0 | La de la prueba quedó cerrada del todo |
+| Encargos de QA-A2 | +2 | Los dos encargos de prueba, cancelados |
+| Pagos de encargos de QA-A2 | +5 | Dos señales y tres devoluciones |
+| Listas de la empresa | Cambian | Se guardaron los encargos |
+
+- Es lo normal de una prueba y no se borra.
+- La cuenta de pruebas está **desactivada otra vez**: bloqueada, con una contraseña al azar que nadie conoce, sin
+  sesiones abiertas y con su ficha de empleado inactiva.
+- La contraseña y la sesión del navegador ya no están en este equipo.
 
 ## Lo que queda (necesita tu permiso)
 
-- Desactivar otra vez la cuenta de pruebas en QA y sacar la foto final. La base pidió confirmación y nadie respondió
-  a tiempo.
 - Arreglar Q31, Q32 y Q33. Q34 es menor.
 - Publicar el programa y llevar a producción las migraciones Q18, Q19, Q22 y Q29, además de la de Cocina.
