@@ -41,6 +41,7 @@ Empieza por el [resumen](01_RESUMEN_EJECUTIVO.md). Si solo vas a leer dos, el ot
 | [35 Entrega 5E](35_ENTREGA_5E.md) | Partir `fuente.js`: PDF y Excel salen a `fuente-documentos.js` y se bajan al usarlos o en un rato libre; React pasa a su versión de producción; la entrada baja de 2,42 s a 1,78 s con 4G; la app instalada abre sin red |
 | [36 Prueba en QA-A2](36_PRUEBA_QA_FASES_1_A_5.md) | Prueba de las fases 1 a 5 en QA-A2 (01/01/2027): 45 pantallas, TPV, caja, cocina, cargos y almacén en el móvil; 19 fallos de pantalla arreglados con su prueba; queda uno de servidor (fichar con cuenta propia) que pide una migración. Las filas de arriba que dicen «falta QA» ya están probadas aquí |
 | [37 Arreglo Q18](37_ARREGLO_Q18_FICHA_PROPIA.md) | Fichar con cuenta propia: el servidor saca la ficha de la tabla de empleados (solo seis campos seguros) y el programa la da sin permiso de Personal. Migración con deshacer, probada en PGlite y aplicada y probada en QA. Salieron Q19 (hora en UTC), Q20 (no ve sus fichajes al recargar) y Q21 (código en crudo) |
+| [38 Arreglo Q19, Q20 y Q21](38_ARREGLO_Q19_Q20_Q21_FICHAR.md) | Fichar de principio a fin: fecha y hora en la zona del local (migración con deshacer, probada en PGlite), fichajes propios siempre visibles y mensajes claros en vez de códigos. Falta aplicar Q19 en QA y probar entrada y salida |
 
 Esta auditoría no cambia el programa. La anterior, más corta, está en `docs/auditoria-apariencia-empresa/`; sus arreglos ya están publicados.
 

@@ -9894,6 +9894,23 @@ function crearLogicaFichaje({ fichajes, setFichajes, empleados, localActivoId })
     operacionesRemotasFichajePM13.set(clave, promesa);
     return promesa;
   }
+  function mensajeFichajePM13(codigo) {
+    // Q21: nunca se enseña un código del servidor; cada caso conocido tiene su frase y lo demás, una general.
+    const mensajes = {
+      FICHAJE_YA_ABIERTO: "Ya tienes una entrada abierta. Ficha la salida.",
+      FICHAJE_SIN_ENTRADA_ABIERTA: "No tienes una entrada abierta. Ficha primero la entrada.",
+      FICHAJE_SECUENCIA_INVALIDA: "Ese fichaje no encaja con los de ese día. Revisa la entrada y la salida.",
+      fichaje_actor_no_autorizado: "No puedes fichar por otra persona.",
+      fichaje_empleado_no_activo_o_fuera_de_local: "Esta ficha no está activa en este local.",
+      fichaje_sesion_no_autorizada: "Tu sesión ha caducado. Vuelve a entrar para fichar.",
+      fichaje_local_concreto_requerido: "Elige un local concreto para fichar."
+    };
+    const texto = String(codigo || "");
+    const clave = Object.keys(mensajes).find((c) => texto === c || texto.includes(c));
+    if (clave) return mensajes[clave];
+    if (/network|failed to fetch|fetch failed|timeout|timed out|conexi/i.test(texto)) return "No hay conexión con el servidor. Comprueba la red e inténtalo de nuevo.";
+    return "No se pudo registrar el fichaje. Inténtalo de nuevo.";
+  }
   function fichar(empleadoId, tipo) {
     const emp = empleadoFichajeLocal(empleadoId);
     if (!emp || !localActivoId || !tipoFichajeValidoPM13(tipo)) return false;
@@ -9914,7 +9931,7 @@ function crearLogicaFichaje({ fichajes, setFichajes, empleados, localActivoId })
       p_operation_id: operationId
     })).then((remoto) => {
       if (!remoto.ok || !remoto.data?.fichaje) {
-        return { ok: false, incierto: false, error: remoto.error || "No se pudo registrar el fichaje." };
+        return { ok: false, incierto: false, error: mensajeFichajePM13(remoto.error) };
       }
       if (!aplicarConfirmadoFichajePM13(remoto.data.fichaje)) {
         return { ok: false, incierto: true, error: "El servidor confirmó el fichaje pero no se pudo aplicar en este dispositivo." };

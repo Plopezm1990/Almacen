@@ -116,8 +116,8 @@ ejemplo, «Ya tienes una entrada abierta. Ficha la salida.» y «No tienes una e
 
 ## Qué falta
 
-1. **Arreglar Q19, Q20 y Q21** (fichar de punta a punta con la cuenta propia) y probarlo en QA-A2 con entrada y
-   salida.
+1. **Arreglar Q19, Q20 y Q21**: hecho en la rama ([38 Arreglo Q19, Q20 y Q21](38_ARREGLO_Q19_Q20_Q21_FICHAR.md)).
+   Falta aplicar Q19 en QA y probar en QA-A2 la entrada y la salida.
 2. **Publicar** con el resto de las fases 1 a 5: aplicar esta migración en producción (paquete
    `supabase/production-migrations/ficha-propia/`) y el programa. Necesita autorización.
 

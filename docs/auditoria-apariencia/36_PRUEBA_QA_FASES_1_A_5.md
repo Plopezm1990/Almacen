@@ -10,7 +10,7 @@ El programa funciona en QA-A2 con datos de verdad. Salieron 19 fallos de pantall
 arreglados con su prueba y la batería pasa entera (570 de 570). Queda un fallo de servidor (Q18): un
 empleado con cuenta propia no puede fichar. El arreglo está aplicado y probado en QA
 ([37 Arreglo Q18](37_ARREGLO_Q18_FICHA_PROPIA.md)): la ficha llega y la entrada se ficha. La prueba destapó tres
-fallos más de fichar (Q19 a Q21), aún abiertos.
+fallos más de fichar (Q19 a Q21), arreglados en la rama ([38](38_ARREGLO_Q19_Q20_Q21_FICHAR.md)); falta QA.
 
 ## Qué se probó
 

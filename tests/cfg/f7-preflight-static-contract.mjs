@@ -506,6 +506,8 @@ const EXCLUIDAS = new Set([
   '20261231100000_ap56_cargo_cocina.sql',
   // Q18: ficha propia para fichar con cuenta de empleado (prueba en QA de las fases 1 a 5, 01/01/2027).
   '20270101120000_q18_ficha_propia_fichaje.sql',
+  // Q19: fecha y hora del fichaje en la zona del local (prueba de fichar en QA-A2, 01/01/2027).
+  '20270101130000_q19_fichaje_hora_local.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----

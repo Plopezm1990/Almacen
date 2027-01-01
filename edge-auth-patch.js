@@ -1019,13 +1019,12 @@ function avisarModoLocalNoGuarda(key) {
     if (key === "encargos" && rol === "Cajero/a") {
       return respuestaStorage(key, encargosSoloCaja(contexto.cobrosEncargos));
     }
-    if (key === "fichajes" && rol !== "Encargado") {
-      if (!(await permisoConsultaPM13(contexto, "PM13_FICHAJE_CONSULTAR"))) return respuestaStorage(key, []);
-      return fichajesDelPropioEmpleado(key, contexto, shared);
-    }
+    // Q20: los fichajes propios se ven siempre, con o sin permiso de consultar los del local; si no, al
+    // recargar desaparece la entrada y no se puede fichar la salida. Solo el Encargado con permiso ve los del local.
+    if (key === "fichajes" && rol !== "Encargado") return fichajesDelPropioEmpleado(key, contexto, shared);
 
     if (key === "fichajes" && rol === "Encargado" && !(await permisoConsultaPM13(contexto, "PM13_FICHAJE_CONSULTAR"))) {
-      return respuestaStorage(key, []);
+      return fichajesDelPropioEmpleado(key, contexto, shared);
     }
     if (!puedeLeer(rol, key)) return respuestaVacia(key);
     return getOriginal(key, shared);
