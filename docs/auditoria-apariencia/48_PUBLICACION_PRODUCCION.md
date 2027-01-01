@@ -36,7 +36,7 @@ cada función de producción y se comparó con git, byte a byte.
 
 - `_shared/tenant-scope.js` se desplegó igual que estaba.
 - La contraseña de las cuentas nuevas sigue pidiendo 6 letras como mínimo. La versión de git (en `main` y en
-  la rama) pide 8 y borra mejor la cuenta a medias, pero no se ha probado en QA y no se desplegó. Por eso, en
+  la rama) pide 8 y borra mejor una cuenta que se quedó sin terminar, pero no se ha probado en QA y no se desplegó. Por eso, en
   esta función, lo desplegado no es igual a git: es 82ea5130 + «Cocina».
 - Después de desplegar se leyeron otra vez las dos funciones: tienen «Cocina» y nada más cambió.
 
