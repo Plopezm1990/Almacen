@@ -88,7 +88,10 @@ const checks = {
   movimiento_importe_positivo: movimientosCaja.includes('imp <= 0'),
   // Nombre de variable agnóstico (a2 en origen, a22 tras un renombrado
   // del empaquetador): lo que importa es la condición en sí.
-  movimiento_bloquea_arqueo_activo: /\w+\.estado !== "ANULADO"/.test(movimientosCaja),
+  // Q22: la condición vive en la pieza común arqueoActivoQueBloqueaQ22 (un arqueo por sesión y día), que
+  // también mira estado !== "ANULADO".
+  movimiento_bloquea_arqueo_activo: /\w+\.estado !== "ANULADO"/.test(movimientosCaja)
+    || (movimientosCaja.includes('arqueoActivoQueBloqueaQ22(arqueos,') && /function arqueoActivoQueBloqueaQ22\([^)]*\) \{[^}]*\.estado !== "ANULADO"/.test(source)),
   movimiento_sin_borrado_fisico: !movimientosCaja.includes('setMovimientosCaja((s2) => s2.filter'),
   movimiento_reverso_con_motivo: movimientosCaja.includes('if (!motivoLimpio)'),
 

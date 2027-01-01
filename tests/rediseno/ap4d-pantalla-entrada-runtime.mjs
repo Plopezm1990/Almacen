@@ -40,7 +40,7 @@ const espera = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 const dec = (t) => t.replace(/\\x([0-9A-Fa-f]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16))).replace(/\\u([0-9A-Fa-f]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
 
 /* ------------------------------------------------------------------ V */
-check('V1 index.html pide la versión ap4d del programa', /fuente\.js\?v=(qaf|q18|q19|ap(4[d-e]|5[a-e]))-/.test(index));
+check('V1 index.html pide la versión ap4d del programa', /fuente\.js\?v=(qaf|q18|q19|q22|ap(4[d-e]|5[a-e]))-/.test(index));
 check('V2 la página de recuperar pide la versión ap4d de su código', /restablecer-contrasena\.js\?v=ap4d-/.test(resetHtml));
 
 /* ------------------------------------------- L · pantalla de entrada */

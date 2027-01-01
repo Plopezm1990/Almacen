@@ -508,6 +508,8 @@ const EXCLUIDAS = new Set([
   '20270101120000_q18_ficha_propia_fichaje.sql',
   // Q19: fecha y hora del fichaje en la zona del local (prueba de fichar en QA-A2, 01/01/2027).
   '20270101130000_q19_fichaje_hora_local.sql',
+  // Q22: un arqueo activo por sesión de caja y día (segundo turno en QA-A2, 01/01/2027).
+  '20270101140000_q22_arqueo_por_sesion.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----

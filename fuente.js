@@ -23886,7 +23886,7 @@ function mensajeErrorPM08(error, fallback = "No se ha podido confirmar la operac
     ["venta_fuera_de_contexto", "La venta pertenece a otra empresa o a otro local."],
     ["local_inactivo", "El local est\xE1 cerrado o inactivo y no admite nuevas operaciones."],
     ["periodo_caja_cerrado", "Ese d\xEDa ya tiene un arqueo activo. Anula el arqueo de forma trazable antes de modificar la caja."],
-    ["arqueo_ya_existe", "Ya existe un arqueo activo para ese d\xEDa y local."],
+    ["arqueo_ya_existe", "Esta sesi\xF3n de caja ya tiene un arqueo activo hoy. An\xFAlalo antes de guardar otro."],
     ["arqueo_ya_anulado", "El arqueo ya estaba anulado."],
     ["movimiento_caja_ya_revertido", "Ese movimiento de caja ya tiene un reverso."],
     ["devolucion_supera_cantidad_pendiente", "La cantidad supera lo que queda pendiente de devolver en la venta."],
@@ -32587,6 +32587,12 @@ function crearLogicaGastos({ setGastosGenerales, localActivoId, empresaId }) {
   }
   return { addGasto, deleteGasto };
 }
+// Q22: un arqueo activo por sesión de caja y día (como el servidor). Otra sesión del mismo día (otro
+// turno) no bloquea. Sin sesión conocida (modo local), solo cuentan los arqueos sin sesión: uno por día.
+// En el nivel del módulo: la usan addArqueo (crearLogicaCaja) y registrarMovimientoCaja.
+function arqueoActivoQueBloqueaQ22(lista, localId, fecha, sessionId) {
+  return (lista || []).find((a22) => a22 && a22.localId === localId && a22.fecha === fecha && a22.estado !== "ANULADO" && (sessionId ? String(a22.sessionId || "") === String(sessionId) : !a22.sessionId)) || null;
+}
 function crearLogicaCaja({ arqueos, setArqueos, movimientosCaja, setMovimientosCaja, localActivoId, empresaId }) {
   function claveArqueoPM08(fecha, sessionId = null) {
     return clavePendientePM08("arqueo", empresaId, localActivoId, sessionId ? `${fecha}:${sessionId}` : fecha);
@@ -32646,8 +32652,9 @@ function crearLogicaCaja({ arqueos, setArqueos, movimientosCaja, setMovimientosC
     if (!Number.isFinite(efectivoBase) || efectivoBase < 0) return { ok: false, error: "El efectivo base no es v\xE1lido." };
     if (!Number.isFinite(ajustesVentaEfectivo)) return { ok: false, error: "El ajuste de anulaciones de venta no es v\xE1lido." };
     if (!Number.isFinite(efectivoContado) || efectivoContado < 0) return { ok: false, error: "El efectivo contado debe ser cero o un importe positivo." };
-    if ((arqueos || []).some((a22) => a22.localId === localActivoId && a22.fecha === fecha && a22.estado !== "ANULADO")) {
-      return { ok: false, error: "Ya existe un arqueo activo para ese d\xEDa y local." };
+    const contextoCaja = data?.contextoCaja && typeof data.contextoCaja === "object" ? data.contextoCaja : null;
+    if (arqueoActivoQueBloqueaQ22(arqueos, localActivoId, fecha, contextoCaja?.sessionId || null)) {
+      return { ok: false, error: "Esta sesi\xF3n de caja ya tiene un arqueo activo hoy. An\xFAlalo antes de guardar otro." };
     }
     const payload = {
       empresaId,
@@ -32661,7 +32668,6 @@ function crearLogicaCaja({ arqueos, setArqueos, movimientosCaja, setMovimientosC
       notas: String(data?.notas || "").trim(),
       snapshot: data?.snapshot || {}
     };
-    const contextoCaja = data?.contextoCaja && typeof data.contextoCaja === "object" ? data.contextoCaja : null;
     const clave = claveArqueoPM08(fecha, contextoCaja?.sessionId || null);
     const preparado = prepararPendientePM08(clave, "pm08-arqueo", payload);
     if (!preparado.ok) return preparado;
@@ -32914,7 +32920,7 @@ function crearLogicaMovimientosCaja({ movimientosCaja, setMovimientosCaja, arque
     if (!["ENTRADA", "RETIRADA"].includes(tipoCanonico)) return { ok: false, error: "Tipo de movimiento no v\xE1lido." };
     const imp = redondearDineroPM08(importe);
     if (!Number.isFinite(imp) || imp <= 0) return { ok: false, error: "El importe debe ser mayor que 0." };
-    if ((arqueos || []).some((a22) => a22.localId === localActivoId && a22.fecha === fecha && a22.estado !== "ANULADO")) return { ok: false, error: "Ese d\xEDa tiene un arqueo activo. An\xFAlalo de forma trazable antes de registrar otro movimiento." };
+    if (arqueoActivoQueBloqueaQ22(arqueos, localActivoId, fecha, null)) return { ok: false, error: "Ese d\xEDa tiene un arqueo activo. An\xFAlalo de forma trazable antes de registrar otro movimiento." };
     const conceptoLimpio = String(concepto || "").trim();
     const motivoLimpio = String(detalle?.motivo || "").trim();
     const categoria = String(detalle?.categoria || categoriaPorDefectoC02(tipoCanonico)).trim().toUpperCase();
@@ -32944,6 +32950,10 @@ function crearLogicaMovimientosCaja({ movimientosCaja, setMovimientosCaja, arque
         try {
           const contexto = await contextoMovimientoCajaC02(window.__nubeCliente);
           if (String(fecha) !== contexto.operatingDay) throw new Error("movimiento_caja_dia_no_operativo");
+          if (arqueoActivoQueBloqueaQ22(arqueos, localActivoId, contexto.operatingDay, contexto.sessionId)) {
+            limpiarPendientePM08(clave);
+            return { ok: false, error: "Esta sesi\xF3n de caja ya tiene un arqueo activo hoy. An\xFAlalo de forma trazable antes de registrar otro movimiento." };
+          }
           const r2 = await Promise.race([
             window.__nubeCliente.rpc("abc_registrar_movimiento_caja", {
               p_operation_id: preparado.pendiente.operationId,

@@ -133,7 +133,7 @@ for (const f of ['crear-cuenta-empleado', 'qa-crear-empleado']) {
 }
 
 // La versión que pide el navegador cambia para que no use la barrera vieja guardada.
-check('24. index.html pide la barrera nueva', /edge-auth-patch\.js\?v=(ap56-|qaf-|q18-|q19-)/.test(leer('index.html')));
+check('24. index.html pide la barrera nueva', /edge-auth-patch\.js\?v=(ap56-|qaf-|q18-|q19-|q22-)/.test(leer('index.html')));
 
 console.log(fallos ? `\n${fallos} fallo(s).` : '\nTodo en verde.');
 process.exit(fallos ? 1 : 0);

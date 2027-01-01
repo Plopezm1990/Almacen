@@ -98,7 +98,8 @@ Cada cargo ve lo suyo. Si abre otra pantalla, vuelve al panel.
 - Operación y Gestión, en el menú, por debajo de 48 px.
 - El borrador del TPV queda en el navegador tras recargar (2 aguas en el navegador de prueba).
 - Un solo arqueo por día y local: en un segundo turno, «Guardar arqueo» no guarda. El cierre de la
-  sesión sí guarda su conteo.
+  sesión sí guarda su conteo. Arreglado en la rama como Q22 ([39](39_ARREGLO_Q22_ARQUEO_POR_SESION.md)): un
+  arqueo por sesión de caja y día. Falta aplicarlo en QA.
 - El servidor escribe «La sesion tiene conteo…» sin tilde.
 - Caja y el historial de arqueos no tienen exportar. Inventario ciego sí (PDF y WhatsApp).
 - Sin contexto, el mensaje «revisa el acceso» no dice qué falta.
