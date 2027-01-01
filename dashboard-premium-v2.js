@@ -52,7 +52,7 @@ const css=`
   .la-premium-alerts{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 `;
-const style=document.createElement('style');style.id='la-dashboard-v2-style';style.textContent=css;document.head.appendChild(style);
+const style=document.createElement('style');style.id='la-dashboard-v2-style';style.textContent="@layer base, componentes, disenos, impresion;@layer componentes{" + css + "}";document.head.appendChild(style);
 
 function norm(v){return String(v||'').trim().replace(/\s+/g,' ').toLowerCase()}
 function textEq(el,t){return norm(el&&el.textContent)===norm(t)}
@@ -134,7 +134,8 @@ function replaceBrand(){
   all('img').forEach(img=>{if(enMarcaNegocio(img))return;const alt=norm(img.getAttribute('alt'));const src=norm(img.getAttribute('src'));if(alt.includes('l&a suite')||src.includes('la-suite-logo')||src.includes('la-suite-icon')){const small=(img.width&&img.width<=48)||(img.style.width&&parseInt(img.style.width,10)<=48);img.src=small?ICON:MASTER;img.classList.add('la-brand-master')}});
 }
 function findDashboard(){
-  const heading=all('h1,h2,h3,div').find(el=>['panel general','resumen general'].includes(norm(el.textContent))&&el.children.length===0);
+  // AP-1B: el h1 oculto de la pantalla (#la-titulo-pantalla) también dice «Panel general»; no es este título.
+  const heading=all('h1,h2,h3,div').find(el=>el.id!=='la-titulo-pantalla'&&['panel general','resumen general'].includes(norm(el.textContent))&&el.children.length===0);
   if(!heading)return null;
   let p=heading;for(let i=0;i<7&&p;i++,p=p.parentElement){const txt=norm(p.textContent);if(txt.includes('margen promedio')&&txt.includes('pedidos pendientes')&&txt.includes('productos en stock bajo'))return {root:p,heading}}
   return null;

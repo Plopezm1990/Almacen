@@ -44,7 +44,8 @@ test("rótulos de la AEAT: «QR tributario:» encima y la leyenda VERI*FACTU deb
 test("el QR va al principio del ticket, antes del nombre de la empresa", () => {
   const zona = fuente.indexOf('{ className: "rounded-xl p-4 mono zona-impresion"');
   const qr = fuente.indexOf("h3(QrVerifactuTicket, {", zona);
-  const empresa = fuente.indexOf('"EMPRESA"', zona);
+  // AP-4E (AP-82): ya no hay rótulo «EMPRESA»; el nombre de la empresa es la primera línea grande.
+  const empresa = fuente.indexOf('{ className: "text-[20px] font-black leading-tight" }, marcaEmpresa)', zona);
   assert.ok(zona > 0 && qr > zona && qr < empresa, "QrVerifactuTicket debe ser lo primero de la zona de impresión");
   assert.match(fuente, /h3\(QrVerifactuTicket, \{ key: `vfqr:\$\{v22\.ventaFiscalId \|\| ""\}`, empresaId: configEmpresa\?\.id \|\| null, localId: local\?\.id \|\| null, ventaFiscalId: v22\.ventaFiscalId \|\| null, onEmisor: setEmisorFiscalTicket \}\)/);
 });

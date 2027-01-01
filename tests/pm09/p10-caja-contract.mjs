@@ -17,7 +17,7 @@ check('CAJA_DEVOLUCION_NO_DUPLICA', source.includes('DEVOLUCION_CLIENTE no entra
 check('CAJA_SNAPSHOT_PM09', source.includes('pm09Caja: {') && source.includes('efectivoOtros') && source.includes('efectivoReversosCliente'));
 check('CAJA_LOCAL_APLICA_REVERSO', source.includes('efectivoBase + ajustesVentaEfectivo + efectos'));
 check('CAJA_ESPERADO_UI_CONCILIADO', source.includes('efectivoBase + ajustesVentaEfectivo + netoCaja'));
-check('CAJA_UI_MUESTRA_TRES_COMPONENTES', source.includes('anulaciones venta €${fmt(ajustesVentaEfectivo)}'));
+check('CAJA_UI_MUESTRA_TRES_COMPONENTES', source.includes('anulaciones venta ${eurAP3A(ajustesVentaEfectivo)}'));
 check('CAJA_ONLINE_SEPARADO', source.includes('Online: 0') && source.includes('clasificarMedioPagoPM09') && source.includes('PAGO_ONLINE'));
 check('CAJA_MIXTO_CONSERVA_TODOS_MEDIOS', source.includes('detallePago.online') && source.includes('detallePago.otro'));
 check('CAJA_PENDIENTE_NO_CONFIRMADO', source.includes('pagoEstado === "PENDIENTE"') && source.includes('const pagosValidos = confirmados'));

@@ -44,7 +44,8 @@ assert.match(css, /main\[data-la-orbita-module\][\s\S]*:where\(\[data-loading\],
 assert.match(css, /main\[data-la-orbita-module\][\s\S]*:where\(\[data-error\],\s*\.error-state\)/, 'falta estado de error común por módulo');
 assert.match(css, /background:\s*var\(--c-accent-soft\)/, 'el estado de carga no usa el token semántico Órbita');
 assert.match(css, /background:\s*var\(--c-red-soft\)/, 'el estado de error no usa el token semántico Órbita');
-assert.match(shell, /labelEncabezado\s*=\s*textoVisible\(main && main\.querySelector\("h1, h2"\)\)/, 'las pantallas históricas no usan su encabezado para anclar el módulo');
+// AP-1B: el título oculto de cada pantalla (#la-titulo-pantalla) no cuenta como encabezado de la pantalla histórica.
+assert.match(shell, /labelEncabezado\s*=\s*textoVisible\(main && main\.querySelector\("h1(?::not\(#la-titulo-pantalla\))?, h2"\)\)/, 'las pantallas históricas no usan su encabezado para anclar el módulo');
 assert.match(shell, /labelParaCoincidencia[\s\S]{0,260}normalize\("NFD"\)/, 'las rutas con tildes no normalizan su etiqueta antes de clasificarse');
 assert.match(shell, /encargos\|devoluciones\|descuentos\|cortesias\|cupones/, 'ventas auxiliares no heredan la superficie TPV');
 assert.ok(shell.includes('reconciliaci[oó]n'), 'Reconciliación no hereda la superficie Inventario');

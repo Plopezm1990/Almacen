@@ -104,7 +104,7 @@ for (const marker of [
   '"abc_preparar_checkout_cuenta"',
   '"abc_iniciar_cobro"',
   '"abc_confirmar_efectivo"',
-  'className: "text-[12.5px] font-semibold" }, "Cobro")',
+  'className: "text-[12px] font-semibold" }, "Cobro")',
   "renderCobroF4()",
   invocationMarker,
   returnMarker
@@ -118,10 +118,13 @@ const lines = recovered.split("\n");
 if (lines[0].replace(/\r$/, "") !== "// FUENTE RECUPERADO DESDE EL BUNDLE CANDIDATO DE L&A SUITE.") {
   throw new Error("F4_B02_B03_BAD_RECOVERY_HEADER");
 }
-// The recovered source keeps one XLSX helper import before C2; the runtime
-// bundle already owns that helper alias, so omit the wrapper through line 15.
-const body = lines.slice(15).join("\n");
+// La cabecera del fuente recuperado (imports y, desde AP-5E, la carga diferida de
+// las librerías de documentos) ya está en el bundle antes de `var C2 = {`. El cuerpo
+// empieza en esa única frontera, igual que en source-recovery/recuperar_candidato.py.
 const marker = "var C2 = {";
+const bodyStarts = lines.map((line, i) => (line.startsWith(marker) ? i : -1)).filter((i) => i >= 0);
+if (bodyStarts.length !== 1) throw new Error("F4_B02_B03_RECOVERED_BOUNDARY_AMBIGUOUS");
+const body = lines.slice(bodyStarts[0]).join("\n");
 const first = runtime.indexOf(marker);
 const second = runtime.indexOf(marker, first + 1);
 if (first < 0 || second >= 0) throw new Error("F4_B02_B03_RUNTIME_BOUNDARY_AMBIGUOUS");

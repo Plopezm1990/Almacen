@@ -96,12 +96,13 @@ for (const [nombre, src] of Object.entries(fuentes)) {
 
   // Pantalla: botón solo en PENDIENTE con estación, deshabilitado mientras se procesa, y hora de recepción.
   const ini = src.indexOf("  function renderComanda(comanda) {");
-  const pantalla = src.slice(ini, src.indexOf("lineas.map(", ini));
+  // Entrega 2C de apariencia (AP-26): «Recibida» bajó al final de la tarjeta, ancho y de 56 px.
+  const pantalla = src.slice(ini, src.indexOf("\n  const responsableActivoC01", ini));
   assert.ok(ini > 0, nombre + ": renderComanda");
   assert.match(pantalla, /String\(comanda\?\.estado \|\| ""\) === "PENDIENTE" && comanda\?\.estacion_id && typeof confirmarRecepcionComandaA10 === "function"/);
   assert.match(pantalla, /"data-dcocina-recibida": comanda\.id, disabled: !!procesando, onClick: \(\) => ejecutarA10\("recibida:" \+ comanda\.id, \(\) => confirmarRecepcionComandaA10\(comanda\.id\)\)/);
   assert.match(pantalla, /"Marcando…" : "Recibida"/);
-  assert.match(pantalla, /=== "RECIBIDA" && comanda\?\.received_at \? h3\("div", \{ className: "text-\[10\.5px\] mb-2", "data-dcocina-recibida-hora"/);
+  assert.match(pantalla, /=== "RECIBIDA" && comanda\?\.received_at \? h3\("div", \{ className: "text-\[12px\] mb-2", "data-dcocina-recibida-hora"/);
   assert.match(pantalla, /"Recibida en cocina a las "/);
 
   // Lista corta: las 8 comandas más recientes (la lista llega de la más antigua a la más nueva), como dice el texto.

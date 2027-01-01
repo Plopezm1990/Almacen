@@ -15,9 +15,10 @@ const recovered = fs.readFileSync(recoveredPath, 'utf8');
 const historicalEvidence = fs.readFileSync(historicalEvidencePath, 'utf8');
 const decisions = fs.readFileSync(decisionsPath, 'utf8');
 
-const localText = String.raw`Est\xE1s trabajando solo en este equipo, sin sincronizaci\xF3n`;
-const cloudText = String.raw`Los cambios se intentan sincronizar con tu cuenta`;
-const cloudFailureText = String.raw`si alguna escritura no se confirma, el programa mostrar\xE1 el error`;
+// 3B (AP-66): mismo mensaje honesto, sin la palabra «sincronizar».
+const localText = String.raw`Est\xE1s trabajando solo en este equipo. Los cambios y las copias del historial se guardan en este dispositivo`;
+const cloudText = String.raw`Los cambios se guardan en tu cuenta`;
+const cloudFailureText = String.raw`Si alguno no llega, el programa te avisa`;
 const cloudCondition = 'window.__nubeActiva === true';
 const oldFalsePromise = String.raw`Todo lo que capturas en este programa ya se guarda autom\xE1ticamente en tu cuenta`;
 const oldCrossDevicePromise = String.raw`ver\xE1s la misma informaci\xF3n`;

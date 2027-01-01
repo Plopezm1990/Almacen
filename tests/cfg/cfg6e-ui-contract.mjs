@@ -159,7 +159,8 @@ for (const [nombre, tx] of [["fuente recuperado", recuperado], ["bundle", bundle
   assert.ok(i > 0, nombre + ": el selector va justo encima de «Guardar pedido»");
   const a = tx.lastIndexOf('"data-error-venta": "1"', i);
   assert.ok(a > 0 && i - a < 400, nombre + ": el aviso de error de «Guardar pedido» está en el carrito, justo antes del selector (no solo dentro de la ventana desactivada)");
-  assert.match(tx.slice(a - 120, i), /errorVenta && \/\* @__PURE__ \*\/ import_react4\.default\.createElement\("div", \{ role: "alert", "data-error-venta": "1"/, nombre + ": solo si hay error");
+  // AP-2B (AP-98): si el error vino de tocar un producto, sale junto a los productos y no aquí («&& !errorVentaEnProducto»).
+  assert.match(tx.slice(a - 160, i), /errorVenta && (?:!errorVentaEnProducto && )?\/\* @__PURE__ \*\/ import_react4\.default\.createElement\("div", \{ role: "alert", "data-error-venta": "1"/, nombre + ": solo si hay error");
   assert.ok(tx.slice(a, i).includes("style: { background: C2.redSoft, color: C2.red }"), nombre + ": el aviso usa los colores del tema (legible también en modo oscuro), no un rosa fijo");
 }
 

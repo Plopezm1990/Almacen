@@ -37,4 +37,4 @@ ese aparato. Es lo que hace que cuadre el arqueo.
 | **Ensayo en QA-A2** con la cuenta de pruebas, todo en una transacción deshecha al final: abrir caja con 20 €, encargo de 30 €, señal de 10 € en efectivo, repetición, cobro desde otro terminal sin caja y devolución | Arqueo esperado **20 → 30 → 30 → 20**; el otro terminal, rechazado (`sesion_caja_no_abierta`). Después: 0 restos, 0 sesiones abiertas y QA-A1 intacto (`2693…/98`) |
 
 Producción: **migración aplicada el 21/12** con autorización (versión `20261221212229`; cuerpos idénticos a QA; `EXECUTE` solo para `authenticated`). Pantalla publicada el 21/12 con el PR 272 (`release` `3ccb1023`).
-La devolución parcial de la señal es la segunda parte de D-05.
+La devolución parcial de la señal es la segunda parte de D-05. Está hecha en la rama el 01/01/2027 como Q29 ([41 Arreglos Q24 a Q30](../auditoria-apariencia/41_ARREGLOS_Q24_A_Q30.md)): programa y migración con su deshacer, probada en PGlite. La migración está **sin aplicar** en QA y en producción.

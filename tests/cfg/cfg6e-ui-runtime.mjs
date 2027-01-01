@@ -306,7 +306,7 @@ try {
     env.s.fallos.abc_abrir_cuenta = 'fallo_de_red_simulado';
     await clic(boton('Guardar pedido'));
     const alerta = document.querySelector('[data-error-venta]');
-    ok('B9.1 un fallo al guardar el pedido se muestra en el carrito', !!alerta && alerta.textContent.includes('fallo_de_red_simulado') && alerta.getAttribute('role') === 'alert', texto().slice(0, 700));
+    ok('B9.1 un fallo al guardar el pedido se muestra en el carrito', !!alerta && alerta.textContent.includes('El servidor no ha podido terminar la operación') && !alerta.textContent.includes('fallo_de_red_simulado') && alerta.getAttribute('role') === 'alert', texto().slice(0, 700));
     delete env.s.fallos.abc_abrir_cuenta;
     await clic(boton('Guardar pedido'));
     ok('B9.2 al reintentar con éxito el aviso desaparece', !document.querySelector('[data-error-venta]') && env.s.cuentas.length === 1, texto().slice(0, 500));

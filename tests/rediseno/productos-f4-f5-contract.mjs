@@ -38,7 +38,7 @@ for (const archivo of ["fuente.js", "source-recovery/fuente-recuperado.js"]) {
   assert.ok(fila.includes('margen == null ? precioNeto(p22) > 0 ? "Falta el coste" : "\\u2014"'), `${archivo}: F4 la lista dice «Falta el coste»`);
 
   // ---- F5: saldo del Kardex ----
-  const iK = src.indexOf("title: `Kardex \\u2014 ${p22.nombre}`");
+  const iK = src.indexOf("title: `Movimientos \\u2014 ${p22.nombre}`");
   assert.ok(iK > 0, `${archivo}: existe el Kardex`);
   const antes = src.slice(src.lastIndexOf("const p22 = productos.find((x3) => x3.id === kardexId);", iK), iK);
   assert.ok(!/let saldo = 0;/.test(antes), `${archivo}: F5 el saldo ya no empieza en 0`);

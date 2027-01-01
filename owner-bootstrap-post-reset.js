@@ -133,7 +133,7 @@
     return contexto;
   }
 
-  function crearMarco(titulo, descripcion) {
+  function crearMarco(titulo, descripcion, etiqueta) {
     quitarSetup();
     document.documentElement.classList.remove("la-installation-checking");
     document.documentElement.classList.add("la-installation-needs-setup");
@@ -147,7 +147,7 @@
     var tarjeta = document.createElement("div");
     tarjeta.style.cssText = "box-sizing:border-box;width:min(100%,520px);background:var(--c-surface,#202329);color:var(--c-ink,#F1F3F6);border:1px solid var(--c-divider,#343941);border-radius:var(--la-radius-xl,16px);padding:var(--la-space-6,24px);box-shadow:var(--la-shadow-2,0 24px 70px rgba(0,0,0,.38))";
     tarjeta.innerHTML =
-      '<div style="font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--c-accent,#FF6A4F);font-weight:700">L&amp;A Suite · instalación inicial</div>' +
+      '<div style="font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--c-accent,#FF6A4F);font-weight:700">' + (etiqueta || "L&amp;A Suite") + '</div>' +
       '<h1 style="margin:8px 0 8px;font-size:25px;line-height:1.15;color:var(--c-ink,#F1F3F6)">' + htmlSeguro(titulo) + '</h1>' +
       '<p style="margin:0 0 18px;color:var(--c-ink-soft,#929DA7);font-size:14px;line-height:1.5">' + htmlSeguro(descripcion) + '</p>';
     root.appendChild(tarjeta);
@@ -155,6 +155,27 @@
     var cargando = document.getElementById("cargando");
     if (cargando) cargando.remove();
     return tarjeta;
+  }
+
+  // QAF: sin red, el navegador da «Failed to fetch» (o «NetworkError…», «Load failed»). Eso no es un problema
+  // de la instalación: se dice que no hay conexión, que no se ha perdido nada y se ofrece volver a intentarlo.
+  function esErrorDeRed(e) {
+    var texto = String((e && (e.message || e.name)) || e || "");
+    return /Failed to fetch|NetworkError|Load failed|Network request failed|AuthRetryableFetchError|fetch failed/i.test(texto) ||
+      !!(e && e.name === "AuthRetryableFetchError");
+  }
+
+  function mostrarBloqueoPorError(e, porDefecto) {
+    if (esErrorDeRed(e)) {
+      mostrarBloqueo("Revisa la conexión a internet de este equipo y vuelve a intentarlo. No se ha perdido ningún dato.", true, {
+        titulo: "Sin conexión con el servidor",
+        descripcion: "El panel se abre cuando el programa puede comprobar tu empresa en el servidor.",
+        textoBoton: "Volver a intentarlo",
+        sinRed: true
+      });
+      return;
+    }
+    mostrarBloqueo(e && e.message ? e.message : porDefecto, true);
   }
 
   function mostrarBloqueo(mensaje, permitirReintento, opciones) {
@@ -167,6 +188,8 @@
     aviso.style.cssText = "padding:12px 14px;border-radius:var(--la-radius-md,10px);background:var(--c-amber-soft,#2A2112);border:1px solid var(--c-amber,#D9A441);color:var(--c-amber,#F0C36A);font-size:13px;line-height:1.45";
     aviso.textContent = mensaje || "El estado de instalación no es válido.";
     tarjeta.appendChild(aviso);
+    // Q25: marca la pantalla sin red para que el segundo factor no ponga otra tarjeta encima.
+    if (op.sinRed && tarjeta.parentNode) tarjeta.parentNode.setAttribute("data-la-sin-red", "1");
 
     if (permitirReintento) {
       var boton = document.createElement("button");
@@ -187,9 +210,11 @@
   }
 
   function mostrarNecesitaSetup(supabase, sesion, estado) {
+    // Q23: «instalación inicial» solo aquí. Antes salía también en los bloqueos de la primera carga (sin red, por ejemplo).
     var tarjeta = crearMarco(
       "Crea la primera empresa y el primer local",
-      "El servidor está vacío y la identidad del Propietario ya está validada. Esta operación crea los tres registros iniciales en una sola transacción."
+      "El servidor está vacío y la identidad del Propietario ya está validada. Esta operación crea los tres registros iniciales en una sola transacción.",
+      "L&amp;A Suite · instalación inicial"
     );
 
     var formulario = document.createElement("form");
@@ -357,7 +382,7 @@
     } catch (e) {
       if (miSecuencia !== secuencia) return;
       if (typeof window.__laOwnerBootstrapSetReady === "function") window.__laOwnerBootstrapSetReady(false);
-      mostrarBloqueo(e && e.message ? e.message : "No se pudo validar la instalación.", true);
+      mostrarBloqueoPorError(e, "No se pudo validar la instalación.");
     }
   }
 
@@ -401,7 +426,7 @@
         setTimeout(function () { validarSesion(supabase, nuevaSesion); }, 0);
       });
     } catch (e) {
-      mostrarBloqueo(e && e.message ? e.message : "No se pudo comprobar la sesión.", true);
+      mostrarBloqueoPorError(e, "No se pudo comprobar la sesión.");
     }
   }
 

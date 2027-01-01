@@ -92,7 +92,7 @@ for (const nombre of ['Empty', 'Traspasos', 'EtiquetasCatalogo', 'DiagnosticoSto
 // Kardex y el inventario por zonas escribían el número tal cual («5.5 kg»).
 for (const [nombre, texto] of [['fuente.js', leer('fuente.js')], ['espejo', leer('source-recovery/fuente-recuperado.js')]]) {
   check(`D6 ${nombre}: ningún stock sin formato junto a su unidad`, !/[a-zA-Z0-9_]+\.stock, " ", [a-zA-Z0-9_]+\.unidad/.test(texto));
-  check(`D6 ${nombre}: el stock de esos tres sitios usa el formato español de cantidades`, (texto.match(/cantidadTarjetaTpv\(p22\.stock\), " ", p22\.unidad/g) || []).length === 3);
+  check(`D6 ${nombre}: el stock de esos tres sitios usa el formato español de cantidades`, (texto.match(/cantidadTarjetaTpv\(p22\.stock\), " ", unidadAP3A\(p22\.stock, p22\.unidad\)/g) || []).length === 3);
 }
 const fmtCantidad = new Function(`${leer('source-recovery/fuente-recuperado.js').match(/var cantidadTarjetaTpv = [^\n]+/)[0]}; return cantidadTarjetaTpv;`)();
 check('D6: el formato escribe 5,5 / 3 / 1,25 / 0,125', [fmtCantidad(5.5), fmtCantidad(3), fmtCantidad('1.25'), fmtCantidad(0.125)].join(' ') === '5,5 3 1,25 0,125', [fmtCantidad(5.5), fmtCantidad(3), fmtCantidad('1.25'), fmtCantidad(0.125)]);
@@ -109,9 +109,11 @@ check('D2 css: la regla común de avisos deja fuera la lista vacía', css.includ
 check('D2 css: en todos los módulos la lista vacía queda en su caja discontinua, sin fondo de aviso', /html\[data-la-diseno\] #root main\[data-la-orbita-module\] \[role="status"\]\.la-ui-empty \{\s*border: 1px dashed var\(--c-divider\) !important;\s*background: color-mix\(in srgb, var\(--c-surface\) 82%, transparent\) !important;/.test(css) && css.lastIndexOf('[role="status"].la-ui-empty {') > css.lastIndexOf('main[data-la-orbita-module="plataforma"] [role="status"] {'));
 check('D3 css: la casilla común es del tamaño de un control, con borde y fondo de la paleta', /\.la-casilla input\[type="checkbox"\][^{]*\{[^}]*appearance: none[^}]*background: var\(--c-surface\)[^}]*border: 2px solid var\(--c-border-control\)/.test(css));
 check('D3 css: la fila de la casilla mide lo que un control', /\.la-casilla \{[^}]*min-height: var\(--la-control-height\)/.test(css));
-check('D4 css: en el móvil las cifras van de dos en dos', /@media \(max-width: 767px\)[\s\S]*?\.grid\.la-cifras \{\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\) !important;/.test(css));
-check('D5 css: Órbita define el verde', /--c-green: #[0-9A-F]{6} !important;\s*--c-green-soft: #[0-9A-F]{6} !important;/.test(css));
-check('D5 css: los verdes antiguos de inventario pasan al verde común, no al acento', /\[style\*="#16a34a"\],\s*html\[data-la-diseno\] #root main\[data-la-orbita-module="inventario"\] \[style\*="rgb\(22, 163, 74\)"\] \{\s*color: var\(--c-green\) !important;/.test(css));
+check('D4 css: en el móvil las cifras van de dos en dos', /@media \(max-width: 767px\)[\s\S]*?\.grid\.la-cifras \{\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)(?: !important)?;/.test(css)); // AP-5D: la capa basta
+check('D5 css: Órbita define el verde', /--c-green: #[0-9A-F]{6}(?: !important)?;\s*--c-green-soft: #[0-9A-F]{6}(?: !important)?;/.test(css)); // AP-5D
+// AP-89 (5C): el navegador guarda el color del atributo style como rgb(), así que el
+// selector con #16a34a nunca casaba, y ese color ya no está en el programa. Queda el rgb().
+check('D5 css: los verdes antiguos de inventario pasan al verde común, no al acento', /\[style\*="rgb\(22, 163, 74\)"\] \{\s*color: var\(--c-green\) !important;/.test(css));
 
 console.log(fallos === 0 ? 'INV32_DETALLES=PASS' : `INV32_DETALLES=FAIL (${fallos})`);
 process.exit(fallos === 0 ? 0 : 1);

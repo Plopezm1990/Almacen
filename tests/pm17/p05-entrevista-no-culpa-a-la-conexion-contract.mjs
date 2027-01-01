@@ -66,7 +66,7 @@ const cuerpo = src.slice(ini, fin);
 
 // ---- 4. El aviso se oye: aparece tras una espera y nada más cambia en pantalla. ----
 {
-  assert.match(src, /error && \/\* @__PURE__ \*\/ import_react4\.default\.createElement\(Card, \{ className: "mb-4", style: \{ background: C2\.redSoft, border: "none" \} \}, \/\* @__PURE__ \*\/ import_react4\.default\.createElement\("div", \{ className: "text-\[12\.5px\]", role: "alert" \}, error\)\)/, 'el aviso de la entrevista debe anunciarse, no solo verse');
+  assert.match(src, /error && \/\* @__PURE__ \*\/ import_react4\.default\.createElement\(Card, \{ className: "mb-4", style: \{ background: C2\.redSoft, border: "none" \} \}, \/\* @__PURE__ \*\/ import_react4\.default\.createElement\("div", \{ className: "text-\[12px\]", role: "alert" \}, error\)\)/, 'el aviso de la entrevista debe anunciarse, no solo verse');
   console.log('P05_EL_AVISO_SE_OYE=PASS');
 }
 

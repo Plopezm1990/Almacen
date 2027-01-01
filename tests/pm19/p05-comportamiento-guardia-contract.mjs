@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
+import { instalarFormatosAP3A } from '../helpers/ap3a-formatos-global.mjs'; // 3A: funciones comunes de nombres, dinero, fechas y plurales
 
 // PM19 P05: prueba de comportamiento real (no solo estática) de la guardia de contexto en
 // una función representativa de cada uno de los cinco módulos -- positivo (local activo y
@@ -37,7 +38,7 @@ function nuevoContexto(codigoExtra) {
     precioNeto: () => 0,
     MOTIVOS_MERMA: ['Merma / caducidad']
   };
-  vm.createContext(ctx);
+  vm.createContext(instalarFormatosAP3A(ctx));
   vm.runInContext(FN_CONTEXTO + (codigoExtra || ''), ctx);
   return ctx;
 }

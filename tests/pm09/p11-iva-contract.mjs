@@ -17,8 +17,9 @@ check('NO_RECONSTRUYE_IVA_ACTUAL', !/const repercutido =[\s\S]{0,1200}productos\
 check('LIBRO_USA_RESUMEN_CONCILIADO', s.includes('const repercutido = resumenIvaVentas.porTipo'));
 check('EXCEL_INCLUYE_CORRECCIONES', s.includes('"Tipo operación": t22.tipoOperacion') && s.includes('Estado: t22.pendiente'));
 check('SYNC_CONSERVA_REEMBOLSO', s.includes('reembolso: d2.reembolso !== void 0') && s.includes('medioReembolso: d2.medioReembolso || null'));
-check('AVISO_NO_MODELO303_DEFINITIVO', s.includes('Es una proyecci\\xF3n interna, no sustituye la documentaci\\xF3n fiscal'));
-check('CAJA_NO_DEFINE_IVA', s.includes('Caja y medio de pago no determinan por s\\xED solos el IVA'));
+// 3B (AP-66/AP-69): el aviso sigue, con palabras de la tienda.
+check('AVISO_NO_MODELO303_DEFINITIVO', s.includes('No sustituye a los libros oficiales ni a la revisi'));
+check('CAJA_NO_DEFINE_IVA', s.includes('La forma de pago no cambia el IVA.'));
 
 // Oráculo independiente: tres familias dentro del mismo periodo.
 // A: venta 2 + anulación total => 0.

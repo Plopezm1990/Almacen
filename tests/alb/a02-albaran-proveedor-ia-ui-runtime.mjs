@@ -342,7 +342,7 @@ await escenario('S11', async () => {
   raiz = createRoot(document.getElementById('raiz'));
   await act(async () => { raiz.render(React.createElement(Arnes2)); });
   await esperar(50);
-  ok('S11 aviso de pendientes de revisar', texto().includes('1 proveedor(es) se dieron de alta automáticamente'), texto().slice(0, 500));
+  ok('S11 aviso de pendientes de revisar', texto().includes('1 proveedor se dio de alta automáticamente') && texto().includes('está pendiente de revisar'), texto().slice(0, 500));
   ok('S11 marca «Creado por IA · revisar» solo en el creado por IA', texto().split('Creado por IA').length === 2, texto().slice(0, 600));
   ok('S11 muestra el NIF/CIF (incluido el guardado como cif antiguo)', texto().includes(`NIF/CIF: ${NIF_A}`) && texto().includes(`NIF/CIF: ${NIF_B}`), texto().slice(0, 600));
   await clic(boton('Marcar como revisado'), 'Marcar como revisado');

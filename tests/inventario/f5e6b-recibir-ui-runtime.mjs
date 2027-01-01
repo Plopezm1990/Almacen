@@ -155,7 +155,9 @@ await act(async () => boton(/^Llega todo lo que falta$/).click());
 check('R11 «Llega todo lo que falta» rellena todas las líneas pendientes', casilla('H').value === '6' && casilla('L').value === '2' && /Llega todo lo que faltaba/.test(resumenEl()), [casilla('H').value, casilla('L').value, resumenEl()]);
 await act(async () => boton(/^Falta algo: Leche$/).click());
 await act(async () => escribir(casilla('L'), '1,5'));
-await act(async () => boton(/Recibir sin albar/).click());
+// AP-60 (entrega 2E): un solo botón «Recibir» y luego «¿Tienes albarán?».
+await act(async () => boton(/^Recibir$/).click());
+await act(async () => boton(/^No, recibir sin albar/).click());
 const ult = llamadas.at(-1);
 check('R12 «Recibir sin albarán» llama a recibirPedido con lo que llega, el precio y el IVA de siempre (coma decimal admitida)', ult && ult[0] === 'PE1'
   && JSON.stringify(ult[1]) === JSON.stringify([{ productoId: 'H', cantidad: '6', precioBruto: 1.2, ivaPct: 4 }, { productoId: 'L', cantidad: '1.5', precioBruto: 0.9, ivaPct: 10 }]) && /^rx-ui-/.test(ult[2]), ult);

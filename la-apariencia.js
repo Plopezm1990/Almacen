@@ -258,7 +258,9 @@
       "--c-focus-ring": r.enlaces,
       "--c-badge-ring": r.modo === "oscuro" ? "#FFFFFF" : "transparent",
       "--c-chrome": r.chrome,
-      "--c-on-chrome": r.tintaChrome
+      "--c-on-chrome": r.tintaChrome,
+      /* AP-1B (AP-17): calendario, listas y barras del navegador en claro u oscuro según el fondo. */
+      "--la-esquema": r.modo === "oscuro" ? "dark" : "light"
     };
     var estados = ESTADOS[r.modo];
     Object.keys(estados).forEach(function (k) { t[k] = estados[k]; });
@@ -289,6 +291,76 @@
     exigir("borde funcional sobre fondo", r.borde, r.fondo, 3);
     exigir("borde funcional sobre tarjetas", r.borde, r.tarjetas, 3);
     return avisos;
+  }
+
+  /*
+   * AP-4B (AP-40). Un color de la empresa que se parece al rojo de los errores
+   * confunde: un botón o un borde «rojo error» parece un fallo. El contraste no lo
+   * ve (#C00000 se lee bien), así que se mira el tono: rojo vivo, ni muy oscuro ni
+   * muy claro para el fondo. El granate (más oscuro y más azul) no avisa.
+   */
+  function aHsl(hex) {
+    var rgb = aRgb(hex);
+    if (!rgb) return null;
+    var r = rgb[0] / 255, g = rgb[1] / 255, b = rgb[2] / 255;
+    var max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+    var l = (max + min) / 2, h = 0, s = 0;
+    if (d) {
+      s = d / (1 - Math.abs(2 * l - 1));
+      if (max === r) h = 60 * (((g - b) / d) % 6);
+      else if (max === g) h = 60 * ((b - r) / d + 2);
+      else h = 60 * ((r - g) / d + 4);
+    }
+    return [(h + 360) % 360, s, l];
+  }
+  function desdeHsl(h, s, l) {
+    var c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l - c / 2;
+    var p = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+    return "#" + p.map(function (v) { return Math.round((v + m) * 255).toString(16).padStart(2, "0").toUpperCase(); }).join("");
+  }
+  var TONO_ROJO_ERROR = 3;
+  function pareceRojoError(hex, modo) {
+    var hsl = aHsl(hex);
+    if (!hsl) return false;
+    var dist = Math.abs(hsl[0] - TONO_ROJO_ERROR);
+    dist = Math.min(dist, 360 - dist);
+    /* En fondo oscuro, un rojo vivo también se lee como error, aunque el rojo
+       de los errores de ese modo sea más claro. */
+    var luz = modo === "oscuro" ? [0.32, 0.85] : [0.32, 0.62];
+    return dist <= 10 && hsl[1] >= 0.55 && hsl[2] >= luz[0] && hsl[2] <= luz[1];
+  }
+  /* «Usar el parecido»: el mismo color, un poco más azul (granate) y más oscuro
+     en fondo claro o más claro en fondo oscuro. */
+  function sugerirLejosDelRojo(hex, modo) {
+    var hsl = aHsl(hex);
+    if (!hsl) return normalizarHex(hex);
+    var l = modo === "oscuro" ? Math.min(0.9, Math.max(hsl[2], 0.72)) : Math.min(hsl[2] * 0.8, 0.3);
+    return desdeHsl(345, Math.min(1, hsl[1]), l);
+  }
+  /* Los colores que ya trae cada diseño y cada paleta no avisan: los eligió
+     quien diseñó el programa. Se avisa de lo que elige la empresa. */
+  var coloresPropios = null;
+  function esColorPropio(hex) {
+    if (!coloresPropios) {
+      coloresPropios = {};
+      DISENOS.forEach(function (d) {
+        var c = coloresDe({ diseno: d.id });
+        Object.keys(c || {}).forEach(function (k) { var h = normalizarHex(c[k]); if (h) coloresPropios[h] = true; });
+      });
+      PALETAS.forEach(function (p) {
+        ["fondo", "tarjetas", "texto", "enlaces", "boton", "detalle"].forEach(function (k) { var h = normalizarHex(p[k]); if (h) coloresPropios[h] = true; });
+      });
+    }
+    return coloresPropios[normalizarHex(hex)] === true;
+  }
+  function parecidosAlRojoDeError(colores) {
+    var c = normalizarColores(colores) || colores || {};
+    var modo = modoDe(normalizarHex(c.fondo) || "#FFFFFF");
+    return ["enlaces", "boton", "detalle"].filter(function (campo) {
+      return normalizarHex(c[campo]) && !esColorPropio(c[campo]) && pareceRojoError(c[campo], modo);
+    }).map(function (campo) {
+      return { campo: campo, color: normalizarHex(c[campo]), sugerido: sugerirLejosDelRojo(c[campo], modo) };
+    });
   }
 
   /* ------------------------------------------------------- normalizacion */
@@ -369,7 +441,7 @@
     "--c-focus-ring", "--c-badge-ring", "--c-chrome", "--c-on-chrome",
     "--c-red", "--c-red-fill", "--c-on-red", "--c-red-soft",
     "--c-amber", "--c-amber-fill", "--c-on-amber", "--c-amber-soft",
-    "--c-green", "--c-green-soft"];
+    "--c-green", "--c-green-soft", "--la-esquema"];
 
   function limpiarVariables() {
     var estilo = raiz.style;
@@ -401,6 +473,29 @@
     var color = colorParaPapel();
     if (color) raiz.style.setProperty("--la-color-papel", color);
     else raiz.style.removeProperty("--la-color-papel");
+  }
+
+  /* AP-4E (AP-106, fase 1): la barra del navegador y la de la app instalada
+     (<meta name="theme-color">) llevan el color de la marca de la empresa, el
+     mismo de la barra lateral. Sin apariencia vuelve al de L&A Suite. El nombre
+     y el icono de la app por empresa quedan para la decisión 7. */
+  var BARRA_BASE = "#15171B";
+
+  function fijarBarra(config, colores) {
+    try {
+      var color = BARRA_BASE;
+      if (config) {
+        var vivo = normalizarHex((raiz.style.getPropertyValue("--c-chrome") || "").trim());
+        color = vivo || normalizarHex(resolverColores(colores || coloresDe(config)).chrome) || BARRA_BASE;
+      }
+      var meta = document.querySelector('meta[name="theme-color"]');
+      if (!meta) {
+        meta = document.createElement("meta");
+        meta.setAttribute("name", "theme-color");
+        (document.head || raiz).appendChild(meta);
+      }
+      if (meta.getAttribute("content") !== color) meta.setAttribute("content", color);
+    } catch (e) { /* la barra del navegador no es imprescindible */ }
   }
 
   /* APAR-4 (A13): encaja un logo en una caja sin deformarlo. Sin medidas
@@ -444,6 +539,93 @@
     return colores ? tokensDeColores(colores) : {};
   }
 
+  /* ------------------------------------------------ este equipo (AP-4C) */
+  /*
+   * AP-4C (AP-79 y AP-80). Cada equipo puede verse en claro u oscuro y con letra
+   * grande, sin cambiar la empresa. Decisión 3 del propietario sin respuesta: se
+   * sigue la recomendación del informe (de cada equipo; la empresa lo puede
+   * apagar en «Apariencia de la empresa»). Se guarda solo en este navegador
+   * (localStorage), nunca en el almacén que viaja a los demás equipos.
+   *   modo: "empresa" (como la eligió la empresa), "claro", "oscuro" o
+   *         "sistema" (sigue el ajuste claro u oscuro del equipo).
+   */
+  var CLAVE_EQUIPO = "la:apariencia:equipo";
+  var MODOS_EQUIPO = ["empresa", "claro", "oscuro", "sistema"];
+
+  function preferenciasEquipo() {
+    var p = null;
+    try { p = JSON.parse(localStorage.getItem(CLAVE_EQUIPO) || "null"); } catch (e) { p = null; }
+    if (!p || typeof p !== "object") p = {};
+    return { modo: MODOS_EQUIPO.indexOf(p.modo) >= 0 ? p.modo : "empresa", letraGrande: p.letraGrande === true };
+  }
+
+  /* La empresa decide en su ficha si cada equipo puede elegir claro u oscuro. */
+  function empresaPermiteEquipo() {
+    var e = window.__laEmpresaEquipo;
+    return !(e && e.permitido === false);
+  }
+
+  function sistemaOscuro() {
+    try { return typeof window.matchMedia === "function" && window.matchMedia("(prefers-color-scheme: dark)").matches === true; } catch (e) { return false; }
+  }
+
+  /* El modo que este equipo pide ahora, o null si manda la empresa. */
+  function modoEquipo() {
+    var p = preferenciasEquipo();
+    if (p.modo === "empresa" || !empresaPermiteEquipo()) return null;
+    if (p.modo === "sistema") return sistemaOscuro() ? "oscuro" : "claro";
+    return p.modo;
+  }
+
+  /*
+   * Los colores de la empresa llevados a claro u oscuro. Se queda la marca (el
+   * botón, los enlaces y un toque del botón en el fondo) y cambian el fondo, las
+   * tarjetas y el texto. resolverColores corrige después lo justo para que todo
+   * se lea. Si ya está en ese modo, no se toca.
+   */
+  function coloresParaModo(colores, modo) {
+    var c = normalizarColores(colores);
+    if (!c || (modo !== "claro" && modo !== "oscuro") || modoDe(c.fondo) === modo) return colores;
+    if (modo === "oscuro") {
+      return {
+        fondo: mezclar("#141619", c.boton, 0.06),
+        tarjetas: mezclar("#1E2125", c.boton, 0.06),
+        texto: "#EEF0F3",
+        enlaces: c.enlaces,
+        boton: c.boton,
+        detalle: mezclar(c.detalle, "#FFFFFF", 0.25)
+      };
+    }
+    return {
+      fondo: mezclar("#F7F7F5", c.boton, 0.04),
+      tarjetas: "#FFFFFF",
+      texto: "#1A1D21",
+      enlaces: c.enlaces,
+      boton: c.boton,
+      detalle: mezclar(c.detalle, "#000000", 0.2)
+    };
+  }
+
+  function marcarLetra() {
+    if (preferenciasEquipo().letraGrande) raiz.setAttribute("data-la-letra", "grande");
+    else raiz.removeAttribute("data-la-letra");
+  }
+
+  function reaplicarEquipo() {
+    marcarLetra();
+    if (estado && estado.config) aplicar(estado.config, estado.origen);
+    try { window.dispatchEvent(new CustomEvent("la-apariencia:equipo", { detail: preferenciasEquipo() })); } catch (e) {}
+  }
+
+  function guardarPreferenciasEquipo(cambios) {
+    var p = preferenciasEquipo();
+    if (cambios && MODOS_EQUIPO.indexOf(cambios.modo) >= 0) p.modo = cambios.modo;
+    if (cambios && typeof cambios.letraGrande === "boolean") p.letraGrande = cambios.letraGrande;
+    try { localStorage.setItem(CLAVE_EQUIPO, JSON.stringify(p)); } catch (e) { /* sin almacenamiento: vale para esta visita */ }
+    reaplicarEquipo();
+    return p;
+  }
+
   /** Aplica una configuracion ya normalizada. `null` devuelve la interfaz base. */
   function aplicar(config, origen) {
     try {
@@ -453,6 +635,7 @@
         raiz.removeAttribute("data-la-paleta");
         raiz.removeAttribute("data-la-personalizada");
         raiz.removeAttribute("data-la-origen");
+        raiz.removeAttribute("data-la-modo-equipo");
         estado = { config: null, origen: "base" };
       } else {
         raiz.setAttribute("data-la-diseno", config.diseno);
@@ -464,10 +647,21 @@
            los enlaces y los bordes funcionales alcancen su contraste minimo.
            Los bloques de la hoja de estilos quedan como reserva sin JS. */
         var colores = config.colores || (config.paleta ? coloresDePaleta(config.paleta) : null);
+        /* AP-4C: el modo de este equipo. Durante una prueba se ve tal cual. */
+        var objetivo = origen === "prueba" ? null : modoEquipo();
+        var base = colores || coloresDe(config);
+        if (objetivo && modoDe(normalizarHex(base.fondo) || "#FFFFFF") !== objetivo) {
+          colores = coloresParaModo(base, objetivo);
+          raiz.setAttribute("data-la-modo-equipo", objetivo);
+        } else {
+          raiz.removeAttribute("data-la-modo-equipo");
+        }
         if (colores) aplicarColores(colores);
         raiz.setAttribute("data-la-origen", origen || "empresa");
         estado = { config: config, origen: origen || "empresa" };
       }
+      marcarLetra();
+      fijarBarra(estado.config, colores);
       /* APAR-4 (A25): el color del papel sigue a lo guardado; una prueba no lo cambia. */
       if (!config || estado.origen === "base") fijarPapel(null);
       else if (estado.origen !== "prueba") fijarPapel(config);
@@ -484,6 +678,7 @@
         raiz.removeAttribute("data-la-origen");
       } catch (e) {}
       estado = { config: null, origen: "base" };
+      fijarBarra(null);
       return false;
     }
   }
@@ -523,6 +718,19 @@
   /* Estado del contrato de servidor, para que el editor pueda decirlo claro. */
   var servidor = { disponible: null, puedeAplicar: null, motivo: "" };
 
+  /* AP-4B (AP-77): el botón «Apariencia» solo para quien puede cambiarla. Sin
+     servidor (todo en este equipo) o sin respuesta todavía, se puede. La página
+     lo marca para que la hoja y el marco escondan el botón. */
+  function puedeCambiar() { return servidor.puedeAplicar !== false; }
+  var permisoMarcado = null;
+  function marcarPermiso() {
+    var valor = puedeCambiar() ? "si" : "no";
+    if (document.documentElement) document.documentElement.setAttribute("data-la-apariencia-cambia", valor);
+    if (valor === permisoMarcado) return;
+    permisoMarcado = valor;
+    try { window.dispatchEvent(new CustomEvent("la-apariencia:permiso", { detail: { puedeCambiar: valor === "si" } })); } catch (e) { /* sin eventos */ }
+  }
+
   function clienteNube() {
     return window.__nubeActiva ? (window.__nubeCliente || null) : null;
   }
@@ -560,6 +768,10 @@
    * demas locales ni a las demas sesiones.
    */
   async function leerEmpresa() {
+    try { return await leerEmpresaDelServidor(); } finally { marcarPermiso(); }
+  }
+
+  async function leerEmpresaDelServidor() {
     var contexto = contextoApariencia();
     var empresa = empresaActiva();
     var sb = clienteNube();
@@ -1004,6 +1216,7 @@
          paso no es un cambio de empresa y antes borraba la prueba. */
       if (cambiaDeEmpresa(anterior, actual)) limpiarPruebasDelNavegador();
       servidor = { disponible: null, puedeAplicar: null, motivo: "" };
+      marcarPermiso();
       /* APAR-5 (A15): la copia de la nueva empresa, si este equipo la tiene. */
       var copiaNueva = leerCopia(empresaActiva());
       aplicar(copiaNueva || { diseno: "orbita" }, copiaNueva ? "empresa" : "base");
@@ -1105,6 +1318,13 @@
     tokensDeColores: tokensDeColores,
     ajustarContraste: ajustarContraste,
     revisarContraste: revisarContraste,
+    parecidosAlRojoDeError: parecidosAlRojoDeError,
+    preferenciasEquipo: preferenciasEquipo,
+    guardarPreferenciasEquipo: guardarPreferenciasEquipo,
+    coloresParaModo: coloresParaModo,
+    modoEquipo: modoEquipo,
+    empresaPermiteEquipo: empresaPermiteEquipo,
+    puedeCambiar: puedeCambiar,
     contraste: contraste,
     tintaSobre: tintaSobre,
     colorParaPapel: colorParaPapel,
@@ -1112,6 +1332,17 @@
     esLogoClaro: esLogoClaro,
     normalizarHex: normalizarHex
   };
+
+  /* AP-4C: la letra grande de este equipo, desde el primer momento. Y se vuelve a
+     poner si la empresa cambia el permiso o el equipo pasa de claro a oscuro. */
+  marcarLetra();
+  window.addEventListener("la:empresa-equipo", reaplicarEquipo);
+  try {
+    var sistema = typeof window.matchMedia === "function" ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+    var alCambiarSistema = function () { if (preferenciasEquipo().modo === "sistema") reaplicarEquipo(); };
+    if (sistema && typeof sistema.addEventListener === "function") sistema.addEventListener("change", alCambiarSistema);
+    else if (sistema && typeof sistema.addListener === "function") sistema.addListener(alCambiarSistema);
+  } catch (e) { /* navegador sin preferencias de color */ }
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", function () { resolver(); vigilarContexto(); vigilarCambios(); });

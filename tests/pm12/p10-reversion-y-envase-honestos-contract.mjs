@@ -21,7 +21,7 @@ const src = fs.readFileSync('fuente.js', 'utf8');
   assert.ok(ini >= 0, 'no se encontró el diálogo de revertir aplicación duplicada');
   const dialogo = src.slice(ini, src.indexOf('resultadoRevertir && ', ini));
 
-  assert.match(dialogo, /"Conteo del ", activo\.fecha \|\| "\(sin fecha\)"/,
+  assert.match(dialogo, /"Conteo del ", activo\.fecha \? fechaListaAP3A\(activo\.fecha\) : "\(sin fecha\)"/,
     'el diálogo tiene que nombrar el conteo que se va a revertir, con su fecha');
   assert.match(dialogo, /activo\.responsables && activo\.responsables\.contadoPor/,
     'y quién lo contó, que es lo que distingue dos conteos del mismo día');
@@ -96,7 +96,7 @@ const src = fs.readFileSync('fuente.js', 'utf8');
 
   assert.match(dialogo, /fmt\(cantAntes\), " \\u2192 ", fmt\(cantAntes \* factorAviso\)/,
     'cada ficha tiene que enseñar en qué cantidad se queda');
-  assert.match(dialogo, /coste \\u20AC" \+ fmt\(costeAntes\) \+ " \\u2192 \\u20AC" \+ fmt\(costeAntes \* factorAviso\)/,
+  assert.match(dialogo, /coste " \+ eurAP3A\(costeAntes\) \+ " \\u2192 " \+ eurAP3A\(costeAntes \* factorAviso\)/,
     'y en qué coste, que es lo que se mueve sin avisar');
   assert.match(dialogo, /repasa tambi\\xE9n su precio de compra/,
     'y advertir de que el precio sigue siendo por envase');

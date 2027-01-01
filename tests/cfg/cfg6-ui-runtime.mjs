@@ -11,6 +11,7 @@ import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import '../helpers/ap3a-formatos-global.mjs'; // 3A: funciones comunes de nombres, dinero, fechas y plurales
 
 const depsDir = process.env.CFG6_UI_DEPS;
 if (!depsDir) {
@@ -379,7 +380,8 @@ async function parte1() {
   respuestas = { abc_obtener_ajustes: { __error: 'abc_config_no_autorizado' } };
   await montar(props);
   ok('S7.1 un error al cargar se muestra traducido', texto().includes('Solo el Propietario puede cambiar esta configuración'), texto().slice(0, 300));
-  ok('S7.2 un error desconocido se muestra con su texto', configMensajeError(new Error('boom')).includes('boom') && configMensajeError(null).startsWith('No se pudo completar'), null);
+  // 3B (AP-34): un error desconocido sale traducido; el texto técnico va a «Errores del sistema», no a la pantalla.
+  ok('S7.2 un error desconocido sale traducido, sin el texto técnico', !configMensajeError(new Error('relation boom')).includes('boom') && /No se ha guardado\./.test(configMensajeError(null)), configMensajeError(new Error('relation boom')));
   const grupos = CONFIG_CAPACIDADES.flatMap((g3) => g3.items.map((i2) => i2[0]));
   ok('S7.3 las 31 capacidades de la pantalla coinciden con el catálogo de prueba', grupos.length === 31 && new Set(grupos).size === 31 && Object.keys(catalogoPlantilla).every((c) => grupos.includes(c)), grupos.length);
 
@@ -506,7 +508,8 @@ async function parte2() {
     listar.finalizarCierreSesionCajaA10 = async () => ({ ok: true });
     listar.reabrirCierreProvisionalA10 = async ({ motivo }) => { reabrirLlamadas.push(motivo); return { ok: true }; };
     listar.abrirSesionCajaA10 = async () => ({ ok: true });
-    const props = { productos: [], local, configEmpresa: empresa, listarEstacionesA10: listar, listarComandasA10: async () => ({ ok: true, comandas: [] }), crearEstacionA10: async () => ({ ok: true }), actualizarEstacionA10: async () => ({ ok: true }), asignarProductoEstacionA10: async () => ({ ok: true }), enviarCambioComandaA10: async () => ({ ok: true }), reimprimirComandaA10: async () => ({ ok: true }), resolverMermaComandaA10: async () => ({ ok: true }), rolPerfil };
+    // Entrega 2D de apariencia (AP-07): el cierre se pinta en la pantalla Caja, con CocinaA10 en modo caja (soloCierre).
+    const props = { soloCierre: true, productos: [], local, configEmpresa: empresa, listarEstacionesA10: listar, listarComandasA10: async () => ({ ok: true, comandas: [] }), crearEstacionA10: async () => ({ ok: true }), actualizarEstacionA10: async () => ({ ok: true }), asignarProductoEstacionA10: async () => ({ ok: true }), enviarCambioComandaA10: async () => ({ ok: true }), reimprimirComandaA10: async () => ({ ok: true }), resolverMermaComandaA10: async () => ({ ok: true }), rolPerfil };
     await act(async () => { raiz.render(React.createElement(mod.CocinaA10, props)); });
     await esperar(20);
     // 18/11/2026: la sesión, las estaciones y el cierre se plegaron tras «Mostrar
@@ -522,7 +525,8 @@ async function parte2() {
 
   try {
     // roles retirados
-    ok('R1 los tres roles retirados no están en la lista de alta', mod.NOMBRES_ROLES_ALTA.join('|') === 'Camarero/a|Cajero/a|Encargado' && mod.ROLES_RETIRADOS.length === 3 && mod.NOMBRES_ROLES.includes('Churrero/a'), mod.NOMBRES_ROLES_ALTA);
+    // AP-56 (26/12/2026): el cargo técnico «Cocina» también se puede asignar a alguien nuevo.
+    ok('R1 los tres roles retirados no están en la lista de alta', mod.NOMBRES_ROLES_ALTA.join('|') === 'Camarero/a|Cajero/a|Cocina|Encargado' && mod.ROLES_RETIRADOS.length === 3 && mod.NOMBRES_ROLES.includes('Churrero/a'), mod.NOMBRES_ROLES_ALTA);
 
     llamadas = []; respuestaCaps = caps({ Propietario: true, Encargado: false, 'Cajero/a': false, 'Camarero/a': false });
     await montarCocina('Propietario');

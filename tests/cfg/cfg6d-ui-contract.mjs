@@ -186,7 +186,7 @@ assert.match(dif, /Number\(info\.difference\) === 0\) return null;/, "sin difere
 assert.match(dif, /const esPropietarioCierre = rolPerfil === "Propietario";/, "decide solo el Propietario");
 assert.match(dif, /const pideMotivo = !registro \|\| bloqueosDiferencia\.includes\("DIFERENCIA_SIN_MOTIVO"\) \|\| bloqueosDiferencia\.includes\("DIFERENCIA_CAMBIADA"\);/);
 assert.match(dif, /"data-diferencia-caja": "1"/);
-for (const txt of ["Diferencia de caja: €", "Toda diferencia exige un motivo y queda en la auditoría. ", "Motivo de la diferencia (obligatorio)", "Registrar motivo", "Motivo registrado: «", "Aprobada por el Propietario: «", "Rechazada por el Propietario: «",
+for (const txt of ["Diferencia de caja: ", "Toda diferencia exige un motivo y queda en la auditoría. ", "Motivo de la diferencia (obligatorio)", "Registrar motivo", "Motivo registrado: «", "Aprobada por el Propietario: «", "Rechazada por el Propietario: «",
   "Motivo guardado. Ya se puede finalizar el cierre.", "Motivo de tu decisión (obligatorio)", "Aprobar diferencia", "Rechazar diferencia", "Pendiente de aprobación del Propietario. El cierre no se puede finalizar hasta entonces."])
   assert.ok(dif.includes(txt), "la caja de diferencia dice: " + txt);
 assert.match(dif, /registro\.estado === "REGISTRADA" && info\.requiereAprobacion \? \(esPropietarioCierre \? h3\("div", null,/, "los botones de decidir solo si hay que aprobar y es Propietario");
@@ -198,7 +198,7 @@ assert.match(c, /reábrelo para corregir la sesión\."\),\s+renderDiferencia\(\)
 assert.match(c, /onClick: finalizarCierre, disabled: !!procesando \|\| bloqueosDiferencia\.length > 0 \}/, "«Finalizar cierre» no se ofrece con bloqueos de diferencia");
 assert.equal(c.split("renderDiferencia(),").length - 1, 1, "la caja de diferencia se pinta en un único sitio");
 const ensayoUi = funcion(c, "  function renderEnsayoC12() {", "renderEnsayoC12");
-for (const txt of ["data-c12-ensayo", "Comprobación del cierre: ", "Efectivo esperado €", "documentos conciliados "])
+for (const txt of ["data-c12-ensayo", "Comprobación del cierre: ", "Efectivo esperado ", "documentos conciliados "])
   assert.ok(ensayoUi.includes(txt), "el informe C12 muestra: " + txt);
 // H-26: la traducción de los bloqueos es única (ensayo C12 y cierre provisional) y vive a nivel de módulo.
 assert.ok(ensayoUi.includes("etiquetaBloqueoCierre(bloqueo)"), "el informe C12 traduce los bloqueos con la traducción común");
@@ -218,8 +218,10 @@ const arqueoB = entre(bundle, "function ArqueoCaja(", "\nvar PLANTILLAS_TURNO", 
 assert.equal(arqueoR, arqueoB, "la pantalla ArqueoCaja es idéntica en ambas fuentes");
 assert.match(arqueoR, /abrirSesionCajaA10/, "ArqueoCaja recibe la apertura de sesión existente");
 assert.match(arqueoR, /data-c01-apertura-sesion/, "ArqueoCaja pinta la tarjeta de apertura");
-assert.match(arqueoR, /Abrir sesión de caja/, "ArqueoCaja muestra el botón de apertura");
-assert.match(arqueoR, /La sesión es la caja operativa del turno/, "ArqueoCaja explica la diferencia entre sesión y arqueo");
+// Entrega 2D de apariencia (AP-55): «Abrir caja» con una línea de ayuda; AP-07: Caja monta la pieza de abrir y cerrar.
+assert.match(arqueoR, /"Abriendo…" : "Abrir caja"\)/, "ArqueoCaja muestra el botón de apertura");
+assert.match(arqueoR, /"Cuenta el dinero que hay en el caj\\xF3n y escr\\xEDbelo\."/, "ArqueoCaja dice en una línea qué hacer");
+assert.match(arqueoR, /renderAbrirCerrarCaja\(/, "ArqueoCaja pinta la pieza de abrir y cerrar caja cuando la recibe");
 assert.match(bundle, /ArqueoCaja, \{ key: localActivoId \|\| "todos"[\s\S]*?abrirSesionCajaA10[, }]/, "la aplicación pasa la apertura a ArqueoCaja");
 
 // 8. El contrato vivo y la prueba de ejecución existen y cubren los casos exigidos.

@@ -15,6 +15,15 @@
   var pass2=document.getElementById("pass2");
   var msgEnviar=document.getElementById("msgEnviar");
   var msgGuardar=document.getElementById("msgGuardar");
+  var verClaves=document.getElementById("verClaves");
+
+  /* AP-4D: «Ver las contraseñas» enseña u oculta las dos a la vez. */
+  if(verClaves)verClaves.addEventListener("click",function(){
+    var ver=verClaves.getAttribute("aria-pressed")!=="true";
+    pass1.type=ver?"text":"password";pass2.type=ver?"text":"password";
+    verClaves.setAttribute("aria-pressed",ver?"true":"false");
+    verClaves.textContent=ver?"Ocultar las contraseñas":"Ver las contraseñas";
+  });
 
   function mensaje(el,texto,error){el.textContent=texto||"";el.className="msg"+(error?" error":"");}
   function limpiarTokenURL(){try{history.replaceState(null,"",location.pathname+location.search);}catch(e){}}
@@ -38,7 +47,10 @@
     setTimeout(function(){pass1.focus();},50);
   }
 
-  enviar.addEventListener("click",async function(){
+  /* AP-4D: se escucha el envío del formulario, así Intro también vale. */
+  solicitar.addEventListener("submit",async function(ev){
+    ev.preventDefault();
+    if(enviar.disabled)return;
     var correo=(email.value||"").trim();
     if(!correo){mensaje(msgEnviar,"Escribe el correo de la cuenta.",true);email.focus();return;}
     enviar.disabled=true;mensaje(msgEnviar,"Enviando…",false);
@@ -55,7 +67,9 @@
     }catch(e){mensaje(msgEnviar,e&&e.message?e.message:"No se pudo enviar el correo.",true);}finally{enviar.disabled=false;}
   });
 
-  guardar.addEventListener("click",async function(){
+  cambiar.addEventListener("submit",async function(ev){
+    ev.preventDefault();
+    if(guardar.disabled)return;
     var p1=pass1.value||"",p2=pass2.value||"";
     if(!accessToken){mensaje(msgGuardar,"El enlace de recuperación ya no es válido. Solicita uno nuevo.",true);return;}
     if(p1.length<8){mensaje(msgGuardar,"Usa al menos 8 caracteres.",true);pass1.focus();return;}
@@ -72,6 +86,7 @@
       accessToken=null;pass1.value="";pass2.value="";
       cambiar.classList.add("hidden");final.classList.remove("hidden");
       intro.textContent="Acceso recuperado.";
+      var ok=final.querySelector(".ok");if(ok)ok.focus();
     }catch(e){mensaje(msgGuardar,e&&e.message?e.message:"No se pudo actualizar la contraseña.",true);guardar.disabled=false;}
   });
 })();

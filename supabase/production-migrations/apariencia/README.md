@@ -109,4 +109,10 @@ datos (huellas, solo lectura, permisos y orden).
 
 ## Aplicación en producción
 
-Pendiente de autorización.
+Autorizada por el propietario y aplicada el 26/12/2026 con `apply_migration` (nombre `apar5_apariencia_historial`).
+
+- Comprobación previa justo antes: `true / true / true`, ninguna función distinta, recuentos 1 / 0 / 4.
+- Aplicar: sin error.
+- Comprobación posterior: 10 de 10; recuentos 1 / 0 / 4, iguales que antes.
+- Programa: PR https://github.com/Plopezm1990/Almacen/pull/322 fusionada en `main`; publicación con
+  https://github.com/Plopezm1990/Almacen/pull/323 (`main` → `release`).

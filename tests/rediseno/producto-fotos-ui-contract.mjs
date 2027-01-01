@@ -89,16 +89,17 @@ for (const [nombre, src] of [['fuente.js', bundle], ['fuente-recuperado.js', rec
     assert.ok(i > 0, 'falta el botón del TPV');
     const boton = src.slice(i, i + 1400);
     assert.match(boton, /p22\.fotoRuta \? \/\* @__PURE__ \*\/ import_react4\.default\.createElement\("div", \{ className: "flex items-center gap-2 mb-1", "data-tpv-foto": "1" \}, \/\* @__PURE__ \*\/ import_react4\.default\.createElement\(MiniaturaFotoS4, \{ ruta: p22\.fotoRuta, version: p22\.fotoVersion, nombre: p22\.nombre, tam: 40 \}\)/);
-    assert.ok(boton.includes('"text-[12.5px] font-medium leading-tight mb-1" }, p22.nombre)'), 'sin foto el nombre sigue igual');
+    assert.ok(boton.includes('"text-[12px] font-medium leading-tight mb-1" }, p22.nombre)'), 'sin foto el nombre sigue igual');
   });
 
   caso(`7. ${nombre}: la etiqueta lleva la foto, cargada sin esperar (para imprimir)`, () => {
     assert.match(src, /function MiniaturaFotoS4\(\{ ruta, version, nombre, tam = 32, carga = "lazy" \}\)/);
     assert.match(src, /loading: carga, style: caja/);
-    const i = src.indexOf('"text-[13px] font-semibold leading-tight mb-1" }, v22.producto.nombre)');
+    // AP-4E (AP-84): la etiqueta tiene tres tamaños; la foto sale en 7×4 y 10×6 y crece con la etiqueta.
+    const i = src.indexOf('"font-semibold leading-tight mb-1", style: { fontSize: Math.max(12, Math.round(13 * escalaAP4E)) } }, v22.producto.nombre)');
     assert.ok(i > 0, 'falta la etiqueta');
     const antes = src.slice(i - 500, i);
-    assert.match(antes, /v22\.producto\.fotoRuta && \/\* @__PURE__ \*\/ import_react4\.default\.createElement\("div", \{ className: "mb-1", "data-etiqueta-foto": "1" \}, \/\* @__PURE__ \*\/ import_react4\.default\.createElement\(MiniaturaFotoS4, \{ ruta: v22\.producto\.fotoRuta, version: v22\.producto\.fotoVersion, nombre: v22\.producto\.nombre, tam: 56, carga: "eager" \}\)\), \/\* @__PURE__ \*\/ import_react4\.default\.createElement\("div", \{ className: $/);
+    assert.match(antes, /tamanoAP4E\.id !== "5x3" && v22\.producto\.fotoRuta && \/\* @__PURE__ \*\/ import_react4\.default\.createElement\("div", \{ className: "mb-1", "data-etiqueta-foto": "1" \}, \/\* @__PURE__ \*\/ import_react4\.default\.createElement\(MiniaturaFotoS4, \{ ruta: v22\.producto\.fotoRuta, version: v22\.producto\.fotoVersion, nombre: v22\.producto\.nombre, tam: Math\.round\(56 \* escalaAP4E\), carga: "eager" \}\)\), \/\* @__PURE__ \*\/ import_react4\.default\.createElement\("div", \{ className: $/);
   });
 
   caso(`5. ${nombre}: GestionAlmacen pasa las acciones con empresa y local`, () => {

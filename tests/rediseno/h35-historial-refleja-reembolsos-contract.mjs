@@ -54,7 +54,7 @@ for (const [nombre, t] of [['fuente.js', src], ['source-recovery/fuente-recupera
   tiene('B9 la lista de ventas marca la venta reembolsada', 'etiquetaReembolsoVentaTpv(v23) ? h3(Pill2, { color: C2.amber || C2.inkSoft }, etiquetaReembolsoVentaTpv(v23)) : null');
   tiene('B10 el detalle enseña el dinero devuelto y el neto aunque la venta siga ACTIVA', 'v22.reembolsadoEconomico > 0 ? h3("div", { className: "flex justify-between mt-1 text-[12px]", "data-venta-reembolso-economico": "1" }');
   tiene('B11 el neto de gestión también se muestra si hay reembolso', '(v22.estado !== "ACTIVA" || v22.reembolsadoEconomico > 0) ? h3("div", { className: "flex justify-between mt-1 text-[12px]" }, h3("span", null, "Neto de gesti');
-  tiene('B12 el ticket lo dice', 'v22.reembolsadoEconomico > 0 ? h3("div", { className: "text-center text-[11px] font-bold rounded-lg py-2 mb-3", "data-ticket-reembolsada": "1"');
+  tiene('B12 el ticket lo dice', 'v22.reembolsadoEconomico > 0 ? h3("div", { className: "text-center text-[12px] font-bold rounded-lg py-2 mb-3", "data-ticket-reembolsada": "1"');
   tiene('B13 el memo usa el mapa con guarda (los harness que lo extraen no dependen de él)', 'typeof reembolsosPorVentaTpv !== "undefined" && reembolsosPorVentaTpv ?');
 }
 

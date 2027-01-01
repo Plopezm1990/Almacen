@@ -472,6 +472,12 @@
     "freidoras", "registrosAceite", "traspasos"
   ];
 
+  // AP-56: cargo técnico «Cocina». Las mismas claves que le deja guardar el servidor
+  // (private.plataforma_kv_rol_puede, migración 20261231100000_ap56_cargo_cocina.sql).
+  var CLAVES_COCINA = [
+    "pedidos", "conteos", "albaranes", "catalogoProv", "ordenesProduccion"
+  ];
+
   var CLAVES_SOLO_PROPIETARIO = [
     "historialRespaldos", "gastosGenerales", "empleados", "clientes",
     "encargos", "pinPropietario", "facturasDirectas", "nominas",
@@ -491,6 +497,7 @@
     CLAVES_ENCARGADO,
     CLAVES_CAJERO,
     CLAVES_CHURRERO,
+    CLAVES_COCINA,
     CLAVES_SOLO_PROPIETARIO
   ]);
 
@@ -505,6 +512,7 @@
     if (rol === "Encargado" && estaEn(CLAVES_ENCARGADO, key)) return true;
     if (rol === "Cajero/a" && estaEn(CLAVES_CAJERO, key)) return true;
     if (rol === "Churrero/a" && estaEn(CLAVES_CHURRERO, key)) return true;
+    if (rol === "Cocina" && estaEn(CLAVES_COCINA, key)) return true;
     return false;
   }
 
@@ -517,6 +525,7 @@
     if (rol === "Encargado" && estaEn(CLAVES_ENCARGADO, key)) return true;
     if (rol === "Cajero/a" && estaEn(CLAVES_CAJERO, key)) return true;
     if (rol === "Churrero/a" && estaEn(CLAVES_CHURRERO, key)) return true;
+    if (rol === "Cocina" && estaEn(CLAVES_COCINA, key)) return true;
     return false;
   }
 
@@ -993,25 +1002,29 @@ function avisarModoLocalNoGuarda(key) {
       return coleccionDelLocal(key, contexto, shared);
     }
     if (key === "empleados") {
-      if (!(await permisoConsultaPM13(contexto, "PM13_PERSONAL_CONSULTAR"))) return respuestaStorage(key, []);
+      if (!(await permisoConsultaPM13(contexto, "PM13_PERSONAL_CONSULTAR"))) {
+        // Q18: sin permiso de Personal solo llega la ficha propia que da el servidor, para poder fichar.
+        var fichaPropiaQ18 = contexto && contexto.empleado && contexto.empleado.id ? contexto.empleado : null;
+        if (!fichaPropiaQ18) return respuestaStorage(key, []);
+        return respuestaStorage(key, [fichaPropiaQ18]);
+      }
       return respuestaStorage(key, Array.isArray(contexto.empleadosFichaje) ? contexto.empleadosFichaje : []);
     }
-    if (key === "proveedores" && (rol === "Cajero/a" || rol === "Churrero/a")) {
+    if (key === "proveedores" && (rol === "Cajero/a" || rol === "Churrero/a" || rol === "Cocina")) {
       return respuestaStorage(key, Array.isArray(contexto.proveedores) ? contexto.proveedores : []);
     }
-    if (key === "fichasCosto" && rol === "Churrero/a") {
+    if (key === "fichasCosto" && (rol === "Churrero/a" || rol === "Cocina")) {
       return respuestaStorage(key, Array.isArray(contexto.fichasProduccion) ? contexto.fichasProduccion : []);
     }
     if (key === "encargos" && rol === "Cajero/a") {
       return respuestaStorage(key, encargosSoloCaja(contexto.cobrosEncargos));
     }
-    if (key === "fichajes" && rol !== "Encargado") {
-      if (!(await permisoConsultaPM13(contexto, "PM13_FICHAJE_CONSULTAR"))) return respuestaStorage(key, []);
-      return fichajesDelPropioEmpleado(key, contexto, shared);
-    }
+    // Q20: los fichajes propios se ven siempre, con o sin permiso de consultar los del local; si no, al
+    // recargar desaparece la entrada y no se puede fichar la salida. Solo el Encargado con permiso ve los del local.
+    if (key === "fichajes" && rol !== "Encargado") return fichajesDelPropioEmpleado(key, contexto, shared);
 
     if (key === "fichajes" && rol === "Encargado" && !(await permisoConsultaPM13(contexto, "PM13_FICHAJE_CONSULTAR"))) {
-      return respuestaStorage(key, []);
+      return fichajesDelPropioEmpleado(key, contexto, shared);
     }
     if (!puedeLeer(rol, key)) return respuestaVacia(key);
     return getOriginal(key, shared);
@@ -1034,8 +1047,8 @@ function avisarModoLocalNoGuarda(key) {
     if (rol !== "Propietario") {
       var resumenSoloLectura =
         key === "empleados" ||
-        (key === "proveedores" && (rol === "Cajero/a" || rol === "Churrero/a")) ||
-        (key === "fichasCosto" && rol === "Churrero/a") ||
+        (key === "proveedores" && (rol === "Cajero/a" || rol === "Churrero/a" || rol === "Cocina")) ||
+        (key === "fichasCosto" && (rol === "Churrero/a" || rol === "Cocina")) ||
         (key === "encargos" && rol === "Cajero/a");
       if (resumenSoloLectura || !puedeEscribir(rol, key)) {
         return { key: key, value: value, shared: false };
@@ -1171,6 +1184,20 @@ function avisarModoLocalNoGuarda(key) {
   var fallosSeguidos = 0;
   var temporizadorReintento = null;
   var ESPERA_REINTENTO_MS = [600, 1500, 3500];
+  // QAF: sin red el navegador da «Failed to fetch». La barrera sigue cerrada igual; solo cambia el texto
+  // para decir que falta la conexión, en lugar de «un momento» sin fin o culpar al servidor del segundo factor.
+  function esErrorDeRedMfa(e) {
+    var texto = String((e && (e.message || e.name)) || e || "");
+    return !!(e && e.name === "AuthRetryableFetchError") ||
+      /Failed to fetch|NetworkError|Load failed|Network request failed|fetch failed/i.test(texto) ||
+      (typeof navigator !== "undefined" && navigator && navigator.onLine === false);
+  }
+
+  // Q25: el arranque marca su pantalla «Sin conexión con el servidor» con data-la-sin-red. Esa pantalla ya
+  // bloquea el programa: con ella puesta, el segundo factor no pone su tarjeta encima (eran dos a la vez).
+  function pantallaSinRedDelArranqueQ25() {
+    return !!(typeof document !== "undefined" && document && typeof document.querySelector === "function" && document.querySelector("[data-la-sin-red]"));
+  }
 
   function nodo(tag, texto) {
     var el = document.createElement(tag);
@@ -1420,13 +1447,21 @@ function avisarModoLocalNoGuarda(key) {
           intento: fallosSeguidos
         });
       }
+      var sinRed = esErrorDeRedMfa(e);
+      if (sinRed && pantallaSinRedDelArranqueQ25()) {
+        // Q25: una sola tarjeta. Se sigue comprobando en silencio hasta que vuelva la red; si la pantalla del
+        // arranque desaparece y la red sigue caída, el siguiente intento vuelve a poner la tarjeta de la barrera.
+        limpiarOverlay();
+        temporizadorReintento = setTimeout(comprobarMfa, ESPERA_REINTENTO_MS[Math.min(fallosSeguidos, ESPERA_REINTENTO_MS.length) - 1]);
+        return;
+      }
       var errorTarjeta = crearOverlay();
       if (fallosSeguidos <= ESPERA_REINTENTO_MS.length) {
         // Sigue bloqueado mientras se reintenta: no se abre la aplicación sin una comprobación correcta.
-        encabezado(errorTarjeta, "Comprobando el segundo factor… un momento.");
+        encabezado(errorTarjeta, sinRed ? "Sin conexión con el servidor. El segundo factor se comprobará en cuanto vuelva la conexión." : "Comprobando el segundo factor… un momento.");
         temporizadorReintento = setTimeout(comprobarMfa, ESPERA_REINTENTO_MS[fallosSeguidos - 1]);
       } else {
-        encabezado(errorTarjeta, "No se pudo comprobar el segundo factor en el servidor. La aplicación permanecerá bloqueada hasta que la verificación esté disponible.");
+        encabezado(errorTarjeta, sinRed ? "Sin conexión con el servidor. La aplicación sigue bloqueada hasta que se pueda comprobar el segundo factor; no se ha perdido ningún dato." : "No se pudo comprobar el segundo factor en el servidor. La aplicación permanecerá bloqueada hasta que la verificación esté disponible.");
         var reintentar = boton("Reintentar verificación");
         reintentar.addEventListener("click", function () {
           fallosSeguidos = 0;

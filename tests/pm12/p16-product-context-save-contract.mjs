@@ -19,7 +19,7 @@ const efecto = fuente.slice(inicio, fin);
 
 assert.match(efecto, /window\.__localActivoIdParaContexto/);
 assert.match(efecto, /window\.__empresaActivaIdParaContexto/);
-assert.match(efecto, /const firmaProductos = JSON\.stringify\(productos\);/);
+assert.match(efecto, /const firmaProductos = (JSON\.stringify\(productos\)|firmaProductosGuardableQ31\(productos, [^;]+\));/);
 assert.match(efecto, /if \(ultimaFirmaProductosGuardadaRef\.current === firmaProductos\) return;/);
 assert.match(efecto, /ultimaFirmaProductosGuardadaRef\.current = firmaProductos;/);
 assert.match(efecto, /saveKey\("productos", productos\);/);

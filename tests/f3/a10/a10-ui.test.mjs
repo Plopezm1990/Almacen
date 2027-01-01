@@ -56,11 +56,13 @@ test('A10 UI trata SIN_RUTA como bloqueo seguro y no como reimpresión operativa
   const [runtime, recovery] = await loadSources();
   for (const source of [runtime, recovery]) {
     assert.match(source, /bloqueadaSinRuta/);
-    assert.match(source, /Sin ruta de preparación: esta comanda está bloqueada y no se imprimirá/);
-    assert.match(source, /Esta asignación no reenvía automáticamente la comanda existente/);
-    assert.match(source, /No imprimible hasta asignar una ruta/);
+    // Entrega 2C de apariencia (AP-53): textos cortos y quién puede arreglarlo. Sigue sin ofrecer
+    // «Reimprimir» en una comanda bloqueada y el aviso de que asignar no reenvía lo ya bloqueado.
+    assert.match(source, /"Sin estación: esta comanda no se imprime\."/);
+    assert.match(source, /"Avisa al encargado: hay platos sin estación\."/);
+    assert.match(source, /"Hay platos sin estación: no se imprimen\."/);
+    assert.match(source, /!bloqueadaSinRuta && typeof reimprimirComandaA10 === "function"/);
     assert.match(source, /las comandas bloqueadas existentes no se reenvían automáticamente/);
-    assert.match(source, /comandas sin ruta de preparación/);
   }
 });
 
@@ -73,7 +75,9 @@ test('el contrato y la implementación A10 siguen alineados', async () => {
   ]);
   for (const source of [runtime, recovery]) {
     assert.match(source, /Cocina y comandas/);
-    assert.match(source, /No mueve stock, no cobra ni emite fiscalidad/);
+    // AP-27 (entrega 2C de apariencia): el límite sigue escrito en el código, pero ya no se enseña.
+    assert.match(source, /la cocina no mueve stock, no cobra ni emite fiscalidad/);
+    assert.doesNotMatch(source, /"La cocina enruta comandas por estación mediante el servidor\. "/);
     assert.match(source, /MERMA_CONFIRMADA/);
   }
   assert.match(migration, /create table public\.tpv_estaciones_preparacion/);

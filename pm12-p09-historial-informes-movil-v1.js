@@ -218,16 +218,17 @@
     var style = document.createElement('style');
     style.id = STYLE_ID;
     style.textContent = [
-      '.pm12-p09-meta{margin-top:10px;padding-top:9px;border-top:1px solid rgba(107,122,110,.22);font-size:11.5px;line-height:1.45;color:#6B7A6E}',
+      '@layer base, componentes, disenos, impresion;@layer componentes{', // AP-5D: en capa
+      '.pm12-p09-meta{margin-top:10px;padding-top:9px;border-top:1px solid rgba(107,122,110,.22);font-size:12px;line-height:1.45;color:#6B7A6E}',
       '.pm12-p09-meta-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 14px}',
       '.pm12-p09-meta strong{color:inherit;font-weight:600}',
-      '.pm12-p09-report{margin:0 0 16px;padding:14px;border:1px solid rgba(107,122,110,.22);border-radius:12px;background:rgba(231,220,189,.22)}',
+      '.pm12-p09-report{margin:0 0 16px;padding:14px;border:1px solid var(--c-line,rgba(107,122,110,.22));border-radius:12px;background:var(--c-surface,rgba(231,220,189,.22));color:var(--c-ink,#18211B)}', // QAF: colores del diseño (Órbita oscuro)
       '.pm12-p09-report-title{font-size:13px;font-weight:700;margin-bottom:8px}',
       '.pm12-p09-report-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}',
-      '.pm12-p09-stat{padding:8px;border-radius:9px;background:rgba(255,255,255,.52);min-width:0}',
+      '.pm12-p09-stat{padding:8px;border-radius:9px;background:var(--c-bg,#FFFFFF);color:var(--c-ink,#18211B);min-width:0}',
       '.pm12-p09-stat b{display:block;font-size:16px;line-height:1.2}',
-      '.pm12-p09-stat span{font-size:10.5px;color:#6B7A6E}',
-      '.pm12-p09-note{margin-top:8px;font-size:10.5px;color:#6B7A6E}',
+      '.pm12-p09-stat span{font-size:12px;color:var(--c-ink-soft,#4F5D52)}',
+      '.pm12-p09-note{margin-top:8px;font-size:12px;color:var(--c-ink-soft,#4F5D52)}',
       '@media(max-width:640px){',
       '  [data-pm12-p09-card="1"]>[data-pm12-p09-row="1"]{display:flex!important;flex-direction:column!important;align-items:flex-start!important;gap:8px!important}',
       '  [data-pm12-p09-actions="1"]{width:100%!important;display:flex!important;flex-wrap:wrap!important;justify-content:flex-start!important;gap:6px!important}',
@@ -238,9 +239,22 @@
       '  [data-pm12-p09-history-list="1"]{width:100%!important;max-width:100%!important}',
       '  [data-pm12-p09-history-list="1"]>*{min-width:0!important;max-width:100%!important}',
       '}',
-      '@media(max-width:380px){.pm12-p09-report-grid{grid-template-columns:minmax(0,1fr)!important}}'
+      '@media(max-width:380px){.pm12-p09-report-grid{grid-template-columns:minmax(0,1fr)!important}}',
+      '}'
     ].join('\n');
     document.head.appendChild(style);
+  }
+
+  // QAF: plurales sin «(s)» y la fecha del conteo como la escribe la pantalla («21 dic 2026»).
+  function plural(n, uno, varios) {
+    return n + ' ' + (Math.abs(Number(n)) === 1 ? uno : varios);
+  }
+
+  function fechaListaP09(valor) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(texto(valor));
+    if (!m) return null;
+    var meses = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+    return Number(m[3]) + ' ' + (meses[Number(m[2]) - 1] || '') + ' ' + m[1];
   }
 
   function normalizarTexto(v) {
@@ -308,12 +322,12 @@
   function coberturaTexto(cobertura) {
     if (!cobertura || !cobertura.conocida || !cobertura.valor) return 'No disponible (histórico sin cobertura congelada)';
     var c = cobertura.valor;
-    return c.contados + '/' + c.total + ' · ' + c.porcentaje + '%' + (c.pendientes ? ' · ' + c.pendientes + ' pendiente(s)' : '');
+    return c.contados + '/' + c.total + ' · ' + c.porcentaje + '%' + (c.pendientes ? ' · ' + plural(c.pendientes, 'pendiente', 'pendientes') : '');
   }
 
   function datosCoinciden(card, resumen) {
     var t = normalizarTexto(card.textContent);
-    if (resumen.fecha && t.indexOf(normalizarTexto(resumen.fecha)) < 0) return false;
+    if (resumen.fecha && t.indexOf(normalizarTexto(resumen.fecha)) < 0 && t.indexOf(normalizarTexto(fechaListaP09(resumen.fecha))) < 0) return false;
     if (resumen.ambito === 'piso_venta' && t.indexOf('piso de venta') < 0) return false;
     if (resumen.ambito === 'almacen' && t.indexOf('almac') < 0) return false;
     return t.indexOf(normalizarTexto(resumen.estadoEtiqueta)) >= 0;
@@ -357,8 +371,8 @@
         linea('Cierre', r.cerradoEn),
         linea('Revisor', r.revisor),
         linea('Motivo parcial', r.motivoParcial),
-        r.ajustes.aplicados ? linea('Ajustes', (r.ajustes.cantidad === null ? 'Aplicados' : r.ajustes.cantidad + ' producto(s)') + (r.ajustes.fecha ? ' · ' + r.ajustes.fecha : '') + (r.ajustes.actor ? ' · ' + r.ajustes.actor : '')) : null,
-        r.cancelacion ? linea('Cancelación', (r.cancelacion.fecha || 'Fecha no registrada') + (r.cancelacion.responsable ? ' · ' + r.cancelacion.responsable : '') + ' · ' + r.cancelacion.reversos + ' reverso(s)') : null,
+        r.ajustes.aplicados ? linea('Ajustes', (r.ajustes.cantidad === null ? 'Aplicados' : plural(r.ajustes.cantidad, 'producto', 'productos')) + (r.ajustes.fecha ? ' · ' + r.ajustes.fecha : '') + (r.ajustes.actor ? ' · ' + r.ajustes.actor : '')) : null,
+        r.cancelacion ? linea('Cancelación', (r.cancelacion.fecha || 'Fecha no registrada') + (r.cancelacion.responsable ? ' · ' + r.cancelacion.responsable : '') + ' · ' + plural(r.cancelacion.reversos, 'reverso', 'reversos')) : null,
         r.cancelacion && r.cancelacion.motivo ? linea('Motivo cancelación', r.cancelacion.motivo) : null
       ].filter(Boolean).forEach(function (el) { grid.appendChild(el); });
       meta.appendChild(grid);
@@ -394,13 +408,18 @@
   }
 
   function enriquecerReportes() {
-    var headings = Array.from(document.querySelectorAll('div,h1,h2,h3,h4'));
-    var heading = headings.find(function (el) {
-      return el.children.length === 0 && normalizarTexto(el.textContent) === 'reportes y rotación';
-    });
-    if (!heading) return;
-
-    var container = heading.parentElement && heading.parentElement.parentElement;
+    // QAF: el título «Reportes y rotación» también sale en la cabecera del programa. Se busca dentro de la
+    // pantalla (data-pantalla="reportes-h60"); si no está, dentro de <main>. Nunca en la cabecera.
+    var container = document.querySelector('[data-pantalla="reportes-h60"]');
+    if (!container) {
+      var zonaBusqueda = document.querySelector('main') || document.body;
+      var headings = Array.from(zonaBusqueda.querySelectorAll('div,h1,h2,h3,h4'));
+      var heading = headings.find(function (el) {
+        return el.children.length === 0 && normalizarTexto(el.textContent) === 'reportes y rotación' && !el.closest('header');
+      });
+      if (!heading) return;
+      container = heading.parentElement && heading.parentElement.parentElement;
+    }
     if (!container) return;
     var existente = container.querySelector('.pm12-p09-report');
     var lista = conteosVisiblesSeguros();
@@ -431,12 +450,13 @@
     box.appendChild(grid);
     var note = document.createElement('div');
     note.className = 'pm12-p09-note';
-    note.textContent = 'Cobertura congelada disponible en ' + r.cierresConCobertura + ' cierre(s)' +
-      (r.cierresSinCobertura ? '; ' + r.cierresSinCobertura + ' histórico(s) se muestran como cobertura no disponible, sin reconstruirla.' : '.') +
+    note.textContent = 'Cobertura congelada disponible en ' + plural(r.cierresConCobertura, 'cierre', 'cierres') +
+      (r.cierresSinCobertura ? '; ' + plural(r.cierresSinCobertura, 'histórico se muestra', 'históricos se muestran') + ' como cobertura no disponible, sin reconstruirla.' : '.') +
       (r.reversosCancelacion ? ' Reversos de cancelación trazados: ' + r.reversosCancelacion + '.' : '');
     box.appendChild(note);
 
-    var zona = container.querySelector('.zona-impresion');
+    // QAF: insertBefore solo con un hijo directo (antes fallaba en cada cambio de pantalla).
+    var zona = Array.from(container.children).find(function (el) { return el.classList && el.classList.contains('zona-impresion'); });
     if (zona) container.insertBefore(box, zona);
     else container.appendChild(box);
   }

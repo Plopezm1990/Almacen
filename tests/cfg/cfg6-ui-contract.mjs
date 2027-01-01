@@ -67,7 +67,7 @@ for (const [nombre, t] of [["fuente recuperado", recuperado], ["bundle", bundle]
   assert.equal(cuenta('resolverMermaComandaA10, rolPerfil: miPerfil?.rol || "", pedidoDestino: pedidoDestinoCocina'), 1, nombre + ": y se le pasa el rol del perfil");
   assert.equal(cuenta('const [puedeReabrirCierre, setPuedeReabrirCierre] = (0, import_react4.useState)(null);'), 1);
   assert.equal(cuenta('puedeReabrirCierre === false ? null : h3('), 2, nombre + ": el motivo y el botón de reabrir solo se ocultan cuando se SABE que no hay permiso");
-  assert.equal(cuenta('puedeReabrirCierre === false ? h3("div", { className: "text-[11.5px]", style: { color: C2.inkSoft } }, "Solo el Propietario (o quien él autorice en Configuración) puede reabrir un cierre provisional.") : null,'), 1);
+  assert.equal(cuenta('puedeReabrirCierre === false ? h3("div", { className: "text-[12px]", style: { color: C2.inkSoft } }, "Solo el Propietario (o quien él autorice en Configuración) puede reabrir un cierre provisional.") : null,'), 1);
   assert.equal(cuenta('includes("abc_caja_no_autorizado")) return { ok: false, error: "Solo el Propietario (o quien él autorice en Configuración) puede reabrir un cierre provisional."'), 1, nombre + ": el rechazo del servidor al reabrir se explica");
   assert.equal(cuenta('find((c3) => c3.capacidad === "ABC_CIERRE_REABRIR")'), 1, nombre + ": mira el permiso real de la capacidad nueva");
   assert.equal(cuenta('const celda = fila ? (fila.roles || []).find((r2) => r2.rol === rolPerfil) : null;\n        if (activo) setPuedeReabrirCierre(celda ? celda.efectivo === true : false);'), 1, nombre + ": un rol que no está en la matriz no puede reabrir");
@@ -176,7 +176,7 @@ for (const c of clavesErrores) {
   assert.ok(todasLasMig.includes(`'${c}'`), "el mensaje " + c + " corresponde a un error real del servidor");
 }
 assert.match(erroresDelComp, /abc_config_no_autorizado: "Solo el Propietario puede cambiar esta configuración en este local\."/);
-assert.match(comp, /function configMensajeError\(e2\) \{[\s\S]*?Object\.keys\(CONFIG_ERRORES\)\.find\(\(c3\) => texto\.includes\(c3\)\)[\s\S]*?return "No se pudo completar la operación\."/);
+assert.match(comp, /function configMensajeError\(e2\) \{[\s\S]*?Object\.keys\(CONFIG_ERRORES\)\.find\(\(c3\) => texto\.includes\(c3\)\)[\s\S]*?return traducirErrorAP3B\(e2\);/); // 3B (AP-34): lo desconocido pasa por el traductor
 
 // 4. Las listas de la pantalla coinciden con las del servidor.
 const catalogo = [...textoMig["20261002240000_abc_config_pieza5_permisos.sql"].matchAll(/\('(ABC_[A-Z_]+)','(?:GENERAL|COMANDA)',(?:true|false),(?:true|false),(?:true|false),(?:true|false),'(?:TODOS|ENCARGADO)'\)/g)].map((m) => m[1]);

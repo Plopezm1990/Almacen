@@ -18,6 +18,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readFile } from 'node:fs/promises';
+import '../helpers/ap3a-formatos-global.mjs'; // 3A: funciones comunes de nombres, dinero, fechas y plurales
 
 const raiz = path.resolve(fileURLToPath(new URL('../../', import.meta.url)));
 const src = await readFile(process.env.H05_FUENTE || path.join(raiz, 'fuente.js'), 'utf8');
@@ -53,7 +54,7 @@ if (ini > 0 && fin > ini) {
   let { fn, llamadas } = entorno({ encargos: [E] });
   let r = await fn('E1', 'El cliente cancela la fecha');
   check('A1 devuelve la señal: revierte EL pago de la señal de ese encargo, con el motivo', r.ok === true && r.importe === 20 && llamadas.revertir.length === 1 && llamadas.revertir[0][0] === 'pago-encargo:E1:senal' && llamadas.revertir[0][1] === 'Devolución de anticipo: El cliente cancela la fecha', JSON.stringify({ r, rev: llamadas.revertir }));
-  check('A2 después deja la señal del encargo a 0 (el encargo sigue pendiente, no se cancela) y lo anota en la auditoría', llamadas.actualizar.length === 1 && llamadas.actualizar[0][0] === 'E1' && JSON.stringify(llamadas.actualizar[0][1]) === '{"señal":0}' && llamadas.auditoria.length === 1 && /Devolver anticipo/.test(llamadas.auditoria[0][0]) && /20\.00/.test(llamadas.auditoria[0][1]));
+  check('A2 después deja la señal del encargo a 0 (el encargo sigue pendiente, no se cancela) y lo anota en la auditoría', llamadas.actualizar.length === 1 && llamadas.actualizar[0][0] === 'E1' && JSON.stringify(llamadas.actualizar[0][1]) === '{"señal":0}' && llamadas.auditoria.length === 1 && /Devolver anticipo/.test(llamadas.auditoria[0][0]) && /20,00\u00A0€/.test(llamadas.auditoria[0][1])); // 3A: importe en formato español
 
   ({ fn, llamadas } = entorno({ encargos: [E] }));
   r = await fn('E1', '   ');
@@ -94,13 +95,13 @@ if (ini > 0 && fin > ini) {
 // ---------- B: el cableado (fuente.js y su espejo) ----------
 for (const [nombre, t] of [['fuente.js', src], ['source-recovery/fuente-recuperado.js', espejo]]) {
   const tiene = (id, x) => check(`${id} [${nombre}]`, t.includes(x));
-  tiene('B1 la lógica de encargos la expone', 'revertirAnticipoEncargo, devolverAnticipoEncargo };');
+  tiene('B1 la lógica de encargos la expone (Q29: junto a la devolución de una parte)', 'revertirAnticipoEncargo, devolverAnticipoEncargo, devolverParteAnticipoEncargo };');
   tiene('B2 se usa el reverso de pagos de encargo que ya usan Cancelar y Devolver (pago de la señal de ese encargo)', 'revertirAnticipoEncargo(`pago-encargo:${actual.id}:senal`, "Devoluci\\u00f3n de anticipo: " + motivoTexto)');
   tiene('B3 el padre la pasa a la pantalla solo con la nube activa y para Propietario o Encargado', 'puedeDevolverAnticipoEncargo: typeof window !== "undefined" && window.__nubeActiva === true && ["Propietario", "Encargado"].includes(String(miPerfil?.rol || "")),');
   tiene('B4 el botón «Devolver anticipo» solo sale con permiso y con señal cobrada', 'puedeDevolverAnticipoEncargo && devolverAnticipoEncargo && Number(e2.se\\u00F1al) > 0 &&');
   tiene('B5 el diálogo pide el motivo y no deja confirmar sin él ni dos veces seguidas', 'disabled: procesandoAnticipo || !motivoAnticipo.trim(), onClick: async () => {\n      if (procesandoAnticipo) return;');
-  tiene('B6 el diálogo avisa de que solo se puede devolver una vez y de que el encargo sigue pendiente', 'El encargo sigue pendiente y el cobro queda anulado con su motivo. Solo se puede devolver una vez.');
-  tiene('B7 el diálogo llama a la lógica nueva con el motivo escrito', 'await devolverAnticipoEncargo(devolverAnticipoId, motivoAnticipo)');
+  tiene('B6 el diálogo avisa de que el encargo sigue pendiente (Q29: y de que se puede devolver solo una parte)', 'Puedes devolver solo una parte: escribe el importe. El encargo sigue pendiente y lo devuelto queda anulado con su motivo.');
+  tiene('B7 el diálogo llama a la lógica con el motivo escrito (Q29: la señal entera sigue por devolverAnticipoEncargo)', 'devolverAnticipoEncargo(devolverAnticipoId, motivoAnticipo)');
   check(`B8 no se usa abc_registrar_movimiento_anticipo desde la pantalla (no hay anticipos en abc_cobros_no_venta) [${nombre}]`, !/rpc\("abc_registrar_movimiento_anticipo"/.test(t));
 }
 
