@@ -510,6 +510,8 @@ const EXCLUIDAS = new Set([
   '20270101130000_q19_fichaje_hora_local.sql',
   // Q22: un arqueo activo por sesión de caja y día (segundo turno en QA-A2, 01/01/2027).
   '20270101140000_q22_arqueo_por_sesion.sql',
+  // Q29: devolver solo una parte de la señal de un encargo (D-05, segunda parte, 01/01/2027). Preparada, sin aplicar.
+  '20270101150000_q29_devolucion_parcial_senal.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -894,6 +896,9 @@ const JUSTIFICACION = {
   ],
   '20261230100000_apar5_apariencia_historial.sql': [
     'tests/rediseno/apar5-historial-pglite-contract.mjs',
+  ],
+  '20270101150000_q29_devolucion_parcial_senal.sql': [
+    'tests/rediseno/q29-devolucion-parcial-senal-pglite-contract.mjs',
   ],
 };
 

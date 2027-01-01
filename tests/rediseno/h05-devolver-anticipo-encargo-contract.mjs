@@ -95,13 +95,13 @@ if (ini > 0 && fin > ini) {
 // ---------- B: el cableado (fuente.js y su espejo) ----------
 for (const [nombre, t] of [['fuente.js', src], ['source-recovery/fuente-recuperado.js', espejo]]) {
   const tiene = (id, x) => check(`${id} [${nombre}]`, t.includes(x));
-  tiene('B1 la lógica de encargos la expone', 'revertirAnticipoEncargo, devolverAnticipoEncargo };');
+  tiene('B1 la lógica de encargos la expone (Q29: junto a la devolución de una parte)', 'revertirAnticipoEncargo, devolverAnticipoEncargo, devolverParteAnticipoEncargo };');
   tiene('B2 se usa el reverso de pagos de encargo que ya usan Cancelar y Devolver (pago de la señal de ese encargo)', 'revertirAnticipoEncargo(`pago-encargo:${actual.id}:senal`, "Devoluci\\u00f3n de anticipo: " + motivoTexto)');
   tiene('B3 el padre la pasa a la pantalla solo con la nube activa y para Propietario o Encargado', 'puedeDevolverAnticipoEncargo: typeof window !== "undefined" && window.__nubeActiva === true && ["Propietario", "Encargado"].includes(String(miPerfil?.rol || "")),');
   tiene('B4 el botón «Devolver anticipo» solo sale con permiso y con señal cobrada', 'puedeDevolverAnticipoEncargo && devolverAnticipoEncargo && Number(e2.se\\u00F1al) > 0 &&');
   tiene('B5 el diálogo pide el motivo y no deja confirmar sin él ni dos veces seguidas', 'disabled: procesandoAnticipo || !motivoAnticipo.trim(), onClick: async () => {\n      if (procesandoAnticipo) return;');
-  tiene('B6 el diálogo avisa de que solo se puede devolver una vez y de que el encargo sigue pendiente', 'El encargo sigue pendiente y el cobro queda anulado con su motivo. Solo se puede devolver una vez.');
-  tiene('B7 el diálogo llama a la lógica nueva con el motivo escrito', 'await devolverAnticipoEncargo(devolverAnticipoId, motivoAnticipo)');
+  tiene('B6 el diálogo avisa de que el encargo sigue pendiente (Q29: y de que se puede devolver solo una parte)', 'Puedes devolver solo una parte: escribe el importe. El encargo sigue pendiente y lo devuelto queda anulado con su motivo.');
+  tiene('B7 el diálogo llama a la lógica con el motivo escrito (Q29: la señal entera sigue por devolverAnticipoEncargo)', 'devolverAnticipoEncargo(devolverAnticipoId, motivoAnticipo)');
   check(`B8 no se usa abc_registrar_movimiento_anticipo desde la pantalla (no hay anticipos en abc_cobros_no_venta) [${nombre}]`, !/rpc\("abc_registrar_movimiento_anticipo"/.test(t));
 }
 

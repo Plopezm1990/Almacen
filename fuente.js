@@ -24110,6 +24110,28 @@ var LISTAS_EMPRESA_LST = ["pedidos", "conteos", "fichasCosto", "ordenesProduccio
 // lo que cambió este equipo manda, lo que no tocó lo da el servidor, lo nuevo del servidor entra y lo
 // borrado aquí no vuelve. Lo que llega igual que en el servidor no se vuelve a subir.
 // Contrato: tests/inventario/lst-listas-equipo-nuevo-runtime.mjs
+// Q28: al arrancar, la relectura de clientes montaba siempre una lista nueva, aunque fuera la misma, y la
+// pantalla la volvía a subir entera a clientes_empresa. La firma no mira el orden de la lista ni el de los
+// campos. Contrato: tests/rediseno/q28-arranque-sin-escrituras-runtime.mjs
+function firmaEstableQ28(valor) {
+  if (Array.isArray(valor)) return "[" + valor.map(firmaEstableQ28).join(",") + "]";
+  if (valor && typeof valor === "object") return "{" + Object.keys(valor).sort().map((k) => JSON.stringify(k) + ":" + firmaEstableQ28(valor[k])).join(",") + "}";
+  return JSON.stringify(valor === void 0 ? null : valor);
+}
+function fusionarClientesServidorQ28(actuales, remotos, empresaId) {
+  const lista = Array.isArray(actuales) ? actuales : [];
+  const delServidor = Array.isArray(remotos) ? remotos : [];
+  const remotosPorId = new Map(delServidor.map((cliente) => [String(cliente.id), cliente]));
+  const localesDeOtraEmpresa = lista.filter((cliente) => String(cliente?.empresaId || "") !== empresaId);
+  const localesSoloPendientes = lista.filter((cliente) => {
+    const id = String(cliente?.id || "");
+    return String(cliente?.empresaId || "") === empresaId && id && !remotosPorId.has(id);
+  });
+  const resultado = [...localesDeOtraEmpresa, ...delServidor, ...localesSoloPendientes];
+  const porId = (arr) => arr.map(firmaEstableQ28).sort().join("|");
+  if (resultado.length === lista.length && porId(resultado) === porId(lista)) return { lista: actuales, soloServidor: false };
+  return { lista: resultado, soloServidor: localesDeOtraEmpresa.length === 0 && localesSoloPendientes.length === 0 };
+}
 function listaYaEnServidorLST(key, value) {
   if (typeof window === "undefined" || !window.__listasYaEnServidorLST) return false;
   const firma = window.__listasYaEnServidorLST[key];
@@ -28235,13 +28257,13 @@ function GestionAlmacen() {
           return { ...datos, id: datos.id || fila.id, empresaId: datos.empresaId || fila.empresa_id };
         }).filter((cliente) => cliente.id && String(cliente.empresaId || "") === empresaId);
         setClientes((actuales) => {
-          const remotosPorId = new Map(remotos.map((cliente) => [String(cliente.id), cliente]));
-          const localesDeOtraEmpresa = (actuales || []).filter((cliente) => String(cliente?.empresaId || "") !== empresaId);
-          const localesSoloPendientes = (actuales || []).filter((cliente) => {
-            const id = String(cliente?.id || "");
-            return String(cliente?.empresaId || "") === empresaId && id && !remotosPorId.has(id);
-          });
-          return [...localesDeOtraEmpresa, ...remotos, ...localesSoloPendientes];
+          // Q28: si no cambia nada se devuelve la misma lista (sin guardado); si es solo lo del servidor, no se vuelve a subir.
+          const fusionQ28 = fusionarClientesServidorQ28(actuales, remotos, empresaId);
+          if (fusionQ28.lista !== actuales && fusionQ28.soloServidor) {
+            window.__listasYaEnServidorLST = window.__listasYaEnServidorLST || {};
+            window.__listasYaEnServidorLST.clientes = JSON.stringify(fusionQ28.lista);
+          }
+          return fusionQ28.lista;
         });
       } catch (e2) {
         // La copia local sigue siendo válida si la red cae; no se borra nada.
@@ -28789,6 +28811,8 @@ function GestionAlmacen() {
       // pantalla vuelve a mostrar «Todos los locales» tras una recarga.
       setLocalInformeId(localActivoFinal || "");
       setProductos(productosFinales);
+      // Q28: lo recién cargado ya está guardado; el primer repintado no debe volver a subirlo.
+      ultimaFirmaProductosGuardadaRef.current = JSON.stringify(productosFinales);
       setMovimientos(movimientosFinales);
       setAlbaranes(albaranesFinales);
       setPedidos(pedidosFinales);
@@ -29190,7 +29214,7 @@ function GestionAlmacen() {
   // Solo se conecta la CONSULTA: las acciones de cierre siguen sin pasarse a esta pantalla, como hasta ahora.
   const consultarCierreCajaA10 = typeof consultarCierreCajaA10Directo === "function" ? consultarCierreCajaA10Directo : typeof estacionesCierreCajaPM5?.consultarCierreCajaA10 === "function" ? estacionesCierreCajaPM5.consultarCierreCajaA10 : null;
   const { addCliente, updateCliente, deleteCliente, anonimizarCliente } = crearLogicaClientes({ clientes, setClientes, registrarAuditoria, empresaId: empresaDelLocalActivo?.id || null, actorNombre: nombreActivoEmpleado || "Propietario/a" });
-  const { addEncargo, updateEncargo, deleteEncargo, cancelarEncargo, entregarEncargo, devolverEncargo, registrarAnticipoEncargo, revertirAnticipoEncargo, devolverAnticipoEncargo } = crearLogicaEncargos({ encargos, setEncargos, registrarAuditoria, productos, clientes, setProductos, setMovimientos, venderLote, devolverLote, localActivoId, empresaId: empresaDelLocalActivo?.id || null, locales, confirmarVentaEncargoServidor: (datos) => confirmarVentaEncargoServidorINV05({ ...datos, empresaId: empresaDelLocalActivo?.id || null, localId: localActivoId, setProductos, setMovimientos }), revertirVentaEncargoServidor: (datos) => revertirVentaEncargoServidorINV05({ ...datos, empresaId: empresaDelLocalActivo?.id || null, localId: localActivoId, setProductos, setMovimientos }) });
+  const { addEncargo, updateEncargo, deleteEncargo, cancelarEncargo, entregarEncargo, devolverEncargo, registrarAnticipoEncargo, revertirAnticipoEncargo, devolverAnticipoEncargo, devolverParteAnticipoEncargo } = crearLogicaEncargos({ encargos, setEncargos, registrarAuditoria, productos, clientes, setProductos, setMovimientos, venderLote, devolverLote, localActivoId, empresaId: empresaDelLocalActivo?.id || null, locales, confirmarVentaEncargoServidor: (datos) => confirmarVentaEncargoServidorINV05({ ...datos, empresaId: empresaDelLocalActivo?.id || null, localId: localActivoId, setProductos, setMovimientos }), revertirVentaEncargoServidor: (datos) => revertirVentaEncargoServidorINV05({ ...datos, empresaId: empresaDelLocalActivo?.id || null, localId: localActivoId, setProductos, setMovimientos }) });
   const { traspasarStock, traspasarEntreLocales } = crearLogicaTraspasos({ productos, setProductos, movimientos, setMovimientos, setTraspasos, registrarAuditoria, localActivoId, locales });
   const { addArqueo, deleteArqueo, leerBorradorArqueo } = crearLogicaCaja({ arqueos, setArqueos, movimientosCaja, setMovimientosCaja, localActivoId, empresaId: empresaDelLocalActivo?.id || null });
   const { registrarMovimientoCaja, eliminarMovimientoCaja, leerBorradorMovimientoCaja } = crearLogicaMovimientosCaja({ movimientosCaja, setMovimientosCaja, arqueos, setArqueos, registrarAuditoria, localActivoId, empresaId: empresaDelLocalActivo?.id || null });
@@ -30418,6 +30442,7 @@ function GestionAlmacen() {
       registrarAnticipoEncargo,
       revertirAnticipoEncargo,
       devolverAnticipoEncargo,
+      devolverParteAnticipoEncargo,
       puedeDevolverAnticipoEncargo: typeof window !== "undefined" && window.__nubeActiva === true && ["Propietario", "Encargado"].includes(String(miPerfil?.rol || "")),
       addCliente,
       contextoActivoPM15,
@@ -35730,6 +35755,22 @@ async function revertirVentaEncargoServidorINV05({ empresaId, localId, encargo, 
   return { ok: true, replayed: !!resultado.replayed, movimientos: Array.isArray(resultado.movimientos) ? resultado.movimientos : [] };
 }
 // FIN INV-05
+// Q29 (D-05, segunda parte): leer el importe que se devuelve de una señal. Acepta «4,50» y «4.50».
+function importeDevolucionQ29(texto, maximo) {
+  let t = String(texto == null ? "" : texto).trim().replace(/\s/g, "").replace(/\u20AC/g, "");
+  if (t.includes(",")) t = t.replace(/\./g, "").replace(",", ".");
+  if (!/^\d+(\.\d+)?$/.test(t)) return { ok: false, error: "Escribe el importe a devolver, por ejemplo 5,00." };
+  const importe = Math.round((Number(t) + Number.EPSILON) * 100) / 100;
+  if (!(importe > 0)) return { ok: false, error: "El importe a devolver tiene que ser mayor que 0." };
+  const max = Math.round((Number(maximo) || 0) * 100) / 100;
+  if (importe > max) return { ok: false, error: `No puedes devolver m\u00e1s de lo cobrado: ${max.toFixed(2).replace(".", ",")} \u20AC.` };
+  return { ok: true, importe };
+}
+// Q29: el servidor todavía no tiene la función de devolución parcial (migración Q29 sin aplicar).
+function funcionParcialNoDisponibleQ29(error) {
+  const texto = `${error?.code || ""} ${error?.message || error || ""}`;
+  return /PGRST202/.test(texto) || /abc_devolver_parte_pago_encargo_caja/.test(texto) && /(could not find|does not exist|no existe)/i.test(texto);
+}
 function crearLogicaEncargos({ encargos, setEncargos, registrarAuditoria, productos, clientes = [], setProductos, setMovimientos, venderLote, devolverLote, localActivoId, empresaId = null, locales = [], confirmarVentaEncargoServidor = null, revertirVentaEncargoServidor = null }) {
   function localDeEncargo(e2) {
     if (!e2) return null;
@@ -36018,7 +36059,26 @@ function crearLogicaEncargos({ encargos, setEncargos, registrarAuditoria, produc
     } catch (error) {
       const msg = String(error?.message || "");
       if (msg.includes("sesion_caja_no_abierta")) return { ok: false, codigo: "sesion_caja_no_abierta", error: "Ese cobro fue en efectivo: para devolverlo abre la caja en este terminal. No se ha devuelto nada." };
-      if (msg.includes("pago_ya_revertido")) return { ok: false, codigo: "pago_ya_revertido", error: "Ese cobro ya estaba anulado." };
+      if (msg.includes("pago_ya_revertido")) {
+        // Q29: si antes se devolvió solo una parte, el reverso completo ya no vale: se devuelve lo que queda del cobro.
+        try {
+          const supabase = await window.getSupabaseClient();
+          const r3 = await supabase.rpc("abc_devolver_parte_pago_encargo_caja", {
+            p_id: `resto-encargo:${pagoId}`,
+            p_operation_id: `resto-encargo:${pagoId}`,
+            p_pago_id: pagoId,
+            p_importe: null,
+            p_motivo: motivoTexto,
+            p_terminal_id: terminalCajaEncargos()
+          });
+          if (!r3.error) return { ok: true, replayed: !!r3.data?.replayed, pago: r3.data?.pago, cajaOperationId: r3.data?.caja_operation_id || null, resto: true };
+          const msg3 = String(r3.error?.message || "");
+          if (msg3.includes("sesion_caja_no_abierta")) return { ok: false, codigo: "sesion_caja_no_abierta", error: "Ese cobro fue en efectivo: para devolverlo abre la caja en este terminal. No se ha devuelto nada." };
+          if (!msg3.includes("pago_ya_revertido") && !funcionParcialNoDisponibleQ29(r3.error)) return { ok: false, codigo: "error_reverso", error: "No se pudo confirmar la anulaci\xF3n con el servidor." };
+        } catch (_e3) {
+        }
+        return { ok: false, codigo: "pago_ya_revertido", error: "Ese cobro ya estaba anulado." };
+      }
       if (msg.includes("reverso_pago_encargo_no_autorizado")) return { ok: false, codigo: "no_autorizado", error: "No tienes permiso para anular este cobro." };
       return { ok: false, codigo: "error_reverso", error: "No se pudo confirmar la anulaci\xF3n con el servidor." };
     }
@@ -36043,7 +36103,53 @@ function crearLogicaEncargos({ encargos, setEncargos, registrarAuditoria, produc
     registrarAuditoria("Devolver anticipo", `Encargo ${actual.numero || actual.id} \u00b7 ${eurAP3A(importeSenal)} \u00b7 ${motivoTexto}`);
     return { ok: true, importe: importeSenal, replayed: !!reverso.replayed };
   }
-  return { addEncargo, updateEncargo, deleteEncargo, cancelarEncargo, entregarEncargo, devolverEncargo, registrarAnticipoEncargo, revertirAnticipoEncargo, devolverAnticipoEncargo };
+  // Q29 (D-05, segunda parte): devolver solo una parte de la señal. La señal entera sigue el camino de siempre.
+  // El identificador es uno por intento (se crea al abrir la ventana): repetir la misma petición no duplica nada.
+  async function devolverParteAnticipoEncargo(encargoOrId, importeTexto, motivo, intento) {
+    const id = typeof encargoOrId === "string" ? encargoOrId : encargoOrId && encargoOrId.id;
+    const actual = encargos.find((e2) => e2.id === id);
+    if (!actual) return { ok: false, codigo: "referencia_inexistente", error: "El encargo no existe o ya no est\u00e1 disponible." };
+    if (!encargoEsDelLocalActivo(actual)) return { ok: false, codigo: "contexto_no_autorizado", error: "El encargo no pertenece al local activo." };
+    const importeSenal = Math.round((Number(actual.se\u00F1al) || 0) * 100) / 100;
+    if (importeSenal <= 0) return { ok: false, codigo: "sin_anticipo", error: "Este encargo no tiene ninguna se\u00f1al cobrada que devolver." };
+    const lectura = importeDevolucionQ29(importeTexto, importeSenal);
+    if (!lectura.ok) return { ok: false, codigo: "importe_invalido", error: lectura.error };
+    if (lectura.importe >= importeSenal) return devolverAnticipoEncargo(actual.id, motivo);
+    const motivoTexto = String(motivo || "").trim();
+    if (!motivoTexto) return { ok: false, codigo: "motivo_requerido", error: "Indica el motivo de la devoluci\u00f3n." };
+    if (!hayConexionNubeEncargos()) return { ok: false, codigo: "sin_conexion", error: "Sin conexi\xF3n con el servidor: no se puede devolver la se\u00f1al." };
+    if (!intento) return { ok: false, codigo: "intento_requerido", error: "Cierra la ventana y vuelve a abrirla para devolver la se\u00f1al." };
+    const pagoId = `pago-encargo:${actual.id}:senal`;
+    const reversoId = `devolucion-parcial-encargo:${pagoId}:${intento}`;
+    let r2;
+    try {
+      const supabase = await window.getSupabaseClient();
+      r2 = await supabase.rpc("abc_devolver_parte_pago_encargo_caja", {
+        p_id: reversoId,
+        p_operation_id: reversoId,
+        p_pago_id: pagoId,
+        p_importe: lectura.importe,
+        p_motivo: "Devoluci\u00f3n parcial de anticipo: " + motivoTexto,
+        p_terminal_id: terminalCajaEncargos()
+      });
+      if (r2.error) throw r2.error;
+    } catch (error) {
+      if (funcionParcialNoDisponibleQ29(error)) return { ok: false, codigo: "parcial_no_disponible", error: "La devoluci\u00f3n de una parte a\u00fan no est\u00e1 activada en el servidor. Puedes devolver la se\u00f1al entera." };
+      const msg = String(error?.message || "");
+      if (msg.includes("devolucion_supera_cobrado")) return { ok: false, codigo: "devolucion_supera_cobrado", error: "No puedes devolver m\u00e1s de lo que queda cobrado de esta se\u00f1al. Recarga la pantalla para ver el importe actual." };
+      if (msg.includes("pago_ya_revertido")) return { ok: false, codigo: "pago_ya_revertido", error: "Esta se\u00f1al ya estaba devuelta entera." };
+      if (msg.includes("sesion_caja_no_abierta")) return { ok: false, codigo: "sesion_caja_no_abierta", error: "Esa se\u00f1al se cobr\u00f3 en efectivo: para devolver una parte abre la caja en este terminal. No se ha devuelto nada." };
+      if (msg.includes("reverso_pago_encargo_no_autorizado")) return { ok: false, codigo: "no_autorizado", error: "No tienes permiso para devolver anticipos." };
+      if (msg.includes("pago_original_no_encontrado")) return { ok: false, codigo: "pago_original_no_encontrado", error: "No se encontr\u00f3 el cobro de la se\u00f1al en el servidor." };
+      return { ok: false, codigo: "error_devolucion", error: "No se pudo confirmar la devoluci\u00f3n con el servidor. No se ha devuelto nada." };
+    }
+    const restante = Math.round((importeSenal - lectura.importe) * 100) / 100;
+    const actualizado = updateEncargo(actual.id, { se\u00F1al: restante });
+    if (actualizado !== true) return { ok: false, codigo: "devuelto_sin_actualizar", error: "La devoluci\u00f3n se hizo en el servidor, pero no se pudo actualizar la ficha del encargo. Recarga la pantalla para verlo." };
+    registrarAuditoria("Devolver parte del anticipo", `Encargo ${actual.numero || actual.id} \u00b7 ${eurAP3A(lectura.importe)} de ${eurAP3A(importeSenal)} \u00b7 ${motivoTexto}`);
+    return { ok: true, importe: lectura.importe, restante, replayed: !!r2.data?.replayed };
+  }
+  return { addEncargo, updateEncargo, deleteEncargo, cancelarEncargo, entregarEncargo, devolverEncargo, registrarAnticipoEncargo, revertirAnticipoEncargo, devolverAnticipoEncargo, devolverParteAnticipoEncargo };
 }
 // Los estados del servidor son constantes en mayusculas y con guion bajo. En
 // pantalla se traducen: el camarero lee "En preparacion", no EN_PREPARACION.
@@ -45652,6 +45758,56 @@ function csvDesdeFilasINV25(filas = []) {
   };
   return "\uFEFF" + filas.map((f) => f.map(celda).join(";")).join("\r\n") + "\r\n";
 }
+// Q24: exportar Caja y el historial de arqueos a CSV (se abre en Excel y funciona sin red).
+var CATEGORIAS_CAJA_Q24 = {
+  REPOSICION_CAJA: "Reposici\xF3n de cambio",
+  INGRESO_MANUAL: "Otro ingreso manual",
+  RETIRADA_CAJA: "Retirada de efectivo",
+  GASTO_CAJA: "Gasto pagado desde caja"
+};
+function categoriaCajaLegibleQ24(codigo) {
+  if (!codigo) return "";
+  return CATEGORIAS_CAJA_Q24[codigo] || String(codigo);
+}
+function numeroCsvQ24(v) {
+  return (Number(v) || 0).toFixed(2).replace(".", ",");
+}
+function fechaCsvQ24(fecha) {
+  const texto = String(fecha || "");
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(texto);
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : texto;
+}
+function filasCsvArqueosQ24(arqueos) {
+  const filas = [["Fecha", "Hora", "Estado", "Base", "Esperado", "Contado", "Diferencia", "Notas", "Motivo de anulaci\xF3n"]];
+  for (const a of arqueos || []) {
+    if (!a) continue;
+    const anulado = a.estado === "ANULADO";
+    filas.push([fechaCsvQ24(a.fecha), String(a.hora || ""), anulado ? "Anulado" : "Activo", numeroCsvQ24(a.efectivoBase), numeroCsvQ24(a.efectivoEsperado), numeroCsvQ24(a.efectivoContado), numeroCsvQ24(a.diferencia), String(a.notas || ""), anulado ? String(a.anuladoMotivo || "") : ""]);
+  }
+  return filas;
+}
+function filasCsvMovimientosCajaQ24(movimientos) {
+  const tipos = { ENTRADA: "Entrada", RETIRADA: "Retirada", REEMBOLSO: "Reembolso", REVERSO: "Reverso" };
+  const medios = { EFECTIVO: "Efectivo", TARJETA: "Tarjeta", TRANSFERENCIA: "Transferencia", OTRO: "Otro" };
+  const filas = [["Fecha", "Hora", "Tipo", "Concepto", "Categor\xEDa", "Medio de pago", "Importe", "Efecto en el efectivo", "Motivo"]];
+  for (const m of movimientos || []) {
+    if (!m) continue;
+    const tipo = String(m.tipo || "");
+    const medio = String(m.medioPago || "");
+    filas.push([fechaCsvQ24(m.fecha), String(m.hora || ""), tipos[tipo.toUpperCase()] || tipo, String(m.concepto || ""), categoriaCajaLegibleQ24(m.categoria), medios[medio.toUpperCase()] || medio, numeroCsvQ24(Math.abs(Number(m.importe) || 0)), numeroCsvQ24(m.efectoEfectivo), String(m.motivo || "")]);
+  }
+  return filas;
+}
+function descargarCsvQ24(nombre, filas) {
+  const url = URL.createObjectURL(new Blob([csvDesdeFilasINV25(filas)], { type: "text/csv;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = nombre;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1e3);
+}
 function aplicarImportacionINV25(analisis, { addProducto, updateProducto } = {}) {
   const resultado = { creados: 0, actualizados: 0, fallidos: [] };
   for (const f of analisis?.filas || []) {
@@ -52655,7 +52811,7 @@ Generado el ${(/* @__PURE__ */ new Date()).toLocaleString("es-ES")}`;
 function lineaEncargo() {
   return { productoId: "", descripcion: "", cantidad: 1, precioUnitario: "" };
 }
-function Encargos({ encargosPendientes, encargos, clientes, productos, addEncargo, updateEncargo, deleteEncargo, cancelarEncargo, entregarEncargo, devolverEncargo, registrarAnticipoEncargo, revertirAnticipoEncargo, devolverAnticipoEncargo, puedeDevolverAnticipoEncargo = false, addCliente, contextoActivoPM15 = "", marcarFormularioAbiertoPM15 = () => {} }) {
+function Encargos({ encargosPendientes, encargos, clientes, productos, addEncargo, updateEncargo, deleteEncargo, cancelarEncargo, entregarEncargo, devolverEncargo, registrarAnticipoEncargo, revertirAnticipoEncargo, devolverAnticipoEncargo, devolverParteAnticipoEncargo = null, puedeDevolverAnticipoEncargo = false, addCliente, contextoActivoPM15 = "", marcarFormularioAbiertoPM15 = () => {} }) {
   const submitBloqueadoEncargoPM10 = import_react4.default.useRef(false);
   const entregaBloqueadaPM14 = import_react4.default.useRef(false);
   const [showForm, setShowForm] = (0, import_react4.useState)(false);
@@ -52678,6 +52834,9 @@ function Encargos({ encargosPendientes, encargos, clientes, productos, addEncarg
   // H-05 (E3): «Devolver anticipo» (la señal de un encargo pendiente, sin cancelarlo).
   const [devolverAnticipoId, setDevolverAnticipoId] = (0, import_react4.useState)(null);
   const [motivoAnticipo, setMotivoAnticipo] = (0, import_react4.useState)("");
+  // Q29: importe a devolver (por defecto, la señal entera) e intento de esta ventana.
+  const [importeAnticipo, setImporteAnticipo] = (0, import_react4.useState)("");
+  const intentoAnticipoRef = (0, import_react4.useRef)("");
   const [errorAnticipo, setErrorAnticipo] = (0, import_react4.useState)("");
   const [procesandoAnticipo, setProcesandoAnticipo] = (0, import_react4.useState)(false);
   const [errorReembolso, setErrorReembolso] = (0, import_react4.useState)("");
@@ -52831,6 +52990,8 @@ function Encargos({ encargosPendientes, encargos, clientes, productos, addEncarg
   } }, /* @__PURE__ */ import_react4.default.createElement(CircleCheck, { size: 13 }), " Entregar"), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => abrirEdicion(e2) }, "Editar"), puedeDevolverAnticipoEncargo && devolverAnticipoEncargo && Number(e2.se\u00F1al) > 0 && /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => {
     setErrorAnticipo("");
     setMotivoAnticipo("");
+    setImporteAnticipo(String((Number(e2.se\u00F1al) || 0).toFixed(2)).replace(".", ","));
+    intentoAnticipoRef.current = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
     setDevolverAnticipoId(e2.id);
   } }, "Devolver anticipo"), /* AP-3C (AP-71) */ import_react4.default.createElement(MenuMasAP3C, { etiqueta: "M\xE1s acciones del encargo", acciones: [{ texto: "Cancelar encargo", peligro: true, icono: Trash2, onClick: () => {
     setErrorEliminar("");
@@ -52851,11 +53012,11 @@ function Encargos({ encargosPendientes, encargos, clientes, productos, addEncarg
     const e2 = encargos.find((x3) => x3.id === devolverAnticipoId);
     if (!e2) return null;
     const importeSenal = Number(e2.se\u00F1al) || 0;
-    return /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => !procesandoAnticipo && setDevolverAnticipoId(null), title: "Devolver anticipo" }, contextoActivoPM15 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2", style: { color: C2.inkSoft } }, "Local: ", contextoActivoPM15), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-3" }, "Se devuelve al cliente la se\u00f1al cobrada de este encargo: ", /* @__PURE__ */ import_react4.default.createElement("b", { className: "mono" }, eurAP3A(importeSenal)), ". El encargo sigue pendiente y el cobro queda anulado con su motivo. Solo se puede devolver una vez."), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Motivo de la devoluci\u00f3n" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: motivoAnticipo, onChange: (ev) => setMotivoAnticipo(ev.target.value), placeholder: "El cliente cancela la fecha, error de importe\u2026" })), errorAnticipo && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2", role: "alert", style: { color: C2.red } }, errorAnticipo), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2 mt-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "danger", disabled: procesandoAnticipo || !motivoAnticipo.trim(), onClick: async () => {
+    return /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose: () => !procesandoAnticipo && setDevolverAnticipoId(null), title: "Devolver anticipo" }, contextoActivoPM15 && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2", style: { color: C2.inkSoft } }, "Local: ", contextoActivoPM15), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-3" }, "Se devuelve al cliente la se\u00f1al cobrada de este encargo: ", /* @__PURE__ */ import_react4.default.createElement("b", { className: "mono" }, eurAP3A(importeSenal)), ". Puedes devolver solo una parte: escribe el importe. El encargo sigue pendiente y lo devuelto queda anulado con su motivo."), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Importe a devolver (\u20AC)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { "data-q29-importe-devolver": true, inputMode: "decimal", value: importeAnticipo, onChange: (ev) => setImporteAnticipo(ev.target.value), placeholder: "0,00" })), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Motivo de la devoluci\u00f3n" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: motivoAnticipo, onChange: (ev) => setMotivoAnticipo(ev.target.value), placeholder: "El cliente cancela la fecha, error de importe\u2026" })), errorAnticipo && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2", role: "alert", style: { color: C2.red } }, errorAnticipo), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2 mt-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "danger", disabled: procesandoAnticipo || !motivoAnticipo.trim(), onClick: async () => {
       if (procesandoAnticipo) return;
       setProcesandoAnticipo(true);
       setErrorAnticipo("");
-      const resultado = await devolverAnticipoEncargo(devolverAnticipoId, motivoAnticipo);
+      const resultado = await (devolverParteAnticipoEncargo ? devolverParteAnticipoEncargo(devolverAnticipoId, importeAnticipo, motivoAnticipo, intentoAnticipoRef.current) : devolverAnticipoEncargo(devolverAnticipoId, motivoAnticipo));
       setProcesandoAnticipo(false);
       if (!resultado || resultado.ok === false) {
         setErrorAnticipo(resultado?.error || "No se pudo devolver el anticipo.");
@@ -54632,7 +54793,7 @@ function BloqueEntradasSalidas({ fecha, movimientosCajaDelDia = [], registrarMov
       h3(
         "div",
         { className: "flex items-center justify-between gap-2 text-[12px]" },
-        h3("span", null, h3(Pill2, { color: efecto > 0 ? C2.green : efecto < 0 ? C2.red : C2.inkSoft }, m22.tipo), " ", m22.concepto || "(sin concepto)", m22.categoria ? ` · ${m22.categoria}` : ""),
+        h3("span", null, h3(Pill2, { color: efecto > 0 ? C2.green : efecto < 0 ? C2.red : C2.inkSoft }, m22.tipo), " ", m22.concepto || "(sin concepto)", m22.categoria ? ` · ${categoriaCajaLegibleQ24(m22.categoria)}` : ""),
         h3("span", { className: "mono font-medium", style: { color: efecto > 0 ? C2.green : efecto < 0 ? C2.red : C2.inkSoft } }, signo, eurAP3A(Math.abs(Number(m22.importe) || 0)))
       ),
       m22.motivo && h3("div", { className: "text-[12px] mt-1", style: { color: C2.inkSoft } }, "Motivo: ", m22.motivo),
@@ -54665,11 +54826,14 @@ function BloqueEntradasSalidas({ fecha, movimientosCajaDelDia = [], registrarMov
       "div",
       { className: "flex items-center justify-between mb-2" },
       h3("div", { className: "text-[12px] font-medium", style: { color: C2.inkSoft } }, "Entradas, retiradas y reembolsos"),
-      !mostrarForm && !periodoCerrado && h3(Btn, { small: true, variant: "ghost", disabled: enviando, onClick: () => {
-        setMostrarForm(true);
-        setErrorLocal("");
-        setExitoLocal("");
-      } }, "+ A\xF1adir")
+      h3("div", { className: "flex items-center gap-2" },
+        movimientosCajaDelDia.length > 0 && h3("span", { "data-q24-exportar-movimientos": "1" }, h3(Btn, { small: true, variant: "ghost", onClick: () => descargarCsvQ24(`caja-${fecha}.csv`, filasCsvMovimientosCajaQ24(movimientosCajaDelDia)) }, "Exportar CSV")),
+        !mostrarForm && !periodoCerrado && h3(Btn, { small: true, variant: "ghost", disabled: enviando, onClick: () => {
+          setMostrarForm(true);
+          setErrorLocal("");
+          setExitoLocal("");
+        } }, "+ A\xF1adir")
+      )
     ),
     periodoCerrado && h3("div", { className: "text-[12px] mb-3 p-2 rounded-lg", style: { background: C2.amberSoft } }, "D\xEDa cerrado por arqueo. Para a\xF1adir movimientos o reembolsos en efectivo, primero anula el arqueo indicando el motivo."),
     mostrarForm && h3(
@@ -55550,7 +55714,10 @@ function ArqueoCaja({ productos = [], movimientos = [], arqueos = [], addArqueo,
       { className: "mt-2", "data-arqueo-historial": "1" },
       h3("div", { className: "flex items-center justify-between gap-2 mb-2" },
         h3("div", { className: "text-[12px] font-medium", style: { color: C2.inkSoft } }, "Historial de arqueos"),
-        h3(Btn, { small: true, variant: "ghost", onClick: () => setMostrarHistorialCaja((v) => !v) }, mostrarHistorialCaja ? "Ocultar historial" : "Mostrar historial")
+        h3("div", { className: "flex items-center gap-2" },
+          arqueos.length > 0 && h3("span", { "data-q24-exportar-arqueos": "1" }, h3(Btn, { small: true, variant: "ghost", onClick: () => descargarCsvQ24(`arqueos-${todayISO()}.csv`, filasCsvArqueosQ24(arqueos)) }, "Exportar CSV")),
+          h3(Btn, { small: true, variant: "ghost", onClick: () => setMostrarHistorialCaja((v) => !v) }, mostrarHistorialCaja ? "Ocultar historial" : "Mostrar historial")
+        )
       ),
       mostrarHistorialCaja ? historial : h3("div", { className: "text-[12px]", style: { color: C2.inkSoft } }, "El historial queda disponible bajo demanda para mantener el cierre despejado.")
     )

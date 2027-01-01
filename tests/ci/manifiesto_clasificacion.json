@@ -1,15 +1,15 @@
 {
   "schema": "la-suite-puerta-ci-inventario-v1",
-  "total_inventory": 632,
+  "total_inventory": 638,
   "expected_counts": {
-    "active_contract": 611,
+    "active_contract": 617,
     "historical_expected_fail": 1,
     "utility": 15,
     "diagnostic": 5
   },
   "expected_environment_counts": {
     "node": {
-      "active_contract": 511,
+      "active_contract": 517,
       "historical_expected_fail": 0,
       "utility": 13,
       "diagnostic": 5
@@ -3192,6 +3192,36 @@
     },
     {
       "path": "tests/rediseno/q23-avisos-y-textos-contract.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/rediseno/q24-exportar-caja-contract.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/rediseno/q25-una-tarjeta-sin-red-contract.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/rediseno/q26-selector-espacios-48-contract.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/rediseno/q28-arranque-sin-escrituras-runtime.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/rediseno/q29-devolucion-parcial-senal-pglite-contract.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/rediseno/q29-devolucion-parcial-senal-ui-contract.mjs",
       "classification": "active_contract",
       "environment": "node"
     }

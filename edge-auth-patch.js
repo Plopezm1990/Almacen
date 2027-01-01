@@ -1193,6 +1193,12 @@ function avisarModoLocalNoGuarda(key) {
       (typeof navigator !== "undefined" && navigator && navigator.onLine === false);
   }
 
+  // Q25: el arranque marca su pantalla «Sin conexión con el servidor» con data-la-sin-red. Esa pantalla ya
+  // bloquea el programa: con ella puesta, el segundo factor no pone su tarjeta encima (eran dos a la vez).
+  function pantallaSinRedDelArranqueQ25() {
+    return !!(typeof document !== "undefined" && document && typeof document.querySelector === "function" && document.querySelector("[data-la-sin-red]"));
+  }
+
   function nodo(tag, texto) {
     var el = document.createElement(tag);
     if (texto !== undefined) el.textContent = texto;
@@ -1441,8 +1447,15 @@ function avisarModoLocalNoGuarda(key) {
           intento: fallosSeguidos
         });
       }
-      var errorTarjeta = crearOverlay();
       var sinRed = esErrorDeRedMfa(e);
+      if (sinRed && pantallaSinRedDelArranqueQ25()) {
+        // Q25: una sola tarjeta. Se sigue comprobando en silencio hasta que vuelva la red; si la pantalla del
+        // arranque desaparece y la red sigue caída, el siguiente intento vuelve a poner la tarjeta de la barrera.
+        limpiarOverlay();
+        temporizadorReintento = setTimeout(comprobarMfa, ESPERA_REINTENTO_MS[Math.min(fallosSeguidos, ESPERA_REINTENTO_MS.length) - 1]);
+        return;
+      }
+      var errorTarjeta = crearOverlay();
       if (fallosSeguidos <= ESPERA_REINTENTO_MS.length) {
         // Sigue bloqueado mientras se reintenta: no se abre la aplicación sin una comprobación correcta.
         encabezado(errorTarjeta, sinRed ? "Sin conexión con el servidor. El segundo factor se comprobará en cuanto vuelva la conexión." : "Comprobando el segundo factor… un momento.");

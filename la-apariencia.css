@@ -531,7 +531,7 @@
   }
   .la-orbita-espacios-heading { padding: 8px 12px 4px; color: color-mix(in srgb, var(--c-on-chrome, #fff) 54%, transparent); font: 700 var(--t-1)/1.2 var(--la-font); letter-spacing: .1em; text-transform: uppercase; }
   .la-orbita-espacios-switcher { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; margin: 8px 0 12px; padding: 4px; border-radius: var(--r-normal); background: color-mix(in srgb, var(--c-on-chrome, #fff) 7%, transparent); }
-  .la-orbita-espacios-switcher button { min-height: 44px; padding: 8px 8px; border: 1px solid transparent; border-radius: var(--r-pequeno); background: transparent; color: color-mix(in srgb, var(--c-on-chrome, #fff) 72%, transparent); font: 650 var(--t-1)/1.15 var(--la-font); cursor: pointer; }
+  .la-orbita-espacios-switcher button { --la-control-height: 48px; min-height: 48px; padding: 8px 8px; border: 1px solid transparent; border-radius: var(--r-pequeno); background: transparent; color: color-mix(in srgb, var(--c-on-chrome, #fff) 72%, transparent); font: 650 var(--t-1)/1.15 var(--la-font); cursor: pointer; }
   .la-orbita-espacios-switcher button.is-active, .la-orbita-espacios-directory.is-active { background: color-mix(in srgb, var(--c-accent, #D6B06A) 22%, transparent); border-color: color-mix(in srgb, var(--c-accent, #D6B06A) 55%, transparent); color: var(--c-on-chrome, #fff); }
   .la-orbita-espacios-module { margin-block: 2px; }
   .la-orbita-espacios-module-main,
@@ -565,7 +565,7 @@
   .la-orbita-mobile-back { width: auto; border: 0; background: transparent; color: var(--c-accent); }
   .la-orbita-mobile-open-module { justify-content: center; border-color: var(--c-accent-fill); background: var(--c-accent-fill); color: var(--c-on-accent); }
   .la-orbita-mobile-space-switcher { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-block-end: 8px; padding: 4px; border-radius: var(--r-normal); background: var(--c-bg); }
-  .la-orbita-mobile-space-switcher button { min-height: 44px; padding: 8px; border: 1px solid transparent; border-radius: var(--r-pequeno); background: transparent; color: var(--c-ink-soft); font: 700 var(--t-1)/1.1 var(--la-font); cursor: pointer; }
+  .la-orbita-mobile-space-switcher button { --la-control-height: 48px; min-height: 48px; padding: 8px; border: 1px solid transparent; border-radius: var(--r-pequeno); background: transparent; color: var(--c-ink-soft); font: 700 var(--t-1)/1.1 var(--la-font); cursor: pointer; }
   .la-orbita-mobile-space-switcher button.is-active { border-color: var(--c-accent-fill); background: var(--c-accent-soft); color: var(--c-accent); }
   .la-orbita-espacios-sidebar[data-la-navegacion-contraida="true"] { width: 72px; padding-inline: 8px; }
   .la-orbita-espacios-sidebar[data-la-navegacion-contraida="true"] .la-orbita-espacios-label, .la-orbita-espacios-sidebar[data-la-navegacion-contraida="true"] .la-orbita-espacios-context { display: none; }

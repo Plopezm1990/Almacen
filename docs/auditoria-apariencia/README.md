@@ -44,6 +44,7 @@ Empieza por el [resumen](01_RESUMEN_EJECUTIVO.md). Si solo vas a leer dos, el ot
 | [38 Arreglo Q19, Q20 y Q21](38_ARREGLO_Q19_Q20_Q21_FICHAR.md) | Fichar de principio a fin: fecha y hora en la zona del local (migración con deshacer, probada en PGlite), fichajes propios siempre visibles y mensajes claros en vez de códigos. Falta aplicar Q19 en QA y probar entrada y salida |
 | [39 Arreglo Q22](39_ARREGLO_Q22_ARQUEO_POR_SESION.md) | Segundo turno del mismo día: un arqueo por sesión de caja y día, en el servidor (migración con deshacer, probada en PGlite) y en el programa (arqueo y movimientos de caja). Falta aplicarlo en QA y probar dos turnos |
 | [40 Arreglo Q23](40_ARREGLO_Q23_AVISOS_Y_TEXTOS.md) | Avisos y textos de la prueba en QA: aviso de cuenta sin ficha de empleado, tildes en el ensayo de cierre, aviso de carga claro y la cabecera «instalación inicial» solo donde toca. Solo programa |
+| [41 Arreglos Q24 a Q30](41_ARREGLOS_Q24_A_Q30.md) | Lo que quedaba sin migraciones: exportar Caja y arqueos, una sola tarjeta sin red, menú a 48 px, nada de guardar al arrancar sin cambios, devolución parcial de la señal (migración preparada sin aplicar) y revisión de la fase 3. El borrador del TPV se deja: es a propósito |
 
 Esta auditoría no cambia el programa. La anterior, más corta, está en `docs/auditoria-apariencia-empresa/`; sus arreglos ya están publicados.
 

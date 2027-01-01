@@ -90,19 +90,21 @@ Cada cargo ve lo suyo. Si abre otra pantalla, vuelve al panel.
 
 ## Observaciones que no se arreglan ahora
 
-- Dos tarjetas a la vez cuando falta la red al entrar.
+- Dos tarjetas a la vez cuando falta la red al entrar. Arreglado en la rama (Q25, [41](41_ARREGLOS_Q24_A_Q30.md)).
 - La cabecera «INSTALACIÓN INICIAL» en la primera carga. Arreglado en la rama (Q23, [40](40_ARREGLO_Q23_AVISOS_Y_TEXTOS.md)).
-- Al arrancar el programa escribe algunas listas en el servidor aunque no haya cambios.
+- Al arrancar el programa escribe algunas listas en el servidor aunque no haya cambios. Arreglado en la rama (Q28, [41](41_ARREGLOS_Q24_A_Q30.md)).
 - El ticket de QA lleva «qr_fiscal_qa_only / NO_VERIFACTU»: es lo esperado en QA.
 - «enviar-notificacion» responde 400 en QA.
 - Errores antiguos en la lista de errores del sistema.
-- Operación y Gestión, en el menú, por debajo de 48 px.
-- El borrador del TPV queda en el navegador tras recargar (2 aguas en el navegador de prueba).
+- Operación y Gestión, en el menú, por debajo de 48 px. Arreglado en la rama: miden 48 px (Q26, [41](41_ARREGLOS_Q24_A_Q30.md)).
+- El borrador del TPV queda en el navegador tras recargar (2 aguas en el navegador de prueba). Es a propósito:
+  el pedido sin terminar se guarda 24 horas y se borra si entra otra cuenta (Q27, [41](41_ARREGLOS_Q24_A_Q30.md)).
 - Un solo arqueo por día y local: en un segundo turno, «Guardar arqueo» no guarda. El cierre de la
   sesión sí guarda su conteo. Arreglado en la rama como Q22 ([39](39_ARREGLO_Q22_ARQUEO_POR_SESION.md)): un
   arqueo por sesión de caja y día. Falta aplicarlo en QA.
 - El servidor escribe «La sesion tiene conteo…» sin tilde. Arreglado en la rama: el programa pone la tilde (Q23).
-- Caja y el historial de arqueos no tienen exportar. Inventario ciego sí (PDF y WhatsApp).
+- Caja y el historial de arqueos no tienen exportar. Inventario ciego sí (PDF y WhatsApp). Arreglado en la
+  rama: «Exportar CSV» en los dos (Q24, [41](41_ARREGLOS_Q24_A_Q30.md)).
 - Sin contexto, el mensaje «revisa el acceso» no dice qué falta. Arreglado en la rama (Q23).
 
 ## Datos que quedan en QA-A2

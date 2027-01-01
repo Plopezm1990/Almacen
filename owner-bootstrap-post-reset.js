@@ -170,7 +170,8 @@
       mostrarBloqueo("Revisa la conexión a internet de este equipo y vuelve a intentarlo. No se ha perdido ningún dato.", true, {
         titulo: "Sin conexión con el servidor",
         descripcion: "El panel se abre cuando el programa puede comprobar tu empresa en el servidor.",
-        textoBoton: "Volver a intentarlo"
+        textoBoton: "Volver a intentarlo",
+        sinRed: true
       });
       return;
     }
@@ -187,6 +188,8 @@
     aviso.style.cssText = "padding:12px 14px;border-radius:var(--la-radius-md,10px);background:var(--c-amber-soft,#2A2112);border:1px solid var(--c-amber,#D9A441);color:var(--c-amber,#F0C36A);font-size:13px;line-height:1.45";
     aviso.textContent = mensaje || "El estado de instalación no es válido.";
     tarjeta.appendChild(aviso);
+    // Q25: marca la pantalla sin red para que el segundo factor no ponga otra tarjeta encima.
+    if (op.sinRed && tarjeta.parentNode) tarjeta.parentNode.setAttribute("data-la-sin-red", "1");
 
     if (permitirReintento) {
       var boton = document.createElement("button");
