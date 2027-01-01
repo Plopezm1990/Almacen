@@ -4,7 +4,7 @@ D-05 tenía dos partes. La primera (la señal en efectivo entra en el arqueo) es
 Esta es la segunda: **devolver solo una parte de la señal de un encargo**. Detalle:
 `docs/auditoria-apariencia/41_ARREGLOS_Q24_A_Q30.md`.
 
-**Estado: preparada y probada en local. No está aplicada en QA ni en producción.**
+**Estado: aplicada en QA el 01/01/2027 y probada en QA-A2 (documento 42). En producción, sin aplicar: necesita autorización.** Comprobación previa en producción (solo lectura) bien el 01/01/2027; ensayo en la copia local de producción bien. Ver `docs/auditoria-apariencia/47_PREPARAR_PUBLICACION.md`.
 
 ## Qué hace
 

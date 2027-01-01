@@ -50,6 +50,7 @@ Empieza por el [resumen](01_RESUMEN_EJECUTIVO.md). Si solo vas a leer dos, el ot
 | [44 Prueba en QA de Q31, Q32 y Q33](44_PRUEBA_QA_Q31_Q32_Q33.md) | Los tres arreglos vistos en QA-A2: ningún guardado de productos al arrancar (hizo falta un segundo arreglo), horas como «5 h 35 min» y aviso claro al fichar dos veces en el mismo minuto. QA queda igual salvo dos fichajes de prueba |
 | [45 Arreglo Q34](45_ARREGLO_Q34_ENCARGO.md) | Al crear un encargo con señal, el encargo se registra en el servidor una sola vez: un solo envío a la vez por encargo. Solo programa; visto en QA-A2 en el 46 |
 | [46 Prueba en QA de Q34](46_PRUEBA_QA_Q34.md) | Encargo de prueba con señal en QA-A2: un solo registro y después el cobro; ya no sale el error 409. El encargo se canceló y la señal se devolvió |
+| [47 Preparar la publicación](47_PREPARAR_PUBLICACION.md) | Cocina, Q18, Q19, Q22 y Q29 listos para producción: previa en producción bien, ensayo en la copia local bien e igual que QA. Orden, funciones de servidor, programa y cómo deshacer. Nada aplicado |
 
 Esta auditoría no cambia el programa. La anterior, más corta, está en `docs/auditoria-apariencia-empresa/`; sus arreglos ya están publicados.
 

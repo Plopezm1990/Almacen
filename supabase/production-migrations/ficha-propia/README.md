@@ -53,4 +53,4 @@ Ejecutar la comprobación posterior: `q18_aplicada`, `security_definer`, `anon_s
 
 - Rama: hecho y probado en PGlite (58 comprobaciones en las dos versiones de la función).
 - QA: aplicada el 01/01/2027. Previa y posterior bien; huella `471bab3ac156e5938566d390d27afab5`. Probada en QA-A2: la ficha propia llega y la entrada se ficha.
-- Producción: sin aplicar. Necesita autorización.
+- Producción: sin aplicar. Necesita autorización. Comprobación previa en producción (solo lectura) bien el 01/01/2027; ensayo en la copia local de producción bien. Ver `docs/auditoria-apariencia/47_PREPARAR_PUBLICACION.md`.

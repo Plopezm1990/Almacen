@@ -62,7 +62,7 @@ Ejecutar `POSTFLIGHT_AP56_cargo_cocina_solo_lectura.sql`. Tienen que salir a `tr
 | Entorno | Estado |
 |---|---|
 | QA | **Aplicada el 26/12/2026.** Comprobación previa y posterior bien; permisos de las 12 funciones sin cambios. Funciones de servidor desplegadas (ver abajo) |
-| Producción | Pendiente (necesita permiso) |
+| Producción | Pendiente (necesita permiso). Comprobación previa en producción (solo lectura) bien el 01/01/2027; ensayo en la copia local de producción bien. Ver `docs/auditoria-apariencia/47_PREPARAR_PUBLICACION.md`. |
 
 ## Funciones de servidor en QA: qué se desplegó
 

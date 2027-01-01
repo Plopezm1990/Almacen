@@ -84,5 +84,5 @@ que ser igual a la de la tabla.
 ## Estado
 
 - Rama: hecho y probado en PGlite (50 comprobaciones) y en el programa (38 comprobaciones).
-- QA: sin aplicar. Necesita autorización.
-- Producción: sin aplicar. Necesita autorización.
+- QA: aplicada el 01/01/2027. Previa y posterior bien; probada en QA-A2 con dos turnos el mismo día (documento 42).
+- Producción: sin aplicar. Necesita autorización. Comprobación previa en producción (solo lectura) bien el 01/01/2027; ensayo en la copia local de producción bien. Ver `docs/auditoria-apariencia/47_PREPARAR_PUBLICACION.md`.
