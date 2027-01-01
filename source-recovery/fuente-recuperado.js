@@ -34294,6 +34294,120 @@ function MapaAlmacen({ productos, proveedorPorId, stockBajo = [], setTab = null 
     })));
   })));
 }
+// INV-34 (fase 6, entrega 3): lector de códigos en iPhone y Android. Si el navegador trae su lector y lee EAN-13
+// (Chrome en Android), se usa ese. Si no (Safari en iPhone, Firefox), se carga ZXing desde el propio programa y
+// se leen los fotogramas de la cámara en un lienzo. Cada lectura pasa por el dígito de control y hacen falta dos
+// lecturas iguales seguidas. Contrato: tests/inventario/f6e3-lector-codigos-runtime.mjs
+var RUTA_ZXING_F6E3 = "/vendor/zxing/zxing-library-0.23.0.min.js";
+var FORMATOS_LECTOR_F6E3 = ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "qr_code"];
+function digitoControlGTINF6E3(cuerpo) {
+  const d = String(cuerpo ?? "");
+  let suma = 0;
+  for (let i = 0; i < d.length; i++) {
+    const n = Number(d[d.length - 1 - i]);
+    suma += i % 2 === 0 ? n * 3 : n;
+  }
+  return (10 - suma % 10) % 10;
+}
+function expandirUPCEF6E3(codigo) {
+  const c = String(codigo ?? "");
+  if (!/^[01]\d{7}$/.test(c)) return null;
+  const [ns, a, b, d3, d4, d5, d6, control] = c;
+  let cuerpo;
+  if (d6 <= "2") cuerpo = a + b + d6 + "0000" + d3 + d4 + d5;
+  else if (d6 === "3") cuerpo = a + b + d3 + "00000" + d4 + d5;
+  else if (d6 === "4") cuerpo = a + b + d3 + d4 + "00000" + d5;
+  else cuerpo = a + b + d3 + d4 + d5 + "0000" + d6;
+  return ns + cuerpo + control;
+}
+function codigoValidoF6E3(texto, formato = "") {
+  const t = String(texto ?? "").trim();
+  if (!t) return false;
+  const largos = { ean_13: 13, ean_8: 8, upc_a: 12, upc_e: 8 };
+  let tipo = String(formato || "").toLowerCase();
+  if (!tipo && /^\d{13}$/.test(t)) tipo = "ean_13";
+  if (!Object.prototype.hasOwnProperty.call(largos, tipo)) return true;
+  if (t.length !== largos[tipo] || !/^\d+$/.test(t)) return false;
+  const completo = tipo === "upc_e" ? expandirUPCEF6E3(t) : t;
+  if (!completo) return false;
+  return digitoControlGTINF6E3(completo.slice(0, -1)) === Number(completo.slice(-1));
+}
+function nuevoConfirmadorF6E3(veces = 2) {
+  let ultimo = null;
+  let cuenta = 0;
+  return (codigo) => {
+    if (codigo === ultimo) cuenta += 1;
+    else {
+      ultimo = codigo;
+      cuenta = 1;
+    }
+    if (cuenta < veces) return null;
+    ultimo = null;
+    cuenta = 0;
+    return codigo;
+  };
+}
+function formatoZXingF6E3(ZXing, formato) {
+  const F = ZXing && ZXing.BarcodeFormat || {};
+  const pares = [["EAN_13", "ean_13"], ["EAN_8", "ean_8"], ["UPC_A", "upc_a"], ["UPC_E", "upc_e"], ["CODE_128", "code_128"], ["CODE_39", "code_39"], ["QR_CODE", "qr_code"]];
+  const par = pares.find(([clave]) => F[clave] !== void 0 && F[clave] === formato);
+  return par ? par[1] : "";
+}
+async function lectorNativoSirveF6E3(w = typeof window !== "undefined" ? window : {}) {
+  const Detector = w && w.BarcodeDetector;
+  if (typeof Detector !== "function" || typeof Detector.getSupportedFormats !== "function") return false;
+  try {
+    const formatos = await Detector.getSupportedFormats();
+    return Array.isArray(formatos) && formatos.includes("ean_13");
+  } catch {
+    return false;
+  }
+}
+var promesaZXingF6E3 = null;
+function cargarZXingF6E3() {
+  if (window.ZXing && window.ZXing.MultiFormatReader) return Promise.resolve(window.ZXing);
+  if (promesaZXingF6E3) return promesaZXingF6E3;
+  promesaZXingF6E3 = new Promise((resolve, reject) => {
+    const guion = document.createElement("script");
+    guion.src = RUTA_ZXING_F6E3;
+    guion.async = true;
+    guion.onload = () => window.ZXing && window.ZXing.MultiFormatReader ? resolve(window.ZXing) : reject(new Error("lector"));
+    guion.onerror = () => reject(new Error("lector"));
+    document.head.appendChild(guion);
+  }).catch((e) => {
+    promesaZXingF6E3 = null;
+    throw e;
+  });
+  return promesaZXingF6E3;
+}
+function nuevoLectorZXingF6E3(ZXing) {
+  const F = ZXing.BarcodeFormat;
+  const pistas = /* @__PURE__ */ new Map();
+  pistas.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128, F.CODE_39, F.QR_CODE]);
+  pistas.set(ZXing.DecodeHintType.TRY_HARDER, true);
+  const lector = new ZXing.MultiFormatReader();
+  lector.setHints(pistas);
+  return lector;
+}
+function decodificarFotogramaF6E3(ZXing, video, lienzo, lector) {
+  const ancho = video && video.videoWidth;
+  const alto = video && video.videoHeight;
+  if (!ancho || !alto) return null;
+  const escala = Math.min(1, 960 / Math.max(ancho, alto));
+  lienzo.width = Math.round(ancho * escala);
+  lienzo.height = Math.round(alto * escala);
+  const ctx = lienzo.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return null;
+  ctx.drawImage(video, 0, 0, lienzo.width, lienzo.height);
+  try {
+    const resultado = lector.decode(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.HTMLCanvasElementLuminanceSource(lienzo))));
+    return { texto: resultado.getText(), formato: formatoZXingF6E3(ZXing, resultado.getBarcodeFormat()) };
+  } catch {
+    return null;
+  } finally {
+    if (typeof lector.reset === "function") lector.reset();
+  }
+}
 function EscanerCodigoBarras({ onDetectado, onClose }) {
   const videoRef = import_react4.default.useRef(null);
   const streamRef = import_react4.default.useRef(null);
@@ -34302,17 +34416,20 @@ function EscanerCodigoBarras({ onDetectado, onClose }) {
   const [intento, setIntento] = (0, import_react4.useState)(0);
   (0, import_react4.useEffect)(() => {
     let detenido = false;
+    let espera = null;
     async function arrancar() {
-      if (!("BarcodeDetector" in window)) {
-        setEstado("sin-soporte");
-        return;
-      }
       if (!window.isSecureContext) {
         setEstado("sin-https");
         return;
       }
+      if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") {
+        setEstado("sin-soporte");
+        return;
+      }
+      const nativo = await lectorNativoSirveF6E3(window);
+      const zxing = nativo ? null : cargarZXingF6E3().catch(() => null);
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } } });
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } } });
         if (detenido) {
           stream.getTracks().forEach((t22) => t22.stop());
           return;
@@ -34329,35 +34446,61 @@ function EscanerCodigoBarras({ onDetectado, onClose }) {
             };
           }
         }
-        setEstado("activo");
-        const detector = new window.BarcodeDetector({
-          formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "qr_code"]
-        });
-        const loop = async () => {
-          if (detenido || !videoRef.current) return;
-          try {
-            if (videoRef.current.readyState >= 2) {
-              const codigos = await detector.detect(videoRef.current);
-              if (codigos.length > 0) {
-                onDetectado(codigos[0].rawValue);
+      } catch (e2) {
+        setEstado("sin-permiso");
+        return;
+      }
+      let detectar;
+      if (nativo) {
+        const detector = new window.BarcodeDetector({ formats: FORMATOS_LECTOR_F6E3 });
+        detectar = async (video) => {
+          const codigos = await detector.detect(video);
+          return codigos.length > 0 ? { texto: codigos[0].rawValue, formato: codigos[0].format } : null;
+        };
+      } else {
+        const ZXing = await zxing;
+        if (detenido) return;
+        if (!ZXing) {
+          setEstado("sin-lector");
+          return;
+        }
+        const lector = nuevoLectorZXingF6E3(ZXing);
+        const lienzo = document.createElement("canvas");
+        detectar = async (video) => decodificarFotogramaF6E3(ZXing, video, lienzo, lector);
+      }
+      setEstado("activo");
+      const confirmar = nuevoConfirmadorF6E3(2);
+      const vuelta = async () => {
+        if (detenido || !videoRef.current) return;
+        try {
+          if (videoRef.current.readyState >= 2) {
+            const leido = await detectar(videoRef.current);
+            if (leido && codigoValidoF6E3(leido.texto, leido.formato)) {
+              const codigo = confirmar(String(leido.texto).trim());
+              if (codigo && !detenido) {
+                if (typeof navigator.vibrate === "function") navigator.vibrate(60);
+                onDetectado(codigo);
                 return;
               }
             }
-          } catch (e2) {
           }
-          if (!detenido) requestAnimationFrame(loop);
-        };
-        loop();
-      } catch (e2) {
-        setEstado("sin-permiso");
-      }
+        } catch (e2) {
+        }
+        if (!detenido) espera = setTimeout(vuelta, nativo ? 60 : 150);
+      };
+      vuelta();
     }
     arrancar();
     return () => {
       detenido = true;
+      if (espera) clearTimeout(espera);
       if (streamRef.current) streamRef.current.getTracks().forEach((t22) => t22.stop());
     };
   }, [intento]);
+  const reintentar = () => {
+    setEstado("iniciando");
+    setIntento((i33) => i33 + 1);
+  };
   return /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose, title: "Escanear c\xF3digo de barras" }, /* @__PURE__ */ import_react4.default.createElement(
     "div",
     {
@@ -34371,14 +34514,12 @@ function EscanerCodigoBarras({ onDetectado, onClose }) {
         autoPlay: true,
         muted: true,
         playsInline: true,
+        "aria-label": "Imagen de la c\xE1mara",
         style: { width: "100%", height: "100%", objectFit: "cover", display: estado === "activo" ? "block" : "none" }
       }
     ),
-    estado === "iniciando" && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px]", style: { color: "#fff" } }, "Abriendo la c\xE1mara\u2026")
-  ), estado === "sin-soporte" && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-3", style: { color: C2.amber } }, "Tu navegador no permite leer c\xF3digos de barras autom\xE1ticamente (hoy solo funciona en Chrome para Android). Escribe el c\xF3digo a mano abajo."), estado === "sin-https" && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2", style: { color: C2.red } }, "La c\xE1mara no funciona as\xED \u2014 est\xE1s abriendo el archivo descargado directamente, y por seguridad del navegador, la c\xE1mara solo se puede usar entrando desde tu web real (la que empieza por ", /* @__PURE__ */ import_react4.default.createElement("b", null, "https://"), "). Entra desde ah\xED para escanear, o escribe el c\xF3digo a mano abajo."), estado === "sin-permiso" && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2", style: { color: C2.red } }, "No se pudo acceder a la c\xE1mara \u2014 puede que no hayas dado permiso, o que est\xE9s en un sitio sin conexi\xF3n segura (https). Escribe el c\xF3digo a mano abajo."), estado === "activo" && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-3", style: { color: C2.inkSoft } }, 'Si ves negro m\xE1s de unos segundos, toca "Reintentar".', /* @__PURE__ */ import_react4.default.createElement("button", { type: "button", onClick: () => {
-    setEstado("iniciando");
-    setIntento((i33) => i33 + 1);
-  }, className: "ml-1 font-medium", style: { color: C2.accent } }, "Reintentar")), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "O escribe el c\xF3digo a mano" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: manual, onChange: (e2) => setManual(e2.target.value), placeholder: "EAN o c\xF3digo", autoFocus: estado !== "activo" })), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: () => manual.trim() && onDetectado(manual.trim()) }, "Usar este c\xF3digo"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: onClose }, "Cancelar")));
+    estado === "iniciando" && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px]", style: { color: C2.onChrome } }, "Abriendo la c\xE1mara\u2026")
+  ), estado === "sin-soporte" && /* @__PURE__ */ import_react4.default.createElement("div", { role: "alert", className: "text-[12px] mb-3", style: { color: C2.amber } }, "Este navegador no deja usar la c\xE1mara. Escribe el c\xF3digo a mano abajo."), estado === "sin-lector" && /* @__PURE__ */ import_react4.default.createElement("div", { role: "alert", className: "text-[12px] mb-3", style: { color: C2.amber } }, "No se ha podido preparar el lector de c\xF3digos. Revisa la conexi\xF3n y toca \xABReintentar\xBB, o escribe el c\xF3digo a mano abajo.", /* @__PURE__ */ import_react4.default.createElement("button", { type: "button", onClick: reintentar, className: "ml-1 font-medium", style: { color: C2.accent } }, "Reintentar")), estado === "sin-https" && /* @__PURE__ */ import_react4.default.createElement("div", { role: "alert", className: "text-[12px] mb-2", style: { color: C2.red } }, "La c\xE1mara no funciona as\xED \u2014 est\xE1s abriendo el archivo descargado directamente, y por seguridad del navegador, la c\xE1mara solo se puede usar entrando desde tu web real (la que empieza por ", /* @__PURE__ */ import_react4.default.createElement("b", null, "https://"), "). Entra desde ah\xED para escanear, o escribe el c\xF3digo a mano abajo."), estado === "sin-permiso" && /* @__PURE__ */ import_react4.default.createElement("div", { role: "alert", className: "text-[12px] mb-2", style: { color: C2.red } }, "No se pudo acceder a la c\xE1mara \u2014 puede que no hayas dado permiso, o que est\xE9s en un sitio sin conexi\xF3n segura (https). Escribe el c\xF3digo a mano abajo."), estado === "activo" && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-3", style: { color: C2.inkSoft } }, "Pon el c\xF3digo delante de la c\xE1mara, con buena luz. Si ves negro m\xE1s de unos segundos, toca \xABReintentar\xBB.", /* @__PURE__ */ import_react4.default.createElement("button", { type: "button", onClick: reintentar, className: "ml-1 font-medium", style: { color: C2.accent } }, "Reintentar")), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "O escribe el c\xF3digo a mano" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: manual, onChange: (e2) => setManual(e2.target.value), placeholder: "EAN o c\xF3digo", autoFocus: estado !== "activo" })), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: () => manual.trim() && onDetectado(manual.trim()) }, "Usar este c\xF3digo"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: onClose }, "Cancelar")));
 }
 // INV-33 (fase 5, entrega 3): un solo selector de producto para todas las pantallas. Se escribe para
 // buscar por nombre, código o EAN (sin contar acentos), se escanea o se elige entre los últimos usados

@@ -56,7 +56,7 @@ for (const [nombre, t] of [['fuente.js', fuente], ['copia legible', espejo]]) {
   check(`E5 [${nombre}] «Pide ya» enseña la explicación de cada sugerencia`, pedidos.includes('p22.explicacion') && pedidos.includes('data-reposicion-explicacion'));
   check(`E6 [${nombre}] «Pide ya» enseña «Ya pedido, cubre»`, pedidos.includes('cubiertosPedido = []') && pedidos.includes('Ya pedido, cubre') && pedidos.includes('data-reposicion-cubiertos'));
 }
-check('E7 index.html pide una versión nueva de fuente.js', /fuente\.js\?v=(f6e1|f6e2)-20270101"/.test(leer('index.html')), (leer('index.html').match(/fuente\.js\?v=[^"]*/) || [''])[0]);
+check('E7 index.html pide una versión nueva de fuente.js', /fuente\.js\?v=(f6e1|f6e2|f6e3)-20270101"/.test(leer('index.html')), (leer('index.html').match(/fuente\.js\?v=[^"]*/) || [''])[0]);
 
 // ---------------------------------------------------------------------------------------------------------------
 // Reglas reales

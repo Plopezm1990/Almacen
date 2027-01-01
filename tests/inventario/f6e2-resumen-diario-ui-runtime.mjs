@@ -62,7 +62,7 @@ check('E1 las piezas del resumen diario existen y la copia legible es idéntica'
 const portada = extraer(fuente, 'PortadaHoyF5E5') || '';
 check('E2 la portada «Hoy» pone el resumen diario para Propietario y Encargado',
   portada.includes('(rol === "Propietario" || rol === "Encargado") && h(ResumenDiarioF6E2, { empresaId, localId: localActivoId, rol })'));
-check('E3 index.html pide la versión f6e2 de fuente.js', /fuente\.js\?v=f6e2-\d{8}/.test(leer('index.html')), (leer('index.html').match(/fuente\.js\?v=[^"]*/) || [''])[0]);
+check('E3 index.html pide la versión f6e2 (o posterior) de fuente.js', /fuente\.js\?v=f6e[2-3]-\d{8}/.test(leer('index.html')), (leer('index.html').match(/fuente\.js\?v=[^"]*/) || [''])[0]);
 if (faltan.length) { console.log(`\n${fallos} comprobación(es) fallan`); process.exit(1); }
 
 function preparar(texto) {

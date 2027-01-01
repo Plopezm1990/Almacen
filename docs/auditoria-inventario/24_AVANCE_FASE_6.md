@@ -6,7 +6,7 @@ Plan: [23_PLAN_FASE_6.md](23_PLAN_FASE_6.md).
 |---|---|---|
 | 1 | Reposición que resta lo ya pedido (INV-26) | Hecha en la rama. Prueba `tests/inventario/f6e1-reposicion-runtime.mjs` en verde. Sin migración. |
 | 2 | Resumen diario al móvil | Hecha en la rama: migración, función `avisos-diarios` y pantalla, con sus pruebas en verde. Sin aplicar en QA ni desplegar (necesita autorización). |
-| 3 | Lector de códigos en iPhone y Android | Pendiente |
+| 3 | Lector de códigos en iPhone y Android (INV-34) | Hecha en la rama. Prueba `tests/inventario/f6e3-lector-codigos-runtime.mjs` en verde y comprobación en Chromium con cámara falsa. Sin migración. Falta probarlo en un iPhone y un Android de verdad. |
 
 ## Entrega 1: reposición
 
@@ -59,3 +59,41 @@ Para llevarlo a QA (necesita autorización):
 2. Desplegar `avisos-diarios` sin JWT.
 3. Guardar en Vault `inv_avisos_diarios_url` con la dirección de la función de QA.
 4. Encender el resumen en QA-A2 y comprobar el envío.
+
+## Entrega 3: lector de códigos en iPhone y Android (INV-34)
+
+Qué cambia para quien escanea:
+
+- Antes, en iPhone (Safari) y en Firefox salía «hoy solo funciona en Chrome para Android» y había que escribir el
+  código a mano.
+- Ahora el lector abre la cámara en cualquier navegador que la deje usar. Si el navegador trae su propio lector y lee
+  EAN-13 (Chrome en Android), se usa ese. Si no, el programa carga su lector de respaldo.
+- Para no leer mal: los EAN-13, EAN-8, UPC-A y UPC-E tienen que tener bien el dígito de control, y el mismo código
+  tiene que salir dos veces seguidas. Al leerlo, el móvil vibra (si puede).
+- Si la cámara no se puede usar, los avisos dicen por qué (sin https, sin permiso, navegador sin cámara, lector no
+  preparado) y se puede escribir el código a mano, como antes.
+
+Cómo funciona:
+
+- Lector de respaldo: ZXing (`@zxing/library` 0.23.0, licencia Apache 2.0), guardado en
+  `vendor/zxing/zxing-library-0.23.0.min.js` con su licencia al lado. Pesa 362 KB (unos 108 KB comprimido al
+  servirlo). Solo se descarga la primera vez que hace falta, y después queda en la copia sin red de la app.
+- No se pide nada a otros servidores: la política de seguridad de la web (`script-src 'self'`) no cambia.
+- Se leen unos 6 fotogramas por segundo en un lienzo de 960 px como mucho, para no cargar el móvil.
+
+Pruebas:
+
+- `tests/inventario/f6e3-lector-codigos-runtime.mjs` (24 comprobaciones): la huella y la licencia de la biblioteca;
+  la biblioteca real lee un EAN-13 y un EAN-8 dibujados por la prueba y no lee un EAN-13 con el dígito de control malo
+  ni inventa un código en una imagen vacía; el dígito de control de los cuatro tipos; las dos lecturas iguales; y que
+  la copia legible del programa es idéntica. Se comprobó con 4 cambios a propósito en el programa: la prueba los caza
+  todos.
+- Chromium con una cámara falsa que enseña un EAN-13, con el componente real del lector:
+  - sin lector del navegador: carga ZXing desde el propio programa y lee el código en menos de medio segundo;
+  - con un código con el dígito de control malo: en 10 segundos no da ninguna lectura;
+  - con lector del navegador: lo usa y no descarga ZXing.
+- Versión del programa en la rama: `fuente.js?v=f6e3-20270101`.
+
+Lo que falta: probarlo en un iPhone y en un Android de verdad, con un producto con código de barras. Aquí no hay
+teléfonos. Se puede hacer en la vista previa de la rama o en QA, sin escribir nada: basta con abrir el lector desde
+cualquier buscador de producto.
