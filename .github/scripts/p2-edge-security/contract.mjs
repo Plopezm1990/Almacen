@@ -7,6 +7,7 @@ const prefiltro = fs.readFileSync('supabase/functions/prefiltro-candidato/index.
 const workerQa = fs.readFileSync('supabase/functions/c07d-worker-qa/index.ts', 'utf8');
 const verifactuQa = fs.readFileSync('supabase/functions/verifactu-worker-qa/index.ts', 'utf8');
 const verifactuProd = fs.readFileSync('supabase/functions/verifactu-worker/index.ts', 'utf8');
+const avisosDiarios = fs.readFileSync('supabase/functions/avisos-diarios/index.ts', 'utf8') + fs.readFileSync('supabase/functions/avisos-diarios/nucleo.mjs', 'utf8');
 const shared = fs.readFileSync('supabase/functions/_shared/tenant-scope.js', 'utf8');
 const manifest = JSON.parse(fs.readFileSync('supabase/functions/edge-security-manifest.json', 'utf8'));
 const rateMigration = fs.readFileSync('supabase/migrations/20260922080500_p2_sec_prefiltro_rate_limit_rpc.sql', 'utf8');
@@ -24,13 +25,22 @@ assert.deepEqual(
     ['c07d-worker-qa', true],
     ['verifactu-worker-qa', true],
     ['verifactu-worker', true],
+    ['avisos-diarios', false],
   ],
 );
 
-for (const [name, source] of Object.entries({ createAccount, notify, prefiltro, workerQa, verifactuQa, verifactuProd })) {
+for (const [name, source] of Object.entries({ createAccount, notify, prefiltro, workerQa, verifactuQa, verifactuProd, avisosDiarios })) {
   assert.doesNotMatch(source, /https:\/\/[a-z]{20}\.supabase\.co/i, name + ' must not hardcode a Supabase project URL');
   assert.doesNotMatch(source, /sb_secret_|eyJ[a-zA-Z0-9_-]{20,}/, name + ' must not contain credential literals');
 }
+
+// avisos-diarios: sin JWT, pero la clave de Vault la comprueba la base antes de leer nada, y solo llega
+// a Propietarios y Encargados del local con el filtro común.
+assert.match(avisosDiarios, /req\.headers\.get\("x-avisos-token"\)/);
+assert.match(avisosDiarios, /db\.rpc\("inv_avisos_diarios_reclamar"/);
+assert.ok(avisosDiarios.indexOf('db.rpc("inv_avisos_diarios_reclamar"') < avisosDiarios.indexOf('db.suscripciones()'));
+assert.match(avisosDiarios, /filterRecipientSubscriptions/);
+assert.match(avisosDiarios, /ROLES_RESUMEN = \["Propietario", "Encargado"\]/);
 
 assert.match(workerQa, /caller\.auth\.getUser\(\)/);
 assert.match(workerQa, /modo !== "QA_SIMULADOR"/);
