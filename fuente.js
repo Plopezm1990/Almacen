@@ -56357,6 +56357,92 @@ function cssPortadaHoyF5E5() {
     "@media (max-width: 640px) { .la-hoy-tarea { flex-wrap: wrap; } .la-hoy-tarea .la-hoy-accion { width: 100%; justify-content: center; } }"
   ].join("\n");
 }
+var HORAS_F6E2 = Array.from({ length: 24 }, (_, i) => i);
+async function leerResumenDiarioF6E2({ empresaId, localId }) {
+  if (typeof window === "undefined" || window.__nubeActiva !== true || typeof window.getSupabaseClient !== "function" || !empresaId || !localId) return null;
+  try {
+    const cliente = await window.getSupabaseClient();
+    const { data, error } = await cliente.rpc("inv_avisos_diarios_leer", { p_empresa_id: empresaId, p_local_id: localId });
+    if (error || !data || typeof data !== "object") return null;
+    return { activo: data.activo === true, hora: Number.isInteger(Number(data.hora)) ? Number(data.hora) : 8, ultimoEnvio: data.ultimo_envio || null, puedeCambiar: data.puede_cambiar === true };
+  } catch {
+    return null;
+  }
+}
+async function guardarResumenDiarioF6E2({ empresaId, localId, activo, hora }) {
+  const cliente = await window.getSupabaseClient();
+  const { data, error } = await cliente.rpc("inv_avisos_diarios_guardar", { p_empresa_id: empresaId, p_local_id: localId, p_activo: activo === true, p_hora: hora });
+  if (error || !data) throw new Error(error?.message || "sin respuesta");
+  return { activo: data.activo === true, hora: Number(data.hora), ultimoEnvio: data.ultimo_envio || null, puedeCambiar: data.puede_cambiar === true };
+}
+function ResumenDiarioF6E2({ empresaId = null, localId = null, rol = null }) {
+  const h = import_react4.default.createElement;
+  const visible = rol === "Propietario" || rol === "Encargado";
+  const [estado, setEstado] = (0, import_react4.useState)(null);
+  const [guardando, setGuardando] = (0, import_react4.useState)(false);
+  const [mensaje, setMensaje] = (0, import_react4.useState)("");
+  const [error, setError] = (0, import_react4.useState)("");
+  const idHora = "la-resumen-diario-hora";
+  (0, import_react4.useEffect)(() => {
+    let vigente = true;
+    setEstado(null);
+    if (!visible) return () => {
+      vigente = false;
+    };
+    leerResumenDiarioF6E2({ empresaId, localId }).then((e) => {
+      if (vigente) setEstado(e);
+    });
+    return () => {
+      vigente = false;
+    };
+  }, [visible, empresaId, localId]);
+  if (!visible || !estado) return null;
+  const guardar = async (cambio) => {
+    const anterior = estado;
+    const nuevo = { ...estado, ...cambio };
+    setEstado(nuevo);
+    setGuardando(true);
+    setMensaje("");
+    setError("");
+    try {
+      const r = await guardarResumenDiarioF6E2({ empresaId, localId, activo: nuevo.activo, hora: nuevo.hora });
+      setEstado(r);
+      setMensaje(r.activo ? `Guardado. El resumen llega cada d\xEDa a partir de las ${String(r.hora).padStart(2, "0")}:00.` : "Guardado. El resumen diario est\xE1 apagado.");
+    } catch {
+      setEstado(anterior);
+      setError("No se ha podido guardar. Revisa la conexi\xF3n y vuelve a intentarlo.");
+    } finally {
+      setGuardando(false);
+    }
+  };
+  const bloqueado = guardando || !estado.puedeCambiar;
+  const [, mes, dia] = String(estado.ultimoEnvio || "").split("-");
+  return h(
+    Card,
+    { className: "mb-4", "data-resumen-diario": "" },
+    h(
+      "div",
+      { className: "flex items-center justify-between gap-3 flex-wrap" },
+      h("h3", { className: "text-[14px] font-semibold" }, "Resumen diario al m\xF3vil"),
+      h(
+        "button",
+        { type: "button", role: "switch", "aria-checked": estado.activo ? "true" : "false", "aria-label": "Enviar el resumen diario", disabled: bloqueado, onClick: () => guardar({ activo: !estado.activo }), className: "la-hoy-accion la-resumen-interruptor", style: { borderRadius: 999, padding: "0 16px", border: `1px solid ${estado.activo ? C2.accent : C2.line}`, background: estado.activo ? C2.accentFill : "transparent", color: estado.activo ? C2.onAccent : C2.ink, fontWeight: 600 } },
+        estado.activo ? "Encendido" : "Apagado"
+      )
+    ),
+    h("p", { className: "text-[12px] mt-1", style: { color: C2.inkSoft } }, "Un aviso al d\xEDa con lo que est\xE1 bajo m\xEDnimo, los lotes que caducan y las mermas por aprobar. Si no hay nada, no llega nada."),
+    h(
+      "div",
+      { className: "flex items-center gap-2 mt-2" },
+      h("label", { htmlFor: idHora, className: "text-[12px]" }, "Hora"),
+      h("select", { id: idHora, value: String(estado.hora), disabled: bloqueado, onChange: (ev) => guardar({ hora: Number(ev.target.value) }), className: "la-hoy-accion", style: { border: `1px solid ${C2.line}`, borderRadius: 8, padding: "0 8px", background: "transparent", color: C2.ink } }, HORAS_F6E2.map((n) => h("option", { key: n, value: String(n) }, `${String(n).padStart(2, "0")}:00`)))
+    ),
+    h("p", { className: "text-[12px] mt-2", style: { color: C2.inkSoft } }, estado.ultimoEnvio && dia && mes ? `\xDAltimo env\xEDo: ${dia}/${mes}. ` : "", "Llega a los m\xF3viles donde hayas activado los avisos en M\xE1s \u2192 Notificaciones."),
+    !estado.puedeCambiar && h("p", { className: "text-[12px] mt-1", style: { color: C2.inkSoft } }, "Solo el Propietario o el Encargado pueden cambiarlo."),
+    h("div", { role: "status", className: "text-[12px] mt-1", style: { color: C2.green } }, mensaje),
+    error && h("div", { role: "alert", className: "text-[12px] mt-1", style: { color: C2.red } }, error)
+  );
+}
 function PortadaHoyF5E5({ productos = [], stockBajo = [], pisoVentaBajo = [], recordatorioConteo = [], diagnosticoStock = [], descuadresPendientes = 0, movimientos = [], setTab, permitido = () => true, empresaId = null, localActivoId = null, rol = null, itemsPermitidos = null, rotacion = [], proveedorPorId = null, pedidosPendientes = [], lotesCaducidad = [], lotesExactos = false, conteos = [], onVistaAnterior }) {
   const h = import_react4.default.createElement;
   const esPropietario = rol === "Propietario";
@@ -56435,6 +56521,7 @@ function PortadaHoyF5E5({ productos = [], stockBajo = [], pisoVentaBajo = [], re
       notas.length > 0 && h("div", { className: "text-[12px] mt-2 space-y-1", style: { color: C2.inkSoft } }, notas.map((n) => h("p", { key: n }, n)))
     ),
     h(FaltantesRecetaINV13, { empresaId, localId: localActivoId, productos, setTab, permitido }),
+    (rol === "Propietario" || rol === "Encargado") && h(ResumenDiarioF6E2, { empresaId, localId: localActivoId, rol }),
     atajos.length > 0 && h("div", { className: "la-hoy-atajos mb-4", role: "group", "aria-label": "Atajos" }, atajos.map(([id, texto]) => h(Btn, { key: id, variant: "ghost", onClick: () => setTab(id), claseExtra: "la-hoy-accion" }, texto))),
     h("div", { className: `grid grid-cols-1 ${costes ? "md:grid-cols-3" : "md:grid-cols-2"} gap-3 la-cifras`, "data-cifras-hoy": "" }, tarjetas.map((t, i) => h(import_react4.default.Fragment, { key: i }, t)))
   );

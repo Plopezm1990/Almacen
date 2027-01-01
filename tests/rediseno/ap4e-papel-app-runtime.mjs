@@ -44,7 +44,7 @@ const dec = (t) => t.replace(/\\x([0-9A-Fa-f]{2})/g, (_, h) => String.fromCharCo
 const trozo = (t, desde, hasta) => { const i = t.indexOf(desde); const j = t.indexOf(hasta, i + desde.length); return i < 0 ? '' : t.slice(i, j < 0 ? undefined : j); };
 
 /* ------------------------------------------------------------------ V */
-check('V1 index.html pide la versión ap4e del programa y del motor', /fuente\.js\?v=(qaf|q18|q19|q22|q23|q24|q31|f6e1|ap(4e|5[a-e]))-/.test(index) && /la-apariencia\.js\?v=ap4e-/.test(index));
+check('V1 index.html pide la versión ap4e del programa y del motor', /fuente\.js\?v=(qaf|q18|q19|q22|q23|q24|q31|f6e1|f6e2|ap(4e|5[a-e]))-/.test(index) && /la-apariencia\.js\?v=ap4e-/.test(index));
 
 for (const [nombre, bruto] of [['fuente', fuente], ['espejo', espejo]]) {
   const t = dec(bruto);
