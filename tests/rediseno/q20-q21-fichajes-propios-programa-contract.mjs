@@ -95,7 +95,7 @@ for (const archivo of ['fuente.js', 'source-recovery/fuente-recuperado.js']) {
   check(`${archivo}: existe mensajeFichajePM13`, !!def);
   const f = funcion(texto, 'fichar');
   check(`${archivo}: fichar() pasa el error del servidor por mensajeFichajePM13`,
-    !!f && /error:\s*mensajeFichajePM13\(remoto\.error\)/.test(f) && !/error:\s*remoto\.error\s*\|\|/.test(f), f ? '' : 'sin fichar()');
+    !!f && /error:\s*(avisoMismoMinutoQ33 && [^?]+\? avisoMismoMinutoQ33 : )?mensajeFichajePM13\(remoto\.error\)/.test(f) && !/error:\s*remoto\.error\s*\|\|/.test(f), f ? '' : 'sin fichar()');
   if (!def) continue;
   const m = vm.runInNewContext(`(${def})`);
   const casos = [

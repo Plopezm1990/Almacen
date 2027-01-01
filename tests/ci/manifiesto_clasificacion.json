@@ -1,15 +1,15 @@
 {
   "schema": "la-suite-puerta-ci-inventario-v1",
-  "total_inventory": 638,
+  "total_inventory": 641,
   "expected_counts": {
-    "active_contract": 617,
+    "active_contract": 620,
     "historical_expected_fail": 1,
     "utility": 15,
     "diagnostic": 5
   },
   "expected_environment_counts": {
     "node": {
-      "active_contract": 517,
+      "active_contract": 520,
       "historical_expected_fail": 0,
       "utility": 13,
       "diagnostic": 5
@@ -3222,6 +3222,21 @@
     },
     {
       "path": "tests/rediseno/q29-devolucion-parcial-senal-ui-contract.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/rediseno/q31-productos-arranque-runtime.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/rediseno/q32-horas-registro-runtime.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/rediseno/q33-fichaje-mismo-minuto-runtime.mjs",
       "classification": "active_contract",
       "environment": "node"
     }

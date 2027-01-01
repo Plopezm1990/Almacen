@@ -89,8 +89,8 @@ for (const [nombreArchivo, texto] of [["fuente.js", fuente], ["espejo", espejo]]
 
   // B. La firma de productos se fija al terminar la carga.
   const iCarga = texto.indexOf("setProductos(productosFinales);");
-  const carga = iCarga >= 0 ? texto.slice(iCarga, iCarga + 300) : "";
-  check(`${nombreArchivo} B1. al cargar, la firma del último guardado de productos es la de la lista cargada`, /ultimaFirmaProductosGuardadaRef\.current = JSON\.stringify\(productosFinales\);/.test(carga));
+  const carga = iCarga >= 0 ? texto.slice(iCarga, iCarga + 400) : "";
+  check(`${nombreArchivo} B1. al cargar, la firma del último guardado de productos es la de la lista cargada`, /ultimaFirmaProductosGuardadaRef\.current = (JSON\.stringify|firmaProductosGuardableQ31)\(productosFinales[,)]/.test(carga));
 }
 
 if (fallos) { console.log(`\nQ28_ARRANQUE_SIN_ESCRITURAS=FAIL (${fallos})`); process.exit(1); }
