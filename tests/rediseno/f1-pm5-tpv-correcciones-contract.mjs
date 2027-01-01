@@ -270,7 +270,7 @@ for (const marca of [
   // Las capas cambiadas llevan marca nueva para que el CDN no sirva la anterior.
   // La versión de carga del parche cambia con cada arreglo suyo (F1-01 el 14/12; D-19, 2.ª parte, el 21/12;
   // cargo «Cocina», AP-56, el 26/12).
-  assert.match(index, /edge-auth-patch\.js\?v=(d19b-apunte-modo-local-20261221|ap56-cargo-cocina-20261226)/);
+  assert.match(index, /edge-auth-patch\.js\?v=(d19b-apunte-modo-local-20261221|ap56-cargo-cocina-20261226|qaf-20270101)/);
 }
 
 // ------------------------------------------------------------------ F1-04

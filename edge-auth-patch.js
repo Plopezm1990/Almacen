@@ -1180,6 +1180,14 @@ function avisarModoLocalNoGuarda(key) {
   var fallosSeguidos = 0;
   var temporizadorReintento = null;
   var ESPERA_REINTENTO_MS = [600, 1500, 3500];
+  // QAF: sin red el navegador da «Failed to fetch». La barrera sigue cerrada igual; solo cambia el texto
+  // para decir que falta la conexión, en lugar de «un momento» sin fin o culpar al servidor del segundo factor.
+  function esErrorDeRedMfa(e) {
+    var texto = String((e && (e.message || e.name)) || e || "");
+    return !!(e && e.name === "AuthRetryableFetchError") ||
+      /Failed to fetch|NetworkError|Load failed|Network request failed|fetch failed/i.test(texto) ||
+      (typeof navigator !== "undefined" && navigator && navigator.onLine === false);
+  }
 
   function nodo(tag, texto) {
     var el = document.createElement(tag);
@@ -1430,12 +1438,13 @@ function avisarModoLocalNoGuarda(key) {
         });
       }
       var errorTarjeta = crearOverlay();
+      var sinRed = esErrorDeRedMfa(e);
       if (fallosSeguidos <= ESPERA_REINTENTO_MS.length) {
         // Sigue bloqueado mientras se reintenta: no se abre la aplicación sin una comprobación correcta.
-        encabezado(errorTarjeta, "Comprobando el segundo factor… un momento.");
+        encabezado(errorTarjeta, sinRed ? "Sin conexión con el servidor. El segundo factor se comprobará en cuanto vuelva la conexión." : "Comprobando el segundo factor… un momento.");
         temporizadorReintento = setTimeout(comprobarMfa, ESPERA_REINTENTO_MS[fallosSeguidos - 1]);
       } else {
-        encabezado(errorTarjeta, "No se pudo comprobar el segundo factor en el servidor. La aplicación permanecerá bloqueada hasta que la verificación esté disponible.");
+        encabezado(errorTarjeta, sinRed ? "Sin conexión con el servidor. La aplicación sigue bloqueada hasta que se pueda comprobar el segundo factor; no se ha perdido ningún dato." : "No se pudo comprobar el segundo factor en el servidor. La aplicación permanecerá bloqueada hasta que la verificación esté disponible.");
         var reintentar = boton("Reintentar verificación");
         reintentar.addEventListener("click", function () {
           fallosSeguidos = 0;
