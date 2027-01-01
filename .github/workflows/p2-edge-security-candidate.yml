@@ -115,6 +115,7 @@ jobs:
           manifest_registry=$'.github/scripts/p2-edge-security/contract.mjs\n.github/workflows/p2-edge-security-candidate.yml\nsupabase/functions/edge-security-manifest.json'
           account_point1=$'.github/workflows/p2-edge-security-candidate.yml\nsupabase/functions/crear-cuenta-empleado/index.ts\nsupabase/functions/qa-crear-empleado/index.ts\nsupabase/migrations/20261016121308_pm11_read_account_state_no_cross_tenant_existence.sql\nsupabase/migrations/20261016122410_pm11_prepare_account_no_cross_tenant_existence.sql\ntests/pm10/p07-personal-contract.mjs\ntests/pm12/p11-create-account-behavior.mjs\ntests/pm12/p11-create-account-routing-contract.mjs\ntests/pm12/p12-account-enrichment-race-contract.mjs\ntests/pm12/p12-account-enrichment-runtime.mjs'
            m04_password_hardening=$'.github/workflows/p2-edge-security-candidate.yml\nsupabase/functions/crear-cuenta-empleado/index.ts\nsupabase/functions/qa-crear-empleado/index.ts'
+          cocina_role=$'.github/workflows/p2-edge-security-candidate.yml\nsupabase/functions/crear-cuenta-empleado/index.ts\nsupabase/functions/enviar-notificacion/index.ts\nsupabase/functions/qa-crear-empleado/index.ts'
           if [ "$actual" = "$expected" ]; then
             scope='CANDIDATE'
           elif [ "$actual" = "$hotfix" ]; then
@@ -135,6 +136,18 @@ jobs:
           # contract.mjs; su perímetro es este mismo registro (contrato + manifiesto + esta puerta).
           elif [ "$actual" = "$manifest_registry" ]; then
             scope='MANIFEST_REGISTRY'
+          elif [ "$actual" = "$cocina_role" ]; then
+            # AP-56: el cargo «Cocina» se añade a los cargos válidos de las dos funciones
+            # que crean cuentas y a los avisos de stock y lotes de enviar-notificacion.
+            # Solo vale si ese es el único cambio: quitando «Cocina», cada archivo tiene
+            # que quedar igual que en la base. Cualquier otro cambio para la puerta.
+            for f in supabase/functions/crear-cuenta-empleado/index.ts supabase/functions/enviar-notificacion/index.ts supabase/functions/qa-crear-empleado/index.ts; do
+              if ! diff <(git show "$BASE:$f") <(git show "HEAD:$f" | sed -e '/^[[:space:]]*"Cocina",[[:space:]]*$/d' -e 's/, "Cocina"\]/]/g') >&2; then
+                echo "Perímetro COCINA_ROLE con otros cambios en $f" >&2
+                exit 1
+              fi
+            done
+            scope='COCINA_ROLE'
           else
             echo 'Perímetro P2-SEC no reconocido:' >&2
             printf '%s\n' "${security_changed[@]}" >&2

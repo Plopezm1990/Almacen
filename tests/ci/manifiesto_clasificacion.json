@@ -1,15 +1,15 @@
 {
   "schema": "la-suite-puerta-ci-inventario-v1",
-  "total_inventory": 643,
+  "total_inventory": 644,
   "expected_counts": {
-    "active_contract": 622,
+    "active_contract": 623,
     "historical_expected_fail": 1,
     "utility": 15,
     "diagnostic": 5
   },
   "expected_environment_counts": {
     "node": {
-      "active_contract": 522,
+      "active_contract": 519,
       "historical_expected_fail": 0,
       "utility": 13,
       "diagnostic": 5
@@ -21,7 +21,7 @@
       "diagnostic": 0
     },
     "pglite": {
-      "active_contract": 66,
+      "active_contract": 70,
       "historical_expected_fail": 0,
       "utility": 2,
       "diagnostic": 0
@@ -3163,7 +3163,7 @@
     {
       "path": "tests/rediseno/q18-ficha-propia-pglite-contract.mjs",
       "classification": "active_contract",
-      "environment": "node"
+      "environment": "pglite"
     },
     {
       "path": "tests/rediseno/q18-ficha-propia-programa-contract.mjs",
@@ -3173,7 +3173,7 @@
     {
       "path": "tests/rediseno/q19-fichaje-hora-local-pglite-contract.mjs",
       "classification": "active_contract",
-      "environment": "node"
+      "environment": "pglite"
     },
     {
       "path": "tests/rediseno/q20-q21-fichajes-propios-programa-contract.mjs",
@@ -3183,7 +3183,7 @@
     {
       "path": "tests/rediseno/q22-arqueo-por-sesion-pglite-contract.mjs",
       "classification": "active_contract",
-      "environment": "node"
+      "environment": "pglite"
     },
     {
       "path": "tests/rediseno/q22-arqueo-por-sesion-programa-contract.mjs",
@@ -3218,7 +3218,7 @@
     {
       "path": "tests/rediseno/q29-devolucion-parcial-senal-pglite-contract.mjs",
       "classification": "active_contract",
-      "environment": "node"
+      "environment": "pglite"
     },
     {
       "path": "tests/rediseno/q29-devolucion-parcial-senal-ui-contract.mjs",
@@ -3247,6 +3247,11 @@
     },
     {
       "path": "tests/rediseno/pubq-plan-publicacion-contract.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/rediseno/pubq-puertas-release-contract.mjs",
       "classification": "active_contract",
       "environment": "node"
     }
