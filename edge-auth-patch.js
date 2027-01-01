@@ -1002,7 +1002,12 @@ function avisarModoLocalNoGuarda(key) {
       return coleccionDelLocal(key, contexto, shared);
     }
     if (key === "empleados") {
-      if (!(await permisoConsultaPM13(contexto, "PM13_PERSONAL_CONSULTAR"))) return respuestaStorage(key, []);
+      if (!(await permisoConsultaPM13(contexto, "PM13_PERSONAL_CONSULTAR"))) {
+        // Q18: sin permiso de Personal solo llega la ficha propia que da el servidor, para poder fichar.
+        var fichaPropiaQ18 = contexto && contexto.empleado && contexto.empleado.id ? contexto.empleado : null;
+        if (!fichaPropiaQ18) return respuestaStorage(key, []);
+        return respuestaStorage(key, [fichaPropiaQ18]);
+      }
       return respuestaStorage(key, Array.isArray(contexto.empleadosFichaje) ? contexto.empleadosFichaje : []);
     }
     if (key === "proveedores" && (rol === "Cajero/a" || rol === "Churrero/a" || rol === "Cocina")) {

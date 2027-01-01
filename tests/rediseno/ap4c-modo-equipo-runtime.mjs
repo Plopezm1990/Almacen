@@ -70,7 +70,7 @@ const fondoVivo = (w) => html(w).style.getPropertyValue('--c-bg').trim();
 
 /* --------------------------------------------------------------- V */
 check('V1 index.html pide la versión ap4c de motor, ventana, hoja, marco y programa',
-  ['la-apariencia\\.js', 'la-apariencia-editor\\.js', 'la-apariencia\\.css', 'la-orbita-shell\\.js', 'fuente\\.js'].every((f) => new RegExp(f + '\\?v=(qaf|ap(4[c-e]|5[a-e]))-').test(index)));
+  ['la-apariencia\\.js', 'la-apariencia-editor\\.js', 'la-apariencia\\.css', 'la-orbita-shell\\.js', 'fuente\\.js'].every((f) => new RegExp(f + '\\?v=(qaf|q18|ap(4[c-e]|5[a-e]))-').test(index)));
 
 /* ------------------------------------------------------- M · motor */
 {

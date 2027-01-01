@@ -504,6 +504,8 @@ const EXCLUIDAS = new Set([
   '20261230100000_apar5_apariencia_historial.sql',
   // AP-56: cargo técnico «Cocina» (auditoría de apariencia, entrega 2D, 26/12).
   '20261231100000_ap56_cargo_cocina.sql',
+  // Q18: ficha propia para fichar con cuenta de empleado (prueba en QA de las fases 1 a 5, 01/01/2027).
+  '20270101120000_q18_ficha_propia_fichaje.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
