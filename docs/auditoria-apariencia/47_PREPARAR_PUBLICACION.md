@@ -1,7 +1,7 @@
 # 47 · Preparar la publicación de Cocina, Q18, Q19, Q22 y Q29
 
-Fecha: 01/01/2027. Estado: **preparado, nada aplicado en producción y nada publicado.**
-En producción solo se leyó (SELECT). No se tocó QA-A1. No se creó ningún PR.
+Fecha: 01/01/2027. Estado: **preparado.** Mientras se preparaba, en producción solo se leyó (SELECT) y no se tocó QA-A1.
+El mismo día, con permiso del propietario, se aplicó en producción: ver [48 Publicación en producción](48_PUBLICACION_PRODUCCION.md).
 
 ## En una frase
 

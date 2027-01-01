@@ -12,7 +12,9 @@
 //   C5. La previa de Q18 acepta la función de producción con y sin AP-56; la posterior de AP-56 espera la
 //       huella de antes de Q18 y la de Q18 la final. El documento dice que la posterior de AP-56 va antes de Q18.
 //   C6. El documento nombra la versión del programa que está en index.html y las dos funciones de servidor.
-//   C7. Ningún README dice que esté aplicado en producción.
+//   C7. Cada README dice que está aplicado en producción el 01/01/2027 y ya no dice que falte aplicarlo.
+//   C8. El documento 48 da las cinco migraciones por aplicadas, con su posterior, y las dos funciones de
+//       servidor con su versión nueva (crear-cuenta-empleado v15, enviar-notificacion v10).
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 
@@ -95,8 +97,22 @@ check('C6 el documento nombra crear-cuenta-empleado y enviar-notificacion', doc.
 // C7
 for (const p of PAQ) {
   const readme = existe(PM + p.dir + '/README.md') ? leer(PM + p.dir + '/README.md') : '';
-  check(`C7 ${p.n}: el README no da por aplicado en producción`, !/producci[oó]n[^\n|]*\|?\s*\**aplicad[ao]\b/i.test(readme.replace(/sin aplicar/gi, '')));
+  check(`C7 ${p.n}: el README da por aplicado en producción el 01/01/2027`,
+    /producci[oó]n[^\n]*aplicad[ao] el 01\/01\/2027/i.test(readme));
+  check(`C7 ${p.n}: el README ya no dice que falte aplicarlo en producción`,
+    !/producci[oó]n[^\n]{0,40}sin aplicar|Pendiente \(necesita permiso\)|necesita autorizaci[oó]n/i.test(readme));
 }
+
+// C8
+const D48 = 'docs/auditoria-apariencia/48_PUBLICACION_PRODUCCION.md';
+const d48 = existe(D48) ? leer(D48) : '';
+check('C8: el documento 48 no deja nada sin aplicar', d48 !== '' && !/sin aplicar|a medias/i.test(d48));
+for (const m of ['ap56_cargo_cocina', 'q18_ficha_propia_fichaje', 'q19_fichaje_hora_local', 'q22_arqueo_por_sesion', 'q29_devolucion_parcial_senal']) {
+  check(`C8: el documento 48 nombra ${m}`, d48.includes('`' + m + '`'));
+}
+check('C8: el documento 48 da la huella final de Q29', d48.includes('8528475ed2c0bd99ab6099a48c71cc3f'));
+check('C8: el documento 48 da crear-cuenta-empleado v15', /crear-cuenta-empleado[^\n]*v15/.test(d48));
+check('C8: el documento 48 da enviar-notificacion v10', /enviar-notificacion[^\n]*v10/.test(d48));
 
 console.log(`\nPUBQ_PLAN_PUBLICACION=${fallos ? 'FAIL' : 'PASS'}${fallos ? ` (${fallos})` : ''}`);
 process.exit(fallos ? 1 : 0);

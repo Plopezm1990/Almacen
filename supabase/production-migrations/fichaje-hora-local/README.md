@@ -68,4 +68,4 @@ Ejecutar la comprobación posterior: todas las columnas lógicas a `true` y las 
 
 - Rama: hecho y probado en PGlite (44 comprobaciones).
 - QA: aplicada el 01/01/2027. Previa y posterior bien; probada en QA-A2 (documento 42).
-- Producción: sin aplicar. Necesita autorización. Comprobación previa en producción (solo lectura) bien el 01/01/2027; ensayo en la copia local de producción bien. Ver `docs/auditoria-apariencia/47_PREPARAR_PUBLICACION.md`.
+- Producción: **aplicada el 01/01/2027**, con su comprobación previa y su posterior bien. Ver `docs/auditoria-apariencia/48_PUBLICACION_PRODUCCION.md`.

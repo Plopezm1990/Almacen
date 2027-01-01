@@ -62,7 +62,7 @@ Ejecutar `POSTFLIGHT_AP56_cargo_cocina_solo_lectura.sql`. Tienen que salir a `tr
 | Entorno | Estado |
 |---|---|
 | QA | **Aplicada el 26/12/2026.** Comprobación previa y posterior bien; permisos de las 12 funciones sin cambios. Funciones de servidor desplegadas (ver abajo) |
-| Producción | Pendiente (necesita permiso). Comprobación previa en producción (solo lectura) bien el 01/01/2027; ensayo en la copia local de producción bien. Ver `docs/auditoria-apariencia/47_PREPARAR_PUBLICACION.md`. |
+| Producción | **Aplicada el 01/01/2027.** Comprobación previa y posterior bien; nadie tiene todavía el cargo «Cocina». Funciones de servidor desplegadas: `crear-cuenta-empleado` v15 y `enviar-notificacion` v10 (ver abajo). Ver `docs/auditoria-apariencia/48_PUBLICACION_PRODUCCION.md`. |
 
 ## Funciones de servidor en QA: qué se desplegó
 
@@ -82,5 +82,12 @@ Para no quitar ni meter nada sin probar, en QA se desplegó **lo que ya había, 
 
 Cada archivo desplegado se comparó antes con la versión de git de la que salió (82ea5130, 01439bec y ff91046a): iguales salvo las líneas de «Cocina».
 
-**Antes de producción** hay que decidir qué versión de cada función se despliega allí. La diferencia entre la rama y lo desplegado es anterior a esta entrega.
+**En producción (01/01/2027)** se hizo lo mismo: lo que ya había, más «Cocina».
+
+| Función | Antes | Ahora | Único cambio |
+|---|---|---|---|
+| `crear-cuenta-empleado` | v14 | v15 | «Cocina» en los cargos válidos (la contraseña sigue en 6 letras mínimo, como antes) |
+| `enviar-notificacion` | v9 | v10 | «Cocina» recibe Stock bajo, Lote caducado y Lote a punto de caducar |
+
+Antes de desplegar se leyó cada función de producción y se comparó con git: `crear-cuenta-empleado` v14 era igual a 82ea5130, y `enviar-notificacion` v9 (con `_shared/tenant-scope.js`) igual a `main`. `verify_jwt` no cambió (true y false). `qa-crear-empleado` solo existe en QA.
 

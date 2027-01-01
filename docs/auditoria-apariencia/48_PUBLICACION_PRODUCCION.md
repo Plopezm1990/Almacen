@@ -1,6 +1,7 @@
 # 48 · Publicación en producción de Cocina, Q18, Q19, Q22 y Q29
 
-Fecha: 01/01/2027. Estado: **a medias. AP-56, Q18 y Q19 aplicadas en producción; Q22 y Q29 sin aplicar.**
+Fecha: 01/01/2027. Estado: **hecho en la base y en las funciones de servidor.** El programa se publica
+después con dos PR (rama → `main` → `release`); su resultado se apunta al final.
 Con autorización del propietario. Plan en [47 Preparar la publicación](47_PREPARAR_PUBLICACION.md).
 
 ## Migraciones
@@ -13,14 +14,37 @@ cual están en el repositorio, con el mismo nombre que en QA.
 | 1 | `ap56_cargo_cocina` | todo `true` | todo `true`: las 12 funciones con su huella, nadie con el cargo «Cocina» |
 | 2 | `q18_ficha_propia_fichaje` | todo `true` | todo `true`; huella final `471bab3ac156e5938566d390d27afab5`, la misma que en QA |
 | 3 | `q19_fichaje_hora_local` | todo `true` | todo `true`; huellas `1b0f0124…`, `d45b2ac7…` y `9527ecfb…`, las mismas que en QA |
-| 4 | `q22_arqueo_por_sesion` | todo `true` | **sin aplicar**: la confirmación caducó sin respuesta |
-| 5 | `q29_devolucion_parcial_senal` | — | sin aplicar |
+| 4 | `q22_arqueo_por_sesion` | todo `true` (pasada dos veces) | todo `true`; huella `d9a3f63f2aee075fc9f2a704837d927e`, la misma que en QA |
+| 5 | `q29_devolucion_parcial_senal` | todo `true` | todo `true`; huella `8528475ed2c0bd99ab6099a48c71cc3f`, la misma que en QA |
 
-Después de que caducara la confirmación de Q22 se comprobó, solo leyendo, que la base no cambió:
-el índice por día sigue, no hay índices de Q22 y la función del arqueo tiene la huella de antes.
+**Q22, primer intento.** La confirmación caducó sin respuesta y no se aplicó nada. Se comprobó, solo
+leyendo, que la base no cambió (el índice por día seguía, no había índices de Q22 y la función del arqueo
+tenía la huella de antes). Con un nuevo permiso del propietario se pasó otra vez la previa y se aplicó bien.
 
-## Pendiente
+**Comprobación final.** Las 19 funciones que tocan estas cinco migraciones tienen en producción la misma
+huella que en QA (leídas las dos el 01/01/2027).
 
-1. Q22 y Q29, con su previa y su posterior.
-2. Las dos funciones de servidor (`crear-cuenta-empleado` y `enviar-notificacion`).
-3. El programa: rama → `main` → `release`.
+## Funciones de servidor
+
+Se desplegó **lo que ya había en producción, más «Cocina»**, igual que en QA. Antes de desplegar se leyó
+cada función de producción y se comparó con git, byte a byte.
+
+| Función | Antes | Ahora | Único cambio | `verify_jwt` |
+|---|---|---|---|---|
+| `crear-cuenta-empleado` | v14 (igual a 82ea5130) | v15 | «Cocina» en los cargos válidos | `true`, sin cambio |
+| `enviar-notificacion` | v9 (igual a `main`) | v10 | «Cocina» recibe Stock bajo, Lote caducado y Lote a punto de caducar | `false`, sin cambio |
+
+- `_shared/tenant-scope.js` se desplegó igual que estaba.
+- La contraseña de las cuentas nuevas sigue pidiendo 6 letras como mínimo. El cambio a 8 de la rama no se
+  ha probado en QA y no se desplegó.
+- Después de desplegar se leyeron otra vez las dos funciones: tienen «Cocina» y nada más cambió.
+
+## Cómo deshacer
+
+- Migraciones: los cinco deshacer del paquete, en orden contrario (Q29 → Q22 → Q19 → Q18 → AP-56). Ver el 47.
+- Funciones de servidor: volver a desplegar el contenido de antes (82ea5130 para `crear-cuenta-empleado` y
+  `main` para `enviar-notificacion`).
+
+## Programa
+
+Pendiente en el momento de escribir esto: PR de la rama a `main`, y después de `main` a `release`.
