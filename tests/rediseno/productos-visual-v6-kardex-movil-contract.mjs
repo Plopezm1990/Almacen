@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 for (const archivo of ["fuente.js", "source-recovery/fuente-recuperado.js"]) {
   const src = fs.readFileSync(archivo, "utf8");
-  const i = src.indexOf("title: `Kardex \\u2014 ${p22.nombre}`");
+  const i = src.indexOf("title: `Movimientos \\u2014 ${p22.nombre}`");
   assert.ok(src.slice(i, i + 1500).includes('createElement("table", { className: "la-kardex-tabla w-full text-[12px]" }'), `${archivo}: V6 clase de la tabla del Kardex`);
 }
 const norm = fs.readFileSync("la-apariencia.css", "utf8").replace(/\s+/g, " ");

@@ -203,7 +203,8 @@ if (typeof M?.tokensDe === 'function') {
   const html = w.document.documentElement;
   const esperado = M.tokensDe({ diseno: 'claro', colores: CASOS['amarillo y rosa de la auditoría'] });
   const distintos = Object.entries(esperado).filter(([k, v]) => html.style.getPropertyValue(k).trim().toUpperCase() !== String(v).toUpperCase()).map(([k]) => k);
-  check('R1 al aplicar unos colores propios, la página recibe el juego completo calculado (25 colores)', distintos.length === 0 && Object.keys(esperado).length === 25, { distintos, total: Object.keys(esperado).length });
+  // AP-1B (AP-17): el juego lleva también --la-esquema (claro u oscuro, para color-scheme): 26.
+  check('R1 al aplicar unos colores propios, la página recibe el juego completo calculado (26 colores)', distintos.length === 0 && Object.keys(esperado).length === 26, { distintos, total: Object.keys(esperado).length });
   check('R2 el juego completo incluye error, aviso, correcto y el texto del menú', ['--c-red', '--c-amber', '--c-green', '--c-green-soft', '--c-on-chrome', '--c-red-fill', '--c-amber-fill'].every((k) => html.style.getPropertyValue(k)));
   M.aplicar({ diseno: 'pulso', paleta: 'ascua' }, 'prueba');
   check('R3 al cambiar a una paleta clara sobre un diseño oscuro, error y aviso cambian a los de fondo claro',

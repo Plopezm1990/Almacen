@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
+import { instalarFormatosAP3A } from '../helpers/ap3a-formatos-global.mjs'; // 3A: funciones comunes de nombres, dinero, fechas y plurales
 
 // El contrato compara fragmentos multilínea; normalizamos CRLF/LF para que
 // el resultado sea igual en Windows y en los runners Linux de CI.
@@ -16,7 +17,7 @@ const ctx = {
   todayISO: () => '2026-09-08',
   console
 };
-vm.createContext(ctx);
+vm.createContext(instalarFormatosAP3A(ctx));
 vm.runInContext(`${bloque}\nthis.crearLogicaNominas = crearLogicaNominas;`, ctx);
 const crear = ctx.crearLogicaNominas;
 

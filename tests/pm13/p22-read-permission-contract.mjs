@@ -22,9 +22,10 @@ for (const [nombre, texto] of [['fuente.js', fuente], ['edge-auth-patch.js', edg
 }
 
 assert.match(fuente, /PM13_PERSONAL_CONSULTAR[\s\S]{0,500}respuestaStorage\(key, \[\]\)/, 'fuente.js: Personal no autorizado devuelve colección vacía');
-assert.match(fuente, /PM13_FICHAJE_CONSULTAR[\s\S]{0,500}respuestaStorage\(key, \[\]\)/, 'fuente.js: Fichajes no autorizados devuelve colección vacía');
+// Q20: sin permiso de consultar fichajes solo llegan los propios (nunca los de otras personas).
+assert.match(fuente, /PM13_FICHAJE_CONSULTAR[\s\S]{0,300}fichajesDelPropioEmpleado\(key, contexto, shared\)/, 'fuente.js: Fichajes no autorizados devuelve solo los propios');
 assert.match(edge, /PM13_PERSONAL_CONSULTAR[\s\S]{0,500}respuestaStorage\(key, \[\]\)/, 'edge-auth-patch.js: Personal no autorizado devuelve colección vacía');
-assert.match(edge, /PM13_FICHAJE_CONSULTAR[\s\S]{0,500}respuestaStorage\(key, \[\]\)/, 'edge-auth-patch.js: Fichajes no autorizados devuelve colección vacía');
+assert.match(edge, /PM13_FICHAJE_CONSULTAR[\s\S]{0,300}fichajesDelPropioEmpleado\(key, contexto, shared\)/, 'edge-auth-patch.js: Fichajes no autorizados devuelve solo los propios');
 assert.match(edge, /obtener_contexto_operativo[\s\S]{0,250}p_local_id:\s*localIdSolicitado/, 'edge-auth-patch.js: contexto acotado al local solicitado');
 
 console.log('PM13_P22_READ_PERMISSION_CONTRACT=PASS');

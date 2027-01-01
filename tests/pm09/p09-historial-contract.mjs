@@ -23,7 +23,7 @@ yes(source.includes('"Trazabilidad de correcciones"'), 'UI_TRAZABILIDAD');
 yes(source.includes('["Todas", "Activas", "Anuladas", "Dev. parcial", "Dev. total"]'), 'FILTROS_ESTADO');
 yes(source.includes('v22.estado === "ACTIVA" && anularVenta'), 'ANULAR_SOLO_ACTIVA');
 yes(source.includes('etiquetaEstadoVentaHistorialPM09(v22.estado)'), 'TICKET_ESTADO_ACTUAL');
-yes(source.includes('fmt(v22.importe)') && source.includes('Total original'), 'TICKET_CONSERVA_ORIGINAL');
+yes(source.includes('eurAP3A(v22.importe)') && source.includes('Total original'), 'TICKET_CONSERVA_ORIGINAL');
 yes(source.includes('const total2 = ventasFiltradas.reduce((a22, v22) => a22 + (Number(v22.importeNetoGestion) || 0), 0);'), 'RESUMEN_USA_NETO');
 yes(!source.includes('setMovimientos((s2) => s2.filter((m22) => m22.ventaId'), 'SIN_BORRADO_HISTORICO');
 

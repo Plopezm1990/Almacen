@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import '../helpers/ap3a-formatos-global.mjs'; // 3A: funciones comunes de nombres, dinero, fechas y plurales
 
 const depsDir = process.env.CFG6E_UI_DEPS || process.env.CFG6_UI_DEPS;
 if (!depsDir) {
@@ -142,7 +143,7 @@ try {
     ok('A2 envía caja, sesión, terminal, categoría, motivo y día del servidor', !!alta && alta.params.p_empresa_id === E && alta.params.p_local_id === L && alta.params.p_caja_id === C && alta.params.p_session_id === S && alta.params.p_terminal_id === T && alta.params.p_currency_code === 'EUR' && alta.params.p_categoria === 'REPOSICION_CAJA' && alta.params.p_motivo === 'Preparar el servicio' && alta.params.p_operating_day === DIA, alta);
     ok('A3 no usa la RPC heredada', !env.llamadas.some((x) => x.nombre === 'registrar_movimiento_caja'), env.llamadas);
     ok('A4 sincroniza una fila ligada a sesión y categoría', env.movimientos().length === 1 && env.movimientos()[0].sessionId === S && env.movimientos()[0].categoria === 'REPOSICION_CAJA' && env.movimientos()[0].motivo === 'Preparar el servicio', env.movimientos());
-    ok('A5 audita la categoría y el importe confirmado', env.auditoria.length === 1 && env.auditoria[0].detalle === 'REPOSICION_CAJA de €12,50 \xB7 Cambio inicial', env.auditoria);
+    ok('A5 audita la categoría y el importe confirmado', env.auditoria.length === 1 && env.auditoria[0].detalle === 'REPOSICION_CAJA de 12,50\u00A0€ \xB7 Cambio inicial', env.auditoria);
   }
   {
     const env = entorno();

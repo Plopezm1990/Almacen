@@ -76,7 +76,7 @@ const src = fs.readFileSync('fuente.js', 'utf8');
 // ---- Negativo: sin contexto disponible (p.ej. "Todos los locales"), no se renderiza una
 // etiqueta vacía ni inventada -- el `&&` corto-circuita a false y no pinta nada. ----
 {
-  assert.match(src, /contextoActivoPM15 && \/\* @__PURE__ \*\/ import_react4\.default\.createElement\("div", \{ className: "text-\[11px\] mb-2", style: \{ color: C2\.inkSoft \} \}, "Local: ", contextoActivoPM15\)/);
+  assert.match(src, /contextoActivoPM15 && \/\* @__PURE__ \*\/ import_react4\.default\.createElement\("div", \{ className: "text-\[12px\] mb-2", style: \{ color: C2\.inkSoft \} \}, "Local: ", contextoActivoPM15\)/);
   console.log('P02_MEJ01_SIN_CONTEXTO_NO_PINTA_NADA=PASS');
 }
 

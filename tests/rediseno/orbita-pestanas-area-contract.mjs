@@ -25,6 +25,7 @@
 
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
+import '../helpers/ap3a-formatos-global.mjs'; // 3A: funciones comunes de nombres, dinero, fechas y plurales
 
 const ORDEN_MAQUETA = ['Inicio', 'Servicio', 'Caja y fiscalidad', 'Compras', 'Inventario', 'Equipo', 'Calidad', 'Informes', 'Organización', 'Sistema'];
 
@@ -39,7 +40,7 @@ function extraerModelo(texto, nombre) {
 
 function idsDelMenu(texto, nombre) {
   const ini = texto.indexOf('const itemsMeta = [');
-  const fin = texto.indexOf('].map((item) => ({ ...item, capacidadConsulta', ini);
+  const fin = texto.indexOf('].map((item) => ({ ...item, label: nombrePantallaAP3A(item.id), capacidadConsulta', ini);
   assert.ok(ini > 0 && fin > ini, `${nombre}: no se encuentra itemsMeta`);
   return [...texto.slice(ini, fin).matchAll(/\{ id: "([a-z_]+)", label:/g)].map((m) => m[1]);
 }

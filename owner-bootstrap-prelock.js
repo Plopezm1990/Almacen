@@ -541,9 +541,9 @@
 
   var estilo = document.createElement("style");
   estilo.id = "la-owner-bootstrap-prelock-style";
-  estilo.textContent =
+  estilo.textContent = "@layer base, componentes, disenos, impresion;@layer componentes{" +
     "html.la-installation-checking #root{visibility:hidden!important}" +
-    "html.la-installation-needs-setup #root{display:none!important}";
+    "html.la-installation-needs-setup #root{display:none!important}" + "}"; // AP-5D: en capa
   (document.head || document.documentElement).appendChild(estilo);
   document.documentElement.classList.add("la-installation-checking");
 })();

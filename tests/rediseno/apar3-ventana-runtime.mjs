@@ -25,6 +25,7 @@ import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import '../helpers/ap3a-formatos-global.mjs'; // 3A: funciones comunes de nombres, dinero, fechas y plurales
 
 const depsDir = process.env.CFG6E_UI_DEPS || process.env.CFG6_UI_DEPS;
 if (!depsDir) {
@@ -243,7 +244,7 @@ const rgb = (hex) => `rgb(${parseInt(hex.slice(1, 3), 16)}, ${parseInt(hex.slice
   const css = q(w, '#la-ed-estilos')?.textContent || '';
   const movil = css.match(/@media\s*\(max-width:\s*860px\)\s*\{([\s\S]*?)\}\s*\}/)?.[1] || '';
   check('A17b en pantalla estrecha las columnas no se encogen (la vista previa quedaba en 21 px)', /\.la-ed \.la-ed-col\{[^}]*flex-shrink:0/.test(movil), movil.slice(0, 300));
-  check('A17 en pantalla estrecha la vista previa va arriba, fija y de 212 px', /\.la-ed-col-previa\{[^}]*position:sticky/.test(movil) && /\.la-ed-col-previa\{[^}]*order:-1/.test(movil) && /\.la-ed-col-previa\{[^}]*max-height:212px/.test(movil), movil.slice(0, 400));
+  check('A17 en pantalla estrecha la vista previa va arriba, fija y de 120 px (AP-4B)', /\.la-ed-col-previa\{[^}]*position:sticky/.test(movil) && /\.la-ed-col-previa\{[^}]*order:-1/.test(movil) && /\.la-ed-col-previa\{[^}]*max-height:120px/.test(movil), movil.slice(0, 400));
 }
 
 /* ------------------------------------------------------------------ A26 */

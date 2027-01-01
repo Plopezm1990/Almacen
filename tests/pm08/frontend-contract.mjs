@@ -88,7 +88,10 @@ const checks = {
   movimiento_importe_positivo: movimientosCaja.includes('imp <= 0'),
   // Nombre de variable agnóstico (a2 en origen, a22 tras un renombrado
   // del empaquetador): lo que importa es la condición en sí.
-  movimiento_bloquea_arqueo_activo: /\w+\.estado !== "ANULADO"/.test(movimientosCaja),
+  // Q22: la condición vive en la pieza común arqueoActivoQueBloqueaQ22 (un arqueo por sesión y día), que
+  // también mira estado !== "ANULADO".
+  movimiento_bloquea_arqueo_activo: /\w+\.estado !== "ANULADO"/.test(movimientosCaja)
+    || (movimientosCaja.includes('arqueoActivoQueBloqueaQ22(arqueos,') && /function arqueoActivoQueBloqueaQ22\([^)]*\) \{[^}]*\.estado !== "ANULADO"/.test(source)),
   movimiento_sin_borrado_fisico: !movimientosCaja.includes('setMovimientosCaja((s2) => s2.filter'),
   movimiento_reverso_con_motivo: movimientosCaja.includes('if (!motivoLimpio)'),
 
@@ -127,7 +130,7 @@ const checks = {
   ui_arqueo_limpia_fecha_sin_borrador: uiArqueo.includes('reemplazarDenominaciones({}, false);') && uiArqueo.includes('setModoConteo("manual");') && uiArqueo.includes('setNotas("");'),
   ui_arqueo_imagenes_euro_locales: uiArqueo.includes('./assets/euro/banknotes/banknote-') && uiArqueo.includes('./assets/euro/coins/coin-') && uiArqueo.includes('onError'),
   ui_arqueo_assets_euro_presentes: euroAssetNames.every((name) => fs.existsSync(name)) && euroCredits.includes('Banco Central Europeo') && euroCredits.includes('Comisión Europea'),
-  ui_arqueo_subtotal_denominacion: uiArqueo.includes('Subtotal: \\u20AC') && uiArqueo.includes('data-denominacion-valor'),
+  ui_arqueo_subtotal_denominacion: uiArqueo.includes('Subtotal: ${eurAP3A(') && uiArqueo.includes('data-denominacion-valor'),
   ui_arqueo_controles_tactiles_amplios: uiArqueo.includes('minWidth: 48') && uiArqueo.includes('minHeight: 48'),
   ui_arqueo_denominaciones_tactiles: uiArqueo.includes('role: "tablist"') && uiArqueo.includes('Billetes en euros') && uiArqueo.includes('Monedas en euros') && uiArqueo.includes('Tocar para añadir moneda') && uiArqueo.includes('Tocar para añadir billete'),
   ui_arqueo_denominaciones_editables: uiArqueo.includes('inputMode: "numeric"') && uiArqueo.includes('Cantidad de ${esMoneda ? "monedas" : "billetes"}') && uiArqueo.includes('reemplazarDenominaciones({ ...denominacionesActualesRef.current'),

@@ -147,7 +147,8 @@ const baseEntrada = { empleadoId: 'a1', fecha: '2026-09-06', tipo: 'entrada', ho
   const resultado = await remoto.nueva().fichar('a1', 'entrada');
   assert.equal(resultado.ok, false);
   assert.equal(resultado.incierto, false, 'un rechazo explícito del servidor no es un estado incierto');
-  assert.equal(resultado.error, 'FICHAJE_YA_ABIERTO', 'el motivo del rechazo no se descarta');
+  // Q21: el motivo no se descarta, pero se da en una frase clara, nunca el código en crudo.
+  assert.equal(resultado.error, 'Ya tienes una entrada abierta. Ficha la salida.', 'el motivo del rechazo no se descarta y se explica');
   assert.equal(remoto.estado.length, 0, 'no hay efecto local parcial');
 }
 
@@ -161,7 +162,8 @@ const baseEntrada = { empleadoId: 'a1', fecha: '2026-09-06', tipo: 'entrada', ho
   const resultado = await remoto.nueva().fichar('a1', 'entrada');
   assert.equal(resultado.ok, false);
   assert.equal(resultado.incierto, false);
-  assert.equal(resultado.error, 'network down');
+  // Q21: el fallo de conexión se explica con una frase clara, no con el texto técnico.
+  assert.equal(resultado.error, 'No hay conexión con el servidor. Comprueba la red e inténtalo de nuevo.');
   assert.equal(remoto.estado.length, 0);
 }
 

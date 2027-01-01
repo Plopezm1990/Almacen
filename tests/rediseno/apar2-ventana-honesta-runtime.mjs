@@ -72,11 +72,11 @@ function nuevaPagina() {
 const bloqueDe = (w, id) => w.document.querySelector(`[data-la-ed-bloque="${id}"]`);
 const pulsado = (w, id) => {
   const bloque = bloqueDe(w, id);
-  return bloque ? [...bloque.querySelectorAll('.la-ed-opcion[aria-pressed="true"]')].map((b) => b.querySelector('span').textContent) : null;
+  return bloque ? [...bloque.querySelectorAll('.la-ed-opcion[aria-pressed="true"]')].map((b) => b.querySelector(':scope > span:not(.la-ed-mini)').textContent) : null;
 };
 const opcion = (w, id, nombre) => {
   const bloque = bloqueDe(w, id);
-  return bloque && [...bloque.querySelectorAll('.la-ed-opcion')].find((b) => b.querySelector('span').textContent === nombre);
+  return bloque && [...bloque.querySelectorAll('.la-ed-opcion')].find((b) => b.querySelector(':scope > span:not(.la-ed-mini)').textContent === nombre);
 };
 const botonAplicar = (w) => w.document.querySelector('[data-la-ed-accion="aplicar"]');
 const valorCampo = (w, campo) => w.document.getElementById('la-ed-' + campo)?.value?.toUpperCase();

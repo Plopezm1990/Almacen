@@ -585,7 +585,9 @@
          operativo. Pase conserva sus datos reales, pero no debe desplazar el
          encabezado/indicadores del panel principal al primer lugar del DOM. */
       var ancla = destino.querySelector(":scope > .la-panel-diseno") ||
-        destino.querySelector(":scope > .la-ui-card") || destino.firstElementChild;
+        destino.querySelector(":scope > .la-ui-card") ||
+        /* AP-1B: el h1 oculto de la pantalla va primero en main; no cuenta como bloque. */
+        destino.querySelector(":scope > :not(#la-titulo-pantalla)");
       if (ancla && ancla.nextSibling) destino.insertBefore(nodo, ancla.nextSibling);
       else if (ancla) destino.appendChild(nodo);
       else destino.appendChild(nodo);

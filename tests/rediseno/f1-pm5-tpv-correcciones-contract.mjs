@@ -52,7 +52,7 @@ for (const marca of [
   assert.match(fuente, /select\("id,estado,version,caja_id"\)/, 'el contexto del cierre debe leer caja_id de la sesión');
   assert.match(
     fuente,
-    /localId: localActivoId \|\| "",\s*localNombre: \(locales\.find\(\(l22\) => l22\.id === localActivoId\) \|\| \{\}\)\.nombre \|\| "",\s*irACierreCaja:/,
+    /localId: localActivoId \|\| "",\s*localNombre: \(locales\.find\(\(l22\) => l22\.id === localActivoId\) \|\| \{\}\)\.nombre \|\| "",\s*renderAbrirCerrarCaja:/,
     'la App debe pasar el local activo y su nombre al arqueo',
   );
   assert.match(fuente, /const nombresPM5 = await nombresContextoCierrePM5\(contexto\);/);
@@ -268,8 +268,9 @@ for (const marca of [
   assert.doesNotMatch(fuente, /no se ha podido guardar \(", fallosGuardado\[0\]\.key/);
   assert.match(fuente, /productos: "catálogo de productos"/);
   // Las capas cambiadas llevan marca nueva para que el CDN no sirva la anterior.
-  // La versión de carga del parche cambia con cada arreglo suyo (F1-01 el 14/12; D-19, 2.ª parte, el 21/12).
-  assert.match(index, /edge-auth-patch\.js\?v=d19b-apunte-modo-local-20261221/);
+  // La versión de carga del parche cambia con cada arreglo suyo (F1-01 el 14/12; D-19, 2.ª parte, el 21/12;
+  // cargo «Cocina», AP-56, el 26/12).
+  assert.match(index, /edge-auth-patch\.js\?v=(d19b-apunte-modo-local-20261221|ap56-cargo-cocina-20261226|qaf-20270101|q18-20270101|q19-20270101|q22-20270101|q23-20270101|q24-20270101)/);
 }
 
 // ------------------------------------------------------------------ F1-04
@@ -332,7 +333,7 @@ for (const marca of [
 
   // Diseño: «Categorías» no se superpone a la lista y «SALA» no se parte.
   assert.match(fuente, /\)\), !cajaOrbita && presentacionCategorias\.puedeConfigurar \? \/\* @__PURE__ \*\/ import_react4\.default\.createElement\(Btn, \{ small: true, variant: "ghost", onClick: abrirEditorCategorias, claseExtra: "shrink-0 whitespace-nowrap" \}, "Categor\\u00edas"\) : null\), flechaCategoriasCaja\(1\), cajaOrbita && presentacionCategorias\.puedeConfigurar/);
-  assert.match(fuente, /"text-\[10px\] font-semibold uppercase tracking-wide whitespace-nowrap shrink-0", style: \{ color: C2\.accent \}, "data-tpv-modo-etiqueta": "1" \}, esRapida \? "MOSTRADOR" : "SALA"\)/);
+  assert.match(fuente, /"text-\[12px\] font-semibold uppercase tracking-wide whitespace-nowrap shrink-0", style: \{ color: C2\.accent \}, "data-tpv-modo-etiqueta": "1" \}, esRapida \? "MOSTRADOR" : "SALA"\)/);
 
   // Descuentos y cortesías sin «A09» visible.
   const visibles = [...fuente.matchAll(/"((?:[^"\\\n]|\\.){0,300})"/g)].map((m) => m[1]).filter((t) => t.includes('A09') && t.includes(' '));
@@ -393,7 +394,7 @@ for (const marca of [
     assert.match(texto, /iniciarCierreSesionCajaA10, confirmarCierreProvisionalA10, finalizarCierreSesionCajaA10, reabrirCierreProvisionalA10, consultarCierreCajaA10: consultarCierreCajaA10Directo/, nombre);
     // Sin sesión abierta se distingue de «no identificada».
     assert.match(texto, /\? "Sin sesi\\xF3n abierta" : "No identificada"\)/, nombre);
-    assert.match(texto, /ni un cierre que consultar\. Para empezar, usa «Abrir sesión de caja»\./, nombre);
+    assert.match(texto, /ni un cierre que consultar\. Para empezar, usa «Abrir caja»\./, nombre);
   }
 }
 

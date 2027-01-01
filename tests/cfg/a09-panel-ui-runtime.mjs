@@ -234,7 +234,7 @@ try {
     await clic(botonDe(tarjetaDescuento(), 'Abrir'));
     await esperar(250);
     alerta = tarjetaDescuento()?.querySelector('[role="alert"]');
-    ok('D2 un error al leer los descuentos aplicados sale como texto (no «[object Object]») y la carga termina', !!alerta && !alerta.textContent.includes('[object Object]') && alerta.textContent.includes('fallo_de_red_inesperado') && !!botonDe(tarjetaDescuento(), 'Actualizar'), alerta?.textContent);
+    ok('D2 un error al leer los descuentos aplicados sale como texto (no «[object Object]») y la carga termina', !!alerta && !alerta.textContent.includes('[object Object]') && alerta.textContent.includes('El servidor no ha podido terminar la operación') && !alerta.textContent.includes('fallo_de_red_inesperado') && !!botonDe(tarjetaDescuento(), 'Actualizar'), alerta?.textContent);
   }
   {
     // la propia carga se puede repetir con «Actualizar»

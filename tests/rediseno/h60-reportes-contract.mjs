@@ -12,6 +12,7 @@ import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import '../helpers/ap3a-formatos-global.mjs'; // 3A: funciones comunes de nombres, dinero, fechas y plurales
 
 const depsDir = process.env.CFG6E_UI_DEPS || process.env.CFG6_UI_DEPS;
 if (!depsDir) {
@@ -71,7 +72,9 @@ const base = ['Card', 'SectionTitle', 'Btn', 'Input', 'Field', 'Modal', 'Empty',
   // INV-18 (23/12/2026): el valor del inventario dice «Sin coste» si falta el coste.
   'costeConocidoINV18', 'textoValorINV18', 'notaSinCosteINV18',
   // APAR-4 (26/12/2026): la cabecera impresa usa el logo para el papel o, sin él, el nombre del negocio.
-  'logoParaPapelAPAR4', 'NOMBRE_PROYECTO'];
+  'logoParaPapelAPAR4', 'NOMBRE_PROYECTO',
+  // AP-5D (01/01/2027): los <style> de las pantallas van en la capa «componentes».
+  'enCapa5D'];
 const import_react4 = Object.assign({ default: React }, React);
 const codigo = base.map((n) => { const t = extraer(n); if (!t) throw new Error('falta ' + n); return t; }).join('\n') + '\n' + b59 + '\n' + bFuente +
   '\nreturn { Reportes, estadoRotacionH60, diasTextoH60, numeroH60, nivelMargenH60 };';

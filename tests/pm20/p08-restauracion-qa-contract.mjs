@@ -21,7 +21,8 @@ function extraerRango(iniMarcador, finMarcador) {
 
 // datosDelNegocio + SETTERS + NOMBRES + las 7 funciones de respaldo/restauración, tal
 // cual existen en el bundle real (no una reconstrucción aproximada).
-const NUCLEO = extraerRango('function datosDelNegocio() {', 'function exportarExcelGeneral(');
+// AP-5E: exportarExcelGeneral pasó a async (espera a la librería de Excel); la marca incluye el «async».
+const NUCLEO = extraerRango('function datosDelNegocio() {', 'async function exportarExcelGeneral(');
 
 // Lista real de claves que datosDelNegocio/SETTERS/NOMBRES declaran, extraída del propio
 // bundle (no inventada) para poder fabricar el entorno mínimo que necesitan.

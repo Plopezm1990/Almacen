@@ -20,6 +20,7 @@ import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fuenteConMotorINV31 } from '../helpers/motor-stock-inv31.mjs';
+import '../helpers/ap3a-formatos-global.mjs'; // 3A: funciones comunes de nombres, dinero, fechas y plurales
 
 const depsDir = process.env.CFG6E_UI_DEPS || process.env.CFG6_UI_DEPS;
 if (!depsDir) {
@@ -73,7 +74,7 @@ for (const [nombre, t] of [['fuente', fuente], ['espejo', espejo]]) {
     /createElement\(\s*FichasCosto,\s*\{[^}]*empresaId: empresaDelLocalActivo\?\.id \|\| null,\s*localActivoId,\s*esPropietario: esPropietarioPM29/.test(t));
   check(`E2 [${nombre}] una ficha nueva empieza «Se fabrica antes»`, extraer(t, 'fichaVacia').includes('modoVenta: "FABRICADO"'));
 }
-check('E3 index.html carga la versión nueva de fuente.js', /fuente\.js\?v=(inv13f-20261224|inv13v-20261224|inv13c-20261224|inv13p5-20261224|inv13p6-20261224|inv13p8-20261224|inv33p1-20261225|inv24p1-20261225|inv33s1-20261225|inv22f1-20261225|inv14l1-20261225|f5e5h1-20261225|f5e6h1-20261225|lst1-20261226|inv27-20261226|apar1-20261226|apar2-20261226|apar3-20261226|apar4-20261226|apar5-20261226)/.test(indexHtml), (indexHtml.match(/fuente\.js\?v=[^"']+/) || [])[0]);
+check('E3 index.html carga la versión nueva de fuente.js', /fuente\.js\?v=(inv13f-20261224|inv13v-20261224|inv13c-20261224|inv13p5-20261224|inv13p6-20261224|inv13p8-20261224|inv33p1-20261225|inv24p1-20261225|inv33s1-20261225|inv22f1-20261225|inv14l1-20261225|f5e5h1-20261225|f5e6h1-20261225|lst1-20261226|inv27-20261226|apar1-20261226|apar2-20261226|apar3-20261226|apar4-20261226|apar5-20261226|ap1a-20261226|ap1b-20261226|ap2a-20261226|ap2b-20261226|ap2c-20261226|ap2d-20261226|ap2d2-20261226|ap56-20261226|ap2e-20261226|ap2f-20261226|ap3a-20261226|ap3b-20261226|ap3c-20261226|ap3d-20261226|ap4a-20261227|ap4b-20261227|ap4c-20261227|ap4d-20261227|ap4e-20261227|ap5a-20261231|ap5b-20261231|ap5c-20261231|ap5d-20261231|ap5e-20270101|qaf-20270101|q18-20270101|q19-20270101|q22-20270101|q23-20270101|q24-20270101|q31-20270101)/.test(indexHtml), (indexHtml.match(/fuente\.js\?v=[^"']+/) || [])[0]);
 
 // ---------- montaje ----------
 const import_react4 = Object.assign({ default: React }, React);
@@ -81,7 +82,9 @@ const import_react4 = Object.assign({ default: React }, React);
 const SELECTOR = ['CLAVE_RECIENTES_F5E3', 'normalizarBusquedaF5E3', 'buscarProductosF5E3', 'leerRecientesF5E3', 'guardarRecienteF5E3', 'SelectorProductoF5E3'];
 // Otros costes, alérgenos y ficha técnica van en secciones que se abren (INV-22, fase 5 entrega 4): se montan las reales.
 const SECCIONES_F5E4 = ['ALERGENOS', 'PALABRAS_ALERGENO', 'sugerirAlergenosDeTexto', 'resumenAlergenosF5E4', 'SeccionPlegableF5E4', 'alergenosDeRecetaF5E4', 'resumenOtrosCostesRecetaF5E4', 'resumenFichaTecnicaF5E4'];
-const reales = ['Card', 'Btn', 'Input', 'Field', 'Empty', 'SectionTitle', 'Pill2', 'InputCalc', 'C2', 'fmt', 'SECCIONES_FICHAS', 'fichaVacia', 'FichasCosto', ...SELECTOR, ...SECCIONES_F5E4, ...NUEVAS];
+// 3B (AP-67): la explicación larga va en «Cómo funciona» (AyudaAP3B), que se monta real.
+// 4A (AP-37, AP-76): la chapa usa su fondo suave y el filtro «Todas», el aspecto «elegido»: se montan las piezas reales.
+const reales = ['Card', 'Btn', 'Input', 'Field', 'Empty', 'SectionTitle', 'AyudaAP3B', 'fondoSuaveAP4A', 'estiloElegidoAP4A', 'Pill2', 'InputCalc', 'C2', 'fmt', 'SECCIONES_FICHAS', 'fichaVacia', 'FichasCosto', ...SELECTOR, ...SECCIONES_F5E4, ...NUEVAS];
 const stubs = `
 const Plus = () => null, ChevronRight = () => null, Trash2 = () => null, TriangleAlert = () => null, X2 = () => null, Search = () => null, ScanBarcode = () => null, EscanerCodigoBarras = () => null;
 const SelectorAlergenos = () => null;

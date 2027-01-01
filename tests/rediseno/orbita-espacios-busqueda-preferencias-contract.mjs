@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import '../helpers/ap3a-formatos-global.mjs'; // 3A: funciones comunes de nombres, dinero, fechas y plurales
 
 const fuente = fs.readFileSync('fuente.js', 'utf8');
 const shell = fs.readFileSync('la-orbita-shell.js', 'utf8');

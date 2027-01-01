@@ -56,7 +56,17 @@ const COSTO_PERMITIDO = new Set(['costo sin iva']);
 
 const dec = (s) => s.replace(/\\x([0-9A-Fa-f]{2})|\\u([0-9A-Fa-f]{4})/g, (_, a, b) => String.fromCharCode(parseInt(a || b, 16)));
 
-function tablas(texto) {
+function tablas(textoOriginal) {
+  // 3A (AP-31): los nombres de pantalla salen de una lista única (NOMBRES_PANTALLA_AP3A).
+  // Se resuelven las llamadas nombrePantallaAP3A("id") a su texto antes de leer las listas.
+  const iNom = textoOriginal.indexOf('var NOMBRES_PANTALLA_AP3A = Object.freeze({');
+  const nom = {};
+  if (iNom >= 0) {
+    const bloque = textoOriginal.slice(iNom, textoOriginal.indexOf('});', iNom));
+    for (const m of bloque.matchAll(/([a-z_]+): "([^"]+)"/g)) nom[m[1]] = m[2];
+  }
+  const texto = textoOriginal.replace(/nombrePantallaAP3A\("([a-z_]+)"\)(?: \|\| "[^"]*")?/g, (_, id) => `"${nom[id] || ''}"`);
+  const menuUsaLista = texto.includes('label: nombrePantallaAP3A(item.id)');
   const t = {};
   const poner = (id, lista, valor) => { (t[id] ||= {})[lista] = dec(valor); };
   const cap2id = {};
@@ -64,7 +74,7 @@ function tablas(texto) {
   let i = texto.indexOf('var CONFIG_PANTALLAS_ROL'); let j = texto.indexOf('];', i);
   for (const m of texto.slice(i, j).matchAll(/\["(ABC_PANTALLA_[A-Z_]+)", "([^"]+)"\]/g)) poner(cap2id[m[1]] || m[1], 'rol', m[2]);
   i = texto.lastIndexOf('[', texto.indexOf('{ id: "resumen_almacen", label:')); j = texto.indexOf('];', i);
-  for (const m of texto.slice(i, j).matchAll(/\{ id: "([a-z_]+)", label: "([^"]+)"/g)) poner(m[1], 'menu', m[2]);
+  for (const m of texto.slice(i, j).matchAll(/\{ id: "([a-z_]+)", label: "([^"]+)"/g)) poner(m[1], 'menu', menuUsaLista && nom[m[1]] ? nom[m[1]] : m[2]);
   i = texto.indexOf('const AREAS_ORBITA = ['); j = texto.indexOf('];', i);
   const areas = {};
   for (const linea of texto.slice(i, j).split('\n')) {

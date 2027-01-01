@@ -42,7 +42,7 @@ for (const archivo of ["fuente.js", "source-recovery/fuente-recuperado.js"]) {
   assert.equal(fecha({ fecha: "2026-12-21" }), "21/12/2026");
   assert.equal(fecha({}), "");
 
-  const iK = src.indexOf("title: `Kardex \\u2014 ${p22.nombre}`");
+  const iK = src.indexOf("title: `Movimientos \\u2014 ${p22.nombre}`");
   const kardex = src.slice(iK, iK + 8000);
   assert.ok(kardex.includes("}, fechaKardexV6(m22))"), `${archivo}: V6 el Kardex usa fechaKardexV6`);
   // INV-13 (paso 4): la llamada puede pasar también el nombre de los productos, para «Venta con receta · plato».
@@ -55,6 +55,8 @@ for (const archivo of ["fuente.js", "source-recovery/fuente-recuperado.js"]) {
   // V8
   const iBtn = src.indexOf("function Btn({ children, onClick,");
   const btn = src.slice(iBtn, src.indexOf("function LinkBtn(", iBtn));
-  assert.ok(btn.includes('filter: disabled ? "grayscale(1)" : void 0'), `${archivo}: V8 desactivado en gris`);
+  // AP-1B (AP-49): el desactivado ya no se apaga con opacidad y gris (bajaba del contraste
+  // mínimo); ahora es fondo de tarjeta, texto secundario y borde discontinuo.
+  assert.ok(btn.includes('...(disabled ? { background: C2.surface, color: C2.inkSoft, border: `1px dashed ${C2.borderControl}` } : null)') && !btn.includes('grayscale'), `${archivo}: V8 desactivado legible y distinto`);
 }
 console.log("PRODUCTOS_VISUAL_V1_V8=PASS");

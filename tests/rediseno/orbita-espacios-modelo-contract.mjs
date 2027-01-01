@@ -3,6 +3,7 @@
 
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
+import '../helpers/ap3a-formatos-global.mjs'; // 3A: funciones comunes de nombres, dinero, fechas y plurales
 
 function extraerModelo(texto, nombre) {
   const ini = texto.indexOf('const AREAS_ORBITA = [');

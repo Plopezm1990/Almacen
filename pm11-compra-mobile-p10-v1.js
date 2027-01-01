@@ -83,7 +83,7 @@
 
   var style = document.createElement('style');
   style.id = 'pm11-compra-mobile-p10-v1-style';
-  style.textContent = css;
+  style.textContent = "@layer base, componentes, disenos, impresion;@layer componentes{" + css + "}"; // AP-5D: en capa
   document.head.appendChild(style);
 
   function norm(v) {

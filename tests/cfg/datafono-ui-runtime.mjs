@@ -53,7 +53,7 @@ if (mod.PanelDatafonoTpv && mod.CuadreDatafonoArqueo) {
   let respuesta = { ok: true };
   const alDeclarar = async (x) => { llamadas.push(x); return respuesta; };
   await montar(React.createElement(mod.PanelDatafonoTpv, { importe: 12.5, alDeclarar }));
-  ok('A1 dice cuánto hay que cobrar en el datáfono', /Cobra €12[.,]50 en el datáfono/.test(raizEl().textContent), raizEl().textContent);
+  ok('A1 dice cuánto hay que cobrar en el datáfono', /Cobra 12,50\u00A0€ en el datáfono/.test(raizEl().textContent), raizEl().textContent);
   await escribir(document.querySelector('input'), '004512');
   await clic('Cobrado en el datáfono');
   ok('A2 «Cobrado» declara el cobro con la referencia', llamadas.length === 1 && llamadas[0].hecho === true && llamadas[0].referencia === '004512', llamadas);
@@ -77,7 +77,7 @@ if (mod.PanelDatafonoTpv && mod.CuadreDatafonoArqueo) {
   ok('A7 dos pulsaciones seguidas declaran una sola vez', llamadas.length === 1, llamadas.length);
   await act(async () => soltar({ ok: true }));
   await montar(React.createElement(mod.PanelDatafonoTpv, { importe: 3, devolucion: true, alDeclarar }));
-  ok('A8 en una devolución los textos son de devolución', /Devuelve €3[.,]00 en el datáfono/.test(raizEl().textContent) && !!boton('Devuelto en el datáfono') && !!boton('No se ha devuelto'));
+  ok('A8 en una devolución los textos son de devolución', /Devuelve 3,00\u00A0€ en el datáfono/.test(raizEl().textContent) && !!boton('Devuelto en el datáfono') && !!boton('No se ha devuelto'));
 
   // B. Cuadre del arqueo.
   let rpc = [];
