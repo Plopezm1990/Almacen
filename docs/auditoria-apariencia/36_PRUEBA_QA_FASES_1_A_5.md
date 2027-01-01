@@ -118,7 +118,24 @@ dada de baja (qaf1cajero20261212). Al acabar se quitó la unión y la ficha volv
 
 ## Al terminar
 
-- La cuenta de pruebas volvió a Propietario con todos los locales.
-- **Pendiente:** desactivarla y hacer la foto final de QA. El servidor pidió confirmación y no
-  llegó respuesta; se hará en cuanto la des.
-- La contraseña de la cuenta se borró del equipo de trabajo.
+- La cuenta de pruebas volvió a Propietario con todos los locales y después se desactivó: acceso
+  cerrado hasta 2100, contraseña cambiada por una al azar, perfil y permiso de empresa inactivos y
+  sesiones borradas.
+- La contraseña se borró del equipo de trabajo.
+
+### Foto de QA antes y después
+
+| Dato | Antes | Después | |
+|---|---|---|---|
+| Existencias de QA-A1 | cabe32fb… | cabe32fb… | Igual |
+| Movimientos de QA-A1 | 1.588 | 1.588 | Igual |
+| Registros de QA-A1 | 899 | 899 | Igual |
+| Pagos de QA-A1 | 98 | 98 (misma huella) | Igual |
+| Sesión 42a7063b de QA-A1 | Cierre provisional | Cierre provisional | Igual |
+| Datos de la empresa guardados en el servidor | 3d6dca3d… | 3d6dca3d… | Igual |
+| Albaranes, lotes y fichajes | 11, 4 y 10 | 11, 4 y 10 | Igual |
+| Apariencia | Órbita, revisión 42 | Órbita, revisión 42 | Igual |
+| Movimientos de QA-A2 | 120 | 124 | Las 4 ventas de agua |
+| Pagos de QA-A2 | 64 | 68 | Los 4 cobros de esas ventas |
+| Existencias de QA-A2 | 7780a61a… | a89c54a6… | 4 aguas menos |
+| Último movimiento | 1890 | 1895 | 1891 y 1893 a 1895 son las ventas; el 1892 es la venta que falló a propósito (error 500) y no se guardó |
