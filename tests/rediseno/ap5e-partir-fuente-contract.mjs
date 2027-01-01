@@ -126,7 +126,7 @@ for (const [nombre, t] of [['fuente', fuente], ['espejo', espejo]]) {
 /* ------------------------------------------------------------------ P · publicar */
 check('P1 el build exige fuente-documentos.js', /'fuente-documentos\.js',/.test(build));
 check('P2 _headers: fuente-documentos.js se revisa siempre (no-cache)', /\/fuente-documentos\.js\n  Cache-Control: no-cache, must-revalidate/.test(headers));
-check('P3 index.html pide la versión ap5e del programa', /fuente\.js\?v=ap5e-\d{8}/.test(index));
+check('P3 index.html pide la versión ap5e del programa', /fuente\.js\?v=(ap5e|qaf)-\d{8}/.test(index));
 
 console.log(fallos ? `\n${fallos} comprobaciones fallan` : '\nTodo correcto');
 process.exit(fallos ? 1 : 0);

@@ -21,7 +21,7 @@ const src = fs.readFileSync('fuente.js', 'utf8');
   assert.ok(ini >= 0, 'no se encontró el diálogo de revertir aplicación duplicada');
   const dialogo = src.slice(ini, src.indexOf('resultadoRevertir && ', ini));
 
-  assert.match(dialogo, /"Conteo del ", activo\.fecha \|\| "\(sin fecha\)"/,
+  assert.match(dialogo, /"Conteo del ", activo\.fecha \? fechaListaAP3A\(activo\.fecha\) : "\(sin fecha\)"/,
     'el diálogo tiene que nombrar el conteo que se va a revertir, con su fecha');
   assert.match(dialogo, /activo\.responsables && activo\.responsables\.contadoPor/,
     'y quién lo contó, que es lo que distingue dos conteos del mismo día');

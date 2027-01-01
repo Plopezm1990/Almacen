@@ -590,7 +590,7 @@
     } catch (e) {}
     if (!window.__nubeActiva && equipoReclamado) {
       // D-19 (21/12/2026): en un equipo donde ya entró una cuenta, el modo local no guarda los datos de la empresa.
-      el.style.background = "#B08228";
+      el.style.background = "#7A5A12"; // QAF: el ámbar #B08228 daba 2,99:1 con la transparencia; este da 5:1
       el.style.color = "#fff";
       el.textContent = "Sin sesión · los datos de la empresa no se guardan";
     } else if (!window.__nubeActiva) {
@@ -600,7 +600,7 @@
         ? "Guardado en este equipo · " + sinSubir + " sin subir"
         : "Guardado en este equipo";
     } else if (sinSubir > 0) {
-      el.style.background = "#B08228";
+      el.style.background = "#7A5A12"; // QAF: el ámbar #B08228 daba 2,99:1 con la transparencia; este da 5:1
       el.style.color = "#fff";
       el.textContent = "Subiendo " + sinSubir + "…" +
         (soloLocal > 0 ? " · " + soloLocal + " solo en este equipo" : "");
