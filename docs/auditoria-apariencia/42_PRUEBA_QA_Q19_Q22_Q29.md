@@ -129,5 +129,5 @@ Foto final comparada con la de antes:
 
 ## Lo que queda (necesita tu permiso)
 
-- Ver en QA los arreglos de Q31, Q32 y Q33 ([43](43_ARREGLOS_Q31_Q32_Q33.md)). Q34 es menor y sigue abierto.
+- ~~Ver en QA los arreglos de Q31, Q32 y Q33~~: hecho en el [44](44_PRUEBA_QA_Q31_Q32_Q33.md). Q34 es menor y sigue abierto.
 - Publicar el programa y llevar a producción las migraciones Q18, Q19, Q22 y Q29, además de la de Cocina.

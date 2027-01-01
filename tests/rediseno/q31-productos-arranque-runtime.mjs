@@ -29,9 +29,17 @@ function check(nombre, ok, detalle = "") {
   console.log(`${ok ? "[OK]  " : "[FAIL]"} ${nombre}${!ok && detalle !== "" ? " — " + (typeof detalle === "string" ? detalle : JSON.stringify(detalle)) : ""}`);
 }
 function extraer(texto, nombre) {
-  const i = texto.indexOf(`function ${nombre}(`);
+  let i = texto.indexOf(`function ${nombre}(`);
   if (i < 0) return null;
-  let j = texto.indexOf("{", i), prof = 0;
+  if (texto.slice(i - 6, i) === "async ") i -= 6;
+  // El cuerpo empieza tras cerrar los parámetros (pueden llevar llaves de desestructuración).
+  let j = texto.indexOf("(", i), par = 0;
+  for (; j < texto.length; j++) {
+    if (texto[j] === "(") par++;
+    else if (texto[j] === ")" && --par === 0) break;
+  }
+  j = texto.indexOf("{", j);
+  let prof = 0;
   for (; j < texto.length; j++) {
     if (texto[j] === "{") prof++;
     else if (texto[j] === "}" && --prof === 0) break;
@@ -91,9 +99,56 @@ for (const [nombreArchivo, texto] of [["fuente.js", fuente], ["espejo", espejo]]
   check(`${nombreArchivo} 10. al cargar, la firma del último guardado usa firmaProductosGuardableQ31`,
     /ultimaFirmaProductosGuardadaRef\.current = firmaProductosGuardableQ31\(productosFinales, /.test(carga));
   const iEfecto = texto.indexOf("const firmaProductos = ");
-  const efecto = iEfecto >= 0 ? texto.slice(iEfecto, iEfecto + 300) : "";
+  const efecto = iEfecto >= 0 ? texto.slice(iEfecto, iEfecto + 600) : "";
   check(`${nombreArchivo} 11. el guardado automático compara con firmaProductosGuardableQ31`,
     /const firmaProductos = firmaProductosGuardableQ31\(productos, /.test(efecto));
+
+  // Segunda causa, vista en QA-A2 con el primer arreglo: al arrancar la lista llega vacía y se
+  // apunta como guardada; después la lectura del catálogo del servidor (sincronizarContextoPm07, o
+  // rehidratarCatalogoLocalF101 para un empleado) pone los productos, y el guardado automático los
+  // tomaba por un cambio y llamaba a abc_productos_guardar_lista con las listas vacías. Lo que llega
+  // del servidor ya está guardado: se marca con su firma y el guardado automático lo reconoce.
+  const marcar = extraer(texto, "marcarProductosServidorQ31");
+  const ya = extraer(texto, "productosYaEnServidorQ31");
+  check(`${nombreArchivo} 12. existen marcarProductosServidorQ31 y productosYaEnServidorQ31`, !!marcar && !!ya);
+  if (marcar && ya) {
+    const win = {};
+    const c2 = vm.createContext({ JSON, Array, Object, Number, String, window: win });
+    vm.runInContext(`${cuerpo}\n${marcar}\n${ya}\nthis.marcar = marcarProductosServidorQ31; this.ya = productosYaEnServidorQ31; this.firma = firmaProductosGuardableQ31;`, c2);
+    c2.marcar(cargada);
+    check(`${nombreArchivo} 13. lo marcado como del servidor se reconoce aunque el motor ya haya puesto el stock`,
+      c2.ya(c2.firma(hidratada, true)) === true);
+    check(`${nombreArchivo} 14. la marca sirve una sola vez`, c2.ya(c2.firma(hidratada, true)) === false);
+    c2.marcar(cargada);
+    check(`${nombreArchivo} 15. una lista con un cambio de una persona no se reconoce (se guarda)`,
+      c2.ya(c2.firma([{ ...hidratada[0], nombre: "Harina fina" }, hidratada[1]], true)) === false);
+    check(`${nombreArchivo} 16. sin marca no se reconoce nada`, c2.ya(c2.firma(hidratada, true)) === false);
+
+    const sinc = extraer(texto, "sincronizarContextoPm07");
+    if (!sinc) check(`${nombreArchivo} 17. existe sincronizarContextoPm07`, false);
+    else {
+      const w3 = { __nubeActiva: true, getSupabaseClient: async () => ({}) };
+      const puestos = [];
+      const c3 = vm.createContext({ JSON, Array, Object, Number, String, window: w3, leerCatalogoPm07INV16: async () => ({ productos: cargada, fuente: "prueba" }) });
+      vm.runInContext(`${cuerpo}\n${marcar}\n${ya}\n${sinc}\nthis.sinc = sincronizarContextoPm07; this.ya = productosYaEnServidorQ31; this.firma = firmaProductosGuardableQ31;`, c3);
+      await c3.sinc({ setProductos: (l) => puestos.push(l), empresaId: "E", localActivoId: "L" });
+      check(`${nombreArchivo} 17. el catálogo leído del servidor se pone en pantalla y queda marcado como guardado`,
+        puestos.length === 1 && c3.ya(c3.firma(puestos[0], true)) === true, { puestos: puestos.length, marca: w3.__firmaProductosServidorQ31 });
+    }
+    const rehi = extraer(texto, "rehidratarCatalogoLocalF101");
+    if (!rehi) check(`${nombreArchivo} 18. existe rehidratarCatalogoLocalF101`, false);
+    else {
+      const w4 = { storage: { get: async () => ({ value: JSON.stringify(cargada) }) } };
+      const c4 = vm.createContext({ JSON, Array, Object, Number, String, window: w4 });
+      vm.runInContext(`${cuerpo}\n${marcar}\n${ya}\n${rehi}\nthis.rehi = rehidratarCatalogoLocalF101; this.ya = productosYaEnServidorQ31; this.firma = firmaProductosGuardableQ31;`, c4);
+      let puesto = null;
+      await c4.rehi({ setProductos: (fn) => { puesto = fn([]); }, empresaId: "E", localActivoId: "L" });
+      check(`${nombreArchivo} 18. el catálogo del local releído para un empleado también queda marcado como guardado`,
+        Array.isArray(puesto) && puesto.length === 2 && c4.ya(c4.firma(puesto, true)) === true, { marca: w4.__firmaProductosServidorQ31 });
+    }
+  }
+  check(`${nombreArchivo} 19. el guardado automático reconoce lo que llegó del servidor y no lo vuelve a enviar`,
+    /if \(ultimaFirmaProductosGuardadaRef\.current === firmaProductos\) return;\s*if \(productosYaEnServidorQ31\(firmaProductos\)\) \{\s*ultimaFirmaProductosGuardadaRef\.current = firmaProductos;\s*return;\s*\}/.test(efecto));
 }
 
 if (fallos) { console.log(`\nQ31_PRODUCTOS_ARRANQUE=FAIL (${fallos})`); process.exit(1); }

@@ -1801,7 +1801,11 @@ async function rehidratarCatalogoLocalF101({ setProductos, empresaId, localActiv
   if (!Array.isArray(lista)) lista = [];
   const delLocal = lista.filter((p3) => p3 && p3.id && String(p3.localId || p3.local_id || "") === String(localActivoId));
   if (delLocal.length && typeof setProductos === "function") {
-    setProductos((prev) => Array.isArray(prev) && prev.length ? prev : delLocal);
+    setProductos((prev) => {
+      if (Array.isArray(prev) && prev.length) return prev;
+      marcarProductosServidorQ31(delLocal);
+      return delLocal;
+    });
   }
   return { ok: true, productos: delLocal.length };
 }
@@ -1863,6 +1867,18 @@ function firmaProductosGuardableQ31(lista, modoNube) {
     });
     return salida;
   }));
+}
+// Q31: lo que llega del servidor (lectura del catálogo) ya está guardado. Se marca con su firma
+// para que el guardado automático no lo tome por un cambio. La marca sirve una sola vez.
+function marcarProductosServidorQ31(lista) {
+  if (typeof window === "undefined") return;
+  window.__firmaProductosServidorQ31 = firmaProductosGuardableQ31(lista, true);
+}
+function productosYaEnServidorQ31(firma) {
+  if (typeof window === "undefined" || typeof window.__firmaProductosServidorQ31 !== "string") return false;
+  const marca = window.__firmaProductosServidorQ31;
+  delete window.__firmaProductosServidorQ31;
+  return marca === firma;
 }
 function firmaEstableQ28(valor) {
   if (Array.isArray(valor)) return "[" + valor.map(firmaEstableQ28).join(",") + "]";
@@ -1949,7 +1965,11 @@ async function sincronizarContextoPm07(args) {
     window.__catalogoFuenteINV16 = "lista-directa";
   }
   if (!esContextoVigente()) return { ok: false, obsoleto: true };
-  if (Array.isArray(productosNube) && productosNube.length && typeof setProductos === "function" && esContextoVigente()) setProductos(productosNube.filter((p3) => p3 && p3.id));
+  if (Array.isArray(productosNube) && productosNube.length && typeof setProductos === "function" && esContextoVigente()) {
+    const listaServidor = productosNube.filter((p3) => p3 && p3.id);
+    marcarProductosServidorQ31(listaServidor);
+    setProductos(listaServidor);
+  }
   return { ok: true, productos: Array.isArray(productosNube) ? productosNube.length : 0 };
 }
 function SelectorLocalInformes({ locales = [], valor = "", onChange, empresas = [], empresaActivaId = "", onCambiarEmpresa }) {
@@ -6685,6 +6705,10 @@ function GestionAlmacen() {
     if (!empresaProductos || !localProductos) return;
     const firmaProductos = firmaProductosGuardableQ31(productos, typeof window !== "undefined" && window.__nubeActiva === true);
     if (ultimaFirmaProductosGuardadaRef.current === firmaProductos) return;
+    if (productosYaEnServidorQ31(firmaProductos)) {
+      ultimaFirmaProductosGuardadaRef.current = firmaProductos;
+      return;
+    }
     ultimaFirmaProductosGuardadaRef.current = firmaProductos;
     saveKey("productos", productos);
   }, [productos, ready, localActivoId, empresaDelLocalActivo?.id]);
