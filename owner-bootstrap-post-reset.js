@@ -157,6 +157,26 @@
     return tarjeta;
   }
 
+  // QAF: sin red, el navegador da «Failed to fetch» (o «NetworkError…», «Load failed»). Eso no es un problema
+  // de la instalación: se dice que no hay conexión, que no se ha perdido nada y se ofrece volver a intentarlo.
+  function esErrorDeRed(e) {
+    var texto = String((e && (e.message || e.name)) || e || "");
+    return /Failed to fetch|NetworkError|Load failed|Network request failed|AuthRetryableFetchError|fetch failed/i.test(texto) ||
+      !!(e && e.name === "AuthRetryableFetchError");
+  }
+
+  function mostrarBloqueoPorError(e, porDefecto) {
+    if (esErrorDeRed(e)) {
+      mostrarBloqueo("Revisa la conexión a internet de este equipo y vuelve a intentarlo. No se ha perdido ningún dato.", true, {
+        titulo: "Sin conexión con el servidor",
+        descripcion: "El panel se abre cuando el programa puede comprobar tu empresa en el servidor.",
+        textoBoton: "Volver a intentarlo"
+      });
+      return;
+    }
+    mostrarBloqueo(e && e.message ? e.message : porDefecto, true);
+  }
+
   function mostrarBloqueo(mensaje, permitirReintento, opciones) {
     var op = opciones || {};
     var tarjeta = crearMarco(
@@ -357,7 +377,7 @@
     } catch (e) {
       if (miSecuencia !== secuencia) return;
       if (typeof window.__laOwnerBootstrapSetReady === "function") window.__laOwnerBootstrapSetReady(false);
-      mostrarBloqueo(e && e.message ? e.message : "No se pudo validar la instalación.", true);
+      mostrarBloqueoPorError(e, "No se pudo validar la instalación.");
     }
   }
 
@@ -401,7 +421,7 @@
         setTimeout(function () { validarSesion(supabase, nuevaSesion); }, 0);
       });
     } catch (e) {
-      mostrarBloqueo(e && e.message ? e.message : "No se pudo comprobar la sesión.", true);
+      mostrarBloqueoPorError(e, "No se pudo comprobar la sesión.");
     }
   }
 

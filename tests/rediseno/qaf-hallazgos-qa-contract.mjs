@@ -7,8 +7,14 @@
 // Q3  Historial de conteos: letra de 12 px o más, plurales sin «(s)» y la tarjeta se reconoce con la fecha en español.
 // Q4  Fechas en español en Conteo, Personal, Traspasos, Historial de producto y Auditoría; «5 unidades» y no «5,00 unidad».
 // Q5  «Unidades totales» con punto de miles: «2.078,15».
+// Q8  Menú «Más» de Órbita en el móvil: botones de 48 px (la regla general los dejaba en 44) y el número de
+//     avisos se anuncia igual que en la tablet («Inventario ciego, 2 avisos»).
 // Q7  Turnos: el botón «Hoy» tiene un nombre accesible que empieza por «Hoy» (WCAG 2.5.3).
 // Q6  «Errores del sistema» sin nombres internos: «catalogoProv», «fichasCosto», «sincronización», claves con «::» ni códigos.
+// Q9  Turnos: los días de la semana no tienen aria-label distinto de lo que se ve (axe label-content-name-mismatch).
+//     La letra y el número pequeño se esconden al lector y el nombre completo va en texto solo para el lector.
+// Q10 «Estado de los conteos» (Reportes) sigue los colores del diseño: en Órbita (oscuro) las cajas eran blancas
+//     con el número casi blanco y la etiqueta gris (axe color-contrast).
 //
 //   CFG6_UI_DEPS=/ruta/con/node_modules node tests/rediseno/qaf-hallazgos-qa-contract.mjs
 import { createRequire } from 'node:module';
@@ -122,7 +128,11 @@ for (const [nombre, texto] of [['fuente.js', fuente], ['espejo', espejo]]) {
   check(`Q4 ${nombre}: fechas de traspasos, historial de producto y auditoría en español`, (texto.match(/fechaListaAP3A\([at]22\.fecha\), " ", [at]22\.hora\)/g) || []).length === 3 && !/[^(]\b[at]22\.fecha, " ", [at]22\.hora\)/.test(texto));
   check(`Q5 ${nombre}: «Unidades totales» con punto de miles`, /createElement\("div", \{ className: "text-xl font-semibold mono mt-1" \}, milesAP3A\(fmt\(totalUnidades\)\)\)/.test(texto));
   check(`Q6 ${nombre}: «Errores del sistema» pasa cada registro por errorSistemaLegibleQAF`, /const legible = errorSistemaLegibleQAF\(e2\)/.test(texto));
+  check(`Q8 ${nombre}: los botones del menú «Más» anuncian los avisos`, /className: "la-orbita-mobile-screen", "aria-current": actual \? "page" : undefined, "aria-label": pantalla\.badge \? `\$\{pantalla\.label\}, \$\{pantalla\.badge\} avisos` : undefined,/.test(texto));
   check(`Q7 ${nombre}: el botón «Hoy» de Turnos se llama «Hoy, ir a esta semana»`, /ariaLabel: "Hoy, ir a esta semana", onClick: \(\) => setInicio\(inicioSemana\(/.test(texto) && !/ariaLabel: "Ir a esta semana"/.test(texto));
+  check(`Q9 ${nombre}: los días de Turnos no llevan aria-label`, !/"aria-label": `\$\{DIAS_SEMANA\[i33\]\} \$\{Number/.test(texto));
+  check(`Q9 ${nombre}: el día completo va en texto para el lector y la letra se esconde`, /createElement\("span", \{ className: "text-\[12px\]", "aria-hidden": "true", style: \{ color: C2\.inkSoft \} \}, DIAS_SEMANA\[i33\]\.slice\(0, 1\)\), \/\* @__PURE__ \*\/ import_react4\.default\.createElement\("span", \{ className: "sr-only" \}, `\$\{DIAS_SEMANA\[i33\]\} `\)/.test(texto));
+  check(`Q9 ${nombre}: «sin turnos» o «N turnos» en texto para el lector; el número pequeño se esconde`, /createElement\("span", \{ className: "sr-only" \}, `: \$\{n33 === 0 \? "sin turnos" : plAP3A\(n33, "turno\(s\)"\)\}`\), \/\* @__PURE__ \*\/ import_react4\.default\.createElement\("span", \{ className: "text-\[12px\] mono", "aria-hidden": "true",/.test(texto));
   check(`Q6 ${nombre}: nombre de pantalla para «catalogoProv»`, /catalogoProv: "catálogo de proveedores"/.test(texto));
 }
 {
@@ -145,5 +155,22 @@ for (const [nombre, texto] of [['fuente.js', fuente], ['espejo', espejo]]) {
   }
 }
 
+{
+  // La regla general de controles usa var(--la-control-height) (44 px); la tarjeta del menú móvil fija la
+  // variable en el propio botón para que esa misma regla calcule 48 px, sin pelear por especificidad.
+  const css = leer('la-apariencia.css');
+  const regla = css.match(/\n  \.la-orbita-mobile-module, \.la-orbita-mobile-screen, \.la-orbita-mobile-back, \.la-orbita-mobile-open-module \{([^}]*)\}/);
+  check('Q8 la tarjeta del menú móvil fija --la-control-height: 48px', !!regla && /--la-control-height: 48px;/.test(regla[1]) && /min-height: 48px;/.test(regla[1]));
+}
+{
+  // Q10: el resumen de conteos usa las variables del diseño (--c-surface, --c-ink, --c-ink-soft, --c-line),
+  // con el color de antes solo como respaldo; así en Órbita la caja es oscura y el texto claro.
+  const regla = (sel) => { const m = p09.match(new RegExp("'" + sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + "\\{([^}]*)\\}")); return m ? m[1] : ''; };
+  const report = regla('.pm12-p09-report'), stat = regla('.pm12-p09-stat'), span = regla('.pm12-p09-stat span'), note = regla('.pm12-p09-note'), meta = regla('.pm12-p09-meta');
+  check('Q10 la caja del resumen usa el fondo y la línea del diseño', /background:var\(--c-surface,/.test(report) && /border:1px solid var\(--c-line,/.test(report), report);
+  check('Q10 cada cifra usa el fondo y el texto del diseño', /background:var\(--c-bg,/.test(stat) && /color:var\(--c-ink,/.test(stat), stat);
+  check('Q10 la etiqueta de cada cifra y la nota usan el gris del diseño', /color:var\(--c-ink-soft,/.test(span) && /color:var\(--c-ink-soft,/.test(note), span + ' / ' + note);
+  check('Q10 no queda el gris flojo #6B7A6E ni el blanco fijo en el resumen', !/#6B7A6E\b(?!\))/.test(span + note) && !/rgba\(255,255,255,\.52\)/.test(stat));
+}
 if (fallos) { console.error(`\n${fallos} comprobación(es) fallan.`); process.exit(1); }
 console.log('\nTodas las comprobaciones pasan.');
