@@ -8,8 +8,9 @@ producción. En producción solo se hicieron lecturas con recuentos.
 
 El programa funciona en QA-A2 con datos de verdad. Salieron 19 fallos de pantalla: los 19 están
 arreglados con su prueba y la batería pasa entera (570 de 570). Queda un fallo de servidor (Q18): un
-empleado con cuenta propia no puede fichar. El arreglo ya está hecho y probado en la rama
-([37 Arreglo Q18](37_ARREGLO_Q18_FICHA_PROPIA.md)). Falta aplicarlo en QA, con tu autorización.
+empleado con cuenta propia no puede fichar. El arreglo está aplicado y probado en QA
+([37 Arreglo Q18](37_ARREGLO_Q18_FICHA_PROPIA.md)): la ficha llega y la entrada se ficha. La prueba destapó tres
+fallos más de fichar (Q19 a Q21), aún abiertos.
 
 ## Qué se probó
 
@@ -64,7 +65,7 @@ Cada cargo ve lo suyo. Si abre otra pantalla, vuelve al panel.
 
 0 errores y 0 peticiones a producción en las cuatro.
 
-### Q18 · Un empleado con cuenta propia no puede fichar (arreglado en la rama, falta QA)
+### Q18 · Un empleado con cuenta propia no puede fichar (arreglado y aplicado en QA; quedan Q19 a Q21)
 
 - **Qué se ve:** en Registro horario sale «Todavía no hay empleados» y «No encontramos tu ficha de
   empleado». Falta el botón grande de fichar.
@@ -75,8 +76,7 @@ Cada cargo ve lo suyo. Si abre otra pantalla, vuelve al panel.
   compartido con el código del empleado sí funciona.
 - **Arreglo:** hecho en la rama el 01/01/2027: una migración que lee la ficha propia de la tabla de
   empleados y un cambio en el programa para que la ficha propia no dependa de Personal. Con prueba
-  PGlite y su deshacer ([37 Arreglo Q18](37_ARREGLO_Q18_FICHA_PROPIA.md)). Aplicarla en QA necesita tu
-  autorización.
+  PGlite y su deshacer ([37 Arreglo Q18](37_ARREGLO_Q18_FICHA_PROPIA.md)). Aplicada y probada en QA el mismo día.
 
 ### Dos avisos sobre cargos
 

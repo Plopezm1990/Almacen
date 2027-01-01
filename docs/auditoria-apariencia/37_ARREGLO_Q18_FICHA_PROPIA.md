@@ -1,9 +1,10 @@
 # 37 · Arreglo Q18 · Fichar con cuenta propia
 
-Fecha: 01/01/2027. Estado: hecho y probado en la rama `claude/determined-noether-ezmebw`. Falta aplicarlo en QA,
-probarlo allí y publicarlo. Cada paso necesita permiso.
+Fecha: 01/01/2027. Estado: hecho en la rama `claude/determined-noether-ezmebw`, **aplicado y probado en QA**.
+La ficha propia ya llega y la entrada se ficha. La prueba destapó tres fallos más de fichar (Q19, Q20 y Q21), que
+no son de este arreglo y siguen abiertos. Falta publicarlo. Cada paso necesita permiso.
 
-No se tocó QA ni producción. En las dos bases solo se leyó: la definición de la función y recuentos.
+En producción solo se leyó: la definición de las funciones y recuentos.
 
 Fallo: Q18 ([36 Prueba en QA-A2](36_PRUEBA_QA_FASES_1_A_5.md)).
 
@@ -62,11 +63,62 @@ El cambio está en `fuente.js` y en `edge-auth-patch.js` (las dos capas que leen
 
 Las dos pruebas nuevas se vieron fallar antes del arreglo.
 
+## En QA (01/01/2027, con autorización)
+
+### Aplicación
+
+| Paso | Resultado |
+|---|---|
+| Comprobación previa | Todo `true`. Huella de partida `223867a5…` (la de QA con el cargo «Cocina») |
+| Migración `q18_ficha_propia_fichaje` | Aplicada con `apply_migration` |
+| Comprobación posterior | `q18_aplicada`, `security_definer`, `anon_sin_permiso` y `authenticated_con_permiso` a `true`. Huella `471bab3a…`, la misma que sacó la prueba PGlite |
+
+### Prueba en QA-A2
+
+La cuenta de pruebas se puso un momento como Cajero/a de QA-A2, unida a la ficha de prueba
+`qaf1cajero20261212` (dada de baja, se activó para la prueba). El programa era el de la rama, construido igual que
+para publicar. Ninguna petición fue a producción y no hubo errores en la página.
+
+| Qué se hizo | Qué salió |
+|---|---|
+| Abrir Registro horario | **Sale la ficha propia** con «Sin fichar hoy» y el botón «Fichar entrada». Antes salía «No encontramos tu ficha de empleado» |
+| Pulsar «Fichar entrada» | **Se guarda.** El servidor responde `ok` y la pantalla dice «Entraste a las 11:18», «Entrada registrada» y el botón pasa a «Fichar salida» |
+| Recargar la página | La entrada **no aparece**: vuelve «Sin fichar hoy» y «Fichar entrada» (Q20) |
+| Pulsar «Fichar entrada» otra vez | El servidor la rechaza bien (`FICHAJE_YA_ABIERTO`) y no guarda nada. La pantalla enseña ese código tal cual (Q21) |
+| Fichar la salida | No se puede desde la cuenta del empleado por Q20. No se forzó |
+
+### Fallos nuevos que salieron
+
+**Q19 · La hora del fichaje sale en UTC.** Eran las 12:18 en Madrid y se guardó «11:18». `pm13_fichar` calcula la
+fecha y la hora con el reloj del servidor, que va en UTC (`current_date` y `to_char(clock_timestamp(),'HH24:MI')`).
+Cerca de medianoche también saldría mal la fecha. Producción tiene el mismo código (leído, sin tocar); allí aún no
+hay fichajes. Arreglo: calcular fecha y hora en la zona del local (Europe/Madrid por defecto), con prueba PGlite.
+
+**Q20 · El empleado no ve sus propios fichajes.** El programa solo le da la lista si su cargo tiene «Consultar
+fichajes» a nivel de local. En QA-A2 ningún cargo lo tiene, y el servidor responde `cargo_no_asignado`. Al recargar,
+la entrada desaparece de la pantalla y no puede fichar la salida. Ver los fichajes propios no debería pedir ese
+permiso, igual que ver la ficha propia (Q18). Arreglo: que el servidor dé los fichajes propios del día con el
+contexto, y que el programa los use sin ese permiso. Con prueba PGlite y de programa.
+
+**Q21 · Código en crudo.** «FICHAJE_YA_ABIERTO» y «FICHAJE_SIN_ENTRADA_ABIERTA» salen tal cual. Deben decir, por
+ejemplo, «Ya tienes una entrada abierta. Ficha la salida.» y «No tienes una entrada abierta.»
+
+### Cómo quedó QA
+
+- La cuenta de pruebas volvió a Propietario con todos los locales y se desactivó: acceso cerrado hasta 2100,
+  contraseña cambiada por una al azar, perfil y permiso de empresa inactivos y sesiones borradas. La contraseña se
+  borró del equipo de trabajo.
+- La ficha de prueba volvió a baja.
+- Queda en QA-A2 **una entrada de prueba sin salida** de esa ficha (fichajes: 10 → 11).
+- Todo lo demás igual que antes: existencias de QA-A1 y QA-A2, movimientos (1.588 y 124), registros (899 y 7),
+  pagos (98 con la misma huella y 68), albaranes (11), lotes (4), datos de la empresa (`3d6dca3d…`) y apariencia
+  (revisión 42).
+
 ## Qué falta
 
-1. **Aplicar en QA** la migración `20270101120000_q18_ficha_propia_fichaje.sql`, con la comprobación previa y la
-   posterior. Paquete: `supabase/production-migrations/ficha-propia/`.
-2. **Probar en QA-A2** con una cuenta de empleado de pruebas: entrar, ver la ficha propia, fichar entrada y salida.
-3. **Publicar** con el resto de las fases 1 a 5.
+1. **Arreglar Q19, Q20 y Q21** (fichar de punta a punta con la cuenta propia) y probarlo en QA-A2 con entrada y
+   salida.
+2. **Publicar** con el resto de las fases 1 a 5: aplicar esta migración en producción (paquete
+   `supabase/production-migrations/ficha-propia/`) y el programa. Necesita autorización.
 
 En producción hay 1 cuenta de empleado que lo notará (solo recuento).
