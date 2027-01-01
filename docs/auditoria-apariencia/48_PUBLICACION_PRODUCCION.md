@@ -35,8 +35,9 @@ cada función de producción y se comparó con git, byte a byte.
 | `enviar-notificacion` | v9 (igual a `main`) | v10 | «Cocina» recibe Stock bajo, Lote caducado y Lote a punto de caducar | `false`, sin cambio |
 
 - `_shared/tenant-scope.js` se desplegó igual que estaba.
-- La contraseña de las cuentas nuevas sigue pidiendo 6 letras como mínimo. El cambio a 8 de la rama no se
-  ha probado en QA y no se desplegó.
+- La contraseña de las cuentas nuevas sigue pidiendo 6 letras como mínimo. La versión de git (en `main` y en
+  la rama) pide 8 y borra mejor la cuenta a medias, pero no se ha probado en QA y no se desplegó. Por eso, en
+  esta función, lo desplegado no es igual a git: es 82ea5130 + «Cocina».
 - Después de desplegar se leyeron otra vez las dos funciones: tienen «Cocina» y nada más cambió.
 
 ## Cómo deshacer
