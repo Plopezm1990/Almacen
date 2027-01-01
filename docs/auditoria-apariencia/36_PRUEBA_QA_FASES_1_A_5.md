@@ -82,7 +82,8 @@ Cada cargo ve lo suyo. Si abre otra pantalla, vuelve al panel.
 
 - **Cargo sin ficha de empleado:** si la cuenta tiene cargo pero no está unida a una ficha de
   empleado, el programa sale vacío y no dice por qué. Hay que avisar: «Tu cuenta no está unida a una
-  ficha de empleado de este local. Pídele al propietario que la una.»
+  ficha de empleado de este local. Pídele al propietario que la una.» Hecho en la rama como Q23
+  ([40](40_ARREGLO_Q23_AVISOS_Y_TEXTOS.md)).
 - **Encargado sin Mermas:** de serie, el servidor no deja al Encargado ver Mermas. La aprobación por
   encima del límite solo sirve si el propietario se la activa en Permisos por cargo. Es una decisión
   tuya, no un fallo.
@@ -90,7 +91,7 @@ Cada cargo ve lo suyo. Si abre otra pantalla, vuelve al panel.
 ## Observaciones que no se arreglan ahora
 
 - Dos tarjetas a la vez cuando falta la red al entrar.
-- La cabecera «INSTALACIÓN INICIAL» en la primera carga.
+- La cabecera «INSTALACIÓN INICIAL» en la primera carga. Arreglado en la rama (Q23, [40](40_ARREGLO_Q23_AVISOS_Y_TEXTOS.md)).
 - Al arrancar el programa escribe algunas listas en el servidor aunque no haya cambios.
 - El ticket de QA lleva «qr_fiscal_qa_only / NO_VERIFACTU»: es lo esperado en QA.
 - «enviar-notificacion» responde 400 en QA.
@@ -100,9 +101,9 @@ Cada cargo ve lo suyo. Si abre otra pantalla, vuelve al panel.
 - Un solo arqueo por día y local: en un segundo turno, «Guardar arqueo» no guarda. El cierre de la
   sesión sí guarda su conteo. Arreglado en la rama como Q22 ([39](39_ARREGLO_Q22_ARQUEO_POR_SESION.md)): un
   arqueo por sesión de caja y día. Falta aplicarlo en QA.
-- El servidor escribe «La sesion tiene conteo…» sin tilde.
+- El servidor escribe «La sesion tiene conteo…» sin tilde. Arreglado en la rama: el programa pone la tilde (Q23).
 - Caja y el historial de arqueos no tienen exportar. Inventario ciego sí (PDF y WhatsApp).
-- Sin contexto, el mensaje «revisa el acceso» no dice qué falta.
+- Sin contexto, el mensaje «revisa el acceso» no dice qué falta. Arreglado en la rama (Q23).
 
 ## Datos que quedan en QA-A2
 

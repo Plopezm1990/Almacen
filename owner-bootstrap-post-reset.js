@@ -133,7 +133,7 @@
     return contexto;
   }
 
-  function crearMarco(titulo, descripcion) {
+  function crearMarco(titulo, descripcion, etiqueta) {
     quitarSetup();
     document.documentElement.classList.remove("la-installation-checking");
     document.documentElement.classList.add("la-installation-needs-setup");
@@ -147,7 +147,7 @@
     var tarjeta = document.createElement("div");
     tarjeta.style.cssText = "box-sizing:border-box;width:min(100%,520px);background:var(--c-surface,#202329);color:var(--c-ink,#F1F3F6);border:1px solid var(--c-divider,#343941);border-radius:var(--la-radius-xl,16px);padding:var(--la-space-6,24px);box-shadow:var(--la-shadow-2,0 24px 70px rgba(0,0,0,.38))";
     tarjeta.innerHTML =
-      '<div style="font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--c-accent,#FF6A4F);font-weight:700">L&amp;A Suite · instalación inicial</div>' +
+      '<div style="font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--c-accent,#FF6A4F);font-weight:700">' + (etiqueta || "L&amp;A Suite") + '</div>' +
       '<h1 style="margin:8px 0 8px;font-size:25px;line-height:1.15;color:var(--c-ink,#F1F3F6)">' + htmlSeguro(titulo) + '</h1>' +
       '<p style="margin:0 0 18px;color:var(--c-ink-soft,#929DA7);font-size:14px;line-height:1.5">' + htmlSeguro(descripcion) + '</p>';
     root.appendChild(tarjeta);
@@ -207,9 +207,11 @@
   }
 
   function mostrarNecesitaSetup(supabase, sesion, estado) {
+    // Q23: «instalación inicial» solo aquí. Antes salía también en los bloqueos de la primera carga (sin red, por ejemplo).
     var tarjeta = crearMarco(
       "Crea la primera empresa y el primer local",
-      "El servidor está vacío y la identidad del Propietario ya está validada. Esta operación crea los tres registros iniciales en una sola transacción."
+      "El servidor está vacío y la identidad del Propietario ya está validada. Esta operación crea los tres registros iniciales en una sola transacción.",
+      "L&amp;A Suite · instalación inicial"
     );
 
     var formulario = document.createElement("form");

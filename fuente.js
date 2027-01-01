@@ -27958,6 +27958,7 @@ function GestionAlmacen() {
   const [modoEmpleado, setModoEmpleado] = (0, import_react4.useState)(false);
   const [miPerfil, setMiPerfil] = (0, import_react4.useState)(null);
   const [miPerfilUsuarioId, setMiPerfilUsuarioId] = (0, import_react4.useState)(null);
+  const [avisoSinFichaCerradoQ23, setAvisoSinFichaCerradoQ23] = (0, import_react4.useState)(false);
   (0, import_react4.useEffect)(() => {
     window.__laUsuarioAparienciaId = miPerfilUsuarioId;
     return () => { delete window.__laUsuarioAparienciaId; };
@@ -30687,8 +30688,18 @@ function GestionAlmacen() {
       className: "text-[12px] px-3 py-2 flex items-center justify-between gap-2",
       style: { background: C2.redFill, color: C2.onRed, position: "sticky", top: 0, zIndex: 40 }
     },
-    /* @__PURE__ */ import_react4.default.createElement("span", null, "\u26A0 No se han podido cargar tus datos guardados (", nombreColeccionAvisoF101(fallosCarga[0].key), fallosCarga[0].motivo === "corrupcion" ? " \u2014 el archivo local parece da\xF1ado" : fallosCarga[0].motivo === "cuota" ? " \u2014 sin espacio de almacenamiento" : " \u2014 revisa el acceso", "). No se ha sobrescrito nada; si tienes un respaldo, restaura desde Respaldos."),
+    /* @__PURE__ */ import_react4.default.createElement("span", null, "\u26A0 No se han podido cargar tus datos guardados (", nombreColeccionAvisoF101(fallosCarga[0].key), fallosCarga[0].motivo === "corrupcion" ? " \u2014 el archivo local parece da\xF1ado" : fallosCarga[0].motivo === "cuota" ? " \u2014 sin espacio de almacenamiento" : " \u2014 este navegador no ha dejado leer lo guardado en el equipo (revisa que no est\xE9 en modo privado y recarga)", "). No se ha sobrescrito nada; si tienes un respaldo, restaura desde Respaldos."),
     /* @__PURE__ */ import_react4.default.createElement("button", { onClick: () => setFallosCarga([]), style: { color: "#fff", fontWeight: 600 } }, "\u2715")
+  ), avisoCuentaSinFichaQ23(miPerfil) && !avisoSinFichaCerradoQ23 && /* @__PURE__ */ import_react4.default.createElement(
+    "div",
+    {
+      role: "status",
+      "data-q23-sin-ficha": "1",
+      className: "text-[14px] px-3 py-2 flex items-center justify-between gap-2",
+      style: { background: C2.amberSoft, color: C2.ink, borderBottom: `1px solid ${C2.amber}`, position: "sticky", top: 0, zIndex: 40 }
+    },
+    /* @__PURE__ */ import_react4.default.createElement("span", null, avisoCuentaSinFichaQ23(miPerfil)),
+    /* @__PURE__ */ import_react4.default.createElement("button", { type: "button", "aria-label": "Cerrar aviso", onClick: () => setAvisoSinFichaCerradoQ23(true), style: { fontWeight: 600, minWidth: 44, minHeight: 44 } }, "\u2715")
   ), /* @__PURE__ */ import_react4.default.createElement("style", null, enCapa5D(`
         /* AP-5A (AP-87): IBM Plex Sans y Mono van con el programa (la-apariencia.css, recursos-orbita/). Ya no se piden a Google. */
         /* AP-1B (AP-16): «Saltar al contenido», fuera de la vista hasta que recibe el foco. */
@@ -32590,6 +32601,16 @@ function crearLogicaGastos({ setGastosGenerales, localActivoId, empresaId }) {
 // Q22: un arqueo activo por sesión de caja y día (como el servidor). Otra sesión del mismo día (otro
 // turno) no bloquea. Sin sesión conocida (modo local), solo cuentan los arqueos sin sesión: uno por día.
 // En el nivel del módulo: la usan addArqueo (crearLogicaCaja) y registrarMovimientoCaja.
+// Q23: una cuenta con cargo (no Propietario) que no está unida a una ficha de empleado no ve datos: el servidor da los
+// permisos a través de la ficha. Antes el programa salía vacío sin decir por qué.
+function avisoCuentaSinFichaQ23(perfil) {
+  if (!perfil || !perfil.rol || perfil.rol === "Propietario" || perfil.empleado_id) return null;
+  return "Tu cuenta no est\xE1 unida a una ficha de empleado. Por eso no ves los datos del local. P\xEDdele al propietario que la una en Personal.";
+}
+// Q23: algunos textos del servidor llegan sin tilde («La sesion tiene conteo…»). Se corrigen al enseñarlos, sin cambiar el servidor.
+function tildesTextoServidorQ23(texto) {
+  return String(texto || "").replace(/\b([Ss])esion\b/g, "$1esi\xF3n");
+}
 function arqueoActivoQueBloqueaQ22(lista, localId, fecha, sessionId) {
   return (lista || []).find((a22) => a22 && a22.localId === localId && a22.fecha === fecha && a22.estado !== "ANULADO" && (sessionId ? String(a22.sessionId || "") === String(sessionId) : !a22.sessionId)) || null;
 }
@@ -62811,7 +62832,7 @@ function CocinaA10({ productos = [], local = null, configEmpresa = null, listarE
     const apto = ensayoCierre.resultado === "APTO_CIERRE";
     return h3("div", { className: "mb-3 p-2 rounded-lg", style: { background: apto ? C2.accentSoft : C2.redSoft }, "data-c12-ensayo": String(ensayoCierre.resultado || "") },
       h3("div", { className: "text-[12px] font-semibold mb-1", style: { color: apto ? C2.green : C2.red } }, "Comprobación del cierre: ", estadoCajaLegibleQAF(ensayoCierre.resultado || "SIN_RESULTADO")),
-      h3("div", { className: "text-[12px] mb-1" }, String(informe.explicacion || "El servidor no devolvió una explicación.")),
+      h3("div", { className: "text-[12px] mb-1" }, (tildesTextoServidorQ23(informe.explicacion) || "El servidor no devolvió una explicación.")),
       h3("div", { className: "text-[12px]", style: { color: C2.inkSoft } },
         "Efectivo esperado ", eurAP3A(caja.expected_amount || 0),
         " · contado ", eurAP3A(caja.counted_amount || 0),
