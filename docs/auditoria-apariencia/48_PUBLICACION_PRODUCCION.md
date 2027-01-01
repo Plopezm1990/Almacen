@@ -1,7 +1,7 @@
 # 48 · Publicación en producción de Cocina, Q18, Q19, Q22 y Q29
 
-Fecha: 01/01/2027. Estado: **hecho en la base y en las funciones de servidor.** El programa se publica
-después con dos PR (rama → `main` → `release`); su resultado se apunta al final.
+Fecha: 01/01/2027. Estado: **hecho en la base, en las funciones de servidor y en el programa.** El
+programa se publicó con las PR rama → `main` → `release`. El resultado está en la sección «Programa».
 Con autorización del propietario. Plan en [47 Preparar la publicación](47_PREPARAR_PUBLICACION.md).
 
 ## Migraciones
@@ -48,4 +48,33 @@ cada función de producción y se comparó con git, byte a byte.
 
 ## Programa
 
-Pendiente en el momento de escribir esto: PR de la rama a `main`, y después de `main` a `release`.
+Publicado el 01/01/2027. Producción sirve ahora `fuente.js?v=q31-20270101`; antes servía
+`fuente.js?v=apar5-20261226`.
+
+| Paso | PR | Resultado |
+|---|---|---|
+| Rama → `main` | Plopezm1990/Almacen#324 | Fusionada (9 comprobaciones bien) |
+| Puertas de release al día → `main` | Plopezm1990/Almacen#326 | Fusionada |
+| `main` → `release` | Plopezm1990/Almacen#325 | Fusionada: 39 comprobaciones bien, 4 neutras (avisos de Netlify), ninguna en rojo |
+
+**Por qué hizo falta la PR 326.** El primer intento de la PR 325 paró en cinco comprobaciones que solo
+corren en las PR a `release`. Se habían quedado atrás con el trabajo de la rama:
+
+- **f4-b02-b03.** El script `scripts/f4/b02-b03-materialize.mjs` buscaba el título «Cobro» a 12,5 px,
+  y AP-5B lo dejó en 12 px. Además cortaba el fuente recuperado por la línea 15. Desde AP-5E, ese corte
+  duplicaba en `fuente.js` la carga de las librerías de documentos, y el programa no arrancaría. Ahora
+  corta por la frontera `var C2 = {`.
+- **p2-p06.** El contrato exige la forma de Q18: sin permiso de Personal, el empleado solo recibe su propia
+  ficha.
+- **edge-security (P2-SEC).** La puerta reconoce el cambio de las tres funciones de cuentas y avisos
+  (`COCINA_ROLE`). Solo lo acepta si, quitando «Cocina», quedan iguales que en `release`.
+- **node-y-postgres.** Las pruebas PGlite de Q18, Q19, Q22 y Q29 estaban marcadas como entorno `node`.
+- **gate-final.** Solo fallaba porque fallaba la anterior.
+
+No se quitó ni se desactivó ninguna comprobación. Prueba: `tests/rediseno/pubq-puertas-release-contract.mjs`.
+
+**Comprobación en producción (solo lectura, 01/01/2027):**
+
+- `fuente.js?v=q31-20270101` es idéntico byte a byte al del repositorio.
+- `fuente-documentos.js?v=ap5e-20270101` y `sw.js` responden 200.
+- `edge-auth-patch.js` tiene la regla de la ficha propia de Q18.
