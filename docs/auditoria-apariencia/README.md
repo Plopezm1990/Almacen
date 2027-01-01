@@ -48,7 +48,8 @@ Empieza por el [resumen](01_RESUMEN_EJECUTIVO.md). Si solo vas a leer dos, el ot
 | [42 Prueba en QA de Q19, Q22 y Q29](42_PRUEBA_QA_Q19_Q22_Q29.md) | Las tres migraciones aplicadas en QA y probadas en QA-A2: fichar con la hora del local, dos arqueos el mismo día y devolver la señal en partes. Salen Q31 (se guardan productos al arrancar sin cambios), Q32 (horas con punto), Q33 (aviso del mismo minuto) y Q34 (encargo enviado dos veces) |
 | [43 Arreglos Q31, Q32 y Q33](43_ARREGLOS_Q31_Q32_Q33.md) | Al arrancar ya no se guardan los productos sin cambios, las horas del registro horario salen como «5 h 35 min» y fichar dos veces en el mismo minuto da un aviso claro. Solo programa; visto en QA-A2 en el 44 |
 | [44 Prueba en QA de Q31, Q32 y Q33](44_PRUEBA_QA_Q31_Q32_Q33.md) | Los tres arreglos vistos en QA-A2: ningún guardado de productos al arrancar (hizo falta un segundo arreglo), horas como «5 h 35 min» y aviso claro al fichar dos veces en el mismo minuto. QA queda igual salvo dos fichajes de prueba |
-| [45 Arreglo Q34](45_ARREGLO_Q34_ENCARGO.md) | Al crear un encargo con señal, el encargo se registra en el servidor una sola vez: un solo envío a la vez por encargo. Solo programa; falta verlo en QA |
+| [45 Arreglo Q34](45_ARREGLO_Q34_ENCARGO.md) | Al crear un encargo con señal, el encargo se registra en el servidor una sola vez: un solo envío a la vez por encargo. Solo programa; visto en QA-A2 en el 46 |
+| [46 Prueba en QA de Q34](46_PRUEBA_QA_Q34.md) | Encargo de prueba con señal en QA-A2: un solo registro y después el cobro; ya no sale el error 409. El encargo se canceló y la señal se devolvió |
 
 Esta auditoría no cambia el programa. La anterior, más corta, está en `docs/auditoria-apariencia-empresa/`; sus arreglos ya están publicados.
 

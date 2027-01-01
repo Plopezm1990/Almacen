@@ -71,5 +71,5 @@ fichaje rechazado no se guardó.
 
 ## Lo que queda (necesita tu permiso)
 
-- Q34: arreglado en la rama ([45](45_ARREGLO_Q34_ENCARGO.md)); falta verlo en QA.
+- Q34: arreglado ([45](45_ARREGLO_Q34_ENCARGO.md)) y visto en QA ([46](46_PRUEBA_QA_Q34.md)).
 - Publicar el programa y llevar a producción las migraciones de Cocina, Q18, Q19, Q22 y Q29.

@@ -1,7 +1,7 @@
 # 45 · Arreglo Q34: el encargo se enviaba dos veces
 
 Fecha: 01/01/2027. Estado: hecho y probado en la rama `claude/determined-noether-ezmebw`. Solo cambia el programa:
-no hay migraciones. No se tocó QA ni producción. Falta verlo en QA y publicarlo, y cada paso necesita permiso.
+no hay migraciones. Visto en QA-A2 ([46 Prueba en QA](46_PRUEBA_QA_Q34.md)). Falta publicarlo, y necesita permiso.
 
 El fallo salió en la prueba de QA de Q19, Q22 y Q29 ([42 Prueba en QA](42_PRUEBA_QA_Q19_Q22_Q29.md)).
 
@@ -45,5 +45,4 @@ El cobro de la señal sigue yendo después de registrar el encargo, como antes.
 
 ## Lo que queda (necesita tu permiso)
 
-- Verlo en QA: crear un encargo con señal y comprobar que solo sale un registro.
 - Publicar el programa y llevar a producción las migraciones de Cocina, Q18, Q19, Q22 y Q29.
