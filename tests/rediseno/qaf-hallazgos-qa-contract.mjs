@@ -252,5 +252,13 @@ for (const [nombre, texto] of [['fuente.js', fuente], ['espejo', espejo]]) {
   check(`Q16 (${nombre}) sin sesión abierta el aviso no sale en rojo ni como alerta`, texto.includes('color: esperadoServidor.estado === "error" && !/no tiene una sesi[oó]n de caja abierta/i.test('));
   check(`Q16 (${nombre}) sin sesión abierta el esperado dice que abras la caja`, k > 0 && /no tiene una sesi\[oó\]n de caja abierta/.test(texto.slice(k, k + 500)) && texto.slice(k, k + 500).includes('Abre la caja para ver el efectivo esperado.'));
 }
+// ---------- Q17: fechas legibles en el resultado del inventario ciego ----------
+for (const [nombre, texto] of [['fuente.js', fuente], ['espejo', espejo]]) {
+  check(`Q17 (${nombre}) el título del resultado usa fechaListaAP3A`, texto.includes('"Resultado del conteo \\u2014 ", fechaListaAP3A(activo.fecha))') && !texto.includes('"Resultado del conteo \\u2014 ", activo.fecha)'));
+  check(`Q17 (${nombre}) la cabecera imprimible usa fechaPapelAP3A`, texto.includes('fechaPapelAP3A(activo.fecha), " \\xB7 ", esPisoVenta ? "Piso de venta"') && !texto.includes('}, activo.fecha, " \\xB7 ", esPisoVenta'));
+  check(`Q17 (${nombre}) el texto de WhatsApp usa fechaPapelAP3A`, texto.includes('RESULTADO DE INVENTARIO \\u2014 ${fechaPapelAP3A(activo.fecha)}') && !texto.includes('RESULTADO DE INVENTARIO \\u2014 ${activo.fecha}'));
+  const i = texto.indexOf('function textoHojaConteoCompletada() {');
+  check(`Q17 (${nombre}) la hoja ya contada usa fechaPapelAP3A`, i > 0 && texto.slice(i, i + 120).includes('const fecha = fechaPapelAP3A(activo.fecha);'));
+}
 if (fallos) { console.error(`\n${fallos} comprobación(es) fallan.`); process.exit(1); }
 console.log('\nTodas las comprobaciones pasan.');
