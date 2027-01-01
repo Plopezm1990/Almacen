@@ -1,8 +1,8 @@
 # 41 · Arreglos Q24 a Q30 · Lo que quedaba sin migraciones
 
 Fecha: 01/01/2027. Estado: hecho en la rama `claude/determined-noether-ezmebw`. Falta publicarlo, y eso
-necesita permiso. Q29 lleva una migración que está preparada y **sin aplicar**, como pediste: las migraciones y
-producción quedan para cuando hagan falta.
+necesita permiso. Q29 lleva una migración, que ya está **aplicada y probada en QA**
+([42 Prueba en QA](42_PRUEBA_QA_Q19_Q22_Q29.md)). Producción queda para cuando haga falta.
 
 No se tocó QA ni producción. Todo se midió en este equipo, con datos inventados.
 
@@ -20,7 +20,7 @@ Cinco arreglos hechos con su prueba (Q24, Q25, Q26, Q28 y Q29). Uno se deja como
 | Q26 | «Operación» y «Gestión», en el menú, medían menos de 48 px | Miden 48 px a 1440, 820 y 390 px | Hoja de estilos |
 | Q27 | El borrador del TPV sigue después de recargar | Se deja así: es a propósito | — |
 | Q28 | Al arrancar se guardaban listas en el servidor sin cambios | Sin cambios no se guarda nada | Programa |
-| Q29 | La señal de un encargo solo se podía devolver entera | Se puede devolver una parte | Programa y migración sin aplicar |
+| Q29 | La señal de un encargo solo se podía devolver entera | Se puede devolver una parte | Programa y migración (aplicada en QA) |
 | Q30 | Revisión de la fase 3, solo lectura | Hecha; un fallo encontrado y arreglado | Programa |
 
 ## Q24 · Exportar Caja y el historial de arqueos
@@ -70,7 +70,8 @@ daba por cambiadas y las volvía a guardar en el servidor, aunque fueran iguales
 - **Productos:** la lista cargada se apunta como ya guardada. Así no sale como cambio la primera vez.
 - Prueba: `tests/rediseno/q28-arranque-sin-escrituras-runtime.mjs`. Ejecuta las piezas reales del programa.
   Con el código de antes falla.
-- No se ha visto en QA: hace falta reactivar la cuenta de pruebas y mirar las peticiones al arrancar.
+- Visto en QA: al arrancar se siguen guardando los productos en el servidor. Queda como Q31
+  ([42 Prueba en QA](42_PRUEBA_QA_Q19_Q22_Q29.md)).
 
 ## Q29 · Devolver solo una parte de la señal de un encargo (D-05)
 
@@ -88,7 +89,7 @@ con la señal entera; se puede escribir menos.
 - Si el servidor todavía no tiene la función nueva, dice «La devolución de una parte aún no está activada en el
   servidor. Puedes devolver la señal entera.» y no cambia nada.
 
-**Migración (sin aplicar).** `supabase/migrations/20270101150000_q29_devolucion_parcial_senal.sql`. Añade la
+**Migración (aplicada en QA).** `supabase/migrations/20270101150000_q29_devolucion_parcial_senal.sql`. Añade la
 función de servidor que devuelve una parte. Solo la pueden usar el Propietario y el Encargado. Comprueba el
 importe, el motivo, el local y que no se devuelva más de lo cobrado. Si se pulsa dos veces, no devuelve dos
 veces. Con su comprobación previa, su comprobación posterior y su deshacer en
@@ -140,7 +141,5 @@ clientes, 25 personas con turnos toda la semana y 3 encargos entregados, a 1440,
 
 ## Lo que queda (necesita tu permiso)
 
-- Aplicar en QA las migraciones Q19, Q22 y Q29, y probar en el navegador fichar, dos turnos de caja y la
-  devolución parcial de la señal.
-- Ver Q28 en QA con la cuenta de pruebas.
+- Hecho: Q19, Q22 y Q29 aplicadas y probadas en QA, y Q28 mirado en QA ([42](42_PRUEBA_QA_Q19_Q22_Q29.md)).
 - Publicar el programa.

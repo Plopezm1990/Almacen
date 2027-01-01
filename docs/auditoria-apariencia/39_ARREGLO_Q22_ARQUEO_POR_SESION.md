@@ -1,7 +1,8 @@
 # 39 · Arreglo Q22 · Un arqueo por sesión de caja y día
 
-Fecha: 01/01/2027. Estado: hecho y probado en la rama `claude/determined-noether-ezmebw`. Falta aplicar la
-migración en QA, probar dos turnos en QA-A2 y publicarlo. Cada paso necesita permiso.
+Fecha: 01/01/2027. Estado: hecho y probado en la rama `claude/determined-noether-ezmebw`. La migración está
+**aplicada y probada en QA** con dos turnos ([42 Prueba en QA](42_PRUEBA_QA_Q19_Q22_Q29.md)). Falta publicarlo, y
+eso necesita permiso.
 
 No se tocó QA ni producción. En las dos bases solo se leyó: la definición de la función, los índices y recuentos.
 

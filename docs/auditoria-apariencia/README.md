@@ -45,6 +45,7 @@ Empieza por el [resumen](01_RESUMEN_EJECUTIVO.md). Si solo vas a leer dos, el ot
 | [39 Arreglo Q22](39_ARREGLO_Q22_ARQUEO_POR_SESION.md) | Segundo turno del mismo día: un arqueo por sesión de caja y día, en el servidor (migración con deshacer, probada en PGlite) y en el programa (arqueo y movimientos de caja). Falta aplicarlo en QA y probar dos turnos |
 | [40 Arreglo Q23](40_ARREGLO_Q23_AVISOS_Y_TEXTOS.md) | Avisos y textos de la prueba en QA: aviso de cuenta sin ficha de empleado, tildes en el ensayo de cierre, aviso de carga claro y la cabecera «instalación inicial» solo donde toca. Solo programa |
 | [41 Arreglos Q24 a Q30](41_ARREGLOS_Q24_A_Q30.md) | Lo que quedaba sin migraciones: exportar Caja y arqueos, una sola tarjeta sin red, menú a 48 px, nada de guardar al arrancar sin cambios, devolución parcial de la señal (migración preparada sin aplicar) y revisión de la fase 3. El borrador del TPV se deja: es a propósito |
+| [42 Prueba en QA de Q19, Q22 y Q29](42_PRUEBA_QA_Q19_Q22_Q29.md) | Las tres migraciones aplicadas en QA y probadas en QA-A2: fichar con la hora del local, dos arqueos el mismo día y devolver la señal en partes. Salen Q31 (se guardan productos al arrancar sin cambios), Q32 (horas con punto), Q33 (aviso del mismo minuto) y Q34 (encargo enviado dos veces) |
 
 Esta auditoría no cambia el programa. La anterior, más corta, está en `docs/auditoria-apariencia-empresa/`; sus arreglos ya están publicados.
 

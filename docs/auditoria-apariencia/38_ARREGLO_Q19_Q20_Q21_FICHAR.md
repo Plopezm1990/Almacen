@@ -1,7 +1,7 @@
 # 38 · Arreglo Q19, Q20 y Q21 · Fichar de principio a fin
 
-Fecha: 01/01/2027. Estado: hecho y probado en la rama `claude/determined-noether-ezmebw`. Falta aplicar Q19 en
-QA, probar en QA-A2 la entrada y la salida, y publicarlo. Cada paso necesita permiso.
+Fecha: 01/01/2027. Estado: hecho y probado en la rama `claude/determined-noether-ezmebw`. Q19 está **aplicada y
+probada en QA** ([42 Prueba en QA](42_PRUEBA_QA_Q19_Q22_Q29.md)). Falta publicarlo, y eso necesita permiso.
 
 No se tocó QA ni producción. En las dos bases solo se leyó: la definición de las funciones de fichar, la regla
 de día operativo y recuentos.
