@@ -15,6 +15,17 @@
 //     La letra y el número pequeño se esconden al lector y el nombre completo va en texto solo para el lector.
 // Q10 «Estado de los conteos» (Reportes) sigue los colores del diseño: en Órbita (oscuro) las cajas eran blancas
 //     con el número casi blanco y la etiqueta gris (axe color-contrast).
+// Q11 TPV: un error del servidor que el programa no conoce no se enseña tal cual. Con un 500 en la venta rápida salía
+//     «internal error simulado. No se ha cobrado nada.»; un código («algo_raro») o un texto de la base en inglés
+//     («duplicate key value violates…») tampoco. Los textos en español del servidor y los códigos conocidos siguen igual.
+// Q12 Cocina: una comanda vieja decía «hace 16218 min». Desde una hora dice horas y minutos, y desde un día, días.
+// Q13 Arqueo y cierre: «Discrepancias detectadas» enseñaba claves internas («my0ob5snrinnnx: -5 ·
+//     pm10-recepcion-albaran:…:producto-auto:0: -1.5»). Ahora dice el nombre del producto, la zona y la cantidad en español.
+// Q14 Cierre de caja: el estado salía como código («Cierre de sesión de caja · EN_CIERRE», «CIERRE_PROVISIONAL»,
+//     «Comprobación del cierre: PENDIENTE»). Ahora se lee «En cierre», «Cierre provisional», «Pendiente».
+// Q15 Historial de arqueos con la fecha en español («1 ene 2027»), no «2027-01-01».
+// Q16 Tras finalizar el cierre, la lista de cajas del arqueo se vuelve a leer (decía «QA caja A2 · cierre provisional» y
+//     «Ninguna caja libre» hasta recargar) y, sin caja abierta, el efectivo esperado no sale como un fallo del servidor.
 //
 //   CFG6_UI_DEPS=/ruta/con/node_modules node tests/rediseno/qaf-hallazgos-qa-contract.mjs
 import { createRequire } from 'node:module';
@@ -171,6 +182,75 @@ for (const [nombre, texto] of [['fuente.js', fuente], ['espejo', espejo]]) {
   check('Q10 cada cifra usa el fondo y el texto del diseño', /background:var\(--c-bg,/.test(stat) && /color:var\(--c-ink,/.test(stat), stat);
   check('Q10 la etiqueta de cada cifra y la nota usan el gris del diseño', /color:var\(--c-ink-soft,/.test(span) && /color:var\(--c-ink-soft,/.test(note), span + ' / ' + note);
   check('Q10 no queda el gris flojo #6B7A6E ni el blanco fijo en el resumen', !/#6B7A6E\b(?!\))/.test(span + note) && !/rgba\(255,255,255,\.52\)/.test(stat));
+}
+
+// ---------- Q11: error del servidor sin texto técnico en el TPV ----------
+for (const [nombre, texto] of [['fuente.js', fuente], ['espejo', espejo]]) {
+  const i = texto.indexOf('  function errorRpcA02(error) {');
+  const fin = texto.indexOf('\n  }\n', i);
+  let errorRpcA02 = null;
+  try { errorRpcA02 = new Function(texto.slice(i, fin + 4) + '\nreturn errorRpcA02;')(); } catch (e) { check(`Q11 (${nombre}) errorRpcA02 se puede ejecutar`, false, e.message); continue; }
+  const tecnicos = ['internal error simulado', 'duplicate key value violates unique constraint "cuentas_pkey"', 'canceling statement due to statement timeout', 'codigo_que_nadie_conoce', 'null value in column "x" violates not-null constraint', 'JWT expired'];
+  for (const t of tecnicos) {
+    const r = errorRpcA02(new Error(t));
+    check(`Q11 (${nombre}) «${t.slice(0, 30)}…» se cambia por un texto para el cajero`, !r.includes(t) && /servidor/.test(r) && /vuelve a intentarlo|Inténtalo de nuevo/i.test(r), r);
+  }
+  const es = 'Este producto ya no se vende en este local.';
+  check(`Q11 (${nombre}) un texto en español del servidor se enseña igual`, errorRpcA02(new Error(es)) === es, errorRpcA02(new Error(es)));
+  check(`Q11 (${nombre}) un código conocido sigue con su texto`, errorRpcA02(new Error('terminal_no_configurado')) === 'No hay ningún terminal TPV activo configurado para este local.');
+  check(`Q11 (${nombre}) sin mensaje sigue el texto de siempre`, errorRpcA02('') === 'No se pudo guardar el pedido en el servidor.');
+}
+
+// ---------- Q12: espera de la comanda en horas y días ----------
+for (const [nombre, texto] of [['fuente.js', fuente], ['espejo', espejo]]) {
+  const trozo = (f) => { const i = texto.indexOf('\nfunction ' + f + '('); return texto.slice(i, texto.indexOf('\n}\n', i) + 3); };
+  const espera = new Function(trozo('umbralesCocinaAP05') + trozo('esperaComandaAP05') + '\nreturn esperaComandaAP05;')();
+  const ahora = Date.parse('2027-01-01T09:00:00Z');
+  const hace = (min) => new Date(ahora - min * 60000).toISOString();
+  const casos = [[6, 'hace 6 min'], [59, 'hace 59 min'], [60, 'hace 1 h'], [95, 'hace 1 h 35 min'], [23 * 60 + 59, 'hace 23 h 59 min'], [24 * 60, 'hace 1 día'], [16218, 'hace 11 días']];
+  for (const [min, esperado] of casos) {
+    const r = espera(hace(min), ahora);
+    check(`Q12 (${nombre}) ${min} min → «${esperado}»`, r.texto === esperado && r.minutos === min, r);
+  }
+  check(`Q12 (${nombre}) el color sigue por minutos`, espera(hace(16218), ahora).nivel === 'rojo');
+}
+
+// ---------- Q13: discrepancias del arqueo con el nombre del producto ----------
+for (const [nombre, texto] of [['fuente.js', fuente], ['espejo', espejo]]) {
+  const i = texto.indexOf('\nfunction textoDiscrepanciaStockQAF(');
+  check(`Q13 (${nombre}) existe textoDiscrepanciaStockQAF`, i >= 0);
+  if (i < 0) continue;
+  const f = new Function(texto.slice(i, texto.indexOf('\n}\n', i) + 3) + '\nreturn textoDiscrepanciaStockQAF;')();
+  const productos = [{ id: 'QA-CAT-A1-AGUA', nombre: 'Agua 50 cl (QA)' }];
+  const a = f({ productoId: 'QA-CAT-A1-AGUA', cubeta: 'VENTA', diferencia: -5 }, productos);
+  const b = f({ productoId: 'pm10-recepcion-albaran:my2mjpi1g9zx1q:producto-auto:0', cubeta: 'ALMACEN', diferencia: -1.5 }, productos);
+  const c = f({ productoId: 'my0ob5snrinnnx', cubeta: 'SIN_CUBETA', diferencia: 2.25 }, []);
+  check(`Q13 (${nombre}) producto conocido: nombre, zona y «−5»`, a === 'Agua 50 cl (QA) (piso de venta): \u22125', a);
+  check(`Q13 (${nombre}) producto sin ficha: sin clave interna y «−1,5»`, b === 'Producto sin ficha (almacén): \u22121,5', b);
+  check(`Q13 (${nombre}) sin zona y en positivo: «+2,25»`, c === 'Producto sin ficha (sin espacio asignado): +2,25', c);
+  const k = texto.indexOf('Discrepancias detectadas: ${discrepancias.length}');
+  check(`Q13 (${nombre}) la lista usa textoDiscrepanciaStockQAF y no fila.productoId`, /textoDiscrepanciaStockQAF\(fila, productos\)/.test(texto.slice(k, k + 600)) && !/fila\.productoId \|\| "Producto"/.test(texto.slice(k, k + 600)));
+  check(`Q13 (${nombre}) Arqueo recibe los productos`, /function ArqueoCaja\(\{ productos = \[\],/.test(texto) && /createElement\(ArqueoCaja, \{ key: localActivoId \|\| "todos", productos: productosInforme,/.test(texto));
+}
+
+// ---------- Q14, Q15, Q16: cierre de caja ----------
+for (const [nombre, texto] of [['fuente.js', fuente], ['espejo', espejo]]) {
+  const i = texto.indexOf('\nfunction estadoCajaLegibleQAF(');
+  check(`Q14 (${nombre}) existe estadoCajaLegibleQAF`, i >= 0);
+  if (i >= 0) {
+    const f = new Function(texto.slice(i, texto.indexOf('\n}\n', i) + 3) + '\nreturn estadoCajaLegibleQAF;')();
+    const casos = { ABIERTA: 'Abierta', EN_CIERRE: 'En cierre', CIERRE_PROVISIONAL: 'Cierre provisional', CERRADA_FINAL: 'Cerrada', PENDIENTE: 'Pendiente', APTO_CIERRE: 'Lista para cerrar', SIN_RESULTADO: 'Sin resultado', ALGO_NUEVO: 'Algo nuevo' };
+    for (const [c, e] of Object.entries(casos)) check(`Q14 (${nombre}) ${c} → «${e}»`, f(c) === e, f(c));
+  }
+  check(`Q14 (${nombre}) la cabecera del cierre usa estadoCajaLegibleQAF`, texto.includes('"Cierre de sesión de caja · ", estadoCierreConfirmado ? estadoCajaLegibleQAF(estadoCierre) :'));
+  check(`Q14 (${nombre}) la comprobación usa estadoCajaLegibleQAF`, texto.includes('"Comprobación del cierre: ", estadoCajaLegibleQAF(ensayoCierre.resultado || "SIN_RESULTADO")'));
+  check(`Q15 (${nombre}) historial de arqueos con fechaListaAP3A`, texto.includes('h3("span", null, fechaListaAP3A(a22.fecha), " \\xB7 ", h3(Pill2,'));
+  check(`Q16 (${nombre}) al cambiar la sesión se vuelve a leer la lista de cajas`, texto.includes('renderAbrirCerrarCaja(() => { setRefrescoEsperado((n2) => n2 + 1); seleccionCaja.refrescar(); })'));
+  const kf = texto.indexOf('setMensaje("Sesión cerrada definitivamente por el servidor.');
+  check(`Q16 (${nombre}) Cocina y caja vuelven a leer las cajas al finalizar`, kf > 0 && texto.slice(kf, kf + 260).includes('seleccionCaja.refrescar();'));
+  const k = texto.indexOf('esperadoServidor.estado === "error" ? (/no tiene');
+  check(`Q16 (${nombre}) sin sesión abierta el aviso no sale en rojo ni como alerta`, texto.includes('color: esperadoServidor.estado === "error" && !/no tiene una sesi[oó]n de caja abierta/i.test('));
+  check(`Q16 (${nombre}) sin sesión abierta el esperado dice que abras la caja`, k > 0 && /no tiene una sesi\[oó\]n de caja abierta/.test(texto.slice(k, k + 500)) && texto.slice(k, k + 500).includes('Abre la caja para ver el efectivo esperado.'));
 }
 if (fallos) { console.error(`\n${fallos} comprobación(es) fallan.`); process.exit(1); }
 console.log('\nTodas las comprobaciones pasan.');

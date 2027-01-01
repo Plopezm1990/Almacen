@@ -276,10 +276,10 @@ try {
     const avanzada1 = boton('Mostrar gestión avanzada');
     if (avanzada1) await clic(avanzada1);
     await clic(boton('Iniciar cierre'));
-    ok('B1.2 iniciar el cierre ya no da el aviso del pedido real', !texto().includes('Abre o recupera primero un pedido real') && texto().includes('EN_CIERRE') && !!contado(), texto().slice(0, 500));
+    ok('B1.2 iniciar el cierre ya no da el aviso del pedido real', !texto().includes('Abre o recupera primero un pedido real') && texto().includes('Cierre de sesión de caja · En cierre') && !!contado(), texto().slice(0, 500));
     await escribir(contado(), '0');
     await clic(boton('Confirmar cierre provisional'));
-    ok('B1.3 el provisional se registra y no sale ningún aviso rojo', texto().includes('CIERRE_PROVISIONAL') && !document.querySelector('[role=alert]'), texto().slice(0, 600));
+    ok('B1.3 el provisional se registra y no sale ningún aviso rojo', texto().includes('Cierre de sesión de caja · Cierre provisional') && !document.querySelector('[role=alert]'), texto().slice(0, 600));
     ok('B1.3b se ofrece el ensayo C12 antes del cierre definitivo', !!boton('Comprobar cierre') && texto().includes('revisar efectivo, pagos, efectos y documentos'), texto().slice(0, 800));
     await clic(boton('Comprobar cierre'));
     ok('B1.3c el ensayo apto se explica sin cerrar la sesión', document.querySelector('[data-c12-ensayo="APTO_CIERRE"]') && texto().includes('documentos conciliados 1') && env.s.sesiones[0].estado === 'CIERRE_PROVISIONAL', texto().slice(0, 900));
@@ -313,7 +313,7 @@ try {
     // el Propietario entra en el mismo terminal
     env.s.rol = 'Propietario';
     await montar(env, { rolPerfil: 'Propietario' });
-    ok('B2.8 recargar la pantalla en cierre provisional recupera el estado del servidor (no vuelve a «ABIERTA»)', texto().includes('CIERRE_PROVISIONAL') && !boton('Iniciar cierre') && !texto().includes('Abrir caja') && texto().includes('Motivo registrado: «Cambio mal dado»'), texto().slice(0, 900));
+    ok('B2.8 recargar la pantalla en cierre provisional recupera el estado del servidor (no vuelve a «ABIERTA»)', texto().includes('Cierre de sesión de caja · Cierre provisional') && !boton('Iniciar cierre') && !texto().includes('Abrir caja') && texto().includes('Motivo registrado: «Cambio mal dado»'), texto().slice(0, 900));
     ok('B2.9 el Propietario ve «Aprobar diferencia» y «Rechazar diferencia», desactivados hasta escribir su motivo', !!boton('Aprobar diferencia') && !!boton('Rechazar diferencia') && boton('Aprobar diferencia').disabled && boton('Rechazar diferencia').disabled, texto().slice(0, 900));
     await escribir(campo('Motivo de tu decisión'), 'Visto bueno');
     await clic(boton('Aprobar diferencia'));
@@ -343,10 +343,10 @@ try {
     const env = entorno({ esperado: 0, rol: 'Cajero/a' });
     await env.A.iniciarCierreSesionCajaA10();
     await montar(env);
-    ok('B4.1 con el cierre ya iniciado la pantalla muestra el efectivo contado (no «Iniciar cierre» ni «Abrir sesión»)', !!contado() && !boton('Iniciar cierre') && !texto().includes('Abrir caja') && texto().includes('EN_CIERRE'), texto().slice(0, 600));
+    ok('B4.1 con el cierre ya iniciado la pantalla muestra el efectivo contado (no «Iniciar cierre» ni «Abrir sesión»)', !!contado() && !boton('Iniciar cierre') && !texto().includes('Abrir caja') && texto().includes('Cierre de sesión de caja · En cierre'), texto().slice(0, 600));
     await escribir(contado(), '0');
     await clic(boton('Confirmar cierre provisional'));
-    ok('B4.2 y se puede continuar hasta el provisional', texto().includes('CIERRE_PROVISIONAL'), texto().slice(0, 500));
+    ok('B4.2 y se puede continuar hasta el provisional', texto().includes('Cierre de sesión de caja · Cierre provisional'), texto().slice(0, 500));
   }
   {
     // B5: errores del servidor
@@ -374,7 +374,7 @@ try {
     env.s.fallos.abc_obtener_diferencia_caja = 'abc_caja_no_autorizado';
     await escribir(contado(), '8');
     await clic(boton('Confirmar cierre provisional'));
-    ok('B6.1 si no se puede leer la diferencia, la pantalla funciona como antes (decide el servidor)', texto().includes('CIERRE_PROVISIONAL') && !document.querySelector('[data-diferencia-caja]') && !boton('Finalizar cierre').disabled, texto().slice(0, 700));
+    ok('B6.1 si no se puede leer la diferencia, la pantalla funciona como antes (decide el servidor)', texto().includes('Cierre de sesión de caja · Cierre provisional') && !document.querySelector('[data-diferencia-caja]') && !boton('Finalizar cierre').disabled, texto().slice(0, 700));
     delete env.s.fallos.abc_obtener_diferencia_caja;
     await clic(boton('Finalizar cierre'));
     ok('B6.2 al finalizar, el servidor la rechaza y se explica en español', !!document.querySelector('[role=alert]') && texto().includes('la diferencia de caja está sin tratar') && env.s.sesiones[0].estado === 'CIERRE_PROVISIONAL', texto().slice(0, 900));
@@ -410,7 +410,7 @@ try {
     await montar(env, { listarEstacionesA10: antigua });
     await cerrarHastaProvisional(env, 0);
     ok('B9.1 sin la lectura C03 el provisional queda bloqueado hasta calcular el esperado',
-      texto().includes('EN_CIERRE') && boton('Confirmar cierre provisional')?.disabled && env.s.sesiones[0].estado === 'EN_CIERRE',
+      texto().includes('Cierre de sesión de caja · En cierre') && boton('Confirmar cierre provisional')?.disabled && env.s.sesiones[0].estado === 'EN_CIERRE',
       texto().slice(0, 600));
   }
   {
@@ -451,7 +451,7 @@ try {
     env.s.sesiones.push({ id: nueva, empresa_id: env.E, local_id: env.L, estado: 'EN_CIERRE', version: 2, caja_id: env.s.ids.C });
     env.s.vinculos.push({ empresa_id: env.E, local_id: env.L, session_id: nueva, terminal_id: env.s.ids.T, desde: '2026-10-02T21:30:00Z', hasta: null });
     await clic(boton('Actualizar'));
-    ok('B12.2 «Actualizar» recupera el cierre en marcha y deja de pedir abrir sesión', !texto().includes('Abrir caja') && texto().includes('EN_CIERRE') && !!contado(), texto().slice(0, 600));
+    ok('B12.2 «Actualizar» recupera el cierre en marcha y deja de pedir abrir sesión', !texto().includes('Abrir caja') && texto().includes('Cierre de sesión de caja · En cierre') && !!contado(), texto().slice(0, 600));
   }
   {
     // B12b: lo escrito y no enviado no se arrastra al reabrir el cierre
@@ -507,7 +507,7 @@ try {
     await cerrarHastaProvisional(env, 8);
     env.s.fallos.abc_obtener_diferencia_caja = 'abc_caja_no_autorizado';
     await clic(boton('Actualizar'));
-    ok('B14.1 si falla la lectura de la diferencia, la pantalla conserva la que ya mostraba y bloquea «Finalizar cierre»', !!document.querySelector('[data-diferencia-caja]') && boton('Finalizar cierre').disabled && texto().includes('CIERRE_PROVISIONAL'), texto().slice(0, 700));
+    ok('B14.1 si falla la lectura de la diferencia, la pantalla conserva la que ya mostraba y bloquea «Finalizar cierre»', !!document.querySelector('[data-diferencia-caja]') && boton('Finalizar cierre').disabled && texto().includes('Cierre de sesión de caja · Cierre provisional'), texto().slice(0, 700));
   }
 } catch (e) {
   resultados.push({ nombre: 'ERROR FATAL', ok: false, det: String(e.stack || e).slice(0, 1200) });

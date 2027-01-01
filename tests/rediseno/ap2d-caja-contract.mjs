@@ -67,7 +67,7 @@ ambos('B2. Caja ya no lleva a Cocina para cerrar (sin Â«Ir al cierre de la sesiÃ
   && !t.includes('window.sessionStorage.setItem("la_suite_abrir_gestion_cocina_v1", "1")'));
 ambos('B3. Caja pinta la pieza arriba y, si la tiene, no pinta su apertura vieja ni el cierre sin acciones', (t) => {
   const a = arqueo(t);
-  return a.includes('renderAbrirCerrarCaja') && /typeof renderAbrirCerrarCaja === "function" \? h3\("div", \{ "data-ap07-caja": "1" \}, renderAbrirCerrarCaja\(\(\) => setRefrescoEsperado\(\(n2\) => n2 \+ 1\)\)\)/.test(a)
+  return a.includes('renderAbrirCerrarCaja') && /typeof renderAbrirCerrarCaja === "function" \? h3\("div", \{ "data-ap07-caja": "1" \}, renderAbrirCerrarCaja\(\(\) => \{ setRefrescoEsperado\(\(n2\) => n2 \+ 1\); seleccionCaja\.refrescar\(\); \}\)\)/.test(a)
     && /typeof renderAbrirCerrarCaja !== "function" && typeof abrirSesionCajaA10 === "function" \? h3\(Card/.test(a)
     && /typeof renderAbrirCerrarCaja !== "function" && typeof iniciarCierreSesionCajaA10 === "function" \? h3\(Card/.test(a);
 });

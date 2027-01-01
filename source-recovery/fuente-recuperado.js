@@ -8192,7 +8192,7 @@ function GestionAlmacen() {
         setTab("pagos");
       }
     }
-  ), tab === "libroiva" && /* @__PURE__ */ import_react4.default.createElement(LibroIva, { movimientos: movimientosInforme, productos: productosInforme, albaranes: albaranesInforme, proveedorPorId, facturasDirectas: facturasDirectasInforme }), tab === "caja" && /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement(LineaActualizadoA54, { hora: horaDatosA54 }), /* @__PURE__ */ import_react4.default.createElement(ArqueoCaja, { key: localActivoId || "todos", movimientos: movimientosDelLocalActivo, arqueos: arqueosDelLocalActivo, addArqueo, deleteArqueo, encargos: encargosDelLocalActivo, movimientosCaja: movimientosCajaDelLocalActivo, registrarMovimientoCaja, eliminarMovimientoCaja, leerBorradorArqueo, leerBorradorMovimientoCaja, abrirSesionCajaA10, consultarEsperadoServidor: modoSincronizadoPM08() ? consultarEsperadoCajaA24 : null, iniciarCierreSesionCajaA10, confirmarCierreProvisionalA10, finalizarCierreSesionCajaA10, reabrirCierreProvisionalA10, consultarCierreCajaA10, registrarDiferenciaCajaA10, decidirDiferenciaCajaA10, empresaId: empresaDelLocalActivo?.id || "", localId: localActivoId || "", localNombre: (locales.find((l22) => l22.id === localActivoId) || {}).nombre || "", renderAbrirCerrarCaja: modoSincronizadoPM08() ? (alCambiar) => /* @__PURE__ */ import_react4.default.createElement(CocinaA10, { productos: [], local: localActivoId ? locales.find((l22) => l22.id === localActivoId) || null : null, configEmpresa: empresaDelLocalActivo, listarEstacionesA10, rolPerfil: miPerfil?.rol || "", soloCierre: true, onCambioSesion: alCambiar }) : null })), tab === "tesoreria" && /* @__PURE__ */ import_react4.default.createElement(Tesoreria, { proyeccionTesoreria, promedioDiarioVentas }), tab === "estacionalidad" && /* @__PURE__ */ import_react4.default.createElement(Estacionalidad, { ingresosPorMes }), tab === "turnos" && /* @__PURE__ */ import_react4.default.createElement(
+  ), tab === "libroiva" && /* @__PURE__ */ import_react4.default.createElement(LibroIva, { movimientos: movimientosInforme, productos: productosInforme, albaranes: albaranesInforme, proveedorPorId, facturasDirectas: facturasDirectasInforme }), tab === "caja" && /* @__PURE__ */ import_react4.default.createElement(import_react4.default.Fragment, null, /* @__PURE__ */ import_react4.default.createElement(LineaActualizadoA54, { hora: horaDatosA54 }), /* @__PURE__ */ import_react4.default.createElement(ArqueoCaja, { key: localActivoId || "todos", productos: productosInforme, movimientos: movimientosDelLocalActivo, arqueos: arqueosDelLocalActivo, addArqueo, deleteArqueo, encargos: encargosDelLocalActivo, movimientosCaja: movimientosCajaDelLocalActivo, registrarMovimientoCaja, eliminarMovimientoCaja, leerBorradorArqueo, leerBorradorMovimientoCaja, abrirSesionCajaA10, consultarEsperadoServidor: modoSincronizadoPM08() ? consultarEsperadoCajaA24 : null, iniciarCierreSesionCajaA10, confirmarCierreProvisionalA10, finalizarCierreSesionCajaA10, reabrirCierreProvisionalA10, consultarCierreCajaA10, registrarDiferenciaCajaA10, decidirDiferenciaCajaA10, empresaId: empresaDelLocalActivo?.id || "", localId: localActivoId || "", localNombre: (locales.find((l22) => l22.id === localActivoId) || {}).nombre || "", renderAbrirCerrarCaja: modoSincronizadoPM08() ? (alCambiar) => /* @__PURE__ */ import_react4.default.createElement(CocinaA10, { productos: [], local: localActivoId ? locales.find((l22) => l22.id === localActivoId) || null : null, configEmpresa: empresaDelLocalActivo, listarEstacionesA10, rolPerfil: miPerfil?.rol || "", soloCierre: true, onCambioSesion: alCambiar }) : null })), tab === "tesoreria" && /* @__PURE__ */ import_react4.default.createElement(Tesoreria, { proyeccionTesoreria, promedioDiarioVentas }), tab === "estacionalidad" && /* @__PURE__ */ import_react4.default.createElement(Estacionalidad, { ingresosPorMes }), tab === "turnos" && /* @__PURE__ */ import_react4.default.createElement(
     Turnos,
     {
       empleados: empleadosDelLocalActivo,
@@ -14809,6 +14809,11 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
     if (msg.includes("cierre_provisional_no_encontrado") || msg.includes("sesion_no_provisional")) return "El cierre ya no está en estado provisional. Actualiza la pantalla.";
     if (msg.includes("dia_operativo_local_no_disponible")) return "El local no está disponible para consultar el día operativo.";
     if (msg.includes("contexto_no_autorizado") || msg.includes("no_autorizad")) return "No tienes permiso para operar este TPV en el local seleccionado.";
+    // Prueba en QA-A2 (QAF-3, 01/01/2027): un fallo que el programa no conoce (un código, o un texto de la base en inglés)
+    // salía tal cual al cajero, p. ej. «internal error simulado. No se ha cobrado nada.». Los textos en español del servidor siguen igual.
+    if (/^[A-Za-z0-9_.:-]+$/.test(msg) || /\b(internal error|violates|constraint|statement timeout|canceling statement|does not exist|permission denied|null value|syntax error|duplicate key|invalid input|JWT|PGRST\d*|XX\d{3}|[A-Z]\d{4})\b/.test(msg)) {
+      return "El servidor no ha podido terminar la operación. Espera unos segundos y vuelve a intentarlo; si se repite, avisa al responsable.";
+    }
     return msg || "No se pudo guardar el pedido en el servidor.";
   }
   async function rpcA02ConRecuperacion(supabase, nombre, params, empresaId, localId, operationId) {
@@ -32591,7 +32596,28 @@ function useCajaAperturaC01(abrir) {
   return { cajaId, render, refrescar, info };
 }
 
-function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, encargos = [], movimientosCaja = [], registrarMovimientoCaja, eliminarMovimientoCaja, leerBorradorArqueo, leerBorradorMovimientoCaja, abrirSesionCajaA10, consultarEsperadoServidor, iniciarCierreSesionCajaA10, confirmarCierreProvisionalA10, finalizarCierreSesionCajaA10, reabrirCierreProvisionalA10, consultarCierreCajaA10, registrarDiferenciaCajaA10, decidirDiferenciaCajaA10, renderAbrirCerrarCaja = null, empresaId = "", localId = "", localNombre = "" }) {
+// QAF-3 (01/01/2027): el estado del cierre salía como código («EN_CIERRE», «CIERRE_PROVISIONAL», «PENDIENTE»).
+// Contrato: tests/rediseno/qaf-hallazgos-qa-contract.mjs (Q14).
+function estadoCajaLegibleQAF(codigo) {
+  const c = String(codigo || "").trim().toUpperCase();
+  const nombres = { ABIERTA: "Abierta", EN_CIERRE: "En cierre", CIERRE_PROVISIONAL: "Cierre provisional", CERRADA_FINAL: "Cerrada", PREPARANDO_APERTURA: "Preparando apertura", DISPONIBLE: "Disponible", PENDIENTE: "Pendiente", APTO_CIERRE: "Lista para cerrar", BLOQUEADO: "Bloqueado", SIN_RESULTADO: "Sin resultado" };
+  if (nombres[c]) return nombres[c];
+  const t = c.replace(/_/g, " ").toLowerCase();
+  return t ? t.charAt(0).toUpperCase() + t.slice(1) : "Sin resultado";
+}
+// QAF-3 (01/01/2027): «Discrepancias detectadas» enseñaba la clave interna del producto («my0ob5snrinnnx: -5»).
+// Contrato: tests/rediseno/qaf-hallazgos-qa-contract.mjs (Q13).
+function textoDiscrepanciaStockQAF(fila, productos) {
+  const id = String(fila?.productoId || "");
+  const producto = (Array.isArray(productos) ? productos : []).find((p) => p && p.id === id);
+  const nombre = producto && String(producto.nombre || "").trim() ? String(producto.nombre).trim() : "Producto sin ficha";
+  const zonas = { ALMACEN: "almac\u00e9n", VENTA: "piso de venta", SIN_CUBETA: "sin espacio asignado" };
+  const zona = zonas[String(fila?.cubeta || "").toUpperCase()] || "";
+  const d = Number(fila?.diferencia) || 0;
+  const cifra = Math.abs(d).toLocaleString("es-ES", { maximumFractionDigits: 3 });
+  return `${nombre}${zona ? ` (${zona})` : ""}: ${d > 0 ? "+" : d < 0 ? "\u2212" : ""}${cifra}`;
+}
+function ArqueoCaja({ productos = [], movimientos = [], arqueos = [], addArqueo, deleteArqueo, encargos = [], movimientosCaja = [], registrarMovimientoCaja, eliminarMovimientoCaja, leerBorradorArqueo, leerBorradorMovimientoCaja, abrirSesionCajaA10, consultarEsperadoServidor, iniciarCierreSesionCajaA10, confirmarCierreProvisionalA10, finalizarCierreSesionCajaA10, reabrirCierreProvisionalA10, consultarCierreCajaA10, registrarDiferenciaCajaA10, decidirDiferenciaCajaA10, renderAbrirCerrarCaja = null, empresaId = "", localId = "", localNombre = "" }) {
   const h3 = import_react4.default.createElement;
   const valoresDenominacionCompleta = [500, 200, 100, 50, 20, 10, 5, 2, 1, 0.5, 0.2, 0.1, 0.05, 0.02, 0.01];
   const imagenDenominacion = (valor) => valor >= 5 ? `./assets/euro/banknotes/banknote-${valor}.jpg` : `./assets/euro/coins/coin-${valor < 1 ? valor.toFixed(2) : valor}.png`;
@@ -33011,7 +33037,7 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
         h3("div", null, h3("div", { style: { color: C2.inkSoft } }, "Operaciones incompletas"), h3("div", { className: "font-semibold" }, String(incompletas))),
         h3("div", null, h3("div", { style: { color: C2.inkSoft } }, "Sin proyección"), h3("div", { className: "font-semibold" }, String(sinProyeccion)))
       ),
-      discrepancias.length ? h3("div", { className: "text-[12px] mt-2", role: "status" }, h3("div", { className: "font-semibold mb-1" }, `Discrepancias detectadas: ${discrepancias.length}`), h3("div", null, discrepancias.slice(0, 3).map((fila) => `${fila.productoId || "Producto"}: ${Number(fila.diferencia) > 0 ? "+" : ""}${Number(fila.diferencia) || 0}`).join(" · "))) : null,
+      discrepancias.length ? h3("div", { className: "text-[12px] mt-2", role: "status" }, h3("div", { className: "font-semibold mb-1" }, `Discrepancias detectadas: ${discrepancias.length}`), h3("div", null, discrepancias.slice(0, 3).map((fila) => textoDiscrepanciaStockQAF(fila, productos)).join(" · "))) : null,
       !tieneIncidencias ? h3("div", { className: "text-[12px] mt-2", style: { color: C2.inkSoft } }, "Sin incidencias de stock detectadas en esta consulta.") : h3("div", { className: "text-[12px] mt-2", style: { color: C2.inkSoft } }, "Revisa las incidencias en Reconciliación de stock. El arqueo y el cierre siguen siendo independientes.")
     );
   };
@@ -33031,7 +33057,7 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
       h3(
         "div",
         { className: "flex items-center justify-between text-[12px]" },
-        h3("span", null, a22.fecha, " \xB7 ", h3(Pill2, { color: anulada ? C2.inkSoft : C2.accent }, /* @__PURE__ */ import_react4.default.createElement(anulada ? X2 : CircleCheck, { size: 11, style: { verticalAlign: "middle", marginRight: 3 } }), anulada ? "Anulado" : "Activo")),
+        h3("span", null, fechaListaAP3A(a22.fecha), " \xB7 ", h3(Pill2, { color: anulada ? C2.inkSoft : C2.accent }, /* @__PURE__ */ import_react4.default.createElement(anulada ? X2 : CircleCheck, { size: 11, style: { verticalAlign: "middle", marginRight: 3 } }), anulada ? "Anulado" : "Activo")),
         h3("span", { className: "mono font-semibold", style: { color: anulada ? C2.inkSoft : a22.diferencia === 0 ? C2.green : Math.abs(a22.diferencia) < 1 ? C2.amber : C2.red } }, estadoDiferencia(Number(a22.diferencia) || 0))
       ),
       h3("div", { className: "text-[12px] mt-1", style: { color: C2.inkSoft } }, `Base ${eurAP3A(a22.efectivoBase)} \xB7 esperado ${eurAP3A(a22.efectivoEsperado)} \xB7 contado ${eurAP3A(a22.efectivoContado)}`),
@@ -33045,7 +33071,7 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
     { className: "w-full max-w-[1440px] mx-auto", "data-arqueo-responsive": "1" },
     h3(SectionTitle, null, nombrePantallaAP3A("caja")),
     // AP-07 (entrega 2D de apariencia): abrir y cerrar la caja sin salir de Caja, con la pieza de cierre de siempre.
-    typeof renderAbrirCerrarCaja === "function" ? h3("div", { "data-ap07-caja": "1" }, renderAbrirCerrarCaja(() => setRefrescoEsperado((n2) => n2 + 1))) : null,
+    typeof renderAbrirCerrarCaja === "function" ? h3("div", { "data-ap07-caja": "1" }, renderAbrirCerrarCaja(() => { setRefrescoEsperado((n2) => n2 + 1); seleccionCaja.refrescar(); })) : null,
     typeof renderAbrirCerrarCaja !== "function" && typeof abrirSesionCajaA10 === "function" ? h3(Card, { className: "mb-4", "data-c01-apertura-sesion": "1", style: { background: C2.accentSoft, border: "none" } },
       h3("div", { className: "text-[12px] font-semibold mb-1" }, "Abrir caja"),
       // AP-55: una línea de ayuda en vez de explicar «sesión» y «arqueo».
@@ -33123,8 +33149,8 @@ function ArqueoCaja({ movimientos = [], arqueos = [], addArqueo, deleteArqueo, e
       h3("div", { className: "text-[12px] mb-3 p-2 rounded-lg", style: { background: C2.accentSoft, color: C2.inkSoft }, "data-arqueo-conciliacion-alcance": alcanceMedios }, mediosVentaReconciliables ? "El efectivo esperado del servidor se compara con el dinero f\xEDsico. Los dem\xE1s medios quedan identificados dentro de la sesi\xF3n, sin presentarse como conciliaci\xF3n bancaria." : "Resumen informativo de los datos cargados del d\xEDa/local: hay cobros sin sesi\xF3n, de otra sesi\xF3n o sin comprobaci\xF3n exhaustiva. No se utiliza para aprobar el cierre."),
       esperadoDelServidor ? h3(
         "div",
-        { className: "text-[12px] mb-3", style: { color: esperadoServidor.estado === "error" ? C2.red : C2.inkSoft }, role: esperadoServidor.estado === "error" ? "alert" : void 0 },
-        esperadoServidor.estado === "ok" ? `Calculado por el servidor para la sesión de caja abierta: fondo inicial ${eurAP3A(esperadoServidor.fondoInicial)} · entradas ${eurAP3A(esperadoServidor.entradas)} · salidas ${eurAP3A(esperadoServidor.salidas)}.` : esperadoServidor.estado === "error" ? `No se ha podido obtener el efectivo esperado del servidor: ${esperadoServidor.error} No se muestra ninguna cifra estimada.` : "Consultando al servidor el efectivo esperado\u2026",
+        { className: "text-[12px] mb-3", style: { color: esperadoServidor.estado === "error" && !/no tiene una sesi[oó]n de caja abierta/i.test(String(esperadoServidor.error || "")) ? C2.red : C2.inkSoft }, role: esperadoServidor.estado === "error" && !/no tiene una sesi[oó]n de caja abierta/i.test(String(esperadoServidor.error || "")) ? "alert" : "status" },
+        esperadoServidor.estado === "ok" ? `Calculado por el servidor para la sesión de caja abierta: fondo inicial ${eurAP3A(esperadoServidor.fondoInicial)} · entradas ${eurAP3A(esperadoServidor.entradas)} · salidas ${eurAP3A(esperadoServidor.salidas)}.` : esperadoServidor.estado === "error" ? (/no tiene una sesi[oó]n de caja abierta/i.test(String(esperadoServidor.error || "")) ? "No hay ninguna sesión de caja abierta en este terminal. Abre la caja para ver el efectivo esperado." : `No se ha podido obtener el efectivo esperado del servidor: ${esperadoServidor.error} No se muestra ninguna cifra estimada.`) : "Consultando al servidor el efectivo esperado\u2026",
         " ",
         h3("button", { type: "button", className: "underline", disabled: esperadoServidor.estado === "cargando", onClick: () => setRefrescoEsperado((n2) => n2 + 1) }, "Actualizar")
       ) : h3("div", { className: "text-[12px] mb-3", style: { color: C2.inkSoft } }, `Base efectivo ${eurAP3A(efectivoBase)} · anulaciones venta ${eurAP3A(ajustesVentaEfectivo)} · ajustes/reembolsos caja ${eurAP3A(netoCaja)}`),
@@ -39777,7 +39803,8 @@ function esperaComandaAP05(creada, ahora = Date.now(), umbrales) {
   const u = umbralesCocinaAP05(umbrales);
   return {
     minutos,
-    texto: minutos < 1 ? "hace menos de 1 min" : "hace " + minutos + " min",
+    // QAF-3 (01/01/2027): una comanda vieja decía «hace 16218 min». Desde una hora, horas y minutos; desde un día, días.
+    texto: minutos < 1 ? "hace menos de 1 min" : minutos < 60 ? "hace " + minutos + " min" : minutos < 1440 ? "hace " + Math.floor(minutos / 60) + " h" + (minutos % 60 ? " " + minutos % 60 + " min" : "") : "hace " + Math.floor(minutos / 1440) + (Math.floor(minutos / 1440) === 1 ? " día" : " días"),
     nivel: minutos >= u.rojo ? "rojo" : minutos >= u.ambar ? "ambar" : "normal"
   };
 }
@@ -40317,6 +40344,7 @@ function CocinaA10({ productos = [], local = null, configEmpresa = null, listarE
     setMotivoDiferencia("");
     setMotivoDecision("");
     setMensaje("Sesión cerrada definitivamente por el servidor. Para operar de nuevo, abre una nueva sesión.");
+    seleccionCaja.refrescar();
     if (typeof onCambioSesion === "function") onCambioSesion();
   }
 
@@ -40478,7 +40506,7 @@ function CocinaA10({ productos = [], local = null, configEmpresa = null, listarE
     const bloqueos = Array.isArray(informe.bloqueos) ? informe.bloqueos : [];
     const apto = ensayoCierre.resultado === "APTO_CIERRE";
     return h3("div", { className: "mb-3 p-2 rounded-lg", style: { background: apto ? C2.accentSoft : C2.redSoft }, "data-c12-ensayo": String(ensayoCierre.resultado || "") },
-      h3("div", { className: "text-[12px] font-semibold mb-1", style: { color: apto ? C2.green : C2.red } }, "Comprobación del cierre: ", String(ensayoCierre.resultado || "SIN_RESULTADO")),
+      h3("div", { className: "text-[12px] font-semibold mb-1", style: { color: apto ? C2.green : C2.red } }, "Comprobación del cierre: ", estadoCajaLegibleQAF(ensayoCierre.resultado || "SIN_RESULTADO")),
       h3("div", { className: "text-[12px] mb-1" }, String(informe.explicacion || "El servidor no devolvió una explicación.")),
       h3("div", { className: "text-[12px]", style: { color: C2.inkSoft } },
         "Efectivo esperado ", eurAP3A(caja.expected_amount || 0),
@@ -40604,7 +40632,7 @@ function CocinaA10({ productos = [], local = null, configEmpresa = null, listarE
   ) : null;
   // AP-07: el cierre de caja (el mismo de antes, con su lógica probada) solo se pinta en modo caja.
   const tarjetaCierre = soloCierre && gestionCocinaVisible && !requiereApertura && iniciarCierreSesionCajaA10 ? h3(Card, { className: "mb-4", style: { background: C2.amberSoft, border: "none" } },
-      h3("div", { className: "text-[12px] font-semibold mb-1", "data-f2-01-estado-confirmado": estadoCierreConfirmado ? "1" : "0" }, "Cierre de sesión de caja · ", estadoCierreConfirmado ? estadoCierre : "estado sin confirmar desde este terminal"),
+      h3("div", { className: "text-[12px] font-semibold mb-1", "data-f2-01-estado-confirmado": estadoCierreConfirmado ? "1" : "0" }, "Cierre de sesión de caja · ", estadoCierreConfirmado ? estadoCajaLegibleQAF(estadoCierre) : "estado sin confirmar desde este terminal"),
       ventasSinDocumento && ventasSinDocumento.length > 0 ? h3("div", { className: "mb-3 p-2 rounded-lg", style: { background: C2.redSoft }, "data-h38b-ventas-sin-documento": String(ventasSinDocumento.length) },
         h3("div", { className: "text-[12px] font-semibold mb-1", style: { color: C2.red } }, `Ventas cobradas sin documento fiscal (${ventasSinDocumento.length})`),
         h3("div", { className: "text-[12px] mb-2" }, "El cierre definitivo no se puede completar hasta emitir el documento de cada una."),

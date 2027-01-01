@@ -296,9 +296,9 @@ try {
     await abrirAvanzada();
     await esperar(40);
     const cab = () => document.querySelector('[data-f2-01-estado-confirmado]');
-    ok('F2-01a con el servidor respondiendo, la cabecera dice «ABIERTA» y figura como confirmada', cab()?.textContent === 'Cierre de sesión de caja · ABIERTA' && cab()?.getAttribute('data-f2-01-estado-confirmado') === '1', cab()?.outerHTML);
+    ok('F2-01a con el servidor respondiendo, la cabecera dice «Abierta» y figura como confirmada', cab()?.textContent === 'Cierre de sesión de caja · Abierta' && cab()?.getAttribute('data-f2-01-estado-confirmado') === '1', cab()?.outerHTML);
     await clic(boton('Iniciar cierre'));
-    ok('F2-01b tras iniciar el cierre la cabecera dice «EN_CIERRE»', cab()?.textContent === 'Cierre de sesión de caja · EN_CIERRE' && cab()?.getAttribute('data-f2-01-estado-confirmado') === '1', cab()?.outerHTML);
+    ok('F2-01b tras iniciar el cierre la cabecera dice «En cierre»', cab()?.textContent === 'Cierre de sesión de caja · En cierre' && cab()?.getAttribute('data-f2-01-estado-confirmado') === '1', cab()?.outerHTML);
   }
   {
     // Caso de la Fase 2: este navegador no tiene terminal y el servidor no puede decir en qué estado está la sesión.
