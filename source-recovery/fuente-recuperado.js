@@ -7407,38 +7407,19 @@ function GestionAlmacen() {
     });
     return resultado.sort((a22, b2) => Math.abs(b2.acumulado) - Math.abs(a22.acumulado));
   }, [movimientos, productos]);
-  function diasHastaProximaEntrega(leadTime, diasReparto) {
-    if (!diasReparto || diasReparto.length === 0) return leadTime;
-    const hoy = /* @__PURE__ */ new Date();
-    hoy.setHours(0, 0, 0, 0);
-    for (let n2 = leadTime; n2 <= leadTime + 14; n2++) {
-      const fecha = new Date(hoy);
-      fecha.setDate(fecha.getDate() + n2);
-      if (diasReparto.includes(fecha.getDay())) return n2;
-    }
-    return leadTime;
-  }
-  const productosEnPedidoPendiente = (0, import_react4.useMemo)(() => {
-    const ids = /* @__PURE__ */ new Set();
-    pedidosPendientes.forEach((pe2) => (pe2.items || []).forEach((it2) => ids.add(it2.productoId)));
-    return ids;
-  }, [pedidosPendientes]);
-  const DIAS_SEGURIDAD_PEDIDO = 7;
-  const sugerenciasPedido = (0, import_react4.useMemo)(() => {
-    return rotacionPorProducto.filter((p22) => !esNoMercancia(p22) && p22.tipo !== "elaborado" && p22.proveedorId && p22.dias !== null).map((p22) => {
-      const prov = proveedores.find((pv) => pv.id === p22.proveedorId);
-      const leadTime = prov ? Number(prov.leadTime) || 0 : 0;
-      const diasHastaEntrega = diasHastaProximaEntrega(leadTime, prov ? prov.diasReparto : []);
-      const cantidadCubrir = p22.consumoDiario * (diasHastaEntrega + DIAS_SEGURIDAD_PEDIDO);
-      const cantidadSugerida = Math.max(0, Math.ceil(cantidadCubrir - (Number(p22.stock) || 0)));
-      const cajasSugeridas = p22.udsPorCaja > 1 ? Math.ceil(cantidadSugerida / p22.udsPorCaja) : null;
-      return { ...p22, proveedorNombre: prov ? prov.nombre : "\u2014", leadTime, diasHastaEntrega, margen: p22.dias - diasHastaEntrega, cantidadSugerida, cajasSugeridas };
-    }).filter((p22) => p22.leadTime > 0 && p22.margen <= 1 && !productosEnPedidoPendiente.has(p22.id)).sort((a22, b2) => a22.margen - b2.margen);
-  }, [rotacionPorProducto, proveedores, productosEnPedidoPendiente]);
+  // INV-26 (fase 6, entrega 1): una sola cuenta para «Pide ya», el panel y los informes. Resta lo ya pedido (lo
+  // que falta por recibir) y lo reservado para encargos; lo que ya está pedido y cubre va aparte, con su porqué.
+  const reposicionPedidoF6E1 = (0, import_react4.useMemo)(() => reposicionF6E1({ productos: rotacionPorProducto, rotacion: rotacionPorProducto, proveedorPorId: (id) => proveedores.find((pv) => pv.id === id) || null, pedidos: pedidosPendientes, encargos, hoy: /* @__PURE__ */ new Date() }), [rotacionPorProducto, proveedores, pedidosPendientes, encargos]);
+  const sugerenciasPedido = reposicionPedidoF6E1.pedir;
+  const cubiertosPedido = reposicionPedidoF6E1.cubiertos;
   const sugerenciasPedidoDelLocalActivo = (0, import_react4.useMemo)(() => {
     if (!localActivoId) return sugerenciasPedido;
     return sugerenciasPedido.filter((p22) => p22.localId === localActivoId);
   }, [sugerenciasPedido, localActivoId]);
+  const cubiertosPedidoDelLocalActivo = (0, import_react4.useMemo)(() => {
+    if (!localActivoId) return cubiertosPedido;
+    return cubiertosPedido.filter((p22) => p22.localId === localActivoId);
+  }, [cubiertosPedido, localActivoId]);
   // INV-14: lotes del local abierto desde el servidor; sin servidor, la cuenta de siempre.
   const lotesServidorINV14 = usarLotesINV14({ empresaId: empresaDelLocalActivo?.id || "", localId: localActivoId || "", version: movimientosDelLocalActivo.length });
   const lotesBloqueadosTpvINV14 = (0, import_react4.useMemo)(() => lotesBloqueadosPorProductoINV14(lotesServidorINV14.lotes), [lotesServidorINV14.lotes]);
@@ -8023,6 +8004,7 @@ function GestionAlmacen() {
       proveedorPorId,
       productoPorId: (id) => productosDelLocalActivo.find((p22) => p22.id === id),
       sugerenciasPedido: sugerenciasPedidoDelLocalActivo,
+      cubiertosPedido: cubiertosPedidoDelLocalActivo,
       addProducto
     }
   ), tab === "recepcion" && /* @__PURE__ */ import_react4.default.createElement(Recepcion, { setTab: cambiarTabPM15, pedidos: pedidosDelLocalActivo, proveedorPorId, productoPorId: (id) => productosDelLocalActivo.find((p22) => p22.id === id), recibirPedido, almacenCongelado, recibirConAlbaran, recibirConFotoIA, cerrarPedido }), tab === "conteo" && /* @__PURE__ */ import_react4.default.createElement(
@@ -24641,7 +24623,7 @@ var ESTADO_PEDIDO_META = {
   Parcial: { color: C2.accent, icon: ArrowLeftRight },
   Recibido: { color: C2.inkSoft, icon: CircleCheck }
 };
-function Pedidos({ pedidos: pedidos2, proveedores, productos, crearPedido, actualizarPedido, eliminarPedido, proveedorPorId, productoPorId, sugerenciasPedido = [], addProducto }) {
+function Pedidos({ pedidos: pedidos2, proveedores, productos, crearPedido, actualizarPedido, eliminarPedido, proveedorPorId, productoPorId, sugerenciasPedido = [], cubiertosPedido = [], addProducto }) {
   const submitBloqueadoPedidoPM10 = import_react4.default.useRef(false);
   const [showForm, setShowForm] = (0, import_react4.useState)(false);
   const [proveedorId, setProveedorId] = (0, import_react4.useState)("");
@@ -24864,8 +24846,8 @@ function Pedidos({ pedidos: pedidos2, proveedores, productos, crearPedido, actua
       if (!porProveedor[p22.proveedorId]) porProveedor[p22.proveedorId] = { nombre: p22.proveedorNombre, items: [] };
       porProveedor[p22.proveedorId].items.push(p22);
     });
-    return /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: C2.amberSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] font-semibold mb-2" }, "Pide ya: se acaba antes de que llegue el proveedor"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-3", style: { color: C2.inkSoft } }, "Con lo que vendes estos d\xEDas, se acabar\xE1n antes de que llegue un pedido hecho hoy (seg\xFAn el plazo de cada proveedor)."), /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-2" }, Object.entries(porProveedor).map(([provId, { nombre, items: items2 }]) => /* @__PURE__ */ import_react4.default.createElement("div", { key: provId, className: "rounded-lg p-2.5", style: { background: C2.surface } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between mb-1.5" }, /* @__PURE__ */ import_react4.default.createElement("span", { className: "text-[12px] font-medium" }, nombre), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-1.5" }, proveedorPorId(provId)?.telefono && /* @__PURE__ */ import_react4.default.createElement(LinkBtn, { small: true, href: `tel:${(proveedorPorId(provId).telefono || "").replace(/[^0-9+]/g, "")}` }, /* @__PURE__ */ import_react4.default.createElement(Phone, { size: 13 }), " Llamar"), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => prepararPedidoDesdeSugerencias(provId, items2) }, "Preparar pedido"))), items2.map((p22) => /* @__PURE__ */ import_react4.default.createElement("div", { key: p22.id, className: "flex items-center justify-between text-[12px]", style: { color: C2.inkSoft } }, /* @__PURE__ */ import_react4.default.createElement("span", null, p22.nombre), /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono" }, plAP3A(Math.round(p22.dias), "d\xEDa(s)"), " de stock \xB7 pide ", fmt(p22.cantidadSugerida), " ", unidadAP3A(p22.cantidadSugerida, p22.unidad), p22.cajasSugeridas ? ` (${p22.cajasSugeridas} caja${p22.cajasSugeridas > 1 ? "s" : ""})` : "")))))));
-  })(), showForm && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[14px] font-semibold mb-3" }, editingId ? "Editando pedido pendiente" : "Nuevo pedido"), /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid md:grid-cols-2 gap-x-4" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Proveedor" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: proveedorId, onChange: (e2) => {
+    return /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: C2.amberSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] font-semibold mb-2" }, "Pide ya: se acaba antes de que llegue el proveedor"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-3", style: { color: C2.inkSoft } }, "Con lo que vendes estos d\xEDas, se acabar\xE1n antes de que llegue un pedido hecho hoy (seg\xFAn el plazo de cada proveedor)."), /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-2" }, Object.entries(porProveedor).map(([provId, { nombre, items: items2 }]) => /* @__PURE__ */ import_react4.default.createElement("div", { key: provId, className: "rounded-lg p-2.5", style: { background: C2.surface } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between mb-1.5" }, /* @__PURE__ */ import_react4.default.createElement("span", { className: "text-[12px] font-medium" }, nombre), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-1.5" }, proveedorPorId(provId)?.telefono && /* @__PURE__ */ import_react4.default.createElement(LinkBtn, { small: true, href: `tel:${(proveedorPorId(provId).telefono || "").replace(/[^0-9+]/g, "")}` }, /* @__PURE__ */ import_react4.default.createElement(Phone, { size: 13 }), " Llamar"), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => prepararPedidoDesdeSugerencias(provId, items2) }, "Preparar pedido"))), items2.map((p22) => /* @__PURE__ */ import_react4.default.createElement("div", { key: p22.id, className: "mt-1" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between text-[12px]", style: { color: C2.inkSoft } }, /* @__PURE__ */ import_react4.default.createElement("span", null, p22.nombre), /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono" }, plAP3A(Math.round(p22.dias), "d\xEDa(s)"), " de stock \xB7 pide ", fmt(p22.cantidadSugerida), " ", unidadAP3A(p22.cantidadSugerida, p22.unidad), p22.cajasSugeridas ? ` (${p22.cajasSugeridas} caja${p22.cajasSugeridas > 1 ? "s" : ""})` : "")), /* INV-26 */ p22.explicacion && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mt-0.5", style: { color: C2.inkSoft }, "data-reposicion-explicacion": "" }, p22.explicacion)))))));
+  })(), /* INV-26: lo que ya está pedido y llega a tiempo, con el porqué */ cubiertosPedido.length > 0 && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", "data-reposicion-cubiertos": "" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] font-semibold mb-1" }, "Ya pedido, cubre"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2", style: { color: C2.inkSoft } }, "Lo que ya est\xE1 pedido llega a tiempo. No hace falta pedir m\xE1s."), /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-2" }, cubiertosPedido.map((p22) => /* @__PURE__ */ import_react4.default.createElement("div", { key: p22.id, className: "text-[12px]" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between" }, /* @__PURE__ */ import_react4.default.createElement("span", { className: "font-medium" }, p22.nombre), /* @__PURE__ */ import_react4.default.createElement("span", { style: { color: C2.inkSoft } }, p22.proveedorNombre)), /* @__PURE__ */ import_react4.default.createElement("div", { style: { color: C2.inkSoft }, "data-reposicion-explicacion": "" }, p22.explicacion))))), showForm && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[14px] font-semibold mb-3" }, editingId ? "Editando pedido pendiente" : "Nuevo pedido"), /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid md:grid-cols-2 gap-x-4" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Proveedor" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: proveedorId, onChange: (e2) => {
     setProveedorId(e2.target.value);
     setVerTodosProductos(false);
   }, className: "w-full rounded-lg px-3 py-2 text-[14px]", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } }, /* @__PURE__ */ import_react4.default.createElement("option", { value: "" }, "Selecciona un proveedor"), proveedoresParaElegirINV30(proveedores, proveedorId).map((p22) => /* @__PURE__ */ import_react4.default.createElement("option", { key: p22.id, value: p22.id }, nombreProveedorOpcionINV30(p22))))), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Fecha esperada de entrega" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "date", value: fechaEsperada, onChange: (e2) => setFechaEsperada(e2.target.value) }))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "mb-2 flex items-center justify-between flex-wrap gap-1" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] font-medium", style: { color: C2.inkSoft } }, "Productos del pedido"), proveedorId && /* @__PURE__ */ import_react4.default.createElement("button", { type: "button", onClick: () => setVerTodosProductos((s22) => !s22), className: "text-[12px] font-medium", style: { color: C2.accent } }, verTodosProductos ? "Ver solo los de este proveedor" : "No lo encuentro, ver todos los productos")), productosSeleccionables.length === 0 && proveedorId && !verTodosProductos && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2 p-2 rounded-lg", style: { background: C2.amberSoft, color: C2.ink } }, 'Ning\xFAn producto tiene este proveedor asignado todav\xEDa. Ponlo en la ficha de cada producto, o toca "ver todos los productos" arriba para elegir de todas formas.'), items.map((it2, idx) => /* @__PURE__ */ import_react4.default.createElement("div", { key: idx }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2 items-center mb-2" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex-1 min-w-0" }, /* @__PURE__ */ import_react4.default.createElement(SelectorProductoF5E3, { productos: productosSeleccionables, value: it2.productoId, onChange: (id22) => updateItem(idx, "productoId", id22), ariaLabel: `Producto de la l\xEDnea ${idx + 1} del pedido`, detalle: (p22) => `Quedan ${fmt(p22.stock)} ${unidadAP3A(p22.stock, p22.unidad)}`.trim(), accion: { id: "__nuevo__", texto: "+ Es un producto nuevo, nunca ha entrado\u2026" } })), /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", style: { width: 80 }, value: it2.cantidad, onChange: (e2) => updateItem(idx, "cantidad", e2.target.value), placeholder: "Cant." }), /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", step: "0.01", style: { width: 100 }, value: it2.costoUnitario, onChange: (e2) => updateItem(idx, "costoUnitario", e2.target.value), placeholder: "Coste u." }), /* @__PURE__ */ import_react4.default.createElement("button", { type: "button", onClick: () => removeItem(idx), "aria-label": "Quitar de la lista", className: "flex items-center justify-center shrink-0", style: { width: 44, height: 44 } }, /* @__PURE__ */ import_react4.default.createElement(X2, { size: 16, color: C2.inkSoft }))), creandoNuevoIdx === idx && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-2", style: { background: C2.accentSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] font-medium mb-2" }, "Nuevo producto \u2014 se dar\xE1 de alta en el cat\xE1logo"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid grid-cols-3 gap-2 mb-2" }, /* @__PURE__ */ import_react4.default.createElement(
@@ -33820,6 +33802,114 @@ function diasHastaEntregaF5E5(proveedor, hoy = /* @__PURE__ */ new Date()) {
 }
 // «Se acaba antes de la próxima entrega»: existencias ÷ consumo diario real < días hasta la próxima entrega.
 // Exige DIAS_DATOS_CONSUMO_F5E5 días de salidas; lo elaborado y lo que no es mercancía no se piden.
+// INV-26 (fase 6, entrega 1): reposición que resta lo ya pedido y lo reservado para encargos, sube a cajas enteras
+// y explica la cuenta. Contrato: tests/inventario/f6e1-reposicion-runtime.mjs
+var DIAS_SEGURIDAD_F6E1 = 7;
+function numeroF6E1(n) {
+  return (Math.round((Number(n) || 0) * 100) / 100).toLocaleString("es-ES", { maximumFractionDigits: 2 });
+}
+function diasHastaProximaEntregaF6E1(leadTime, diasReparto, hoy = /* @__PURE__ */ new Date()) {
+  const plazo = Math.max(0, Number(leadTime) || 0);
+  const dias = (Array.isArray(diasReparto) ? diasReparto : []).map(Number).filter((d) => Number.isInteger(d));
+  if (dias.length === 0) return plazo;
+  const base = new Date(hoy);
+  base.setHours(0, 0, 0, 0);
+  for (let n = plazo; n <= plazo + 14; n++) {
+    const fecha = new Date(base);
+    fecha.setDate(fecha.getDate() + n);
+    if (dias.includes(fecha.getDay())) return n;
+  }
+  return plazo;
+}
+function pendientePorProductoF6E1(pedidos = []) {
+  const mapa = /* @__PURE__ */ new Map();
+  (Array.isArray(pedidos) ? pedidos : []).forEach((pe) => {
+    if (!pe || pe.estado === "Recibido") return;
+    (pe.items || []).forEach((it) => {
+      if (!it || !it.productoId) return;
+      const falta = Math.max(0, (Number(it.cantidad) || 0) - (Number(it.cantidadRecibida) || 0));
+      if (falta > 0) mapa.set(it.productoId, (mapa.get(it.productoId) || 0) + falta);
+    });
+  });
+  return mapa;
+}
+function reservadoPorProductoF6E1(encargos = [], hastaISO = "") {
+  const mapa = /* @__PURE__ */ new Map();
+  (Array.isArray(encargos) ? encargos : []).forEach((en) => {
+    if (!en || ["Entregado", "Cancelado", "Devuelto"].includes(en.estado)) return;
+    const fecha = String(en.fechaEntrega || "").slice(0, 10);
+    if (hastaISO && /^\d{4}-\d{2}-\d{2}$/.test(fecha) && fecha > hastaISO) return;
+    (en.lineas || []).forEach((ln) => {
+      const cantidad = Number(ln && ln.cantidad) || 0;
+      if (ln && ln.productoId && cantidad > 0) mapa.set(ln.productoId, (mapa.get(ln.productoId) || 0) + cantidad);
+    });
+  });
+  return mapa;
+}
+function explicacionReposicionF6E1({ unidad = "", consumoDiario = 0, diasHastaEntrega = 0, diasSeguridad = DIAS_SEGURIDAD_F6E1, cobertura = 0, minimo = 0, stock = 0, reservado = 0, pendiente = 0, necesidad = 0, cantidad = 0, cajas = null, porCaja = 1 } = {}) {
+  const u = (n) => `${numeroF6E1(n)} ${unidadAP3A(n, unidad)}`;
+  const partes = [`Gastas ${u(consumoDiario)} al d\xEDa.`];
+  partes.push(`Hasta la entrega (${diasHastaEntrega} ${diasHastaEntrega === 1 ? "d\xEDa" : "d\xEDas"}) y ${diasSeguridad} d\xEDas m\xE1s: ${u(cobertura)}${minimo > cobertura ? `; el m\xEDnimo es ${u(minimo)}` : ""}.`);
+  partes.push(`Tienes ${u(stock)}${reservado > 0 ? ` (${numeroF6E1(reservado)} para encargos)` : ""}.`);
+  if (pendiente > 0) partes.push(`Ya pedidos: ${u(pendiente)}.`);
+  if (necesidad > 0) partes.push(`Faltan ${u(necesidad)}${cajas ? `: ${cajas} ${cajas === 1 ? "caja" : "cajas"} de ${u(porCaja)} (${u(cantidad)})` : ""}.`);
+  else partes.push("Llega para el d\xEDa siguiente a la entrega.");
+  return partes.join(" ");
+}
+function reposicionF6E1({ productos = [], rotacion = [], proveedorPorId = null, pedidos = [], encargos = [], hoy = /* @__PURE__ */ new Date(), diasSeguridad = DIAS_SEGURIDAD_F6E1 } = {}) {
+  const consumo = new Map((Array.isArray(rotacion) ? rotacion : []).filter(Boolean).map((r) => [r.id, r]));
+  const proveedorDe = (id) => !id ? null : typeof proveedorPorId === "function" ? proveedorPorId(id) : proveedorPorId ? proveedorPorId[id] : null;
+  const pendientes = pendientePorProductoF6E1(pedidos);
+  const seguridad = Math.max(0, Number(diasSeguridad) || 0);
+  const salida = { pedir: [], cubiertos: [] };
+  (Array.isArray(productos) ? productos : []).forEach((p) => {
+    if (!p || p.activo === false || p.tipo === "elaborado" || esNoMercancia(p) || !p.proveedorId) return;
+    const diario = Number((consumo.get(p.id) || {}).consumoDiario);
+    if (!(diario > 0)) return;
+    const prov = proveedorDe(p.proveedorId);
+    const leadTime = prov ? Number(prov.leadTime) || 0 : 0;
+    if (!(leadTime > 0)) return;
+    const diasHastaEntrega = diasHastaProximaEntregaF6E1(leadTime, prov.diasReparto, hoy);
+    const limite = new Date(hoy);
+    limite.setDate(limite.getDate() + diasHastaEntrega + seguridad);
+    const hastaISO = `${limite.getFullYear()}-${String(limite.getMonth() + 1).padStart(2, "0")}-${String(limite.getDate()).padStart(2, "0")}`;
+    const stock = Math.max(0, Number(p.stock) || 0);
+    const reservado = reservadoPorProductoF6E1(encargos, hastaISO).get(p.id) || 0;
+    const pendiente = pendientes.get(p.id) || 0;
+    const minimo = Math.max(0, Number(p.stockMinimo) || 0);
+    const cobertura = Math.round(diario * (diasHastaEntrega + seguridad) * 100) / 100;
+    const disponible = stock - reservado;
+    const puntoPedido = Math.max(diario * (diasHastaEntrega + 1), minimo);
+    if (disponible > puntoPedido) return;
+    const falta = Math.max(0, Math.round((Math.max(cobertura, minimo) - disponible - pendiente) * 100) / 100);
+    const pedir = disponible + pendiente <= puntoPedido && falta > 0;
+    if (!pedir && !(pendiente > 0)) return;
+    const necesidad = pedir ? falta : 0;
+    const porCaja = udsPorCaja(p);
+    const cajasSugeridas = necesidad > 0 && porCaja > 1 ? Math.ceil(necesidad / porCaja - 1e-9) : null;
+    const cantidadSugerida = necesidad > 0 ? cajasSugeridas ? cajasSugeridas * porCaja : Math.ceil(necesidad - 1e-9) : 0;
+    const fila = {
+      ...p,
+      proveedorNombre: prov && prov.nombre ? prov.nombre : "\u2014",
+      leadTime,
+      diasHastaEntrega,
+      consumoDiario: diario,
+      dias: stock / diario,
+      margen: (disponible + pendiente) / diario - diasHastaEntrega,
+      cobertura,
+      minimo,
+      reservado,
+      pendiente,
+      necesidad,
+      cantidadSugerida,
+      cajasSugeridas,
+      explicacion: explicacionReposicionF6E1({ unidad: p.unidad, consumoDiario: diario, diasHastaEntrega, diasSeguridad: seguridad, cobertura, minimo, stock, reservado, pendiente, necesidad, cantidad: cantidadSugerida, cajas: cajasSugeridas, porCaja })
+    };
+    (pedir ? salida.pedir : salida.cubiertos).push(fila);
+  });
+  salida.pedir.sort((a, b) => a.margen - b.margen);
+  return salida;
+}
 function previsionAgotarF5E5({ productos = [], rotacion = [], proveedorPorId = null, pedidosPendientes = [], hoy = /* @__PURE__ */ new Date(), diasMinimos = DIAS_DATOS_CONSUMO_F5E5 } = {}) {
   const consumo = new Map((Array.isArray(rotacion) ? rotacion : []).filter(Boolean).map((r) => [r.id, r]));
   const proveedorDe = (id) => !id ? null : typeof proveedorPorId === "function" ? proveedorPorId(id) : proveedorPorId ? proveedorPorId[id] : null;
