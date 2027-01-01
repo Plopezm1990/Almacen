@@ -4,15 +4,85 @@
 import React, * as ReactNS from "react";
 import { createRoot } from "react-dom/client";
 import { createClient } from "@supabase/supabase-js";
-import { jsPDF as E } from "jspdf";
-import autoTable from "jspdf-autotable";
-import * as XLSX from "xlsx";
 import { ArrowLeftRight, Bell, Boxes, Calculator, CalendarClock, CalendarDays, CalendarRange, Camera, ChartColumn, ChartLine, ChevronRight, CircleArrowDown, CircleArrowUp, CircleCheck, ClipboardList, Clock, Cog, Coins, Download, Droplet, Ellipsis, Eye, EyeOff, Factory, FileText, Files, LoaderCircle, LogIn, LogOut, Mail, MessageCircle, Minus, Package, Pencil, Phone, Plus, Receipt, RotateCcwClock, ScanBarcode, Search, ShieldCheck, ShoppingBag, ShoppingCart, Stethoscope, Tags, Trash2, TrendingUp, TriangleAlert, Truck, Upload, UserRound, Users, Wallet, X, Map as Map2 } from "lucide-react";
 import { renderQrSvg } from "../fiscal/qr/qr-matrix.mjs";
 const import_react4 = Object.assign({ default: React }, ReactNS);
 const import_client = { createRoot };
-const utils = XLSX.utils;
-const writeFileSync = XLSX.writeFile || XLSX.writeFileSync;
+// AP-5E (AP-91): las librerías de PDF (jsPDF y autoTable) y de Excel (SheetJS) van en fuente-documentos.js.
+// La entrada ya no las descarga: se piden al exportar o imprimir (cargarDocumentos5E) o en un rato libre
+// después de arrancar (precargarDocumentos5E). Contrato: tests/rediseno/ap5e-partir-fuente-contract.mjs
+// Con var y sin valor inicial: valen undefined hasta que llega el módulo (y las pruebas pueden pasar sustitutos).
+var E;
+var autoTable;
+var utils;
+var writeFileSync;
+var utils2;
+var writeFileSync2;
+let promesaDocumentos5E = null;
+function cargarDocumentos5E() {
+  if (!promesaDocumentos5E) {
+    promesaDocumentos5E = import("./fuente-documentos.js?v=ap5e-20270101").then((modulo) => {
+      E = modulo.jsPDF;
+      autoTable = modulo.autoTable;
+      utils2 = utils = modulo.utils;
+      writeFileSync2 = writeFileSync = modulo.writeFileSync;
+      return modulo;
+    }).catch((error) => {
+      promesaDocumentos5E = null;
+      throw error;
+    });
+  }
+  return promesaDocumentos5E;
+}
+const AVISO_DOCUMENTOS_5E = "No se pudo preparar el archivo. Revisa la conexi\xF3n y vuelve a intentarlo.";
+function avisarDocumentos5E() {
+  if (typeof window !== "undefined" && typeof window.alert === "function") window.alert(AVISO_DOCUMENTOS_5E);
+}
+// Precarga: cuando la página ya cargó y el equipo está libre, para que exportar o compartir no espere.
+// No se precarga con «Ahorro de datos».
+function precargarDocumentos5E() {
+  if (typeof window === "undefined" || typeof document === "undefined") return;
+  const conexion = typeof navigator !== "undefined" ? navigator.connection : null;
+  if (conexion && conexion.saveData) return;
+  const pedir = () => {
+    cargarDocumentos5E().catch(() => {
+    });
+  };
+  const enRatoLibre = () => typeof window.requestIdleCallback === "function" ? window.requestIdleCallback(pedir, { timeout: 15e3 }) : setTimeout(pedir, 4e3);
+  const trasCargar = () => setTimeout(enRatoLibre, 3e3);
+  if (document.readyState === "complete") trasCargar();
+  else window.addEventListener("load", trasCargar, { once: true });
+}
+// Arranque sin red (AP-5E): sw.js guarda una copia del programa. Se registra al cargar la página,
+// no solo en la pantalla de avisos. Solo en https o localhost (el navegador lo exige).
+function registrarTrabajadorSinRed5E() {
+  if (typeof window === "undefined" || typeof navigator === "undefined" || !("serviceWorker" in navigator) || !window.isSecureContext) return;
+  // Primera visita: la página se cargó antes de que el trabajador mandara, así que sus archivos no
+  // pasaron por él. Cuando ya está listo, se le pasa la lista para que los guarde y la próxima vez
+  // la app abra sin red. Solo archivos de la propia web; los datos no pasan por aquí.
+  const pasarArchivos = () => {
+    navigator.serviceWorker.ready.then((registro) => {
+      if (!registro || !registro.active || typeof performance === "undefined" || !performance.getEntriesByType) return;
+      const urls = [location.href].concat(performance.getEntriesByType("resource").map((r) => r.name)).filter((u) => {
+        try {
+          return new URL(u).origin === location.origin;
+        } catch (e) {
+          return false;
+        }
+      });
+      registro.active.postMessage({ tipo: "guardar-archivos-5e", urls });
+    }).catch(() => {
+    });
+  };
+  const registrar = () => {
+    navigator.serviceWorker.register("/sw.js").then(pasarArchivos).catch(() => {
+    });
+  };
+  if (document.readyState === "complete") registrar();
+  else window.addEventListener("load", registrar, { once: true });
+}
+precargarDocumentos5E();
+registrarTrabajadorSinRed5E();
 var C2 = {
   bg: "var(--c-bg)",
   surface: "var(--c-surface)",
@@ -149,7 +219,8 @@ function agruparPorProveedor(productos, proveedores) {
   return salida;
 }
 var MARCA_VERDE = [12, 39, 20];
-function generarPdfConteo(conteo, diferencias, proveedores, empresa) {
+async function generarPdfConteo(conteo, diferencias, proveedores, empresa) {
+  await cargarDocumentos5E();
   const doc = new E({ unit: "pt", format: "a4" });
   const anchoPagina = doc.internal.pageSize.getWidth();
   const margen = 40;
@@ -19655,7 +19726,13 @@ function crearLogicaRespaldos({
     }
     setPendingRestore(null);
   }
-  function exportarExcelGeneral() {
+  async function exportarExcelGeneral() {
+    try {
+      await cargarDocumentos5E();
+    } catch (error) {
+      avisarDocumentos5E();
+      return;
+    }
     const wb = utils2.book_new();
     const hojaProductos = productos.map((p22) => ({
       C\u00F3digo: p22.codigo || "",
@@ -25174,7 +25251,13 @@ Impacto neto: ${impactoTotal >= 0 ? "+" : "\u2212"}${eurAP3A(Math.abs(impactoTot
 ${cuerpo}`;
   }
   async function compartirPdfWhatsApp() {
-    const doc = generarPdfConteo(activo, diferencias, proveedores, empresa);
+    let doc;
+    try {
+      doc = await generarPdfConteo(activo, diferencias, proveedores, empresa);
+    } catch (error) {
+      avisarDocumentos5E();
+      return;
+    }
     const nombreEmpresaArchivo = (empresa?.marca || empresa?.razonSocial || "").trim() || "almac\xE9n";
     const nombreArchivo = `Inventario ${nombreEmpresaArchivo} ${activo.fecha}.pdf`;
     try {
@@ -31330,7 +31413,13 @@ function LibroIva({ movimientos, productos, albaranes, proveedorPorId, facturasD
   const totalRep = sumar(repercutido);
   const totalSop = sumar(soportado);
   const resultado = totalRep.cuota - totalSop.cuota;
-  function exportarExcel() {
+  async function exportarExcel() {
+    try {
+      await cargarDocumentos5E();
+    } catch (error) {
+      avisarDocumentos5E();
+      return;
+    }
     const wb = utils2.book_new();
     const filasRep = Object.entries(repercutido).map(([tipo, v22]) => ({ "Tipo IVA": `${tipo}%`, "Base imponible": Number(v22.base.toFixed(2)), "Cuota IVA": Number(v22.cuota.toFixed(2)) }));
     filasRep.push({ "Tipo IVA": "TOTAL", "Base imponible": Number(totalRep.base.toFixed(2)), "Cuota IVA": Number(totalRep.cuota.toFixed(2)) });

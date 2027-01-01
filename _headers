@@ -16,6 +16,9 @@
 /fuente.js
   Cache-Control: no-cache, must-revalidate
 
+/fuente-documentos.js
+  Cache-Control: no-cache, must-revalidate
+
 /edge-auth-patch.js
   Cache-Control: no-cache, must-revalidate
 

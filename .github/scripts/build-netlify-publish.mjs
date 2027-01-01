@@ -73,6 +73,8 @@ await writeFile(tailwindOut, '@layer base, componentes, disenos, impresion;\n@la
 for (const required of [
   'index.html',
   'fuente.js',
+  // AP-5E (AP-91): librerías de PDF y Excel, fuera de fuente.js (se cargan al usarlas).
+  'fuente-documentos.js',
   'inventario-motor-stock-v1.js',
   'puerta-arranque.js',
   'edge-auth-patch.js',

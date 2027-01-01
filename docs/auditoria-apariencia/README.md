@@ -38,6 +38,7 @@ Empieza por el [resumen](01_RESUMEN_EJECUTIVO.md). Si solo vas a leer dos, el ot
 | [32 Entrega 5B](32_ENTREGA_5B.md) | Escalas de letra, espacio y forma: seis tamaños de letra, seis espacios, tres redondeos y dos sombras en `:root`; 1.439 tamaños de `fuente.js` y todas las medidas sueltas de la hoja pasan a la escala; capturas antes y después en 270 pantallas sin desbordes nuevos |
 | [33 Entrega 5C](33_ENTREGA_5C.md) | Borrar CSS sin uso: 50 selectores que pedían algo que el programa ya no pinta y 17 declaraciones siempre pisadas, fuera; la hoja baja de 294.393 a 288.990 bytes; los estilos calculados son iguales en 1.215 pantallas y 27 impresiones |
 | [34 Entrega 5D](34_ENTREGA_5D.md) | Capas en el CSS: cuatro capas (base, componentes, diseños, impresión) y todo el CSS propio dentro, también Tailwind, el `<style>` de arranque y los estilos que mete el programa; los `!important` bajan de 1.004 a 706 sin cambiar ningún estilo calculado; la meta de 200 no se alcanza y se explica por qué |
+| [35 Entrega 5E](35_ENTREGA_5E.md) | Partir `fuente.js`: PDF y Excel salen a `fuente-documentos.js` y se bajan al usarlos o en un rato libre; React pasa a su versión de producción; la entrada baja de 2,42 s a 1,78 s con 4G; la app instalada abre sin red |
 
 Esta auditoría no cambia el programa. La anterior, más corta, está en `docs/auditoria-apariencia-empresa/`; sus arreglos ya están publicados.
 
