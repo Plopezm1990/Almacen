@@ -1,15 +1,15 @@
 {
   "schema": "la-suite-puerta-ci-inventario-v1",
-  "total_inventory": 650,
+  "total_inventory": 652,
   "expected_counts": {
-    "active_contract": 629,
+    "active_contract": 631,
     "historical_expected_fail": 1,
     "utility": 15,
     "diagnostic": 5
   },
   "expected_environment_counts": {
     "node": {
-      "active_contract": 524,
+      "active_contract": 525,
       "historical_expected_fail": 0,
       "utility": 13,
       "diagnostic": 5
@@ -21,7 +21,7 @@
       "diagnostic": 0
     },
     "pglite": {
-      "active_contract": 71,
+      "active_contract": 72,
       "historical_expected_fail": 0,
       "utility": 2,
       "diagnostic": 0
@@ -3284,6 +3284,16 @@
       "path": "tests/rediseno/f4-ensayo-dia-contract.mjs",
       "classification": "active_contract",
       "environment": "node"
+    },
+    {
+      "path": "tests/rediseno/f4-fix-pantalla-contract.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/rediseno/f4-h1-venta-rapida-sin-ruta-pglite-contract.mjs",
+      "classification": "active_contract",
+      "environment": "pglite"
     }
   ]
 }

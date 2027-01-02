@@ -515,6 +515,9 @@ const EXCLUIDAS = new Set([
   // Avisos diarios: resumen diario al móvil, con tarea programada y clave en Vault (fase 6 de inventario, entrega 2, 01/01/2027).
   // Preparada, sin aplicar.
   '20270102100000_f6_avisos_diarios.sql',
+  // F4-H1: la venta rápida no exige ruta a cocina y cancelar lo que nunca se envió no crea comanda (ensayo F4, 02/01/2027).
+  // Preparada, sin aplicar.
+  '20270102110000_f4_h1_venta_rapida_sin_ruta.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -904,6 +907,9 @@ const JUSTIFICACION = {
     'tests/rediseno/q29-devolucion-parcial-senal-pglite-contract.mjs',
   ],  '20270102100000_f6_avisos_diarios.sql': [
     'tests/inventario/f6e2-avisos-diarios-pglite-contract.mjs',
+  ],
+  '20270102110000_f4_h1_venta_rapida_sin_ruta.sql': [
+    'tests/rediseno/f4-h1-venta-rapida-sin-ruta-pglite-contract.mjs',
   ],
 };
 

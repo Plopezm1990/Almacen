@@ -121,7 +121,7 @@ check('E2 el lector usa el del navegador solo si lee EAN-13, y si no carga ZXing
 check('E3 cada lectura pasa por el dígito de control y por dos lecturas iguales', /codigoValidoF6E3\(/.test(esc) && /nuevoConfirmadorF6E3\(/.test(esc));
 check('E4 el aviso ya no dice que solo funciona en Chrome para Android', !/solo funciona en Chrome para Android/.test(esc) && !/solo funciona en Chrome para Android/.test(fuente));
 check('E5 la ruta de la biblioteca es la del repositorio', /var RUTA_ZXING_F6E3 = "\/vendor\/zxing\/zxing-library-0\.23\.0\.min\.js";/.test(fuente));
-check('E6 index.html pide la versión f6e3 de fuente.js', /fuente\.js\?v=f6e3-\d{8}/.test(leer('index.html')), (leer('index.html').match(/fuente\.js\?v=[^"]*/) || [''])[0]);
+check('E6 index.html pide la versión f6e3 de fuente.js', /fuente\.js\?v=(f6e3|f4fix)-\d{8}/.test(leer('index.html')), (leer('index.html').match(/fuente\.js\?v=[^"]*/) || [''])[0]);
 
 if (!faltan.length) {
   const scope = {};

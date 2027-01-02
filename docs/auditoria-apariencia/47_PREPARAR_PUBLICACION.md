@@ -111,8 +111,9 @@ subir: solo deben cambiar las líneas de «Cocina».
 - La rama va 46 commits por delante de `main` y 0 por detrás. `release` solo tiene un merge que `main` no tiene.
 - `index.html` pide `fuente.js?v=q31-20270101`. En producción está `apar5-20261226`. La versión `q31-20270101`
   no se ha publicado nunca, así que sirve también para el segundo arreglo de Q31 y para Q34.
-- Después de publicar, la rama pasó a `fuente.js?v=f6e1-20270101`, luego a `fuente.js?v=f6e2-20270101` y luego a
-  `fuente.js?v=f6e3-20270101` (fase 6 de inventario, entregas 1, 2 y 3). Esas versiones aún no están en producción.
+- Después de publicar, la rama pasó a `fuente.js?v=f6e1-20270101`, luego a `fuente.js?v=f6e2-20270101`, luego a
+  `fuente.js?v=f6e3-20270101` (fase 6 de inventario, entregas 1, 2 y 3) y luego a `fuente.js?v=f4fix-20270102`
+  (arreglos del ensayo F4, [50](50_ARREGLOS_ENSAYO_F4.md)). Esas versiones aún no están en producción.
 - Lo que el programa nuevo llama en el servidor ya existe en producción, menos
   `abc_devolver_parte_pago_encargo_caja`, que llega con Q29. Por eso el programa va después de las migraciones.
 - Si el programa llegara antes que Q29, devolver la señal entera sigue igual y devolver una parte avisa de que aún no

@@ -122,7 +122,7 @@ const css = leer('la-apariencia.css');
 const PIEZAS = ['Pill2', 'estiloElegidoAP4A', 'fondoSuaveAP4A', 'flechaVariacionAP4A', 'DiagnosticoStock', 'FichasCosto', 'FacturasLegacy', 'LibroIva', 'Produccion', 'Resultados', 'PanelDireccion', 'CostePersonal', 'InicioEmpleado', 'Productos', 'SaldoAlmacen', 'VentaRapida'];
 const distintas = PIEZAS.filter((n) => !extraer(fuente, n) || extraer(fuente, n) !== extraer(espejo, n));
 check('E1 las piezas existen y son iguales en la copia legible', distintas.length === 0, distintas);
-check('E2 index.html pide la versión ap4a (o posterior) de fuente.js y de la hoja', /fuente\.js\?v=(qaf|q18|q19|q22|q23|q24|q31|f6e1|f6e2|f6e3|ap(4[a-e]|5[a-e]))-/.test(leer('index.html')) && /la-apariencia\.css\?v=(qaf|q18|q19|q22|q23|q24|q31|f6e1|f6e2|f6e3|ap(4[a-e]|5[a-e]))-/.test(leer('index.html')));
+check('E2 index.html pide la versión ap4a (o posterior) de fuente.js y de la hoja', /fuente\.js\?v=(qaf|q18|q19|q22|q23|q24|q31|f6e1|f6e2|f6e3|f4fix|ap(4[a-e]|5[a-e]))-/.test(leer('index.html')) && /la-apariencia\.css\?v=(qaf|q18|q19|q22|q23|q24|q31|f6e1|f6e2|f6e3|f4fix|ap(4[a-e]|5[a-e]))-/.test(leer('index.html')));
 
 const app = dec(fuente.slice(inicioApp(fuente)));
 

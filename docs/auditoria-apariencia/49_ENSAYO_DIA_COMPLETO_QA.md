@@ -68,6 +68,9 @@ Lectura en QA al terminar, solo con SELECT:
 | F4-H6 | Media | Al crear un encargo con señal, si se toca el desplegable del medio de pago de la señal, «Guardar encargo» responde «Indica cómo se ha cobrado la señal.» y no guarda. Sin tocarlo, guarda bien. Falta una prueba que lo reproduzca | Encargos |
 | F4-H7 | Baja | Horas en UTC en dos sitios: el CSV de arqueos (09:20 en vez de 10:20) y la lista «Pago original» de Reembolso económico | Caja y Devoluciones |
 
+Los siete están arreglados y probados en la rama, sin tocar QA ni producción: ver
+[50 Arreglos del ensayo F4](50_ARREGLOS_ENSAYO_F4.md). F4-H1 necesita además una migración en el servidor.
+
 Otras cosas vistas, sin fallo claro:
 
 - La tabla de medios del arqueo muestra «Tarjeta 4,20 €» (lo cobrado, sin restar la devolución). El cuadre

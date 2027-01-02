@@ -878,6 +878,41 @@ function fechaKardexV6(m22) {
   if (!r22) return f22;
   return `${r22[3]}/${r22[2]}/${r22[1]}${m22.hora ? " " + m22.hora : ""}`;
 }
+// F4-H7 (02/01/2027): las horas del servidor llegan en UTC con su huso; se muestran en hora de Madrid.
+function partesMadridF4H7(texto) {
+  const t = String(texto || "").trim();
+  if (!t) return null;
+  const d = new Date(t);
+  if (Number.isNaN(d.getTime())) return null;
+  return Object.fromEntries(new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(d).map((x) => [x.type, x.value]));
+}
+function horaMadridF4H7(texto) {
+  const p = partesMadridF4H7(texto);
+  return p ? `${p.hour}:${p.minute}` : "";
+}
+function fechaMadridF4H7(texto) {
+  const p = partesMadridF4H7(texto);
+  return p ? `${p.year}-${p.month}-${p.day}` : "";
+}
+function fechaHoraMadridF4H7(texto) {
+  const p = partesMadridF4H7(texto);
+  return p ? `${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute}` : "";
+}
+// F4-H5 (02/01/2027): permisos efectivos del cargo para mover las líneas del pedido. Solo deciden qué botones se
+// ofrecen; el servidor sigue comprobando cada cambio.
+function permisosLineaDesdeCapacidadesF4H5(respuesta, rolPerfil) {
+  const permisos = {};
+  for (const capacidad of ["ABC_PREPARACION_INICIAR", "ABC_PREPARACION_COMPLETAR", "ABC_PEDIDO_SERVIR"]) {
+    const fila = (respuesta?.capacidades || []).find((c3) => c3.capacidad === capacidad);
+    const celda = fila ? (fila.roles || []).find((r2) => r2.rol === rolPerfil) : null;
+    permisos[capacidad] = celda ? celda.efectivo === true : false;
+  }
+  return permisos;
+}
+function lineaPermitidaF4H5(permisos, capacidad) {
+  if (!permisos || typeof permisos !== "object") return true;
+  return permisos[capacidad] === true;
+}
 var uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 function valorCF(item) {
   if (!item) return null;
@@ -1666,8 +1701,8 @@ function normalizarMovimientoCajaPM08(fila) {
     operationId: fila.operation_id || fila.operationId || fila.id,
     empresaId: fila.empresa_id || fila.empresaId,
     localId: fila.local_id || fila.localId,
-    fecha: fila.fecha || (creado ? creado.slice(0, 10) : todayISO()),
-    hora: creado ? creado.slice(11, 16) : fila.hora || horaActualPM08(),
+    fecha: fila.fecha || (creado ? fechaMadridF4H7(creado) || creado.slice(0, 10) : todayISO()),
+    hora: creado ? horaMadridF4H7(creado) || creado.slice(11, 16) : fila.hora || horaActualPM08(),
     tipo: String(fila.tipo || "").toUpperCase(),
     importe: Number(fila.importe) || 0,
     efectoEfectivo: Number(fila.efecto_efectivo ?? fila.efectoEfectivo) || 0,
@@ -1700,7 +1735,7 @@ function normalizarArqueoPM08(fila) {
     empresaId: fila.empresa_id || fila.empresaId,
     localId: fila.local_id || fila.localId,
     fecha: fila.fecha || todayISO(),
-    hora: creado ? creado.slice(11, 16) : fila.hora || horaActualPM08(),
+    hora: creado ? horaMadridF4H7(creado) || creado.slice(11, 16) : fila.hora || horaActualPM08(),
     alcance: fila.alcance || "DIA",
     efectivoBase: Number(fila.efectivo_base ?? fila.efectivoBase) || 0,
     efectivoEsperado: Number(fila.efectivo_esperado ?? fila.efectivoEsperado) || 0,
@@ -9727,8 +9762,8 @@ function normalizarLecturaAppccF3(fila) {
   const texto = realizada ? String(realizada) : "";
   return {
     id: row.id,
-    fecha: texto ? texto.slice(0, 10) : "",
-    hora: texto.length >= 16 ? texto.slice(11, 16) : "",
+    fecha: texto ? fechaMadridF4H7(texto) || texto.slice(0, 10) : "",
+    hora: horaMadridF4H7(texto),
     puntoId: row.punto_control_id || "",
     puntoNombre: row.punto_nombre || "",
     tipo: row.tipo || "otro",
@@ -30699,7 +30734,8 @@ function Encargos({ encargosPendientes, encargos, clientes, productos, addEncarg
       return;
     }
     setError("");
-    const datos = { ...form, lineas: form.lineas.map((l22) => ({ ...l22 })) };
+    // F4-H6: el desplegable muestra «Efectivo» cuando el medio está vacío; se guarda lo mismo que se ve.
+    const datos = { ...form, se\u00F1alMedioPago: String(form.se\u00F1alMedioPago || "").trim() || "Efectivo", lineas: form.lineas.map((l22) => ({ ...l22 })) };
     const esAlta = !editingId;
     const resultado = editingId ? updateEncargo(editingId, datos) : addEncargo(datos);
     if (!resultado || resultado.ok === false) {
@@ -32257,7 +32293,7 @@ function ReembolsosEconomicosB08({ empresaId = "", localId = "", rolPerfil = "",
     h3(SectionTitle, null, "Reembolso económico"),
     h3(Card, { className: "mb-4", style: { background: C2.accentSoft, border: "none" } }, h3("div", { className: "text-[12px]" }, "Este flujo se relaciona con el pago original, reserva el importe en el servidor y no modifica stock ni devoluciones físicas. Si se pagó con tarjeta, haz la devolución en el datáfono del negocio y confirma aquí el resultado: el programa no conecta con ningún proveedor real.")),
     h3(Card, { className: "mb-4" },
-      h3(Field, { label: "Pago original" }, h3("select", { value: pagoId, disabled: cargando || !!procesando, onChange: (e2) => { setPagoId(e2.target.value); setImporte(""); setError(""); }, className: "w-full rounded-lg px-3 py-2 text-[14px]", style: estiloSelectorB08 }, h3("option", { value: "" }, cargando ? "Cargando pagos…" : pagosVista.length ? "Selecciona un pago confirmado" : "No hay pagos confirmados disponibles"), pagosVista.filter((row) => row.importeDisponible > 0).map((row) => h3("option", { key: row.id, value: row.id }, `${String(row.created_at || "").slice(0, 16).replace("T", " ")} · ${row.medio} · ${eurAP3A(row.importe_objetivo)} · disponible ${eurAP3A(row.importeDisponible)}`)))),
+      h3(Field, { label: "Pago original" }, h3("select", { value: pagoId, disabled: cargando || !!procesando, onChange: (e2) => { setPagoId(e2.target.value); setImporte(""); setError(""); }, className: "w-full rounded-lg px-3 py-2 text-[14px]", style: estiloSelectorB08 }, h3("option", { value: "" }, cargando ? "Cargando pagos…" : pagosVista.length ? "Selecciona un pago confirmado" : "No hay pagos confirmados disponibles"), pagosVista.filter((row) => row.importeDisponible > 0).map((row) => h3("option", { key: row.id, value: row.id }, `${fechaHoraMadridF4H7(row.created_at)} · ${row.medio} · ${eurAP3A(row.importe_objetivo)} · disponible ${eurAP3A(row.importeDisponible)}`)))),
       pagoSeleccionado && h3("div", { className: "text-[12px] mb-2", style: { color: C2.inkSoft } }, `Día operativo del pago: ${pagoSeleccionado.checkout?.operating_day || "—"} · saldo disponible: ${eurAP3A(maximo)}`),
       h3(Field, { label: "Importe a reembolsar (€)" }, h3(Input, { type: "number", min: "0.01", max: maximo || undefined, step: "0.01", value: importe, disabled: !pagoSeleccionado || !!procesando, onChange: (e2) => setImporte(e2.target.value), placeholder: "Puede ser parcial o total" })),
       h3(Field, { label: "Motivo obligatorio" }, h3(Input, { value: motivo, disabled: !!procesando, onChange: (e2) => setMotivo(e2.target.value), placeholder: "Ej: cobro duplicado o pedido cancelado" })),
@@ -32276,7 +32312,7 @@ function ReembolsosEconomicosB08({ empresaId = "", localId = "", rolPerfil = "",
       const esMia = !!usuarioId && String(row.created_by || "") === usuarioId;
       return h3(Card, { key: row.id },
         h3("div", { className: "flex items-center justify-between gap-2 text-[12px]" }, h3("span", null, `${eurAP3A(row.importe_solicitado)} · ${pago?.medio || "Pago"}`), h3(Pill2, { color: colorEstadoB08(row.estado) }, pendienteAprobacion ? "Pendiente de aprobación" : etiquetaEstadoB08(row.estado))),
-        h3("div", { className: "text-[12px] mt-1", style: { color: C2.inkSoft } }, `${String(row.created_at || "").slice(0, 16).replace("T", " ")} · motivo: ${row.motivo}`),
+        h3("div", { className: "text-[12px] mt-1", style: { color: C2.inkSoft } }, `${fechaHoraMadridF4H7(row.created_at)} · motivo: ${row.motivo}`),
         row.provider_code && h3("div", { className: "text-[12px] mt-1", style: { color: C2.inkSoft } }, `Proveedor: ${row.provider_code} · referencia: ${row.provider_reference || "—"}`),
         pendienteAprobacion && h3("div", { className: "text-[12px] mt-1", style: { color: C2.amber }, "data-aviso-aprobacion": "1" }, permisos.confirmar === false ? "Esperando a que la apruebe un Encargado o el Propietario. Hasta entonces no sale dinero." : esMia ? "Tiene que aprobarla otra persona. Hasta entonces no sale dinero." : "Revisa la solicitud y apruébala o recházala. Hasta que se apruebe no sale dinero."),
         String(row.estado) === "PENDIENTE" && row.aprobado_at && h3("div", { className: "text-[12px] mt-1", style: { color: C2.inkSoft } }, `Aprobada el ${String(row.aprobado_at).slice(0, 16).replace("T", " ")}`),
@@ -36873,6 +36909,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
   // local o de la empresa). Mismo patrón que «Reabrir cierre» y los reembolsos: nada de listas fijas de cargos.
   // null = todavía no se sabe (no se enseña el botón); sin conexión a la nube, el pedido es local y se permite.
   const [puedeCancelarPedidoF105, setPuedeCancelarPedidoF105] = (0, import_react4.useState)(null);
+  const [permisosLineaF4H5, setPermisosLineaF4H5] = (0, import_react4.useState)(null);
   // F1-04: al elegir terminal en este navegador se borran los avisos de «terminal sin asignar» que ya no aplican.
   (0, import_react4.useEffect)(() => {
     if (typeof window === "undefined" || typeof window.addEventListener !== "function") return void 0;
@@ -36891,9 +36928,11 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
     const enNube = typeof window !== "undefined" && window.__nubeActiva === true;
     if (!enNube) {
       setPuedeCancelarPedidoF105(true);
+      setPermisosLineaF4H5(null);
       return void 0;
     }
     setPuedeCancelarPedidoF105(null);
+    setPermisosLineaF4H5(null);
     if (!configEmpresa?.id || !local?.id || !rolPerfil) return void 0;
     (async () => {
       try {
@@ -36901,6 +36940,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
         const fila = (d2?.capacidades || []).find((c3) => c3.capacidad === "ABC_PEDIDO_CANCELAR");
         const celda = fila ? (fila.roles || []).find((r2) => r2.rol === rolPerfil) : null;
         if (activo) setPuedeCancelarPedidoF105(celda ? celda.efectivo === true : false);
+        if (activo) setPermisosLineaF4H5(permisosLineaDesdeCapacidadesF4H5(d2, rolPerfil));
       } catch (e2) {
         if (activo) setPuedeCancelarPedidoF105(null);
       }
@@ -38655,6 +38695,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
       setErrorVenta("");
       setResultadoVentaRapida(null);
     }
+    return resultado;
   }
   // Tarjeta con datáfono independiente. Durante una venta rápida, la propia venta espera aquí el resultado para cerrar la
   // cuenta y preparar el ticket; en Sala (o tras recargar la página) la cuenta se cierra desde este mismo paso.
@@ -38688,7 +38729,12 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
       sincronizarImporteCobroF4(refrescado);
     }
     if (hecho && refrescado?.ok && Number(refrescado.saldo) <= 0) {
-      await ejecutarCobroF4("EFECTIVO", { importeObjetivo: 0, importeRecibido: 0, cambioEntregado: 0 });
+      const cierreF4H3 = await ejecutarCobroF4("EFECTIVO", { importeObjetivo: 0, importeRecibido: 0, cambioEntregado: 0 });
+      // F4-H3: en venta rápida sin la espera en curso (p. ej. tras recargar la página) también se dice que la venta terminó.
+      if (modoTPV === "RAPIDA" && cierreF4H3?.ok && String(cierreF4H3.cuentaEstado || "").toUpperCase() === "CERRADA") {
+        setTicketUltimaVentaRapida(null);
+        setResultadoVentaRapida({ ok: true, total: Number(intento.requested_amount) || 0, medio: "TARJETA", cambio: 0, cuentaCerrada: true, sinTicketF4H3: true, fiscal: cierreF4H3.fiscal || null });
+      }
     } else {
       setMensajeCobroF4(hecho ? "Tarjeta confirmada. Queda saldo pendiente en la cuenta." : "No se ha cobrado con tarjeta. Puedes volver a cobrar.");
     }
@@ -39227,6 +39273,8 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
         lineas: resultado.lineas
       } : actual);
       if (accion === "CANCELAR_LINEA" || accion === "CANCELAR_PEDIDO") setMotivoOperacionA05("");
+      // F4-H2: cancelar (o servir) cambia lo que queda por cobrar; el panel de cobro se vuelve a leer.
+      await refrescarCobroF4();
     } finally {
       setAccionEnCursoA05("");
     }
@@ -39791,9 +39839,14 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
     const tieneServidas = (pedido.lineas || []).some((l22) => l22.estado === "SERVIDA");
     const cancelarPedidoPosible = !terminal && !tieneServidas;
     const puedeCancelarPedido = cancelarPedidoPosible && puedeCancelarPedidoF105 === true;
-    const cancelarPedidoSinPermiso = cancelarPedidoPosible && puedeCancelarPedidoF105 === false;
+    // F4-H4: el aviso solo sale cuando se va a cancelar (hay motivo escrito), no en cada pedido.
+    const cancelarPedidoSinPermiso = cancelarPedidoPosible && puedeCancelarPedidoF105 === false && motivoOperacionA05.trim() !== "";
     const diaCerradoD28 = pedido.diaCerrado === true;
     const puedeEnviarPedido = !diaCerradoD28 && pedido.pedidoEstado === "ABIERTO" && (pedido.lineas || []).some((l22) => !["CANCELADA", "ENVIADA", "EN_PREPARACION", "PREPARADA", "SERVIDA"].includes(l22.estado));
+    // F4-H5: si el cargo no puede mover alguna línea, se dice quién lo hace (sin botones que el servidor rechazaría).
+    const lineasSinPermisoF4H5 = !terminal && (pedido.lineas || []).some((l22) => (l22.estado === "ENVIADA" && !lineaPermitidaF4H5(permisosLineaF4H5, "ABC_PREPARACION_INICIAR"))
+      || (l22.estado === "EN_PREPARACION" && !lineaPermitidaF4H5(permisosLineaF4H5, "ABC_PREPARACION_COMPLETAR"))
+      || (l22.estado === "PREPARADA" && !lineaPermitidaF4H5(permisosLineaF4H5, "ABC_PEDIDO_SERVIR")));
     return /* @__PURE__ */ import_react4.default.createElement(
       Card,
       { className: "mb-4" },
@@ -39818,13 +39871,14 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
             /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] font-semibold la-chapa-fina", style: { color: C2.inkSoft } }, etiquetaEstadoTpv(ETIQUETA_ESTADO_LINEA_TPV, linea.estado))
           ),
           /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex flex-wrap gap-1.5" },
-            linea.estado === "ENVIADA" ? /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, onClick: () => ejecutarAccionA05("INICIAR_PREPARACION", linea.lineaId), disabled: busy }, "Iniciar preparación") : null,
-            linea.estado === "EN_PREPARACION" ? /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, onClick: () => ejecutarAccionA05("MARCAR_PREPARADA", linea.lineaId), disabled: busy }, "Marcar preparada") : null,
-            linea.estado === "PREPARADA" ? /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, onClick: () => ejecutarAccionA05("SERVIR", linea.lineaId), disabled: busy }, "Servir") : null,
+            linea.estado === "ENVIADA" && lineaPermitidaF4H5(permisosLineaF4H5, "ABC_PREPARACION_INICIAR") ? /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, onClick: () => ejecutarAccionA05("INICIAR_PREPARACION", linea.lineaId), disabled: busy }, "Iniciar preparación") : null,
+            linea.estado === "EN_PREPARACION" && lineaPermitidaF4H5(permisosLineaF4H5, "ABC_PREPARACION_COMPLETAR") ? /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, onClick: () => ejecutarAccionA05("MARCAR_PREPARADA", linea.lineaId), disabled: busy }, "Marcar preparada") : null,
+            linea.estado === "PREPARADA" && lineaPermitidaF4H5(permisosLineaF4H5, "ABC_PEDIDO_SERVIR") ? /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, onClick: () => ejecutarAccionA05("SERVIR", linea.lineaId), disabled: busy }, "Servir") : null,
             !["SERVIDA", "CANCELADA"].includes(linea.estado) ? /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "danger", onClick: () => ejecutarAccionA05("CANCELAR_LINEA", linea.lineaId), disabled: busy || !motivoOperacionA05.trim() }, "Cancelar línea") : null
           )
         );
       }),
+      lineasSinPermisoF4H5 ? /* @__PURE__ */ import_react4.default.createElement("div", { "data-f4h5-nota-lineas": "1", className: "text-[12px] my-2 p-2 rounded-lg", style: { background: C2.surface, border: "1px solid " + C2.line, color: C2.inkSoft } }, "Cocina o un cargo con permiso marca estas líneas. La cuenta se cierra cuando todas están servidas.") : null,
       !terminal ? /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Motivo de cancelación (obligatorio para cancelar)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: motivoOperacionA05, onChange: (e2) => setMotivoOperacionA05(e2.target.value), placeholder: "Error de pedido, cliente cancela…" })) : null,
       errorA05 ? /* @__PURE__ */ import_react4.default.createElement("div", { role: "alert", className: "text-[12px] mb-2 p-2 rounded-lg", style: { background: C2.redSoft, color: C2.red } }, "⚠ ", errorA05) : null,
       puedeCancelarPedido ? /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "danger", onClick: () => ejecutarAccionA05("CANCELAR_PEDIDO"), disabled: !!accionEnCursoA05 || !motivoOperacionA05.trim() }, accionEnCursoA05 === "CANCELAR_PEDIDO:pedido" ? "Cancelando…" : "Cancelar pedido") : null,
@@ -39940,7 +39994,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
             }
           } catch (e2) {
           }
-          setErrorVenta((fallo?.error || mensaje) + (liberada ? " La venta no se ha enviado ni cobrado y su cuenta se ha cancelado: puedes volver a intentarlo." : ""));
+          setErrorVenta((fallo?.error || mensaje) + (liberada ? " La venta no se ha enviado ni cobrado y su cuenta se ha cancelado: puedes volver a intentarlo." : " La venta no se ha cobrado. Pide a alguien con permiso para cancelar pedidos que cancele esta cuenta en Sala."));
         };
 
         // F1-06 (Fase 1, 12/12/2026): la venta rápida ya no se envía a cocina. Cada envío creaba una comanda y un aviso
@@ -40151,6 +40205,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
       resultado?.ok && ticketUltimaVentaRapida ? h3("div", { className: "flex gap-2 mt-2" },
         h3(Btn, { small: true, variant: "ghost", "data-ticket-quick": "1", onClick: () => setTicketVenta(ticketUltimaVentaRapida) }, "Ver ticket"),
         h3(Btn, { small: true, variant: "ghost", "data-ticket-quick-imprimir": "1", onClick: () => imprimirTicketDirecto(ticketUltimaVentaRapida) }, "Imprimir ticket")) : null,
+      resultado?.ok && resultado.sinTicketF4H3 && !ticketUltimaVentaRapida ? h3("div", { className: "text-[12px] mt-1", "data-f4h3-ticket-historial": "1", style: { color: C2.inkSoft } }, "Venta cerrada. El ticket está en el historial de ventas.") : null,
       resultado?.ok && ticketUltimaVentaRapida ? h3("div", { className: "text-[12px] mt-1", style: { color: C2.inkSoft } }, "El ticket queda guardado en el historial de ventas.") : null,
       panelDatafono ? h3("div", { className: "mt-2" }, panelDatafono) : null,
       cuentaAbierta && !panelDatafono ? h3("div", { className: "flex gap-2 mt-2" }, h3(Btn, { small: true, variant: "ghost", onClick: () => { setErrorVenta(""); setModoTPV("SALA"); } }, "Continuar en Sala")) : null
@@ -41247,7 +41302,7 @@ function CocinaA10({ productos = [], local = null, configEmpresa = null, listarE
         h3("div", { className: "text-[12px] font-semibold mb-1", style: { color: C2.red } }, `Ventas cobradas sin documento fiscal (${ventasSinDocumento.length})`),
         h3("div", { className: "text-[12px] mb-2" }, "El cierre definitivo no se puede completar hasta emitir el documento de cada una."),
         h3("div", { className: "space-y-1" }, ventasSinDocumento.map((venta) => h3("div", { key: String(venta.checkout_id), className: "flex items-center justify-between gap-2" },
-          h3("span", { className: "text-[12px]" }, `${eurAP3A(venta.importe || 0)} · cobrada ${String(venta.completed_at || "").slice(11, 16) || "sin hora"}`),
+          h3("span", { className: "text-[12px]" }, `${eurAP3A(venta.importe || 0)} · cobrada ${horaMadridF4H7(venta.completed_at) || "sin hora"}`),
           h3(Btn, { small: true, onClick: () => emitirPendiente(venta), disabled: !!procesando || !emitirDocumentoPendiente }, procesando === "emitir-" + String(venta.checkout_id) ? "Emitiendo…" : "Emitir documento pendiente")
         )))
       ) : null,
