@@ -67,7 +67,11 @@ Se prueba en PostgreSQL desechable y en PGlite, con datos inventados.
 
 - **5A · Servidor.** Migración `20261230230000_cuadra_pro_publicacion.sql`, prueba
   `tests/cuadra-pro-db/publicacion-fase5.sql` (PostgreSQL) y su PGlite. Primero en rojo.
-- **5B · API.** `POST /v1/mi-cuadrante/avisos/leidos` en el servicio, con pytest.
+- **5B · API.** Cambio de plan (02/01/2027): no hay ruta nueva. «Mi cuadrante» ya lee por la API y
+  recibe los avisos tal cual; marcarlos como leídos va directo a `cp_marcar_avisos_cuadrante_leidos`
+  con la sesión de la persona, igual que las solicitudes de ausencia de la fase 3. Así no hay dos
+  caminos con la misma comprobación de permisos. Una prueba pytest fija que los avisos pasan sin
+  cambios y que no existe la ruta `/v1/mi-cuadrante/avisos`.
 - **5C · Pantalla.** Botón «Publicar» que solo funciona con la comprobación del servidor en verde,
   con confirmación; estado «Publicada» con fecha; aviso de borrador pendiente sobre una versión
   publicada; avisos en «Mi cuadrante». jsdom y Chromium a 1440, 820 y 390 px.

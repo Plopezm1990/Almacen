@@ -207,3 +207,33 @@ def test_authenticated_proposal_is_stored_server_side_with_fixed_cells(monkeypat
     assert stored_by_cell[("e1", "2027-01-04")]["estado"] == "libre"
     assert stored_by_cell[("e2", "2027-01-04")]["estado"] == "formacion"
 
+
+
+def test_own_schedule_passes_unread_notices_through_unchanged(monkeypatch):
+    """Fase 5: los avisos de publicación llegan a «Mi cuadrante» tal como los da el servidor.
+
+    Marcarlos como leídos va directo a `cp_marcar_avisos_cuadrante_leidos` con la sesión
+    de la persona (como las solicitudes de ausencia); la API no abre un segundo camino.
+    """
+    monkeypatch.setenv("SUPABASE_URL", "https://supabase.example")
+    monkeypatch.setenv("SUPABASE_ANON_KEY", "anon-test-key")
+    original_client = httpx.AsyncClient
+    avisos = [{"id": "00000000-0000-4000-8000-000000000001", "tipo": "modificado",
+               "cuadranteId": "00000000-0000-4000-8000-000000000002", "fechaInicio": "2027-01-04",
+               "fechaFin": "2027-01-10", "localId": "local-1", "localNombre": "Local de prueba",
+               "versionPublicada": 2, "creadoAt": "2027-01-02T10:00:00+00:00"}]
+
+    def handler(request):
+        if request.url.path == "/auth/v1/user":
+            return httpx.Response(200, json={"id": "user-1"})
+        if request.url.path.endswith("/cp_leer_mi_cuadrante_publicado"):
+            return httpx.Response(200, json={"asignaciones": [], "avisos": avisos})
+        return httpx.Response(404)
+
+    transport = httpx.MockTransport(handler)
+    monkeypatch.setattr(api.httpx, "AsyncClient", lambda **kwargs: original_client(transport=transport, **kwargs))
+    response = request("GET", "/v1/mi-cuadrante?fecha_inicio=2027-01-04&fecha_fin=2027-01-10",
+                       headers={"Authorization": "Bearer " + "x" * 32})
+    assert response.status_code == 200
+    assert response.json()["avisos"] == avisos
+    assert not any(route.path.startswith("/v1/mi-cuadrante/avisos") for route in api.app.routes)
