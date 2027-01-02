@@ -1,0 +1,205 @@
+# Traspaso completo del proyecto CUADRA PRO
+
+**Fecha de corte:** 01/01/2027
+**Repositorio:** `Almacen-cuadra-pro`
+**Estado general:** primera base funcional de planificación y generación en desarrollo; no es una aplicación terminada ni desplegada.
+
+## 1. Resumen para continuar
+
+CUADRA PRO es el módulo de planificación de turnos que se está construyendo dentro de La Suite para una empresa con varios establecimientos. El primer escenario es una cafetería-churrería en Madrid. El producto debe permitir que cada local configure sus horarios, plantilla, cobertura y rotaciones de manera independiente, mientras comparte la identidad y los empleados de la empresa.
+
+Ya existe una primera pantalla web integrada, migraciones de datos, RPC protegidas, fichas de disponibilidad y contrato, un cuadrante semanal editable y un servicio Python con OR-Tools CP-SAT que genera propuestas factibles. También están preparados el registro autenticado de propuestas, la aceptación idempotente como borrador y una vista semanal de autoservicio que solo consulta la versión publicada del propio empleado.
+
+El proyecto aún no está listo para uso diario real. La publicación está deliberadamente bloqueada. Antes de cerrar la generación parcial hay que reforzar la comprobación SQL de bloqueos y celdas fuera del alcance. Además, la última revisión de la migración no pudo repetirse en PostgreSQL porque el entorno dejó de permitir acceso al contenedor local. No se ha aplicado nada a QA o producción ni se ha cargado información real del establecimiento.
+
+## 2. Contexto confirmado por el encargado
+
+- El nombre provisional es **CUADRA PRO**.
+- El primer local de referencia es una cafetería-churrería en Madrid.
+- La empresa debe poder crear y gestionar muchos locales. Horarios, puestos, necesidades y organización se configuran por local.
+- El equipo y los descansos rotan. Una persona puede trabajar de mañana un día y de tarde otro; la distribución semanal también puede rotar.
+- Deben coexistir contratos y patrones distintos: por ejemplo, 40 horas semanales en cinco jornadas de ocho horas con dos días de descanso, y jornadas partidas con cuatro horas por la mañana y cuatro por la tarde. Debe ser configurable por persona.
+- Las plantillas, turnos y reglas no se deben fijar como universales. Los datos reales de apertura, plantilla y cobertura todavía deben cargarse en el asistente.
+- El encargado registrará manualmente las horas efectivas cuando corresponda.
+- La persona usuaria pidió que el programa sea configurable y que se continúe hasta completar la aplicación.
+
+No se han recibido todavía el horario real de apertura, número real de personas, nombres, categorías, contratos individuales, necesidades por franja, reglas de rotación exactas ni confirmación definitiva del convenio aplicable. Las respuestas breves de selección anteriores no permiten inferir esos datos.
+
+## 3. Estructura actual del código
+
+| Área | Ubicación | Contenido actual |
+|---|---|---|
+| Interfaz CUADRA PRO | `cuadra-pro/index.html`, `app.js`, `styles.css`, `rota.css` | Aplicación web en JavaScript y CSS, conectada al puente de cliente de La Suite. Incluye configuración, equipo, edición semanal, aceptación de propuesta y autoservicio. |
+| Base de datos | `supabase/migrations/20261230*.sql` | Cinco migraciones CUADRA PRO para el núcleo, disponibilidad, contratos, índices de claves foráneas, propuestas y lectura del cuadrante propio publicado. |
+| Solucionador | `services/cuadra-solver/cuadra_solver/engine.py` | Modelo CP-SAT para cobertura, máximo por persona/día y solapamientos, con estados factibles explícitos. |
+| Preparación de candidatas | `services/cuadra-solver/cuadra_solver/candidate_builder.py` | Convierte plantillas con horas concretas, necesidades y disponibilidad en instantes y candidatas de turnos. |
+| API del solucionador | `services/cuadra-solver/cuadra_solver/api.py` | Endpoints autenticados para generar propuestas y leer el cuadrante propio publicado. |
+| Pruebas API y motor | `services/cuadra-solver/tests/` | Pruebas Python para motor, entrada, autenticación, propuesta, preservación de propiedades y API. |
+| Contrato estático de interfaz y SQL | `tests/cuadra-pro-availability-contract.mjs` | Comprueba vínculos esperados entre UI, permisos, alcance, RPC y API. |
+| Prueba de base | `tests/cuadra-pro-db/` | Fixture del subconjunto relevante de La Suite, aserciones de RLS y guía de ejecución local. |
+| Diseño y estado | `docs/cuadra-pro-diseno-inicial.md` | Decisiones, límites, fases y estado funcional. |
+
+La interfaz existente no es React ni TypeScript todavía. Tampoco se ha completado una PWA. El servicio usa Python 3.11 o posterior, FastAPI y OR-Tools.
+
+## 4. Funcionalidad que ya está en el código
+
+### Configuración del local
+
+La pantalla permite configurar días y horarios del local, preparar horarios, puestos, plantillas y necesidades de cobertura. El modelo conserva la configuración por local. Incluye ejemplos editables de jornada continua de ocho horas y jornada partida de cuatro más cuatro. Falta completar el asistente profesional con festivos, temporadas, horarios especiales, presupuestos y reglas completas.
+
+### Equipo y condiciones de cada persona
+
+Se lee el equipo autorizado por local y se pueden abrir fichas de disponibilidad y contrato. La disponibilidad admite reglas recurrentes por día o reglas para fechas concretas, con tramos o día completo. Los contratos se guardan por vigencia, mantienen historial y rechazan periodos solapados. El servidor aplica permisos globales para editar información compartida por locales.
+
+La interfaz aún no proporciona el ciclo completo de altas, edición y desactivación de trabajadores; el registro de empleados pertenece al módulo existente de La Suite y no se debe duplicar sin estudiar ese contrato.
+
+### Cuadrante y guardado
+
+Existe una vista semanal con trabajadores por fila y fechas por columna, edición de celdas, varios tramos por jornada, comentarios visibles de planificación, bloqueo manual, turnos libres y ausencias, navegación semanal y guardado de borrador versionado. El servidor recalcula horas efectivas y cobertura, comprueba algunos solapamientos, incompatibilidades y compromisos publicados que se solapan con otros locales.
+
+El cálculo distingue tramos, pausas, horas efectivas y tiempo que aporta cobertura. Se rechazan horas locales inexistentes o ambiguas de los cambios de horario y tramos inválidos. Las zonas soportadas en esta fase son `Europe/Madrid` y `Atlantic/Canary`.
+
+### Motor CP-SAT
+
+El motor trabaja con candidatas que incluyen todos los tramos de una jornada y necesidades por intervalo y puesto. Comprueba cobertura mínima y máxima que se le entrega, una candidata por persona y fecha, solapamientos entre candidatas y algunas indisponibilidades obligatorias. Puede congelar turnos bloqueados, mantener celdas ajenas al alcance y regenerar fechas, personas o huecos.
+
+Los estados `OPTIMAL` y `FEASIBLE` producen una propuesta, nunca un cuadrante publicable. `INFEASIBLE` devuelve cero asignaciones y diagnósticos; los datos incompletos generan un error distinto. El solver no inventa horas de entrada y salida.
+
+La API guarda la propuesta con revisiones y caducidad. La credencial `CUADRA_SOLVER_SHARED_SECRET` se queda en el servicio y se compara con el secreto de `private.cp_solver_config`; el navegador no la recibe. La aceptación usa `proposalId` y un `operationId` idempotente y crea un borrador. El borrador conserva `validoParaPublicar=false`.
+
+### Autoservicio del empleado
+
+La ruta `?vista=mi-cuadrante` muestra una tabla semanal y permite navegar entre semanas. La API y la RPC resuelven al empleado mediante la sesión y `perfiles.empleado_id`; no reciben un identificador de empleado del navegador. La respuesta se limita a asignaciones propias de versiones con puntero de publicación y omite comentarios internos.
+
+Esta vista puede mostrar «no hay turnos publicados» hasta que exista una publicación autorizada. Aún no hay una acción de publicar, ni se ha conectado esta vista al menú o acceso propio de empleados de La Suite.
+
+## 5. Datos, seguridad y arquitectura
+
+- Las tablas nuevas son aditivas y llevan RLS. El navegador no tiene SELECT directo general sobre tablas `cp_`; las operaciones se hacen por RPC.
+- Se añadieron `cp_empleado_local`, `cp_contratos`, `cp_disponibilidades`, historiales, configuración por local, plantillas, cuadrantes, versiones, asignaciones y tramos.
+- Los bloqueos de empleados y periodos se ordenan con cerrojos transaccionales para reducir carreras entre guardar cuadrantes, contratos y disponibilidad.
+- Las propuestas se conservan en `cp_propuestas`, con estado, revisión, alcance, vencimiento e idempotencia de aceptación.
+- El API valida la sesión Supabase y usa la clave anónima pública únicamente del lado del servicio. No usa service-role.
+- En producción se exige HTTPS. Se permite HTTP solo para loopback de desarrollo con `CUADRA_ALLOW_LOCAL_HTTP=true`.
+- La base de pruebas representa las dependencias reales consultadas por CUADRA PRO, pero no reconstruye las 90 migraciones ni toda la base de La Suite.
+
+## 6. Convenio y cumplimiento laboral
+
+Se leyó el PDF adjuntado por el usuario, **Convenio-Hosteleria-Madrid BOCM 2023 a 2025.pdf**, y Astra 6.0 revisó su aplicabilidad y las materias laborales relevantes. El resumen de trabajo menciona, condicionado a que el convenio corresponda realmente al centro y a que no haya acuerdos o mejores condiciones: jornada anual efectiva, descansos, flexibilidad distinta según plantilla del centro, pausas, rotación, vacaciones, festivos y complementos de nocturnidad.
+
+No se deben activar esos límites solo porque el establecimiento sea una cafetería-churrería. Hay que confirmar convenio aplicable, clase/categoría del local, plantilla del centro, contratos, reducciones, acuerdos, condiciones más beneficiosas y normativa vigente. La continuidad del convenio requiere revisión por ultraactividad y de cualquier texto sucesor oficial. En la aplicación, las reglas legales y del convenio siguen como pendientes de revisión y no se utilizan como obligaciones universales verificadas.
+
+El motor actual no certifica descanso entre jornadas, descanso semanal legal/de convenio, jornada anual, pausas aplicables, horas extra/complementarias, cualificación, ausencias aprobadas, preferencias positivas, equidad histórica, salarios ni todas las reglas de permisos.
+
+## 7. Revisión de Astra 6.0
+
+Astra revisó arquitectura, seguridad y código del bloque de propuesta y autoservicio. Sus hallazgos y resolución actual son:
+
+1. **Registro falso como CP-SAT:** al principio la RPC aceptaba resultado del cliente autenticado. Se añadió el secreto compartido entre API y base de datos. Sigue pendiente provisionarlo en cada entorno. La última migración que lo incorpora aún necesita validación PostgreSQL después del cambio.
+2. **Pérdida de propiedades de turnos:** se corrigió la conservación de pausa remunerada, zona, puesto y metadatos de los tramos cuando el solucionador fija celdas existentes.
+3. **Bloqueo temporal convertido en bloqueo permanente:** se corrigió para persistir el bloqueo original del turno; estar fijo en el solver no implica marcar `bloqueado=true`.
+4. **Semana incorrecta tras fallo de red:** se vacían asignaciones al iniciar consulta de otra semana y se descartan respuestas de solicitudes obsoletas.
+5. **Alcance de regeneración sin comparación final en SQL:** continúa pendiente. La propuesta registra `alcance` y la API mantiene celdas fuera del alcance, pero `cp_aceptar_propuesta` todavía no compara en SQL cada celda conservada con la versión base. No se debe cerrar ni desplegar la regeneración parcial como garantía transaccional hasta resolverlo y probarlo.
+
+## 8. Verificaciones hechas y límites
+
+### Verificaciones que pasaron
+
+- `python -m pytest services/cuadra-solver/tests -q`: **34 pruebas superadas** en la última ejecución disponible. Incluyen motor CP-SAT, construcción de candidatas, fechas y DST, autenticación, propuestas, preservación de metadatos y política HTTPS/loopback.
+- `node --check cuadra-pro/app.js`: sintaxis JavaScript válida.
+- `node tests/cuadra-pro-availability-contract.mjs`: contrato estático de permisos, alcance, RPC y conexiones entre interfaz y API.
+- `git diff --check`: sin errores de espacios; Git informó avisos normales de conversión LF/CRLF.
+- En una iteración anterior, las cinco migraciones entonces existentes se aplicaron a PostgreSQL local sobre fixture relevante. Se probaron configuración, aceptación idempotente y lectura propia publicada. Esa prueba usó helpers del contrato de La Suite y stubs locales de `auth.uid()`/`auth.jwt()`.
+- Por separado, una fixture mínima local con Auth y PostgREST reales confirmó una RPC autenticada de configuración.
+
+### Lo que no está demostrado en la versión actual
+
+- La migración `20261230190000_cuadra_pro_propuestas_y_mi_cuadrante.sql` se cambió después para agregar secreto privado y alcance. Esa versión final no se reejecutó ni compiló en PostgreSQL.
+- El contenedor de Docker/PostgreSQL local devolvió `permission denied` al intentar consultar Docker. No se alteró una base alojada.
+- No se ha validado la cadena completa del esquema de La Suite, ni se ha conectado el módulo a un entorno QA o producción.
+- No se ha probado la interfaz en navegador, móvil real, publicación, PDF, Excel, CSV, PNG o ICS.
+- Los recorridos estáticos no equivalen a pruebas end-to-end con usuarios y sesiones reales.
+
+## 9. Pendientes priorizados
+
+### P0. Cerrar seguridad y consistencia antes de aceptar regeneración parcial
+
+1. Ejecutar la migración final contra una base PostgreSQL local desechable y fixture relevante.
+2. Añadir a `cp_aceptar_propuesta` comparación transaccional de cada celda fuera del alcance con la versión base, incluidas celdas vacías, y rechazo de cualquier modificación. Comparar contenido de asignación, tramos, estado, plantilla, pausas, zona y bloqueo.
+3. Asegurar que `soloCeldasVacias=true` conserva todas las asignaciones existentes y solo permite introducir turnos en vacíos seleccionados.
+4. Verificar de forma explícita que la aceptación no pueda desbloquear una celda bloqueada aunque se manipule el registro privado de propuesta.
+5. Probar reintentos idempotentes, aceptación simultánea, propuesta caducada y revisiones obsoletas en PostgreSQL.
+6. Aprovisionar el mismo secreto fuerte en el entorno del API y la fila privada de la base de datos, sin guardarlo en el repositorio. Añadir rotación y procedimiento de despliegue.
+
+### P1. Integración y primer flujo real
+
+1. Conectar CUADRA PRO desde la navegación de empleados y responsables de La Suite, incluido el acceso al autoservicio.
+2. Proporcionar `window.__CUADRA_PRO_API_URL` por entorno y definir CORS con los orígenes reales.
+3. Confirmar schema de empresa/local, roles y usuarios con preflight solo de lectura antes de desplegar.
+4. Cargar configuración real del local y datos autorizados del equipo.
+5. Ejecutar una semana real en borrador, revisar horas y cobertura con el encargado y registrar cualquier regla contractual faltante.
+
+### P2. Validador completo y publicación
+
+1. Modelar vigencias, contratos, ausencias, bajas, vacaciones, cualificaciones, puestos, descansos y reglas del convenio.
+2. Resolver disponibilidad positiva, precedencia entre reglas recurrentes y excepciones de fecha.
+3. Integrar historial y equidad de cierres, aperturas, fines de semana, festivos, noches y horas según jornada y disponibilidad.
+4. Implementar validación autoritativa servidor para descansos entre jornadas, descanso semanal, jornadas máximas, cómputo mensual/anual, pausas y límites aplicables.
+5. Crear `cp_publicar_cuadrante` con revisión esperada e idempotencia. Debe rechazar cualquier regla obligatoria pendiente, cambiar el puntero publicado en una transacción y auditar actor/fecha.
+6. Notificar a trabajadores solo después de publicación; definir cómo se gestionan modificaciones posteriores.
+
+### P3. Ampliar el producto solicitado
+
+- Calendario diario, quincenal, mensual y anual.
+- Arrastrar y soltar, copiar/pegar, intercambiar turnos, selección múltiple, duplicar semana/mes, deshacer/rehacer y versiones comparables.
+- Regeneración parcial de día, fin de semana, persona, celdas vacías y sustituciones por ausencias, con vista previa y aceptación.
+- Control separado de horas planificadas y reales, incidencias, bolsas y reglas de cómputo.
+- Cobertura de 15/30/60 minutos con mapa de calor por puesto, local, evento y temporada.
+- Gestión de vacaciones, permisos y bajas, con solicitudes, aprobaciones, coincidencias y propuestas de sustitución.
+- Alertas rojas/naranjas/azules con causa y alternativa autorizable.
+- Dashboard, estadísticas, historial y auditoría de cambios.
+- Asistente de lenguaje natural que produzca propuestas y pase por el mismo validador; el sistema básico debe seguir funcionando sin API de IA de pago.
+- Exportación PDF, Excel, CSV, PNG e ICS; formatos A4/A3, vistas individuales y equipo, y protección de información sensible.
+- Roles administrador, encargado y trabajador; solicitudes de cambios e intercambios con aprobación.
+- Diseño responsive completo, modo oscuro y PWA instalable con estrategia de persistencia/caché segura.
+- Pruebas de 12 empleados ficticios, semana y mes, turnos nocturnos, partidos, verano/invierno, ausencias, vacaciones, festivos, cobertura insuficiente, persistencia, permisos y móvil/ordenador.
+
+## 10. Plan de trabajo recomendado
+
+| Fase | Entrega | Criterio de salida |
+|---|---|---|
+| 0. Integridad | Revisar y corregir aceptación de propuestas, alcance, bloqueos y secreto. | Migración final compilada; pruebas transaccionales de fuera de alcance, vacíos, bloqueos, concurrencia e idempotencia superadas. |
+| 1. Entorno | Configurar y probar servicio/API, CORS, secreto y sesión de La Suite. | Un usuario de prueba autorizado genera propuesta y la ve persistida; usuario sin permisos falla. |
+| 2. Operación básica | Completar datos reales, cuadrante semanal, horas/cobertura y exportación inicial. | Encargado revisa una semana de prueba y valida manualmente cada contador. |
+| 3. Reglas y ausencias | Incorporar contrato, descansos, cualificación, vacaciones, bajas y validaciones legales aplicables. | Casos documentados pasan con convenio y condiciones reales revisadas. |
+| 4. Publicación | Añadir publicación transaccional y autoservicio enlazado desde La Suite. | Solo versión validada y aprobada aparece a empleados. |
+| 5. Producto completo | Añadir calendarios, parcial regeneration, informes, exportaciones, permisos y UX avanzada. | Suite de pruebas funcionales y de uso móvil/ordenador completa. |
+| 6. Despliegue | Preflight, backups, migraciones aprobadas, despliegue y smoke test por entorno. | QA primero; producción solo después de revisión y autorización del responsable. |
+
+## 11. Cómo retomar el trabajo
+
+1. Abrir la carpeta `Almacen-cuadra-pro`, rama `codex/cuadra-pro-module` si sigue activa, y revisar `git status` antes de editar. Hay cambios sin commit y no se debe asumir una base limpia.
+2. Leer este documento, `docs/cuadra-pro-diseno-inicial.md` y `services/cuadra-solver/README.md`.
+3. Resolver primero el P0. No desplegar la migración ni declarar segura la regeneración parcial hasta que la comparación de celdas conservadas esté en SQL y cubierta por una prueba de PostgreSQL.
+4. Verificar que Docker/PostgreSQL local esté accesible. Si no, usar un entorno de test PostgreSQL autorizado y aislado; nunca ejecutar la fixture en la base alojada.
+5. Repetir:
+
+```powershell
+cd services/cuadra-solver
+python -m pip install -e ".[api,test]"
+python -m pytest -q
+cd ../..
+node --check cuadra-pro/app.js
+node tests/cuadra-pro-availability-contract.mjs
+git diff --check
+```
+
+6. Ejecutar la fixture `tests/cuadra-pro-db/la-suite-baseline-relevante.sql`, todas las cinco migraciones en orden y `assertions.sql` en una base desechable; agregar escenarios de aceptación del P0.
+7. Solicitar y revisar datos reales de horario, personal, contratos, convenio y cobertura antes de activar reglas laborales.
+
+## 12. Estado de entrega
+
+No hay un despliegue de CUADRA PRO activo ni un entorno QA confirmado. No se migró ni modificó producción. No hay un cuadrante publicable en esta fase. Hay cambios locales sin commit dentro del subproyecto y un entorno virtual ignorado bajo `services/cuadra-solver/.venv`; ese entorno no forma parte del código que se debe distribuir.
+
+La primera siguiente tarea concreta es cerrar P0, validar la migración final en PostgreSQL y actualizar las pruebas. Después se puede conectar la API y la vista de empleado al host de La Suite y empezar el piloto con datos reales autorizados.
+

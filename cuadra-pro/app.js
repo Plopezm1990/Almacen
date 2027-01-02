@@ -1,0 +1,578 @@
+(() => {
+  "use strict";
+
+  const params = new URLSearchParams(location.search);
+  const empresaId = params.get("empresaId") || "";
+  const localId = params.get("localId") || "";
+  const ownScheduleMode = params.get("vista") === "mi-cuadrante";
+  const dayNames = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
+  const blankDay = () => ({ abierto: false, apertura: "", cierre: "", preparacionAntesMin: 0, cierreDespuesMin: 0 });
+  const emptyConfig = () => ({
+    version: 1,
+    perfilBase: { minutosSemanalesObjetivo: 2400, minutosDiariosOrientativos: 480, descansosSemanales: 2 },
+    horarioLocal: { dias: Object.fromEntries(dayNames.map((_, i) => [i + 1, blankDay()])) },
+    puestos: [],
+    plantillas: [
+      { id: "continuo-8", nombre: "Continuo de 8 horas", codigo: "C8", duracionesMinutos: [480], color: "#2868a8" },
+      { id: "partido-4-4", nombre: "Partido de 4 + 4 horas", codigo: "P44", duracionesMinutos: [240, 240], color: "#d29420" }
+    ],
+    necesidades: []
+  });
+
+  let state = { config: emptyConfig(), revision: 0, configDirty: false, weekDirty: false, step: 0, view: ownScheduleMode ? "self" : "setup", weekStart: mondayIso(new Date()), ownAssignments: [], ownLoading: false, ownRequestSeq: 0, cuadrante: null, editor: null, availabilityEditor: null, availabilitySaving: false, contractEditor: null, contractRequestSeq: 0, contractSaving: false, proposal: null, proposalLoading: false, proposalAccepting: false, proposalAcceptanceOperationId: null, proposalRequestSeq: 0, busy: true, weekSaving: false, localName: "", team: null, teamLoading: false, teamError: null, notice: null };
+  const root = document.getElementById("app");
+  const escapeHtml = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const getClient = () => {
+    try { return window.parent && window.parent.__nubeCliente ? window.parent.__nubeCliente : null; }
+    catch { return null; }
+  };
+  function isoDate(date) { return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}`; }
+  function mondayIso(date) { const d = new Date(date.getFullYear(),date.getMonth(),date.getDate()); d.setDate(d.getDate() - ((d.getDay()+6)%7)); return isoDate(d); }
+  function addIsoDays(iso, amount) { const d = new Date(`${iso}T12:00:00`); d.setDate(d.getDate()+amount); return isoDate(d); }
+  function displayDate(iso, options = { weekday:"short", day:"2-digit", month:"2-digit" }) { return new Intl.DateTimeFormat("es-ES",options).format(new Date(`${iso}T12:00:00`)); }
+  function localParts(timestamp) {
+    const zone=state.config.zonaHoraria||"Europe/Madrid";const d=new Date(timestamp);
+    const parts=new Intl.DateTimeFormat("en-CA",{timeZone:zone,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(d);
+    const p=Object.fromEntries(parts.map(x=>[x.type,x.value]));return {date:`${p.year}-${p.month}-${p.day}`,time:`${p.hour}:${p.minute}`};
+  }
+  function timeLabel(timestamp) { try { return new Intl.DateTimeFormat("es-ES",{timeZone:state.config.zonaHoraria||"Europe/Madrid",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(timestamp)); } catch { return "--:--"; } }
+  function proposalSegmentLabel(segment,baseDate){try{const start=localParts(segment.start),end=localParts(segment.end);const offset=(value)=>Math.round((Date.parse(`${value}T12:00:00Z`)-Date.parse(`${baseDate}T12:00:00Z`))/86400000);const suffix=(value)=>value?` (+${value} día${value===1?"":"s"})`:"";const startOffset=offset(start.date),endOffset=offset(end.date);return `${start.time}${suffix(startOffset)}–${end.time}${suffix(endOffset)}`;}catch{return `${timeLabel(segment.start)}–${timeLabel(segment.end)}`;}}
+  const parseValue = (value) => {
+    if (typeof value !== "string") return value;
+    try { return JSON.parse(value); } catch { return value; }
+  };
+  const showNotice = (kind, message) => { state.notice = { kind, message }; render(); };
+  function invalidateProposal(){state.proposal=null;state.proposalAcceptanceOperationId=null;state.proposalRequestSeq++;}
+
+  async function getLocalName() {
+    try {
+      const store = window.parent.storage;
+      if (!store || !localId) return;
+      const response = await store.get("locales");
+      const rows = parseValue(response?.value);
+      const local = Array.isArray(rows) ? rows.find((x) => String(x?.id) === localId) : null;
+      if (local?.nombre) state.localName = local.nombre;
+    } catch { /* el identificador de local sigue siendo válido si la lectura no está disponible */ }
+  }
+
+  async function load() {
+    if (ownScheduleMode) { state.busy = false; state.view = "self"; await loadOwnSchedule(); return; }
+    if (!empresaId || !localId) {
+      state.busy = false;
+      state.notice = { kind: "error", message: "No se ha podido identificar la empresa y el local seleccionados. Vuelve a abrir CUADRA PRO desde La Suite después de elegir un local." };
+      render();
+      return;
+    }
+    let client = getClient();
+    for (let i = 0; !client && i < 30; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      client = getClient();
+    }
+    if (!client) {
+      state.busy = false;
+      state.notice = { kind: "error", message: "No se ha encontrado la sesión de La Suite. Recarga la página e inténtalo de nuevo." };
+      render();
+      return;
+    }
+    const { data, error } = await client.rpc("cp_leer_config_local", { p_empresa_id: empresaId, p_local_id: localId });
+    if (error) {
+      state.busy = false;
+      const message = /function .* does not exist|schema cache|cp_leer_config_local/i.test(error.message || "")
+        ? "La base de datos de CUADRA PRO todavía no está activada en este entorno. No se ha guardado ningún dato."
+        : "No se ha podido cargar la configuración. Comprueba que tienes acceso a este local e inténtalo otra vez.";
+      state.notice = { kind: "error", message };
+      render();
+      return;
+    }
+    state.revision = Number(data?.revision || 0);
+    state.configDirty = false;
+    state.config = { ...emptyConfig(), ...(data?.configuracion || {}) };
+    state.config.perfilBase = { ...emptyConfig().perfilBase, ...(data?.configuracion?.perfilBase || {}) };
+    state.config.horarioLocal = { ...emptyConfig().horarioLocal, ...(data?.configuracion?.horarioLocal || {}) };
+    state.config.horarioLocal.dias = { ...emptyConfig().horarioLocal.dias, ...(data?.configuracion?.horarioLocal?.dias || {}) };
+    state.config.zonaHoraria = data?.zonaHoraria || data?.configuracion?.zonaHoraria || "Europe/Madrid";
+    state.config.intervaloCoberturaMin = Number(data?.intervaloCoberturaMin || data?.configuracion?.intervaloCoberturaMin || 30);
+    state.busy = false;
+    await getLocalName();
+    render();
+    loadTeam(client);
+  }
+
+  function ownTimeLabel(value, zone){try{return new Intl.DateTimeFormat("es-ES",{timeZone:zone||"Europe/Madrid",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(value));}catch{return "--:--";}}
+  async function loadOwnSchedule(){
+    const requestSeq=++state.ownRequestSeq,requestWeek=state.weekStart;state.ownLoading=true;state.ownAssignments=[];state.notice=null;render();
+    const api=String(window.__CUADRA_PRO_API_URL||"").trim().replace(/\/$/,"");
+      if(!api){if(state.ownRequestSeq===requestSeq){state.ownLoading=false;state.notice={kind:"error",message:"El servicio de consulta del cuadrante no está conectado en este entorno."};render();}return;}
+    let client=getClient();for(let i=0;!client?.auth?.getSession&&i<30;i++){await new Promise((resolve)=>setTimeout(resolve,200));client=getClient();}if(!client?.auth?.getSession){state.ownLoading=false;state.notice={kind:"error",message:"No se encontró la sesión de La Suite."};render();return;}
+    try{
+      const session=await client.auth.getSession(),token=session?.data?.session?.access_token;
+      if(!token)throw new Error("Inicia sesión en La Suite para ver tu cuadrante.");
+      const query=new URLSearchParams({fecha_inicio:requestWeek,fecha_fin:addIsoDays(requestWeek,6)});if(localId)query.set("local_id",localId);
+      const response=await fetch(`${api}/v1/mi-cuadrante?${query}`,{headers:{Authorization:`Bearer ${token}`}});let payload={};try{payload=await response.json();}catch{}
+      if(!response.ok)throw new Error(payload.detail||"No se ha podido cargar tu cuadrante.");
+      if(state.ownRequestSeq===requestSeq&&state.weekStart===requestWeek)state.ownAssignments=Array.isArray(payload.asignaciones)?payload.asignaciones:[];
+    }catch(error){if(state.ownRequestSeq===requestSeq)state.notice={kind:"error",message:error?.message||"No se ha podido conectar con el servicio de cuadrantes."};}
+    finally{if(state.ownRequestSeq===requestSeq){state.ownLoading=false;render();}}
+  }
+
+  function renderOwnSchedule(){
+    const rows=(state.ownAssignments||[]).map((a)=>{const date=String(a.fecha||"").slice(0,10),times=(a.tramos||[]).map((t)=>`${ownTimeLabel(t.inicio,a.zonaHoraria)}–${ownTimeLabel(t.fin,a.zonaHoraria)}`).join(" · ");const label=({trabajo:a.nombre||a.codigo||"Turno",libre:"Libre",vacaciones:"Vacaciones",ausencia:"Ausencia",formacion:"Formación"})[a.estadoVisible]||"Turno";return `<tr><td><strong>${escapeHtml(displayDate(date,{weekday:"long",day:"2-digit",month:"long"}))}</strong></td><td>${escapeHtml(a.localNombre||"Establecimiento")}</td><td>${escapeHtml(label)}</td><td>${escapeHtml(times||"—")}</td></tr>`;}).join("");
+    return `<div class="shell"><header class="top"><div class="brand"><div class="brandmark" aria-hidden="true">C</div><div><div class="eyebrow">Planificación de equipo</div><h1>CUADRA PRO</h1></div></div><div class="local-pill">Mi cuadrante</div></header><section class="intro"><h2>Mis turnos publicados</h2><p>Solo aparecen tus asignaciones en cuadrantes publicados. Las notas internas y la información de otros trabajadores no se muestran aquí.</p></section>${noticeHtml()}<section class="panel"><div class="toolbar"><div class="buttons"><button class="button" data-action="own-week-prev" type="button" ${state.ownLoading?"disabled":""}>← Semana anterior</button><button class="button" data-action="own-week-now" type="button" ${state.ownLoading?"disabled":""}>Esta semana</button><button class="button" data-action="own-week-next" type="button" ${state.ownLoading?"disabled":""}>Siguiente semana →</button></div><strong>${escapeHtml(displayDate(state.weekStart))} — ${escapeHtml(displayDate(addIsoDays(state.weekStart,6)))}</strong></div>${state.ownLoading?`<div class="empty">Cargando tus turnos…</div>`:rows?`<div class="tablewrap section"><table><thead><tr><th>Día</th><th>Local</th><th>Asignación</th><th>Horario</th></tr></thead><tbody>${rows}</tbody></table></div>`:`<div class="empty section">No hay turnos publicados para esta semana.</div>`}<p class="footer-note">Si esperabas ver un turno, confirma con tu encargado que el cuadrante ya esté publicado.</p></section></div>`;
+  }
+
+  async function loadTeam(client) {
+    state.teamLoading = true;
+    render();
+    const start = new Date();
+    const end = new Date(start);
+    end.setDate(end.getDate() + 30);
+    const fmtDate = (d) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+    const { data, error } = await client.rpc("cp_leer_equipo_planificacion", {
+      p_empresa_id: empresaId, p_local_id: localId, p_fecha_inicio: fmtDate(start), p_fecha_fin: fmtDate(end)
+    });
+    state.teamLoading = false;
+    if (error) state.teamError = /function .* does not exist|schema cache|cp_leer_equipo_planificacion/i.test(error.message || "")
+      ? "La lectura de equipo estará disponible cuando se active la migración de CUADRA PRO."
+      : "No se ha podido leer el equipo autorizado para este local.";
+    else { state.team = Array.isArray(data?.empleados) ? data.empleados : []; state.teamError = null; }
+    render();
+  }
+
+  function noticeHtml() {
+    return state.notice ? `<div class="notice ${escapeHtml(state.notice.kind)}" role="status">${escapeHtml(state.notice.message)}</div>` : "";
+  }
+  function stepButtons() {
+    const labels = ["Horario del local", "Jornadas y turnos", "Puestos y cobertura"];
+    return labels.map((label, i) => `<button class="step ${state.step === i ? "active" : ""}" data-step="${i}" type="button"><span class="num">${i + 1}</span><span>${label}</span></button>`).join("");
+  }
+  function openingStep() {
+    const dias = state.config.horarioLocal?.dias || {};
+    return `<div class="panelhead"><div><h2>Horario del local</h2><p>Indica los días y las horas reales de apertura. Puedes dejar días sin configurar y volver a este asistente cuando tengas el dato.</p></div><span class="badge">Paso 1 de 3</span></div>
+      <div class="daytable"><table><thead><tr><th>Día</th><th>Abre</th><th>Apertura</th><th>Cierre</th><th>Preparación antes</th><th>Cierre después</th></tr></thead><tbody>
+      ${dayNames.map((name, i) => { const d = dias[i + 1] || blankDay(); return `<tr><td class="dayname">${name}</td><td><input class="check" type="checkbox" aria-label="Abierto ${name}" data-bind="day-open" data-day="${i + 1}" ${d.abierto ? "checked" : ""}></td><td><input class="compact" type="time" data-bind="day-open-time" data-day="${i + 1}" value="${escapeHtml(d.apertura)}" ${d.abierto ? "" : "disabled"}></td><td><input class="compact" type="time" data-bind="day-close-time" data-day="${i + 1}" value="${escapeHtml(d.cierre)}" ${d.abierto ? "" : "disabled"}></td><td><input class="compact" type="number" min="0" max="240" step="5" data-bind="day-prep" data-day="${i + 1}" value="${Number(d.preparacionAntesMin) || 0}" ${d.abierto ? "" : "disabled"}></td><td><input class="compact" type="number" min="0" max="240" step="5" data-bind="day-close-buffer" data-day="${i + 1}" value="${Number(d.cierreDespuesMin) || 0}" ${d.abierto ? "" : "disabled"}></td></tr>`; }).join("")}
+      </tbody></table></div><p class="mobile-help">Desliza la tabla horizontalmente para ver todos los campos.</p>
+      <div class="grid section"><div class="field"><label for="cp-timezone">Zona horaria</label><select id="cp-timezone" data-bind="timezone"><option value="Europe/Madrid" ${state.config.zonaHoraria !== "Europe/Madrid" ? "" : "selected"}>Europe/Madrid</option><option value="Atlantic/Canary" ${state.config.zonaHoraria === "Atlantic/Canary" ? "selected" : ""}>Atlantic/Canary</option></select><div class="hint">Los turnos nocturnos y los cambios de hora se calcularán en esta zona.</div></div><div class="field"><label for="cp-interval">Intervalo de cobertura</label><select id="cp-interval" data-bind="interval"><option value="15" ${Number(state.config.intervaloCoberturaMin) === 15 ? "selected" : ""}>15 minutos</option><option value="30" ${Number(state.config.intervaloCoberturaMin || 30) === 30 ? "selected" : ""}>30 minutos</option><option value="60" ${Number(state.config.intervaloCoberturaMin) === 60 ? "selected" : ""}>60 minutos</option></select></div></div>`;
+  }
+  function shiftsStep() {
+    const profile = state.config.perfilBase || {};
+    const shifts = state.config.plantillas || [];
+    return `<div class="panelhead"><div><h2>Jornadas y turnos</h2><p>Estos valores describen perfiles de planificación. Cada trabajador podrá tener un contrato y una pauta distinta.</p></div><span class="badge">Paso 2 de 3</span></div>
+      <div class="grid"><div class="field"><label>Objetivo semanal del perfil completo (horas)</label><input type="number" min="0" max="168" step="0.5" data-bind="weekly-hours" value="${Number(profile.minutosSemanalesObjetivo ?? 2400) / 60}"><div class="hint">Valor inicial indicado por el encargado: 40 h. Se puede ajustar.</div></div><div class="field"><label>Jornada diaria orientativa (horas)</label><input type="number" min="0" max="24" step="0.25" data-bind="daily-hours" value="${Number(profile.minutosDiariosOrientativos ?? 480) / 60}"><div class="hint">Se aplica como perfil operativo, no como una regla legal universal.</div></div><div class="field"><label>Días de descanso semanales del perfil</label><input type="number" min="0" max="7" step="1" data-bind="rest-days" value="${Number(profile.descansosSemanales ?? 2)}"></div></div>
+      <div class="section"><h3>Plantillas de jornada</h3><p>Define horas concretas para que el generador pueda proponer jornadas. Los horarios de ejemplo no se rellenan automáticamente: cada local debe configurarlos.</p><div class="cards">${shifts.map((shift, i) => {const durations=shift.duracionesMinutos||[];const times=shift.tramosHorarios||[];return `<article class="shiftcard"><div class="shiftcardhead"><strong>${escapeHtml(shift.nombre || "Turno")}</strong><button class="button danger" type="button" data-action="delete-shift" data-index="${i}">Quitar</button></div><div class="grid"><div class="field"><label>Nombre</label><input data-shift-field="nombre" data-index="${i}" value="${escapeHtml(shift.nombre)}"></div><div class="field"><label>Código</label><input data-shift-field="codigo" data-index="${i}" value="${escapeHtml(shift.codigo)}" maxlength="8"></div><div class="field"><label>Duración total</label><div class="compact" style="display:flex;align-items:center;border:1px solid #e1e8ef;border-radius:9px;color:#516477;background:#f7f9fb">${durations.reduce((a,b)=>a+(Number(b)||0),0)/60} h · ${durations.length} tramo(s)</div></div><div class="field"><label>Tramos (horas separados por +)</label><input data-shift-segments="${i}" value="${durations.map((m)=>Number(m)/60).join(" + ")}"><div class="hint">Ejemplo de jornada partida: 4 + 4.</div></div></div><div class="grid shift-times">${durations.map((_,j)=>{const window=times[j]||{};const endDay=window.finDia==null&&window.inicio&&window.fin&&window.fin<=window.inicio?1:Number(window.finDia||0);return `<div class="field"><label>Tramo ${j+1} · entrada</label><input type="time" data-shift-time="inicio" data-index="${i}" data-segment-index="${j}" value="${escapeHtml(window.inicio||"")}"><select class="compact" aria-label="Día de entrada del tramo ${j+1}" data-shift-offset="inicioDia" data-index="${i}" data-segment-index="${j}">${[0,1,2].map(d=>`<option value="${d}" ${Number(window.inicioDia||0)===d?"selected":""}>Día +${d}</option>`).join("")}</select></div><div class="field"><label>Tramo ${j+1} · salida</label><input type="time" data-shift-time="fin" data-index="${i}" data-segment-index="${j}" value="${escapeHtml(window.fin||"")}"><select class="compact" aria-label="Día de salida del tramo ${j+1}" data-shift-offset="finDia" data-index="${i}" data-segment-index="${j}">${[0,1,2].map(d=>`<option value="${d}" ${endDay===d?"selected":""}>Día +${d}</option>`).join("")}</select></div>`;}).join("")}</div></article>`;}).join("") || `<div class="empty">Todavía no hay plantillas de turno.</div>`}</div><div class="toolbar"><div class="toolbarleft">Cada plantilla admite hasta cuatro tramos. Día +1 permite jornadas nocturnas y partidos que continúan después de medianoche.</div><div class="buttons"><button class="button" type="button" data-action="add-shift">Añadir plantilla</button></div></div></div>`;
+  }
+  function coverageStep() {
+    const puestos = state.config.puestos || [];
+    const needs = state.config.necesidades || [];
+    const teamHtml = state.teamLoading ? `<div class="notice info">Cargando el equipo autorizado para este local…</div>` : state.teamError ? `<div class="notice warn">${escapeHtml(state.teamError)}</div>` : state.team ? `<div class="tablewrap"><table><thead><tr><th>Trabajador</th><th>Puesto de ficha</th><th>Horas semanales</th><th>Disponibilidad registrada</th><th></th></tr></thead><tbody>${state.team.map((e) => { const today=localParts(new Date().toISOString()).date;const contract = (e.contratos || []).find((c) => c.vigenteDesde <= today && (!c.vigenteHasta || c.vigenteHasta >= today)); const hours = contract ? Number(contract.minutosSemanalesObjetivo)/60 : e.horasSemanalesLegacy; return `<tr><td class="dayname">${escapeHtml(e.nombre || "—")}</td><td>${escapeHtml(e.puesto || "Sin puesto indicado")}</td><td>${hours == null ? "Por configurar" : `${escapeHtml(hours)} h`}</td><td>${(e.disponibilidades || []).length || (e.diasDisponiblesLegacy || []).length ? "Registrada" : "Pendiente"}</td><td><div class="buttons"><button class="button" type="button" data-action="edit-contract" data-employee="${escapeHtml(e.id)}">Contrato</button><button class="button" type="button" data-action="edit-availability" data-employee="${escapeHtml(e.id)}">Disponibilidad</button></div></td></tr>`; }).join("") || `<tr><td colspan="5"><div class="empty">No hay trabajadores activos adscritos o asignados a este local.</div></td></tr>`}</tbody></table></div>` : `<div class="notice info">Se comprobará el equipo al activar la base de CUADRA PRO.</div>`;
+    return `<div class="panelhead"><div><h2>Puestos y cobertura</h2><p>Configura funciones y el mínimo/máximo de personas para cada franja y día. La generación se bloqueará si faltan necesidades obligatorias.</p></div><span class="badge">Paso 3 de 3</span></div>
+      <div class="section" style="border-top:0;margin-top:0;padding-top:0"><h3>Equipo disponible en este local</h3><p>Solo se muestra la información de planificación necesaria. Los salarios, motivos médicos y observaciones privadas no forman parte de esta vista.</p>${teamHtml}</div>
+      <div class="field"><label for="cp-roles">Puestos o funciones (uno por línea)</label><textarea id="cp-roles" data-bind="roles">${escapeHtml(puestos.join("\n"))}</textarea><div class="hint">Ejemplos editables: barra, sala, churrería y responsable.</div></div>
+      <div class="section"><h3>Necesidades por franja</h3><p>Las reglas semanales se pueden complementar más adelante con fechas especiales, festivos y temporadas.</p><div class="tablewrap"><table><thead><tr><th>Día</th><th>Puesto</th><th>Desde</th><th>Hasta</th><th>Mínimo</th><th>Máximo</th><th></th></tr></thead><tbody>
+        ${needs.map((n, i) => `<tr><td><select class="compact" data-need-field="diaSemana" data-index="${i}">${dayNames.map((name,j)=>`<option value="${j+1}" ${Number(n.diaSemana)===j+1?"selected":""}>${name}</option>`).join("")}</select></td><td><select class="compact" data-need-field="puesto" data-index="${i}">${puestos.map((p)=>`<option ${n.puesto===p?"selected":""}>${escapeHtml(p)}</option>`).join("")}</select></td><td><input class="compact" type="time" data-need-field="desde" data-index="${i}" value="${escapeHtml(n.desde)}"></td><td><input class="compact" type="time" data-need-field="hasta" data-index="${i}" value="${escapeHtml(n.hasta)}"></td><td><input class="compact" type="number" min="0" max="99" data-need-field="minimo" data-index="${i}" value="${Number(n.minimo)||0}"></td><td><input class="compact" type="number" min="0" max="99" data-need-field="maximo" data-index="${i}" value="${n.maximo==null?"":Number(n.maximo)}"></td><td><button class="button danger" type="button" data-action="delete-need" data-index="${i}">Quitar</button></td></tr>`).join("") || `<tr><td colspan="7"><div class="empty">No hay necesidades configuradas. Añade las franjas reales para poder calcular cobertura.</div></td></tr>`}
+      </tbody></table></div><p class="mobile-help">Desliza la tabla horizontalmente para editar todas las columnas.</p><div class="toolbar"><div class="toolbarleft">La franja final debe ser posterior a la inicial. Si cruza medianoche, define una franja separada.</div><div class="buttons"><button class="button" type="button" data-action="add-need">Añadir franja</button></div></div></div>
+      <div class="notice info">Aún no se ha generado ningún cuadrante. La cobertura se calculará cuando estén configurados los horarios del local, las jornadas de las personas y las necesidades por franja.</div>${renderAvailabilityModal()}${renderContractModal()}`;
+  }
+
+  function minuteTime(value){if(value==null||value==="")return "";const n=Number(value);return `${String(Math.floor(n/60)%24).padStart(2,"0")}:${String(n%60).padStart(2,"0")}`;}
+  function timeMinute(value){if(!value)return null;const [h,m]=value.split(":").map(Number);return h*60+m;}
+  function renderAvailabilityModal(){
+    const ed=state.availabilityEditor;if(!ed)return "";const days=dayNames.map((name,i)=>`<option value="${i+1}">${name}</option>`).join("");
+    const dayOptions=`<option value="">Elige día</option>${days}`;
+    return `<div class="editor-backdrop" role="presentation"><section class="editor-dialog" role="dialog" aria-modal="true" aria-labelledby="availability-title"><div class="panelhead"><div><h2 id="availability-title">Disponibilidad · ${escapeHtml(ed.nombre)}</h2><p>Estas reglas se aplican al trabajador en todos los locales donde esté asignado.</p></div><button class="button" data-action="close-availability" type="button">Cerrar</button></div><div class="notice warn">Guarda solo restricciones y preferencias confirmadas. La disponibilidad global puede afectar a otros locales y el servidor comprobará tus permisos en todos ellos. Las ventanas positivas se guardan, pero su uso como límite automático del turno aún está pendiente de validación completa.</div>${ed.loading?`<div class="empty">Cargando reglas…</div>`:`<div class="tablewrap"><table><thead><tr><th>Tipo</th><th>Día o fecha concreta</th><th>Puede trabajar</th><th>Desde hora</th><th>Hasta hora</th><th>Termina al día siguiente</th><th>Vigente desde</th><th>Vigente hasta</th><th></th></tr></thead><tbody>${ed.rules.map((r,i)=>`<tr><td><select class="compact" data-avail-field="tipo" data-index="${i}"><option value="obligatoria" ${r.tipo==="obligatoria"?"selected":""}>Obligatoria</option><option value="preferencia" ${r.tipo==="preferencia"?"selected":""}>Preferencia</option></select></td><td><select class="compact" data-avail-field="diaSemana" data-index="${i}">${dayOptions.replace(`value="${Number(r.diaSemana)}"`, `value="${Number(r.diaSemana)}" selected`)}</select><input class="compact" type="date" data-avail-field="fecha" data-index="${i}" value="${escapeHtml(r.fecha||"")}"></td><td><select class="compact" data-avail-field="disponible" data-index="${i}"><option value="false" ${r.disponible===false?"selected":""}>No disponible</option><option value="true" ${r.disponible===true?"selected":""}>Disponible</option></select></td><td><input class="compact" type="time" data-avail-field="minutoInicio" data-index="${i}" value="${escapeHtml(minuteTime(r.minutoInicio))}"></td><td><input class="compact" type="time" data-avail-field="minutoFin" data-index="${i}" value="${escapeHtml(minuteTime(r.minutoFin))}"></td><td><input class="check" type="checkbox" aria-label="La regla termina al día siguiente" data-avail-field="finDiaSiguiente" data-index="${i}" ${Number(r.minutoFin)>=1440?"checked":""}></td><td><input class="compact" type="date" data-avail-field="vigenteDesde" data-index="${i}" value="${escapeHtml(r.vigenteDesde||"")}"></td><td><input class="compact" type="date" data-avail-field="vigenteHasta" data-index="${i}" value="${escapeHtml(r.vigenteHasta||"")}"></td><td><button class="button danger" type="button" data-action="delete-availability" data-index="${i}">Quitar</button></td></tr>`).join("")||`<tr><td colspan="9"><div class="empty">No hay reglas guardadas para este trabajador.</div></td></tr>`}</tbody></table></div><p class="hint">Elige un día de la semana o una fecha concreta. Deja ambas horas vacías para aplicar la regla al día completo. Marca «Termina al día siguiente» para conservar intervalos de hasta casi 48 horas. Las vigencias se conservan al editar.</p><div class="toolbar"><div class="toolbarleft">Revisión ${Number(ed.revision||0)}</div><div class="buttons"><button class="button" type="button" data-action="add-availability">Añadir regla</button><button class="button primary" type="button" data-action="save-availability" ${state.availabilitySaving?"disabled":""}>${state.availabilitySaving?"Guardando…":"Guardar disponibilidad"}</button></div></div>`}</section></div>`;
+  }
+  async function openAvailability(employeeId){
+    const employee=(state.team||[]).find(e=>e.id===employeeId);if(!employee)return;
+    state.availabilityEditor={employeeId,nombre:employee.nombre||"Trabajador",revision:0,rules:[],loading:true};render();
+    const client=getClient();if(!client){state.availabilityEditor=null;return showNotice("error","La sesión de La Suite ya no está disponible.");}
+    const {data,error}=await client.rpc("cp_leer_disponibilidades_empleado",{p_empresa_id:empresaId,p_local_id:localId,p_empleado_id:employeeId});
+    if(error){state.availabilityEditor=null;return showNotice("error",/function .* does not exist|schema cache|cp_leer_disponibilidades_empleado/i.test(error.message||"")?"La gestión de disponibilidad estará disponible cuando se active su migración de base de datos.":"No se pudieron leer las disponibilidades. Comprueba el acceso a todos los locales del trabajador.");}
+    state.availabilityEditor={employeeId,nombre:employee.nombre||"Trabajador",revision:Number(data?.revision||0),rules:(data?.reglas||[]).map(r=>({...r,fecha:r.fecha?String(r.fecha).slice(0,10):"",minutoInicio:r.minutoInicio==null?null:Number(r.minutoInicio),minutoFin:r.minutoFin==null?null:Number(r.minutoFin)})),loading:false};render();
+  }
+  function collectAvailability(){
+    const ed=state.availabilityEditor;if(!ed)return;
+    root.querySelectorAll("[data-avail-field]").forEach(el=>{const rule=ed.rules[Number(el.dataset.index)];if(!rule)return;const field=el.dataset.availField;let value=el.value;if(field==="disponible"||field==="finDiaSiguiente")value=field==="finDiaSiguiente"?el.checked:value==="true";if(field==="diaSemana"||field==="fecha"||field==="vigenteDesde"||field==="vigenteHasta"||field==="minutoInicio"||field==="minutoFin")value=value===""?null:field.startsWith("minuto")?timeMinute(value):field==="diaSemana"?Number(value):value;rule[field]=value;});
+    ed.rules.forEach((rule,index)=>{const end=root.querySelector(`[data-avail-field="minutoFin"][data-index="${index}"]`);if(end&&rule.minutoInicio!=null&&end.value){rule.minutoFin=timeMinute(end.value)+(root.querySelector(`[data-avail-field="finDiaSiguiente"][data-index="${index}"]`)?.checked?1440:0);}});
+  }
+  async function saveAvailability(){
+    const ed=state.availabilityEditor;if(!ed||state.availabilitySaving)return;collectAvailability();
+    for(const rule of ed.rules){if((rule.fecha==null)===(rule.diaSemana==null))return showNotice("warn","En cada regla, indica un día semanal o una fecha concreta, pero no ambos.");if((rule.minutoInicio==null)!==(rule.minutoFin==null))return showNotice("warn","Completa las dos horas o déjalas vacías para el día completo.");if(rule.minutoInicio!=null&&rule.minutoFin<=rule.minutoInicio)return showNotice("warn","La hora final de disponibilidad debe ser posterior a la inicial.");}
+    invalidateProposal();
+    const payload=ed.rules.map(r=>({tipo:r.tipo,disponible:!!r.disponible,fecha:r.fecha||null,diaSemana:r.fecha?null:r.diaSemana,minutoInicio:r.minutoInicio,minutoFin:r.minutoFin,vigenteDesde:r.vigenteDesde||null,vigenteHasta:r.vigenteHasta||null}));
+    const client=getClient();if(!client)return showNotice("error","La sesión de La Suite ya no está disponible.");state.availabilitySaving=true;render();
+    let result;try{result=await client.rpc("cp_guardar_disponibilidades_empleado",{p_empresa_id:empresaId,p_local_id:localId,p_empleado_id:ed.employeeId,p_revision_esperada:ed.revision,p_reglas:payload});}catch{result={error:{message:"network"}};}
+    state.availabilitySaving=false;
+    if(result.error){const message=/revision_desactualizada/i.test(result.error.message||"")?"Otra persona ha cambiado estas reglas. Cierra y vuelve a abrir la ficha antes de guardar.":/alcance_global_no_autorizado|local_no_autorizado/i.test(result.error.message||"")?"No tienes permisos para cambiar la disponibilidad global de esta persona en todos sus locales.":/disponibilidad_duplicada/i.test(result.error.message||"")?"Hay una regla repetida. Elimina el duplicado y vuelve a guardar.":/disponibilidad_invalida/i.test(result.error.message||"")?"Hay una regla de disponibilidad incompleta o con un intervalo incorrecto.":"No se ha podido guardar la disponibilidad. Comprueba que la migración está activa y que sigues teniendo acceso.";state.notice={kind:"error",message};render();return;}
+    const name=ed.nombre;state.availabilityEditor=null;state.notice={kind:"ok",message:`Disponibilidad global de ${name} guardada en revisión ${Number(result.data?.revision||ed.revision+1)}.`};render();const live=getClient();if(live)loadTeam(live);
+  }
+  function renderContractModal(){
+    const ed=state.contractEditor;if(!ed)return "";
+    if(ed.loading)return `<div class="editor-backdrop" role="presentation"><section class="editor-dialog" role="dialog" aria-modal="true" aria-labelledby="contract-title"><h2 id="contract-title">Contrato · ${escapeHtml(ed.nombre)}</h2><div class="empty">Leyendo todas las vigencias guardadas…</div><button class="button" type="button" data-action="close-contract">Cerrar</button></section></div>`;
+    const disabled=ed.puedeEditar?"":"disabled";
+    const selector=ed.contracts?.length?`<div class="field section"><label>Vigencia guardada</label><select data-contract-select>${!ed.id?`<option value="" selected>Selecciona una vigencia para consultar</option>`:""}${ed.contracts.map(c=>`<option value="${escapeHtml(c.id)}" ${String(c.id)===String(ed.id)?"selected":""}>${escapeHtml(displayDate(c.vigenteDesde,{day:"2-digit",month:"2-digit",year:"numeric"}))} — ${escapeHtml(c.vigenteHasta?displayDate(c.vigenteHasta,{day:"2-digit",month:"2-digit",year:"numeric"}):"Sin fecha final")} · ${escapeHtml(c.situacion)} · revisión ${Number(c.revision)}</option>`).join("")}</select><div class="hint">Se han cargado ${ed.contracts.length} vigencias completas de esta persona.</div></div>`:"";
+    return `<div class="editor-backdrop" role="presentation"><section class="editor-dialog" role="dialog" aria-modal="true" aria-labelledby="contract-title"><div class="panelhead"><div><h2 id="contract-title">Contrato · ${escapeHtml(ed.nombre)}</h2><p>Estas horas describen el objetivo guardado para esta persona. No activan por sí solas un límite legal o de convenio.</p></div><button class="button" type="button" data-action="close-contract">Cerrar</button></div>${ed.aviso?`<div class="notice info">${escapeHtml(ed.aviso)}</div>`:""}<div class="notice ${ed.puedeEditar?"warn":"info"}">${ed.puedeEditar?"El contrato es global para la persona y puede afectar a sus cuadrantes en otros locales. La regla de cómputo y la fuente se guardan para revisarlas antes de usarlas como obligación.":"Tu acceso permite consultar estos objetivos, pero no modificarlos en todos los locales asignados a la persona."}</div>${ed.conflictos?.length?`<div class="notice warn">Hay ${ed.conflictos.length} solapamiento(s) de vigencias guardadas. Se muestran todos para revisión.</div>`:""}${selector}<div class="grid"><div class="field"><label>Tipo de contrato</label><input data-contract-field="tipoContrato" maxlength="80" value="${escapeHtml(ed.tipoContrato)}" placeholder="Indefinido, temporal…" ${disabled}></div><div class="field"><label>Modalidad de jornada</label><select data-contract-field="modalidadJornada" ${disabled}><option value="completa" ${ed.modalidadJornada==="completa"?"selected":""}>Completa</option><option value="parcial" ${ed.modalidadJornada==="parcial"?"selected":""}>Parcial</option><option value="otra" ${ed.modalidadJornada==="otra"?"selected":""}>Otra / por revisar</option></select></div><div class="field"><label>Horas semanales objetivo</label><input type="number" min="0" max="168" step="0.25" data-contract-field="horasSemanales" value="${escapeHtml(ed.horasSemanales)}" ${disabled}></div><div class="field"><label>Horas anuales objetivo (opcional)</label><input type="number" min="0" max="8736" step="0.25" data-contract-field="horasAnuales" value="${escapeHtml(ed.horasAnuales)}" ${disabled}></div><div class="field"><label>Vigente desde</label><input type="date" data-contract-field="vigenteDesde" value="${escapeHtml(ed.vigenteDesde)}" ${disabled}></div><div class="field"><label>Vigente hasta (opcional)</label><input type="date" data-contract-field="vigenteHasta" value="${escapeHtml(ed.vigenteHasta)}" ${disabled}></div><div class="field" style="grid-column:1/-1"><label>Fuente contractual (referencia interna)</label><input data-contract-field="fuenteContractual" maxlength="500" value="${escapeHtml(ed.fuenteContractual)}" placeholder="Contrato firmado, acuerdo o artículo revisado" ${disabled}></div></div><div class="toolbar"><div class="toolbarleft">${ed.id?`Revisión ${ed.revision}`:"Nueva vigencia"}</div><div class="buttons">${ed.puedeEditar?`<button class="button" type="button" data-action="new-contract-term">Añadir nueva vigencia</button><button class="button primary" type="button" data-action="save-contract" ${state.contractSaving?"disabled":""}>${state.contractSaving?"Guardando…":"Guardar contrato"}</button>`:""}</div></div></section></div>`;
+  }
+  async function openContract(employeeId,preferredId=null,aviso=""){
+    const employee=(state.team||[]).find(e=>e.id===employeeId);if(!employee)return;
+    const request=++state.contractRequestSeq;
+    state.contractEditor={employeeId,nombre:employee.nombre||"Trabajador",loading:true};state.notice=null;render();
+    const client=getClient();if(!client){state.contractEditor=null;return showNotice("error","La sesión de La Suite ya no está disponible.");}
+    let result;try{result=await client.rpc("cp_leer_contratos_empleado",{p_empresa_id:empresaId,p_local_id:localId,p_empleado_id:employeeId});}catch{result={error:{message:"network"}};}
+    if(request!==state.contractRequestSeq)return;
+    if(result.error){state.contractEditor=null;return showNotice("error",/alcance_global_no_autorizado/i.test(result.error.message||"")?"Tu acceso solo permite consultar este contrato en el local actual; no se han devuelto datos globales.":/function .* does not exist|schema cache/i.test(result.error.message||"")?"La lectura contractual estará disponible cuando se active su migración de base de datos.":"No se pudieron cargar las vigencias contractuales actuales.");}
+    const today=localParts(new Date().toISOString()).date;
+    const contracts=(result.data?.contratos||[]).slice().sort((a,b)=>String(a.vigenteDesde||"").localeCompare(String(b.vigenteDesde||"")));
+    const current=contracts.find(c=>String(c.vigenteDesde||"")<=today&&(!c.vigenteHasta||String(c.vigenteHasta)>=today));
+    const firstFuture=contracts.find(c=>String(c.vigenteDesde||"")>today);const contract=current||firstFuture||null;
+    const selected=contracts.find(c=>String(c.id)===String(preferredId))||contract;
+    state.contractEditor={employeeId,nombre:employee.nombre||"Trabajador",contracts,conflictos:result.data?.conflictos||[],puedeEditar:!!result.data?.puedeEditar,aviso,id:selected?.id||null,revision:Number(selected?.revision||0),tipoContrato:selected?.tipoContrato||employee.tipoContratoLegacy||"",modalidadJornada:selected?.modalidadJornada||"otra",horasSemanales:selected?Number(selected.minutosSemanalesObjetivo)/60:(employee.horasSemanalesLegacy??""),horasAnuales:selected?.minutosAnualesObjetivo==null?"":Number(selected.minutosAnualesObjetivo)/60,vigenteDesde:selected?.vigenteDesde||today,vigenteHasta:selected?.vigenteHasta||"",fuenteContractual:selected?.fuenteContractual||"",reglasComputo:selected?.reglasComputo||{}};
+    invalidateProposal();render();
+  }
+  function selectContract(){const ed=state.contractEditor;if(!ed)return;collectContract();const chosen=ed.contracts.find(c=>String(c.id)===String(root.querySelector("[data-contract-select]")?.value));if(!chosen)return;Object.assign(ed,{id:chosen.id,revision:Number(chosen.revision),tipoContrato:chosen.tipoContrato||"",modalidadJornada:chosen.modalidadJornada||"otra",horasSemanales:Number(chosen.minutosSemanalesObjetivo)/60,horasAnuales:chosen.minutosAnualesObjetivo==null?"":Number(chosen.minutosAnualesObjetivo)/60,vigenteDesde:chosen.vigenteDesde,vigenteHasta:chosen.vigenteHasta||"",fuenteContractual:chosen.fuenteContractual||"",reglasComputo:chosen.reglasComputo||{}});render();}
+  function collectContract(){
+    const ed=state.contractEditor;if(!ed)return;
+    root.querySelectorAll("[data-contract-field]").forEach(el=>{ed[el.dataset.contractField]=el.value;});
+  }
+  function newContractTerm(){
+    const ed=state.contractEditor;if(!ed)return;collectContract();
+    state.contractEditor={employeeId:ed.employeeId,nombre:ed.nombre,contracts:ed.contracts,conflictos:ed.conflictos,puedeEditar:ed.puedeEditar,id:null,revision:0,tipoContrato:ed.tipoContrato,modalidadJornada:ed.modalidadJornada,horasSemanales:"",horasAnuales:"",vigenteDesde:"",vigenteHasta:"",fuenteContractual:"",reglasComputo:{}};
+    state.notice={kind:"info",message:"Para evitar periodos solapados, primero cierra la vigencia actual con su fecha final. Después indica aquí el primer día de la nueva vigencia."};render();
+  }
+  async function saveContract(){
+    const ed=state.contractEditor;if(!ed||state.contractSaving)return;collectContract();
+    if(!ed.puedeEditar)return showNotice("error","Este usuario tiene acceso de consulta. No puede cambiar el contrato global.");
+    if(String(ed.horasSemanales).trim()==="")return showNotice("warn","Indica las horas semanales objetivo o escribe 0 si corresponde.");
+    const weekly=Number(ed.horasSemanales),annual=ed.horasAnuales===""?null:Number(ed.horasAnuales);
+    if(!ed.tipoContrato.trim())return showNotice("warn","Indica el tipo de contrato.");
+    if(!ed.vigenteDesde||ed.vigenteHasta&&ed.vigenteHasta<ed.vigenteDesde)return showNotice("warn","Revisa las fechas de vigencia.");
+    if(!Number.isFinite(weekly)||weekly<0||weekly>168||!Number.isInteger(weekly*60)||annual!==null&&(!Number.isFinite(annual)||annual<0||annual>8736||!Number.isInteger(annual*60)))return showNotice("warn","Revisa las horas. Se admiten fracciones de 15 minutos; 8.736 h es un máximo técnico de almacenamiento anual.");
+    const payload={vigenteDesde:ed.vigenteDesde,vigenteHasta:ed.vigenteHasta||null,tipoContrato:ed.tipoContrato.trim(),modalidadJornada:ed.modalidadJornada,minutosSemanalesObjetivo:Math.round(weekly*60),minutosAnualesObjetivo:annual===null?null:Math.round(annual*60),reglasComputo:ed.reglasComputo,fuenteContractual:ed.fuenteContractual.trim()||null};
+    const client=getClient();if(!client)return showNotice("error","La sesión de La Suite ya no está disponible.");
+    state.contractSaving=true;state.notice=null;render();let result;
+    try{result=await client.rpc("cp_guardar_contrato_empleado",{p_empresa_id:empresaId,p_local_id:localId,p_empleado_id:ed.employeeId,p_contrato_id:ed.id,p_revision_esperada:ed.revision,p_contrato:payload});}catch{result={error:{message:"network"}};}
+    state.contractSaving=false;
+    if(result.error){if(/revision_desactualizada/i.test(result.error.message||"")){openContract(ed.employeeId,ed.id,"Otra persona cambió esta vigencia. Se ha vuelto a leer el servidor; revisa la versión actual antes de volver a guardar.");return;}const message=/vigencia_solapada/i.test(result.error.message||"")?"Este periodo se solapa con otro contrato guardado.":/alcance_global_no_autorizado/i.test(result.error.message||"")?"No tienes permisos para cambiar el contrato global en todos los locales de esta persona.":/function .* does not exist|schema cache/i.test(result.error.message||"")?"La gestión de contratos estará disponible cuando se active su migración de base de datos.":"No se ha podido guardar el contrato. Comprueba los datos y tus permisos.";state.notice={kind:"error",message};render();return;}
+    const name=ed.nombre;state.contractEditor=null;invalidateProposal();state.notice={kind:"ok",message:`Contrato de ${name} guardado en revisión ${Number(result.data?.revision||1)}.`};render();loadWeek();
+  }
+  async function generateProposal({onlyEmpty=false}={}){
+    if(state.proposalLoading)return;
+    if(state.configDirty||state.weekDirty)return showNotice("warn","Guarda primero los cambios pendientes de configuración y cuadrante; el generador lee la última versión confirmada por el servidor.");
+    const api=String(window.__CUADRA_PRO_API_URL||"").trim().replace(/\/$/,"");
+    if(!api)return showNotice("warn","El servicio de propuestas CP-SAT no está conectado en este entorno.");
+    const client=getClient();if(!client?.auth?.getSession)return showNotice("error","No se pudo acceder a la sesión de La Suite.");
+    const requestWeek=state.weekStart, requestEmpresa=empresaId, requestLocal=localId;const requestSeq=++state.proposalRequestSeq;
+    state.proposalLoading=true;state.proposal=null;state.proposalAcceptanceOperationId=null;state.notice=null;render();
+    try{
+      const sessionResult=await client.auth.getSession();const token=sessionResult?.data?.session?.access_token;
+      if(!token)throw new Error("Inicia sesión de nuevo en La Suite para generar la propuesta.");
+      const response=await fetch(`${api}/v1/propuestas/generar`,{method:"POST",headers:{"Authorization":`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({empresa_id:empresaId,local_id:localId,fecha_inicio:state.weekStart,fecha_fin:addIsoDays(state.weekStart,6),solo_celdas_vacias:onlyEmpty})});
+      let payload;try{payload=await response.json();}catch{payload={};}
+      if(!response.ok)throw new Error(payload.detail||"No se pudo calcular la propuesta.");
+      if(state.proposalRequestSeq===requestSeq&&state.weekStart===requestWeek&&empresaId===requestEmpresa&&localId===requestLocal)state.proposal=payload;
+    }catch(error){state.notice={kind:"error",message:error?.message||"No se pudo conectar con el servicio de propuestas."};}
+    finally{state.proposalLoading=false;render();}
+  }
+  async function acceptProposal(){
+    const proposal=state.proposal;if(state.proposalAccepting||!proposal?.proposalId)return;
+    const client=getClient();if(!client?.rpc)return showNotice("error","La sesión de La Suite ya no está disponible.");
+    if(!state.proposalAcceptanceOperationId){if(!globalThis.crypto?.randomUUID)return showNotice("error","Este navegador no permite confirmar la operación de forma segura.");state.proposalAcceptanceOperationId=crypto.randomUUID();}
+    state.proposalAccepting=true;state.notice=null;render();
+    let result;
+    try{result=await client.rpc("cp_aceptar_propuesta",{p_propuesta_id:proposal.proposalId,p_operation_id:state.proposalAcceptanceOperationId});}
+    catch{state.proposalAccepting=false;state.notice={kind:"error",message:"No se pudo confirmar la operación. Puedes reintentar; el servidor usará el mismo identificador para evitar duplicados."};render();return;}
+    state.proposalAccepting=false;
+    if(result.error){const stale=/cuadra_entradas_desactualizadas|cuadra_propuesta_caducada|cuadra_propuesta_ya_aceptada/i.test(result.error.message||"");state.notice={kind:"error",message:stale?"La propuesta ya no se puede aceptar porque cambiaron los datos o caducó. Genera otra propuesta con la información actual.":"No se ha podido aceptar la propuesta. Comprueba el acceso al local e inténtalo de nuevo."};if(stale){state.proposal=null;state.proposalAcceptanceOperationId=null;}render();return;}
+    const data=result.data||{};state.proposal=null;state.proposalAcceptanceOperationId=null;await loadWeek();
+    state.notice={kind:"ok",message:`Propuesta aceptada y guardada como borrador v${Number(data.revision||0)}. Sigue pendiente de validación y no está publicada.`};render();
+  }
+  function loadProposalIntoDraft(){
+    const proposal=state.proposal;
+    if(!proposal||!Array.isArray(proposal.propuestas)||!proposal.propuestas.length)return showNotice("warn","No hay una propuesta cargada que se pueda copiar al borrador.");
+    if(state.cuadrante?.estado==="publicado")return showNotice("warn","Un cuadrante publicado no se puede sustituir desde esta vista.");
+    const prior=state.cuadrante?.asignaciones||[];
+    const protectedStates=new Set(["vacaciones","ausencia","baja","formacion"]);
+    const assignments=proposal.propuestas.filter(c=>!prior.some(a=>a.empleadoId===c.employeeId&&a.fecha===c.date&&(a.bloqueado||protectedStates.has(a.estado)))).map(c=>{const previous=prior.find(a=>a.empleadoId===c.employeeId&&a.fecha===c.date);return {empleadoId:c.employeeId,fecha:c.date,estado:"asignado",plantillaId:c.templateId||null,bloqueado:!!previous?.bloqueado,comentario:previous?.comentario||"",tramos:(c.segments||[]).map(s=>{const start=localParts(s.start),end=localParts(s.end);return {inicio:s.start,fin:s.end,inicioLocal:`${start.date}T${start.time}`,finLocal:`${end.date}T${end.time}`,instanteConservado:true,minutosEfectivos:Number(s.effectiveMinutes||0),pausaMinutos:Number(s.breakMinutes||0),pausaRemunerada:!!s.pausaRemunerada,aportaCobertura:s.aportaCobertura!==false,puestoId:s.position||null,zonaId:s.zone||null};})};});
+    const proposedCells=new Set(assignments.map(a=>`${a.empleadoId}|${a.fecha}`));
+    for(const old of prior){if(old.bloqueado||protectedStates.has(old.estado)||(!proposedCells.has(`${old.empleadoId}|${old.fecha}`)&&old.estado!=="asignado"))assignments.push(old);}
+    state.cuadrante={...(state.cuadrante||{}),asignaciones:assignments,validacion:null};state.weekDirty=true;state.proposal=null;state.notice={kind:"info",message:"Propuesta copiada al borrador. Revisa los cambios y pulsa Guardar borrador; el servidor volverá a validar la cobertura, los bloqueos y los datos actuales."};render();
+  }
+
+  async function loadWeek() {
+    state.view = "week"; state.weekLoading = true; state.notice = null; render();
+    const client=getClient();
+    if(!client){state.weekLoading=false;state.notice={kind:"error",message:"La sesión de La Suite ya no está disponible."};render();return;}
+    const start=state.weekStart,end=addIsoDays(start,6);
+    const args={p_empresa_id:empresaId,p_local_id:localId,p_fecha_inicio:start,p_fecha_fin:end};
+    const teamResult=await client.rpc("cp_leer_equipo_planificacion",args);
+    if(teamResult.error){state.weekLoading=false;state.teamError="No se pudo cargar el equipo autorizado para esta semana.";state.notice={kind:"error",message:state.teamError};render();return;}
+    const rotaResult=await client.rpc("cp_leer_cuadrante",args);
+    if(rotaResult.error){state.weekLoading=false;state.notice={kind:"error",message:"No se pudo cargar el borrador del cuadrante. Comprueba que la migración de CUADRA PRO está activa."};render();return;}
+    state.team=Array.isArray(teamResult.data?.empleados)?teamResult.data.empleados:[];
+    state.teamError=null;
+    state.cuadrante={cuadranteId:rotaResult.data?.cuadranteId||null,revision:Number(rotaResult.data?.revision||0),configRevision:Number(rotaResult.data?.snapshotRevision?.configLocal||0),disponibilidadDesactualizada:!!rotaResult.data?.validacionDesactualizada,estado:rotaResult.data?.estado||"borrador",validacion:rotaResult.data?.validacion||null,asignaciones:(rotaResult.data?.asignaciones||[]).map((a)=>({...a,tramos:(a.tramos||[]).map((t)=>{const a1=localParts(t.inicio),b1=localParts(t.fin);return {...t,inicioLocal:`${a1.date}T${a1.time}`,finLocal:`${b1.date}T${b1.time}`,instanteConservado:!!(t.inicio&&t.fin)};})}))};
+    state.weekDirty=false;
+    state.weekLoading=false;render();
+  }
+  function wallMinutes(t){const a=String(t.inicioLocal||"").slice(11,16),b=String(t.finLocal||"").slice(11,16);if(!a||!b)return 0;const [ah,am]=a.split(":").map(Number),[bh,bm]=b.split(":").map(Number);let n=bh*60+bm-(ah*60+am);if(n<=0)n+=1440;return n;}
+  function assignmentFor(employeeId,date){return (state.cuadrante?.asignaciones||[]).find((a)=>a.empleadoId===employeeId&&a.fecha===date)||null;}
+  function conflictLabel(conflict){const employee=(state.team||[]).find((e)=>e.id===conflict.empleadoId);const date=conflict.fecha?displayDate(String(conflict.fecha).slice(0,10),{weekday:"long",day:"2-digit",month:"2-digit"}):"";const time=conflict.desde&&conflict.hasta?`${conflict.desde}–${conflict.hasta}`:"";return [conflict.texto||conflict.codigo||"Conflicto",employee?.nombre,date,time].filter(Boolean).join(" · ");}
+  function localInterval(t){const start=String(t.inicioLocal||"").slice(0,16);let end=String(t.finLocal||"").slice(0,16);if(!start||!end)return null;if(end<=start)end=`${addIsoDays(start.slice(0,10),1)}${end.slice(10)}`;return {start,end};}
+  function draftDiagnostics(){
+    const assignments=state.cuadrante?.asignaciones||[],out=[];
+    for(let i=0;i<assignments.length;i++)for(let j=i+1;j<assignments.length;j++){
+      const a=assignments[i],b=assignments[j];if(a.empleadoId!==b.empleadoId||a.estado!=="asignado"||b.estado!=="asignado")continue;
+      for(const ta of a.tramos||[])for(const tb of b.tramos||[]){const x=localInterval(ta),y=localInterval(tb);if(x&&y&&x.start<y.end&&y.start<x.end)out.push({severidad:"rojo",empleadoId:a.empleadoId,fecha:b.fecha,texto:`Solapamiento con el turno del ${displayDate(a.fecha,{weekday:"long",day:"2-digit",month:"2-digit"})}.`});}
+    }
+    const start=state.weekStart,end=addIsoDays(start,6);
+    for(const employee of state.team||[]){
+      const contracts=(employee.contratos||[]).filter(c=>String(c.vigenteDesde||"")<=end&&(!c.vigenteHasta||String(c.vigenteHasta)>=start));
+      if(!contracts.length)continue;
+      if(contracts.length!==1||String(contracts[0].vigenteDesde||"")>start||(contracts[0].vigenteHasta&&String(contracts[0].vigenteHasta)<end)){
+        out.push({severidad:"azul",empleadoId:employee.id,texto:"La semana cruza una vigencia contractual o solo parte de ella; no se compara con el objetivo semanal hasta disponer de una regla de cómputo aplicable."});continue;
+      }
+      const contract=contracts[0];if(contract.minutosSemanalesObjetivo==null)continue;
+      const minutes=assignments.filter(a=>a.empleadoId===employee.id&&a.fecha>=start&&a.fecha<=end&&a.estado==="asignado").flatMap(a=>a.tramos||[]).reduce((sum,t)=>sum+(t.minutosEfectivos==null?wallMinutes(t):Number(t.minutosEfectivos)),0);
+      const target=Number(contract.minutosSemanalesObjetivo);if(minutes>target)out.push({severidad:"naranja",empleadoId:employee.id,texto:`El borrador suma ${(minutes/60).toFixed(2).replace(".",",")} h frente a un objetivo contractual de ${(target/60).toFixed(2).replace(".",",")} h. Comprueba el cómputo y las condiciones aplicables.`});
+    }
+    return [...new Map(out.map(x=>[`${x.severidad}|${x.empleadoId}|${x.fecha||""}|${x.texto}`,x])).values()];
+  }
+  function assignmentText(a){if(!a)return "";if(a.estado!=="asignado")return ({libre:"Libre",vacaciones:"Vacaciones",ausencia:"Ausencia",baja:"Baja",formacion:"Formación"})[a.estado]||a.estado;return (a.tramos||[]).map((t)=>`${String(t.inicioLocal||"").slice(11,16)}–${String(t.finLocal||"").slice(11,16)}`).join(" · ");}
+  function weeklyView(){
+    const dates=Array.from({length:7},(_,i)=>addIsoDays(state.weekStart,i));
+    const rows=(state.team||[]).map((e)=>{const items=dates.map((d)=>{const a=assignmentFor(e.id,d);const cls=!a?"cell-empty":a.estado==="libre"?"cell-off":a.estado==="vacaciones"?"cell-holiday":"cell-shift";return `<td><button type="button" class="rota-cell ${cls}" data-action="edit-cell" data-employee="${escapeHtml(e.id)}" data-date="${d}" ${state.cuadrante?.estado==="publicado"||a?.bloqueado?"disabled":""}>${a?`<strong>${escapeHtml(assignmentText(a))}</strong><small>${escapeHtml(a.bloqueado?"Bloqueado":a.estado==="asignado"?(e.puesto||"Turno"):" ")}</small>`:`<span aria-hidden="true">＋</span><small>Añadir</small>`}</button>${a?.bloqueado&&state.cuadrante?.estado!=="publicado"?`<button class="button" type="button" data-action="unlock-cell" data-employee="${escapeHtml(e.id)}" data-date="${d}">Desbloquear</button>`:""}</td>`;}).join("");const hours=(state.cuadrante?.asignaciones||[]).filter((a)=>a.empleadoId===e.id).flatMap((a)=>a.tramos||[]).reduce((sum,t)=>sum+(t.minutosEfectivos==null?wallMinutes(t):Number(t.minutosEfectivos)),0)/60;return `<tr><th class="employee-cell"><strong>${escapeHtml(e.nombre||"—")}</strong><small>${escapeHtml(e.puesto||"Puesto pendiente")}</small><small>${hours.toFixed(2).replace(".",",")} h ${state.cuadrante?.validacion?"calculadas":"provisionales"}</small></th>${items}</tr>`;}).join("");
+    const conflictList=[...(state.cuadrante?.validacion?.conflictos||[]),...draftDiagnostics()];
+    const coverage=state.cuadrante?.validacion?.cobertura||[];
+    const conflictKind=conflictList.some((c)=>c.severidad==="rojo")?"error":"warn";
+    const coverageHtml=state.cuadrante?.validacion?.coberturaConfigurada?`<section class="section coverage-summary"><h3>Cobertura comprobada al guardar</h3>${coverage.length?`<div class="tablewrap"><table><thead><tr><th>Fecha</th><th>Puesto</th><th>Franja</th><th>Necesarios</th><th>Asignados</th><th>Resultado</th><th>Minutos-persona sin cubrir</th></tr></thead><tbody>${coverage.map((c)=>`<tr><td>${escapeHtml(displayDate(c.fecha,{weekday:"short",day:"2-digit",month:"2-digit"}))}</td><td>${escapeHtml(c.puesto||"Todos")}</td><td>${escapeHtml(c.desde)}–${escapeHtml(c.hasta)}</td><td>${Number(c.minimo)}${c.maximo==null?"":`–${Number(c.maximo)}`}</td><td>${Number(c.asignados)}</td><td><span class="coverage-state ${c.estado==="correcto"?"good":c.estado==="falta"?"bad":"warn"}">${c.estado==="correcto"?"Correcto":c.estado==="falta"?`Faltan ${Number(c.falta)}`:c.estado==="falta_potencial"?`Falta potencial ${Number(c.falta)}`:`Sobran ${Number(c.exceso)}`}</span></td><td>${Number(c.minutosSinCubrir||0)}</td></tr>`).join("")}</tbody></table></div>`:`<div class="notice info">No hay franjas de cobertura configuradas para esta semana.</div>`}${state.cuadrante?.validacion?.pausasSinPosicion?`<div class="notice warn">Hay pausas cuya posición no está configurada. Se excluyeron de la cobertura; cualquier déficit marcado como potencial necesita revisión.</div>`:""}<p class="hint">El cálculo divide cada franja en los cambios exactos de turno y usa el intervalo configurado para presentar los resultados. Tras editar, vuelve a guardar para actualizar esta comprobación.</p></section>`:`<section class="section coverage-summary"><h3>Cobertura</h3><div class="notice warn">Todavía no hay una comprobación guardada. Configura las franjas en el asistente y guarda el borrador.</div></section>`;
+    const editorHtml=state.editor?renderEditor():"";
+    const apiConfigured=!!window.__CUADRA_PRO_API_URL;
+    const proposalHtml=state.proposal?`<section class="section"><h3>Propuesta CP-SAT · ${escapeHtml(state.proposal.solverStatus||"Sin estado")}</h3><p>Periodo ${escapeHtml(displayDate(state.proposal.periodo?.fechaInicio||state.weekStart))} — ${escapeHtml(displayDate(state.proposal.periodo?.fechaFin||addIsoDays(state.weekStart,6)))}</p><div class="notice warn">Propuesta guardada en servidor para aceptación. El borrador seguirá pendiente de validación y no se publicará automáticamente; aún faltan controles de contrato, ausencias, cualificación y descansos aplicables.</div>${state.proposal.diagnostics?.length?`<ul>${state.proposal.diagnostics.map(d=>`<li>${escapeHtml(d.texto||d.code)}</li>`).join("")}</ul>`:""}${state.proposal.propuestas?.length?`<div class="tablewrap"><table><thead><tr><th>Trabajador</th><th>Fecha</th><th>Turno propuesto</th></tr></thead><tbody>${state.proposal.propuestas.map(c=>`<tr><td>${escapeHtml((state.team||[]).find(e=>e.id===c.employeeId)?.nombre||c.employeeId)}</td><td>${escapeHtml(displayDate(c.date,{weekday:"short",day:"2-digit",month:"2-digit"}))}</td><td>${escapeHtml(c.templateId)} · ${c.segments.map(s=>escapeHtml(proposalSegmentLabel(s,c.date))).join(" · ")}</td></tr>`).join("")}</tbody></table></div><div class="buttons section"><button class="button primary" type="button" data-action="accept-proposal" ${!state.proposal.proposalId||state.proposalAccepting||state.cuadrante?.estado==="publicado"?"disabled":""}>${state.proposalAccepting?"Guardando borrador…":"Aceptar y guardar borrador"}</button><button class="button" type="button" data-action="load-proposal" ${state.cuadrante?.estado==="publicado"?"disabled":""}>Copiar para revisar antes de guardar</button></div>`:`<div class="empty">La API no devolvió asignaciones para esta propuesta.</div>`}<p class="hint">Estado de aplicación: ${escapeHtml(state.proposal.applicationStatus||"desconocido")} · Guardada en servidor: ${state.proposal.persistida?"sí":"no"}.</p></section>`:"";
+    return `<section class="panel rota-panel"><div class="panelhead"><div><h2>Cuadrante semanal</h2><p>Asigna jornadas por trabajador y día. Los cambios se guardan como borrador versionado y la validación completa se añade antes de permitir su publicación.</p></div><span class="badge">Borrador v${Number(state.cuadrante?.revision||0)}</span></div>
+      <div class="weekbar"><div class="buttons"><button class="button" data-action="week-prev" type="button" ${state.weekSaving?"disabled":""}>← Semana anterior</button><button class="button" data-action="week-now" type="button" ${state.weekSaving?"disabled":""}>Esta semana</button><button class="button" data-action="week-next" type="button" ${state.weekSaving?"disabled":""}>Siguiente semana →</button></div><strong>${escapeHtml(displayDate(dates[0]))} — ${escapeHtml(displayDate(dates[6]))}</strong><div class="buttons"><button class="button" data-action="generate-proposal" type="button" ${state.proposalLoading||!apiConfigured||state.weekLoading?"disabled":""}>${state.proposalLoading?"Calculando…":"Generar propuesta CP-SAT"}</button><button class="button" data-action="generate-empty-proposal" type="button" ${state.proposalLoading||!apiConfigured||state.weekLoading?"disabled":""}>Regenerar solo celdas vacías</button><button class="button primary" data-action="save-week" type="button" ${state.weekLoading||state.weekSaving||state.cuadrante?.estado==="publicado"?"disabled":""}>${state.weekSaving?"Guardando…":"Guardar borrador"}</button></div></div>
+      ${!apiConfigured?`<div class="notice info">El servicio CP-SAT todavía no está conectado en este entorno. Al desplegar la API, configura window.__CUADRA_PRO_API_URL para habilitar la propuesta automática.</div>`:""}${proposalHtml}
+      ${state.weekLoading?`<div class="empty">Cargando cuadrante…</div>`:state.team?.length?`<div class="rota-scroll"><table class="rota-table"><thead><tr><th class="employee-cell">Equipo</th>${dates.map((d)=>`<th>${escapeHtml(displayDate(d))}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div>`:`<div class="empty">No hay trabajadores activos disponibles para esta semana. Comprueba la adscripción al local y las asignaciones entre locales.</div>`}
+      ${state.cuadrante?.estado==="publicado"?`<div class="notice warn">Esta versión está publicada y aparece en modo consulta. La creación de una nueva versión desde una publicación se incorporará en el siguiente paso.</div>`:`<div class="notice warn">Este borrador todavía no es publicable. Faltan validaciones de cobertura, disponibilidad, descansos y jornada contractual.</div>`}
+      ${state.cuadrante?.configRevision&&state.cuadrante.configRevision!==state.revision?`<div class="notice warn">La configuración del local cambió después de esta versión. Vuelve a guardar el borrador para recalcular su cobertura.</div>`:""}
+      ${state.cuadrante?.disponibilidadDesactualizada?`<div class="notice warn">Las disponibilidades del equipo cambiaron después de esta versión. Vuelve a guardar el borrador para recalcular los conflictos.</div>`:""}
+      ${state.cuadrante?.validacion?.cualificacionPendiente?`<div class="notice info">La tabla comprueba el número de personas por puesto indicado en los turnos. La cualificación autorizada de cada trabajador todavía está pendiente de configurar.</div>`:""}
+      ${conflictList.length?`<div class="notice ${conflictKind}"><strong>Problemas detectados</strong><ul>${conflictList.map((c)=>`<li>${escapeHtml(conflictLabel(c))}</li>`).join("")}</ul></div>`:""}
+      ${coverageHtml}
+      <div class="toolbar"><div class="toolbarleft">${state.cuadrante?.revision?`Última revisión guardada: ${state.cuadrante.revision}`:"Sin borrador guardado todavía"}</div><div class="buttons"><button class="button" type="button" data-view="setup">Volver a configuración</button></div></div></section>${editorHtml}`;
+  }
+  function renderEditor(){
+    const ed=state.editor;const roles=state.config.puestos||[];
+    return `<div class="editor-backdrop" role="presentation"><section class="editor-dialog" role="dialog" aria-modal="true" aria-labelledby="editor-title"><div class="panelhead"><div><h2 id="editor-title">Turno · ${escapeHtml(displayDate(ed.fecha,{weekday:"long",day:"2-digit",month:"long"}))}</h2><p>${escapeHtml(ed.nombre||"")}</p></div><button class="button" data-action="close-editor" type="button">Cerrar</button></div><div class="field"><label>Tipo de asignación</label><select data-editor="estado"><option value="asignado" ${ed.estado==="asignado"?"selected":""}>Turno de trabajo</option><option value="libre" ${ed.estado==="libre"?"selected":""}>Libre</option><option value="vacaciones" ${ed.estado==="vacaciones"?"selected":""}>Vacaciones</option><option value="ausencia" ${ed.estado==="ausencia"?"selected":""}>Ausencia</option><option value="baja" ${ed.estado==="baja"?"selected":""}>Baja</option><option value="formacion" ${ed.estado==="formacion"?"selected":""}>Formación</option></select></div>${ed.estado==="asignado"?`<div class="segment-list">${ed.tramos.map((t,i)=>`<div class="segment-row"><div class="field"><label>Entrada · tramo ${i+1}</label><input type="time" data-segment="inicio" data-index="${i}" value="${escapeHtml(t.horaInicio||String(t.inicioLocal||"").slice(11,16))}"></div><div class="field"><label>Salida</label><input type="time" data-segment="fin" data-index="${i}" value="${escapeHtml(t.horaFin||String(t.finLocal||"").slice(11,16))}"></div><div class="field"><label>Puesto</label><select data-segment="puestoId" data-index="${i}"><option value="">Sin asignar</option>${roles.map((p)=>`<option value="${escapeHtml(p)}" ${t.puestoId===p?"selected":""}>${escapeHtml(p)}</option>`).join("")}</select></div><button class="button danger" type="button" data-action="delete-segment" data-index="${i}">Quitar tramo</button></div>`).join("")}</div><button class="button" type="button" data-action="add-segment">Añadir tramo (jornada partida)</button><div class="hint">Los tramos permiten turnos partidos y salidas al día siguiente. El cómputo de pausas y descansos se validará en el siguiente paso.</div>`:""}<div class="field" style="margin-top:14px"><label>Comentario visible en planificación</label><input data-editor="comentario" maxlength="500" value="${escapeHtml(ed.comentario||"")}"></div><label class="field"><input type="checkbox" data-editor="bloqueado" ${ed.bloqueado?"checked":""}> Bloquear esta celda</label><div class="toolbar"><div></div><div class="buttons"><button class="button danger" type="button" data-action="remove-cell">Quitar asignación</button><button class="button primary" type="button" data-action="apply-cell">Aplicar al borrador</button></div></div></section></div>`;
+  }
+
+  function render() {
+    if (state.busy) { root.innerHTML = `<div class="loading">${state.notice ? escapeHtml(state.notice.message) : "Cargando configuración…"}</div>`; return; }
+    if (state.view === "self") { root.innerHTML = renderOwnSchedule(); return; }
+    if (state.view === "week") {
+      root.innerHTML = `<div class="shell"><header class="top"><div class="brand"><div class="brandmark" aria-hidden="true">C</div><div><div class="eyebrow">Planificación de equipo</div><h1>CUADRA PRO</h1></div></div><div class="local-pill" title="Local activo">${escapeHtml(state.localName || localId)}</div></header><section class="intro"><h2>Planifica la semana del equipo</h2><p>El cuadrante se guarda como borrador versionado. Su publicación seguirá bloqueada hasta completar las validaciones.</p></section><nav class="view-tabs" aria-label="Secciones de CUADRA PRO"><button type="button" class="view-tab" data-view="setup">Configuración</button><button type="button" class="view-tab active" data-view="week">Cuadrante semanal</button></nav>${noticeHtml()}${weeklyView()}</div>`;
+      return;
+    }
+    const screens = [openingStep, shiftsStep, coverageStep];
+    root.innerHTML = `<div class="shell"><header class="top"><div class="brand"><div class="brandmark" aria-hidden="true">C</div><div><div class="eyebrow">Planificación de equipo</div><h1>CUADRA PRO</h1></div></div><div class="local-pill" title="Local activo">${escapeHtml(state.localName || localId)}</div></header>
+      <section class="intro"><h2>Vamos a preparar el cuadrante de este local</h2><p>Esta configuración es independiente para cada establecimiento. Puedes volver a modificarla cuando cambien los horarios, los puestos o las necesidades de personal.</p></section>
+      <nav class="view-tabs" aria-label="Secciones de CUADRA PRO"><button type="button" class="view-tab active" data-view="setup">Configuración</button><button type="button" class="view-tab" data-view="week">Cuadrante semanal</button></nav>${noticeHtml()}<div class="layout"><nav class="steps" aria-label="Pasos de configuración">${stepButtons()}</nav><section class="panel">${screens[state.step]()}<div class="toolbar"><div class="toolbarleft">${state.revision ? `Guardado · revisión ${state.revision}` : "Configuración todavía sin guardar"}</div><div class="buttons">${state.step > 0 ? `<button class="button" type="button" data-action="prev">Anterior</button>` : ""}${state.step < 2 ? `<button class="button primary" type="button" data-action="next">Siguiente</button>` : ""}<button class="button primary" type="button" data-action="save" ${state.saving ? "disabled" : ""}>${state.saving ? "Guardando…" : "Guardar configuración"}</button></div></div><p class="footer-note">La disponibilidad obligatoria, las preferencias y las condiciones contractuales se registrarán por persona. Los valores de este local no sustituyen la comprobación de convenio y contrato.</p></section></div></div>`;
+  }
+
+  function setDay(day, key, value) {
+    state.config.horarioLocal ||= { dias: {} };
+    state.config.horarioLocal.dias ||= {};
+    state.config.horarioLocal.dias[day] ||= blankDay();
+    state.config.horarioLocal.dias[day][key] = value;
+  }
+  function collect() {
+    invalidateProposal();
+    root.querySelectorAll("[data-bind]").forEach((el) => {
+      const key = el.dataset.bind;
+      if (key === "day-open") setDay(el.dataset.day, "abierto", el.checked);
+      else if (key === "day-open-time") setDay(el.dataset.day, "apertura", el.value);
+      else if (key === "day-close-time") setDay(el.dataset.day, "cierre", el.value);
+      else if (key === "day-prep") setDay(el.dataset.day, "preparacionAntesMin", Number(el.value) || 0);
+      else if (key === "day-close-buffer") setDay(el.dataset.day, "cierreDespuesMin", Number(el.value) || 0);
+      else if (key === "timezone") state.config.zonaHoraria = el.value;
+      else if (key === "interval") state.config.intervaloCoberturaMin = Number(el.value);
+      else if (key === "weekly-hours") state.config.perfilBase.minutosSemanalesObjetivo = Math.round(Number(el.value) * 60);
+      else if (key === "daily-hours") state.config.perfilBase.minutosDiariosOrientativos = Math.round(Number(el.value) * 60);
+      else if (key === "rest-days") state.config.perfilBase.descansosSemanales = Number(el.value);
+      else if (key === "roles") state.config.puestos = el.value.split("\n").map((x) => x.trim()).filter(Boolean);
+    });
+    root.querySelectorAll("[data-shift-field]").forEach((el) => { state.config.plantillas[Number(el.dataset.index)][el.dataset.shiftField] = el.value.trim(); });
+    root.querySelectorAll("[data-shift-segments]").forEach((el) => { state.config.plantillas[Number(el.dataset.shiftSegments)].duracionesMinutos = el.value.split("+").map((x) => Math.round(Number(x.trim()) * 60)).filter((x) => Number.isFinite(x) && x > 0); });
+    root.querySelectorAll("[data-shift-time]").forEach((el) => { const shift=state.config.plantillas[Number(el.dataset.index)];shift.tramosHorarios||=[];const segment=Number(el.dataset.segmentIndex);shift.tramosHorarios[segment]||={inicio:"",fin:""};shift.tramosHorarios[segment][el.dataset.shiftTime]=el.value; });
+    root.querySelectorAll("[data-shift-offset]").forEach((el) => { const shift=state.config.plantillas[Number(el.dataset.index)];shift.tramosHorarios||=[];const segment=Number(el.dataset.segmentIndex);shift.tramosHorarios[segment]||={inicio:"",fin:""};shift.tramosHorarios[segment][el.dataset.shiftOffset]=Number(el.value); });
+    root.querySelectorAll("[data-need-field]").forEach((el) => {
+      const need = state.config.necesidades[Number(el.dataset.index)];
+      if (!need) return;
+      let value = el.value;
+      if (["diaSemana", "minimo", "maximo"].includes(el.dataset.needField)) value = value === "" ? null : Number(value);
+      need[el.dataset.needField] = value;
+    });
+  }
+  function validate() {
+    const config = state.config;
+    if (!Array.isArray(config.puestos) || !config.puestos.length) return "Añade al menos un puesto o función.";
+    for (const [k, d] of Object.entries(config.horarioLocal?.dias || {})) {
+      if (!d.abierto) continue;
+      if (!d.apertura || !d.cierre) return `Completa la apertura y el cierre del ${dayNames[Number(k)-1]}.`;
+      if (d.apertura === d.cierre) return `La apertura y el cierre del ${dayNames[Number(k)-1]} no pueden ser iguales. Si el local abre 24 horas, indica el horario mediante una excepción.`;
+    }
+    for (const n of config.necesidades || []) {
+      if (!n.desde || !n.hasta || n.desde >= n.hasta) return "Revisa las franjas de cobertura: la hora de cierre debe ser posterior a la hora de inicio.";
+      if (n.maximo != null && Number(n.maximo) < Number(n.minimo)) return "En una franja, el máximo no puede ser menor que el mínimo.";
+      if (!n.puesto) return "Selecciona un puesto para cada franja de cobertura.";
+    }
+    for (const s of config.plantillas || []) {
+      if (!s.nombre || !s.codigo || !s.duracionesMinutos?.length || s.duracionesMinutos.length > 4) return "Completa el nombre, el código y los tramos de cada plantilla (máximo cuatro).";
+    }
+    return "";
+  }
+  async function save() {
+    collect();
+    const invalid = validate();
+    if (invalid) return showNotice("warn", invalid);
+    const client = getClient();
+    if (!client) return showNotice("error", "La sesión de La Suite ya no está disponible. Recarga antes de guardar.");
+    state.saving = true; state.notice = null; render();
+    const payload = {
+      p_empresa_id: empresaId,
+      p_local_id: localId,
+      p_revision_esperada: state.revision,
+      p_zona_horaria: state.config.zonaHoraria || "Europe/Madrid",
+      p_intervalo_cobertura_min: Number(state.config.intervaloCoberturaMin || 30),
+      p_configuracion: state.config
+    };
+    const { data, error } = await client.rpc("cp_guardar_config_local", payload);
+    state.saving = false;
+    if (error) {
+      state.notice = { kind: "error", message: /function .* does not exist|schema cache|cp_guardar_config_local/i.test(error.message || "") ? "La base de datos de CUADRA PRO todavía no está activada en este entorno. Tus cambios siguen en esta pantalla, pero no se han guardado." : /revision_desactualizada/i.test(error.message || "") ? "Otra persona ha cambiado esta configuración. Pulsa recargar para ver la versión actual y vuelve a aplicar tus cambios." : "No se ha guardado la configuración. Comprueba el acceso al local y vuelve a intentarlo." };
+      render(); return;
+    }
+    state.revision = Number(data?.revision || state.revision + 1);
+    state.configDirty=false;
+    state.notice = { kind: "ok", message: "Configuración guardada para este local." };
+    render();
+  }
+  function openCell(employeeId,date){
+    const employee=(state.team||[]).find((x)=>x.id===employeeId);const current=assignmentFor(employeeId,date);
+    if(current?.bloqueado)return showNotice("warn","Este turno está bloqueado. Desbloquéalo en la gestión del cuadrante antes de editarlo.");
+    state.editor={empleadoId:employeeId,fecha:date,nombre:employee?.nombre||"",estado:current?.estado||"asignado",comentario:current?.comentario||"",plantillaId:current?.plantillaId||null,bloqueado:!!current?.bloqueado,tramos:(current?.tramos||[]).map((t)=>({...t,horaInicio:String(t.inicioLocal||"").slice(11,16),horaFin:String(t.finLocal||"").slice(11,16),horaInicioOriginal:String(t.inicioLocal||"").slice(11,16),horaFinOriginal:String(t.finLocal||"").slice(11,16),instanteConservado:!!t.instanteConservado}))};
+    if(state.editor.estado==="asignado"&&!state.editor.tramos.length)state.editor.tramos=[{horaInicio:"",horaFin:"",puestoId:employee?.puesto||""}];
+    render();
+  }
+  function collectEditor(){
+    const ed=state.editor;if(!ed)return;
+    ed.estado=root.querySelector('[data-editor="estado"]')?.value||ed.estado;
+    ed.comentario=root.querySelector('[data-editor="comentario"]')?.value||"";
+    ed.bloqueado=!!root.querySelector('[data-editor="bloqueado"]')?.checked;
+    root.querySelectorAll("[data-segment]").forEach((el)=>{const index=Number(el.dataset.index);if(!ed.tramos[index])return;const key=el.dataset.segment;ed.tramos[index][key==="inicio"?"horaInicio":key==="fin"?"horaFin":key]=el.value;});
+  }
+  function applyEditor(){
+    collectEditor();const ed=state.editor;if(!ed)return;
+    const status=ed.estado,comment=ed.comentario;
+    const tramos=ed.tramos.map((t)=>({...t}));
+    if(status==="asignado"){
+      for(const t of tramos){if(!t.horaInicio||!t.horaFin)return showNotice("warn","Completa la entrada y salida de cada tramo.");if(t.horaInicio===t.horaFin)return showNotice("warn","La entrada y la salida no pueden coincidir.");}
+      const sorted=tramos.map((t)=>{const next= t.horaFin<=t.horaInicio?addIsoDays(ed.fecha,1):ed.fecha;return {...t,start:`${ed.fecha}T${t.horaInicio}:00`,end:`${next}T${t.horaFin}:00`};}).sort((a,b)=>a.start.localeCompare(b.start));
+      for(let i=1;i<sorted.length;i++)if(sorted[i].start<sorted[i-1].end)return showNotice("warn","Los tramos de una jornada no pueden solaparse.");
+    }
+    const normalized=tramos.map((t)=>{
+      if(status!=="asignado")return t;
+      const startTime=t.horaInicio,endTime=t.horaFin;
+      const starts=`${ed.fecha}T${startTime}:00`;const endDate=endTime<=startTime?addIsoDays(ed.fecha,1):ed.fecha;
+      const conservado=t.instanteConservado&&startTime===t.horaInicioOriginal&&endTime===t.horaFinOriginal;
+      return {...t,inicioLocal:starts,finLocal:`${endDate}T${endTime}:00`,instanteConservado:conservado,minutosEfectivos:conservado?t.minutosEfectivos:null,puestoId:t.puestoId||null,pausaMinutos:Number(t.pausaMinutos)||0,pausaRemunerada:!!t.pausaRemunerada,aportaCobertura:t.aportaCobertura!==false};
+    });
+    const next={empleadoId:ed.empleadoId,fecha:ed.fecha,estado:status,comentario:comment,plantillaId:ed.plantillaId,bloqueado:!!ed.bloqueado,tramos:status==="asignado"?normalized:[]};
+    const assignments=state.cuadrante?.asignaciones||[];const found=assignments.findIndex((a)=>a.empleadoId===ed.empleadoId&&a.fecha===ed.fecha);
+    if(found>=0)assignments[found]=next;else assignments.push(next);
+    state.cuadrante={...(state.cuadrante||{}),asignaciones:assignments,validacion:null};state.weekDirty=true;state.editor=null;state.notice=null;render();
+  }
+  async function saveWeek(){
+    if(state.weekSaving)return;
+    const invalid=validate();if(invalid)return showNotice("warn",invalid);
+    if(!state.cuadrante)return;
+    const client=getClient();if(!client)return showNotice("error","La sesión de La Suite ya no está disponible.");
+    state.weekSaving=true;state.notice=null;render();
+    let result;
+    try {
+      result=await client.rpc("cp_guardar_borrador",{
+        p_empresa_id:empresaId,p_local_id:localId,p_fecha_inicio:state.weekStart,p_fecha_fin:addIsoDays(state.weekStart,6),
+        p_cuadrante_id:state.cuadrante.cuadranteId,p_revision_esperada:Number(state.cuadrante.revision||0),
+        p_asignaciones:(state.cuadrante.asignaciones||[]).map((a)=>({empleadoId:a.empleadoId,fecha:a.fecha,estado:a.estado,plantillaId:null,bloqueado:!!a.bloqueado,comentario:a.comentario||"",tramos:(a.tramos||[]).map((t)=>({...(t.instanteConservado&&t.inicio&&t.fin?{inicio:t.inicio,fin:t.fin}:{inicioLocal:t.inicioLocal,finLocal:t.finLocal}),pausaMinutos:t.pausaMinutos||0,pausaRemunerada:!!t.pausaRemunerada,aportaCobertura:t.aportaCobertura!==false,puestoId:t.puestoId||null,zonaId:t.zonaId||null}))}))
+      });
+    } catch {
+      state.weekSaving=false;state.notice={kind:"error",message:"La conexión se interrumpió y no se ha podido confirmar el guardado. Recarga la semana antes de volver a guardar."};render();return;
+    }
+    state.weekSaving=false;
+    if(result.error){const msg=/turno_bloqueado_modificado/i.test(result.error.message||"")?"Un turno bloqueado ha cambiado o desaparecido. Conserva su contenido o desbloquéalo explícitamente antes de sustituirlo.":/representacion_tramo_ambigua/i.test(result.error.message||"")?"El turno incluye dos formatos de hora incompatibles. Conserva una sola representación horaria y vuelve a guardar.":/hora_local_ambigua/i.test(result.error.message||"")?"Ese horario cae en la hora repetida del cambio estacional. Esta pantalla todavía no permite elegir entre las dos horas; conserva el horario anterior o usa otra hora.":/hora_local_inexistente/i.test(result.error.message||"")?"Ese horario no existe por el cambio al horario de verano. Elige otra hora.":/tramo_(inicio|fin)_fuera_de_fecha|duracion_o_fecha_invalida|pausa_supera_tramo/i.test(result.error.message||"")?"El tramo debe empezar en la fecha asignada, terminar ese día o al siguiente, durar como máximo 24 horas y tener una pausa que quepa en el tramo.":/necesidad_configuracion_invalida|necesidades_solapadas_ambiguas/i.test(result.error.message||"")?"Hay franjas con horas, puestos o límites inválidos, o dos necesidades que se solapan. Corrígelas en configuración.":/configuracion_local_requerida/i.test(result.error.message||"")?"Configura y guarda primero los horarios básicos de este local.":/revision_desactualizada/i.test(result.error.message||"")?"Otra persona guardó una versión más reciente. Recarga esta semana antes de volver a guardar.":/version_publicada_no_editable/i.test(result.error.message||"")?"La versión publicada es de consulta. La creación de una nueva versión todavía no está disponible.":"No se ha podido guardar el borrador. Revisa que la migración esté activa y que el equipo pertenezca a este local.";state.notice={kind:"error",message:msg};render();return;}
+    const savedMessage=(result.data.conflictos||[]).length?`Borrador v${result.data.revision} guardado con conflictos; sigue bloqueado para publicación.`:`Borrador v${result.data.revision} guardado. Sigue pendiente de validar.`;
+    state.weekDirty=false;
+    state.weekSaving=false;
+    await loadWeek();
+    state.notice={kind:(result.data.conflictos||[]).length?"error":"ok",message:savedMessage};render();
+  }
+  function handleChange(event) {
+    const el = event.target;
+    if(el.dataset.contractSelect!=null){selectContract();return;}
+    if(el.dataset.bind!=null||el.dataset.shiftField!=null||el.dataset.shiftSegments!=null||el.dataset.shiftTime!=null||el.dataset.shiftOffset!=null||el.dataset.needField!=null)state.configDirty=true;
+    if(el.dataset.editor==="estado"){collectEditor();render();return;}
+    if(el.dataset.shiftSegments!=null){collect();render();return;}
+    if (el.dataset.bind === "day-open") {
+      setDay(el.dataset.day, "abierto", el.checked);
+      render();
+    }
+  }
+  function handleClick(event) {
+    const view=event.target.closest("[data-view]");
+    if(view){state.notice=null;if(view.dataset.view==="week"){state.weekStart=mondayIso(new Date(`${state.weekStart}T12:00:00`));loadWeek();}else{state.view="setup";render();}return;}
+    const step = event.target.closest("[data-step]");
+    if (step) { collect(); state.step = Number(step.dataset.step); state.notice = null; render(); return; }
+    const button = event.target.closest("[data-action]");
+    if (!button) return;
+    const action = button.dataset.action;
+    if(action==="own-week-prev"||action==="own-week-next"){state.weekStart=addIsoDays(state.weekStart,action==="own-week-prev"?-7:7);loadOwnSchedule();return;}
+    if(action==="own-week-now"){state.weekStart=mondayIso(new Date());loadOwnSchedule();return;}
+    if(action==="edit-availability"){openAvailability(button.dataset.employee);return;}
+    if(action==="edit-contract"){openContract(button.dataset.employee);return;}
+    if(action==="new-contract-term"){newContractTerm();return;}
+    if(action==="close-contract"){state.contractRequestSeq++;state.contractEditor=null;render();return;}
+    if(action==="save-contract"){saveContract();return;}
+    if(action==="close-availability"){state.availabilityEditor=null;state.notice=null;render();return;}
+    if(action==="add-availability"){collectAvailability();state.availabilityEditor.rules.push({tipo:"obligatoria",diaSemana:1,fecha:"",disponible:false,minutoInicio:null,minutoFin:null,finDiaSiguiente:false,vigenteDesde:"",vigenteHasta:""});render();return;}
+    if(action==="delete-availability"){collectAvailability();state.availabilityEditor.rules.splice(Number(button.dataset.index),1);render();return;}
+    if(action==="save-availability"){saveAvailability();return;}
+    if(action==="generate-proposal"){generateProposal();return;}
+    if(action==="generate-empty-proposal"){generateProposal({onlyEmpty:true});return;}
+    if(action==="accept-proposal"){acceptProposal();return;}
+    if(action==="load-proposal"){loadProposalIntoDraft();return;}
+    if(action==="week-prev"||action==="week-next"){invalidateProposal();state.weekStart=addIsoDays(state.weekStart,action==="week-prev"?-7:7);loadWeek();return;}
+    if(action==="week-now"){invalidateProposal();state.weekStart=mondayIso(new Date());loadWeek();return;}
+    if(action==="edit-cell"){invalidateProposal();openCell(button.dataset.employee,button.dataset.date);return;}
+    if(action==="unlock-cell"){const assignment=assignmentFor(button.dataset.employee,button.dataset.date);if(assignment?.bloqueado){assignment.bloqueado=false;state.weekDirty=true;invalidateProposal();state.notice={kind:"warn",message:"Turno desbloqueado en el borrador. Guarda para confirmar el cambio antes de editar o regenerar."};render();}return;}
+    if(action==="close-editor"){state.editor=null;state.notice=null;render();return;}
+    if(action==="add-segment"){collectEditor();state.editor.tramos.push({horaInicio:"",horaFin:"",puestoId:""});render();return;}
+    if(action==="delete-segment"){collectEditor();state.editor.tramos.splice(Number(button.dataset.index),1);if(!state.editor.tramos.length)state.editor.tramos.push({horaInicio:"",horaFin:"",puestoId:""});render();return;}
+    if(action==="apply-cell"){invalidateProposal();applyEditor();return;}
+    if(action==="remove-cell"){const ed=state.editor;state.cuadrante.asignaciones=(state.cuadrante.asignaciones||[]).filter((a)=>!(a.empleadoId===ed.empleadoId&&a.fecha===ed.fecha));state.cuadrante.validacion=null;state.weekDirty=true;state.editor=null;render();return;}
+    if(action==="save-week"){saveWeek();return;}
+    if (action === "save") { save(); return; }
+    if (action === "prev" || action === "next") { collect(); state.step = Math.max(0, Math.min(2, state.step + (action === "next" ? 1 : -1))); state.notice = null; render(); return; }
+    if (action === "add-shift") {
+      state.configDirty=true;
+      collect(); state.config.plantillas.push({ id: `personalizado-${Date.now()}`, nombre: "Nuevo turno", codigo: "NUE", duracionesMinutos: [240], color: "#2d8e80" }); render(); return;
+    }
+    if (action === "delete-shift") { state.configDirty=true;collect(); state.config.plantillas.splice(Number(button.dataset.index), 1); render(); return; }
+    if (action === "add-need") {
+      state.configDirty=true;
+      collect(); const firstRole = state.config.puestos?.[0] || ""; state.config.necesidades.push({ diaSemana: 1, puesto: firstRole, desde: "", hasta: "", minimo: 1, maximo: null }); render(); return;
+    }
+    if (action === "delete-need") { state.configDirty=true;collect(); state.config.necesidades.splice(Number(button.dataset.index), 1); render(); }
+  }
+
+  root.addEventListener("change", handleChange);
+  root.addEventListener("click", handleClick);
+  load();
+})();
+
