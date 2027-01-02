@@ -1,11 +1,12 @@
 // F4-FIX (02/01/2027): arreglos de pantalla de los fallos del ensayo de un día completo en QA (doc 49).
 //  F4-H1  Si una venta rápida no se puede cancelar sola (el cargo no tiene permiso), el mensaje dice qué hacer.
-//  F4-H2  Tras cancelar un pedido o una línea, el panel de cobro se vuelve a leer (no queda «Pendiente» viejo).
+//  F4-H2  Tras cancelar un pedido o una línea, el panel de cobro se vuelve a leer y no cuenta las líneas canceladas.
 //  F4-H3  «Cobrado en el datáfono» en venta rápida, sin la espera en curso (tras recargar): sale «Venta rápida completada».
 //  F4-H4  «Tu cargo no tiene permiso para cancelar un pedido entero» solo sale cuando se va a cancelar (hay motivo).
 //  F4-H5  «Iniciar preparación», «Marcar preparada» y «Servir» solo con el permiso efectivo del cargo; si falta, una nota.
 //  F4-H6  El encargo con señal guarda el medio que muestra el desplegable («Efectivo» si está vacío).
 //  F4-H7  Horas del servidor en hora de Madrid (arqueos y su CSV, movimientos de caja, reembolsos, APPCC, cierre).
+//  F4-H8  (visto al probar en QA-A2) Un pedido guardado con una línea cancelada se puede enviar a preparación.
 // Los permisos se siguen decidiendo en el servidor: aquí no se amplía ninguno.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -103,6 +104,22 @@ caso('F4-H2: tras una acción del pedido (cancelar incluido) se vuelve a leer el
   }
 });
 
+// Visto en QA-A2 (02/01/2027): el servidor ya no cuenta la línea cancelada, pero el panel de cobro de un pedido
+// sin enviar suma el total de todas las líneas, canceladas incluidas, y seguía pidiendo 3,19 € en vez de 2,20 €.
+caso('F4-H2: el total del pedido sin enviar no cuenta las líneas canceladas', () => {
+  const c = contexto(['totalPedidoVigenteF4H2']);
+  assert.equal(c.totalPedidoVigenteF4H2([{ total: 2.2, estado: 'BORRADOR' }, { total: 0.99, estado: 'CANCELADA' }]), 2.2);
+  assert.equal(c.totalPedidoVigenteF4H2([{ total: '2.20', estado: 'confirmada' }, { total: 0.99, estado: 'cancelada' }]), 2.2, 'estado en minúsculas');
+  assert.equal(c.totalPedidoVigenteF4H2([{ total: 2.2 }, { total: 'x' }]), 2.2, 'sin estado cuenta; total no numérico es 0');
+  assert.equal(c.totalPedidoVigenteF4H2([{ total: 1.5, estado: 'CANCELADA' }]), 0, 'pedido cancelado entero');
+  assert.equal(c.totalPedidoVigenteF4H2(null), 0);
+  for (const [nombre, texto] of [['fuente.js', fuente], ['espejo', espejo]]) {
+    assert.ok(texto.includes(funcion(fuente, 'totalPedidoVigenteF4H2')), `${nombre}: la función debe ser la misma`);
+    const cobro = trozo(texto, 'function renderCobroF4()', 'const totalVisible =');
+    assert.match(cobro, /const totalPedido = totalPedidoVigenteF4H2\(pedidoOperativoA05\.lineas\);/, `${nombre}: el panel debe usar el total vigente`);
+  }
+});
+
 // ------------------------------------------------------------------ F4-H3
 caso('F4-H3: «Cobrado en el datáfono» sin espera en curso completa la venta rápida en pantalla', () => {
   for (const [nombre, texto] of [['fuente.js', fuente], ['espejo', espejo]]) {
@@ -179,6 +196,71 @@ caso('F4-H1: si la venta rápida no se puede cancelar sola, el mensaje dice qué
     assert.match(liberar, /: " La venta no se ha cobrado\. Pide a alguien con permiso para cancelar pedidos que cancele esta cuenta en Sala\."/, `${nombre}: falta el mensaje sin permiso`);
   }
 });
+
+// ------------------------------------------------------------------ F4-H8
+// Visto en QA-A2 (02/01/2027), al probar F4-H2: tras cancelar una línea de un pedido guardado, «Enviar pedido a
+// preparación» fallaba con «Una línea cambió de estado y ya no puede confirmarse». enviarPedidoA05 intentaba confirmar
+// la línea cancelada. El servidor (abc_enviar_pedido) ya no cuenta las canceladas y solo envía las confirmadas.
+// Se ejecuta el código real de enviarPedidoA05 con el servidor simulado.
+function funcionAsincrona(texto, nombre) {
+  const inicio = texto.indexOf(`async function ${nombre}(`);
+  assert.ok(inicio >= 0, `no existe ${nombre}`);
+  let i = texto.indexOf('{', texto.indexOf(')', inicio));
+  let prof = 0;
+  for (; i < texto.length; i++) {
+    const ch = texto[i];
+    if (ch === '"' || ch === "'" || ch === '`') {
+      for (i++; i < texto.length && texto[i] !== ch; i++) if (texto[i] === '\\') i++;
+      continue;
+    }
+    if (ch === '/' && texto[i + 1] === '/') { while (i < texto.length && texto[i] !== '\n') i++; continue; }
+    if (ch === '{') prof++;
+    else if (ch === '}') { prof--; if (prof === 0) return texto.slice(inicio, i + 1); }
+  }
+  throw new Error(`llaves sin cerrar en ${nombre}`);
+}
+async function enviarConLineas(texto, lineas) {
+  const llamadas = [];
+  const contexto = {
+    cuentaId: 'cuenta-1', cuentaVersion: 3, pedidoId: 'pedido-1', pedidoVersion: 4, pedidoEstado: 'ABIERTO', lineas,
+    terminalId: 't1', sessionId: 's1', operatingDay: '2027-01-02'
+  };
+  const stubs = {
+    localActivoId: 'QA-A2',
+    empresaDelLocalActivo: { id: 'QA-EMP-A' },
+    window: { __nubeActiva: true, getSupabaseClient: async () => ({}) },
+    leerContextoCuentaA02: () => JSON.parse(JSON.stringify(contexto)),
+    guardarContextoCuentaA02: (_e, _l, c) => JSON.parse(JSON.stringify(c)),
+    versionServidorA02: (v) => Number(v),
+    rpcA02ConRecuperacion: async (_s, nombre, params) => {
+      llamadas.push(nombre + (params?.p_linea_id ? ':' + params.p_linea_id : ''));
+      if (nombre.startsWith('abc_confirmar_linea')) return { estado: 'CONFIRMADA', linea_version: 2, pedido_version: 5 };
+      return { pedido_version: 6, estado: 'ENVIADO', lineas_enviadas: 1 };
+    },
+    respuestaErrorA06: (e) => ({ ok: false, error: String(e?.message || e) })
+  };
+  const nombres = Object.keys(stubs);
+  const fn = new Function(...nombres, `return (${funcionAsincrona(texto, 'enviarPedidoA05')});`)(...nombres.map((n) => stubs[n]));
+  return { r: await fn(), llamadas };
+}
+for (const [nombre, texto] of [['fuente.js', fuente], ['espejo', espejo]]) {
+  try {
+    const { r, llamadas } = await enviarConLineas(texto, [
+      { lineaId: 'tostada', lineaVersion: 1, estado: 'BORRADOR', total: 2.2 },
+      { lineaId: 'agua', lineaVersion: 2, estado: 'CANCELADA', total: 0.99 }
+    ]);
+    assert.equal(r.ok, true, `${nombre}: el envío falla (${r.error})`);
+    assert.deepEqual(llamadas, ['abc_confirmar_linea_pedido:tostada', 'abc_enviar_pedido'], `${nombre}: llamadas ${JSON.stringify(llamadas)}`);
+    assert.deepEqual(r.lineas.map((l) => l.estado), ['ENVIADA', 'CANCELADA'], `${nombre}: la cancelada sigue cancelada`);
+    const { r: r2 } = await enviarConLineas(texto, [{ lineaId: 'x', lineaVersion: 3, estado: 'ENVIADA', total: 1 }]);
+    assert.equal(r2.ok, false, `${nombre}: una línea ya enviada en un pedido abierto sigue sin poder confirmarse`);
+    assert.equal(r2.error, 'linea_no_confirmable');
+    console.log(`[OK]   F4-H8 (${nombre}): un pedido guardado con una línea cancelada se envía`);
+  } catch (e) {
+    fallos++;
+    console.log(`[FAIL] F4-H8 (${nombre}): ${String(e?.message || e).split('\n')[0]}`);
+  }
+}
 
 if (fallos) {
   console.log(`\n${fallos} comprobaciones fallan`);

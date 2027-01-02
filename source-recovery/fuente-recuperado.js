@@ -898,6 +898,10 @@ function fechaHoraMadridF4H7(texto) {
   const p = partesMadridF4H7(texto);
   return p ? `${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute}` : "";
 }
+// F4-H2: total de un pedido sin enviar para el panel de cobro; las líneas canceladas no se cobran.
+function totalPedidoVigenteF4H2(lineas) {
+  return (Array.isArray(lineas) ? lineas : []).reduce((acc, linea) => String(linea?.estado || "").toUpperCase() === "CANCELADA" ? acc : acc + (Number(linea?.total) || 0), 0);
+}
 // F4-H5 (02/01/2027): permisos efectivos del cargo para mover las líneas del pedido. Solo deciden qué botones se
 // ofrecen; el servidor sigue comprobando cada cambio.
 function permisosLineaDesdeCapacidadesF4H5(respuesta, rolPerfil) {
@@ -16355,7 +16359,8 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
       let pedidoVersion = versionServidorA02(contexto.pedidoVersion, "a05.pedido_version");
 
       for (const linea of contexto.lineas) {
-        if (linea.estado === "CONFIRMADA") {
+        // F4-H8: una línea cancelada no se confirma ni se envía; el servidor tampoco la cuenta al enviar.
+        if (linea.estado === "CONFIRMADA" || linea.estado === "CANCELADA") {
           continue;
         }
         if (linea.estado !== "BORRADOR") {
@@ -38922,7 +38927,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
     const pedidoListo = ESTADOS_PEDIDO_COBRABLE_F4.includes(String(pedidoOperativoA05.pedidoEstado || pedidoOperativoA05.estado || ""));
     const estado = estadoCobroF4;
     const tieneCheckout = Array.isArray(estado?.checkouts) && estado.checkouts.length>0;
-    const totalPedido = (pedidoOperativoA05.lineas || []).reduce((acc, linea) => acc + (Number(linea.total) || 0), 0);
+    const totalPedido = totalPedidoVigenteF4H2(pedidoOperativoA05.lineas);
     const totalVisible = tieneCheckout ? Number(estado?.total) || 0 : totalPedido;
     const confirmadoVisible = Number(estado?.confirmado) || 0;
     const saldoVisible = tieneCheckout ? Number(estado?.saldo) || 0 : Math.max(0,totalPedido-confirmadoVisible);
