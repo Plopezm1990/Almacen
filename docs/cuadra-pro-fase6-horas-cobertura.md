@@ -115,3 +115,27 @@ Estado: en curso (02/01/2027). Nada de esto está aplicado en QA ni en producci�
   del paquete) y `services/cuadra-solver/tests/test_fase6_necesidades.py` (11 pruebas; 72 en
   total). Roturas a propósito detectadas: quitar la precedencia y no mirar las fechas de las
   temporadas.
+
+## Resultado de 6C (02/01/2027)
+
+- `public.cp_alternativas_turno(empresa, local, cuadrante, revisión, fecha, desde, hasta, puesto,
+  persona a sustituir)` devuelve, para una franja de un borrador, la lista de personas del local
+  con:
+  - `apto` y los `motivos` que la descartan (alertas rojas nuevas: ausencia, sin cualificación, no
+    disponible, se solapa con otro turno, descansos o jornada confirmados…);
+  - `avisos` (naranjas y azules nuevos, o «era su día libre»);
+  - `mejoraCoberturaMinutos`: minutos sin cubrir que desaparecen ese día en ese puesto;
+  - `horasSemana`: la semana con ese turno frente al objetivo del contrato.
+- Primero van las aptas y, entre ellas, las que más cubren.
+- Cómo lo calcula: simula el turno de cada persona en el borrador y pasa el validador de siempre
+  (el mismo que bloquea la publicación). Cada simulación se deshace en el acto (subtransacción):
+  el borrador no cambia (caso S14). Con «persona a sustituir», su turno en esa franja se quita en
+  todas las simulaciones.
+- Solo sobre el borrador en vigor (`cuadra_alternativas_requiere_borrador` si la versión está
+  publicada) y con la revisión esperada. Pide poder ver Personal del local.
+- No devuelve datos internos de las fichas (motivos de disponibilidad, identificadores de
+  ausencias). Como mucho mira 60 personas por llamada.
+- Es una propuesta: al elegir una persona, la pantalla la copia al borrador y se guarda y comprueba
+  como cualquier cambio.
+- Pruebas: casos S1 a S15 (57 en la fase 6; 344 en PostgreSQL 17 real). Roturas a propósito
+  detectadas: no deshacer la simulación (S14) y no quitar a la persona sustituida (S13).

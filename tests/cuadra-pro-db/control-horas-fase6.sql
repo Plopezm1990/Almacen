@@ -3,6 +3,7 @@
 -- Es independiente de los demás casos. Datos inventados, con empresa y locales propios.
 -- Nunca contra QA ni producción.
 --
+-- S: alternativas para cubrir un hueco o sustituir a alguien (6C).
 -- N: necesidades por día especial y temporada en el validador (6B).
 -- R: cp_leer_control_horas (permisos, periodo, emparejar fichajes, comparar con lo publicado,
 --    incidencias, semanas) y cp_guardar_tolerancia_fichaje.
@@ -346,6 +347,111 @@ begin
 end
 $n$;
 
+------------------------------------------------------------------ S. Alternativas para cubrir un hueco (6C)
+-- Sobre el borrador «Necesidades N» (loc_h2, 07/06/2027 a 13/06/2027). La última configuración
+-- guardada por N14 pide 1 persona de barra el miércoles de 10:00 a 12:00.
+create function cphor.alternativas(p_usuario text, p_cuadrante uuid, p_rev int, p_fecha date, p_desde text, p_hasta text,
+                                   p_excluir text default null) returns jsonb language sql as $$
+  select cphor.como(p_usuario, format('public.cp_alternativas_turno(%L,%L,%L::uuid,%s,%L::date,%L,%L,%L,%L)',
+    'emp_hor','loc_h2',p_cuadrante,p_rev,p_fecha,p_desde,p_hasta,'barra',p_excluir))
+$$;
+create function cphor.candidato(r jsonb, p_emp text) returns jsonb language sql as $$
+  select c from jsonb_array_elements(coalesce(r->'candidatos','[]'::jsonb)) c where c->>'empleadoId'=p_emp limit 1
+$$;
+create function cphor.motivos(c jsonb) returns text language sql as $$
+  select coalesce(string_agg(m->>'codigo',',' order by m->>'codigo'),'') from jsonb_array_elements(coalesce(c->'motivos','[]'::jsonb)) m
+$$;
+
+insert into auth.users(id) values (cphor.uid('c2'));
+insert into public.perfiles(user_id,rol,empleado_id) values (cphor.uid('c2'),'Encargado',null);
+insert into public.membresias_usuario(id,user_id,empresa_id,local_id,todos_locales,rol) values
+  (9606,cphor.uid('c2'),'emp_hor','loc_h2',false,'Encargado');
+insert into public.empleados(id,empresa_id,local_id,nombre,datos) values
+  ('h_e','emp_hor','loc_h2','Persona HE','{"puesto":"barra","ausencias":[{"id":"aus-he","tipo":"Vacaciones","fechaInicio":"2027-06-08","fechaFin":"2027-06-10","estado":"ACTIVA"}]}'),
+  ('h_f','emp_hor','loc_h2','Persona HF','{"puesto":"cocina"}'),
+  ('h_g','emp_hor','loc_h2','Persona HG','{"puesto":"barra"}');
+insert into public.cp_cualificaciones_empleado(empresa_id,local_id,empleado_id,puestos) values
+  ('emp_hor','loc_h2','h_c',array['barra']),('emp_hor','loc_h2','h_d',array['barra']),('emp_hor','loc_h2','h_e',array['barra']),
+  ('emp_hor','loc_h2','h_f',array['cocina']),('emp_hor','loc_h2','h_g',array['barra']);
+insert into public.cp_disponibilidades(empresa_id,empleado_id,tipo,dia_semana,disponible,motivo)
+  values ('emp_hor','h_g','obligatoria',3,false,'Estudios');
+
+do $s$
+declare q uuid; v uuid; qp uuid; r jsonb; r2 jsonb; c jsonb; a uuid := gen_random_uuid();
+        mie date := date '2027-06-09'; n_asig int; n_tramos int;
+begin
+  select q2.id into q from public.cp_cuadrantes q2 where q2.nombre='Necesidades N';
+  select v2.id into v from public.cp_versiones v2 where v2.cuadrante_id=q and v2.numero=1;
+  select q3.id into qp from public.cp_cuadrantes q3 where q3.nombre='Semana futura H';
+  -- HD ya trabaja el miércoles de 09:00 a 13:00 en este borrador.
+  insert into public.cp_asignaciones(id,version_id,empresa_id,local_id,empleado_id,fecha,estado)
+    values (a,v,'emp_hor','loc_h2','h_d',mie,'asignado');
+  insert into public.cp_asignacion_tramos(asignacion_id,orden,inicio,fin,minutos_efectivos,puesto_id)
+    values (a,1,cphor.ts(mie,'09:00'),cphor.ts(mie,'13:00'),240,'barra');
+  select count(*) into n_asig from public.cp_asignaciones where version_id=v;
+  select count(*) into n_tramos from public.cp_asignacion_tramos t join public.cp_asignaciones x on x.id=t.asignacion_id where x.version_id=v;
+
+  perform cphor.ok('S1 la función existe, anon no la ejecuta y authenticated sí',
+    to_regprocedure('public.cp_alternativas_turno(text,text,uuid,integer,date,text,text,text,text)') is not null
+    and not has_function_privilege('anon','public.cp_alternativas_turno(text,text,uuid,integer,date,text,text,text,text)','EXECUTE')
+    and has_function_privilege('authenticated','public.cp_alternativas_turno(text,text,uuid,integer,date,text,text,text,text)','EXECUTE'));
+  if to_regprocedure('public.cp_alternativas_turno(text,text,uuid,integer,date,text,text,text,text)') is null then return; end if;
+
+  r := cphor.alternativas('d1',q,1,mie,'10:00','12:00');
+  r2 := cphor.alternativas('c1',q,1,mie,'10:00','12:00');
+  perform cphor.ok('S2 un camarero y el Encargado de otro local no piden alternativas',
+    r->>'error'='cuadra_local_no_autorizado' and r2->>'error'='cuadra_local_no_autorizado', r::text||' '||r2::text);
+  r := cphor.alternativas('c2',q,0,mie,'10:00','12:00');
+  perform cphor.ok('S3 con una revisión antigua del borrador no se calculan', r->>'error'='cuadra_revision_desactualizada', r::text);
+  r := cphor.alternativas('c2',q,1,mie+30,'10:00','12:00');
+  r2 := cphor.alternativas('c2',q,1,mie,'25:00','12:00');
+  perform cphor.ok('S4 una fecha fuera del cuadrante o una hora imposible no se aceptan',
+    r->>'error'='cuadra_periodo_invalido' and r2->>'error'='cuadra_hora_invalida', r::text||' '||r2::text);
+
+  r := cphor.alternativas('c2',q,1,mie,'10:00','12:00');
+  c := cphor.candidato(r,'h_c');
+  perform cphor.ok('S5 una persona libre y cualificada es apta (la franja ya la cubre HD: no mejora la cobertura)',
+    r->>'error' is null and (c->>'apto')::boolean and cphor.motivos(c)='' and (c->>'mejoraCoberturaMinutos')::int=0
+    and c->>'nombre'='Persona HC', coalesce(r->>'error',c::text));
+  perform cphor.ok('S6 quien está de vacaciones queda descartada con el motivo',
+    not (cphor.candidato(r,'h_e')->>'apto')::boolean and cphor.motivos(cphor.candidato(r,'h_e')) like '%ausencia%',
+    cphor.candidato(r,'h_e')::text);
+  perform cphor.ok('S7 quien no tiene el puesto queda descartada',
+    not (cphor.candidato(r,'h_f')->>'apto')::boolean and cphor.motivos(cphor.candidato(r,'h_f')) like '%sin_cualificacion%',
+    cphor.candidato(r,'h_f')::text);
+  perform cphor.ok('S8 quien no puede trabajar ese día queda descartada',
+    not (cphor.candidato(r,'h_g')->>'apto')::boolean and cphor.motivos(cphor.candidato(r,'h_g')) like '%disponibilidad_obligatoria%',
+    cphor.candidato(r,'h_g')::text);
+  perform cphor.ok('S9 quien ya trabaja a esa hora queda descartada',
+    not (cphor.candidato(r,'h_d')->>'apto')::boolean and cphor.motivos(cphor.candidato(r,'h_d')) like '%solapamiento%',
+    cphor.candidato(r,'h_d')::text);
+  perform cphor.ok('S10 las personas aptas salen primero',
+    (r->'candidatos'->0->>'apto')::boolean
+    and not exists (select 1 from jsonb_array_elements(r->'candidatos') with ordinality x(c,i)
+                     where (x.c->>'apto')::boolean and exists (select 1 from jsonb_array_elements(r->'candidatos') with ordinality y(c,j)
+                                                               where y.j < x.i and not (y.c->>'apto')::boolean)), (r->'candidatos')::text);
+  perform cphor.ok('S11 no se devuelven datos internos de las fichas',
+    position('Estudios' in r::text)=0 and position('aus-he' in r::text)=0 and position('"datos"' in r::text)=0, r::text);
+  perform cphor.ok('S12 se avisa de lo que no se comprueba y de que hay que guardar el borrador',
+    jsonb_typeof(r->'pendientes')='array' and coalesce(r->>'nota','') like '%borrador%', r::text);
+
+  r := cphor.alternativas('c2',q,1,mie,'09:00','13:00','h_d');
+  perform cphor.ok('S13 para sustituir a alguien, esa persona no sale y las demás se miden sin su turno',
+    cphor.candidato(r,'h_d') is null and (cphor.candidato(r,'h_c')->>'apto')::boolean
+    and (cphor.candidato(r,'h_c')->>'mejoraCoberturaMinutos')::int=120, r::text);
+
+  perform cphor.ok('S14 calcular alternativas no cambia el borrador',
+    (select count(*) from public.cp_asignaciones where version_id=v)=n_asig
+    and (select count(*) from public.cp_asignacion_tramos t join public.cp_asignaciones x on x.id=t.asignacion_id where x.version_id=v)=n_tramos
+    and (select version_actual from public.cp_cuadrantes where id=q)=1);
+
+  r := cphor.como('c1', format('public.cp_alternativas_turno(%L,%L,%L::uuid,%s,%L::date,%L,%L,%L,%L)',
+    'emp_hor','loc_h',qp,1,(select fecha_inicio from public.cp_cuadrantes where id=qp),'10:00','12:00','barra',null));
+  perform cphor.ok('S15 sobre una versión publicada no se calculan: hay que abrir un borrador',
+    r->>'error'='cuadra_alternativas_requiere_borrador', r::text);
+end
+$s$;
+
 -- Resumen
 select case when ok then 'ok' else 'FALLA' end as resultado, caso, coalesce(detalle,'') as detalle
   from cphor.resultados order by n;
@@ -353,7 +459,7 @@ do $$
 declare v_fallos int; v_total int;
 begin
   select count(*) filter (where not ok), count(*) into v_fallos, v_total from cphor.resultados;
-  if v_total < 42 or v_fallos > 0 then
+  if v_total < 57 or v_fallos > 0 then
     raise exception 'CUADRA_PRO_FASE6_FALLOS fallos=% total=%', v_fallos, v_total;
   end if;
   raise notice 'CUADRA_PRO_FASE6_OK casos=%', v_total;

@@ -40,13 +40,13 @@ check('assertions.sql', /assertions\.sql: ok/.test(salida));
 const filas = [...salida.matchAll(/^ (ok|FALLA) +\| ([^|]+?) +\|/gm)];
 const malas = filas.filter((m) => m[1] !== 'ok').map((m) => m[2]);
 check('casos secuenciales y concurrentes sin fallos', malas.length === 0, malas.join('; '));
-check('al menos 51 secuenciales + 13 concurrentes + 56 de la fase 2 + 61 de la fase 3 + 67 de la fase 4 + 32 + 7 de la fase 5 + 42 de la fase 6',
-  filas.length >= 329, `filas=${filas.length}`);
+check('al menos 51 secuenciales + 13 concurrentes + 56 de la fase 2 + 61 de la fase 3 + 67 de la fase 4 + 32 + 7 de la fase 5 + 57 de la fase 6',
+  filas.length >= 344, `filas=${filas.length}`);
 check('casos de la fase 2 presentes', filas.filter((m) => /^[A-F]\d+[a-d]? /.test(m[2])).length >= 56);
 check('casos de la fase 3 presentes', filas.filter((m) => /^[G-K]\d+[a-d]? /.test(m[2])).length >= 61);
 check('casos de la fase 4 presentes', filas.filter((m) => /^[LM]\d+[a-d]? /.test(m[2])).length >= 67);
 check('casos de la fase 5 presentes', filas.filter((m) => /^P\d+[a-d]? /.test(m[2])).length >= 32);
-check('casos de la fase 6 presentes', filas.filter((m) => /^[NR]\d+[a-d]? /.test(m[2])).length >= 42);
+check('casos de la fase 6 presentes', filas.filter((m) => /^[NRS]\d+[a-d]? /.test(m[2])).length >= 57);
 check('publicaciones simultáneas presentes', filas.filter((m) => /^Q\d /.test(m[2])).length >= 7);
 check('casos simultáneos presentes', filas.filter((m) => /^C\d /.test(m[2])).length >= 13);
 check('el guion terminó bien', r.status === 0 && /CUADRA_PRO_POSTGRES_OK/.test(salida),
