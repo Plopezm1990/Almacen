@@ -139,3 +139,41 @@ Estado: en curso (02/01/2027). Nada de esto está aplicado en QA ni en producci�
   como cualquier cambio.
 - Pruebas: casos S1 a S15 (57 en la fase 6; 344 en PostgreSQL 17 real). Roturas a propósito
   detectadas: no deshacer la simulación (S14) y no quitar a la persona sustituida (S13).
+
+## Resultado de 6D (02/01/2027)
+
+Pantalla de CUADRA PRO (`cuadra-pro/app.js` y `cuadra-pro/rota.css`). Todo se calcula en el
+servidor; la pantalla solo muestra y pide.
+
+- **Necesidades por franja** (Configuración, paso 2): cada fila tiene un tipo (Cada semana,
+  Temporada o Día concreto) y solo enseña sus campos: día de la semana; día de la semana con
+  «desde» y «hasta»; o la fecha. Etiqueta opcional de 60 caracteres. Antes de guardar se avisa si
+  falta la fecha del día concreto o si la temporada está al revés. Al servidor solo van los campos
+  del tipo elegido.
+- **Mapa de cobertura** (Cuadrante semanal): una casilla por hora y día con «Falta N», «Bien»,
+  «Sobra N» o «—» (sin necesidad). Colores con texto, nunca solo color. Filtro por puesto,
+  leyenda y la etiqueta de la temporada o del día en el título de la casilla. La tabla de
+  cobertura añade la columna Tipo.
+- **Ver alternativas**: en cada franja con falta. Llama a `cp_alternativas_turno` y abre una
+  ventana con las personas que pueden cubrirla («Puede cubrirlo» o «No puede cubrirlo» con el
+  motivo), cuánto cubren y cómo queda su semana. «Añadir al borrador» copia el turno al
+  borrador sin guardar: hay que guardar y se vuelve a comprobar. No se busca con cambios sin
+  guardar ni sobre una versión publicada, y se explica por qué.
+- **Buscar sustituto**: en el editor de un turno, cada tramo tiene «Buscar sustituto». La ventana
+  busca sin contar a esa persona; al elegir, el tramo pasa a la otra persona.
+- **Control de horas** (pestaña nueva): semana a semana, resumen de alertas, horas por persona
+  (planificado, fichado, diferencia, jornada del contrato) y día a día con fichajes, fichajes
+  manuales, entradas sin salida y alertas («Revisar» o «Información»). Filtro «Solo días para
+  revisar». Tolerancia de fichaje editable (0 a 120 min) con `cp_guardar_tolerancia_fichaje`;
+  si otra persona la cambió, se avisa y se vuelve a leer. Solo consulta: no cambia fichajes.
+- Menos de una hora se escribe en minutos («−15 min», no «−0 h 15 min»).
+- `CUADRA_PRO_VERSION_P1` pasa a `p6d-20270102` (fuente y espejo).
+- Pruebas:
+  - `tests/cuadra-pro/p6-horas-cobertura-pantalla-runtime.mjs` (jsdom, datos inventados, 68
+    comprobaciones). Roturas a propósito detectadas: no quitar el día de la semana al pasar a día
+    concreto y dejar buscar alternativas sobre una versión publicada.
+  - Chromium a 1440, 820 y 390 px: sin desborde, foco dentro de la ventana, letra mínima 12 px y
+    sin fallos graves de axe en lo nuevo. Se arregló un desborde de la página: el texto oculto de
+    las cabeceras se salía de las tablas con desplazamiento.
+- Queda para la fase 9: el contraste de la letra pequeña de las casillas de la cuadrícula semanal
+  y del pie (`.footer-note`), que ya estaba antes de la fase 6.

@@ -193,9 +193,7 @@
     return `<div class="panelhead"><div><h2>Puestos y cobertura</h2><p>Configura funciones y el mínimo/máximo de personas para cada franja y día. La generación se bloqueará si faltan necesidades obligatorias.</p></div><span class="badge">Paso 3 de 3</span></div>
       <div class="section" style="border-top:0;margin-top:0;padding-top:0"><h3>Equipo disponible en este local</h3><p>Solo se muestra la información de planificación necesaria. Los salarios, motivos médicos y observaciones privadas no forman parte de esta vista.</p>${teamHtml}</div>
       <div class="field"><label for="cp-roles">Puestos o funciones (uno por línea)</label><textarea id="cp-roles" data-bind="roles">${escapeHtml(puestos.join("\n"))}</textarea><div class="hint">Ejemplos editables: barra, sala, churrería y responsable.</div></div>
-      <div class="section"><h3>Necesidades por franja</h3><p>Las reglas semanales se pueden complementar más adelante con fechas especiales, festivos y temporadas.</p><div class="tablewrap"><table><thead><tr><th>Día</th><th>Puesto</th><th>Desde</th><th>Hasta</th><th>Mínimo</th><th>Máximo</th><th></th></tr></thead><tbody>
-        ${needs.map((n, i) => `<tr><td><select class="compact" data-need-field="diaSemana" data-index="${i}">${dayNames.map((name,j)=>`<option value="${j+1}" ${Number(n.diaSemana)===j+1?"selected":""}>${name}</option>`).join("")}</select></td><td><select class="compact" data-need-field="puesto" data-index="${i}">${puestos.map((p)=>`<option ${n.puesto===p?"selected":""}>${escapeHtml(p)}</option>`).join("")}</select></td><td><input class="compact" type="time" data-need-field="desde" data-index="${i}" value="${escapeHtml(n.desde)}"></td><td><input class="compact" type="time" data-need-field="hasta" data-index="${i}" value="${escapeHtml(n.hasta)}"></td><td><input class="compact" type="number" min="0" max="99" data-need-field="minimo" data-index="${i}" value="${Number(n.minimo)||0}"></td><td><input class="compact" type="number" min="0" max="99" data-need-field="maximo" data-index="${i}" value="${n.maximo==null?"":Number(n.maximo)}"></td><td><button class="button danger" type="button" data-action="delete-need" data-index="${i}">Quitar</button></td></tr>`).join("") || `<tr><td colspan="7"><div class="empty">No hay necesidades configuradas. Añade las franjas reales para poder calcular cobertura.</div></td></tr>`}
-      </tbody></table></div><p class="mobile-help">Desliza la tabla horizontalmente para editar todas las columnas.</p><div class="toolbar"><div class="toolbarleft">La franja final debe ser posterior a la inicial. Si cruza medianoche, define una franja separada.</div><div class="buttons"><button class="button" type="button" data-action="add-need">Añadir franja</button></div></div></div>
+      ${needsSectionHtml(puestos, needs)}
       <div class="notice info">Aún no se ha generado ningún cuadrante. La cobertura se calculará cuando estén configurados los horarios del local, las jornadas de las personas y las necesidades por franja.</div>${renderAvailabilityModal()}${renderContractModal()}${renderQualificationModal()}`;
   }
 
@@ -376,7 +374,7 @@
   function conflictLabel(conflict){const employee=(state.team||[]).find((e)=>e.id===conflict.empleadoId);const date=conflict.fecha?displayDate(String(conflict.fecha).slice(0,10),{weekday:"long",day:"2-digit",month:"2-digit"}):"";const time=conflict.desde&&conflict.hasta?`${conflict.desde}–${conflict.hasta}`:"";const week=!conflict.fecha&&conflict.semanaInicio?`semana del ${shortDate(conflict.semanaInicio)}`:"";return [conflict.texto||conflict.codigo||"Conflicto",conflictDetail(conflict),employee?.nombre,date||week,time].filter(Boolean).join(" · ");}
   function shortDate(value){const d=String(value||"").slice(0,10);return /^\d{4}-\d{2}-\d{2}$/.test(d)?`${d.slice(8,10)}/${d.slice(5,7)}`:"";}
   function joinList(items){const list=(items||[]).map(String);return list.length<2?list.join(""):`${list.slice(0,-1).join(", ")} y ${list[list.length-1]}`;}
-  function hoursText(minutes){const n=Math.abs(Math.round(Number(minutes)||0)),h=Math.floor(n/60),m=n%60;return m?`${h} h ${m} min`:`${h} h`;}
+  function hoursText(minutes){const n=Math.abs(Math.round(Number(minutes)||0)),h=Math.floor(n/60),m=n%60;if(!h&&m)return `${m} min`;return m?`${h} h ${m} min`:`${h} h`;}
   function severityOf(conflict){return ["rojo","naranja","azul"].includes(conflict.severidad)?conflict.severidad:"naranja";}
   function warningGroupsHtml(conflicts){
     const groups=[["rojo","Impiden publicar","error"],["naranja","Revisar","warn"],["azul","Información","info"]];
@@ -505,8 +503,8 @@
     const rows=(state.team||[]).map((e)=>{const items=dates.map((d)=>{const a=assignmentFor(e.id,d);const cls=!a?"cell-empty":a.estado==="libre"?"cell-off":a.estado==="vacaciones"?"cell-holiday":"cell-shift";const ab=absenceFor(e,d),pend=pendingRequestFor(e,d);return `<td${ab?` data-ausencia="${escapeHtml(ab.estadoCelda||"ausencia")}"`:""}><button type="button" class="rota-cell ${cls}" data-action="edit-cell" data-employee="${escapeHtml(e.id)}" data-date="${d}" ${weekReadOnly()||a?.bloqueado?"disabled":""}>${a?`<strong>${escapeHtml(assignmentText(a))}</strong><small>${escapeHtml(a.bloqueado?"Bloqueado":a.estado==="asignado"?(e.puesto||"Turno"):" ")}</small>`:`<span aria-hidden="true">＋</span><small>Añadir</small>`}</button>${ab?`<span class="absence-tag">${escapeHtml(absenceCellLabels[ab.estadoCelda]||"Ausencia")} en Personal</span>`:""}${pend?`<span class="absence-tag pending">Solicitud pendiente</span>`:""}${a?.bloqueado&&!weekReadOnly()?`<button class="button" type="button" data-action="unlock-cell" data-employee="${escapeHtml(e.id)}" data-date="${d}">Desbloquear</button>`:""}</td>`;}).join("");const hours=(state.cuadrante?.asignaciones||[]).filter((a)=>a.empleadoId===e.id).flatMap((a)=>a.tramos||[]).reduce((sum,t)=>sum+(t.minutosEfectivos==null?wallMinutes(t):Number(t.minutosEfectivos)),0)/60;return `<tr><th class="employee-cell"><strong>${escapeHtml(e.nombre||"—")}</strong><small>${escapeHtml(e.puesto||"Puesto pendiente")}</small><small>${hours.toFixed(2).replace(".",",")} h ${state.cuadrante?.validacion?"calculadas":"provisionales"}</small></th>${items}</tr>`;}).join("");
     const conflictList=[...(state.cuadrante?.validacion?.conflictos||[]),...(state.weekDirty||!state.cuadrante?.validacion?draftDiagnostics():[])];
     const coverage=state.cuadrante?.validacion?.cobertura||[];
-    const coverageHtml=state.cuadrante?.validacion?.coberturaConfigurada?`<section class="section coverage-summary"><h3>Cobertura comprobada al guardar</h3>${coverage.length?`<div class="tablewrap"><table><thead><tr><th>Fecha</th><th>Puesto</th><th>Franja</th><th>Necesarios</th><th>Asignados</th><th>Resultado</th><th>Minutos-persona sin cubrir</th></tr></thead><tbody>${coverage.map((c)=>`<tr><td>${escapeHtml(displayDate(c.fecha,{weekday:"short",day:"2-digit",month:"2-digit"}))}</td><td>${escapeHtml(c.puesto||"Todos")}</td><td>${escapeHtml(c.desde)}–${escapeHtml(c.hasta)}</td><td>${Number(c.minimo)}${c.maximo==null?"":`–${Number(c.maximo)}`}</td><td>${Number(c.asignados)}</td><td><span class="coverage-state ${c.estado==="correcto"?"good":c.estado==="falta"?"bad":"warn"}">${c.estado==="correcto"?"Correcto":c.estado==="falta"?`Faltan ${Number(c.falta)}`:c.estado==="falta_potencial"?`Falta potencial ${Number(c.falta)}`:`Sobran ${Number(c.exceso)}`}</span></td><td>${Number(c.minutosSinCubrir||0)}</td></tr>`).join("")}</tbody></table></div>`:`<div class="notice info">No hay franjas de cobertura configuradas para esta semana.</div>`}${state.cuadrante?.validacion?.pausasSinPosicion?`<div class="notice warn">Hay pausas cuya posición no está configurada. Se excluyeron de la cobertura; cualquier déficit marcado como potencial necesita revisión.</div>`:""}<p class="hint">El cálculo divide cada franja en los cambios exactos de turno y usa el intervalo configurado para presentar los resultados. Tras editar, vuelve a guardar para actualizar esta comprobación.</p></section>`:`<section class="section coverage-summary"><h3>Cobertura</h3><div class="notice warn">Todavía no hay una comprobación guardada. Configura las franjas en el asistente y guarda el borrador.</div></section>`;
-    const editorHtml=(state.editor?renderEditor():"")+(state.rejectEditor?renderRejectDialog():"");
+    const coverageHtml=state.cuadrante?.validacion?.coberturaConfigurada?`<section class="section coverage-summary"><h3>Cobertura comprobada al guardar</h3>${coverage.length?`${coverageMapHtml(coverage)}${alternativesHintHtml()}<div class="tablewrap"><table data-tabla-cobertura><thead><tr><th>Fecha</th><th>Puesto</th><th>Tipo</th><th>Franja</th><th>Necesarios</th><th>Asignados</th><th>Resultado</th><th>Minutos-persona sin cubrir</th><th><span class="sr-only">Acciones</span></th></tr></thead><tbody>${coverage.map((c,ci)=>`<tr><td>${escapeHtml(displayDate(c.fecha,{weekday:"short",day:"2-digit",month:"2-digit"}))}</td><td>${escapeHtml(c.puesto||"Todos")}</td><td>${escapeHtml(needOriginText(c))}</td><td>${escapeHtml(c.desde)}–${escapeHtml(c.hasta)}</td><td>${Number(c.minimo)}${c.maximo==null?"":`–${Number(c.maximo)}`}</td><td>${Number(c.asignados)}</td><td><span class="coverage-state ${c.estado==="correcto"?"good":c.estado==="falta"?"bad":"warn"}">${c.estado==="correcto"?"Correcto":c.estado==="falta"?`Faltan ${Number(c.falta)}`:c.estado==="falta_potencial"?`Falta potencial ${Number(c.falta)}`:`Sobran ${Number(c.exceso)}`}</span></td><td>${Number(c.minutosSinCubrir||0)}</td><td>${c.estado==="falta"?`<button class="button" type="button" data-action="find-alternatives" data-index="${ci}" ${alternativesBlocked()?"disabled":""}>Ver alternativas</button>`:""}</td></tr>`).join("")}</tbody></table></div>`:`<div class="notice info">No hay franjas de cobertura configuradas para esta semana.</div>`}${state.cuadrante?.validacion?.pausasSinPosicion?`<div class="notice warn">Hay pausas cuya posición no está configurada. Se excluyeron de la cobertura; cualquier déficit marcado como potencial necesita revisión.</div>`:""}<p class="hint">El cálculo divide cada franja en los cambios exactos de turno y usa el intervalo configurado para presentar los resultados. Tras editar, vuelve a guardar para actualizar esta comprobación.</p></section>`:`<section class="section coverage-summary"><h3>Cobertura</h3><div class="notice warn">Todavía no hay una comprobación guardada. Configura las franjas en el asistente y guarda el borrador.</div></section>`;
+    const editorHtml=(state.editor?renderEditor():"")+(state.rejectEditor?renderRejectDialog():"")+(state.alternatives?renderAlternativesDialog():"");
     const apiConfigured=!!window.__CUADRA_PRO_API_URL;
     const absenceCells=weekAbsenceCells();
     const unreadable=(state.team||[]).filter((e)=>e.ausenciasLegibles===false).map((e)=>e.nombre||"Persona sin nombre");
@@ -525,12 +523,12 @@
       ${warningGroupsHtml(conflictList)}
       ${hoursTableHtml(state.cuadrante?.validacion)}
       ${absenceRequestsHtml(apiConfigured)}
-      ${coverageHtml}
+      ${state.weekDirty&&!state.cuadrante?.validacion?`<div class="notice info">Guarda el borrador para buscar alternativas: hay cambios sin guardar y la cobertura se recalcula al guardar.</div>`:""}${coverageHtml}
       <div class="toolbar"><div class="toolbarleft">${state.cuadrante?.revision?`Última revisión guardada: ${state.cuadrante.revision}`:"Sin borrador guardado todavía"}</div><div class="buttons"><button class="button" type="button" data-view="setup">Volver a configuración</button></div></div></section>${editorHtml}`;
   }
   function renderEditor(){
     const ed=state.editor;const roles=state.config.puestos||[];
-    return `<div class="editor-backdrop" role="presentation"><section class="editor-dialog" role="dialog" aria-modal="true" aria-labelledby="editor-title"><div class="panelhead"><div><h2 id="editor-title">Turno · ${escapeHtml(displayDate(ed.fecha,{weekday:"long",day:"2-digit",month:"long"}))}</h2><p>${escapeHtml(ed.nombre||"")}</p></div><button class="button" data-action="close-editor" type="button">Cerrar</button></div>${(()=>{const ab=absenceFor((state.team||[]).find((x)=>x.id===ed.empleadoId),ed.fecha);return ab?`<div class="notice warn">Personal tiene registrada una ausencia este día (${escapeHtml(absenceCellLabels[ab.estadoCelda]||"Ausencia")}). Un turno de trabajo aquí impide publicar.</div>`:"";})()}<div class="field"><label>Tipo de asignación</label><select data-editor="estado"><option value="asignado" ${ed.estado==="asignado"?"selected":""}>Turno de trabajo</option><option value="libre" ${ed.estado==="libre"?"selected":""}>Libre</option><option value="vacaciones" ${ed.estado==="vacaciones"?"selected":""}>Vacaciones</option><option value="ausencia" ${ed.estado==="ausencia"?"selected":""}>Ausencia</option><option value="baja" ${ed.estado==="baja"?"selected":""}>Baja</option><option value="formacion" ${ed.estado==="formacion"?"selected":""}>Formación</option></select></div>${ed.estado==="asignado"?`<div class="segment-list">${ed.tramos.map((t,i)=>`<div class="segment-row"><div class="field"><label>Entrada · tramo ${i+1}</label><input type="time" data-segment="inicio" data-index="${i}" value="${escapeHtml(t.horaInicio||String(t.inicioLocal||"").slice(11,16))}"></div><div class="field"><label>Salida</label><input type="time" data-segment="fin" data-index="${i}" value="${escapeHtml(t.horaFin||String(t.finLocal||"").slice(11,16))}"></div><div class="field"><label>Puesto</label><select data-segment="puestoId" data-index="${i}"><option value="">Sin asignar</option>${roles.map((p)=>`<option value="${escapeHtml(p)}" ${t.puestoId===p?"selected":""}>${escapeHtml(p)}</option>`).join("")}</select></div><button class="button danger" type="button" data-action="delete-segment" data-index="${i}">Quitar tramo</button></div>`).join("")}</div><button class="button" type="button" data-action="add-segment">Añadir tramo (jornada partida)</button><div class="hint">Los tramos permiten turnos partidos y salidas al día siguiente. El cómputo de pausas y descansos se validará en el siguiente paso.</div>`:""}<div class="field" style="margin-top:14px"><label>Comentario visible en planificación</label><input data-editor="comentario" maxlength="500" value="${escapeHtml(ed.comentario||"")}"></div><label class="field"><input type="checkbox" data-editor="bloqueado" ${ed.bloqueado?"checked":""}> Bloquear esta celda</label><div class="toolbar"><div></div><div class="buttons"><button class="button danger" type="button" data-action="remove-cell">Quitar asignación</button><button class="button primary" type="button" data-action="apply-cell">Aplicar al borrador</button></div></div></section></div>`;
+    return `<div class="editor-backdrop" role="presentation"><section class="editor-dialog" role="dialog" aria-modal="true" aria-labelledby="editor-title"><div class="panelhead"><div><h2 id="editor-title">Turno · ${escapeHtml(displayDate(ed.fecha,{weekday:"long",day:"2-digit",month:"long"}))}</h2><p>${escapeHtml(ed.nombre||"")}</p></div><button class="button" data-action="close-editor" type="button">Cerrar</button></div>${(()=>{const ab=absenceFor((state.team||[]).find((x)=>x.id===ed.empleadoId),ed.fecha);return ab?`<div class="notice warn">Personal tiene registrada una ausencia este día (${escapeHtml(absenceCellLabels[ab.estadoCelda]||"Ausencia")}). Un turno de trabajo aquí impide publicar.</div>`:"";})()}<div class="field"><label>Tipo de asignación</label><select data-editor="estado"><option value="asignado" ${ed.estado==="asignado"?"selected":""}>Turno de trabajo</option><option value="libre" ${ed.estado==="libre"?"selected":""}>Libre</option><option value="vacaciones" ${ed.estado==="vacaciones"?"selected":""}>Vacaciones</option><option value="ausencia" ${ed.estado==="ausencia"?"selected":""}>Ausencia</option><option value="baja" ${ed.estado==="baja"?"selected":""}>Baja</option><option value="formacion" ${ed.estado==="formacion"?"selected":""}>Formación</option></select></div>${ed.estado==="asignado"?`<div class="segment-list">${ed.tramos.map((t,i)=>`<div class="segment-row"><div class="field"><label>Entrada · tramo ${i+1}</label><input type="time" data-segment="inicio" data-index="${i}" value="${escapeHtml(t.horaInicio||String(t.inicioLocal||"").slice(11,16))}"></div><div class="field"><label>Salida</label><input type="time" data-segment="fin" data-index="${i}" value="${escapeHtml(t.horaFin||String(t.finLocal||"").slice(11,16))}"></div><div class="field"><label>Puesto</label><select data-segment="puestoId" data-index="${i}"><option value="">Sin asignar</option>${roles.map((p)=>`<option value="${escapeHtml(p)}" ${t.puestoId===p?"selected":""}>${escapeHtml(p)}</option>`).join("")}</select></div><div class="buttons"><button class="button" type="button" data-action="find-substitute-segment" data-index="${i}" ${substituteBlocked(t)?"disabled":""}>Buscar sustituto</button><button class="button danger" type="button" data-action="delete-segment" data-index="${i}">Quitar tramo</button></div></div>`).join("")}</div><button class="button" type="button" data-action="add-segment">Añadir tramo (jornada partida)</button><div class="hint">Los tramos permiten turnos partidos y salidas al día siguiente. El cómputo de pausas y descansos se validará en el siguiente paso.</div>`:""}<div class="field" style="margin-top:14px"><label>Comentario visible en planificación</label><input data-editor="comentario" maxlength="500" value="${escapeHtml(ed.comentario||"")}"></div><label class="field"><input type="checkbox" data-editor="bloqueado" ${ed.bloqueado?"checked":""}> Bloquear esta celda</label><div class="toolbar"><div></div><div class="buttons"><button class="button danger" type="button" data-action="remove-cell">Quitar asignación</button><button class="button primary" type="button" data-action="apply-cell">Aplicar al borrador</button></div></div></section></div>`;
   }
 
   // Fase 3: ausencias de Personal y solicitudes de ausencia.
@@ -694,7 +692,7 @@
   }
 
   // Fase 4: reglas laborales confirmadas por el Propietario para cada local.
-  function tabsHtml(active){return `<nav class="view-tabs" aria-label="Secciones de CUADRA PRO">${[["setup","Configuración"],["week","Cuadrante semanal"],["rules","Reglas laborales"]].map(([v,l])=>`<button type="button" class="view-tab${v===active?" active":""}" data-view="${v}"${v===active?' aria-current="page"':""}>${l}</button>`).join("")}</nav>`;}
+  function tabsHtml(active){return `<nav class="view-tabs" aria-label="Secciones de CUADRA PRO">${[["setup","Configuración"],["week","Cuadrante semanal"],["hours","Control de horas"],["rules","Reglas laborales"]].map(([v,l])=>`<button type="button" class="view-tab${v===active?" active":""}" data-view="${v}"${v===active?' aria-current="page"':""}>${l}</button>`).join("")}</nav>`;}
   const ruleAmbitoLabels={legal:"Legal",convenio:"Convenio",interna:"Interna del local"};
   const ruleStateLabels={verificada:"Confirmada",pendiente:"Pendiente",no_aplicable:"No aplica"};
   const ruleParamLabels={minutosMinimos:"Descanso mínimo entre jornadas",minutosMaximos:"Trabajo efectivo máximo al día",umbralMinutos:"Trabajo seguido a partir del cual hay pausa",pausaMinutos:"Pausa mínima",periodoDias:"Periodo de cómputo",diasLibresMinimos:"Días libres mínimos en el periodo",minutosContinuosMinimos:"Descanso seguido mínimo en el periodo",diasLaborablesSemana:"Días laborables por semana",formacionComputa:"La formación sin horas cuenta como ausencia"};
@@ -836,11 +834,220 @@
     f.referenciaUsada=true;state.notice=null;render();
   }
 
+
+  // Fase 6: necesidades por tipo, mapa de cobertura, alternativas y control de horas.
+  const needKindLabels={general:"Cada semana",temporada:"Temporada",especial:"Día concreto"};
+  function isoDateValid(v){if(!/^\d{4}-\d{2}-\d{2}$/.test(String(v||"")))return false;const d=new Date(`${v}T12:00:00`);return !Number.isNaN(d.getTime())&&isoDate(d)===v;}
+  function needKind(n){return n?._tipo||(n?.fecha?"especial":(n?.vigenteDesde||n?.vigenteHasta)?"temporada":"general");}
+  function normalizeNeed(n){
+    const kind=needKind(n);const out={...n,_tipo:kind};
+    if(kind==="especial"){delete out.diaSemana;delete out.vigenteDesde;delete out.vigenteHasta;out.fecha=out.fecha||"";}
+    else{delete out.fecha;out.diaSemana=Number(out.diaSemana)||1;if(kind==="general"){delete out.vigenteDesde;delete out.vigenteHasta;}else{out.vigenteDesde=out.vigenteDesde||"";out.vigenteHasta=out.vigenteHasta||"";}}
+    return out;
+  }
+  function needForServer(n){const out=normalizeNeed(n);delete out._tipo;const label=String(out.etiqueta||"").trim();if(label)out.etiqueta=label;else delete out.etiqueta;return out;}
+  function needOriginText(c){const label=needKindLabels[c?.origen]||"Cada semana";return c?.etiqueta?`${label} · ${c.etiqueta}`:label;}
+  function needRowHtml(n,i,puestos){
+    const kind=needKind(n);const num=i+1;
+    const when=kind==="especial"
+      ?`<input class="compact" type="date" data-need-field="fecha" data-index="${i}" value="${escapeHtml(n.fecha||"")}" aria-label="Fecha del día concreto · necesidad ${num}">`
+      :`<select class="compact" data-need-field="diaSemana" data-index="${i}" aria-label="Día de la semana · necesidad ${num}">${dayNames.map((name,j)=>`<option value="${j+1}" ${Number(n.diaSemana)===j+1?"selected":""}>${name}</option>`).join("")}</select>`;
+    const season=kind==="temporada"
+      ?`<div class="season-range"><input class="compact" type="date" data-need-field="vigenteDesde" data-index="${i}" value="${escapeHtml(n.vigenteDesde||"")}" aria-label="Inicio de la temporada · necesidad ${num}"><input class="compact" type="date" data-need-field="vigenteHasta" data-index="${i}" value="${escapeHtml(n.vigenteHasta||"")}" aria-label="Fin de la temporada · necesidad ${num}"></div>`
+      :`<span class="muted-dash" aria-hidden="true">—</span>`;
+    return `<tr data-necesidad="${i}"><td><select class="compact" data-need-field="tipo" data-index="${i}" aria-label="Tipo · necesidad ${num}">${Object.entries(needKindLabels).map(([v,l])=>`<option value="${v}" ${kind===v?"selected":""}>${l}</option>`).join("")}</select></td><td>${when}</td><td>${season}</td><td><select class="compact" data-need-field="puesto" data-index="${i}" aria-label="Puesto · necesidad ${num}">${puestos.map((p)=>`<option ${n.puesto===p?"selected":""}>${escapeHtml(p)}</option>`).join("")}</select></td><td><input class="compact" type="time" data-need-field="desde" data-index="${i}" value="${escapeHtml(n.desde)}" aria-label="Desde · necesidad ${num}"></td><td><input class="compact" type="time" data-need-field="hasta" data-index="${i}" value="${escapeHtml(n.hasta)}" aria-label="Hasta · necesidad ${num}"></td><td><input class="compact" type="number" min="0" max="99" data-need-field="minimo" data-index="${i}" value="${Number(n.minimo)||0}" aria-label="Mínimo de personas · necesidad ${num}"></td><td><input class="compact" type="number" min="0" max="99" data-need-field="maximo" data-index="${i}" value="${n.maximo==null?"":Number(n.maximo)}" aria-label="Máximo de personas · necesidad ${num}"></td><td><input class="compact" data-need-field="etiqueta" data-index="${i}" maxlength="60" value="${escapeHtml(n.etiqueta||"")}" placeholder="Opcional" aria-label="Etiqueta · necesidad ${num}"></td><td><button class="button danger" type="button" data-action="delete-need" data-index="${i}">Quitar</button></td></tr>`;
+  }
+  function needsSectionHtml(puestos,needs){
+    return `<div class="section" data-necesidades><h3>Necesidades por franja</h3><p>Cada necesidad es de uno de estos tipos. <strong>Cada semana</strong>: se repite todas las semanas ese día. <strong>Temporada</strong>: solo entre dos fechas; ese día sustituye a las de cada semana. <strong>Día concreto</strong>: una fecha (un festivo, un evento); ese día sustituye a todas las demás. La etiqueta sirve para reconocerla en los avisos, por ejemplo «Verano» o «Fiestas del barrio».</p><div class="tablewrap"><table><thead><tr><th>Tipo</th><th>Día o fecha</th><th>Temporada</th><th>Puesto</th><th>Desde</th><th>Hasta</th><th>Mínimo</th><th>Máximo</th><th>Etiqueta</th><th><span class="sr-only">Acciones</span></th></tr></thead><tbody>
+        ${needs.map((n,i)=>needRowHtml(n,i,puestos)).join("") || `<tr><td colspan="10"><div class="empty">No hay necesidades configuradas. Añade las franjas reales para poder calcular cobertura.</div></td></tr>`}
+      </tbody></table></div><p class="mobile-help">Desliza la tabla horizontalmente para editar todas las columnas.</p><div class="toolbar"><div class="toolbarleft">La franja final debe ser posterior a la inicial. Si cruza medianoche, define una franja separada.</div><div class="buttons"><button class="button" type="button" data-action="add-need">Añadir franja</button></div></div></div>`;
+  }
+  function clockMinutes(v){const m=/^(\d{2}):(\d{2})$/.exec(String(v||""));return m?Number(m[1])*60+Number(m[2]):null;}
+  function coverageMapHtml(coverage){
+    const interval=[15,30,60].includes(Number(state.config.intervaloCoberturaMin))?Number(state.config.intervaloCoberturaMin):30;
+    const puestos=[...new Set(coverage.map((c)=>c.puesto).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es"));
+    const filtro=puestos.includes(state.mapPuesto)?state.mapPuesto:"";
+    const items=coverage.map((c)=>{const a=clockMinutes(c.desde),b0=clockMinutes(c.hasta);return a==null||b0==null?null:{...c,a,b:b0<=a?1440:b0};}).filter((c)=>c&&(!filtro||c.puesto===filtro));
+    if(!items.length)return "";
+    const first=Math.floor(Math.min(...items.map((c)=>c.a))/interval)*interval,last=Math.ceil(Math.max(...items.map((c)=>c.b))/interval)*interval;
+    const dates=Array.from({length:7},(_,k)=>addIsoDays(state.weekStart,k));
+    const slots=[];for(let m=first;m<last;m+=interval)slots.push(m);
+    const cell=(m,d)=>{
+      const hits=items.filter((c)=>c.fecha===d&&c.a<m+interval&&m<c.b);const hora=minuteTime(m);
+      if(!hits.length)return `<td class="heat-none" data-hora="${hora}" data-fecha="${d}" title="Sin necesidad configurada" aria-label="Sin necesidad configurada"><span aria-hidden="true">—</span></td>`;
+      const porPuesto={};hits.forEach((c)=>{const p=porPuesto[c.puesto||""]||={falta:0,exceso:0,revisar:false};if(c.estado==="falta")p.falta=Math.max(p.falta,Number(c.falta)||0);if(c.estado==="exceso")p.exceso=Math.max(p.exceso,Number(c.exceso)||0);if(c.estado==="falta_potencial")p.revisar=true;});
+      const falta=Object.values(porPuesto).reduce((x,p)=>x+p.falta,0),exceso=Object.values(porPuesto).reduce((x,p)=>x+p.exceso,0),revisar=Object.values(porPuesto).some((p)=>p.revisar);
+      const [cls,text]=falta?["heat-bad",`Falta ${falta}`]:revisar?["heat-warn","Revisar"]:exceso?["heat-warn",`Sobra ${exceso}`]:["heat-good","Bien"];
+      const title=hits.map((c)=>`${c.puesto||"Todos"} ${c.desde}–${c.hasta}: ${c.estado==="falta"?`faltan ${Number(c.falta)}`:c.estado==="exceso"?`sobran ${Number(c.exceso)}`:c.estado==="falta_potencial"?"depende de una pausa sin posición":"cubierto"} (${needOriginText(c)})`).join(" · ");
+      return `<td class="${cls}" data-hora="${hora}" data-fecha="${d}" title="${escapeHtml(title)}">${text}</td>`;
+    };
+    return `<div class="heatmap-block" data-mapa-cobertura><div class="heatmap-head"><h4>Mapa de cobertura</h4><label class="heatmap-filter">Puesto <select class="compact" data-mapa-puesto aria-label="Puesto del mapa de cobertura"><option value="">Todos los puestos</option>${puestos.map((p)=>`<option value="${escapeHtml(p)}" ${p===filtro?"selected":""}>${escapeHtml(p)}</option>`).join("")}</select></label></div><div class="tablewrap" tabindex="0" role="region" aria-label="Mapa de cobertura por hora"><table class="heatmap"><thead><tr><th scope="col">Hora</th>${dates.map((d)=>`<th scope="col">${escapeHtml(displayDate(d))}</th>`).join("")}</tr></thead><tbody>${slots.map((m)=>`<tr><th scope="row">${minuteTime(m)}</th>${dates.map((d)=>cell(m,d)).join("")}</tr>`).join("")}</tbody></table></div><p class="heat-legend"><span class="heat-key heat-good">Bien</span><span class="heat-key heat-bad">Falta</span><span class="heat-key heat-warn">Sobra o revisar</span><span class="heat-key heat-none">— Sin necesidad</span> Cada casilla es un intervalo de ${interval} minutos. Pasa el ratón o mantén pulsada una casilla para ver las franjas.</p></div>`;
+  }
+  function alternativesBlocked(){return !state.cuadrante?.cuadranteId||state.weekDirty||weekReadOnly()||currentIsPublished();}
+  function alternativesHintHtml(){
+    if(currentIsPublished())return `<div class="notice info">Las alternativas se buscan sobre un borrador: cambia algo y guarda para crear uno.</div>`;
+    if(state.weekDirty)return `<div class="notice info">Guarda el borrador para buscar alternativas: hay cambios sin guardar.</div>`;
+    return "";
+  }
+  function substituteBlocked(t){return alternativesBlocked()||!t?.horaInicioOriginal||!t?.horaFinOriginal;}
+  function alternativesError(message){
+    const m=String(message||"");
+    if(/function .* does not exist|schema cache|cp_alternativas_turno/i.test(m))return "La búsqueda de alternativas todavía no está activada en este entorno.";
+    if(/revision_desactualizada/.test(m))return "Otra persona ha cambiado este cuadrante. Vuelve a cargar la semana antes de buscar alternativas.";
+    if(/requiere_borrador/.test(m))return "Las alternativas se buscan sobre un borrador: cambia algo y guarda para crear uno.";
+    if(/no_autorizado/.test(m))return "No tienes permiso para buscar alternativas en este local.";
+    if(/hora_invalida|periodo_invalido|hora_local_inexistente/.test(m))return "Esa franja no se puede comprobar. Revisa las horas del turno.";
+    if(/configuracion_local_requerida/.test(m))return "Guarda primero la configuración del local.";
+    return "No se han podido buscar alternativas. Inténtalo otra vez.";
+  }
+  async function requestAlternatives(ctx){
+    state.alternatives={...ctx,loading:true,data:null,error:null};state.notice=null;render();focusAlternatives();
+    const client=getClient();
+    if(!client){state.alternatives.loading=false;state.alternatives.error="La sesión de La Suite ya no está disponible.";render();focusAlternatives();return;}
+    const seq=(state.alternativesSeq=(state.alternativesSeq||0)+1);
+    let result;
+    try{
+      result=await client.rpc("cp_alternativas_turno",{p_empresa_id:empresaId,p_local_id:localId,p_cuadrante_id:state.cuadrante.cuadranteId,p_revision_esperada:Number(state.cuadrante.revision||0),
+        p_fecha:ctx.fecha,p_desde:ctx.desde,p_hasta:ctx.hasta,p_puesto:ctx.puesto||null,p_excluir_empleado_id:ctx.excluir||null});
+    }catch{result={error:{message:"red"}};}
+    if(seq!==state.alternativesSeq||!state.alternatives)return;
+    state.alternatives.loading=false;
+    if(result.error){state.alternatives.error=result.error.message==="red"?"Se ha perdido la conexión. Inténtalo otra vez.":alternativesError(result.error.message);}
+    else state.alternatives.data=result.data||{candidatos:[]};
+    render();focusAlternatives();
+  }
+  function focusAlternatives(){const d=root.querySelector("[data-alternativas]");if(!d)return;(d.querySelector('[data-action="alternative-pick"]')||d.querySelector('[data-action="close-alternatives"]'))?.focus();}
+  function openCoverageAlternatives(index){
+    const c=(state.cuadrante?.validacion?.cobertura||[])[index];
+    if(!c||alternativesBlocked())return;
+    requestAlternatives({mode:"cubrir",fecha:String(c.fecha).slice(0,10),desde:c.desde,hasta:c.hasta,puesto:c.puesto||null,excluir:null,etiqueta:c.etiqueta||null,origen:c.origen||null,returnFocus:`[data-action="find-alternatives"][data-index="${index}"]`});
+  }
+  function openSubstituteAlternatives(index){
+    collectEditor();const ed=state.editor;const t=ed?.tramos?.[index];if(!ed||!t)return;
+    if(substituteBlocked(t))return;
+    if(t.horaInicio!==t.horaInicioOriginal||t.horaFin!==t.horaFinOriginal)return showNotice("warn","Aplica y guarda el turno antes de buscarle sustituto.");
+    const employee=(state.team||[]).find((e)=>e.id===ed.empleadoId);
+    const editor=state.editor;state.editor=null;
+    requestAlternatives({mode:"sustituir",fecha:ed.fecha,desde:t.horaInicio,hasta:t.horaFin,puesto:t.puestoId||employee?.puesto||null,excluir:ed.empleadoId,excluirNombre:ed.nombre||employee?.nombre||"",segmento:index,editor,returnFocus:`[data-action="find-substitute-segment"][data-index="${index}"]`});
+  }
+  function closeAlternatives(){const ctx=state.alternatives;state.alternatives=null;state.alternativesSeq=(state.alternativesSeq||0)+1;if(ctx?.editor)state.editor=ctx.editor;render();if(ctx?.returnFocus)root.querySelector(ctx.returnFocus)?.focus();}
+  function weekHoursText(h){if(!h||h.minutosObjetivo==null||h.diferenciaMinutos==null)return "";const d=Number(h.diferenciaMinutos);return d<0?`Con este turno: ${hoursText(-d)} por debajo de su jornada semanal`:d>0?`Con este turno: ${hoursText(d)} por encima de su jornada semanal`:"Con este turno: justo su jornada semanal";}
+  function renderAlternativesDialog(){
+    const ctx=state.alternatives;const data=ctx.data;
+    const franja=`${displayDate(ctx.fecha,{weekday:"short",day:"2-digit",month:"2-digit"})} · ${ctx.desde}–${ctx.hasta}${ctx.puesto?` · ${ctx.puesto}`:""}`;
+    const title=ctx.mode==="sustituir"?`Sustituir a ${ctx.excluirNombre||"esta persona"}`:"Alternativas para cubrir la franja";
+    const list=(data?.candidatos||[]).map((c)=>`<li class="alt-item${c.apto?"":" alt-no"}" data-candidato="${escapeHtml(c.empleadoId)}"><div class="alt-main"><strong>${escapeHtml(c.nombre||"Persona sin nombre")}</strong><span class="coverage-state ${c.apto?"good":"bad"}">${c.apto?"Puede cubrirlo":"No puede cubrirlo"}</span></div>${c.apto&&Number(c.mejoraCoberturaMinutos)>0?`<p>Cubre ${escapeHtml(hoursText(c.mejoraCoberturaMinutos))} que faltan.</p>`:""}${weekHoursText(c.horasSemana)?`<p>${escapeHtml(weekHoursText(c.horasSemana))}.</p>`:""}${(c.motivos||[]).length?`<ul class="alt-reasons">${c.motivos.map((m)=>`<li>${escapeHtml(m.texto||m.codigo)}</li>`).join("")}</ul>`:""}${(c.avisos||[]).length?`<ul class="alt-warnings">${c.avisos.map((m)=>`<li>${escapeHtml(m.texto||m.codigo)}</li>`).join("")}</ul>`:""}${c.apto?`<div class="buttons"><button class="button primary" type="button" data-action="alternative-pick" data-employee="${escapeHtml(c.empleadoId)}">${ctx.mode==="sustituir"?"Elegir como sustituto":"Añadir al borrador"}</button></div>`:""}</li>`).join("");
+    const body=ctx.loading?`<div class="notice info" role="status">Buscando personas que puedan cubrirlo…</div>`
+      :ctx.error?`<div class="notice error" role="alert">${escapeHtml(ctx.error)}</div>`
+      :list?`<ul class="alt-list">${list}</ul>`:`<div class="empty">No hay nadie más en este local para esa franja.</div>`;
+    const pend=(data?.pendientes||[]).length?`<p class="hint">Todavía no se comprueba: ${escapeHtml(joinList(data.pendientes))}.</p>`:"";
+    return `<div class="editor-backdrop" role="presentation"><section class="editor-dialog" role="dialog" aria-modal="true" aria-labelledby="alt-title" data-alternativas><div class="panelhead"><div><h2 id="alt-title">${escapeHtml(title)}</h2><p>${escapeHtml(franja)}${ctx.etiqueta?` · ${escapeHtml(ctx.etiqueta)}`:""}</p></div><button class="button" type="button" data-action="close-alternatives">Cerrar</button></div>${body}${pend}${data?.nota?`<p class="hint">${escapeHtml(data.nota)}</p>`:""}</section></div>`;
+  }
+  function pickAlternative(employeeId){
+    const ctx=state.alternatives;const cand=(ctx?.data?.candidatos||[]).find((c)=>c.empleadoId===employeeId&&c.apto);
+    if(!ctx||!cand||!state.cuadrante)return;
+    const assignments=state.cuadrante.asignaciones||(state.cuadrante.asignaciones=[]);
+    if(ctx.mode==="sustituir"){
+      const prev=assignments.find((a)=>a.empleadoId===ctx.excluir&&a.fecha===ctx.fecha);
+      if(prev){prev.tramos=(prev.tramos||[]).filter((_,k)=>k!==ctx.segmento);if(!prev.tramos.length)state.cuadrante.asignaciones=assignments.filter((a)=>a!==prev);}
+    }
+    const endDate=ctx.hasta<=ctx.desde?addIsoDays(ctx.fecha,1):ctx.fecha;
+    const tramo={inicioLocal:`${ctx.fecha}T${ctx.desde}:00`,finLocal:`${endDate}T${ctx.hasta}:00`,instanteConservado:false,minutosEfectivos:null,puestoId:ctx.puesto||null,pausaMinutos:0,pausaRemunerada:false,aportaCobertura:true};
+    const list=state.cuadrante.asignaciones;const found=list.find((a)=>a.empleadoId===employeeId&&a.fecha===ctx.fecha);
+    if(found&&found.estado==="asignado")found.tramos=[...(found.tramos||[]),tramo].sort((x,y)=>String(x.inicioLocal).localeCompare(String(y.inicioLocal)));
+    else if(found){found.estado="asignado";found.tramos=[tramo];}
+    else list.push({empleadoId:employeeId,fecha:ctx.fecha,estado:"asignado",comentario:"",plantillaId:null,bloqueado:false,tramos:[tramo]});
+    invalidateProposal();
+    state.cuadrante={...state.cuadrante,validacion:null};state.weekDirty=true;state.alternatives=null;state.editor=null;
+    state.notice={kind:"warn",message:`${cand.nombre||"La persona"} ${ctx.mode==="sustituir"?`sustituye a ${ctx.excluirNombre||"la otra persona"}`:"queda añadida"} de ${ctx.desde} a ${ctx.hasta} en el borrador. Guarda el borrador para comprobarlo.`};
+    render();
+  }
+
+  // Control de horas: planificado publicado frente a lo fichado en el local.
+  const hoursStateLabels={libre:"Libre",vacaciones:"Vacaciones",ausencia:"Ausencia",baja:"Baja",formacion:"Formación"};
+  function signedHours(m){const n=Math.round(Number(m)||0);return n===0?"0 h":`${n<0?"−":"+"}${hoursText(n)}`;}
+  function hoursError(message){
+    const m=String(message||"");
+    if(/function .* does not exist|schema cache|cp_leer_control_horas/i.test(m))return "El control de horas todavía no está activado en este entorno.";
+    if(/no_autorizado/.test(m))return "No tienes permiso para ver el control de horas de este local.";
+    if(/periodo_invalido/.test(m))return "Ese periodo no se puede consultar. Elige otra semana.";
+    if(/configuracion_local_requerida/.test(m))return "Guarda primero la configuración del local.";
+    return "No se ha podido cargar el control de horas. Inténtalo otra vez.";
+  }
+  async function loadHours({keepMessage=false}={}){
+    state.view="hours";state.hoursWeekStart=state.hoursWeekStart||mondayIso(new Date());state.hoursLoading=true;state.hoursError=null;state.notice=null;
+    if(!keepMessage)state.toleranceMessage=null;
+    render();
+    const client=getClient();
+    if(!client){state.hoursLoading=false;state.hoursError="La sesión de La Suite ya no está disponible.";render();return;}
+    const seq=(state.hoursSeq=(state.hoursSeq||0)+1);const desde=state.hoursWeekStart,hasta=addIsoDays(desde,6);
+    let result;
+    try{result=await client.rpc("cp_leer_control_horas",{p_empresa_id:empresaId,p_local_id:localId,p_desde:desde,p_hasta:hasta});}
+    catch{result={error:{message:"red"}};}
+    if(seq!==state.hoursSeq)return;
+    state.hoursLoading=false;
+    if(result.error){state.hours=null;state.hoursError=result.error.message==="red"?"Se ha perdido la conexión. Inténtalo otra vez.":hoursError(result.error.message);}
+    else{state.hours=result.data||null;state.toleranceForm=null;}
+    render();
+  }
+  function toleranceMessageHtml(){const n=state.toleranceMessage;return n?`<div class="notice ${escapeHtml(n.kind)}" role="${n.kind==="error"||n.kind==="warn"?"alert":"status"}">${escapeHtml(n.message)}</div>`:"";}
+  async function saveTolerance(){
+    const read=(k)=>String(root.querySelector(`[data-tolerancia="${k}"]`)?.value??"").trim();
+    const entrada=read("entrada"),salida=read("salida");
+    const valid=(v)=>/^\d{1,3}$/.test(v)&&Number(v)<=120;
+    if(!valid(entrada)||!valid(salida)){state.toleranceForm={entrada,salida};state.toleranceMessage={kind:"warn",message:"Indica la tolerancia en minutos, entre 0 y 120, para la entrada y para la salida."};render();return;}
+    const client=getClient();if(!client){state.toleranceMessage={kind:"error",message:"La sesión de La Suite ya no está disponible."};render();return;}
+    state.toleranceSaving=true;render();
+    let result;
+    try{result=await client.rpc("cp_guardar_tolerancia_fichaje",{p_empresa_id:empresaId,p_local_id:localId,p_entrada_minutos:Number(entrada),p_salida_minutos:Number(salida),p_revision_esperada:Number(state.hours?.tolerancia?.revision||0)});}
+    catch{result={error:{message:"red"}};}
+    state.toleranceSaving=false;
+    if(result.error){
+      const m=String(result.error.message||"");
+      if(/revision_desactualizada/.test(m)){state.toleranceMessage={kind:"warn",message:"Otra persona cambió la tolerancia mientras la editabas. Se ha vuelto a leer; revisa los valores y guarda de nuevo."};await loadHours({keepMessage:true});return;}
+      state.toleranceForm={entrada,salida};
+      state.toleranceMessage={kind:"error",message:m==="red"?"Se ha perdido la conexión y no se ha guardado la tolerancia.":/no_autorizado/.test(m)?"No tienes permiso para cambiar la tolerancia de este local.":/function .* does not exist|schema cache/i.test(m)?"El control de horas todavía no está activado en este entorno.":"No se ha guardado la tolerancia. Inténtalo otra vez."};
+      render();return;
+    }
+    state.toleranceMessage={kind:"ok",message:`Tolerancia guardada: ${Number(entrada)} min en la entrada y ${Number(salida)} min en la salida.`};
+    await loadHours({keepMessage:true});
+  }
+  function tolerancePanelHtml(h){
+    const t=h?.tolerancia||{};const f=state.toleranceForm||{};
+    const val=(k,v)=>escapeHtml(f[k]??(v==null?"":String(v)));
+    const estado=t.configurada?`Tolerancia: ${Number(t.entradaMinutos)} min en la entrada y ${Number(t.salidaMinutos)} min en la salida. Las diferencias menores no se avisan.`:"Sin tolerancia configurada: se avisa de cualquier diferencia con la hora planificada.";
+    return `<section class="section tolerance-panel" data-tolerancia-panel aria-labelledby="cp-tol-titulo"><h3 id="cp-tol-titulo">Tolerancia de fichaje</h3><p>${escapeHtml(estado)}</p><div class="grid"><div class="field"><label for="cp-tol-entrada">Entrada (minutos)</label><input id="cp-tol-entrada" type="number" min="0" max="120" step="1" inputmode="numeric" data-tolerancia="entrada" value="${val("entrada",t.entradaMinutos)}"></div><div class="field"><label for="cp-tol-salida">Salida (minutos)</label><input id="cp-tol-salida" type="number" min="0" max="120" step="1" inputmode="numeric" data-tolerancia="salida" value="${val("salida",t.salidaMinutos)}"></div></div>${toleranceMessageHtml()}<div class="buttons section-actions"><button class="button primary" type="button" data-action="save-tolerance" ${state.toleranceSaving?"disabled":""}>${state.toleranceSaving?"Guardando…":"Guardar tolerancia"}</button></div></section>`;
+  }
+  function punchText(f){return `${f.entrada||"—"}–${f.salida||"sin salida"}${f.fechaSalida&&f.fechaSalida>String(f.fechaEntrada||"")&&f.salida&&f.entrada&&f.salida<f.entrada?" (día siguiente)":""}${f.manual?" (manual)":""}`;}
+  function hoursView(){
+    const start=state.hoursWeekStart||mondayIso(new Date()),end=addIsoDays(start,6);const h=state.hours;
+    const bar=`<div class="weekbar"><div class="buttons"><button class="button" type="button" data-action="hours-prev" ${state.hoursLoading?"disabled":""}>← Semana anterior</button><button class="button" type="button" data-action="hours-now" ${state.hoursLoading?"disabled":""}>Esta semana</button><button class="button" type="button" data-action="hours-next" ${state.hoursLoading?"disabled":""}>Siguiente semana →</button></div><strong>${escapeHtml(displayDate(start))} — ${escapeHtml(displayDate(end))}</strong></div>`;
+    const head=`<div class="panelhead"><div><h2>Control de horas</h2><p>Compara los turnos publicados con los fichajes de este local. Solo consulta: aquí no se cambia ningún fichaje.</p></div></div>`;
+    if(state.hoursLoading)return `<section class="panel rota-panel">${head}${bar}<div class="empty" role="status">Cargando el control de horas…</div></section>`;
+    if(state.hoursError)return `<section class="panel rota-panel">${head}${bar}<div class="notice error" role="alert">${escapeHtml(state.hoursError)}</div></section>`;
+    if(!h)return `<section class="panel rota-panel">${head}${bar}</section>`;
+    const names=Object.fromEntries((h.personas||[]).map((p)=>[p.empleadoId,p.nombre||"Persona sin nombre"]));
+    const naranja=Number(h.resumen?.naranja||0),azul=Number(h.resumen?.azul||0);
+    const resumen=`<div class="hours-summary" role="status"><span class="coverage-state ${naranja?"warn":"good"}">${naranja===1?"1 alerta para revisar":`${naranja} alertas para revisar`}</span><span class="coverage-state info">${azul===1?"1 aviso informativo":`${azul} avisos informativos`}</span></div>`;
+    const weeks=(h.semanas||[]).slice().sort((a,b)=>String(a.semanaInicio).localeCompare(String(b.semanaInicio))||String(names[a.empleadoId]).localeCompare(String(names[b.empleadoId]),"es"));
+    const weeksHtml=weeks.length?`<section class="section"><h3>Horas de la semana</h3><div class="tablewrap" tabindex="0" role="region" aria-label="Horas de la semana por persona"><table data-horas-semanas><thead><tr><th>Persona</th><th>Semana</th><th>Planificado</th><th>Fichado</th><th>Diferencia</th><th>Jornada del contrato</th></tr></thead><tbody>${weeks.map((s)=>`<tr data-persona="${escapeHtml(s.empleadoId)}"><td class="dayname">${escapeHtml(names[s.empleadoId]||"Persona sin nombre")}</td><td>${escapeHtml(shortDate(s.semanaInicio))}–${escapeHtml(shortDate(s.semanaFin))}</td><td>${escapeHtml(hoursText(s.minutosEfectivosPlanificados))}</td><td>${s.minutosFichados==null?"No se compara: ficha de otro local":escapeHtml(hoursText(s.minutosFichados))}</td><td>${s.diferenciaFichadoMinutos==null?"—":escapeHtml(signedHours(s.diferenciaFichadoMinutos))}</td><td>${s.minutosObjetivo==null?"Sin contrato":escapeHtml(hoursText(s.minutosObjetivo))}</td></tr>`).join("")}</tbody></table></div><p class="hint">Planificado: tiempo de trabajo efectivo de los turnos publicados. Fichado: suma de las parejas de entrada y salida. La diferencia compara lo fichado con la presencia planificada.</p></section>`:"";
+    const sev=(i)=>i.severidad==="naranja"?`<span class="hours-flag warn">Revisar</span>`:`<span class="hours-flag info">Información</span>`;
+    const allDays=(h.dias||[]).slice().sort((a,b)=>String(a.fecha).localeCompare(String(b.fecha))||String(names[a.empleadoId]).localeCompare(String(names[b.empleadoId]),"es"));
+    const days=state.hoursOnlyAlerts?allDays.filter((d)=>(d.incidencias||[]).some((i)=>i.severidad==="naranja")):allDays;
+    const planned=(d)=>d.planificacion!=="publicada"?"Sin cuadrante publicado":d.estadoPlanificado==="asignado"?`${d.inicioPlanificado||"—"}–${d.finPlanificado||"—"}`:hoursStateLabels[d.estadoPlanificado]||"Sin turno";
+    const daysHtml=allDays.length?`<section class="section"><div class="heatmap-head"><h3>Día a día</h3><label class="check-inline"><input type="checkbox" data-horas-solo-alertas ${state.hoursOnlyAlerts?"checked":""}> Solo días para revisar</label></div>${days.length?`<div class="tablewrap" tabindex="0" role="region" aria-label="Fichajes día a día"><table><thead><tr><th>Fecha</th><th>Persona</th><th>Planificado</th><th>Fichajes</th><th>Fichado</th><th>Diferencia</th><th>Alertas</th></tr></thead><tbody>${days.map((d)=>`<tr data-horas-dia><td>${escapeHtml(displayDate(String(d.fecha).slice(0,10),{weekday:"short",day:"2-digit",month:"2-digit"}))}</td><td class="dayname">${escapeHtml(names[d.empleadoId]||"Persona sin nombre")}</td><td>${escapeHtml(planned(d))}</td><td>${(d.fichajes||[]).length?escapeHtml(d.fichajes.map(punchText).join(", ")):"Sin fichajes"}</td><td>${d.minutosFichados==null?"—":escapeHtml(hoursText(d.minutosFichados))}</td><td>${d.diferenciaMinutos==null?"—":escapeHtml(signedHours(d.diferenciaMinutos))}</td><td>${(d.incidencias||[]).length?`<ul class="hours-flags">${d.incidencias.map((i)=>`<li>${sev(i)} ${escapeHtml(i.texto||i.codigo)}</li>`).join("")}</ul>`:"Sin alertas"}</td></tr>`).join("")}</tbody></table></div><p class="mobile-help">Desliza la tabla horizontalmente para ver todas las columnas.</p>`:`<div class="empty">No hay días para revisar en esta semana.</div>`}</section>`
+      :`<div class="empty">No hay turnos publicados ni fichajes en este periodo.</div>`;
+    return `<section class="panel rota-panel">${head}${bar}${resumen}${tolerancePanelHtml(h)}${weeksHtml}${daysHtml}${h.nota?`<p class="hint">${escapeHtml(h.nota)}</p>`:""}</section>`;
+  }
   function render() {
     if (state.busy) { root.innerHTML = `<div class="loading">${state.notice ? escapeHtml(state.notice.message) : "Cargando configuración…"}</div>`; return; }
     if (state.view === "self") { root.innerHTML = renderOwnSchedule(); return; }
     if (state.view === "rules") {
       root.innerHTML = `<div class="shell"><header class="top"><div class="brand"><div class="brandmark" aria-hidden="true">C</div><div><div class="eyebrow">Planificación de equipo</div><h1>CUADRA PRO</h1></div></div><div class="local-pill" title="Local activo">${escapeHtml(state.localName || localId)}</div></header>${tabsHtml("rules")}${rulesView()}</div>`;
+      return;
+    }
+    if (state.view === "hours") {
+      root.innerHTML = `<div class="shell"><header class="top"><div class="brand"><div class="brandmark" aria-hidden="true">C</div><div><div class="eyebrow">Planificación de equipo</div><h1>CUADRA PRO</h1></div></div><div class="local-pill" title="Local activo">${escapeHtml(state.localName || localId)}</div></header>${tabsHtml("hours")}${noticeHtml()}${hoursView()}</div>`;
       return;
     }
     if (state.view === "week") {
@@ -884,8 +1091,9 @@
       if (!need) return;
       let value = el.value;
       if (["diaSemana", "minimo", "maximo"].includes(el.dataset.needField)) value = value === "" ? null : Number(value);
-      need[el.dataset.needField] = value;
+      if (el.dataset.needField === "tipo") need._tipo = value; else need[el.dataset.needField] = value;
     });
+    state.config.necesidades = (state.config.necesidades || []).map(normalizeNeed);
   }
   function validate() {
     const config = state.config;
@@ -899,6 +1107,11 @@
       if (!n.desde || !n.hasta || n.desde >= n.hasta) return "Revisa las franjas de cobertura: la hora de cierre debe ser posterior a la hora de inicio.";
       if (n.maximo != null && Number(n.maximo) < Number(n.minimo)) return "En una franja, el máximo no puede ser menor que el mínimo.";
       if (!n.puesto) return "Selecciona un puesto para cada franja de cobertura.";
+      const kind = needKind(n);
+      if (kind === "especial" && !isoDateValid(n.fecha)) return "Indica la fecha del día concreto en cada necesidad de ese tipo.";
+      if (kind === "temporada" && (!isoDateValid(n.vigenteDesde) || !isoDateValid(n.vigenteHasta))) return "Indica la fecha de inicio y la de fin de cada temporada.";
+      if (kind === "temporada" && n.vigenteHasta < n.vigenteDesde) return "En una temporada, la fecha de fin no puede ser anterior a la de inicio.";
+      if (String(n.etiqueta || "").trim().length > 60) return "La etiqueta de una necesidad puede tener como mucho 60 caracteres.";
     }
     for (const s of config.plantillas || []) {
       if (!s.nombre || !s.codigo || !s.duracionesMinutos?.length || s.duracionesMinutos.length > 4) return "Completa el nombre, el código y los tramos de cada plantilla (máximo cuatro).";
@@ -918,7 +1131,7 @@
       p_revision_esperada: state.revision,
       p_zona_horaria: state.config.zonaHoraria || "Europe/Madrid",
       p_intervalo_cobertura_min: Number(state.config.intervaloCoberturaMin || 30),
-      p_configuracion: state.config
+      p_configuracion: { ...state.config, necesidades: (state.config.necesidades || []).map(needForServer) }
     };
     const { data, error } = await client.rpc("cp_guardar_config_local", payload);
     state.saving = false;
@@ -998,6 +1211,10 @@
     if(el.dataset.contractSelect!=null){selectContract();return;}
     if(el.dataset.bind!=null||el.dataset.shiftField!=null||el.dataset.shiftSegments!=null||el.dataset.shiftTime!=null||el.dataset.shiftOffset!=null||el.dataset.needField!=null)state.configDirty=true;
     if(el.dataset.editor==="estado"){collectEditor();render();return;}
+    if(el.dataset.needField==="tipo"){collect();render();return;}
+    if(el.dataset.mapaPuesto!=null){state.mapPuesto=el.value;render();return;}
+    if(el.dataset.tolerancia!=null){state.toleranceForm={...(state.toleranceForm||{}),[el.dataset.tolerancia]:el.value};return;}
+    if(el.dataset.horasSoloAlertas!=null){state.hoursOnlyAlerts=!!el.checked;render();return;}
     if(el.dataset.shiftSegments!=null){collect();render();return;}
     if (el.dataset.bind === "day-open") {
       setDay(el.dataset.day, "abierto", el.checked);
@@ -1006,7 +1223,7 @@
   }
   function handleClick(event) {
     const view=event.target.closest("[data-view]");
-    if(view){state.notice=null;if(view.dataset.view==="week"){state.weekStart=mondayIso(new Date(`${state.weekStart}T12:00:00`));loadWeek();}else if(view.dataset.view==="rules"){loadRules();}else{state.view="setup";render();}return;}
+    if(view){state.notice=null;if(view.dataset.view==="week"){state.weekStart=mondayIso(new Date(`${state.weekStart}T12:00:00`));loadWeek();}else if(view.dataset.view==="rules"){loadRules();}else if(view.dataset.view==="hours"){loadHours({keepMessage:false});}else{state.view="setup";render();}return;}
     const step = event.target.closest("[data-step]");
     if (step) { collect(); state.step = Number(step.dataset.step); state.notice = null; render(); return; }
     const button = event.target.closest("[data-action]");
@@ -1042,6 +1259,13 @@
     if(action==="close-qualifications"){state.qualificationEditor=null;render();return;}
     if(action==="save-qualifications"){saveQualifications();return;}
     if(action==="revalidate-week"){revalidateWeek();return;}
+    if(action==="find-alternatives"){openCoverageAlternatives(Number(button.dataset.index));return;}
+    if(action==="find-substitute-segment"){openSubstituteAlternatives(Number(button.dataset.index));return;}
+    if(action==="close-alternatives"){closeAlternatives();return;}
+    if(action==="alternative-pick"){pickAlternative(button.dataset.employee);return;}
+    if(action==="save-tolerance"){saveTolerance();return;}
+    if(action==="hours-prev"||action==="hours-next"){state.hoursWeekStart=addIsoDays(state.hoursWeekStart||mondayIso(new Date()),action==="hours-prev"?-7:7);loadHours({keepMessage:false});return;}
+    if(action==="hours-now"){state.hoursWeekStart=mondayIso(new Date());loadHours({keepMessage:false});return;}
     if(action==="publish-week"){openPublish();return;}
     if(action==="publish-cancel"){closePublish();return;}
     if(action==="publish-confirm"){publishWeek();return;}
