@@ -10,7 +10,8 @@
  *   N3. El mensaje lleva el título y el cuerpo del resumen, y url "/".
  *   N4. Borra los dispositivos caducados (404/410) y guarda el resultado de cada local.
  *   N5. Un fallo al enviar a un local no para los demás.
- *   N6. Local inactivo: no envía y lo guarda como resultado.
+ *   N6. La función no lee la tabla de locales: service_role no tiene permiso de lectura sobre ella (QA y producción,
+ *       02/01/2027). La base ya solo devuelve locales activos de su empresa al reclamar (migración 20270102120000).
  * Y, sin ejecutar Deno, comprueba index.ts y el manifiesto de seguridad:
  *   S1. index.ts solo acepta POST, lee la clave de la cabecera x-avisos-token y usa el núcleo.
  *   S2. Sin URL de proyecto ni credenciales escritas; las claves salen de variables de entorno.
@@ -30,7 +31,7 @@ try { nucleo = await import(pathToFileURL(path.join(raiz, 'supabase/functions/av
 check('0 existe el núcleo con procesarAvisosDiarios', typeof nucleo?.procesarAvisosDiarios === 'function');
 
 const TOKEN = 'a'.repeat(64);
-function base({ avisos, localesInactivos = [] } = {}) {
+function base({ avisos } = {}) {
   const llamadas = { rpc: [], borrados: [] };
   const datos = {
     suscripciones: [
@@ -66,7 +67,6 @@ function base({ avisos, localesInactivos = [] } = {}) {
       if (nombre === 'inv_avisos_diarios_resultado') return { data: { ok: args.p_token === TOKEN }, error: null };
       return { data: null, error: { message: 'rpc desconocida' } };
     },
-    async localActivo(empresaId, localId) { return !localesInactivos.includes(localId); },
     async suscripciones() { return datos.suscripciones; },
     async perfiles(ids) { return datos.perfiles.filter((p) => ids.includes(p.user_id)); },
     async membresias(ids, empresaId) { return datos.membresias.filter((m) => ids.includes(m.user_id) && m.empresa_id === empresaId); },
@@ -124,12 +124,12 @@ if (nucleo) {
     check('N5 un fallo al enviar a L1 no para L2', r.status === 200 && tx.enviados.some((x) => x.endpoint === 'e-otro-local') && resL2?.args.p_resultado.enviados === 2, r);
     check('N5 el fallo de L1 queda guardado', resL1?.args.p_resultado.fallidos === 3, resL1);
   }
-  // N6
+  // N6: la base falsa no tiene localActivo; si el núcleo lo pidiera, el envío fallaría (N2).
   {
-    const { db, llamadas } = base({ avisos: [AVISO_L1], localesInactivos: ['L1'] }); const tx = envio();
+    const { db, llamadas } = base({ avisos: [AVISO_L1] }); const tx = envio();
     await procesarAvisosDiarios({ token: TOKEN, db, enviar: tx.enviar });
     const res = llamadas.rpc.find((x) => x.nombre === 'inv_avisos_diarios_resultado');
-    check('N6 local inactivo: no envía y lo guarda', tx.enviados.length === 0 && res?.args.p_resultado.motivo === 'LOCAL_INACTIVO', res);
+    check('N6 envía sin preguntar a la tabla de locales (lo hace la base al reclamar)', tx.enviados.length === 3 && res?.args.p_resultado.motivo === undefined, res);
   }
 }
 
@@ -143,6 +143,7 @@ check('S2 sin URL de proyecto ni credenciales escritas', idx !== '' && !/https:\
   && !/sb_secret_|eyJ[a-zA-Z0-9_-]{20,}/.test(idx) && !/qjqorixtkilwsndqayyx|flqercbgpgmmfaakrwkc/.test(idx + nucleoFuente));
 check('S2 las claves salen de variables de entorno', /Deno\.env\.get\("SUPABASE_SERVICE_ROLE_KEY"\)/.test(idx) && /Deno\.env\.get\("VAPID_PRIVATE_KEY"\)/.test(idx));
 const nuc = leer('supabase/functions/avisos-diarios/nucleo.mjs');
+check('N6 ni el núcleo ni index.ts leen la tabla de locales', idx !== '' && !/from\("locales"\)/.test(idx) && !/localActivo|LOCAL_INACTIVO/.test(nuc + idx), 'quita la lectura de locales');
 check('S2 el núcleo usa el filtro común de destinatarios', /filterRecipientSubscriptions/.test(nuc) && /\.\.\/_shared\/tenant-scope\.js/.test(nuc));
 let manifest = {};
 try { manifest = JSON.parse(leer('supabase/functions/edge-security-manifest.json')); } catch {}

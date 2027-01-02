@@ -25,10 +25,6 @@ Deno.serve(async (req: Request) => {
 
   const db = {
     rpc: (nombre: string, args: Record<string, unknown>) => admin.rpc(nombre, args),
-    async localActivo(empresaId: string, localId: string) {
-      const { data } = await admin.from("locales").select("id,empresa_id,activo").eq("id", localId).maybeSingle();
-      return !!data && data.activo === true && data.empresa_id === empresaId;
-    },
     async suscripciones() {
       const { data, error } = await admin.from("suscripciones_push").select("endpoint,p256dh,auth,user_id");
       if (error) throw new Error("suscripciones");

@@ -1,4 +1,5 @@
 -- Deshacer de supabase/migrations/20270102100000_f6_avisos_diarios.sql (fase 6 de inventario, entrega 2).
+-- También deshace su arreglo 20270102120000_f6_avisos_diarios_local_activo.sql (solo cambia dos de estas funciones).
 -- Quita la tarea programada, las funciones, la tabla de configuración y las dos claves de Vault.
 -- Se puede pasar dos veces. La función de servidor avisos-diarios se retira aparte (o se deja: sin la
 -- tabla y sin la clave no puede enviar nada).

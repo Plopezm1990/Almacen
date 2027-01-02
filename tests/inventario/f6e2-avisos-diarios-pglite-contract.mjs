@@ -1,5 +1,6 @@
 /**
  * Contrato PGlite de supabase/migrations/20270102100000_f6_avisos_diarios.sql
+ * con su arreglo supabase/migrations/20270102120000_f6_avisos_diarios_local_activo.sql
  * y de su deshacer supabase/production-migrations/inventario-fase6/R26_deshacer_f6_avisos_diarios.sql
  *
  *   node tests/inventario/f6e2-avisos-diarios-pglite-contract.mjs
@@ -16,6 +17,8 @@
  *   7. Guardar el resultado del envío.
  *   8. La tarea programada: sin dirección → SIN_CONFIGURAR; sin locales pendientes → NADA; si no, una
  *      llamada con la clave.
+ *  10. Solo locales activos de su empresa (arreglo del 02/01/2027, tras la prueba en QA): la función de servidor no
+ *      puede leer la tabla de locales, así que lo comprueba la base al reclamar y la tarea no llama por ellos.
  *   9. Aplicar dos veces no falla y conserva la clave. El deshacer lo quita todo.
  */
 import path from 'node:path';
@@ -27,6 +30,7 @@ const { PGlite } = await import(
   new URL('file://' + path.join(raiz, 'tests/f3/a09/node_modules/@electric-sql/pglite/dist/index.js').replace(/\\/g, '/'))
 );
 const MIG = await readFile(path.join(raiz, 'supabase/migrations/20270102100000_f6_avisos_diarios.sql'), 'utf8').catch(() => null);
+const MIG2 = await readFile(path.join(raiz, 'supabase/migrations/20270102120000_f6_avisos_diarios_local_activo.sql'), 'utf8').catch(() => null);
 const DESHACER = await readFile(path.join(raiz, 'supabase/production-migrations/inventario-fase6/R26_deshacer_f6_avisos_diarios.sql'), 'utf8').catch(() => null);
 
 let fallos = 0;
@@ -34,8 +38,8 @@ function check(nombre, ok, detalle = '') {
   if (!ok) fallos++;
   console.log(`${ok ? '[OK]  ' : '[FAIL]'} ${nombre}${!ok && detalle ? ' — ' + (typeof detalle === 'string' ? detalle : JSON.stringify(detalle)) : ''}`);
 }
-check('0 existen la migración y su deshacer', !!MIG && !!DESHACER);
-if (!MIG || !DESHACER) { console.log(`\n${fallos} comprobación(es) fallan`); process.exit(1); }
+check('0 existen la migración, su arreglo y su deshacer', !!MIG && !!MIG2 && !!DESHACER);
+if (!MIG || !MIG2 || !DESHACER) { console.log(`\n${fallos} comprobación(es) fallan`); process.exit(1); }
 
 const db = new PGlite();
 async function exec(sql) {
@@ -79,6 +83,9 @@ const andamio = await exec(`
   insert into public.sim_miembro values ('${PROP}','E1','L1','Propietario'), ('${PROP}','E1','L2','Propietario'), ('${PROP}','E1','L3','Propietario'),
     ('${ENC}','E1','L1','Encargado'), ('${CAJ}','E1','L1','Cajero/a'), ('${OTRO}','E2','X1','Propietario');
 
+  create table public.locales (id text primary key, empresa_id text, nombre text, activo boolean not null default true);
+  insert into public.locales values ('L1','E1','Local 1',true), ('L2','E1','Local 2',true), ('L3','E1','Local 3',true),
+    ('L4','E1','Local 4 cerrado',false), ('L5','E2','Local de otra empresa',true);
   create table public.almacen_kv (empresa_id text, local_id text, key text, value jsonb, primary key (empresa_id, key));
   insert into public.almacen_kv values ('E1', null, 'productos', '[
     {"id":"HARINA","localId":"L1","nombre":"Harina"}, {"id":"SAL","localId":"L1","nombre":"Sal"},
@@ -118,6 +125,8 @@ check('andamio', andamio.ok, andamio.error);
 // 1. Aplicar
 const m = await exec(MIG);
 check('1a la migración se aplica', m.ok, m.error);
+const mArreglo = await exec(MIG2);
+check('1a el arreglo de locales activos se aplica', mArreglo.ok, mArreglo.error);
 const token = (await q(`select decrypted_secret t from vault.decrypted_secrets where name = 'inv_avisos_diarios_token'`)).filas?.[0]?.t || '';
 check('1b crea la clave del aviso en Vault (64 caracteres hexadecimales)', /^[0-9a-f]{64}$/.test(token), token.length);
 const job = (await q(`select schedule, command from cron.job where jobname = 'inv-avisos-diarios'`)).filas?.[0];
@@ -197,6 +206,16 @@ await como(ENC, 'authenticated', `select public.inv_avisos_diarios_guardar('E1',
 const r5 = (await q(`select public.inv_avisos_diarios_reclamar($1, '2027-01-06 10:00+00') r`, [token])).filas?.[0]?.r;
 check('6h apagado no sale', !r5?.avisos?.some((x) => x.local_id === 'L1'), r5);
 
+// 10. Solo locales activos de su empresa
+await exec(`insert into public.inv_avisos_diarios (empresa_id, local_id, activo, hora) values ('E1','L4',true,0), ('E1','L5',true,0);
+  insert into public.stock_estado values ('E1','L4','HARINA',0,5,true,true), ('E1','L5','HARINA',0,5,true,true)`);
+const r6 = (await q(`select public.inv_avisos_diarios_reclamar($1, '2027-01-07 10:00+00') r`, [token])).filas?.[0]?.r;
+check('10a un local inactivo (L4) no sale aunque tenga algo que contar',
+  r6?.ok === true && !r6.avisos.some((x) => x.local_id === 'L4'), r6);
+check('10b un local de otra empresa (L5 es de E2, la fila dice E1) no sale', r6?.ok === true && !r6.avisos.some((x) => x.local_id === 'L5'), r6);
+const sinMarca = (await q(`select count(*)::int n from public.inv_avisos_diarios where local_id in ('L4','L5') and ultimo_envio is not null`)).filas?.[0]?.n;
+check('10c y no quedan marcados como enviados', sinMarca === 0, sinMarca);
+
 // 7. Resultado
 const okRes = (await q(`select public.inv_avisos_diarios_resultado($1, 'E1', 'L2', '2027-01-04', '{"enviados":2}') r`, [token])).filas?.[0]?.r;
 const guardado = (await q(`select ultimo_resultado r from public.inv_avisos_diarios where local_id = 'L2'`)).filas?.[0]?.r;
@@ -208,9 +227,14 @@ check('7b con clave mala no guarda nada', malRes?.ok === false, malRes);
 const sin = (await q(`select private.inv_avisos_diarios_barrido() r`)).filas?.[0]?.r;
 check('8a sin la dirección de la función → SIN_CONFIGURAR y ninguna llamada', sin === 'SIN_CONFIGURAR' && (await q(`select count(*)::int n from net.llamadas`)).filas[0].n === 0, sin);
 await exec(`select vault.create_secret('https://ejemplo.supabase.co/functions/v1/avisos-diarios', 'inv_avisos_diarios_url', 'prueba')`);
-await exec(`update public.inv_avisos_diarios set activo = false`);
+await exec(`update public.inv_avisos_diarios set activo = false where local_id not in ('L4','L5')`);
 const nada = (await q(`select private.inv_avisos_diarios_barrido() r`)).filas?.[0]?.r;
 check('8b sin locales pendientes → NADA', nada === 'NADA', nada);
+await exec(`update public.inv_avisos_diarios set ultimo_envio = null, ultimo_resultado = null where local_id in ('L4','L5')`);
+const soloCerrado = (await q(`select private.inv_avisos_diarios_barrido() r`)).filas?.[0]?.r;
+check('10d la tarea no llama si solo quedan locales inactivos o de otra empresa pendientes (L4 y L5 están encendidos)',
+  soloCerrado === 'NADA' && (await q(`select count(*)::int n from net.llamadas`)).filas[0].n === 0, soloCerrado);
+await exec(`delete from public.inv_avisos_diarios where local_id in ('L4','L5')`);
 await exec(`update public.inv_avisos_diarios set activo = true, hora = 0, ultimo_envio = null where local_id = 'L1'`);
 const llam = (await q(`select private.inv_avisos_diarios_barrido() r`)).filas?.[0]?.r;
 const ll = (await q(`select url, headers from net.llamadas`)).filas;
@@ -218,7 +242,7 @@ check('8c con un local pendiente → LLAMADO: una llamada a la función con la c
   && ll[0].url === 'https://ejemplo.supabase.co/functions/v1/avisos-diarios' && ll[0].headers['x-avisos-token'] === token, { llam, ll });
 
 // 9. Dos veces y deshacer
-const m2 = await exec(MIG);
+const m2 = await exec(MIG + '\n' + MIG2);
 const token2 = (await q(`select decrypted_secret t from vault.decrypted_secrets where name = 'inv_avisos_diarios_token'`)).filas?.[0]?.t;
 const conf = (await q(`select count(*)::int n from public.inv_avisos_diarios`)).filas?.[0]?.n;
 check('9a aplicar dos veces no falla, conserva la clave y la configuración', m2.ok && token2 === token && conf === 3, m2.error);

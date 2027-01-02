@@ -5,7 +5,7 @@ Plan: [23_PLAN_FASE_6.md](23_PLAN_FASE_6.md).
 | Entrega | Qué es | Estado |
 |---|---|---|
 | 1 | Reposición que resta lo ya pedido (INV-26) | Hecha en la rama. Prueba `tests/inventario/f6e1-reposicion-runtime.mjs` en verde. Sin migración. |
-| 2 | Resumen diario al móvil | Hecha en la rama: migración, función `avisos-diarios` y pantalla, con sus pruebas en verde. Sin aplicar en QA ni desplegar (necesita autorización). |
+| 2 | Resumen diario al móvil | Hecha en la rama. En QA: migración aplicada y función desplegada (02/01/2027). La prueba en QA encontró un fallo (el local salía como inactivo); el arreglo está en la rama, sin aplicar en QA. Falta la prueba en pantalla en QA-A2. |
 | 3 | Lector de códigos en iPhone y Android (INV-34) | Hecha en la rama. Prueba `tests/inventario/f6e3-lector-codigos-runtime.mjs` en verde y comprobación en Chromium con cámara falsa. Sin migración. Falta probarlo en un iPhone y un Android de verdad. |
 
 ## Entrega 1: reposición
@@ -53,12 +53,62 @@ Pruebas:
 - `tests/inventario/f6e2-resumen-diario-ui-runtime.mjs`: la tarjeta de la portada montada con React.
 - Versión del programa en la rama: `fuente.js?v=f6e2-20270101`.
 
-Para llevarlo a QA (necesita autorización):
+### Prueba en QA (02/01/2027)
 
-1. Aplicar la migración.
-2. Desplegar `avisos-diarios` sin JWT.
-3. Guardar en Vault `inv_avisos_diarios_url` con la dirección de la función de QA.
-4. Encender el resumen en QA-A2 y comprobar el envío.
+Lo que se hizo, con permiso del propietario:
+
+1. Comprobación previa (solo lectura): pg_cron, pg_net y Vault instalados; la tabla no existía; ninguna clave en
+   Vault.
+2. Migración aplicada. En el historial de QA quedan dos versiones: `f6_avisos_diarios` y
+   `f6_avisos_diarios_texto_igual_al_repo`. La segunda repone un comentario que se perdió al copiar la primera,
+   para que el texto sea igual al del repositorio.
+3. Comprobación posterior: las 7 funciones tienen el mismo texto que el archivo (misma huella). Todas son
+   `security definer` con `search_path` vacío. Permisos: anónimo, nada; con sesión, solo `leer` y `guardar`;
+   `service_role`, solo `reclamar` y `resultado`. La tabla no se puede leer con sesión. Tarea `inv-avisos-diarios`
+   activa a las `7 * * * *`. Clave en Vault de 64 caracteres.
+4. Función `avisos-diarios` desplegada sin JWT (versión 1), con el mismo texto que la rama.
+5. Dirección de la función guardada en Vault (`inv_avisos_diarios_url`).
+
+Barreras comprobadas:
+
+- La función responde 405 a un GET, 401 sin clave y 401 con una clave falsa.
+- Sin sesión, con la clave pública: `leer`, `guardar`, `reclamar`, `resultado` y la tabla dan «permiso denegado».
+
+Prueba del servidor de punta a punta (sin la pantalla):
+
+- Se encendió el resumen de QA-A2 a mano en la tabla. El resumen salió bien: 2 productos bajo mínimo.
+- La tarea llamó a la función y la función respondió 200. Una segunda vuelta no volvió a llamar (un envío al día).
+- No llegó a ningún móvil: en QA nadie de esa empresa tiene avisos activados. Era lo esperado.
+- **Fallo encontrado:** el resultado guardado decía `LOCAL_INACTIVO`, y QA-A2 está activo. La causa: la función
+  leía la tabla `locales` con `service_role`, y `service_role` no tiene permiso de lectura sobre esa tabla (ni en
+  QA ni en producción). La consulta fallaba y la función lo tomaba como «inactivo».
+- Se borró la fila de la prueba. QA queda con la migración, la tarea, las dos claves de Vault y la función.
+
+El arreglo (en la rama, sin aplicar en QA):
+
+- No se da a `service_role` permiso para leer `locales`: abriría más de lo que hace falta.
+- Migración nueva `supabase/migrations/20270102120000_f6_avisos_diarios_local_activo.sql`: la base, que sí puede
+  leer `locales`, solo da el resumen de locales activos y de su misma empresa. La tarea programada tampoco llama
+  por locales así. Los permisos no cambian.
+- La función ya no lee `locales`.
+- El mismo deshacer R26 lo quita todo.
+- Pruebas: la PGlite tiene ahora la tabla `locales`, con un local cerrado y otro de otra empresa (comprobaciones
+  10a a 10d). La de la función comprueba que no lee `locales`. Se comprobó con 3 cambios a propósito en la
+  migración nueva: la prueba los caza todos.
+
+Lo que falta en QA:
+
+1. Aplicar la migración del arreglo y volver a desplegar `avisos-diarios`.
+2. Repetir la prueba de punta a punta: debe guardar el resultado sin `LOCAL_INACTIVO`.
+3. Prueba en pantalla en QA-A2 (encender la tarjeta y elegir la hora). No se hizo: para entrar hace falta
+   reactivar la cuenta de pruebas, y el control de seguridad de esta sesión no lo dejó.
+
+### Fallo que ya existía en `enviar-notificacion`
+
+`supabase/functions/enviar-notificacion/index.ts` hace la misma lectura de `locales` cuando el aviso lleva un
+local. Por el mismo motivo, en QA y en producción falla y responde 400 «Local de notificación no válido». Los avisos
+sin local no tienen este problema. No se ha cambiado. El arreglo sería parecido: que una función de la base
+compruebe el local.
 
 ## Entrega 3: lector de códigos en iPhone y Android (INV-34)
 
