@@ -5,8 +5,9 @@
  * socket Unix propio (nunca QA ni producción), aplica preludio, fixture, las
  * migraciones CUADRA PRO, assertions.sql, los casos secuenciales
  * (aceptacion-propuesta.sql), la aceptación simultánea con dos conexiones
- * (aceptacion-concurrente.sql, con dblink) y el validador de la fase 2
- * (validador-fase2.sql). Al terminar borra el clúster.
+ * (aceptacion-concurrente.sql, con dblink), el validador de la fase 2
+ * (validador-fase2.sql) y las ausencias de la fase 3 (ausencias-fase3.sql).
+ * Al terminar borra el clúster.
  *
  * Necesita los binarios de PostgreSQL 16 o 17 (initdb, pg_ctl, psql) y la
  * extensión dblink (postgresql-contrib). Con PG_BIN se elige la versión.
@@ -36,8 +37,9 @@ check('assertions.sql', /assertions\.sql: ok/.test(salida));
 const filas = [...salida.matchAll(/^ (ok|FALLA) +\| ([^|]+?) +\|/gm)];
 const malas = filas.filter((m) => m[1] !== 'ok').map((m) => m[2]);
 check('casos secuenciales y concurrentes sin fallos', malas.length === 0, malas.join('; '));
-check('al menos 51 secuenciales + 13 concurrentes + 56 de la fase 2', filas.length >= 120, `filas=${filas.length}`);
+check('al menos 51 secuenciales + 13 concurrentes + 56 de la fase 2 + 61 de la fase 3', filas.length >= 181, `filas=${filas.length}`);
 check('casos de la fase 2 presentes', filas.filter((m) => /^[A-F]\d+[a-d]? /.test(m[2])).length >= 56);
+check('casos de la fase 3 presentes', filas.filter((m) => /^[G-K]\d+[a-d]? /.test(m[2])).length >= 61);
 check('casos simultáneos presentes', filas.filter((m) => /^C\d /.test(m[2])).length >= 13);
 check('el guion terminó bien', r.status === 0 && /CUADRA_PRO_POSTGRES_OK/.test(salida),
   `estado=${r.status} ${salida.split('\n').filter((l) => /ERROR/.test(l)).slice(0, 3).join(' | ')}`);
