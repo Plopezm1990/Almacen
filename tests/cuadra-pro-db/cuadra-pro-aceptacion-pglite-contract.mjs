@@ -2,7 +2,7 @@
  * CUADRA PRO · P0 de cp_aceptar_propuesta, en PGlite (batería rápida).
  * ---------------------------------------------------------------------------
  * Aplica, en una base en memoria, el preludio local, la fixture de La Suite,
- * las cinco migraciones CUADRA PRO, assertions.sql y los casos secuenciales de
+ * las migraciones CUADRA PRO, assertions.sql y los casos secuenciales de
  * aceptacion-propuesta.sql (alcance, celdas vacías, bloqueos, ausencias,
  * alcance manipulado, caducidad, revisiones obsoletas e idempotencia).
  *
@@ -26,8 +26,8 @@ const sinMeta = (sql) => sql.split(/\r?\n/).filter((l) => !l.startsWith('\\')).j
 
 const migraciones = (await readdir(path.join(raiz, 'supabase/migrations')))
   .filter((f) => /^20261230\d{6}_cuadra_pro_.*\.sql$/.test(f)).sort();
-if (migraciones.length !== 5) {
-  console.error(`[FAIL] se esperaban 5 migraciones CUADRA PRO y hay ${migraciones.length}`);
+if (migraciones.length < 6) {
+  console.error(`[FAIL] se esperaban al menos 6 migraciones CUADRA PRO y hay ${migraciones.length}`);
   process.exit(1);
 }
 
@@ -36,7 +36,7 @@ await db.exec(await leer('tests/cuadra-pro-db/preludio-local.sql'));
 await db.exec(await leer('tests/cuadra-pro-db/la-suite-baseline-relevante.sql'));
 for (const f of migraciones) await db.exec(await leer(`supabase/migrations/${f}`));
 await db.exec(await leer('tests/cuadra-pro-db/assertions.sql'));
-console.log('[OK]   fixture, 5 migraciones y assertions.sql');
+console.log(`[OK]   fixture, ${migraciones.length} migraciones y assertions.sql`);
 
 const casos = sinMeta(await leer('tests/cuadra-pro-db/aceptacion-propuesta.sql'));
 // El bloque final lanza una excepción si algo falla; se separa para leer antes los resultados.

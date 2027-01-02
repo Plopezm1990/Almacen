@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Prueba CUADRA PRO en un PostgreSQL DESECHABLE creado en un directorio temporal.
-# Crea el clúster, aplica preludio, fixture, las cinco migraciones, assertions.sql
-# y las pruebas P0 de aceptación (secuenciales y concurrentes). Al terminar lo borra.
+# Crea el clúster, aplica preludio, fixture, las migraciones CUADRA PRO, assertions.sql
+# las pruebas P0 de aceptación (secuenciales y concurrentes) y las de la fase 2
+# (validador-fase2.sql). Al terminar lo borra.
 # Nunca apunta a QA ni a producción: solo usa un socket Unix local propio.
 set -euo pipefail
 RAIZ="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -28,5 +29,8 @@ done
 "${Q[@]}" -P pager=off -f "$RAIZ/tests/cuadra-pro-db/aceptacion-propuesta.sql"
 if [ -f "$RAIZ/tests/cuadra-pro-db/aceptacion-concurrente.sql" ]; then
   "${Q[@]}" -P pager=off -v socket="$DIR" -v puerto="$PUERTO" -f "$RAIZ/tests/cuadra-pro-db/aceptacion-concurrente.sql"
+fi
+if [ -f "$RAIZ/tests/cuadra-pro-db/validador-fase2.sql" ]; then
+  "${Q[@]}" -P pager=off -f "$RAIZ/tests/cuadra-pro-db/validador-fase2.sql"
 fi
 echo "CUADRA_PRO_POSTGRES_OK"

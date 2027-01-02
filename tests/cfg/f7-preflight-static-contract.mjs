@@ -531,6 +531,8 @@ const EXCLUIDAS = new Set([
   '20261230150000_cuadra_pro_contratos_empleado.sql',
   '20261230173657_cuadra_pro_fk_indexes.sql',
   '20261230190000_cuadra_pro_propuestas_y_mi_cuadrante.sql',
+  // Fase 2A de CUADRA PRO: validador único (disponibilidad con precedencia, jornada del contrato). Mismo paquete, sin aplicar.
+  '20261230200000_cuadra_pro_validador.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -954,6 +956,10 @@ const JUSTIFICACION = {
     'tests/cuadra-pro-db/cuadra-pro-postgres-contract.mjs',
     'tests/cuadra-pro-db/cuadra-pro-aceptacion-pglite-contract.mjs',
     'tests/cuadra-pro-availability-contract.mjs',
+  ],
+  '20261230200000_cuadra_pro_validador.sql': [
+    'tests/cuadra-pro-db/cuadra-pro-postgres-contract.mjs',
+    'tests/cuadra-pro-db/cuadra-pro-validador-pglite-contract.mjs',
   ],
 };
 

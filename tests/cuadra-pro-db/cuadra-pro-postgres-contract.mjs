@@ -3,9 +3,10 @@
  * ---------------------------------------------------------------------------
  * Lanza tests/cuadra-pro-db/run-postgres.sh, que crea un clúster temporal con
  * socket Unix propio (nunca QA ni producción), aplica preludio, fixture, las
- * cinco migraciones CUADRA PRO, assertions.sql, los casos secuenciales
- * (aceptacion-propuesta.sql) y la aceptación simultánea con dos conexiones
- * (aceptacion-concurrente.sql, con dblink). Al terminar borra el clúster.
+ * migraciones CUADRA PRO, assertions.sql, los casos secuenciales
+ * (aceptacion-propuesta.sql), la aceptación simultánea con dos conexiones
+ * (aceptacion-concurrente.sql, con dblink) y el validador de la fase 2
+ * (validador-fase2.sql). Al terminar borra el clúster.
  *
  * Necesita los binarios de PostgreSQL 16 o 17 (initdb, pg_ctl, psql) y la
  * extensión dblink (postgresql-contrib). Con PG_BIN se elige la versión.
@@ -13,6 +14,7 @@
  *   node tests/cuadra-pro-db/cuadra-pro-postgres-contract.mjs
  */
 import { spawnSync } from 'node:child_process';
+import { readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -27,12 +29,15 @@ const check = (nombre, ok, detalle = '') => {
 };
 const version = salida.match(/^PostgreSQL: (\S+)/m)?.[1];
 check('PostgreSQL real 16 o 17', /^1[67]\./.test(version ?? ''), version ?? 'no arrancó');
-check('cinco migraciones aplicadas', (salida.match(/^migración: 20261230/gm) ?? []).length === 5);
+const esperadas = readdirSync(path.join(raiz, 'supabase/migrations')).filter((f) => /^20261230\d{6}_cuadra_pro_.*\.sql$/.test(f)).length;
+check(`todas las migraciones CUADRA PRO aplicadas (${esperadas})`, esperadas >= 6
+  && (salida.match(/^migración: 20261230/gm) ?? []).length === esperadas);
 check('assertions.sql', /assertions\.sql: ok/.test(salida));
 const filas = [...salida.matchAll(/^ (ok|FALLA) +\| ([^|]+?) +\|/gm)];
 const malas = filas.filter((m) => m[1] !== 'ok').map((m) => m[2]);
 check('casos secuenciales y concurrentes sin fallos', malas.length === 0, malas.join('; '));
-check('al menos 51 secuenciales + 13 concurrentes', filas.length >= 64, `filas=${filas.length}`);
+check('al menos 51 secuenciales + 13 concurrentes + 37 de la fase 2', filas.length >= 101, `filas=${filas.length}`);
+check('casos de la fase 2 presentes', filas.filter((m) => /^[A-E]\d+[a-d]? /.test(m[2])).length >= 37);
 check('casos simultáneos presentes', filas.filter((m) => /^C\d /.test(m[2])).length >= 13);
 check('el guion terminó bien', r.status === 0 && /CUADRA_PRO_POSTGRES_OK/.test(salida),
   `estado=${r.status} ${salida.split('\n').filter((l) => /ERROR/.test(l)).slice(0, 3).join(' | ')}`);
