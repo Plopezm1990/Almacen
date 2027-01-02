@@ -23,7 +23,7 @@ No inventa entradas y salidas. `candidates` debe describir jornadas completas, i
 - `DATOS_INCOMPLETOS` se devuelve como `InputError`, distinto de inviabilidad.
 - En una integración posterior, `UNKNOWN` y `MODEL_INVALID` deben tratarse como estados técnicos, nunca como falta de personal.
 
-El modelo no certifica descansos legales o de convenio, cómputo contractual completo, cualificación, ausencias aprobadas, preferencias, ventanas positivas de disponibilidad, equidad histórica, salarios ni permisos del usuario. La respuesta enumera esas carencias en `scope.pending`. No debe guardarse como cuadrante válido hasta incorporar y verificar esos controles en servidor.
+Desde la fase 2 el constructor aplica la misma disponibilidad que el validador del servidor (una regla de fecha sustituye a las semanales del mismo tipo; no propone jornadas fuera de las ventanas positivas obligatorias) y no propone a nadie en un puesto que no puede cubrir cuando tiene puestos indicados. El modelo no certifica descansos legales o de convenio, cómputo contractual completo, ausencias aprobadas, preferencias (no son restricción), equidad histórica, salarios ni permisos del usuario; la cualificación queda pendiente mientras alguien del equipo no tenga puestos indicados. La respuesta enumera esas carencias en `scope.pending`. No debe guardarse como cuadrante válido hasta incorporar y verificar esos controles en servidor.
 
 ## Ejecución local
 

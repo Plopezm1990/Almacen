@@ -60,12 +60,14 @@ Para cada persona y día (hora local del local):
 
 ### 4. Cualificación por puesto
 
-- Nueva tabla `cp_cualificaciones` por empresa, local, persona y puesto. Los puestos son los del local (`configuracion.puestos`).
-- `cp_guardar_cualificaciones` con revisión esperada y el mismo permiso que el personal del local. `cp_leer_equipo_planificacion` devuelve los puestos de cada persona.
+- Nueva tabla `cp_cualificaciones_empleado` (una fila por empresa, local y persona, con la lista de puestos) y su historial `cp_cualificacion_historial`. Los puestos son los del local (`configuracion.puestos`).
+- `cp_guardar_cualificaciones_empleado` con revisión esperada y el mismo permiso que el personal del local. `cp_leer_equipo_planificacion` devuelve los puestos de cada persona.
 - En cada tramo, el puesto es el del tramo o, si no tiene, el de la ficha de la persona:
   - puesto que el local no tiene configurado → naranja `puesto_no_configurado`;
   - la persona tiene puestos configurados y ese no está → rojo `sin_cualificacion`;
   - la persona no tiene puestos configurados → azul `cualificacion_sin_configurar` y la cualificación sigue pendiente.
+  - si el local no tiene lista de puestos → un solo azul `puestos_local_sin_configurar`, no se comprueba nada por tramo y la cualificación sigue pendiente.
+- Una lista vacía deja a la persona «sin configurar». Los puestos se comparan sin espacios al principio ni al final y no se admiten repetidos.
 
 ### 5. Pendientes y «válido para publicar»
 
@@ -77,6 +79,7 @@ Para cada persona y día (hora local del local):
 
 - Aplica la misma precedencia: ventanas positivas obligatorias (no propone fuera) y cualificación (no propone a alguien en un puesto que no tiene, si tiene puestos configurados).
 - Las preferencias siguen sin usarse como restricción.
+- Las jornadas que no se pueden proponer quedan en la instantánea con `eligible: false` y el motivo (`fuera_de_disponibilidad` o `sin_cualificacion`); el modelo las descarta. «cualificación» solo queda pendiente si alguien del equipo no tiene puestos indicados, y «disponibilidad positiva» deja de estar pendiente.
 
 ### 7. Pantalla
 

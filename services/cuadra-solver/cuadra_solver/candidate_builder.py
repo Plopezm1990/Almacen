@@ -66,6 +66,23 @@ def _active(rule: dict[str, Any], base_day: date) -> bool:
     return rule.get("diaSemana") == base_day.isoweekday()
 
 
+def _rules_for_day(rules: list[dict[str, Any]], kind: str, base_day: date) -> list[dict[str, Any]]:
+    """Reglas vigentes de un tipo para un día, con la misma precedencia que el servidor.
+
+    Si existe alguna regla de fecha concreta del mismo tipo, sustituye a todas
+    las reglas semanales de ese tipo para ese día.
+    """
+    same_kind = [rule for rule in rules if isinstance(rule, dict) and rule.get("tipo") == kind]
+    dated = [rule for rule in same_kind if rule.get("fecha") and _active(rule, base_day)]
+    if dated:
+        return dated
+    return [rule for rule in same_kind if not rule.get("fecha") and _active(rule, base_day)]
+
+
+def _full_day(rule: dict[str, Any]) -> bool:
+    return (rule.get("minutoInicio") in (None, 0)) and (rule.get("minutoFin") is None or rule.get("minutoFin") >= 1440)
+
+
 def _rule_interval(rule: dict[str, Any], base_day: date, zone: ZoneInfo) -> tuple[datetime, datetime]:
     start = rule.get("minutoInicio")
     end = rule.get("minutoFin")
@@ -74,6 +91,40 @@ def _rule_interval(rule: dict[str, Any], base_day: date, zone: ZoneInfo) -> tupl
     if not isinstance(start, int) or not isinstance(end, int) or start < 0 or start > 1439 or end <= start or end > 2879:
         raise InputError("La disponibilidad contiene un intervalo de horas inválido.")
     return _local_instant(base_day, start, zone), _local_instant(base_day, end, zone)
+
+
+def _qualified_posts(person: dict[str, Any]) -> list[str]:
+    posts = person.get("puestosCualificados")
+    if not isinstance(posts, list):
+        return []
+    return [str(post).strip() for post in posts if isinstance(post, str) and post.strip()]
+
+
+def _ineligible_reason(person: dict[str, Any], rules: list[dict[str, Any]], day: date,
+                       segments: list[dict[str, Any]], zone: ZoneInfo) -> str | None:
+    """Motivo por el que una jornada no se puede proponer, con las reglas del validador."""
+    windows = _rules_for_day(rules, "obligatoria", day)
+    positive = [rule for rule in windows if rule.get("disponible") is True]
+    if positive and not any(_full_day(rule) for rule in positive):
+        intervals = sorted(_rule_interval(rule, day, zone) for rule in positive)
+        merged: list[list[datetime]] = []
+        for begin, finish in intervals:
+            if merged and begin <= merged[-1][1]:
+                merged[-1][1] = max(merged[-1][1], finish)
+            else:
+                merged.append([begin, finish])
+        for segment in segments:
+            seg_start = datetime.fromisoformat(segment["start"])
+            seg_end = datetime.fromisoformat(segment["end"])
+            if not any(begin <= seg_start and seg_end <= finish for begin, finish in merged):
+                return "fuera_de_disponibilidad"
+    posts = _qualified_posts(person)
+    if posts:
+        for segment in segments:
+            position = segment.get("position")
+            if position and str(position).strip() not in posts:
+                return "sin_cualificacion"
+    return None
 
 
 def build_snapshot(
@@ -91,8 +142,10 @@ def build_snapshot(
     """Construye candidates/needs para `engine.solve` a partir de datos RPC.
 
     El backend aún debe autorizar los datos y aportar los empleados mediante
-    RPC. Las ventanas positivas se conservan como pendientes; no se usan como
-    restricción obligatoria hasta definir precedencia de reglas coincidentes.
+    RPC. La disponibilidad sigue la misma precedencia que el validador del
+    servidor (la regla de fecha sustituye a la semanal del mismo tipo) y las
+    ventanas positivas obligatorias y los puestos cualificados descartan
+    jornadas. Las preferencias no se usan como restricción.
     """
     start, end = _iso_day(fecha_inicio), _iso_day(fecha_fin)
     if end < start or (end - start).days > 30:
@@ -198,11 +251,9 @@ def build_snapshot(
     horizon_start = _local_instant(start, 0, zone)
     horizon_end = _local_instant(end + timedelta(days=max_extension_days+1), 0, zone)
     for employee_id, rules in all_rules.items():
-        for rule in rules:
-            if rule.get("tipo") != "obligatoria" or rule.get("disponible") is not False:
-                continue
-            for base_day in (start + timedelta(days=i) for i in range(-1, (end-start).days+max_extension_days+1)):
-                if not _active(rule, base_day):
+        for base_day in (start + timedelta(days=i) for i in range(-1, (end-start).days+max_extension_days+1)):
+            for rule in _rules_for_day(rules or [], "obligatoria", base_day):
+                if rule.get("disponible") is not False:
                     continue
                 interval_start, interval_end = _rule_interval(rule, base_day, zone)
                 if interval_start < horizon_end and interval_end > horizon_start:
@@ -242,16 +293,22 @@ def build_snapshot(
                 # or incumbent shift cannot silently inherit changed template hours.
                 fingerprint = json.dumps(segments, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
                 digest = hashlib.sha256(fingerprint.encode("utf-8")).hexdigest()[:16]
-                candidates.append({"id": f"{employee_id}|{day.isoformat()}|{template['id']}|{digest}",
-                                   "employeeId": employee_id, "date": day.isoformat(),
-                                   "templateId": str(template["id"]), "segments": segments})
+                proposal = {"id": f"{employee_id}|{day.isoformat()}|{template['id']}|{digest}",
+                            "employeeId": employee_id, "date": day.isoformat(),
+                            "templateId": str(template["id"]), "segments": segments}
+                reason = _ineligible_reason(person, all_rules.get(employee_id) or [], day, segments, zone)
+                if reason:
+                    proposal["eligible"] = False
+                    proposal["ineligibleReason"] = reason
+                candidates.append(proposal)
 
+    qualification_pending = any(not _qualified_posts(person) for person in employees.values())
     return {"candidates": candidates, "needs": needs, "unavailable": unavailable,
             "locked": locked or {}, "incumbent": incumbent or {}, "changeWeight": change_weight,
             "source": {"zone": zona_horaria, "start": start.isoformat(), "end": end.isoformat(),
                        "templateCount": len(valid_templates), "employeeCount": len(employees)},
             "pending": [*(["disponibilidad no recibida"] if not availability_received else []),
-                        "disponibilidad positiva", "preferencias", "descansos aplicables",
-                        "cómputo contractual completo", "cualificación", "festivos", "equidad histórica",
-                        "autorización y vigencia de datos"]}
+                        "preferencias", "descansos aplicables",
+                        "cómputo contractual completo", *(["cualificación"] if qualification_pending else []),
+                        "festivos", "equidad histórica", "autorización y vigencia de datos"]}
 
