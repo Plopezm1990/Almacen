@@ -55,6 +55,7 @@ Empieza por el [resumen](01_RESUMEN_EJECUTIVO.md). Si solo vas a leer dos, el ot
 | [49 Ensayo de un día completo](49_ENSAYO_DIA_COMPLETO_QA.md) | Un día de trabajo entero en QA-A2 con Propietario y Cajero/a: efectivo, tarjeta, mixto, Sala y cocina, encargo con señal, devolución con tarjeta, arqueo y cierre final con diferencia 0. Siete fallos anotados (F4-H1 a F4-H7) |
 | [50 Arreglos del ensayo F4](50_ARREGLOS_ENSAYO_F4.md) | Los siete fallos del ensayo (F4-H1 a F4-H7) arreglados con pruebas: venta rápida sin ruta a cocina (migración), cobro tras cancelar, datáfono tras recargar, avisos y botones de Sala según el permiso, señal del encargo y horas en hora de Madrid. Probados en QA-A2 ([51](51_PRUEBA_QA_ARREGLOS_F4.md)); sin publicar |
 | [51 Prueba en QA de los arreglos F4](51_PRUEBA_QA_ARREGLOS_F4.md) | Migración F4-H1 aplicada en QA y los siete arreglos probados en QA-A2 con Cajero/a y Propietario. Dos fallos al probar (F4-H2 seguía y F4-H8 nuevo), arreglados con prueba. Cierre CERRADA_FINAL con diferencia 0 |
+| [52 Preparar la publicación de los arreglos F4](52_PREPARAR_PUBLICACION_F4.md) | Paquete de producción de F4-H1 (previa, posterior, deshacer), previa en producción y ensayo en la copia local, todo bien. El programa lleva también la fase 6 de inventario. Falta permiso |
 
 Esta auditoría no cambia el programa. La anterior, más corta, está en `docs/auditoria-apariencia-empresa/`; sus arreglos ya están publicados.
 
