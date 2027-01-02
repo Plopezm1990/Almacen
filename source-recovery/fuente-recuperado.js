@@ -33591,7 +33591,7 @@ function horasTurno(t22) {
 // - El módulo se abre dentro de la pantalla en un marco generado (srcdoc) que solo carga
 //   /cuadra-pro/app.js: no hace falta relajar frame-ancestors 'none' ni permitir guiones en línea.
 //   El marco comparte la sesión de La Suite; los permisos los decide el servidor en cada RPC.
-const CUADRA_PRO_VERSION_P1 = "p1-20270102";
+const CUADRA_PRO_VERSION_P1 = "p2d-20270102";
 let configCuadraProPromesaP1 = null;
 function normalizarConfigCuadraProP1(c) {
   const activo = !!c && typeof c === "object" && c.activo === true;

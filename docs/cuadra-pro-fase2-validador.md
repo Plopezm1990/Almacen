@@ -91,12 +91,14 @@ Para cada persona y día (hora local del local):
 
 ## Entregas
 
-| Entrega | Contenido | Pruebas |
-|---|---|---|
-| 2A | Validador único, precedencia de disponibilidad, jornada del contrato, gravedades, `cp_validar_cuadrante` | PostgreSQL desechable y PGlite, primero en rojo |
-| 2B | Cualificaciones: tabla, guardar, leer y validar | PostgreSQL y PGlite |
-| 2C | Motor con la misma disponibilidad y cualificación | pytest |
-| 2D | Pantalla: avisos, «Comprobar de nuevo», horas y puestos | jsdom y Chromium |
-| 2E | Comprobación F7, manifiesto, documentación, batería y subida | batería completa |
+| Entrega | Contenido | Pruebas | Estado (02/01/2027) |
+|---|---|---|---|
+| 2A | Validador único, precedencia de disponibilidad, jornada del contrato, gravedades, `cp_validar_cuadrante` | PostgreSQL desechable y PGlite, primero en rojo | Hecha: 37 casos |
+| 2B | Cualificaciones: tabla, guardar, leer y validar | PostgreSQL y PGlite | Hecha: 19 casos |
+| 2C | Motor con la misma disponibilidad y cualificación | pytest | Hecha: 8 pruebas (42 en total) |
+| 2D | Pantalla: avisos, «Comprobar de nuevo», horas y puestos | jsdom y Chromium | Hecha |
+| 2E | Comprobación F7, manifiesto, documentación, batería y subida | batería completa | Hecha |
 
 Todo va en una migración nueva, `20261230200000_cuadra_pro_validador.sql`, dentro del paquete CUADRA PRO todavía sin aplicar.
+
+La pantalla guarda los puestos con `cp_guardar_cualificaciones_empleado` y la revisión leída. Si otra persona los cambió, vuelve a leer el equipo y lo dice. Si el local no tiene puestos, la ficha lo explica y no ofrece guardar. Con cambios sin guardar, «Comprobar de nuevo» no se puede pulsar, porque el servidor comprueba la última versión guardada.

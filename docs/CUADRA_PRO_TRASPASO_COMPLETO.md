@@ -277,5 +277,35 @@ La build escribe `cuadra-pro/config.json` (`{activo, apiUrl}`) y añade el orige
 - **API**: desplegarla, definir `CUADRA_ALLOWED_ORIGINS` con los orígenes reales de La Suite y crear el secreto en la API y en `private.cp_solver_config`. Sin eso, «Mi cuadrante» no aparece y la propuesta del motor no funciona; la configuración y el borrador sí, porque van por la base.
 - **P1.3**: comprobación previa de solo lectura del esquema real antes de aplicar las cinco migraciones. Se pedirá permiso antes de ejecutarla.
 - **P1.4 y P1.5**: necesitan datos reales autorizados por el propietario.
-- A 390 px la pantalla de configuración de CUADRA PRO se sale por la derecha (666 px de ancho). Se deja para la fase de móvil.
+- ~~A 390 px la pantalla de configuración de CUADRA PRO se sale por la derecha (666 px de ancho).~~ Resuelto en la fase 2 (§15).
+
+## 15. Fase 2: validador completo en el código (02/01/2027)
+
+Solo código y pruebas. No se ha tocado QA, producción ni Netlify. La migración nueva no está aplicada en ningún entorno. No se ha activado ninguna regla legal ni de convenio. El diseño y las decisiones están en `docs/cuadra-pro-fase2-validador.md`.
+
+### Qué hace ahora
+
+- **Un solo validador en el servidor**, `private.cp_validar_version`. Lo usan `cp_guardar_borrador` (al guardar) y `cp_validar_cuadrante` (botón «Comprobar de nuevo»). Cada aviso trae gravedad: **rojo** impide publicar, **naranja** pide revisar y **azul** informa.
+- **Disponibilidad con precedencia.** Una regla de fecha concreta sustituye ese día a las semanales del mismo tipo. Las ventanas positivas obligatorias limitan el turno. Las preferencias solo avisan en azul.
+- **Jornada del contrato** por semanas completas de lunes a domingo, con el contrato vigente. Si falta contrato o cambia a mitad de semana, lo dice y no inventa el objetivo.
+- **Puestos que puede cubrir cada persona** (tabla `cp_cualificaciones_empleado` con historial y revisión). Un turno en un puesto que la persona no tiene es rojo. Si la persona o el local no tienen puestos indicados, se avisa en azul y queda pendiente.
+- **El motor** (`services/cuadra-solver`) aplica la misma disponibilidad y los mismos puestos: no propone jornadas que el validador rechazaría.
+- **La pantalla** agrupa los avisos en «Impiden publicar», «Revisar» e «Información», enseña la tabla de horas del servidor y la hora de la última comprobación, y tiene «Comprobar de nuevo» (no se puede pulsar con cambios sin guardar). La ficha del equipo tiene «Puestos». El mensaje al guardar cuenta solo lo que impide publicar y nombra lo pendiente. El editor de disponibilidad explica la precedencia. Ya no compara por su cuenta las horas con el contrato.
+- Arreglado de paso: a 390 px ningún paso de la configuración se sale ya de ancho (la rejilla del móvil usaba `1fr` y el panel crecía con las tablas).
+
+### Lo que sigue sin comprobarse
+
+`validoParaPublicar` seguirá en falso mientras queden pendientes: **descansos** (fase 4), **reglas de convenio** (sin activar hasta confirmar convenio, categoría del centro, plantilla, contratos y vigencia) y, si faltan datos, la cobertura o los puestos. Las **ausencias y vacaciones** son la fase 3.
+
+### Evidencia
+
+- `tests/cuadra-pro-db/validador-fase2.sql`: 56 casos (37 de 2A y 19 de 2B) en PostgreSQL 17 desechable (`run-postgres.sh`, 120 casos en total con el P0) y en PGlite (`cuadra-pro-validador-pglite-contract.mjs`). Rojo comprobado antes de cada parte.
+- `services/cuadra-solver/tests/test_fase2_disponibilidad_cualificacion.py`: 8 pruebas; el motor pasa 42.
+- `tests/cuadra-pro/p2-validacion-pantalla-runtime.mjs`: la pantalla en jsdom con un cliente falso y datos inventados. Rojo comprobado antes del cambio.
+- Chromium con el banco de pruebas (`tests/cuadra-pro-harness.html`) a 1440, 820 y 390 px: guardar puestos, semana con cambios sin guardar, guardar, «Comprobar de nuevo», sin errores en la consola y sin desbordes.
+- `CUADRA_PRO_VERSION_P1` pasa a `p2d-20270102` (fuente y espejo) para que el navegador no use el `app.js` anterior.
+
+### Para aplicarla
+
+La migración `20261230200000_cuadra_pro_validador.sql` va después de las cinco del paquete CUADRA PRO y depende de ellas. Se aplicará con el resto del paquete, tras la comprobación previa P1.3 y con permiso del propietario.
 
