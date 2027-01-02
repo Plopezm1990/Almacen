@@ -1,7 +1,7 @@
 # 50 · Arreglos de los siete fallos del ensayo F4
 
-Fecha: 02/01/2027. Estado: hecho y probado en la rama `claude/determined-noether-ezmebw`. **No se ha tocado QA ni
-producción.** Falta aplicar una migración en QA, probarlo allí y publicarlo. Cada paso necesita permiso.
+Fecha: 02/01/2027. Estado: hecho en la rama `claude/determined-noether-ezmebw`, **aplicado y probado en QA-A2**
+([51 Prueba en QA](51_PRUEBA_QA_ARREGLOS_F4.md)). **Producción no se ha tocado.** Falta publicarlo, con permiso.
 
 Los fallos salieron en el ensayo de un día completo en QA-A2 ([49 Ensayo de un día completo](49_ENSAYO_DIA_COMPLETO_QA.md)).
 
@@ -21,6 +21,7 @@ horas dicen lo que de verdad pasa.
 | F4-H5 | El Cajero/a veía «Iniciar preparación» y el servidor lo rechazaba | Los botones de cada línea salen solo con el permiso del cargo. Si falta, una nota dice quién marca las líneas | Pantalla |
 | F4-H6 | El encargo con señal a veces no se guardaba | Se guarda el medio que muestra el desplegable («Efectivo» si está vacío) | Pantalla |
 | F4-H7 | Algunas horas salían en UTC (una hora menos) | Todas las horas del servidor se muestran en hora de Madrid | Pantalla |
+| F4-H8 | (Visto al probar en QA.) Con una línea cancelada, «Enviar pedido a preparación» fallaba | Al enviar, la pantalla salta las líneas canceladas | Pantalla |
 
 No se ha ampliado ningún permiso. El servidor sigue comprobando cada cambio con el permiso de cada cargo.
 
@@ -64,6 +65,9 @@ cobrado. Pide a alguien con permiso para cancelar pedidos que cancele esta cuent
 
 Tras cancelar el pedido o una línea (y tras iniciar, preparar o servir), el panel de cobro se vuelve a leer del
 servidor. Ya no queda «Pendiente 2,64 €» con la cuenta cerrada.
+
+**Segundo arreglo (al probar en QA).** Antes de enviar el pedido, el total se calcula con sus líneas, y sumaba también
+las canceladas. Ahora no las cuenta. Detalle en el [doc 51](51_PRUEBA_QA_ARREGLOS_F4.md).
 
 ## F4-H3 · Datáfono en venta rápida
 
@@ -121,7 +125,7 @@ en verano). Ahora se muestran en hora de Madrid:
 
 ## Pruebas
 
-- Nueva: `tests/rediseno/f4-fix-pantalla-contract.mjs` (10 comprobaciones). Primero salió en rojo, por los motivos
+- Nueva: `tests/rediseno/f4-fix-pantalla-contract.mjs` (10 comprobaciones; al probar en QA se añadieron las de F4-H2 sin líneas canceladas y F4-H8). Primero salió en rojo, por los motivos
   esperados; después del arreglo, en verde. Prueba las horas con fechas de invierno y de verano, y los permisos de
   línea con una respuesta del servidor.
 - Nueva: `tests/rediseno/f4-h1-venta-rapida-sin-ruta-pglite-contract.mjs` (servidor, ver arriba).
@@ -132,7 +136,7 @@ en verano). Ahora se muestran en hora de Madrid:
 
 ## Qué falta
 
-1. Aplicar la migración F4-H1 en QA y probar en QA-A2 con el Cajero/a: venta rápida con productos sin ruta, Sala con
-   líneas enviadas, cancelar con y sin permiso, datáfono tras recargar, encargo con señal y horas. Necesita permiso.
+1. ~~Aplicar la migración F4-H1 en QA y probar en QA-A2.~~ Hecho el 02/01/2027: ver el
+   [doc 51](51_PRUEBA_QA_ARREGLOS_F4.md).
 2. Publicar: la migración en producción (con su previa, su posterior y su deshacer) y después el programa. Necesita
    permiso.
