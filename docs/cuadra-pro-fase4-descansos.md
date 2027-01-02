@@ -1,6 +1,6 @@
 # CUADRA PRO · Fase 4: descansos y cómputo con datos confirmados
 
-Estado: diseño y código en curso. Sin aplicar en QA ni en producción.
+Estado: código y pruebas terminados (4A a 4E). Sin aplicar en QA ni en producción.
 
 ## Punto de partida
 
@@ -63,13 +63,22 @@ Si no recibe reglas (la base aún no tiene la fase 4), sigue diciendo «descanso
 
 ## Pantalla
 
-En la configuración del local, un paso «Reglas laborales»:
+Una pestaña nueva, «Reglas laborales», junto a «Configuración» y «Cuadrante semanal». Lee `cp_leer_reglas_local` del local activo.
 
-- el marco laboral, con sus campos y una casilla por cada confirmación;
-- la lista de reglas, con estado, valores, fuente, artículo y vigencia;
-- «Usar la referencia del Estatuto» rellena los valores, pero no confirma nada.
+- **Aviso de arriba**: CUADRA PRO solo comprueba lo confirmado ahí, solo el Propietario confirma y CUADRA PRO no decide qué convenio aplica.
+- **Marco laboral del local**: cada marco con su vigencia, convenio (y código), categoría del centro, personas en plantilla, fuente y estado. El Propietario tiene un formulario con todos los campos y las dos casillas («He revisado los contratos del equipo» y «He revisado las demás condiciones»). Sin las dos casillas, o sin fecha, convenio, categoría, plantilla o fuente, no se envía nada y lo dice dentro del formulario. «Retirar» reenvía el mismo marco con su id, su revisión y estado `retirado`.
+- **Reglas**: una tarjeta por cada regla del catálogo, con sus versiones (estado, origen, valores en horas y minutos, vigencia, fuente y artículo) o «Sin confirmar todavía». El Propietario tiene en cada tarjeta un formulario con origen, estado, los valores que pide el catálogo, fuente, artículo, fechas y nota. «Editar» carga una versión con su id y su revisión.
+- **«Usar la referencia del Estatuto»** rellena los valores, la fuente y el artículo del catálogo, deja el estado en «Pendiente» y pide revisarlo con el convenio. No llama al servidor ni confirma nada.
+- **Mensajes**: los errores y las confirmaciones salen dentro de la tarjeta o del formulario que se ha usado, junto al botón, con `role="alert"` si es un error. Cada error del servidor tiene un texto propio (versión solapada, falta la fuente o el artículo, valor fuera de límites, falta el motivo, faltan las casillas, otra persona cambió los datos, sin permiso, marco no válido).
+- **«No se comprueba»**: la lista `noSeComprueba` del servidor (festivos, jornada anual, nocturnidad, horas extraordinarias, menores…).
+- **Quien no es Propietario** lo ve todo, con el aviso «Solo consulta» y sin formularios ni botones de guardar, retirar, editar o usar la referencia.
+- **Sin la fase 4 en la base** dice «Las reglas laborales estarán disponibles cuando se active la fase 4 en la base de datos».
 
-Quien no es Propietario ve todo en solo lectura. Los avisos nuevos salen en el panel de validación como los demás.
+En el cuadrante semanal:
+
+- los avisos nuevos llevan sus cifras: «10 h de descanso; mínimo 12 h», «10 h de trabajo; máximo 9 h», «bloque de 8 h con 0 min de pausa; mínimo 15 min», «1 día libre (mínimo 2) · 30 h 30 min seguidas (mínimo 36 h)» y, en la jornada de contrato, «incluye 8 h de ausencias»;
+- la tabla de horas dice cuánto cuentan las ausencias en la semana;
+- si lo pendiente incluye reglas laborales o el marco, el aviso «Todavía no se puede publicar» lleva el botón «Abrir reglas laborales».
 
 ## Entregas
 

@@ -336,3 +336,30 @@ Solo código y pruebas. No se ha tocado QA, producción ni Netlify. La migració
 ### Para aplicarla
 
 La migración `20261230210000_cuadra_pro_ausencias.sql` va después de la del validador (`20261230200000`). Exige que existan `pm13_registrar_ausencia` (si no, `cuadra_fase3_requiere_ausencias_personal`) y el validador de la fase 2 (si no, `cuadra_fase3_requiere_validador_fase2`). La comprobación previa P1.3 tendrá que confirmarlo en el entorno real. Se aplicará con el resto del paquete y con permiso del propietario.
+
+## 17. Fase 4: descansos y cómputo con datos confirmados en el código (02/01/2027)
+
+Solo código y pruebas. No se ha tocado QA, producción ni Netlify. La migración nueva no está aplicada en ningún entorno. El diseño y las decisiones están en `docs/cuadra-pro-fase4-descansos.md`.
+
+### Qué hace ahora
+
+- **Nada legal se activa solo.** Una regla legal o de convenio solo cuenta en los días en que el Propietario ha confirmado el marco laboral del local (convenio, categoría del centro, plantilla, contratos y demás condiciones revisados, vigencia y fuente) y la propia regla, con valores, fuente y artículo. Las reglas internas del local no necesitan el marco, pero sí estar confirmadas. Solo el Propietario confirma; el Encargado solo consulta. Todo queda con historial y revisión.
+- **El validador** aplica las reglas confirmadas: descanso entre jornadas, jornada diaria máxima, pausa en jornada continuada y descanso semanal (en la hora del local, con los cuadrantes publicados de al lado). Da el aviso rojo con sus cifras. Si un periodo semanal no cabe entero o hay ausencias, lo dice en azul («no se comprueba»). Con la regla de cómputo de ausencias confirmada, las semanas con vacaciones, bajas o ausencias se comparan con el contrato contando esos días.
+- **El motor** recibe las mismas reglas (`cp_leer_reglas_aplicables`) y no propone turnos que las incumplan. No vuelve imposibles los turnos bloqueados: si ya incumplen, el validador lo avisa.
+- **La pantalla** tiene la pestaña «Reglas laborales»: el marco laboral, una tarjeta por regla, «Usar la referencia del Estatuto» (rellena sin confirmar), solo consulta para quien no es Propietario y la lista de lo que CUADRA PRO no comprueba. En el cuadrante, los avisos nuevos llevan sus cifras, la tabla de horas dice cuánto cuentan las ausencias y lo pendiente lleva a «Reglas laborales».
+
+### Lo que sigue sin comprobarse
+
+`validoParaPublicar` solo será verdadero cuando no quede nada pendiente: el marco y las cinco reglas confirmados (o marcados como «No aplica» con motivo) para todas las fechas del cuadrante. CUADRA PRO **no comprueba** festivos y su compensación, jornada anual del convenio, nocturnidad, horas extraordinarias, menores de edad ni permisos retribuidos; la pantalla lo dice. Los valores del Estatuto del catálogo son una referencia: el convenio del local puede cambiarlos y hay que revisarlo con la asesoría laboral antes de confirmar.
+
+### Evidencia
+
+- `tests/cuadra-pro-db/descansos-fase4.sql`: 67 casos en PostgreSQL 17 desechable (`run-postgres.sh`) y en PGlite (`cuadra-pro-descansos-pglite-contract.mjs`). Rojo comprobado antes de cada parte y roturas a propósito detectadas (cómputo sin tope, descanso entre jornadas sin los cuadrantes publicados, pausa sin contar huecos y periodo semanal sin aviso).
+- `services/cuadra-solver/tests/test_fase4_descansos.py`: 12 pruebas; el motor pasa 60. Siete roturas a propósito detectadas.
+- `tests/cuadra-pro/p4-reglas-pantalla-runtime.mjs`: la pantalla en jsdom con un cliente falso y datos inventados (36 comprobaciones, en rojo antes del cambio). Cuatro roturas a propósito detectadas (la referencia confirma sola, el Encargado puede guardar, editar sin id y confirmar el marco sin las casillas).
+- Chromium con el banco de pruebas (`tests/cuadra-pro-harness.html`, y `?solo-consulta=1` para ver la pestaña sin permiso) a 1440, 820 y 390 px: confirmar un marco, confirmar una regla con la referencia y el error de versión solapada, sin errores en la consola y sin desbordes.
+- `CUADRA_PRO_VERSION_P1` pasa a `p4d-20270102` (fuente y espejo).
+
+### Para aplicarla
+
+La migración `20261230220000_cuadra_pro_descansos.sql` va después de la de ausencias (`20261230210000`). Exige la fase 3 (si no, `cuadra_fase4_requiere_fase3_ausencias`) y la tabla `cp_reglas_versiones` del núcleo vacía (si no, `cuadra_fase4_requiere_reglas_versiones` o `cuadra_fase4_reglas_versiones_con_datos`). La comprobación previa P1.3 tendrá que confirmarlo en el entorno real. Se aplicará con el resto del paquete y con permiso del propietario. Después, el Propietario tendrá que confirmar el marco y las reglas de cada local con sus datos reales: CUADRA PRO no los inventa.

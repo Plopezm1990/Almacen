@@ -147,7 +147,7 @@
   }
 
   function noticeHtml() {
-    return state.notice ? `<div class="notice ${escapeHtml(state.notice.kind)}" role="status">${escapeHtml(state.notice.message)}</div>` : "";
+    return state.notice && !state.notice.where ? `<div class="notice ${escapeHtml(state.notice.kind)}" role="status">${escapeHtml(state.notice.message)}</div>` : "";
   }
   function stepButtons() {
     const labels = ["Horario del local", "Jornadas y turnos", "Puestos y cobertura"];
@@ -355,7 +355,7 @@
   }
   function wallMinutes(t){const a=String(t.inicioLocal||"").slice(11,16),b=String(t.finLocal||"").slice(11,16);if(!a||!b)return 0;const [ah,am]=a.split(":").map(Number),[bh,bm]=b.split(":").map(Number);let n=bh*60+bm-(ah*60+am);if(n<=0)n+=1440;return n;}
   function assignmentFor(employeeId,date){return (state.cuadrante?.asignaciones||[]).find((a)=>a.empleadoId===employeeId&&a.fecha===date)||null;}
-  function conflictLabel(conflict){const employee=(state.team||[]).find((e)=>e.id===conflict.empleadoId);const date=conflict.fecha?displayDate(String(conflict.fecha).slice(0,10),{weekday:"long",day:"2-digit",month:"2-digit"}):"";const time=conflict.desde&&conflict.hasta?`${conflict.desde}–${conflict.hasta}`:"";const week=!conflict.fecha&&conflict.semanaInicio?`semana del ${shortDate(conflict.semanaInicio)}`:"";return [conflict.texto||conflict.codigo||"Conflicto",employee?.nombre,date||week,time].filter(Boolean).join(" · ");}
+  function conflictLabel(conflict){const employee=(state.team||[]).find((e)=>e.id===conflict.empleadoId);const date=conflict.fecha?displayDate(String(conflict.fecha).slice(0,10),{weekday:"long",day:"2-digit",month:"2-digit"}):"";const time=conflict.desde&&conflict.hasta?`${conflict.desde}–${conflict.hasta}`:"";const week=!conflict.fecha&&conflict.semanaInicio?`semana del ${shortDate(conflict.semanaInicio)}`:"";return [conflict.texto||conflict.codigo||"Conflicto",conflictDetail(conflict),employee?.nombre,date||week,time].filter(Boolean).join(" · ");}
   function shortDate(value){const d=String(value||"").slice(0,10);return /^\d{4}-\d{2}-\d{2}$/.test(d)?`${d.slice(8,10)}/${d.slice(5,7)}`:"";}
   function joinList(items){const list=(items||[]).map(String);return list.length<2?list.join(""):`${list.slice(0,-1).join(", ")} y ${list[list.length-1]}`;}
   function hoursText(minutes){const n=Math.abs(Math.round(Number(minutes)||0)),h=Math.floor(n/60),m=n%60;return m?`${h} h ${m} min`:`${h} h`;}
@@ -370,7 +370,7 @@
     const labels={supera:"Supera el contrato",por_debajo:"Por debajo del contrato",correcto:"Cuadra con el contrato",sin_contrato:"Sin contrato",contrato_cambia:"El contrato cambia esta semana",pendiente_ausencias:"Pendiente de ausencias"};
     const name=(id)=>(state.team||[]).find(e=>e.id===id)?.nombre||"Persona sin nombre";
     const diff=(r)=>r.diferenciaMinutos==null?"—":Number(r.diferenciaMinutos)>0?`+${hoursText(r.diferenciaMinutos)}`:Number(r.diferenciaMinutos)<0?`−${hoursText(r.diferenciaMinutos)}`:"0 h";
-    return `<section class="section" data-tabla-horas><h3>Horas de la semana</h3><p>Calculadas por el servidor con el contrato vigente de cada persona, por semanas completas de lunes a domingo.</p>${rows.length?`<div class="tablewrap"><table><thead><tr><th>Persona</th><th>Semana</th><th>Planificadas</th><th>Contrato</th><th>Diferencia</th><th>Estado</th></tr></thead><tbody>${rows.map(r=>`<tr><td class="dayname">${escapeHtml(name(r.empleadoId))}</td><td>${escapeHtml(shortDate(r.semanaInicio))} – ${escapeHtml(shortDate(r.semanaFin))}</td><td>${escapeHtml(hoursText(r.minutosPlanificados))}</td><td>${r.minutosObjetivo==null?"—":escapeHtml(hoursText(r.minutosObjetivo))}</td><td>${escapeHtml(diff(r))}</td><td>${escapeHtml(labels[r.estado]||r.estado||"—")}</td></tr>`).join("")}</tbody></table></div>`:`<div class="empty">No hay semanas completas con personas que comprobar en este borrador.</div>`}</section>`;
+    return `<section class="section" data-tabla-horas><h3>Horas de la semana</h3><p>Calculadas por el servidor con el contrato vigente de cada persona, por semanas completas de lunes a domingo.</p>${rows.length?`<div class="tablewrap"><table><thead><tr><th>Persona</th><th>Semana</th><th>Planificadas</th><th>Contrato</th><th>Diferencia</th><th>Estado</th></tr></thead><tbody>${rows.map(r=>`<tr><td class="dayname">${escapeHtml(name(r.empleadoId))}</td><td>${escapeHtml(shortDate(r.semanaInicio))} – ${escapeHtml(shortDate(r.semanaFin))}</td><td>${escapeHtml(hoursText(r.minutosPlanificados))}</td><td>${r.minutosObjetivo==null?"—":escapeHtml(hoursText(r.minutosObjetivo))}</td><td>${escapeHtml(diff(r))}</td><td>${escapeHtml(labels[r.estado]||r.estado||"—")}${r.minutosAusencias?` · incluye ${escapeHtml(durText(r.minutosAusencias))} de ausencias`:""}</td></tr>`).join("")}</tbody></table></div>`:`<div class="empty">No hay semanas completas con personas que comprobar en este borrador.</div>`}</section>`;
   }
   function validationBarHtml(){
     const v=state.cuadrante?.validacion;const when=v?.validadoAt?`Comprobado a las ${timeLabel(v.validadoAt)} del ${shortDate(localParts(v.validadoAt).date)}`:"Sin comprobación guardada";
@@ -385,7 +385,8 @@
     if(v.validoParaPublicar)return `<div class="notice ok">El servidor no encuentra problemas ni comprobaciones pendientes en este borrador.</div>`;
     const reds=Number(v.resumen?.rojo??(v.conflictos||[]).filter(c=>severityOf(c)==="rojo").length);
     const pending=v.pendientes||[];
-    return `<div class="notice warn">Todavía no se puede publicar.${reds?` Hay ${reds} ${reds===1?"problema que lo impide":"problemas que lo impiden"}.`:""}${pending.length?` Pendiente: ${escapeHtml(joinList(pending))}.`:""}</div>`;
+    const rulesLink=pending.some((p)=>ruleLabelsPending.includes(p))?` <button class="button" type="button" data-view="rules">Abrir reglas laborales</button>`:"";
+    return `<div class="notice warn">Todavía no se puede publicar.${reds?` Hay ${reds} ${reds===1?"problema que lo impide":"problemas que lo impiden"}.`:""}${pending.length?` Pendiente: ${escapeHtml(joinList(pending))}.`:""}${rulesLink}</div>`;
   }
   async function revalidateWeek(){
     if(state.revalidating||state.weekDirty||!state.cuadrante?.cuadranteId)return;
@@ -609,17 +610,164 @@
     return `<section class="panel section own-requests"><h2>Vacaciones y ausencias</h2>${notice}${form}${list}${registered}</section>`;
   }
 
+  // Fase 4: reglas laborales confirmadas por el Propietario para cada local.
+  function tabsHtml(active){return `<nav class="view-tabs" aria-label="Secciones de CUADRA PRO">${[["setup","Configuración"],["week","Cuadrante semanal"],["rules","Reglas laborales"]].map(([v,l])=>`<button type="button" class="view-tab${v===active?" active":""}" data-view="${v}"${v===active?' aria-current="page"':""}>${l}</button>`).join("")}</nav>`;}
+  const ruleAmbitoLabels={legal:"Legal",convenio:"Convenio",interna:"Interna del local"};
+  const ruleStateLabels={verificada:"Confirmada",pendiente:"Pendiente",no_aplicable:"No aplica"};
+  const ruleParamLabels={minutosMinimos:"Descanso mínimo entre jornadas",minutosMaximos:"Trabajo efectivo máximo al día",umbralMinutos:"Trabajo seguido a partir del cual hay pausa",pausaMinutos:"Pausa mínima",periodoDias:"Periodo de cómputo",diasLibresMinimos:"Días libres mínimos en el periodo",minutosContinuosMinimos:"Descanso seguido mínimo en el periodo",diasLaborablesSemana:"Días laborables por semana",formacionComputa:"La formación sin horas cuenta como ausencia"};
+  const ruleLabelsPending=["descanso entre jornadas","jornada diaria máxima","pausa en jornada continuada","descanso semanal","cómputo de ausencias","marco laboral del local"];
+  function durText(minutes){const n=Math.max(0,Math.round(Number(minutes)||0));if(n<60)return `${n} min`;const h=Math.floor(n/60),m=n%60;return m?`${h} h ${m} min`:`${h} h`;}
+  function fullDate(value){const d=String(value||"").slice(0,10);return /^\d{4}-\d{2}-\d{2}$/.test(d)?`${d.slice(8,10)}/${d.slice(5,7)}/${d.slice(0,4)}`:"";}
+  function validityText(desde,hasta){return `Desde ${fullDate(desde)}${hasta?` hasta ${fullDate(hasta)}`:" · sin fecha de fin"}`;}
+  function ruleParamsText(codigo,p){
+    p=p||{};const n=(k)=>Number(p[k]);
+    if(codigo==="descanso_entre_jornadas")return p.minutosMinimos==null?"":`${durText(n("minutosMinimos"))} entre jornadas`;
+    if(codigo==="jornada_diaria_maxima")return p.minutosMaximos==null?"":`Hasta ${durText(n("minutosMaximos"))} de trabajo al día`;
+    if(codigo==="pausa_jornada_continuada")return p.pausaMinutos==null?"":`Pausa de ${durText(n("pausaMinutos"))} si se trabajan más de ${durText(n("umbralMinutos"))} seguidas`;
+    if(codigo==="descanso_semanal")return p.periodoDias==null?"":`${n("diasLibresMinimos")} ${n("diasLibresMinimos")===1?"día libre":"días libres"} y ${durText(n("minutosContinuosMinimos"))} seguidas cada ${n("periodoDias")} días`;
+    if(codigo==="computo_ausencias")return p.diasLaborablesSemana==null?"":`${n("diasLaborablesSemana")} días laborables por semana; la formación sin horas ${p.formacionComputa?"cuenta":"no cuenta"}`;
+    return "";
+  }
+  function conflictDetail(c){
+    if(c.codigo==="descanso_entre_jornadas_insuficiente")return `${durText(c.minutosDescanso)} de descanso; mínimo ${durText(c.minutosMinimos)}`;
+    if(c.codigo==="jornada_diaria_superada")return `${durText(c.minutosEfectivos)} de trabajo; máximo ${durText(c.minutosMaximos)}`;
+    if(c.codigo==="pausa_insuficiente")return `bloque de ${durText(c.minutosBloque)} con ${durText(c.minutosPausa)} de pausa; mínimo ${durText(c.pausaMinutos)}`;
+    if(c.codigo==="descanso_semanal_insuficiente"){const d=Number(c.diasLibres);return `${d} ${d===1?"día libre":"días libres"} (mínimo ${Number(c.diasLibresMinimos)}) · ${durText(c.minutosContinuos)} seguidas (mínimo ${durText(c.minutosContinuosMinimos)})`;}
+    if((c.codigo==="jornada_contrato_superada"||c.codigo==="jornada_contrato_por_debajo")&&c.minutosAusencias)return `incluye ${durText(c.minutosAusencias)} de ausencias`;
+    return "";
+  }
+  function emptyMarcoForm(){return {vigenteDesde:"",vigenteHasta:"",convenio:"",convenioCodigo:"",categoriaCentro:"",plantillaCentro:"",contratosRevisados:false,otrasCondicionesRevisadas:false,fuente:"",nota:""};}
+  function ruleForm(codigo){state.ruleForms=state.ruleForms||{};if(!state.ruleForms[codigo])state.ruleForms[codigo]={id:null,revision:0,ambito:"legal",aplicabilidad:"pendiente",parametros:{},fuente:"",articulo:"",nota:"",vigenteDesde:"",vigenteHasta:"",referenciaUsada:false};return state.ruleForms[codigo];}
+  function placedNoticeHtml(where){const n=state.notice;return n&&n.where===where?`<div class="notice ${escapeHtml(n.kind)}" role="${n.kind==="error"?"alert":"status"}">${escapeHtml(n.message)}</div>`:"";}
+  function rulesNotice(where,kind,message){state.notice={kind,message,where};render();}
+  function catalogItem(codigo){return (state.rules?.catalogo||[]).find((c)=>c.codigo===codigo)||null;}
+  async function loadRules(){
+    state.view="rules";const client=getClient();
+    if(!client){state.rules=null;state.rulesError="La sesión de La Suite ya no está disponible. Vuelve a abrir CUADRA PRO.";render();return;}
+    const seq=state.rulesSeq=(state.rulesSeq||0)+1;state.rulesLoading=true;state.rulesError=null;render();
+    let result;
+    try{result=await client.rpc("cp_leer_reglas_local",{p_empresa_id:empresaId,p_local_id:localId});}catch{result={error:{message:"conexion"}};}
+    if(seq!==state.rulesSeq)return;
+    state.rulesLoading=false;
+    if(result.error){const m=result.error.message||"";state.rules=null;state.rulesError=/does not exist|schema cache|could not find the function/i.test(m)?"Las reglas laborales estarán disponibles cuando se active la fase 4 en la base de datos.":/local_no_autorizado/i.test(m)?"Tu cargo no permite consultar las reglas laborales de este local.":"No se han podido leer las reglas laborales. Inténtalo otra vez.";}
+    else state.rules=result.data||{};
+    render();
+  }
+  function marcoCardHtml(m,can){
+    const centro=[m.categoriaCentro,m.plantillaCentro?`${Number(m.plantillaCentro)} personas en plantilla`:""].filter(Boolean).join(" · ");
+    return `<article class="rule-card" data-marco-id="${escapeHtml(m.id)}"><div class="request-head"><strong>${escapeHtml(m.convenio)}${m.convenioCodigo?` (${escapeHtml(m.convenioCodigo)})`:""}</strong><span class="status-pill ${m.estado==="confirmado"?"aprobada":"rechazada"}">${m.estado==="confirmado"?"Confirmado":"Retirado"}</span></div><p>${escapeHtml(validityText(m.vigenteDesde,m.vigenteHasta))}</p><p>Centro: ${escapeHtml(centro)}</p><p>Fuente: ${escapeHtml(m.fuente)}</p><p>${m.contratosRevisados&&m.otrasCondicionesRevisadas?"Contratos y demás condiciones revisados":"Falta revisar contratos o condiciones"}</p>${m.nota?`<p>${escapeHtml(m.nota)}</p>`:""}${can&&m.estado==="confirmado"?`<div class="buttons"><button class="button danger" type="button" data-action="marco-retirar" data-id="${escapeHtml(m.id)}">Retirar</button></div>`:""}</article>`;
+  }
+  function marcoFormHtml(){
+    const f=state.marcoForm||(state.marcoForm=emptyMarcoForm());
+    const input=(k,label,type="text",extra="")=>`<div class="field"><label for="marco-${k}">${label}</label><input id="marco-${k}" type="${type}" data-marco="${k}" value="${escapeHtml(f[k])}" ${extra}></div>`;
+    return `<form class="rule-form" data-form-marco novalidate onsubmit="return false"><h3>Confirmar un marco laboral</h3><p class="hint">Indica el convenio que aplica a este centro y desde cuándo. Solo se usa para activar reglas legales y de convenio en esas fechas.</p><div class="grid">${input("vigenteDesde","Desde","date")}${input("vigenteHasta","Hasta (opcional)","date")}${input("convenio","Convenio colectivo","text",'maxlength="200"')}${input("convenioCodigo","Código del convenio (opcional)","text",'maxlength="40"')}${input("categoriaCentro","Categoría del centro","text",'maxlength="120"')}${input("plantillaCentro","Personas en plantilla","number",'min="1" step="1"')}${input("fuente","Fuente (boletín o documento)","text",'maxlength="300"')}${input("nota","Nota (opcional)","text",'maxlength="300"')}</div><label class="field rule-check"><input type="checkbox" class="check" data-marco="contratosRevisados" ${f.contratosRevisados?"checked":""}> He revisado los contratos del equipo</label><label class="field rule-check"><input type="checkbox" class="check" data-marco="otrasCondicionesRevisadas" ${f.otrasCondicionesRevisadas?"checked":""}> He revisado las demás condiciones (pactos, acuerdos de empresa)</label>${placedNoticeHtml("marco")}<div class="buttons"><button class="button primary" type="button" data-action="marco-guardar" ${state.rulesSaving?"disabled":""}>Confirmar marco laboral</button></div></form>`;
+  }
+  function ruleVersionHtml(r,can){
+    const text=[ruleStateLabels[r.aplicabilidad]||r.aplicabilidad,ruleAmbitoLabels[r.ambito]||r.ambito,ruleParamsText(r.codigo,r.parametros),validityText(r.vigenteDesde,r.vigenteHasta),r.fuente?`Fuente: ${r.fuente}${r.articulo?`, ${r.articulo}`:""}`:"",r.nota||""].filter(Boolean).join(" · ");
+    return `<li>${escapeHtml(text)}${can?` <button class="button" type="button" data-action="regla-editar" data-id="${escapeHtml(r.id)}">Editar</button>`:""}</li>`;
+  }
+  function ruleParamInputHtml(c,param,f){
+    const v=f.parametros[param.clave],id=`cpr-${c.codigo}-${param.clave}`,label=ruleParamLabels[param.clave]||param.clave;
+    if(param.tipo==="si_no")return `<label class="field rule-check"><input id="${id}" type="checkbox" class="check" data-regla="param:${param.clave}" ${v?"checked":""}> ${escapeHtml(label)}</label>`;
+    if(param.tipo==="opcion")return `<div class="field"><label for="${id}">${escapeHtml(label)}</label><select id="${id}" data-regla="param:${param.clave}"><option value="">Elige</option>${(param.opciones||[]).map((o)=>`<option value="${Number(o)}" ${String(v)===String(o)?"selected":""}>${Number(o)} días</option>`).join("")}</select></div>`;
+    const unit=param.tipo==="minutos"?"minutos":"días";
+    const hint=param.tipo==="minutos"&&v!==""&&v!=null&&Number.isFinite(Number(v))?`<div class="hint">${escapeHtml(durText(v))}</div>`:"";
+    return `<div class="field"><label for="${id}">${escapeHtml(label)} (${unit})</label><input id="${id}" type="number" step="1" min="${Number(param.min)}" max="${Number(param.max)}" data-regla="param:${param.clave}" value="${escapeHtml(v??"")}">${hint}</div>`;
+  }
+  function ruleFormHtml(c){
+    const f=ruleForm(c.codigo),id=(k)=>`cpr-${c.codigo}-${k}`;
+    const text=(k,label,type="text",extra="")=>`<div class="field"><label for="${id(k)}">${label}</label><input id="${id(k)}" type="${type}" data-regla="${k}" value="${escapeHtml(f[k]??"")}" ${extra}></div>`;
+    return `<div class="rule-form" data-form-regla><h4>${f.id?"Editar versión":"Nueva versión"}</h4>${f.referenciaUsada?`<p class="hint">Valores del Estatuto de los Trabajadores rellenados. Revisa los valores con tu convenio y elige «Confirmada» para aplicarlos.</p>`:""}<div class="grid"><div class="field"><label for="${id("ambito")}">Origen</label><select id="${id("ambito")}" data-regla="ambito">${Object.entries(ruleAmbitoLabels).map(([k,l])=>`<option value="${k}" ${f.ambito===k?"selected":""}>${l}</option>`).join("")}</select></div><div class="field"><label for="${id("aplicabilidad")}">Estado</label><select id="${id("aplicabilidad")}" data-regla="aplicabilidad">${Object.entries(ruleStateLabels).map(([k,l])=>`<option value="${k}" ${f.aplicabilidad===k?"selected":""}>${l}</option>`).join("")}</select></div>${(c.parametros||[]).map((p)=>ruleParamInputHtml(c,p,f)).join("")}${text("fuente","Fuente","text",'maxlength="300"')}${text("articulo","Artículo (obligatorio si es legal o de convenio)","text",'maxlength="120"')}${text("vigenteDesde","Desde","date")}${text("vigenteHasta","Hasta (opcional)","date")}${text("nota","Nota (obligatoria si no aplica)","text",'maxlength="300"')}</div>${placedNoticeHtml(`regla:${c.codigo}`)}<div class="buttons">${c.referencia?`<button class="button" type="button" data-action="regla-referencia">Usar la referencia del Estatuto</button>`:""}${f.id?`<button class="button" type="button" data-action="regla-cancelar">Cancelar edición</button>`:""}<button class="button primary" type="button" data-action="regla-guardar" ${state.rulesSaving?"disabled":""}>Guardar regla</button></div></div>`;
+  }
+  function rulesView(){
+    if(state.rulesError)return `<section class="panel section"><h2>Reglas laborales del local</h2><div class="notice info">${escapeHtml(state.rulesError)}</div></section>`;
+    if(!state.rules)return `<section class="panel section"><h2>Reglas laborales del local</h2><div class="empty">Leyendo las reglas laborales…</div></section>`;
+    const data=state.rules,can=!!data.puedeConfirmar,marcos=data.marcos||[],versions=data.reglas||[];
+    const intro=`<section class="panel section rules-intro"><h2>Reglas laborales del local</h2><p>CUADRA PRO solo comprueba las reglas confirmadas aquí para este local. Solo el Propietario confirma el marco y las reglas. CUADRA PRO no decide qué convenio aplica: confírmalo con tu asesoría laboral antes de activar nada.</p>${can?"":`<div class="notice info">Solo consulta: el Propietario del local confirma el marco laboral y las reglas.</div>`}</section>`;
+    const marco=`<section class="panel section" data-panel-marco><h3>Marco laboral del local</h3><p>Las reglas legales y de convenio solo se aplican en los días con un marco confirmado.</p>${can?"":placedNoticeHtml("marco")}${marcos.length?`<div class="request-list">${marcos.map((m)=>marcoCardHtml(m,can)).join("")}</div>`:`<div class="empty">Todavía no hay un marco laboral confirmado para este local.</div>`}${can?marcoFormHtml():""}</section>`;
+    const rules=`<section class="panel section" data-panel-reglas><h3>Reglas</h3><p>Cada regla tiene versiones con fechas. Una regla sin confirmar queda pendiente y el cuadrante no se puede publicar.</p><div class="request-list">${(data.catalogo||[]).map((c)=>{const own=versions.filter((r)=>r.codigo===c.codigo);return `<article class="rule-card" data-regla-codigo="${escapeHtml(c.codigo)}"><div class="request-head"><strong>${escapeHtml(c.titulo)}</strong></div>${own.length?`<ul class="rule-versions">${own.map((r)=>ruleVersionHtml(r,can)).join("")}</ul>`:`<p class="rule-missing">Sin confirmar todavía.</p>`}${can?ruleFormHtml(c):placedNoticeHtml(`regla:${c.codigo}`)}</article>`;}).join("")}</div></section>`;
+    const nope=`<section class="panel section"><h3>No se comprueba</h3><p>CUADRA PRO no comprueba todavía: ${escapeHtml(joinList(data.noSeComprueba||[]))}. Revísalo por tu cuenta.</p></section>`;
+    return `${intro}${noticeHtml()}${marco}${rules}${nope}`;
+  }
+  function collectRulesInput(el){
+    if(el.dataset.marco!=null){state.marcoForm=state.marcoForm||emptyMarcoForm();state.marcoForm[el.dataset.marco]=el.type==="checkbox"?el.checked:el.value;return true;}
+    if(el.dataset.regla!=null){const card=el.closest("[data-regla-codigo]");if(!card)return true;const f=ruleForm(card.dataset.reglaCodigo),k=el.dataset.regla;
+      if(k.startsWith("param:"))f.parametros[k.slice(6)]=el.type==="checkbox"?el.checked:el.value;else f[k]=el.value;return true;}
+    return false;
+  }
+  const trimOrNull=(v)=>{const t=String(v??"").trim();return t?t:null;};
+  function rulesErrorMessage(m){
+    if(/regla_solapada/.test(m))return "Ya hay una versión de esta regla en esas fechas. Pon fecha de fin a la anterior o edítala.";
+    if(/marco_solapado/.test(m))return "Ya hay un marco confirmado en esas fechas. Pon fecha de fin al anterior o retíralo.";
+    if(/regla_fuente_requerida/.test(m))return "Para confirmar una regla indica la fuente y, si es legal o de convenio, el artículo.";
+    if(/regla_parametros_invalidos/.test(m))return "Algún valor está fuera de los límites admitidos. Revísalo.";
+    if(/regla_motivo_requerido/.test(m))return "Para marcar que una regla no aplica, explica el motivo en la nota.";
+    if(/marco_confirmaciones_requeridas/.test(m))return "Marca que has revisado los contratos del equipo y las demás condiciones antes de confirmar el marco.";
+    if(/revision_desactualizada/.test(m))return "Otra persona cambió las reglas mientras las editabas. Se han vuelto a leer.";
+    if(/local_no_autorizado/.test(m))return "Solo el Propietario del local puede confirmar el marco laboral y las reglas.";
+    if(/marco_invalido/.test(m))return "Revisa los datos del marco: hay algún campo vacío, demasiado largo o con fechas al revés.";
+    return "No se ha podido guardar. Revisa los datos e inténtalo otra vez.";
+  }
+  async function sendRules(where,name,args,okMessage,after){
+    const client=getClient();if(!client)return rulesNotice(where,"error","La sesión de La Suite ya no está disponible.");
+    state.rulesSaving=true;state.notice=null;render();
+    let result;try{result=await client.rpc(name,{p_empresa_id:empresaId,p_local_id:localId,...args});}catch{result={error:{message:"conexion"}};}
+    state.rulesSaving=false;
+    if(result.error){const m=result.error.message||"";if(/revision_desactualizada/.test(m))await loadRules();rulesNotice(where,"error",rulesErrorMessage(m));return;}
+    after?.();await loadRules();rulesNotice(where,"ok",okMessage);
+  }
+  function saveMarco(){
+    const f=state.marcoForm||emptyMarcoForm();
+    if(!f.vigenteDesde||!String(f.convenio).trim()||!String(f.categoriaCentro).trim()||!String(f.fuente).trim()||!(Number(f.plantillaCentro)>=1))return rulesNotice("marco","error","Completa la fecha de inicio, el convenio, la categoría del centro, las personas en plantilla y la fuente.");
+    if(!Number.isInteger(Number(f.plantillaCentro)))return rulesNotice("marco","error","Las personas en plantilla deben ser un número entero.");
+    if(!f.contratosRevisados||!f.otrasCondicionesRevisadas)return rulesNotice("marco","error","Marca que has revisado los contratos del equipo y las demás condiciones antes de confirmar el marco.");
+    const marco={vigenteDesde:f.vigenteDesde,vigenteHasta:f.vigenteHasta||null,convenio:String(f.convenio).trim(),convenioCodigo:trimOrNull(f.convenioCodigo),categoriaCentro:String(f.categoriaCentro).trim(),plantillaCentro:Number(f.plantillaCentro),contratosRevisados:true,otrasCondicionesRevisadas:true,fuente:String(f.fuente).trim(),nota:trimOrNull(f.nota),estado:"confirmado"};
+    sendRules("marco","cp_guardar_marco_laboral",{p_marco:marco,p_revision_esperada:0},"Marco laboral confirmado. El validador lo usará al guardar o comprobar el cuadrante.",()=>{state.marcoForm=emptyMarcoForm();});
+  }
+  function retireMarco(id){
+    const m=(state.rules?.marcos||[]).find((x)=>x.id===id);if(!m)return;
+    const marco={id:m.id,vigenteDesde:m.vigenteDesde,vigenteHasta:m.vigenteHasta||null,convenio:m.convenio,convenioCodigo:m.convenioCodigo||null,categoriaCentro:m.categoriaCentro,plantillaCentro:Number(m.plantillaCentro),contratosRevisados:!!m.contratosRevisados,otrasCondicionesRevisadas:!!m.otrasCondicionesRevisadas,fuente:m.fuente,nota:m.nota||null,estado:"retirado"};
+    sendRules("marco","cp_guardar_marco_laboral",{p_marco:marco,p_revision_esperada:Number(m.revision||0)},"Marco laboral retirado. Las reglas legales y de convenio dejan de aplicarse en esas fechas.");
+  }
+  function saveRule(codigo){
+    const c=catalogItem(codigo),f=ruleForm(codigo);if(!c)return;
+    const where=`regla:${codigo}`;
+    if(!f.vigenteDesde)return rulesNotice(where,"error","Indica desde qué fecha rige la regla.");
+    const parametros={};let complete=true;
+    for(const p of c.parametros||[]){const raw=f.parametros[p.clave];if(p.tipo==="si_no"){parametros[p.clave]=!!raw;continue;}if(raw===""||raw==null){complete=false;continue;}const n=Number(raw);if(!Number.isInteger(n))return rulesNotice(where,"error",`«${ruleParamLabels[p.clave]||p.clave}» debe ser un número entero.`);parametros[p.clave]=n;}
+    if(f.aplicabilidad==="verificada"&&!complete)return rulesNotice(where,"error","Completa todos los valores antes de confirmar la regla.");
+    const regla={codigo,ambito:f.ambito,aplicabilidad:f.aplicabilidad,parametros:f.aplicabilidad==="no_aplicable"||!complete?{}:parametros,fuente:trimOrNull(f.fuente),articulo:trimOrNull(f.articulo),nota:trimOrNull(f.nota),vigenteDesde:f.vigenteDesde,vigenteHasta:f.vigenteHasta||null};
+    if(f.id)regla.id=f.id;
+    sendRules(where,"cp_guardar_regla_local",{p_regla:regla,p_revision_esperada:f.id?Number(f.revision||0):0},"Regla guardada. El validador la aplicará al guardar o comprobar el cuadrante.",()=>{delete state.ruleForms[codigo];});
+  }
+  function editRule(card,id){
+    const r=(state.rules?.reglas||[]).find((x)=>x.id===id);if(!r)return;
+    state.ruleForms=state.ruleForms||{};
+    state.ruleForms[r.codigo]={id:r.id,revision:Number(r.revision||0),ambito:r.ambito,aplicabilidad:r.aplicabilidad,parametros:Object.fromEntries(Object.entries(r.parametros||{}).map(([k,v])=>[k,typeof v==="boolean"?v:String(v)])),fuente:r.fuente||"",articulo:r.articulo||"",nota:r.nota||"",vigenteDesde:String(r.vigenteDesde||"").slice(0,10),vigenteHasta:String(r.vigenteHasta||"").slice(0,10),referenciaUsada:false};
+    state.notice=null;render();
+  }
+  function useReference(codigo){
+    const c=catalogItem(codigo);if(!c?.referencia)return;const f=ruleForm(codigo);
+    f.ambito="legal";f.aplicabilidad="pendiente";f.fuente=c.referencia.fuente||"";f.articulo=c.referencia.articulo||"";
+    f.parametros={...f.parametros,...Object.fromEntries(Object.entries(c.referencia.parametros||{}).map(([k,v])=>[k,typeof v==="boolean"?v:String(v)]))};
+    f.referenciaUsada=true;state.notice=null;render();
+  }
+
   function render() {
     if (state.busy) { root.innerHTML = `<div class="loading">${state.notice ? escapeHtml(state.notice.message) : "Cargando configuración…"}</div>`; return; }
     if (state.view === "self") { root.innerHTML = renderOwnSchedule(); return; }
+    if (state.view === "rules") {
+      root.innerHTML = `<div class="shell"><header class="top"><div class="brand"><div class="brandmark" aria-hidden="true">C</div><div><div class="eyebrow">Planificación de equipo</div><h1>CUADRA PRO</h1></div></div><div class="local-pill" title="Local activo">${escapeHtml(state.localName || localId)}</div></header>${tabsHtml("rules")}${rulesView()}</div>`;
+      return;
+    }
     if (state.view === "week") {
-      root.innerHTML = `<div class="shell"><header class="top"><div class="brand"><div class="brandmark" aria-hidden="true">C</div><div><div class="eyebrow">Planificación de equipo</div><h1>CUADRA PRO</h1></div></div><div class="local-pill" title="Local activo">${escapeHtml(state.localName || localId)}</div></header><section class="intro"><h2>Planifica la semana del equipo</h2><p>El cuadrante se guarda como borrador versionado. Su publicación seguirá bloqueada hasta completar las validaciones.</p></section><nav class="view-tabs" aria-label="Secciones de CUADRA PRO"><button type="button" class="view-tab" data-view="setup">Configuración</button><button type="button" class="view-tab active" data-view="week">Cuadrante semanal</button></nav>${noticeHtml()}${weeklyView()}</div>`;
+      root.innerHTML = `<div class="shell"><header class="top"><div class="brand"><div class="brandmark" aria-hidden="true">C</div><div><div class="eyebrow">Planificación de equipo</div><h1>CUADRA PRO</h1></div></div><div class="local-pill" title="Local activo">${escapeHtml(state.localName || localId)}</div></header><section class="intro"><h2>Planifica la semana del equipo</h2><p>El cuadrante se guarda como borrador versionado. Su publicación seguirá bloqueada hasta completar las validaciones.</p></section>${tabsHtml("week")}${noticeHtml()}${weeklyView()}</div>`;
       return;
     }
     const screens = [openingStep, shiftsStep, coverageStep];
     root.innerHTML = `<div class="shell"><header class="top"><div class="brand"><div class="brandmark" aria-hidden="true">C</div><div><div class="eyebrow">Planificación de equipo</div><h1>CUADRA PRO</h1></div></div><div class="local-pill" title="Local activo">${escapeHtml(state.localName || localId)}</div></header>
       <section class="intro"><h2>Vamos a preparar el cuadrante de este local</h2><p>Esta configuración es independiente para cada establecimiento. Puedes volver a modificarla cuando cambien los horarios, los puestos o las necesidades de personal.</p></section>
-      <nav class="view-tabs" aria-label="Secciones de CUADRA PRO"><button type="button" class="view-tab active" data-view="setup">Configuración</button><button type="button" class="view-tab" data-view="week">Cuadrante semanal</button></nav>${noticeHtml()}<div class="layout"><nav class="steps" aria-label="Pasos de configuración">${stepButtons()}</nav><section class="panel">${screens[state.step]()}<div class="toolbar"><div class="toolbarleft">${state.revision ? `Guardado · revisión ${state.revision}` : "Configuración todavía sin guardar"}</div><div class="buttons">${state.step > 0 ? `<button class="button" type="button" data-action="prev">Anterior</button>` : ""}${state.step < 2 ? `<button class="button primary" type="button" data-action="next">Siguiente</button>` : ""}<button class="button primary" type="button" data-action="save" ${state.saving ? "disabled" : ""}>${state.saving ? "Guardando…" : "Guardar configuración"}</button></div></div><p class="footer-note">La disponibilidad obligatoria, las preferencias y las condiciones contractuales se registrarán por persona. Los valores de este local no sustituyen la comprobación de convenio y contrato.</p></section></div></div>`;
+      ${tabsHtml("setup")}${noticeHtml()}<div class="layout"><nav class="steps" aria-label="Pasos de configuración">${stepButtons()}</nav><section class="panel">${screens[state.step]()}<div class="toolbar"><div class="toolbarleft">${state.revision ? `Guardado · revisión ${state.revision}` : "Configuración todavía sin guardar"}</div><div class="buttons">${state.step > 0 ? `<button class="button" type="button" data-action="prev">Anterior</button>` : ""}${state.step < 2 ? `<button class="button primary" type="button" data-action="next">Siguiente</button>` : ""}<button class="button primary" type="button" data-action="save" ${state.saving ? "disabled" : ""}>${state.saving ? "Guardando…" : "Guardar configuración"}</button></div></div><p class="footer-note">La disponibilidad obligatoria, las preferencias y las condiciones contractuales se registrarán por persona. Los valores de este local no sustituyen la comprobación de convenio y contrato.</p></section></div></div>`;
   }
 
   function setDay(day, key, value) {
@@ -763,6 +911,7 @@
   }
   function handleChange(event) {
     const el = event.target;
+    if(state.view==="rules"&&collectRulesInput(el))return;
     if(el.dataset.contractSelect!=null){selectContract();return;}
     if(el.dataset.bind!=null||el.dataset.shiftField!=null||el.dataset.shiftSegments!=null||el.dataset.shiftTime!=null||el.dataset.shiftOffset!=null||el.dataset.needField!=null)state.configDirty=true;
     if(el.dataset.editor==="estado"){collectEditor();render();return;}
@@ -774,13 +923,19 @@
   }
   function handleClick(event) {
     const view=event.target.closest("[data-view]");
-    if(view){state.notice=null;if(view.dataset.view==="week"){state.weekStart=mondayIso(new Date(`${state.weekStart}T12:00:00`));loadWeek();}else{state.view="setup";render();}return;}
+    if(view){state.notice=null;if(view.dataset.view==="week"){state.weekStart=mondayIso(new Date(`${state.weekStart}T12:00:00`));loadWeek();}else if(view.dataset.view==="rules"){loadRules();}else{state.view="setup";render();}return;}
     const step = event.target.closest("[data-step]");
     if (step) { collect(); state.step = Number(step.dataset.step); state.notice = null; render(); return; }
     const button = event.target.closest("[data-action]");
     if (!button) return;
     const action = button.dataset.action;
     if(state.view==="self")collectOwnForm();
+    if(action==="marco-guardar"){saveMarco();return;}
+    if(action==="marco-retirar"){retireMarco(button.dataset.id);return;}
+    if(action==="regla-guardar"){const card=button.closest("[data-regla-codigo]");if(card)saveRule(card.dataset.reglaCodigo);return;}
+    if(action==="regla-editar"){editRule(button.closest("[data-regla-codigo]"),button.dataset.id);return;}
+    if(action==="regla-cancelar"){const card=button.closest("[data-regla-codigo]");if(card&&state.ruleForms)delete state.ruleForms[card.dataset.reglaCodigo];render();return;}
+    if(action==="regla-referencia"){const card=button.closest("[data-regla-codigo]");if(card)useReference(card.dataset.reglaCodigo);return;}
     if(action==="send-request"){sendOwnRequest();return;}
     if(action==="withdraw-request"){withdrawOwnRequest(button.dataset.request);return;}
     if(action==="apply-absences"){applyAbsencesToDraft();return;}
