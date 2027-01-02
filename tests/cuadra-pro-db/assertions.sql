@@ -13,8 +13,9 @@ begin
   -- + 2 de la fase 3 (solicitudes de ausencia y sus eventos)
   -- + 2 de la fase 4 (marco laboral del local e historial de reglas laborales)
   -- + 2 de la fase 5 (registro de publicaciones y avisos al equipo)
-  -- + 1 de la fase 6A (tolerancia de fichaje del local).
-  if v_tablas <> 25 then raise exception 'cuadra_test_tablas_esperadas_25_recibidas_%',v_tablas; end if;
+  -- + 1 de la fase 6A (tolerancia de fichaje del local)
+  -- + 1 de la fase 7A (registro de exportaciones).
+  if v_tablas <> 26 then raise exception 'cuadra_test_tablas_esperadas_26_recibidas_%',v_tablas; end if;
 
   select count(*) into v_rls
     from pg_class c join pg_namespace n on n.oid=c.relnamespace

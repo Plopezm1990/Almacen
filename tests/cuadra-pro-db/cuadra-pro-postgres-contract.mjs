@@ -9,7 +9,8 @@
  * (validador-fase2.sql), las ausencias de la fase 3 (ausencias-fase3.sql), los
  * descansos de la fase 4 (descansos-fase4.sql) y la publicación de la fase 5
  * (publicacion-fase5.sql y, con dos conexiones, publicacion-concurrente.sql) y
- * el control de horas de la fase 6 (control-horas-fase6.sql).
+ * el control de horas de la fase 6 (control-horas-fase6.sql) y el historial de la
+ * fase 7 (historial-fase7.sql).
  * Al terminar borra el clúster.
  *
  * Necesita los binarios de PostgreSQL 16 o 17 (initdb, pg_ctl, psql) y la
@@ -40,13 +41,14 @@ check('assertions.sql', /assertions\.sql: ok/.test(salida));
 const filas = [...salida.matchAll(/^ (ok|FALLA) +\| ([^|]+?) +\|/gm)];
 const malas = filas.filter((m) => m[1] !== 'ok').map((m) => m[2]);
 check('casos secuenciales y concurrentes sin fallos', malas.length === 0, malas.join('; '));
-check('al menos 51 secuenciales + 13 concurrentes + 56 de la fase 2 + 61 de la fase 3 + 67 de la fase 4 + 32 + 7 de la fase 5 + 57 de la fase 6',
-  filas.length >= 344, `filas=${filas.length}`);
+check('al menos 51 secuenciales + 13 concurrentes + 56 de la fase 2 + 61 de la fase 3 + 67 de la fase 4 + 32 + 7 de la fase 5 + 57 de la fase 6 + 53 de la fase 7',
+  filas.length >= 397, `filas=${filas.length}`);
 check('casos de la fase 2 presentes', filas.filter((m) => /^[A-F]\d+[a-d]? /.test(m[2])).length >= 56);
 check('casos de la fase 3 presentes', filas.filter((m) => /^[G-K]\d+[a-d]? /.test(m[2])).length >= 61);
 check('casos de la fase 4 presentes', filas.filter((m) => /^[LM]\d+[a-d]? /.test(m[2])).length >= 67);
 check('casos de la fase 5 presentes', filas.filter((m) => /^P\d+[a-d]? /.test(m[2])).length >= 32);
 check('casos de la fase 6 presentes', filas.filter((m) => /^[NRS]\d+[a-d]? /.test(m[2])).length >= 57);
+check('casos de la fase 7 presentes', filas.filter((m) => /^[TUV]\d+[a-d]? /.test(m[2])).length >= 53);
 check('publicaciones simultáneas presentes', filas.filter((m) => /^Q\d /.test(m[2])).length >= 7);
 check('casos simultáneos presentes', filas.filter((m) => /^C\d /.test(m[2])).length >= 13);
 check('el guion terminó bien', r.status === 0 && /CUADRA_PRO_POSTGRES_OK/.test(salida),

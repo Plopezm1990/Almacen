@@ -1,8 +1,8 @@
 {
   "schema": "la-suite-puerta-ci-inventario-v1",
-  "total_inventory": 671,
+  "total_inventory": 672,
   "expected_counts": {
-    "active_contract": 650,
+    "active_contract": 651,
     "historical_expected_fail": 1,
     "utility": 15,
     "diagnostic": 5
@@ -21,7 +21,7 @@
       "diagnostic": 0
     },
     "pglite": {
-      "active_contract": 81,
+      "active_contract": 82,
       "historical_expected_fail": 0,
       "utility": 2,
       "diagnostic": 0
@@ -3347,6 +3347,11 @@
     },
     {
       "path": "tests/cuadra-pro-db/cuadra-pro-control-horas-pglite-contract.mjs",
+      "classification": "active_contract",
+      "environment": "pglite"
+    },
+    {
+      "path": "tests/cuadra-pro-db/cuadra-pro-historial-pglite-contract.mjs",
       "classification": "active_contract",
       "environment": "pglite"
     },

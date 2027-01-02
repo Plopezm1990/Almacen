@@ -541,6 +541,8 @@ const EXCLUIDAS = new Set([
   '20261230230000_cuadra_pro_publicacion.sql',
   // Fase 6A de CUADRA PRO: horas reales frente a planificadas y tolerancia de fichaje. Mismo paquete, sin aplicar.
   '20261230240000_cuadra_pro_control_horas.sql',
+  // Fase 7A de CUADRA PRO: historial, comparar versiones y registro de exportaciones. Mismo paquete, sin aplicar.
+  '20261230250000_cuadra_pro_historial.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
