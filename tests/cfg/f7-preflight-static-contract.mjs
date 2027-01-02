@@ -518,6 +518,9 @@ const EXCLUIDAS = new Set([
   // F4-H1: la venta rápida no exige ruta a cocina y cancelar lo que nunca se envió no crea comanda (ensayo F4, 02/01/2027).
   // Preparada, sin aplicar.
   '20270102110000_f4_h1_venta_rapida_sin_ruta.sql',
+  // Avisos diarios: la base comprueba que el local está activo y es de su empresa al reclamar (prueba en QA, 02/01/2027).
+  // Aplicada en QA el 02/01/2027; sin aplicar en producción.
+  '20270102120000_f6_avisos_diarios_local_activo.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -910,6 +913,9 @@ const JUSTIFICACION = {
   ],
   '20270102110000_f4_h1_venta_rapida_sin_ruta.sql': [
     'tests/rediseno/f4-h1-venta-rapida-sin-ruta-pglite-contract.mjs',
+  ],
+  '20270102120000_f6_avisos_diarios_local_activo.sql': [
+    'tests/inventario/f6e2-avisos-diarios-pglite-contract.mjs',
   ],
 };
 

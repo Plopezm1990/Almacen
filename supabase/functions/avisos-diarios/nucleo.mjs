@@ -23,9 +23,7 @@ async function guardar(db, token, aviso, resultado) {
 }
 
 async function enviarLocal({ db, enviar, aviso, suscripciones, perfiles }) {
-  if (!(await db.localActivo(aviso.empresa_id, aviso.local_id))) {
-    return { enviados: 0, caducados: 0, fallidos: 0, destinatarios: 0, motivo: "LOCAL_INACTIVO" };
-  }
+  // Que el local esté activo y sea de su empresa lo comprueba la base al reclamar (inv_avisos_diarios_reclamar).
   const ids = [...new Set(suscripciones.map((s) => s.user_id))];
   const membresias = ids.length ? await db.membresias(ids, aviso.empresa_id) : [];
   const destinatarios = filterRecipientSubscriptions({

@@ -4,7 +4,8 @@ Hallazgo del ensayo de un día completo en QA-A2 (doc 49). Una venta rápida de 
 pero no tienen estación de cocina fallaba con `producto_preparacion_sin_ruta`. Al cancelarla, además, Cocina recibía una
 comanda de cancelación de líneas que nunca le llegaron. Detalle: `docs/auditoria-apariencia/50_ARREGLOS_ENSAYO_F4.md`.
 
-**Estado: aplicada en QA el 02/01/2027 y probada en QA-A2 (doc 51). En producción, sin aplicar: necesita permiso.**
+**Estado: aplicada en QA el 02/01/2027 y probada en QA-A2 (doc 51). Aplicada en producción el 02/01/2027 (versión
+`20270102105618`), con la previa y la posterior todo `true` (doc 52).**
 Plan de publicación: `docs/auditoria-apariencia/52_PREPARAR_PUBLICACION_F4.md`.
 
 ## Qué hace

@@ -138,5 +138,5 @@ en verano). Ahora se muestran en hora de Madrid:
 
 1. ~~Aplicar la migración F4-H1 en QA y probar en QA-A2.~~ Hecho el 02/01/2027: ver el
    [doc 51](51_PRUEBA_QA_ARREGLOS_F4.md).
-2. Publicar: la migración en producción (con su previa, su posterior y su deshacer) y después el programa. Necesita
-   permiso. Preparado: ver el [doc 52](52_PREPARAR_PUBLICACION_F4.md).
+2. ~~Publicar: la migración en producción y después el programa.~~ Hecho el 02/01/2027: ver el
+   [doc 52](52_PREPARAR_PUBLICACION_F4.md).

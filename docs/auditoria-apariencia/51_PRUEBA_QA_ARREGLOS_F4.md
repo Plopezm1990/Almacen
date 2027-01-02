@@ -94,6 +94,6 @@ No se ha ampliado ningún permiso.
 
 ## Qué falta
 
-1. Publicar: la migración F4-H1 en producción (con su previa, su posterior y su deshacer) y después el programa.
-   Necesita permiso. Preparado: ver el [doc 52](52_PREPARAR_PUBLICACION_F4.md).
+1. ~~Publicar: la migración F4-H1 en producción y después el programa.~~ Hecho el 02/01/2027: ver el
+   [doc 52](52_PREPARAR_PUBLICACION_F4.md).
 2. Que el propietario decida si el cuadre del datáfono debe ser por turno o por día.

@@ -1,7 +1,7 @@
 # 52 · Preparar la publicación de los arreglos F4
 
-Fecha: 02/01/2027. Estado: **preparado.** En producción solo se ha leído (SELECT) y no se ha tocado QA-A1.
-Falta tu permiso para cada paso.
+Fecha: 02/01/2027. Estado: **publicado el 02/01/2027** (ver «Resultado de la publicación» al final). No se ha tocado
+QA-A1.
 
 Arreglos: [50](50_ARREGLOS_ENSAYO_F4.md). Prueba en QA-A2: [51](51_PRUEBA_QA_ARREGLOS_F4.md).
 
@@ -108,8 +108,35 @@ El deshacer no toca datos. Las comandas que no se crearon mientras estuvo puesta
   devuelve la previa;
 - que este documento nombra la migración con su huella, sus tres archivos, la versión del programa y la fase 6.
 
-## Lo que falta
+## Resultado de la publicación (02/01/2027)
 
-Tu permiso para, por este orden:
-1. aplicar la migración F4-H1 en producción, con su previa y su posterior;
-2. fusionar el PR de la rama a `main` y publicar `main` → `release`.
+Con tu permiso («Aplicar y publicar»):
+
+1. **Previa en producción**, repetida justo antes de aplicar: todo `true`, huellas `430890be…` y `40efc1af…`.
+2. **Migración aplicada** en producción: `f4_h1_venta_rapida_sin_ruta` (versión `20270102105618` en el historial).
+3. **Posterior en producción**: todo `true`. Huellas `0b247d58bd57adce93812b902ee06107` y
+   `a4897739cccd3b67c15e2fe5a7c7bee4`, las mismas que en QA. Nadie de fuera puede llamar a las dos funciones.
+4. **Programa publicado**:
+
+| Paso | PR | Resultado |
+|---|---|---|
+| Rama → `main` | Plopezm1990/Almacen#328 | Fusionada (comprobaciones y vista previa de Netlify bien) |
+| `release` dentro de `main` | Plopezm1990/Almacen#330 | Fusionada. No cambia ningún archivo |
+| `main` → `release` | Plopezm1990/Almacen#329 | Fusionada: 36 comprobaciones bien, 4 neutras (avisos de Netlify), ninguna en rojo |
+
+**Por qué hizo falta la PR 330.** El primer intento de la PR 329 paró en `edge-security` y `p2-p06`. Las dos exigen
+que `release` esté entera dentro de lo que se publica (`git merge-base --is-ancestor`), y `release` tenía el commit de
+la fusión de la PR 325, que `main` no tenía. La PR 330 lo trajo a `main` sin cambiar ningún archivo. No se quitó ni se
+cambió ninguna comprobación.
+
+**Comprobación en producción (solo lectura):**
+
+- Netlify publicó el commit de la PR 329 en producción.
+- La web pide `fuente.js?v=f4fix-20270102`, y ese archivo es idéntico byte a byte al del repositorio.
+- `vendor/zxing/zxing-library-0.23.0.min.js` responde 200 y es idéntico al del repositorio.
+- `index.html` solo difiere en la línea que añade Netlify (su script de la barra de avisos).
+- En Chromium, la pantalla de entrada carga sin errores del programa. El único aviso en la consola lo causa ese
+  script de Netlify: al bloquearlo, desaparece.
+
+**Lo que no se ha hecho:** la migración de la fase 6 (`20270102100000_f6_avisos_diarios.sql`) y la función
+`avisos-diarios` siguen sin aplicarse, en QA y en producción. Mientras tanto, la tarjeta del resumen diario no sale.
