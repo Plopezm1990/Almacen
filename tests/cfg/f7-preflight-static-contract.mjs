@@ -519,7 +519,7 @@ const EXCLUIDAS = new Set([
   // Preparada, sin aplicar.
   '20270102110000_f4_h1_venta_rapida_sin_ruta.sql',
   // Avisos diarios: la base comprueba que el local está activo y es de su empresa al reclamar (prueba en QA, 02/01/2027).
-  // Preparada, sin aplicar.
+  // Aplicada en QA el 02/01/2027; sin aplicar en producción.
   '20270102120000_f6_avisos_diarios_local_activo.sql',
 ]);
 

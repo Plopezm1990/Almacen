@@ -5,7 +5,7 @@ Plan: [23_PLAN_FASE_6.md](23_PLAN_FASE_6.md).
 | Entrega | Qué es | Estado |
 |---|---|---|
 | 1 | Reposición que resta lo ya pedido (INV-26) | Hecha en la rama. Prueba `tests/inventario/f6e1-reposicion-runtime.mjs` en verde. Sin migración. |
-| 2 | Resumen diario al móvil | Hecha en la rama. En QA: migración aplicada y función desplegada (02/01/2027). La prueba en QA encontró un fallo (el local salía como inactivo); el arreglo está en la rama, sin aplicar en QA. Falta la prueba en pantalla en QA-A2. |
+| 2 | Resumen diario al móvil | Hecha en la rama. En QA (02/01/2027): migración y arreglo aplicados, función desplegada y prueba del servidor de punta a punta en verde. Falta la prueba en pantalla en QA-A2. Sin aplicar en producción. |
 | 3 | Lector de códigos en iPhone y Android (INV-34) | Hecha en la rama. Prueba `tests/inventario/f6e3-lector-codigos-runtime.mjs` en verde y comprobación en Chromium con cámara falsa. Sin migración. Falta probarlo en un iPhone y un Android de verdad. |
 
 ## Entrega 1: reposición
@@ -84,7 +84,7 @@ Prueba del servidor de punta a punta (sin la pantalla):
   QA ni en producción). La consulta fallaba y la función lo tomaba como «inactivo».
 - Se borró la fila de la prueba. QA queda con la migración, la tarea, las dos claves de Vault y la función.
 
-El arreglo (en la rama, sin aplicar en QA):
+El arreglo:
 
 - No se da a `service_role` permiso para leer `locales`: abriría más de lo que hace falta.
 - Migración nueva `supabase/migrations/20270102120000_f6_avisos_diarios_local_activo.sql`: la base, que sí puede
@@ -96,12 +96,26 @@ El arreglo (en la rama, sin aplicar en QA):
   10a a 10d). La de la función comprueba que no lee `locales`. Se comprobó con 3 cambios a propósito en la
   migración nueva: la prueba los caza todos.
 
-Lo que falta en QA:
+Arreglo en QA (02/01/2027, con permiso del propietario):
 
-1. Aplicar la migración del arreglo y volver a desplegar `avisos-diarios`.
-2. Repetir la prueba de punta a punta: debe guardar el resultado sin `LOCAL_INACTIVO`.
-3. Prueba en pantalla en QA-A2 (encender la tarjeta y elegir la hora). No se hizo: para entrar hace falta
-   reactivar la cuenta de pruebas, y el control de seguridad de esta sesión no lo dejó.
+1. Comprobación previa: las dos funciones tenían todavía el texto de antes; tabla vacía, tarea activa, dos claves.
+2. Migración `f6_avisos_diarios_local_activo` aplicada (versión `20270102114627` en el historial de QA).
+3. Comprobación posterior: las dos funciones tienen la misma huella que el archivo, siguen `security definer` con
+   `search_path` vacío, y los permisos no cambiaron (`reclamar` solo para `service_role`; la tarea, para nadie).
+4. Antes de desplegar se miró qué tablas puede leer `service_role`: solo le falta `locales`. Puede leer
+   `suscripciones_push`, `perfiles` y `membresias_usuario`, que son las que sigue usando la función.
+5. Función `avisos-diarios` desplegada de nuevo sin JWT (versión 2), con el mismo texto que la rama.
+6. Prueba de punta a punta con tres filas de prueba:
+   - QA-A2 (activo): la tarea llamó a la función (200, 1 local). Resultado guardado sin `LOCAL_INACTIVO`:
+     0 destinatarios, porque nadie de esa empresa tiene avisos activados en QA.
+   - QA-B1 (cerrado) y una fila de la empresa A con el local QA-B1 (de otra empresa): no se enviaron ni se
+     marcaron.
+   - Una segunda vuelta de la tarea no llamó a nada (`NADA`).
+7. Se borraron las tres filas. QA queda con la tabla vacía, la tarea activa y las dos claves.
+
+Lo que falta en QA: la prueba en pantalla en QA-A2 (encender la tarjeta y elegir la hora). No se hizo: para
+entrar hace falta reactivar la cuenta de pruebas, y el control de seguridad de esta sesión no lo dejó. Tampoco
+se probó la llegada a un móvil: haría falta un móvil con los avisos activados en QA.
 
 ### Fallo que ya existía en `enviar-notificacion`
 
