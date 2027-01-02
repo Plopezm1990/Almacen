@@ -11,7 +11,7 @@ Todo lo de este documento es **solo lectura**. No se ha cambiado nada en producc
 |---|---|---|---|---|
 | F3-1 | 8 funciones de servidor antiguas o de prueba | Bajo | Borrarlas | El propietario, en el panel de Supabase |
 | F3-2 | Protección de contraseñas filtradas apagada | Medio | Necesita el plan Pro. Es la misma decisión que F2 (copias de seguridad) | El propietario decide |
-| F3-3 | Una función de la base sin `search_path` fijo | Muy bajo | Una migración de una línea, primero en QA. **Aplicada en QA; falta producción** | Claude, con autorización |
+| F3-3 | Una función de la base sin `search_path` fijo | Muy bajo | Una migración de una línea, primero en QA. **Aplicada en QA y en producción** | Claude, con autorización |
 | F3-4 | 3 funciones que el programa usa no tienen el código en el repositorio | Bajo | Copiar su código al repositorio, sin cambiar producción. **Hecho** | Claude |
 | F3-5 | 328 funciones `SECURITY DEFINER` a las que llega una sesión | Ninguno | Nada. Están bien | — |
 | F3-6 | 51 tablas con RLS y sin políticas | Ninguno | Nada. Están cerradas y solo se usan por funciones | — |
@@ -84,7 +84,7 @@ con su prueba y su deshacer. Va primero a QA y después a producción, cada paso
 - Lectura del 02/01/2027: el cuerpo de la función es idéntico en QA y en producción (misma huella) y coincide con el
   repositorio. Solo cambian los saltos de línea. Las dos siguen sin `search_path`.
 
-**Aplicada en QA (02/01/2027), con autorización del propietario.** Sin aplicar en producción.
+**Aplicada en QA (02/01/2027), con autorización del propietario.**
 
 - Antes (solo lectura): sin `search_path`, no es `SECURITY DEFINER`, misma huella del cuerpo, 394 migraciones.
 - Se aplicó el archivo tal cual. Queda en el historial de QA como `20270102124751 f3_colores_search_path`.
@@ -93,6 +93,15 @@ con su prueba y su deshacer. Va primero a QA y después a producción, cada paso
   - ni `anon` ni `authenticated` pueden llamarla directamente, igual que antes;
   - cinco ejemplos dan lo mismo que antes: `[true, true, false, false, false]`;
   - la única función que la usa (en `public`) la llama con su esquema, así que no le afecta.
+
+**Aplicada en producción (02/01/2027), con autorización del propietario.**
+
+- Antes (solo lectura): igual que QA. Sin `search_path`, misma huella del cuerpo, sin permiso directo para `anon` ni
+  `authenticated`, una sola función que la usa y la llama con su esquema. 264 migraciones en el historial.
+- Se aplicó el mismo archivo tal cual. Queda como `20270102125208 f3_colores_search_path` (265 migraciones).
+- Después: `search_path=""`, misma huella, mismos permisos y los cinco ejemplos dan `[true, true, false, false, false]`,
+  igual que antes.
+- Si hiciera falta volver atrás: `supabase/production-migrations/f3-seguridad/R27_deshacer_f3_colores_search_path.sql`.
 
 ## F3-4: funciones en uso sin código en el repositorio
 
