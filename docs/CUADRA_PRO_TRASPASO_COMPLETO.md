@@ -309,3 +309,30 @@ Solo código y pruebas. No se ha tocado QA, producción ni Netlify. La migració
 
 La migración `20261230200000_cuadra_pro_validador.sql` va después de las cinco del paquete CUADRA PRO y depende de ellas. Se aplicará con el resto del paquete, tras la comprobación previa P1.3 y con permiso del propietario.
 
+## 16. Fase 3: ausencias y vacaciones en el código (02/01/2027)
+
+Solo código y pruebas. No se ha tocado QA, producción ni Netlify. La migración nueva no está aplicada en ningún entorno. El diseño y las decisiones están en `docs/cuadra-pro-fase3-ausencias.md`.
+
+### Qué hace ahora
+
+- **Personal sigue siendo la fuente.** CUADRA PRO lee las ausencias de `empleados.datos->ausencias` y no crea un registro propio. El tipo (vacaciones, baja, otro) solo lo ve quien puede ver el personal del local de origen; a los demás les sale «Ausencia».
+- **El validador** marca en rojo un turno o una formación en un día con ausencia registrada. Avisa en naranja si la celda no coincide con Personal, si marca una ausencia que Personal no tiene, si hay una solicitud sin responder o si las ausencias no se pueden leer. Las semanas con ausencia no se comparan con el contrato: su cómputo queda pendiente para la fase 4.
+- **Solicitudes de ausencia.** La persona pide vacaciones u otra ausencia desde «Mi cuadrante» y puede retirarla mientras esté pendiente. Quien gestiona el personal de su local la aprueba o la rechaza con motivo. Aprobar registra la ausencia con `pm13_registrar_ausencia`, con los permisos, los solapes y la auditoría de Personal, y no cambia ningún borrador.
+- **El motor** no propone trabajo en un día con ausencia registrada y dice «ausencias no recibidas» o «ausencias de Personal» si le faltan o no se pueden leer.
+- **La pantalla** marca los días con ausencia y con solicitud pendiente, tiene «Pasar las ausencias de Personal al borrador», el panel «Solicitudes de ausencia» (con coincidencias, turnos afectados, Aprobar, Rechazar y «Buscar sustituto para esos días» si el motor está conectado) y, en «Mi cuadrante», el formulario, «Mis solicitudes» y las ausencias registradas.
+
+### Lo que sigue sin comprobarse
+
+`validoParaPublicar` sigue en falso mientras queden pendientes: **descansos y cómputo de las ausencias** (fase 4, solo con datos confirmados de convenio, categoría del centro, plantilla, contratos y vigencia) y **reglas de convenio**. Las bajas médicas no se piden desde CUADRA PRO: se registran en Personal por el cauce habitual.
+
+### Evidencia
+
+- `tests/cuadra-pro-db/ausencias-fase3.sql`: 61 casos en PostgreSQL 17 desechable (`run-postgres.sh`, 181 casos en total con el P0 y la fase 2) y en PGlite (`cuadra-pro-ausencias-pglite-contract.mjs`). Rojo comprobado antes de cada parte y tres roturas a propósito detectadas (tipo siempre visible, cómputo sin pendiente y aprobar sin registrar en Personal).
+- `services/cuadra-solver/tests/test_fase3_ausencias.py`: 6 pruebas; el motor pasa 48.
+- `tests/cuadra-pro/p3-ausencias-pantalla-runtime.mjs`: la pantalla en jsdom con un cliente falso y datos inventados (52 comprobaciones en rojo antes del cambio).
+- Chromium con el banco de pruebas (`tests/cuadra-pro-harness.html`, y `?vista=mi-cuadrante` para «Mi cuadrante») a 1440, 820 y 390 px: pasar las ausencias, rechazar sin motivo, aprobar y pedir una ausencia, sin errores en la consola y sin desbordes.
+- `CUADRA_PRO_VERSION_P1` pasa a `p3d-20270102` (fuente y espejo).
+
+### Para aplicarla
+
+La migración `20261230210000_cuadra_pro_ausencias.sql` va después de la del validador (`20261230200000`). Exige que existan `pm13_registrar_ausencia` (si no, `cuadra_fase3_requiere_ausencias_personal`) y el validador de la fase 2 (si no, `cuadra_fase3_requiere_validador_fase2`). La comprobación previa P1.3 tendrá que confirmarlo en el entorno real. Se aplicará con el resto del paquete y con permiso del propietario.

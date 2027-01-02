@@ -1,6 +1,6 @@
 # CUADRA PRO · Fase 3: ausencias y vacaciones
 
-Estado: en código y pruebas. Sin aplicar en QA ni en producción.
+Estado: terminada en código y pruebas (3A a 3E, 02/01/2027). Sin aplicar en QA ni en producción.
 
 ## Punto de partida
 
@@ -33,6 +33,8 @@ Avisos nuevos del validador:
 
 **Privacidad.** Una baja médica es un dato de salud. El tipo solo se enseña a quien puede ver el personal del local de origen de esa persona (`pm11_puede_ver_personal`). A los demás les sale «Ausencia», sin tipo. Los compañeros no ven el tipo ni la nota de las solicitudes de otros.
 
+La validación que se guarda con cada versión (`cp_versiones.validacion`) se calcula con los permisos de quien guarda. Si esa persona no puede ver el tipo, el aviso dice que la celda no coincide con Personal, pero no cuál es el tipo registrado. Quien sí puede verlo lo ve al pulsar «Comprobar de nuevo».
+
 ## Solicitudes
 
 La persona pide la ausencia desde «Mi cuadrante»: vacaciones o «otro motivo», fechas y una nota opcional. Quien gestiona el personal de su local la aprueba o la rechaza en CUADRA PRO.
@@ -56,18 +58,20 @@ La persona pide la ausencia desde «Mi cuadrante»: vacaciones o «otro motivo»
 
 ## Pantalla
 
-- **Semana**: cada celda de un día con ausencia registrada lo indica. El botón «Pasar las ausencias de Personal al borrador» rellena esos días vacíos o libres. Después hay que guardar, como cualquier cambio.
-- **Solicitudes de ausencia**: lista de pendientes con coincidencias, turnos afectados, «Aprobar» y «Rechazar» (con motivo). Si el motor está conectado, «Buscar sustituto» pide una propuesta solo para esos días.
-- **Mi cuadrante**: formulario para pedir, lista de «Mis solicitudes» con su estado y «Retirar» en las pendientes. Junto a la nota se avisa: «No escribas datos de salud».
+- **Semana**: cada celda de un día con ausencia registrada lo dice debajo («Vacaciones en Personal», «Baja en Personal» o «Ausencia en Personal»; sin permiso para ver el tipo, siempre «Ausencia»). Los días con una solicitud pendiente dicen «Solicitud pendiente». Si hay personas con las ausencias ilegibles, un aviso las nombra.
+- **«Pasar las ausencias de Personal al borrador»**: solo aparece si la semana tiene días con ausencia. Rellena los días vacíos o libres con el tipo de la celda. No toca los días con turno, formación o bloqueados, y dice cuántos ha dejado. No guarda: hay que pulsar «Guardar borrador», como con cualquier cambio.
+- **Solicitudes de ausencia**: todas las pendientes del equipo y las respondidas que tocan la semana. Cada una muestra persona, tipo, fechas, días, nota, coincidencias y turnos afectados. «Aprobar» y «Rechazar» (en una ventana con motivo obligatorio) solo salen a quien puede resolverla; a los demás se les explica quién la resuelve. Aprobar no vuelve a leer ni cambia el borrador: solo relee el equipo y las solicitudes. Si otra persona la cambió antes, lo dice y vuelve a leer.
+- **«Buscar sustituto para esos días»**: solo en las aprobadas con turnos en la semana y solo si el motor está conectado. Pide una propuesta que regenera esos días (`regenerar_desde` y `regenerar_hasta`). La propuesta se revisa y se acepta como cualquier otra.
+- **Mi cuadrante**: formulario para pedir (Vacaciones u Otro, desde, hasta y nota), con el aviso «No escribas datos de salud». Comprueba antes de enviar que hay fechas, que el fin no va antes del inicio, que no son días pasados y que no pasan de 61 días. Si se corta la conexión, al reintentar se usa la misma operación y no se duplica. Debajo, «Mis solicitudes» con su estado, el motivo si se rechazó y «Retirar» en las pendientes, y las ausencias registradas a partir de hoy.
 
 ## Entregas
 
-| Entrega | Contenido | Pruebas |
-|---|---|---|
-| 3A | Lectura de las ausencias de Personal y avisos del validador | PostgreSQL desechable y PGlite, primero en rojo |
-| 3B | Solicitudes: pedir, retirar, leer, aprobar y rechazar | PostgreSQL y PGlite |
-| 3C | Motor con las ausencias registradas | pytest |
-| 3D | Pantalla de planificación y «Mi cuadrante» | jsdom y Chromium |
-| 3E | F7, manifiesto, documentación, batería y subida | batería completa |
+| Entrega | Contenido | Pruebas | Estado |
+|---|---|---|---|
+| 3A | Lectura de las ausencias de Personal y avisos del validador | PostgreSQL desechable y PGlite, primero en rojo | Hecha |
+| 3B | Solicitudes: pedir, retirar, leer, aprobar y rechazar | PostgreSQL y PGlite | Hecha |
+| 3C | Motor con las ausencias registradas | pytest | Hecha |
+| 3D | Pantalla de planificación y «Mi cuadrante» | jsdom y Chromium | Hecha |
+| 3E | F7, manifiesto, documentación, batería y subida | batería completa | Hecha |
 
 Todo va en la migración `20261230210000_cuadra_pro_ausencias.sql`, dentro del paquete CUADRA PRO sin aplicar. Esa migración exige que exista `pm13_registrar_ausencia`. La comprobación previa P1.3 tendrá que confirmarlo en el entorno real.
