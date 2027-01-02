@@ -243,3 +243,39 @@ Casos cubiertos: regeneración de un día que conserva el resto, incluidas las v
 - Las cinco migraciones llevan fecha de 30/12/2026, anterior a las últimas aplicadas en QA y producción. Se aplicarán como paquete aparte, con autorización, sin `db push`. La comprobación F7 las excluye con su justificación (`tests/cfg/f7-preflight-static-contract.mjs`).
 - El `.docx` del traspaso es la versión del 01/01/2027; este `.md` es el vigente.
 
+## 14. P1.1 y P1.2 en el código (02/01/2027)
+
+Solo código y pruebas. No se ha tocado QA, producción ni Netlify, y no se ha desplegado la API.
+
+### Cómo se entra
+
+- **Turnos → Cuadrante de turnos.** El propietario y el Encargado ven la tarjeta «CUADRA PRO» con el aviso de que está en pruebas y de que lo que preparen es un borrador que no cambia el cuadrante actual. «Abrir CUADRA PRO» muestra la planificación del local elegido y «Volver al cuadrante de turnos» regresa. No aparece en el equipo compartido (modo empleado), con otros cargos ni sin local elegido.
+- **Registro horario → «Ver mi cuadrante».** Solo con cuenta propia y ficha unida (`vistaFichaje.modo = "propio"` y `origen = "cuenta"`) y con el servicio publicado. No aparece en el equipo compartido, en la lista del propietario ni sin ficha, porque allí la sesión no es la del trabajador.
+
+### Por qué un marco `srcdoc`
+
+La web publica `frame-ancestors 'none'` y `script-src 'self'`, así que abrir `cuadra-pro/index.html` en un marco por dirección queda bloqueado (comprobado en Chromium). El marco se genera con `srcdoc`: hereda el origen y la política del padre y solo carga `/cuadra-pro/app.js` y sus hojas de estilo. No hace falta relajar la política por ruta, algo que en Netlify se combina de forma poco clara. `app.js` lee empresa, local, vista y dirección del servicio de los `data-*` del marco, y solo si lleva la marca `data-cuadra-pro="1"`. Fuera de ese marco (banco de pruebas) sigue leyendo la dirección de la página.
+
+### Cómo se enciende por entorno
+
+Variables de Netlify, por contexto; las pone el propietario:
+
+- `CUADRA_PRO_ACTIVO`: `1`/`true` enciende; vacío, `0` o `false` apaga. Cualquier otro valor para la build.
+- `CUADRA_PRO_API_URL`: opcional. Solo `https://`, con nombre de dominio, sin usuario, parámetros, comodines, `localhost` ni IP. Si no es válida, la build se detiene (`CUADRA_PRO_API_URL_INVALIDA`).
+
+La build escribe `cuadra-pro/config.json` (`{activo, apiUrl}`) y añade el origen del servicio a `connect-src`. Sin variables queda apagado. La carpeta `services/` (motor en Python) deja de publicarse en la web. La dirección del servicio es pública por naturaleza; el secreto `CUADRA_SOLVER_SHARED_SECRET` nunca pasa por la web.
+
+### Evidencia
+
+- `tests/cuadra-pro/p1-publicacion-config-contract.mjs`: 13 casos (valores válidos e inválidos, CSP, exclusión de `services/`). Rojo comprobado antes del cambio.
+- `tests/cuadra-pro/p1-entrada-suite-runtime.mjs`: 51 casos con React y jsdom (fuente y espejo idénticos, quién ve cada entrada, marco sin `src`, datos del marco, volver, `app.js` dentro y fuera del marco, aviso en español sin conexión). Rojo comprobado antes del cambio.
+- Build real con `CUADRA_PRO_ACTIVO=1` y un servicio de ejemplo, servida con su `Content-Security-Policy`, en Chromium a 1440 y 390 px: la planificación pide `cp_leer_config_local` y `cp_leer_equipo_planificacion` con la empresa y el local del marco, sin errores de política; «Mi cuadrante» llama a `/v1/mi-cuadrante` del servicio y, sin conexión, muestra «No se ha podido conectar con el servicio de cuadrantes…».
+- Batería completa en paralelo y validador del manifiesto (661 entradas).
+
+### Qué queda de P1
+
+- **API**: desplegarla, definir `CUADRA_ALLOWED_ORIGINS` con los orígenes reales de La Suite y crear el secreto en la API y en `private.cp_solver_config`. Sin eso, «Mi cuadrante» no aparece y la propuesta del motor no funciona; la configuración y el borrador sí, porque van por la base.
+- **P1.3**: comprobación previa de solo lectura del esquema real antes de aplicar las cinco migraciones. Se pedirá permiso antes de ejecutarla.
+- **P1.4 y P1.5**: necesitan datos reales autorizados por el propietario.
+- A 390 px la pantalla de configuración de CUADRA PRO se sale por la derecha (666 px de ancho). Se deja para la fase de móvil.
+

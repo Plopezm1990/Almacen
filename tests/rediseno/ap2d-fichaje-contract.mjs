@@ -68,7 +68,8 @@ ambos('B2. la app calcula la vista y la pasa', (t) => llamada(t).includes('vista
 ambos('B3. correcciones solo para el propietario o un encargado (cuenta propia o con su código)', (t) => llamada(t).includes('puedeCorregirOtros: !modoEmpleado || rolEfectivoEmpleadoNav === "Encargado"'));
 
 // C. La pantalla.
-ambos('C1. firma con vistaFichaje y puedeCorregirOtros', (t) => registro(t).includes('corteDiaMin = 0, vistaFichaje = { modo: "lista" }, puedeCorregirOtros = true }) {'));
+// CUADRA PRO fase 1 añade «cuadraPro = null» al final; los valores por defecto de la vista y del permiso no cambian.
+ambos('C1. firma con vistaFichaje y puedeCorregirOtros', (t) => /corteDiaMin = 0, vistaFichaje = \{ modo: "lista" \}, puedeCorregirOtros = true(, cuadraPro = null)? \}\) \{/.test(registro(t)));
 ambos('C2. la lista de todos solo en modo lista', (t) => registro(t).includes('vistaFichaje.modo === "lista" ? estadoCargaEmpleados === "cargando"'));
 ambos('C3. botón grande propio', (t) => {
   const r = registro(t);
