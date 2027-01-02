@@ -387,3 +387,27 @@ Solo código y pruebas. No se ha tocado QA, producción ni Netlify. La migració
 
 La migración `20261230230000_cuadra_pro_publicacion.sql` va después de la de descansos (`20261230220000`). Se aplicará con el resto del paquete y con permiso del propietario, después de la comprobación previa P1.3. Publicar en un local real seguirá bloqueado mientras el Propietario no confirme el marco laboral y las reglas con sus datos reales.
 
+## 19. Fase 6: control de horas, cobertura y alertas en el código (02/01/2027)
+
+Solo código y pruebas. No se ha tocado QA, producción ni Netlify. La migración nueva no está aplicada en ningún entorno. El diseño y las decisiones están en `docs/cuadra-pro-fase6-horas-cobertura.md`.
+
+### Qué hace ahora
+
+- **Horas reales frente a lo publicado** (`cp_leer_control_horas`). Lee los fichajes no anulados de La Suite del local, los empareja en la hora del local y los compara con la versión publicada de cada día. Por día: planificado, fichado, diferencia e incidencias (sin fichaje, entrada sin salida, fichaje sin turno o en ausencia, entrada o salida fuera de la tolerancia). Por semana: totales y el contrato al lado. El saldo es informativo: CUADRA PRO no calcula bolsas de horas ni cómo se compensan.
+- **Tolerancia de fichaje por local** (`cp_guardar_tolerancia_fichaje`), de 0 a 120 minutos. La fija quien puede cambiar Personal; es una norma interna, no legal.
+- **Necesidades por día especial y por temporada**, con etiqueta. Para cada día vale solo lo más concreto: día especial, luego temporada y luego lo general. El validador y el motor usan la misma regla.
+- **Alternativas** (`cp_alternativas_turno`). Para una franja con falta, o para sustituir a alguien, el servidor prueba a cada persona del local con el validador de siempre y deshace cada prueba. Devuelve quién puede cubrirla, por qué no puede el resto, cuánto cubre y cómo queda su semana. Elegir una solo la copia al borrador: al guardar se vuelve a comprobar todo y ninguna alerta roja se acepta.
+- **La pantalla** tiene la pestaña «Control de horas» (semana a semana, alertas, filtro y tolerancia), el mapa de cobertura por hora y día con texto y filtro por puesto, los tipos de necesidad en la configuración, «Ver alternativas» en las franjas con falta y «Buscar sustituto» en cada tramo del editor.
+
+### Evidencia
+
+- `tests/cuadra-pro-db/control-horas-fase6.sql`: 57 casos (R, N y S) en PostgreSQL 17 desechable y en PGlite (`cuadra-pro-control-horas-pglite-contract.mjs`). El paquete entero pasa 344 casos en PostgreSQL. Rojo primero y roturas a propósito detectadas (comparar con el borrador, contar anulados, ignorar la tolerancia, avisar en días futuros, quitar la precedencia, no mirar las fechas de temporada, no deshacer la simulación y no quitar a la persona sustituida).
+- `services/cuadra-solver/tests/test_fase6_necesidades.py`: 11 pruebas; el motor pasa 72.
+- `tests/cuadra-pro/p6-horas-cobertura-pantalla-runtime.mjs`: la pantalla en jsdom con datos inventados (68 comprobaciones). Dos roturas a propósito detectadas.
+- Chromium a 1440, 820 y 390 px: sin desbordes, foco dentro de la ventana de alternativas, letra mínima de 12 px y sin fallos graves de axe en lo nuevo. Siguen los dos fallos de contraste que ya existían (letra pequeña de las celdas y nota del pie), apuntados para la fase 9.
+- Batería completa: 633 de 633.
+- `CUADRA_PRO_VERSION_P1` pasa a `p6d-20270102` (fuente y espejo).
+
+### Para aplicarla
+
+La migración `20261230240000_cuadra_pro_control_horas.sql` va después de la de publicación (`20261230230000`). Se niega a aplicarse sin la fase 5 (`cuadra_fase6_requiere_fase5_publicacion`) o sin la tabla de fichajes de La Suite (`cuadra_fase6_requiere_fichajes`). También cambia en su sitio el validador (`20261230200000`), que sigue sin aplicar. Se aplicará con el resto del paquete y con permiso del propietario, después de la comprobación previa P1.3. Con datos reales habrá que revisar que los fichajes de cada local estén bien asociados a su ficha.

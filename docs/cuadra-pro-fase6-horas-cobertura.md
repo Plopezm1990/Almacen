@@ -1,6 +1,7 @@
 # CUADRA PRO · Fase 6: control de horas, cobertura y alertas
 
-Estado: en curso (02/01/2027). Nada de esto está aplicado en QA ni en producción.
+Estado: hecha en el código y las pruebas (02/01/2027). Nada de esto está aplicado en QA ni en
+producción.
 
 ## Qué pide el traspaso
 
@@ -177,3 +178,22 @@ servidor; la pantalla solo muestra y pide.
     las cabeceras se salía de las tablas con desplazamiento.
 - Queda para la fase 9: el contraste de la letra pequeña de las casillas de la cuadrícula semanal
   y del pie (`.footer-note`), que ya estaba antes de la fase 6.
+
+## Resultado de 6E: cierre (02/01/2027)
+
+Comprobaciones finales, todas en verde:
+
+- PGlite: 51, 56, 61, 67, 32 y 57 casos (aceptación, validador, ausencias, descansos,
+  publicación y control de horas).
+- PostgreSQL 17 real, paquete entero: 344 casos.
+- Motor (pytest): 72 pruebas.
+- Pantallas en jsdom de las fases 1 a 6 y contrato de disponibilidad.
+- F7 (70 migraciones, 156 objetos) y manifiesto (671 ficheros, 650 contratos activos).
+- Batería completa: 633 de 633, sin fallos.
+
+Lo que la fase 6 **no** hace, a propósito:
+
+- No calcula bolsas de horas ni su compensación: el saldo es informativo y depende del convenio.
+- No cambia ni corrige fichajes: solo los lee.
+- No acepta una alerta roja: una alternativa elegida se guarda y se vuelve a comprobar.
+- No se ha probado con fichajes reales: la migración no está aplicada en ningún entorno.
