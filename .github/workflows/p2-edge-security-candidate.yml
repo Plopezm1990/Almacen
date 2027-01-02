@@ -134,6 +134,7 @@ jobs:
             scope='M04_PASSWORD_HARDENING'
           # D6 VERI*FACTU registra los trabajadores verifactu-worker-qa y verifactu-worker en el manifiesto y en
           # contract.mjs; su perímetro es este mismo registro (contrato + manifiesto + esta puerta).
+          # Fase 6 de inventario registra avisos-diarios del mismo modo (sin JWT, clave de Vault comprobada en la base).
           elif [ "$actual" = "$manifest_registry" ]; then
             scope='MANIFEST_REGISTRY'
           elif [ "$actual" = "$cocina_role" ]; then

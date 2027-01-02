@@ -1,15 +1,15 @@
 {
   "schema": "la-suite-puerta-ci-inventario-v1",
-  "total_inventory": 644,
+  "total_inventory": 653,
   "expected_counts": {
-    "active_contract": 623,
+    "active_contract": 632,
     "historical_expected_fail": 1,
     "utility": 15,
     "diagnostic": 5
   },
   "expected_environment_counts": {
     "node": {
-      "active_contract": 519,
+      "active_contract": 525,
       "historical_expected_fail": 0,
       "utility": 13,
       "diagnostic": 5
@@ -21,7 +21,7 @@
       "diagnostic": 0
     },
     "pglite": {
-      "active_contract": 70,
+      "active_contract": 73,
       "historical_expected_fail": 0,
       "utility": 2,
       "diagnostic": 0
@@ -3254,6 +3254,51 @@
       "path": "tests/rediseno/pubq-puertas-release-contract.mjs",
       "classification": "active_contract",
       "environment": "node"
+    },
+    {
+      "path": "tests/inventario/f6e1-reposicion-runtime.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/inventario/f6e2-avisos-diarios-pglite-contract.mjs",
+      "classification": "active_contract",
+      "environment": "pglite"
+    },
+    {
+      "path": "tests/inventario/f6e2-avisos-diarios-funcion-contract.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/inventario/f6e2-resumen-diario-ui-runtime.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/inventario/f6e3-lector-codigos-runtime.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/rediseno/f4-ensayo-dia-contract.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/rediseno/f4-fix-pantalla-contract.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/rediseno/f4-h1-venta-rapida-sin-ruta-pglite-contract.mjs",
+      "classification": "active_contract",
+      "environment": "pglite"
+    },
+    {
+      "path": "tests/rediseno/pubf4-paquete-f4h1-contract.mjs",
+      "classification": "active_contract",
+      "environment": "pglite"
     }
   ]
 }

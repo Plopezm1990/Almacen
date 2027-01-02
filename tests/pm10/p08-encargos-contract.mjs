@@ -210,7 +210,8 @@ const uiFin0 = src.indexOf('function Clientes(', uiIni);
 const ui = src.slice(uiIni, uiFin0 > uiIni ? uiFin0 : uiIni + 60000);
 assert.doesNotMatch(ui, /const validas = form\.lineas\.filter/);
 assert.doesNotMatch(ui, /se\\u00F1al: form\.se\\u00F1al === "" \? 0 : Number\(form\.se\\u00F1al\)/);
-assert.match(ui, /const datos = \{ \.\.\.form, lineas: form\.lineas\.map/);
+// F4-H6: el medio de la señal vacío se guarda como «Efectivo» (lo que muestra el desplegable); las líneas se siguen copiando.
+assert.match(ui, /const datos = \{ \.\.\.form, (?:se(?:ñ|\\u00F1)alMedioPago: [^,]+, )?lineas: form\.lineas\.map/);
 assert.match(ui, /const resultado = editingId \? updateEncargo\(editingId, datos\) : addEncargo\(datos\);/);
 const resultPos = ui.indexOf('const resultado = editingId ?');
 const errorPos = ui.indexOf('resultado.ok === false', resultPos);

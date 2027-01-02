@@ -512,6 +512,12 @@ const EXCLUIDAS = new Set([
   '20270101140000_q22_arqueo_por_sesion.sql',
   // Q29: devolver solo una parte de la señal de un encargo (D-05, segunda parte, 01/01/2027). Preparada, sin aplicar.
   '20270101150000_q29_devolucion_parcial_senal.sql',
+  // Avisos diarios: resumen diario al móvil, con tarea programada y clave en Vault (fase 6 de inventario, entrega 2, 01/01/2027).
+  // Preparada, sin aplicar.
+  '20270102100000_f6_avisos_diarios.sql',
+  // F4-H1: la venta rápida no exige ruta a cocina y cancelar lo que nunca se envió no crea comanda (ensayo F4, 02/01/2027).
+  // Preparada, sin aplicar.
+  '20270102110000_f4_h1_venta_rapida_sin_ruta.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -899,6 +905,11 @@ const JUSTIFICACION = {
   ],
   '20270101150000_q29_devolucion_parcial_senal.sql': [
     'tests/rediseno/q29-devolucion-parcial-senal-pglite-contract.mjs',
+  ],  '20270102100000_f6_avisos_diarios.sql': [
+    'tests/inventario/f6e2-avisos-diarios-pglite-contract.mjs',
+  ],
+  '20270102110000_f4_h1_venta_rapida_sin_ruta.sql': [
+    'tests/rediseno/f4-h1-venta-rapida-sin-ruta-pglite-contract.mjs',
   ],
 };
 
