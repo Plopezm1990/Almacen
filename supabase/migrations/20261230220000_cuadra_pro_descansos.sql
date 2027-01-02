@@ -573,7 +573,7 @@ begin
   ), publicados as (
     select q2.id, q2.local_id, q2.fecha_inicio, q2.fecha_fin, v2.id as version_id
       from public.cp_cuadrantes q2
-      join public.cp_versiones v2 on v2.cuadrante_id = q2.id and v2.estado = 'publicada' and v2.numero = q2.version_actual
+      join public.cp_versiones v2 on v2.id = q2.version_publicada_id and v2.cuadrante_id = q2.id and v2.estado = 'publicada'
      where q2.empresa_id = v_empresa and q2.estado = 'publicado' and q2.id <> v_q.id
        and q2.fecha_inicio <= v_fin + 14 and q2.fecha_fin >= v_ini - 14
   ), tr as (

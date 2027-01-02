@@ -135,7 +135,7 @@ begin
       from public.cp_asignaciones a
       join public.cp_asignacion_tramos ta on ta.asignacion_id = a.id
       join public.cp_cuadrantes q on q.empresa_id = v_empresa and q.id <> v_cuadrante.id and q.estado = 'publicado'
-      join public.cp_versiones v on v.cuadrante_id = q.id and v.estado = 'publicada' and v.numero = q.version_actual
+      join public.cp_versiones v on v.id = q.version_publicada_id and v.cuadrante_id = q.id and v.estado = 'publicada'
       join public.cp_asignaciones b on b.version_id = v.id and b.empleado_id = a.empleado_id
       join public.cp_asignacion_tramos tb on tb.asignacion_id = b.id
      where a.version_id = v_version_id and ta.inicio < tb.fin and tb.inicio < ta.fin
@@ -589,7 +589,9 @@ begin
      for update;
     if not found then raise exception 'cuadra_cuadrante_no_autorizado'; end if;
     if v_cuadrante.fecha_inicio <> p_fecha_inicio or v_cuadrante.fecha_fin <> p_fecha_fin then raise exception 'cuadra_periodo_no_coincide'; end if;
-    if v_cuadrante.estado <> 'borrador' then raise exception 'cuadra_version_publicada_no_editable'; end if;
+    -- Fase 5: sobre un cuadrante publicado se guarda un borrador nuevo; el equipo sigue viendo
+    -- la versión publicada (version_publicada_id) hasta que se publica otra.
+    if v_cuadrante.estado not in ('borrador','publicado') then raise exception 'cuadra_version_publicada_no_editable'; end if;
     if v_cuadrante.version_actual <> p_revision_esperada then raise exception 'cuadra_revision_desactualizada'; end if;
     select v.id into v_version_anterior from public.cp_versiones v
      where v.cuadrante_id=v_cuadrante.id and v.numero=v_cuadrante.version_actual;
@@ -726,7 +728,7 @@ begin
   update public.cp_cuadrantes q set version_actual = v_numero, actualizado_at = pg_catalog.now()
    where q.id = v_cuadrante.id;
   return (v_validacion - 'estado') || jsonb_build_object('cuadranteId', v_cuadrante.id, 'revision', v_numero,
-    'estado', 'borrador', 'validacionEstado', v_validacion->>'estado');
+    'estado', v_cuadrante.estado, 'validacionEstado', v_validacion->>'estado');
 end;
 $function$;
 

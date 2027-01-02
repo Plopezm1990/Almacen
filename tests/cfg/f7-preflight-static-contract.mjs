@@ -537,6 +537,8 @@ const EXCLUIDAS = new Set([
   '20261230210000_cuadra_pro_ausencias.sql',
   // Fase 4 de CUADRA PRO: marco laboral, reglas confirmadas y descansos. Mismo paquete, sin aplicar.
   '20261230220000_cuadra_pro_descansos.sql',
+  // Fase 5 de CUADRA PRO: publicación transaccional, cambios tras publicar y avisos al equipo. Mismo paquete, sin aplicar.
+  '20261230230000_cuadra_pro_publicacion.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----

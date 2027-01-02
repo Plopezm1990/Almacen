@@ -404,7 +404,10 @@ begin
   r := cpdes.guardar('c1','loc_d',w-7, jsonb_build_array(cpdes.t('des_e1',w-1,'16:00','23:00',0)));
   update public.cp_versiones v set estado='publicada' from public.cp_cuadrantes q
    where q.id=v.cuadrante_id and q.empresa_id='emp_des' and q.local_id='loc_d' and q.fecha_inicio=w-7 and v.numero=q.version_actual;
-  update public.cp_cuadrantes set estado='publicado' where empresa_id='emp_des' and local_id='loc_d' and fecha_inicio=w-7;
+  -- Como una publicación real (fase 5): estado, puntero a la versión publicada y fecha.
+  update public.cp_cuadrantes q set estado='publicado', publicado_at=now(),
+         version_publicada_id=(select v.id from public.cp_versiones v where v.cuadrante_id=q.id and v.numero=q.version_actual)
+   where empresa_id='emp_des' and local_id='loc_d' and fecha_inicio=w-7;
   r := cpdes.guardar('c1','loc_d',w, jsonb_build_array(cpdes.t('des_e1',w,'07:00','12:00',0)));
   perform cpdes.ok('M19 la jornada publicada del domingo anterior deja ocho horas de descanso: rojo',
     (cpdes.aviso(r,'descanso_entre_jornadas_insuficiente','des_e1')->>'minutosDescanso')::int=480

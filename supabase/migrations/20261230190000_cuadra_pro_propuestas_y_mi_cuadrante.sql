@@ -213,7 +213,7 @@ begin
   else
     perform 1 from public.cp_cuadrantes q where q.id=p.cuadrante_id and q.empresa_id=p.empresa_id
       and q.local_id=p.local_id and q.fecha_inicio=p.fecha_inicio and q.fecha_fin=p.fecha_fin
-      and q.estado='borrador' and q.version_actual=p.revision_cuadrante for update;
+      and q.estado in ('borrador','publicado') and q.version_actual=p.revision_cuadrante for update;
     if not found then raise exception 'cuadra_entradas_desactualizadas:cuadrante'; end if;
     v_revision_actual:=p.revision_cuadrante;
   end if;

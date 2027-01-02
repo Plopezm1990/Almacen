@@ -6,7 +6,9 @@
  * migraciones CUADRA PRO, assertions.sql, los casos secuenciales
  * (aceptacion-propuesta.sql), la aceptación simultánea con dos conexiones
  * (aceptacion-concurrente.sql, con dblink), el validador de la fase 2
- * (validador-fase2.sql) y las ausencias de la fase 3 (ausencias-fase3.sql).
+ * (validador-fase2.sql), las ausencias de la fase 3 (ausencias-fase3.sql), los
+ * descansos de la fase 4 (descansos-fase4.sql) y la publicación de la fase 5
+ * (publicacion-fase5.sql y, con dos conexiones, publicacion-concurrente.sql).
  * Al terminar borra el clúster.
  *
  * Necesita los binarios de PostgreSQL 16 o 17 (initdb, pg_ctl, psql) y la
@@ -37,9 +39,13 @@ check('assertions.sql', /assertions\.sql: ok/.test(salida));
 const filas = [...salida.matchAll(/^ (ok|FALLA) +\| ([^|]+?) +\|/gm)];
 const malas = filas.filter((m) => m[1] !== 'ok').map((m) => m[2]);
 check('casos secuenciales y concurrentes sin fallos', malas.length === 0, malas.join('; '));
-check('al menos 51 secuenciales + 13 concurrentes + 56 de la fase 2 + 61 de la fase 3', filas.length >= 181, `filas=${filas.length}`);
+check('al menos 51 secuenciales + 13 concurrentes + 56 de la fase 2 + 61 de la fase 3 + 67 de la fase 4 + 32 + 7 de la fase 5',
+  filas.length >= 287, `filas=${filas.length}`);
 check('casos de la fase 2 presentes', filas.filter((m) => /^[A-F]\d+[a-d]? /.test(m[2])).length >= 56);
 check('casos de la fase 3 presentes', filas.filter((m) => /^[G-K]\d+[a-d]? /.test(m[2])).length >= 61);
+check('casos de la fase 4 presentes', filas.filter((m) => /^[LM]\d+[a-d]? /.test(m[2])).length >= 67);
+check('casos de la fase 5 presentes', filas.filter((m) => /^P\d+[a-d]? /.test(m[2])).length >= 32);
+check('publicaciones simultáneas presentes', filas.filter((m) => /^Q\d /.test(m[2])).length >= 7);
 check('casos simultáneos presentes', filas.filter((m) => /^C\d /.test(m[2])).length >= 13);
 check('el guion terminó bien', r.status === 0 && /CUADRA_PRO_POSTGRES_OK/.test(salida),
   `estado=${r.status} ${salida.split('\n').filter((l) => /ERROR/.test(l)).slice(0, 3).join(' | ')}`);
