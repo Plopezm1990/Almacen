@@ -521,6 +521,9 @@ const EXCLUIDAS = new Set([
   // Avisos diarios: la base comprueba que el local está activo y es de su empresa al reclamar (prueba en QA, 02/01/2027).
   // Aplicada en QA el 02/01/2027; sin aplicar en producción.
   '20270102120000_f6_avisos_diarios_local_activo.sql',
+  // F3-3: search_path vacío en private.abc_apariencia_colores_validos (revisión de producción F3, 02/01/2027).
+  // Preparada, sin aplicar.
+  '20270102140000_f3_colores_search_path.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -916,6 +919,9 @@ const JUSTIFICACION = {
   ],
   '20270102120000_f6_avisos_diarios_local_activo.sql': [
     'tests/inventario/f6e2-avisos-diarios-pglite-contract.mjs',
+  ],
+  '20270102140000_f3_colores_search_path.sql': [
+    'tests/plan-maestro/f3-colores-search-path-pglite-contract.mjs',
   ],
 };
 
