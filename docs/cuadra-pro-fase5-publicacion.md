@@ -1,6 +1,6 @@
 # CUADRA PRO · Fase 5: publicación transaccional
 
-Estado: en curso (02/01/2027). Nada de esto está aplicado en QA ni en producción.
+Estado: hecha en el código (02/01/2027). Nada de esto está aplicado en QA ni en producción.
 Se prueba en PostgreSQL desechable y en PGlite, con datos inventados.
 
 ## Qué pide el traspaso
@@ -96,3 +96,35 @@ Solo código y pruebas. No se ha tocado QA, producción ni Netlify.
 - Roturas a propósito detectadas: publicar sin volver a comprobar, sin idempotencia, avisar a
   todos en cada publicación, comprobar con la versión más reciente en lugar de la publicada,
   marcar avisos de otra persona y no archivar la versión anterior.
+
+## Resultado de 5C (02/01/2027)
+
+Solo código y pruebas. No se ha tocado QA, producción ni Netlify.
+
+- **Publicar.** En la semana, el botón «Publicar cuadrante» solo se puede usar cuando la última
+  comprobación no tiene problemas rojos ni comprobaciones pendientes. Abre una confirmación
+  («Publicar la versión N» o «Volver sin publicar») con el foco en el botón de publicar. La llamada
+  lleva una operación única; si se corta la red, el reintento usa la misma y el servidor no publica
+  dos veces. Si al volver a comprobar el servidor encuentra problemas, no publica y los enseña.
+- **Estado.** La insignia dice «Publicada vN» o «Borrador vN». Con la versión publicada se ve la
+  fecha y la hora y que el equipo la ve en «Mi cuadrante». Con un borrador nuevo encima, la pantalla
+  dice qué versión sigue viendo el equipo y que al publicar solo se avisará a quien tenga cambios.
+  Se puede seguir editando y guardando después de publicar.
+- **Mi cuadrante.** Sección «Avisos de tu cuadrante» con cada aviso sin leer, «Ver esa semana»,
+  «Marcar como leído» y, con más de uno, «Marcar todos como leídos». Si falla, lo dice y los avisos
+  siguen ahí.
+- `tests/cuadra-pro/p5-publicacion-pantalla-runtime.mjs`: la pantalla en jsdom con un cliente falso
+  y datos inventados (32 comprobaciones en rojo antes del cambio).
+- Chromium a 1440, 820 y 390 px con un cliente falso: publicar con el teclado, foco en la
+  confirmación, marcar un aviso, sin errores en la consola y sin desbordes. En el móvil, «Marcar
+  todos como leídos» baja bajo el título para no partirse.
+- axe encuentra dos fallos de contraste que ya había antes de esta fase: la letra de 9 px dentro de
+  las celdas de la semana y la nota del pie. Quedan para la fase 9 (móvil).
+- `CUADRA_PRO_VERSION_P1` pasa a `p5c-20270102` (fuente y espejo).
+
+## Para aplicarla
+
+La migración `20261230230000_cuadra_pro_publicacion.sql` va después de la de descansos
+(`20261230220000`) y usa el validador de las fases 2 a 4. Se aplicará con el resto del paquete y con
+permiso del propietario, después de la comprobación previa P1.3.
+

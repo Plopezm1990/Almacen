@@ -363,3 +363,27 @@ Solo código y pruebas. No se ha tocado QA, producción ni Netlify. La migració
 ### Para aplicarla
 
 La migración `20261230220000_cuadra_pro_descansos.sql` va después de la de ausencias (`20261230210000`). Exige la fase 3 (si no, `cuadra_fase4_requiere_fase3_ausencias`) y la tabla `cp_reglas_versiones` del núcleo vacía (si no, `cuadra_fase4_requiere_reglas_versiones` o `cuadra_fase4_reglas_versiones_con_datos`). La comprobación previa P1.3 tendrá que confirmarlo en el entorno real. Se aplicará con el resto del paquete y con permiso del propietario. Después, el Propietario tendrá que confirmar el marco y las reglas de cada local con sus datos reales: CUADRA PRO no los inventa.
+
+## 18. Fase 5: publicación transaccional en el código (02/01/2027)
+
+Solo código y pruebas. No se ha tocado QA, producción ni Netlify. La migración nueva no está aplicada en ningún entorno. El diseño y las decisiones están en `docs/cuadra-pro-fase5-publicacion.md`.
+
+### Qué hace ahora
+
+- **Publicar es una sola operación en el servidor** (`cp_publicar_cuadrante`). El Encargado del local o el Propietario publica la versión que tiene en pantalla. El servidor vuelve a comprobarla con los datos de ese momento; si hay algo rojo o pendiente, no publica y devuelve la comprobación. Si publica, en la misma transacción deja la versión publicada, archiva la anterior, guarda la auditoría y crea los avisos. Con la misma operación devuelve el mismo resultado (doble clic o red cortada); dos personas a la vez no pueden publicar dos veces.
+- **Después de publicar** se puede seguir preparando un borrador nuevo. El equipo sigue viendo la versión publicada hasta que se publica otra.
+- **Avisos al equipo**: «Se ha publicado tu cuadrante» la primera vez y «Ha cambiado tu cuadrante» solo para quien tiene cambios en una publicación nueva. Cada persona ve y marca solo los suyos.
+- **La pantalla** tiene el botón «Publicar cuadrante» con confirmación, la insignia «Publicada» o «Borrador», la fecha de publicación y la sección de avisos en «Mi cuadrante».
+
+### Evidencia
+
+- `tests/cuadra-pro-db/publicacion-fase5.sql`: 32 casos en PostgreSQL 17 desechable y en PGlite (`cuadra-pro-publicacion-pglite-contract.mjs`). `tests/cuadra-pro-db/publicacion-concurrente.sql`: 7 casos con dos conexiones reales. `run-postgres.sh` pasa 287 casos en total. Rojo comprobado primero y seis roturas a propósito detectadas.
+- `services/cuadra-solver/tests/test_api.py`: los avisos pasan por la API sin cambios; el motor pasa 61 pruebas.
+- `tests/cuadra-pro/p5-publicacion-pantalla-runtime.mjs`: la pantalla en jsdom (en rojo antes del cambio).
+- Chromium a 1440, 820 y 390 px: publicar con el teclado y marcar avisos, sin errores ni desbordes. axe solo encuentra dos fallos de contraste que ya existían (letra de 9 px en las celdas y nota del pie), apuntados para la fase 9.
+- `CUADRA_PRO_VERSION_P1` pasa a `p5c-20270102` (fuente y espejo).
+
+### Para aplicarla
+
+La migración `20261230230000_cuadra_pro_publicacion.sql` va después de la de descansos (`20261230220000`). Se aplicará con el resto del paquete y con permiso del propietario, después de la comprobación previa P1.3. Publicar en un local real seguirá bloqueado mientras el Propietario no confirme el marco laboral y las reglas con sus datos reales.
+
