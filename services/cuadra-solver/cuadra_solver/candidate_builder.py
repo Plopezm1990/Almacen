@@ -100,9 +100,35 @@ def _qualified_posts(person: dict[str, Any]) -> list[str]:
     return [str(post).strip() for post in posts if isinstance(post, str) and post.strip()]
 
 
+def _absence_ranges(person: dict[str, Any]) -> tuple[list[tuple[date, date]], bool]:
+    """Ausencias registradas en Personal (fechas válidas) y si todas se pudieron leer."""
+    ranges: list[tuple[date, date]] = []
+    readable = person.get("ausenciasLegibles") is not False
+    absences = person.get("ausencias")
+    if absences is None:
+        return ranges, readable
+    if not isinstance(absences, list):
+        return ranges, False
+    for absence in absences:
+        try:
+            begin = _iso_day(str(absence["fechaInicio"]))
+            finish = _iso_day(str(absence["fechaFin"]))
+        except (KeyError, TypeError, ValueError, InputError):
+            readable = False
+            continue
+        if finish < begin:
+            readable = False
+            continue
+        ranges.append((begin, finish))
+    return ranges, readable
+
+
 def _ineligible_reason(person: dict[str, Any], rules: list[dict[str, Any]], day: date,
                        segments: list[dict[str, Any]], zone: ZoneInfo) -> str | None:
     """Motivo por el que una jornada no se puede proponer, con las reglas del validador."""
+    # Las solicitudes pendientes no bloquean; solo las ausencias ya registradas.
+    if any(begin <= day <= finish for begin, finish in _absence_ranges(person)[0]):
+        return "ausencia_registrada"
     windows = _rules_for_day(rules, "obligatoria", day)
     positive = [rule for rule in windows if rule.get("disponible") is True]
     if positive and not any(_full_day(rule) for rule in positive):
@@ -303,11 +329,15 @@ def build_snapshot(
                 candidates.append(proposal)
 
     qualification_pending = any(not _qualified_posts(person) for person in employees.values())
+    absences_received = all("ausencias" in person for person in employees.values())
+    absences_unreadable = any(not _absence_ranges(person)[1] for person in employees.values())
     return {"candidates": candidates, "needs": needs, "unavailable": unavailable,
             "locked": locked or {}, "incumbent": incumbent or {}, "changeWeight": change_weight,
             "source": {"zone": zona_horaria, "start": start.isoformat(), "end": end.isoformat(),
                        "templateCount": len(valid_templates), "employeeCount": len(employees)},
             "pending": [*(["disponibilidad no recibida"] if not availability_received else []),
+                        *(["ausencias no recibidas"] if not absences_received else []),
+                        *(["ausencias de Personal"] if absences_unreadable else []),
                         "preferencias", "descansos aplicables",
                         "cómputo contractual completo", *(["cualificación"] if qualification_pending else []),
                         "festivos", "equidad histórica", "autorización y vigencia de datos"]}
