@@ -70,6 +70,22 @@ as $function$
             and (f.vigente_hasta is null or f.vigente_hasta>=p_dia))))
 $function$;
 
+-- Fase 6B: una fecha «AAAA-MM-DD» que existe de verdad (sin lanzar error si no existe).
+create or replace function private.cp_fecha_iso_valida(p_texto text)
+returns boolean
+language plpgsql
+immutable
+set search_path = ''
+as $function$
+begin
+  if p_texto is null or p_texto !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' then return false; end if;
+  return pg_catalog.to_char(p_texto::date, 'YYYY-MM-DD') = p_texto;
+exception when others then
+  return false;
+end;
+$function$;
+revoke all on function private.cp_fecha_iso_valida(text) from public, anon, authenticated;
+
 create or replace function private.cp_validar_version(p_version_id uuid)
 returns jsonb
 language plpgsql
@@ -147,7 +163,16 @@ begin
       select 1 from jsonb_array_elements(v_configuracion->'necesidades') n
        where coalesce(n->>'desde','') !~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'
           or coalesce(n->>'hasta','') !~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'
-          or coalesce(n->>'diaSemana','') !~ '^[1-7]$'
+          -- Fase 6B: o día de la semana (general o de temporada) o fecha (día especial), nunca los dos.
+          or not (
+               (coalesce(n->>'diaSemana','') ~ '^[1-7]$' and nullif(n->>'fecha','') is null)
+            or (private.cp_fecha_iso_valida(n->>'fecha') and nullif(n->>'diaSemana','') is null
+                and nullif(n->>'vigenteDesde','') is null and nullif(n->>'vigenteHasta','') is null))
+          or ((nullif(n->>'vigenteDesde','') is null) <> (nullif(n->>'vigenteHasta','') is null))
+          or (nullif(n->>'vigenteDesde','') is not null
+              and not (private.cp_fecha_iso_valida(n->>'vigenteDesde') and private.cp_fecha_iso_valida(n->>'vigenteHasta')))
+          or (n ? 'etiqueta' and jsonb_typeof(n->'etiqueta') not in ('string','null'))
+          or char_length(coalesce(n->>'etiqueta','')) > 60
           or coalesce(btrim(n->>'puesto'),'') = ''
           or coalesce(n->>'minimo','') !~ '^[0-9]{1,2}$'
           or (coalesce(n->>'maximo','') <> '' and coalesce(n->>'maximo','') !~ '^[0-9]{1,2}$')
@@ -158,16 +183,27 @@ begin
        where ((split_part(n->>'hasta',':',1)::integer * 60) + split_part(n->>'hasta',':',2)::integer)
               <= ((split_part(n->>'desde',':',1)::integer * 60) + split_part(n->>'desde',':',2)::integer)
           or (coalesce(n->>'maximo','') <> '' and (n->>'maximo')::integer < (n->>'minimo')::integer)
+          or (nullif(n->>'vigenteDesde','') is not null and (n->>'vigenteHasta')::date < (n->>'vigenteDesde')::date)
     ) then raise exception 'cuadra_necesidad_configuracion_invalida'; end if;
 
+    -- Solo se comparan necesidades de la misma capa que pueden valer el mismo día: dos generales
+    -- del mismo día de la semana, dos de temporada del mismo día con fechas que coinciden, o dos
+    -- del mismo día especial. Entre capas no hay ambigüedad: manda el día especial, después la
+    -- temporada y después la general.
     if exists (
       with n as (
         select x.ordinalidad,x.value->>'diaSemana' as dia,coalesce(nullif(btrim(x.value->>'puesto'),''),'') as puesto,
+               nullif(x.value->>'fecha','')::date as fecha,
+               nullif(x.value->>'vigenteDesde','')::date as vd, nullif(x.value->>'vigenteHasta','')::date as vh,
                split_part(x.value->>'desde',':',1)::integer*60+split_part(x.value->>'desde',':',2)::integer as desde,
                split_part(x.value->>'hasta',':',1)::integer*60+split_part(x.value->>'hasta',':',2)::integer as hasta
           from jsonb_array_elements(v_configuracion->'necesidades') with ordinality x(value,ordinalidad)
       )
-      select 1 from n a join n b on a.ordinalidad < b.ordinalidad and a.dia=b.dia
+      select 1 from n a join n b on a.ordinalidad < b.ordinalidad
+       and ((a.fecha is not null and a.fecha = b.fecha)
+         or (a.fecha is null and b.fecha is null and a.dia = b.dia and a.vd is null and b.vd is null)
+         or (a.fecha is null and b.fecha is null and a.dia = b.dia and a.vd is not null and b.vd is not null
+             and a.vd <= b.vh and b.vd <= a.vh))
        and (a.puesto=b.puesto or a.puesto='' or b.puesto='') and a.desde < b.hasta and b.desde < a.hasta
     ) then raise exception 'cuadra_necesidades_solapadas_ambiguas'; end if;
 
@@ -179,20 +215,37 @@ begin
     with needs as (
       select x.ordinalidad, x.value,
              ((split_part(x.value->>'desde',':',1)::integer * 60) + split_part(x.value->>'desde',':',2)::integer) as minuto_inicio,
-             ((split_part(x.value->>'hasta',':',1)::integer * 60) + split_part(x.value->>'hasta',':',2)::integer) as minuto_fin
+             ((split_part(x.value->>'hasta',':',1)::integer * 60) + split_part(x.value->>'hasta',':',2)::integer) as minuto_fin,
+             nullif(x.value->>'fecha','')::date as fecha_especial,
+             nullif(x.value->>'diaSemana','')::integer as dia_semana,
+             nullif(x.value->>'vigenteDesde','')::date as vigente_desde,
+             nullif(x.value->>'vigenteHasta','')::date as vigente_hasta,
+             case when nullif(x.value->>'fecha','') is not null then 3
+                  when nullif(x.value->>'vigenteDesde','') is not null then 2 else 1 end as prioridad
         from jsonb_array_elements(v_configuracion->'necesidades') with ordinality as x(value,ordinalidad)
     ), days as (
       select gd.dia::date as fecha from generate_series(v_ini::timestamp,v_fin::timestamp,interval '1 day') as gd(dia)
        where ((gd.dia::date + 1)::timestamp at time zone v_zona_horaria) - (gd.dia at time zone v_zona_horaria) = interval '24 hours'
-    ), slots as (
-      select n.ordinalidad,n.value,d.fecha,g.minuto as slot_inicio,
-             least(g.minuto + v_intervalo,n.minuto_fin) as slot_fin,
-             (d.fecha::timestamp + pg_catalog.make_interval(mins => g.minuto)) at time zone v_zona_horaria as desde,
-             (d.fecha::timestamp + pg_catalog.make_interval(mins => least(g.minuto + v_intervalo,n.minuto_fin))) at time zone v_zona_horaria as hasta
+    ), candidatas as (
+      -- Fase 6B: cada día vale solo la capa más concreta que tenga algo para ese día:
+      -- día especial (fecha) > temporada (día de la semana con vigencia) > general.
+      select n.*, d.fecha
         from needs n cross join days d
+       where (n.prioridad = 3 and n.fecha_especial = d.fecha)
+          or (n.prioridad = 2 and n.dia_semana = extract(isodow from d.fecha)::integer
+              and d.fecha between n.vigente_desde and n.vigente_hasta)
+          or (n.prioridad = 1 and n.dia_semana = extract(isodow from d.fecha)::integer)
+    ), aplicables as (
+      select c.* from candidatas c
+       where c.prioridad = (select max(o.prioridad) from candidatas o where o.fecha = c.fecha)
+    ), slots as (
+      select n.ordinalidad,n.value,n.fecha,g.minuto as slot_inicio,
+             least(g.minuto + v_intervalo,n.minuto_fin) as slot_fin,
+             (n.fecha::timestamp + pg_catalog.make_interval(mins => g.minuto)) at time zone v_zona_horaria as desde,
+             (n.fecha::timestamp + pg_catalog.make_interval(mins => least(g.minuto + v_intervalo,n.minuto_fin))) at time zone v_zona_horaria as hasta
+        from aplicables n
         cross join lateral generate_series(n.minuto_inicio,n.minuto_fin - 1,v_intervalo) as g(minuto)
-       where (n.value->>'diaSemana')::integer = extract(isodow from d.fecha)::integer
-         and n.minuto_fin > n.minuto_inicio
+       where n.minuto_fin > n.minuto_inicio
     ), points as (
       select s.ordinalidad,s.value,s.fecha,s.slot_inicio,s.slot_fin,s.desde,s.hasta,p.punto
         from slots s
@@ -241,6 +294,9 @@ begin
     )
     select coalesce(jsonb_agg(jsonb_build_object(
              'fecha',fecha,'puesto',value->>'puesto',
+             'origen',case when nullif(value->>'fecha','') is not null then 'especial'
+                           when nullif(value->>'vigenteDesde','') is not null then 'temporada' else 'general' end,
+             'etiqueta',nullif(btrim(coalesce(value->>'etiqueta','')),''),
              'desde',pg_catalog.to_char(desde at time zone v_zona_horaria,'HH24:MI'),
              'hasta',pg_catalog.to_char(hasta at time zone v_zona_horaria,'HH24:MI'),
              'minimo',minimo,'maximo',maximo,'asignados',asignados,
@@ -262,11 +318,13 @@ begin
         'fecha',c.value->>'fecha','puesto',c.value->>'puesto','desde',c.value->>'desde','hasta',c.value->>'hasta',
         'minimo',c.value->'minimo','maximo',c.value->'maximo','asignados',c.value->'asignados',
         'falta',c.value->'falta','exceso',c.value->'exceso',
-        'texto',case when c.value->>'estado' = 'falta'
+        'origen',c.value->'origen','etiqueta',c.value->'etiqueta',
+        'texto',pg_catalog.rtrim(case when c.value->>'estado' = 'falta'
           then 'Falta personal en la franja ' || (c.value->>'desde') || '–' || (c.value->>'hasta') || ' (' || coalesce(nullif(c.value->>'puesto',''),'todos los puestos') || ').'
           when c.value->>'estado' = 'falta_potencial'
           then 'La cobertura de la franja ' || (c.value->>'desde') || '–' || (c.value->>'hasta') || ' depende de una pausa cuya posición no está configurada.'
-          else 'Hay más personal que el máximo configurado en la franja ' || (c.value->>'desde') || '–' || (c.value->>'hasta') || '.' end
+          else 'Hay más personal que el máximo configurado en la franja ' || (c.value->>'desde') || '–' || (c.value->>'hasta') || '.' end, '.')
+          || coalesce(' · ' || (c.value->>'etiqueta'), '') || '.'
       )), '[]'::jsonb)
         from jsonb_array_elements(v_cobertura) c(value) where c.value->>'estado' <> 'correcto'
     );

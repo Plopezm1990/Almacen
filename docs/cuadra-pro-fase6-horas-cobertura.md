@@ -93,3 +93,25 @@ Estado: en curso (02/01/2027). Nada de esto está aplicado en QA ni en producci�
   PostgreSQL 17 real (en total 315 casos del paquete). Se comprobó con cuatro roturas a propósito
   (comparar con el borrador, contar anulados, ignorar la tolerancia y avisar en días futuros):
   todas las detecta.
+
+## Resultado de 6B (02/01/2027)
+
+- Cada necesidad es de uno de tres tipos:
+  - **general**: `diaSemana` (1 a 7);
+  - **temporada**: `diaSemana` con `vigenteDesde` y `vigenteHasta` (las dos, y la segunda no
+    antes que la primera);
+  - **día especial**: `fecha` (AAAA-MM-DD que exista), sin día de la semana ni temporada.
+  - `etiqueta` opcional, de 60 caracteres como máximo (por ejemplo «Verano» o «Fiesta del
+    barrio»).
+- Precedencia por día, igual en el validador y en el motor: si hay algo de día especial para esa
+  fecha, vale solo eso; si no, lo de temporada que cubra esa fecha; si no, lo general.
+- Solapes ambiguos: solo entre necesidades del mismo tipo que pueden valer el mismo día (dos de
+  temporada solo si sus fechas coinciden).
+- La cobertura y los avisos llevan `origen` (general, temporada o especial) y `etiqueta`; el texto
+  del aviso añade la etiqueta.
+- El validador se cambió en su sitio (`20261230200000_cuadra_pro_validador.sql`, paquete sin
+  aplicar), con la función auxiliar `private.cp_fecha_iso_valida`.
+- Pruebas: casos N1 a N14 en `control-horas-fase6.sql` (PGlite y PostgreSQL 17 real, 329 casos
+  del paquete) y `services/cuadra-solver/tests/test_fase6_necesidades.py` (11 pruebas; 72 en
+  total). Roturas a propósito detectadas: quitar la precedencia y no mirar las fechas de las
+  temporadas.

@@ -260,6 +260,74 @@ def _labor_rules_snapshot(reglas: dict[str, Any], start: date, end: date, zone: 
     return {"restBetween": rest_between, "weeklyRest": weekly, "applied": applied}, pending
 
 
+_NEED_ORIGINS = {3: "especial", 2: "temporada", 1: "general"}
+
+
+def _need_date(value: Any) -> date:
+    if not isinstance(value, str):
+        raise InputError("Una fecha de una franja de cobertura no es válida.")
+    try:
+        parsed = date.fromisoformat(value)
+    except ValueError as exc:
+        raise InputError("Una fecha de una franja de cobertura no es válida.") from exc
+    if parsed.isoformat() != value:
+        raise InputError("Una fecha de una franja de cobertura no es válida.")
+    return parsed
+
+
+def _parse_need(need: Any) -> dict[str, Any]:
+    """Valida una necesidad: general (diaSemana), de temporada (diaSemana con vigencia)
+    o de día especial (fecha). Mismas reglas que el validador del servidor."""
+    if not isinstance(need, dict):
+        raise InputError("Hay una necesidad de cobertura mal configurada.")
+    day = need.get("diaSemana")
+    special = need.get("fecha")
+    since, until = need.get("vigenteDesde"), need.get("vigenteHasta")
+    minimum_raw = need.get("minimo")
+    maximum_raw = need.get("maximo")
+    label = need.get("etiqueta")
+    if label is not None and (not isinstance(label, str) or len(label) > 60):
+        raise InputError("El nombre de una franja de cobertura debe tener como máximo 60 caracteres.")
+    if (not isinstance(minimum_raw, int) or isinstance(minimum_raw, bool)
+            or (maximum_raw not in (None, "") and (not isinstance(maximum_raw, int) or isinstance(maximum_raw, bool)))):
+        raise InputError("Una franja de cobertura tiene día o cantidad no entera.")
+    if special not in (None, ""):
+        if day not in (None, "") or since not in (None, "") or until not in (None, ""):
+            raise InputError("Un día especial no lleva día de la semana ni temporada.")
+        special_day, day_number, season, priority = _need_date(special), None, None, 3
+    else:
+        if not isinstance(day, int) or isinstance(day, bool):
+            raise InputError("Una franja de cobertura tiene día o cantidad no entera.")
+        if day < 1 or day > 7:
+            raise InputError("El día de una franja debe estar entre lunes y domingo.")
+        if (since in (None, "")) != (until in (None, "")):
+            raise InputError("Una temporada necesita fecha de inicio y de fin.")
+        season = None
+        if since not in (None, ""):
+            season = (_need_date(since), _need_date(until))
+            if season[1] < season[0]:
+                raise InputError("Una temporada no puede acabar antes de empezar.")
+        special_day, day_number, priority = None, day, (2 if season else 1)
+    minimum = minimum_raw
+    maximum = None if maximum_raw in (None, "") else maximum_raw
+    begin, finish = _minutes(need.get("desde")), _minutes(need.get("hasta"))
+    if finish <= begin or minimum < 0 or (maximum is not None and maximum < minimum):
+        raise InputError("Una franja de cobertura tiene horas o límites inválidos.")
+    return {"special": special_day, "day": day_number, "season": season, "priority": priority,
+            "origin": _NEED_ORIGINS[priority], "label": (label.strip() or None) if isinstance(label, str) else None,
+            "begin": begin, "finish": finish, "minimum": minimum, "maximum": maximum,
+            "position": need.get("puesto") or None}
+
+
+def _need_applies(parsed: dict[str, Any], day: date) -> bool:
+    if parsed["special"] is not None:
+        return parsed["special"] == day
+    if parsed["day"] != day.isoweekday():
+        return False
+    season = parsed["season"]
+    return season is None or season[0] <= day <= season[1]
+
+
 def build_snapshot(
     *,
     fecha_inicio: str,
@@ -353,32 +421,23 @@ def build_snapshot(
         raise InputError("La generación supera 20.000 combinaciones de jornadas. Reduce plantillas, periodo o equipo.")
 
     needs: list[dict[str, Any]] = []
-    for need_index, need in enumerate(raw_needs):
-        if not isinstance(need, dict):
-            raise InputError("Hay una necesidad de cobertura mal configurada.")
-        day = need.get("diaSemana")
-        minimum_raw = need.get("minimo")
-        maximum_raw = need.get("maximo")
-        if (not isinstance(day, int) or isinstance(day, bool)
-                or not isinstance(minimum_raw, int) or isinstance(minimum_raw, bool)
-                or (maximum_raw not in (None, "") and (not isinstance(maximum_raw, int) or isinstance(maximum_raw, bool)))):
-            raise InputError("Una franja de cobertura tiene día o cantidad no entera.")
-        day_number = day
-        minimum = minimum_raw
-        maximum = None if maximum_raw in (None, "") else maximum_raw
-        if day_number < 1 or day_number > 7:
-            raise InputError("El día de una franja debe estar entre lunes y domingo.")
-        begin, finish = _minutes(need.get("desde")), _minutes(need.get("hasta"))
-        if finish <= begin or minimum < 0 or (maximum is not None and maximum < minimum):
-            raise InputError("Una franja de cobertura tiene horas o límites inválidos.")
-        for day in (start + timedelta(days=i) for i in range((end-start).days+1)):
-            if day.isoweekday() != day_number:
+    parsed_needs = [_parse_need(need) for need in raw_needs]
+    # Fase 6B: cada día vale solo la capa más concreta que tenga algo para ese día
+    # (día especial > temporada > general), igual que el validador del servidor.
+    for day in (start + timedelta(days=i) for i in range((end-start).days+1)):
+        matching = [(index, parsed) for index, parsed in enumerate(parsed_needs) if _need_applies(parsed, day)]
+        if not matching:
+            continue
+        top = max(parsed["priority"] for _, parsed in matching)
+        for need_index, parsed in matching:
+            if parsed["priority"] != top:
                 continue
-            need_start = _local_instant(day, begin, zone)
-            need_end = _local_instant(day, finish, zone)
+            need_start = _local_instant(day, parsed["begin"], zone)
+            need_end = _local_instant(day, parsed["finish"], zone)
             needs.append({"id": f"need-{need_index}-{day.isoformat()}", "start": need_start.isoformat(),
-                          "end": need_end.isoformat(), "position": need.get("puesto") or None,
-                          "minimum": minimum, "maximum": maximum})
+                          "end": need_end.isoformat(), "position": parsed["position"],
+                          "minimum": parsed["minimum"], "maximum": parsed["maximum"],
+                          "origin": parsed["origin"], "label": parsed["label"]})
     if not needs:
         raise InputError("DATOS_INCOMPLETOS: las necesidades configuradas no coinciden con las fechas del periodo.")
 

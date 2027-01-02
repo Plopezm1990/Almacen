@@ -3,6 +3,7 @@
 -- Es independiente de los demás casos. Datos inventados, con empresa y locales propios.
 -- Nunca contra QA ni producción.
 --
+-- N: necesidades por día especial y temporada en el validador (6B).
 -- R: cp_leer_control_horas (permisos, periodo, emparejar fichajes, comparar con lo publicado,
 --    incidencias, semanas) y cp_guardar_tolerancia_fichaje.
 
@@ -268,6 +269,83 @@ begin
 end
 $t$;
 
+------------------------------------------------------------------ N. Necesidades por día especial y temporada (6B)
+-- Fechas fijas de junio de 2027 (sin cambio de hora). El 07/06/2027 es lunes.
+create function cphor.validar(p_necesidades jsonb) returns jsonb language plpgsql as $$
+declare v uuid; r jsonb;
+begin
+  update public.cp_config_local set configuracion = jsonb_build_object('puestos', jsonb_build_array('barra'), 'necesidades', p_necesidades)
+   where empresa_id='emp_hor' and local_id='loc_h2';
+  select v.id into v from public.cp_versiones v join public.cp_cuadrantes q on q.id=v.cuadrante_id
+   where q.empresa_id='emp_hor' and q.local_id='loc_h2' and q.nombre='Necesidades N';
+  begin
+    r := private.cp_validar_version(v);
+  exception when others then r := jsonb_build_object('error', sqlerrm);
+  end;
+  return r;
+end $$;
+create function cphor.franjas(r jsonb, p_fecha date) returns text language sql as $$
+  select coalesce(string_agg((c->>'desde')||'-'||(c->>'hasta')||'/'||(c->>'minimo')||'/'||coalesce(c->>'origen','')||'/'||coalesce(c->>'etiqueta',''),
+         ',' order by c->>'desde'),'')
+    from jsonb_array_elements(coalesce(r->'cobertura','[]'::jsonb)) c where c->>'fecha'=p_fecha::text
+$$;
+
+insert into public.cp_config_local(empresa_id,local_id,revision,zona_horaria,intervalo_cobertura_min,configuracion) values
+  ('emp_hor','loc_h2',1,'Europe/Madrid',60,'{"puestos":["barra"]}'::jsonb);
+do $n$
+declare q uuid := gen_random_uuid(); r jsonb;
+        lunes date := date '2027-06-07';
+        base jsonb := '[
+          {"diaSemana":1,"puesto":"barra","desde":"10:00","hasta":"12:00","minimo":1},
+          {"diaSemana":2,"puesto":"barra","desde":"10:00","hasta":"12:00","minimo":1},
+          {"diaSemana":3,"puesto":"barra","desde":"10:00","hasta":"12:00","minimo":1},
+          {"diaSemana":2,"puesto":"barra","desde":"10:00","hasta":"14:00","minimo":2,"vigenteDesde":"2027-06-01","vigenteHasta":"2027-06-30","etiqueta":"Verano"},
+          {"diaSemana":1,"puesto":"barra","desde":"10:00","hasta":"12:00","minimo":3,"vigenteDesde":"2027-07-01","vigenteHasta":"2027-08-31","etiqueta":"Agosto"},
+          {"fecha":"2027-06-09","puesto":"barra","desde":"18:00","hasta":"20:00","minimo":1,"etiqueta":"Fiesta del barrio"}
+        ]'::jsonb;
+begin
+  insert into public.cp_cuadrantes(id,empresa_id,local_id,nombre,fecha_inicio,fecha_fin,estado,version_actual)
+    values (q,'emp_hor','loc_h2','Necesidades N',lunes,lunes+6,'borrador',1);
+  insert into public.cp_versiones(cuadrante_id,numero,estado,origen) values (q,1,'borrador','manual');
+
+  r := cphor.validar(base);
+  perform cphor.ok('N1 un día sin temporada ni día especial usa la necesidad general (la temporada de julio no cuenta)',
+    r->>'error' is null and cphor.franjas(r,lunes)='10:00-11:00/1/general/,11:00-12:00/1/general/', coalesce(r->>'error',cphor.franjas(r,lunes)));
+  perform cphor.ok('N2 en temporada, la necesidad de temporada sustituye a la general de ese día',
+    cphor.franjas(r,lunes+1)='10:00-11:00/2/temporada/Verano,11:00-12:00/2/temporada/Verano,12:00-13:00/2/temporada/Verano,13:00-14:00/2/temporada/Verano',
+    cphor.franjas(r,lunes+1));
+  perform cphor.ok('N3 el día especial sustituye a todo lo demás de esa fecha',
+    cphor.franjas(r,lunes+2)='18:00-19:00/1/especial/Fiesta del barrio,19:00-20:00/1/especial/Fiesta del barrio', cphor.franjas(r,lunes+2));
+  perform cphor.ok('N4 el aviso de falta lleva el nombre del día especial',
+    exists (select 1 from jsonb_array_elements(r->'conflictos') c
+             where c->>'codigo'='cobertura_minima' and c->>'fecha'=(lunes+2)::text and c->>'etiqueta'='Fiesta del barrio'
+               and position('Fiesta del barrio' in c->>'texto')>0), (r->'conflictos')::text);
+
+  r := cphor.validar(base || '[{"diaSemana":2,"puesto":"barra","desde":"10:00","hasta":"11:00","minimo":1,"vigenteDesde":"2027-09-01","vigenteHasta":"2027-09-30"}]'::jsonb);
+  perform cphor.ok('N5 dos temporadas del mismo día que no coinciden en fechas no son ambiguas', r->>'error' is null, r->>'error');
+  r := cphor.validar(base || '[{"diaSemana":2,"puesto":"barra","desde":"13:00","hasta":"15:00","minimo":1,"vigenteDesde":"2027-06-15","vigenteHasta":"2027-07-15"}]'::jsonb);
+  perform cphor.ok('N6 dos temporadas que coinciden en fechas y horas: ambiguas', r->>'error'='cuadra_necesidades_solapadas_ambiguas', r::text);
+  r := cphor.validar(base || '[{"fecha":"2027-06-09","puesto":"barra","desde":"19:00","hasta":"21:00","minimo":1}]'::jsonb);
+  perform cphor.ok('N7 dos franjas del mismo día especial que se solapan: ambiguas', r->>'error'='cuadra_necesidades_solapadas_ambiguas', r::text);
+
+  r := cphor.validar('[{"fecha":"2027-06-31","puesto":"barra","desde":"10:00","hasta":"12:00","minimo":1}]'::jsonb);
+  perform cphor.ok('N8 una fecha imposible no se acepta', r->>'error'='cuadra_necesidad_configuracion_invalida', r::text);
+  r := cphor.validar('[{"fecha":"2027-06-09","diaSemana":3,"puesto":"barra","desde":"10:00","hasta":"12:00","minimo":1}]'::jsonb);
+  perform cphor.ok('N9 día de la semana y fecha a la vez no se aceptan', r->>'error'='cuadra_necesidad_configuracion_invalida', r::text);
+  r := cphor.validar('[{"diaSemana":3,"puesto":"barra","desde":"10:00","hasta":"12:00","minimo":1,"vigenteDesde":"2027-06-30","vigenteHasta":"2027-06-01"}]'::jsonb);
+  perform cphor.ok('N10 una temporada que acaba antes de empezar no se acepta', r->>'error'='cuadra_necesidad_configuracion_invalida', r::text);
+  r := cphor.validar('[{"diaSemana":3,"puesto":"barra","desde":"10:00","hasta":"12:00","minimo":1,"vigenteDesde":"2027-06-01"}]'::jsonb);
+  perform cphor.ok('N11 una temporada necesita fecha de inicio y de fin', r->>'error'='cuadra_necesidad_configuracion_invalida', r::text);
+  r := cphor.validar('[{"fecha":"2027-06-09","puesto":"barra","desde":"10:00","hasta":"12:00","minimo":1,"vigenteDesde":"2027-06-01","vigenteHasta":"2027-06-30"}]'::jsonb);
+  perform cphor.ok('N12 un día especial no lleva temporada', r->>'error'='cuadra_necesidad_configuracion_invalida', r::text);
+  r := cphor.validar(jsonb_build_array(jsonb_build_object('diaSemana',3,'puesto','barra','desde','10:00','hasta','12:00','minimo',1,'etiqueta',repeat('x',61))));
+  perform cphor.ok('N13 un nombre de más de 60 caracteres no se acepta', r->>'error'='cuadra_necesidad_configuracion_invalida', r::text);
+  r := cphor.validar('[{"diaSemana":3,"puesto":"barra","desde":"10:00","hasta":"12:00","minimo":1}]'::jsonb);
+  perform cphor.ok('N14 las necesidades de antes (solo día de la semana) siguen igual y se marcan como generales',
+    r->>'error' is null and cphor.franjas(r,lunes+2)='10:00-11:00/1/general/,11:00-12:00/1/general/', coalesce(r->>'error',cphor.franjas(r,lunes+2)));
+end
+$n$;
+
 -- Resumen
 select case when ok then 'ok' else 'FALLA' end as resultado, caso, coalesce(detalle,'') as detalle
   from cphor.resultados order by n;
@@ -275,8 +353,8 @@ do $$
 declare v_fallos int; v_total int;
 begin
   select count(*) filter (where not ok), count(*) into v_fallos, v_total from cphor.resultados;
-  if v_total < 28 or v_fallos > 0 then
-    raise exception 'CUADRA_PRO_FASE6A_FALLOS fallos=% total=%', v_fallos, v_total;
+  if v_total < 42 or v_fallos > 0 then
+    raise exception 'CUADRA_PRO_FASE6_FALLOS fallos=% total=%', v_fallos, v_total;
   end if;
-  raise notice 'CUADRA_PRO_FASE6A_OK casos=%', v_total;
+  raise notice 'CUADRA_PRO_FASE6_OK casos=%', v_total;
 end $$;
