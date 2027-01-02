@@ -27,7 +27,7 @@
     necesidades: []
   });
 
-  let state = { config: emptyConfig(), revision: 0, configDirty: false, weekDirty: false, step: 0, view: ownScheduleMode ? "self" : "setup", weekStart: mondayIso(new Date()), ownAssignments: [], ownLoading: false, ownRequestSeq: 0, cuadrante: null, editor: null, availabilityEditor: null, qualificationEditor: null, revalidating: false, revalidateSeq: 0, availabilitySaving: false, contractEditor: null, contractRequestSeq: 0, contractSaving: false, proposal: null, proposalLoading: false, proposalAccepting: false, proposalAcceptanceOperationId: null, proposalRequestSeq: 0, busy: true, weekSaving: false, localName: "", team: null, teamLoading: false, teamError: null, notice: null };
+  let state = { config: emptyConfig(), revision: 0, configDirty: false, weekDirty: false, step: 0, view: ownScheduleMode ? "self" : "setup", weekStart: mondayIso(new Date()), ownAssignments: [], ownLoading: false, ownRequestSeq: 0, cuadrante: null, editor: null, availabilityEditor: null, qualificationEditor: null, revalidating: false, revalidateSeq: 0, availabilitySaving: false, contractEditor: null, contractRequestSeq: 0, contractSaving: false, proposal: null, proposalLoading: false, proposalAccepting: false, proposalAcceptanceOperationId: null, proposalRequestSeq: 0, busy: true, weekSaving: false, localName: "", team: null, teamLoading: false, teamError: null, notice: null, absenceRequests: null, absenceRequestsError: null, absenceRequestsLoading: false, absenceRequestSeq: 0, resolvingRequest: null, rejectEditor: null, ownRequests: null, ownRequestsError: null, ownRequestsLoading: false, ownRequestsSeq: 0, ownRequestForm: { tipo: "Vacaciones", fechaInicio: "", fechaFin: "", nota: "" }, ownRequestOp: null, ownRequestSending: false, ownRequestNotice: null, ownWithdrawing: null };
   const root = document.getElementById("app");
   const escapeHtml = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const getClient = () => {
@@ -64,7 +64,7 @@
   }
 
   async function load() {
-    if (ownScheduleMode) { state.busy = false; state.view = "self"; await loadOwnSchedule(); return; }
+    if (ownScheduleMode) { state.busy = false; state.view = "self"; loadOwnRequests(); await loadOwnSchedule(); return; }
     if (!empresaId || !localId) {
       state.busy = false;
       state.notice = { kind: "error", message: "No se ha podido identificar la empresa y el local seleccionados. Vuelve a abrir CUADRA PRO desde La Suite después de elegir un local." };
@@ -125,7 +125,7 @@
 
   function renderOwnSchedule(){
     const rows=(state.ownAssignments||[]).map((a)=>{const date=String(a.fecha||"").slice(0,10),times=(a.tramos||[]).map((t)=>`${ownTimeLabel(t.inicio,a.zonaHoraria)}–${ownTimeLabel(t.fin,a.zonaHoraria)}`).join(" · ");const label=({trabajo:a.nombre||a.codigo||"Turno",libre:"Libre",vacaciones:"Vacaciones",ausencia:"Ausencia",formacion:"Formación"})[a.estadoVisible]||"Turno";return `<tr><td><strong>${escapeHtml(displayDate(date,{weekday:"long",day:"2-digit",month:"long"}))}</strong></td><td>${escapeHtml(a.localNombre||"Establecimiento")}</td><td>${escapeHtml(label)}</td><td>${escapeHtml(times||"—")}</td></tr>`;}).join("");
-    return `<div class="shell"><header class="top"><div class="brand"><div class="brandmark" aria-hidden="true">C</div><div><div class="eyebrow">Planificación de equipo</div><h1>CUADRA PRO</h1></div></div><div class="local-pill">Mi cuadrante</div></header><section class="intro"><h2>Mis turnos publicados</h2><p>Solo aparecen tus asignaciones en cuadrantes publicados. Las notas internas y la información de otros trabajadores no se muestran aquí.</p></section>${noticeHtml()}<section class="panel"><div class="toolbar"><div class="buttons"><button class="button" data-action="own-week-prev" type="button" ${state.ownLoading?"disabled":""}>← Semana anterior</button><button class="button" data-action="own-week-now" type="button" ${state.ownLoading?"disabled":""}>Esta semana</button><button class="button" data-action="own-week-next" type="button" ${state.ownLoading?"disabled":""}>Siguiente semana →</button></div><strong>${escapeHtml(displayDate(state.weekStart))} — ${escapeHtml(displayDate(addIsoDays(state.weekStart,6)))}</strong></div>${state.ownLoading?`<div class="empty">Cargando tus turnos…</div>`:rows?`<div class="tablewrap section"><table><thead><tr><th>Día</th><th>Local</th><th>Asignación</th><th>Horario</th></tr></thead><tbody>${rows}</tbody></table></div>`:`<div class="empty section">No hay turnos publicados para esta semana.</div>`}<p class="footer-note">Si esperabas ver un turno, confirma con tu encargado que el cuadrante ya esté publicado.</p></section></div>`;
+    return `<div class="shell"><header class="top"><div class="brand"><div class="brandmark" aria-hidden="true">C</div><div><div class="eyebrow">Planificación de equipo</div><h1>CUADRA PRO</h1></div></div><div class="local-pill">Mi cuadrante</div></header><section class="intro"><h2>Mis turnos publicados</h2><p>Solo aparecen tus asignaciones en cuadrantes publicados. Las notas internas y la información de otros trabajadores no se muestran aquí.</p></section>${noticeHtml()}<section class="panel"><div class="toolbar"><div class="buttons"><button class="button" data-action="own-week-prev" type="button" ${state.ownLoading?"disabled":""}>← Semana anterior</button><button class="button" data-action="own-week-now" type="button" ${state.ownLoading?"disabled":""}>Esta semana</button><button class="button" data-action="own-week-next" type="button" ${state.ownLoading?"disabled":""}>Siguiente semana →</button></div><strong>${escapeHtml(displayDate(state.weekStart))} — ${escapeHtml(displayDate(addIsoDays(state.weekStart,6)))}</strong></div>${state.ownLoading?`<div class="empty">Cargando tus turnos…</div>`:rows?`<div class="tablewrap section"><table><thead><tr><th>Día</th><th>Local</th><th>Asignación</th><th>Horario</th></tr></thead><tbody>${rows}</tbody></table></div>`:`<div class="empty section">No hay turnos publicados para esta semana.</div>`}<p class="footer-note">Si esperabas ver un turno, confirma con tu encargado que el cuadrante ya esté publicado.</p></section>${ownRequestsHtml()}</div>`;
   }
 
   async function loadTeam(client) {
@@ -293,7 +293,7 @@
     if(result.error){if(/revision_desactualizada/i.test(result.error.message||"")){openContract(ed.employeeId,ed.id,"Otra persona cambió esta vigencia. Se ha vuelto a leer el servidor; revisa la versión actual antes de volver a guardar.");return;}const message=/vigencia_solapada/i.test(result.error.message||"")?"Este periodo se solapa con otro contrato guardado.":/alcance_global_no_autorizado/i.test(result.error.message||"")?"No tienes permisos para cambiar el contrato global en todos los locales de esta persona.":/function .* does not exist|schema cache/i.test(result.error.message||"")?"La gestión de contratos estará disponible cuando se active su migración de base de datos.":"No se ha podido guardar el contrato. Comprueba los datos y tus permisos.";state.notice={kind:"error",message};render();return;}
     const name=ed.nombre;state.contractEditor=null;invalidateProposal();state.notice={kind:"ok",message:`Contrato de ${name} guardado en revisión ${Number(result.data?.revision||1)}.`};render();loadWeek();
   }
-  async function generateProposal({onlyEmpty=false}={}){
+  async function generateProposal({onlyEmpty=false,scope=null}={}){
     if(state.proposalLoading)return;
     if(state.configDirty||state.weekDirty)return showNotice("warn","Guarda primero los cambios pendientes de configuración y cuadrante; el generador lee la última versión confirmada por el servidor.");
     const api=String(window.__CUADRA_PRO_API_URL||"").trim().replace(/\/$/,"");
@@ -304,7 +304,7 @@
     try{
       const sessionResult=await client.auth.getSession();const token=sessionResult?.data?.session?.access_token;
       if(!token)throw new Error("Inicia sesión de nuevo en La Suite para generar la propuesta.");
-      const response=await fetch(`${api}/v1/propuestas/generar`,{method:"POST",headers:{"Authorization":`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({empresa_id:empresaId,local_id:localId,fecha_inicio:state.weekStart,fecha_fin:addIsoDays(state.weekStart,6),solo_celdas_vacias:onlyEmpty})});
+      const response=await fetch(`${api}/v1/propuestas/generar`,{method:"POST",headers:{"Authorization":`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({empresa_id:empresaId,local_id:localId,fecha_inicio:state.weekStart,fecha_fin:addIsoDays(state.weekStart,6),solo_celdas_vacias:onlyEmpty,...(scope?{regenerar_desde:scope.desde,regenerar_hasta:scope.hasta}:{})})});
       let payload;try{payload=await response.json();}catch{payload={};}
       if(!response.ok)throw new Error(payload.detail||"No se pudo calcular la propuesta.");
       if(state.proposalRequestSeq===requestSeq&&state.weekStart===requestWeek&&empresaId===requestEmpresa&&localId===requestLocal)state.proposal=payload;
@@ -337,7 +337,7 @@
   }
 
   async function loadWeek() {
-    state.view = "week"; state.weekLoading = true; state.notice = null; render();
+    state.view = "week"; state.weekLoading = true; state.notice = null; state.absenceRequests = null; state.absenceRequestsError = null; state.rejectEditor = null; render();
     const client=getClient();
     if(!client){state.weekLoading=false;state.notice={kind:"error",message:"La sesión de La Suite ya no está disponible."};render();return;}
     const start=state.weekStart,end=addIsoDays(start,6);
@@ -351,6 +351,7 @@
     state.cuadrante={cuadranteId:rotaResult.data?.cuadranteId||null,revision:Number(rotaResult.data?.revision||0),configRevision:Number(rotaResult.data?.snapshotRevision?.configLocal||0),disponibilidadDesactualizada:!!rotaResult.data?.validacionDesactualizada,estado:rotaResult.data?.estado||"borrador",validacion:rotaResult.data?.validacion||null,asignaciones:(rotaResult.data?.asignaciones||[]).map((a)=>({...a,tramos:(a.tramos||[]).map((t)=>{const a1=localParts(t.inicio),b1=localParts(t.fin);return {...t,inicioLocal:`${a1.date}T${a1.time}`,finLocal:`${b1.date}T${b1.time}`,instanteConservado:!!(t.inicio&&t.fin)};})}))};
     state.weekDirty=false;
     state.weekLoading=false;render();
+    await loadAbsenceRequests(client);render();
   }
   function wallMinutes(t){const a=String(t.inicioLocal||"").slice(11,16),b=String(t.finLocal||"").slice(11,16);if(!a||!b)return 0;const [ah,am]=a.split(":").map(Number),[bh,bm]=b.split(":").map(Number);let n=bh*60+bm-(ah*60+am);if(n<=0)n+=1440;return n;}
   function assignmentFor(employeeId,date){return (state.cuadrante?.asignaciones||[]).find((a)=>a.empleadoId===employeeId&&a.fecha===date)||null;}
@@ -417,29 +418,195 @@
   function assignmentText(a){if(!a)return "";if(a.estado!=="asignado")return ({libre:"Libre",vacaciones:"Vacaciones",ausencia:"Ausencia",baja:"Baja",formacion:"Formación"})[a.estado]||a.estado;return (a.tramos||[]).map((t)=>`${String(t.inicioLocal||"").slice(11,16)}–${String(t.finLocal||"").slice(11,16)}`).join(" · ");}
   function weeklyView(){
     const dates=Array.from({length:7},(_,i)=>addIsoDays(state.weekStart,i));
-    const rows=(state.team||[]).map((e)=>{const items=dates.map((d)=>{const a=assignmentFor(e.id,d);const cls=!a?"cell-empty":a.estado==="libre"?"cell-off":a.estado==="vacaciones"?"cell-holiday":"cell-shift";return `<td><button type="button" class="rota-cell ${cls}" data-action="edit-cell" data-employee="${escapeHtml(e.id)}" data-date="${d}" ${state.cuadrante?.estado==="publicado"||a?.bloqueado?"disabled":""}>${a?`<strong>${escapeHtml(assignmentText(a))}</strong><small>${escapeHtml(a.bloqueado?"Bloqueado":a.estado==="asignado"?(e.puesto||"Turno"):" ")}</small>`:`<span aria-hidden="true">＋</span><small>Añadir</small>`}</button>${a?.bloqueado&&state.cuadrante?.estado!=="publicado"?`<button class="button" type="button" data-action="unlock-cell" data-employee="${escapeHtml(e.id)}" data-date="${d}">Desbloquear</button>`:""}</td>`;}).join("");const hours=(state.cuadrante?.asignaciones||[]).filter((a)=>a.empleadoId===e.id).flatMap((a)=>a.tramos||[]).reduce((sum,t)=>sum+(t.minutosEfectivos==null?wallMinutes(t):Number(t.minutosEfectivos)),0)/60;return `<tr><th class="employee-cell"><strong>${escapeHtml(e.nombre||"—")}</strong><small>${escapeHtml(e.puesto||"Puesto pendiente")}</small><small>${hours.toFixed(2).replace(".",",")} h ${state.cuadrante?.validacion?"calculadas":"provisionales"}</small></th>${items}</tr>`;}).join("");
+    const rows=(state.team||[]).map((e)=>{const items=dates.map((d)=>{const a=assignmentFor(e.id,d);const cls=!a?"cell-empty":a.estado==="libre"?"cell-off":a.estado==="vacaciones"?"cell-holiday":"cell-shift";const ab=absenceFor(e,d),pend=pendingRequestFor(e,d);return `<td${ab?` data-ausencia="${escapeHtml(ab.estadoCelda||"ausencia")}"`:""}><button type="button" class="rota-cell ${cls}" data-action="edit-cell" data-employee="${escapeHtml(e.id)}" data-date="${d}" ${state.cuadrante?.estado==="publicado"||a?.bloqueado?"disabled":""}>${a?`<strong>${escapeHtml(assignmentText(a))}</strong><small>${escapeHtml(a.bloqueado?"Bloqueado":a.estado==="asignado"?(e.puesto||"Turno"):" ")}</small>`:`<span aria-hidden="true">＋</span><small>Añadir</small>`}</button>${ab?`<span class="absence-tag">${escapeHtml(absenceCellLabels[ab.estadoCelda]||"Ausencia")} en Personal</span>`:""}${pend?`<span class="absence-tag pending">Solicitud pendiente</span>`:""}${a?.bloqueado&&state.cuadrante?.estado!=="publicado"?`<button class="button" type="button" data-action="unlock-cell" data-employee="${escapeHtml(e.id)}" data-date="${d}">Desbloquear</button>`:""}</td>`;}).join("");const hours=(state.cuadrante?.asignaciones||[]).filter((a)=>a.empleadoId===e.id).flatMap((a)=>a.tramos||[]).reduce((sum,t)=>sum+(t.minutosEfectivos==null?wallMinutes(t):Number(t.minutosEfectivos)),0)/60;return `<tr><th class="employee-cell"><strong>${escapeHtml(e.nombre||"—")}</strong><small>${escapeHtml(e.puesto||"Puesto pendiente")}</small><small>${hours.toFixed(2).replace(".",",")} h ${state.cuadrante?.validacion?"calculadas":"provisionales"}</small></th>${items}</tr>`;}).join("");
     const conflictList=[...(state.cuadrante?.validacion?.conflictos||[]),...(state.weekDirty||!state.cuadrante?.validacion?draftDiagnostics():[])];
     const coverage=state.cuadrante?.validacion?.cobertura||[];
     const coverageHtml=state.cuadrante?.validacion?.coberturaConfigurada?`<section class="section coverage-summary"><h3>Cobertura comprobada al guardar</h3>${coverage.length?`<div class="tablewrap"><table><thead><tr><th>Fecha</th><th>Puesto</th><th>Franja</th><th>Necesarios</th><th>Asignados</th><th>Resultado</th><th>Minutos-persona sin cubrir</th></tr></thead><tbody>${coverage.map((c)=>`<tr><td>${escapeHtml(displayDate(c.fecha,{weekday:"short",day:"2-digit",month:"2-digit"}))}</td><td>${escapeHtml(c.puesto||"Todos")}</td><td>${escapeHtml(c.desde)}–${escapeHtml(c.hasta)}</td><td>${Number(c.minimo)}${c.maximo==null?"":`–${Number(c.maximo)}`}</td><td>${Number(c.asignados)}</td><td><span class="coverage-state ${c.estado==="correcto"?"good":c.estado==="falta"?"bad":"warn"}">${c.estado==="correcto"?"Correcto":c.estado==="falta"?`Faltan ${Number(c.falta)}`:c.estado==="falta_potencial"?`Falta potencial ${Number(c.falta)}`:`Sobran ${Number(c.exceso)}`}</span></td><td>${Number(c.minutosSinCubrir||0)}</td></tr>`).join("")}</tbody></table></div>`:`<div class="notice info">No hay franjas de cobertura configuradas para esta semana.</div>`}${state.cuadrante?.validacion?.pausasSinPosicion?`<div class="notice warn">Hay pausas cuya posición no está configurada. Se excluyeron de la cobertura; cualquier déficit marcado como potencial necesita revisión.</div>`:""}<p class="hint">El cálculo divide cada franja en los cambios exactos de turno y usa el intervalo configurado para presentar los resultados. Tras editar, vuelve a guardar para actualizar esta comprobación.</p></section>`:`<section class="section coverage-summary"><h3>Cobertura</h3><div class="notice warn">Todavía no hay una comprobación guardada. Configura las franjas en el asistente y guarda el borrador.</div></section>`;
-    const editorHtml=state.editor?renderEditor():"";
+    const editorHtml=(state.editor?renderEditor():"")+(state.rejectEditor?renderRejectDialog():"");
     const apiConfigured=!!window.__CUADRA_PRO_API_URL;
-    const proposalHtml=state.proposal?`<section class="section"><h3>Propuesta CP-SAT · ${escapeHtml(state.proposal.solverStatus||"Sin estado")}</h3><p>Periodo ${escapeHtml(displayDate(state.proposal.periodo?.fechaInicio||state.weekStart))} — ${escapeHtml(displayDate(state.proposal.periodo?.fechaFin||addIsoDays(state.weekStart,6)))}</p><div class="notice warn">Propuesta guardada en servidor para aceptación. Al aceptarla, el servidor la comprueba como cualquier borrador y no se publica automáticamente. Las ausencias y los descansos aún no se comprueban.</div>${state.proposal.diagnostics?.length?`<ul>${state.proposal.diagnostics.map(d=>`<li>${escapeHtml(d.texto||d.code)}</li>`).join("")}</ul>`:""}${state.proposal.propuestas?.length?`<div class="tablewrap"><table><thead><tr><th>Trabajador</th><th>Fecha</th><th>Turno propuesto</th></tr></thead><tbody>${state.proposal.propuestas.map(c=>`<tr><td>${escapeHtml((state.team||[]).find(e=>e.id===c.employeeId)?.nombre||c.employeeId)}</td><td>${escapeHtml(displayDate(c.date,{weekday:"short",day:"2-digit",month:"2-digit"}))}</td><td>${escapeHtml(c.templateId)} · ${c.segments.map(s=>escapeHtml(proposalSegmentLabel(s,c.date))).join(" · ")}</td></tr>`).join("")}</tbody></table></div><div class="buttons section"><button class="button primary" type="button" data-action="accept-proposal" ${!state.proposal.proposalId||state.proposalAccepting||state.cuadrante?.estado==="publicado"?"disabled":""}>${state.proposalAccepting?"Guardando borrador…":"Aceptar y guardar borrador"}</button><button class="button" type="button" data-action="load-proposal" ${state.cuadrante?.estado==="publicado"?"disabled":""}>Copiar para revisar antes de guardar</button></div>`:`<div class="empty">La API no devolvió asignaciones para esta propuesta.</div>`}<p class="hint">Estado de aplicación: ${escapeHtml(state.proposal.applicationStatus||"desconocido")} · Guardada en servidor: ${state.proposal.persistida?"sí":"no"}.</p></section>`:"";
+    const absenceCells=weekAbsenceCells();
+    const unreadable=(state.team||[]).filter((e)=>e.ausenciasLegibles===false).map((e)=>e.nombre||"Persona sin nombre");
+    const absenceBar=absenceCells.length&&!state.weekLoading?`<div class="toolbar absence-bar"><div class="toolbarleft">${absenceCells.length} ${absenceCells.length===1?"día":"días"} de esta semana con ausencia registrada en Personal.</div><div class="buttons"><button class="button" type="button" data-action="apply-absences" ${state.cuadrante?.estado==="publicado"||state.weekSaving?"disabled":""}>Pasar las ausencias de Personal al borrador</button></div></div>`:"";
+    const unreadableHtml=unreadable.length?`<div class="notice warn">No se pueden leer las ausencias de Personal de ${escapeHtml(joinList(unreadable))}. Revísalas en Personal: mientras tanto no se comprueban esos días.</div>`:"";
+    const proposalHtml=state.proposal?`<section class="section"><h3>Propuesta CP-SAT · ${escapeHtml(state.proposal.solverStatus||"Sin estado")}</h3><p>Periodo ${escapeHtml(displayDate(state.proposal.periodo?.fechaInicio||state.weekStart))} — ${escapeHtml(displayDate(state.proposal.periodo?.fechaFin||addIsoDays(state.weekStart,6)))}</p><div class="notice warn">Propuesta guardada en servidor para aceptación. Al aceptarla, el servidor la comprueba como cualquier borrador y no se publica automáticamente. Los días con ausencia registrada en Personal no reciben turno. Los descansos aún no se comprueban.</div>${state.proposal.diagnostics?.length?`<ul>${state.proposal.diagnostics.map(d=>`<li>${escapeHtml(d.texto||d.code)}</li>`).join("")}</ul>`:""}${state.proposal.propuestas?.length?`<div class="tablewrap"><table><thead><tr><th>Trabajador</th><th>Fecha</th><th>Turno propuesto</th></tr></thead><tbody>${state.proposal.propuestas.map(c=>`<tr><td>${escapeHtml((state.team||[]).find(e=>e.id===c.employeeId)?.nombre||c.employeeId)}</td><td>${escapeHtml(displayDate(c.date,{weekday:"short",day:"2-digit",month:"2-digit"}))}</td><td>${escapeHtml(c.templateId)} · ${c.segments.map(s=>escapeHtml(proposalSegmentLabel(s,c.date))).join(" · ")}</td></tr>`).join("")}</tbody></table></div><div class="buttons section"><button class="button primary" type="button" data-action="accept-proposal" ${!state.proposal.proposalId||state.proposalAccepting||state.cuadrante?.estado==="publicado"?"disabled":""}>${state.proposalAccepting?"Guardando borrador…":"Aceptar y guardar borrador"}</button><button class="button" type="button" data-action="load-proposal" ${state.cuadrante?.estado==="publicado"?"disabled":""}>Copiar para revisar antes de guardar</button></div>`:`<div class="empty">La API no devolvió asignaciones para esta propuesta.</div>`}<p class="hint">Estado de aplicación: ${escapeHtml(state.proposal.applicationStatus||"desconocido")} · Guardada en servidor: ${state.proposal.persistida?"sí":"no"}.</p></section>`:"";
     return `<section class="panel rota-panel"><div class="panelhead"><div><h2>Cuadrante semanal</h2><p>Asigna jornadas por trabajador y día. Los cambios se guardan como borrador versionado y el servidor lo comprueba cada vez que guardas.</p></div><span class="badge">Borrador v${Number(state.cuadrante?.revision||0)}</span></div>
       <div class="weekbar"><div class="buttons"><button class="button" data-action="week-prev" type="button" ${state.weekSaving?"disabled":""}>← Semana anterior</button><button class="button" data-action="week-now" type="button" ${state.weekSaving?"disabled":""}>Esta semana</button><button class="button" data-action="week-next" type="button" ${state.weekSaving?"disabled":""}>Siguiente semana →</button></div><strong>${escapeHtml(displayDate(dates[0]))} — ${escapeHtml(displayDate(dates[6]))}</strong><div class="buttons"><button class="button" data-action="generate-proposal" type="button" ${state.proposalLoading||!apiConfigured||state.weekLoading?"disabled":""}>${state.proposalLoading?"Calculando…":"Generar propuesta CP-SAT"}</button><button class="button" data-action="generate-empty-proposal" type="button" ${state.proposalLoading||!apiConfigured||state.weekLoading?"disabled":""}>Regenerar solo celdas vacías</button><button class="button primary" data-action="save-week" type="button" ${state.weekLoading||state.weekSaving||state.cuadrante?.estado==="publicado"?"disabled":""}>${state.weekSaving?"Guardando…":"Guardar borrador"}</button></div></div>
       ${!apiConfigured?`<div class="notice info">El servicio CP-SAT todavía no está conectado en este entorno. Al desplegar la API, configura window.__CUADRA_PRO_API_URL para habilitar la propuesta automática.</div>`:""}${proposalHtml}
       ${state.weekLoading?`<div class="empty">Cargando cuadrante…</div>`:state.team?.length?`<div class="rota-scroll"><table class="rota-table"><thead><tr><th class="employee-cell">Equipo</th>${dates.map((d)=>`<th>${escapeHtml(displayDate(d))}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div>`:`<div class="empty">No hay trabajadores activos disponibles para esta semana. Comprueba la adscripción al local y las asignaciones entre locales.</div>`}
+      ${absenceBar}${unreadableHtml}
       ${validationBarHtml()}${publishStatusHtml()}
       ${state.cuadrante?.configRevision&&state.cuadrante.configRevision!==state.revision?`<div class="notice warn">La configuración del local cambió después de esta versión. Vuelve a guardar el borrador para recalcular su cobertura.</div>`:""}
       ${state.cuadrante?.disponibilidadDesactualizada?`<div class="notice warn">Las disponibilidades del equipo cambiaron después de esta versión. Vuelve a guardar el borrador para recalcular los conflictos.</div>`:""}
       ${state.cuadrante?.validacion?.cualificacionPendiente?`<div class="notice info">Falta indicar los puestos que puede cubrir alguna persona, o la lista de puestos del local. Se indican en Configuración → Puestos y cobertura. Mientras falten, no se comprueba su cualificación.</div>`:""}
       ${warningGroupsHtml(conflictList)}
       ${hoursTableHtml(state.cuadrante?.validacion)}
+      ${absenceRequestsHtml(apiConfigured)}
       ${coverageHtml}
       <div class="toolbar"><div class="toolbarleft">${state.cuadrante?.revision?`Última revisión guardada: ${state.cuadrante.revision}`:"Sin borrador guardado todavía"}</div><div class="buttons"><button class="button" type="button" data-view="setup">Volver a configuración</button></div></div></section>${editorHtml}`;
   }
   function renderEditor(){
     const ed=state.editor;const roles=state.config.puestos||[];
-    return `<div class="editor-backdrop" role="presentation"><section class="editor-dialog" role="dialog" aria-modal="true" aria-labelledby="editor-title"><div class="panelhead"><div><h2 id="editor-title">Turno · ${escapeHtml(displayDate(ed.fecha,{weekday:"long",day:"2-digit",month:"long"}))}</h2><p>${escapeHtml(ed.nombre||"")}</p></div><button class="button" data-action="close-editor" type="button">Cerrar</button></div><div class="field"><label>Tipo de asignación</label><select data-editor="estado"><option value="asignado" ${ed.estado==="asignado"?"selected":""}>Turno de trabajo</option><option value="libre" ${ed.estado==="libre"?"selected":""}>Libre</option><option value="vacaciones" ${ed.estado==="vacaciones"?"selected":""}>Vacaciones</option><option value="ausencia" ${ed.estado==="ausencia"?"selected":""}>Ausencia</option><option value="baja" ${ed.estado==="baja"?"selected":""}>Baja</option><option value="formacion" ${ed.estado==="formacion"?"selected":""}>Formación</option></select></div>${ed.estado==="asignado"?`<div class="segment-list">${ed.tramos.map((t,i)=>`<div class="segment-row"><div class="field"><label>Entrada · tramo ${i+1}</label><input type="time" data-segment="inicio" data-index="${i}" value="${escapeHtml(t.horaInicio||String(t.inicioLocal||"").slice(11,16))}"></div><div class="field"><label>Salida</label><input type="time" data-segment="fin" data-index="${i}" value="${escapeHtml(t.horaFin||String(t.finLocal||"").slice(11,16))}"></div><div class="field"><label>Puesto</label><select data-segment="puestoId" data-index="${i}"><option value="">Sin asignar</option>${roles.map((p)=>`<option value="${escapeHtml(p)}" ${t.puestoId===p?"selected":""}>${escapeHtml(p)}</option>`).join("")}</select></div><button class="button danger" type="button" data-action="delete-segment" data-index="${i}">Quitar tramo</button></div>`).join("")}</div><button class="button" type="button" data-action="add-segment">Añadir tramo (jornada partida)</button><div class="hint">Los tramos permiten turnos partidos y salidas al día siguiente. El cómputo de pausas y descansos se validará en el siguiente paso.</div>`:""}<div class="field" style="margin-top:14px"><label>Comentario visible en planificación</label><input data-editor="comentario" maxlength="500" value="${escapeHtml(ed.comentario||"")}"></div><label class="field"><input type="checkbox" data-editor="bloqueado" ${ed.bloqueado?"checked":""}> Bloquear esta celda</label><div class="toolbar"><div></div><div class="buttons"><button class="button danger" type="button" data-action="remove-cell">Quitar asignación</button><button class="button primary" type="button" data-action="apply-cell">Aplicar al borrador</button></div></div></section></div>`;
+    return `<div class="editor-backdrop" role="presentation"><section class="editor-dialog" role="dialog" aria-modal="true" aria-labelledby="editor-title"><div class="panelhead"><div><h2 id="editor-title">Turno · ${escapeHtml(displayDate(ed.fecha,{weekday:"long",day:"2-digit",month:"long"}))}</h2><p>${escapeHtml(ed.nombre||"")}</p></div><button class="button" data-action="close-editor" type="button">Cerrar</button></div>${(()=>{const ab=absenceFor((state.team||[]).find((x)=>x.id===ed.empleadoId),ed.fecha);return ab?`<div class="notice warn">Personal tiene registrada una ausencia este día (${escapeHtml(absenceCellLabels[ab.estadoCelda]||"Ausencia")}). Un turno de trabajo aquí impide publicar.</div>`:"";})()}<div class="field"><label>Tipo de asignación</label><select data-editor="estado"><option value="asignado" ${ed.estado==="asignado"?"selected":""}>Turno de trabajo</option><option value="libre" ${ed.estado==="libre"?"selected":""}>Libre</option><option value="vacaciones" ${ed.estado==="vacaciones"?"selected":""}>Vacaciones</option><option value="ausencia" ${ed.estado==="ausencia"?"selected":""}>Ausencia</option><option value="baja" ${ed.estado==="baja"?"selected":""}>Baja</option><option value="formacion" ${ed.estado==="formacion"?"selected":""}>Formación</option></select></div>${ed.estado==="asignado"?`<div class="segment-list">${ed.tramos.map((t,i)=>`<div class="segment-row"><div class="field"><label>Entrada · tramo ${i+1}</label><input type="time" data-segment="inicio" data-index="${i}" value="${escapeHtml(t.horaInicio||String(t.inicioLocal||"").slice(11,16))}"></div><div class="field"><label>Salida</label><input type="time" data-segment="fin" data-index="${i}" value="${escapeHtml(t.horaFin||String(t.finLocal||"").slice(11,16))}"></div><div class="field"><label>Puesto</label><select data-segment="puestoId" data-index="${i}"><option value="">Sin asignar</option>${roles.map((p)=>`<option value="${escapeHtml(p)}" ${t.puestoId===p?"selected":""}>${escapeHtml(p)}</option>`).join("")}</select></div><button class="button danger" type="button" data-action="delete-segment" data-index="${i}">Quitar tramo</button></div>`).join("")}</div><button class="button" type="button" data-action="add-segment">Añadir tramo (jornada partida)</button><div class="hint">Los tramos permiten turnos partidos y salidas al día siguiente. El cómputo de pausas y descansos se validará en el siguiente paso.</div>`:""}<div class="field" style="margin-top:14px"><label>Comentario visible en planificación</label><input data-editor="comentario" maxlength="500" value="${escapeHtml(ed.comentario||"")}"></div><label class="field"><input type="checkbox" data-editor="bloqueado" ${ed.bloqueado?"checked":""}> Bloquear esta celda</label><div class="toolbar"><div></div><div class="buttons"><button class="button danger" type="button" data-action="remove-cell">Quitar asignación</button><button class="button primary" type="button" data-action="apply-cell">Aplicar al borrador</button></div></div></section></div>`;
+  }
+
+  // Fase 3: ausencias de Personal y solicitudes de ausencia.
+  const absenceCellLabels={vacaciones:"Vacaciones",baja:"Baja",ausencia:"Ausencia"};
+  const requestStateLabels={pendiente:"Pendiente",aprobada:"Aprobada",rechazada:"Rechazada",retirada:"Retirada"};
+  const isoDay=(v)=>String(v||"").slice(0,10);
+  function rangeText(a,b){const x=isoDay(a),y=isoDay(b);return x===y?shortDate(x):`${shortDate(x)} – ${shortDate(y)}`;}
+  function daysText(n){const d=Number(n)||0;return `${d} ${d===1?"día":"días"}`;}
+  function absenceFor(employee,date){return (employee?.ausencias||[]).find((a)=>isoDay(a.fechaInicio)<=date&&isoDay(a.fechaFin)>=date)||null;}
+  function pendingRequestFor(employee,date){return (employee?.solicitudesAusencia||[]).find((s)=>s.estado==="pendiente"&&isoDay(s.fechaInicio)<=date&&isoDay(s.fechaFin)>=date)||null;}
+  function weekAbsenceCells(){const dates=Array.from({length:7},(_,i)=>addIsoDays(state.weekStart,i));return (state.team||[]).flatMap((e)=>dates.map((d)=>({employee:e,date:d,absence:absenceFor(e,d)})).filter((x)=>x.absence));}
+  function applyAbsencesToDraft(){
+    if(!state.cuadrante||state.cuadrante.estado==="publicado")return showNotice("warn","Un cuadrante publicado no se puede cambiar desde esta vista.");
+    const assignments=state.cuadrante.asignaciones||[];let moved=0,kept=0;
+    for(const {employee,date,absence} of weekAbsenceCells()){
+      const current=assignments.find((a)=>a.empleadoId===employee.id&&a.fecha===date);
+      const target=absenceCellLabels[absence.estadoCelda]?absence.estadoCelda:"ausencia";
+      if(current&&(current.bloqueado||current.estado==="asignado"||current.estado==="formacion")){kept++;continue;}
+      if(current&&current.estado!=="libre")continue;
+      const next={empleadoId:employee.id,fecha:date,estado:target,comentario:current?.comentario||"",plantillaId:null,bloqueado:false,tramos:[]};
+      if(current)assignments[assignments.indexOf(current)]=next;else assignments.push(next);
+      moved++;
+    }
+    if(!moved&&!kept)return showNotice("info","No hay días vacíos o libres con ausencia registrada que pasar al borrador.");
+    if(moved){state.cuadrante={...state.cuadrante,asignaciones:assignments,validacion:null};state.weekDirty=true;invalidateProposal();}
+    const parts=[moved?`${moved} ${moved===1?"día pasado":"días pasados"} al borrador.`:"No había días vacíos o libres que pasar."];
+    if(kept)parts.push(`${kept} ${kept===1?"día tiene turno y no se ha cambiado":"días tienen turno y no se han cambiado"}: revísalos en «Impiden publicar».`);
+    if(moved)parts.push("Guarda el borrador para confirmarlo.");
+    state.notice={kind:kept?"warn":"info",message:parts.join(" ")};render();
+  }
+  function absenceRequestsError(message){return /function .* does not exist|schema cache|cp_leer_solicitudes_ausencia/i.test(message||"")?"Las solicitudes de ausencia estarán disponibles cuando se active la fase 3 de CUADRA PRO en la base de datos.":/local_no_autorizado/i.test(message||"")?"No tienes acceso a las ausencias del personal de este local. Las gestiona quien tiene permiso en Personal.":"No se han podido leer las solicitudes de ausencia. Vuelve a cargar la semana.";}
+  async function loadAbsenceRequests(client){
+    const requestWeek=state.weekStart,seq=++state.absenceRequestSeq;state.absenceRequestsLoading=true;
+    let result;
+    try{result=await client.rpc("cp_leer_solicitudes_ausencia",{p_empresa_id:empresaId,p_local_id:localId,p_fecha_inicio:requestWeek,p_fecha_fin:addIsoDays(requestWeek,6)});}
+    catch{result={error:{message:"conexion"}};}
+    if(seq!==state.absenceRequestSeq||requestWeek!==state.weekStart)return;
+    state.absenceRequestsLoading=false;
+    if(result.error){state.absenceRequests=null;state.absenceRequestsError=absenceRequestsError(result.error.message);}
+    else{state.absenceRequests=Array.isArray(result.data?.solicitudes)?result.data.solicitudes:[];state.absenceRequestsError=null;}
+  }
+  // Tras aprobar o rechazar: vuelve a leer el equipo (ausencias) y las solicitudes, sin tocar el borrador.
+  async function refreshAbsences(){
+    const client=getClient();if(!client?.rpc)return;
+    const start=state.weekStart;
+    const teamResult=await client.rpc("cp_leer_equipo_planificacion",{p_empresa_id:empresaId,p_local_id:localId,p_fecha_inicio:start,p_fecha_fin:addIsoDays(start,6)});
+    if(start===state.weekStart&&!teamResult.error&&Array.isArray(teamResult.data?.empleados))state.team=teamResult.data.empleados;
+    await loadAbsenceRequests(client);
+  }
+  async function resolveRequest(id,decision,motivo=null){
+    const request=(state.absenceRequests||[]).find((s)=>s.id===id);if(!request||state.resolvingRequest)return;
+    const client=getClient();if(!client?.rpc)return showNotice("error","La sesión de La Suite ya no está disponible.");
+    state.resolvingRequest=id;state.notice=null;render();
+    let result;
+    try{result=await client.rpc("cp_resolver_solicitud_ausencia",{p_solicitud_id:id,p_decision:decision,p_motivo:motivo||null,p_revision_esperada:Number(request.revision||0)});}
+    catch{state.resolvingRequest=null;state.notice={kind:"error",message:"La conexión se cortó y no se ha podido confirmar la respuesta. Puedes repetirla: si ya llegó, no se aplicará dos veces."};render();return;}
+    state.resolvingRequest=null;
+    if(result.error){
+      const m=result.error.message||"";
+      const reread=/revision_desactualizada|no_pendiente|no_encontrada/i.test(m);
+      const message=/revision_desactualizada/i.test(m)?"Otra persona cambió esta solicitud. Se ha vuelto a leer.":/no_pendiente|no_encontrada/i.test(m)?"Esta solicitud ya no está pendiente. Se ha vuelto a leer.":/no_autorizada/i.test(m)?"No tienes permiso para resolver esta solicitud. La resuelve quien gestiona Personal en el local de esa persona.":/motivo_requerido/i.test(m)?"Escribe el motivo del rechazo.":/motivo_largo/i.test(m)?"El motivo no puede pasar de 300 caracteres.":decision==="aprobar"?"Personal no ha podido registrar la ausencia. Revisa si la persona ya tiene otra ausencia en esas fechas.":"No se ha podido rechazar la solicitud. Inténtalo otra vez.";
+      if(state.rejectEditor&&!reread){state.rejectEditor.error=message;render();return;}
+      state.rejectEditor=null;if(reread)await refreshAbsences();
+      state.notice={kind:"error",message};render();return;
+    }
+    state.rejectEditor=null;await refreshAbsences();
+    const turns=(request.turnosAfectados||[]).length;
+    state.notice=decision==="aprobar"?{kind:turns?"warn":"ok",message:`Solicitud aprobada y registrada en Personal.${turns?` Tiene ${turns} ${turns===1?"turno":"turnos"} en el cuadrante esos días: cámbialos o busca sustituto.`:""}`}:{kind:"ok",message:"Solicitud rechazada. La persona verá el motivo en «Mi cuadrante»."};
+    render();
+  }
+  function openReject(id){const request=(state.absenceRequests||[]).find((s)=>s.id===id);if(!request)return;state.rejectEditor={id,nombre:request.empleadoNombre||"",motivo:"",error:""};render();root.querySelector("textarea[data-reject-reason]")?.focus();}
+  function confirmReject(){
+    const ed=state.rejectEditor;if(!ed)return;
+    ed.motivo=String(root.querySelector("textarea[data-reject-reason]")?.value||"");
+    const reason=ed.motivo.trim();
+    if(!reason){ed.error="Escribe el motivo del rechazo.";render();return;}
+    if(reason.length>300){ed.error="El motivo no puede pasar de 300 caracteres.";render();return;}
+    ed.error="";resolveRequest(ed.id,"rechazar",reason);
+  }
+  function renderRejectDialog(){
+    const ed=state.rejectEditor;
+    return `<div class="editor-backdrop" role="presentation"><section class="editor-dialog" role="dialog" aria-modal="true" aria-labelledby="reject-title"><div class="panelhead"><div><h2 id="reject-title">Rechazar la solicitud · ${escapeHtml(ed.nombre)}</h2><p>La persona verá este motivo en «Mi cuadrante».</p></div><button class="button" type="button" data-action="close-reject">Cerrar</button></div><div class="field"><label for="reject-reason">Motivo del rechazo</label><textarea id="reject-reason" data-reject-reason maxlength="300" aria-describedby="reject-hint">${escapeHtml(ed.motivo)}</textarea><div class="hint" id="reject-hint">Hasta 300 caracteres. No escribas datos de salud.</div></div>${ed.error?`<div class="notice error" role="alert">${escapeHtml(ed.error)}</div>`:""}<div class="toolbar"><div></div><div class="buttons"><button class="button" type="button" data-action="close-reject">Cancelar</button><button class="button danger" type="button" data-action="confirm-reject" ${state.resolvingRequest?"disabled":""}>${state.resolvingRequest?"Rechazando…":"Rechazar solicitud"}</button></div></div></section></div>`;
+  }
+  function findSubstitute(id){
+    const request=(state.absenceRequests||[]).find((s)=>s.id===id);if(!request)return;
+    const weekEnd=addIsoDays(state.weekStart,6);
+    const desde=isoDay(request.fechaInicio)>state.weekStart?isoDay(request.fechaInicio):state.weekStart;
+    const hasta=isoDay(request.fechaFin)<weekEnd?isoDay(request.fechaFin):weekEnd;
+    if(desde>hasta)return showNotice("info","Esa ausencia no toca esta semana.");
+    generateProposal({scope:{desde,hasta}});
+  }
+  function requestCardHtml(s,apiConfigured){
+    const weekEnd=addIsoDays(state.weekStart,6);
+    const turns=s.turnosAfectados||[],turnsInWeek=turns.filter((t)=>isoDay(t.fecha)>=state.weekStart&&isoDay(t.fecha)<=weekEnd);
+    const matches=s.coincidencias||[];
+    const actions=s.estado==="pendiente"?(s.puedeResolver?`<div class="buttons"><button class="button primary" type="button" data-action="approve-request" data-request="${escapeHtml(s.id)}" ${state.resolvingRequest?"disabled":""}>${state.resolvingRequest===s.id&&!state.rejectEditor?"Aprobando…":"Aprobar"}</button><button class="button" type="button" data-action="reject-request" data-request="${escapeHtml(s.id)}" ${state.resolvingRequest?"disabled":""}>Rechazar</button></div>`:`<p class="hint">No puedes resolverla: la resuelve quien gestiona Personal en el local de esta persona.</p>`):s.estado==="aprobada"&&apiConfigured&&turnsInWeek.length&&state.cuadrante?.estado!=="publicado"?`<div class="buttons"><button class="button" type="button" data-action="find-substitute" data-request="${escapeHtml(s.id)}" ${state.proposalLoading?"disabled":""}>Buscar sustituto para esos días</button></div>`:"";
+    return `<article class="request-card" data-solicitud="${escapeHtml(s.id)}"><div class="request-head"><strong>${escapeHtml(s.empleadoNombre||"Persona sin nombre")}</strong><span class="status-pill ${escapeHtml(s.estado)}">${escapeHtml(requestStateLabels[s.estado]||s.estado)}</span></div><p>${escapeHtml(s.tipo||"Ausencia")} · ${escapeHtml(rangeText(s.fechaInicio,s.fechaFin))} · ${escapeHtml(daysText(s.dias))}</p>${s.nota?`<p>Nota: ${escapeHtml(s.nota)}</p>`:""}${s.estado==="rechazada"&&s.motivoRespuesta?`<p>Motivo del rechazo: ${escapeHtml(s.motivoRespuesta)}</p>`:""}${matches.length?`<p>Coincide con: ${escapeHtml(joinList(matches.map((c)=>`${c.empleadoNombre||"otra persona"} (${c.origen==="registrada"?"ausencia registrada":"solicitud pendiente"}, ${rangeText(c.fechaInicio,c.fechaFin)})`)))}</p>`:""}${turns.length?`<p>${turns.length} ${turns.length===1?"turno":"turnos"} en el cuadrante: ${escapeHtml(joinList(turns.map((t)=>`${shortDate(t.fecha)} (${t.estadoCuadrante==="publicado"?"publicado":"borrador"})`)))}</p>`:""}${actions}</article>`;
+  }
+  function absenceRequestsHtml(apiConfigured){
+    const list=state.absenceRequests||[];
+    const body=state.absenceRequestsError?`<div class="notice info">${escapeHtml(state.absenceRequestsError)}</div>`:state.absenceRequestsLoading&&!state.absenceRequests?`<div class="empty">Leyendo las solicitudes…</div>`:list.length?`<div class="request-list">${list.map((s)=>requestCardHtml(s,apiConfigured)).join("")}</div>`:`<div class="empty">No hay solicitudes pendientes ni respondidas para esta semana.</div>`;
+    return `<section class="section absence-requests" data-panel-solicitudes><h3>Solicitudes de ausencia</h3><p>Salen todas las pendientes del equipo y las respondidas que tocan esta semana. Aprobar registra la ausencia en Personal y no cambia el borrador.</p>${body}</section>`;
+  }
+
+  // «Mi cuadrante»: pedir vacaciones u otra ausencia y seguir las solicitudes propias.
+  const ownRequestsError=(m)=>/function .* does not exist|schema cache|cp_leer_mis_solicitudes_ausencia/i.test(m||"")?"Las solicitudes de ausencia estarán disponibles cuando se active la fase 3 de CUADRA PRO.":/trabajador_no_vinculado/i.test(m||"")?"Tu usuario no está vinculado a una ficha de Personal. Pide a tu encargado que lo vincule para poder pedir vacaciones o ausencias.":/sesion_no_autorizada/i.test(m||"")?"Inicia sesión en La Suite para pedir vacaciones o ausencias.":"No se han podido leer tus solicitudes. Inténtalo otra vez más tarde.";
+  async function loadOwnRequests(){
+    let client=getClient();for(let i=0;!client?.rpc&&i<30;i++){await new Promise((resolve)=>setTimeout(resolve,200));client=getClient();}
+    if(!client?.rpc){state.ownRequestsError="No se encontró la sesión de La Suite.";render();return;}
+    const seq=++state.ownRequestsSeq;state.ownRequestsLoading=true;render();
+    let result;try{result=await client.rpc("cp_leer_mis_solicitudes_ausencia",{});}catch{result={error:{message:"conexion"}};}
+    if(seq!==state.ownRequestsSeq)return;
+    state.ownRequestsLoading=false;
+    if(result.error){state.ownRequests=null;state.ownRequestsError=ownRequestsError(result.error.message);}
+    else{state.ownRequests=result.data||{};state.ownRequestsError=null;}
+    render();
+  }
+  function collectOwnForm(){const f=state.ownRequestForm;root.querySelectorAll("[data-request-field]").forEach((el)=>{f[el.dataset.requestField]=el.value;});}
+  async function sendOwnRequest(){
+    if(state.ownRequestSending)return;collectOwnForm();
+    const f=state.ownRequestForm,hoy=isoDay(state.ownRequests?.hoy),nota=String(f.nota||"").trim();
+    const fail=(message)=>{state.ownRequestNotice={kind:"warn",message};render();};
+    if(!f.fechaInicio||!f.fechaFin)return fail("Indica la fecha de inicio y la de fin.");
+    if(f.fechaFin<f.fechaInicio)return fail("La fecha de fin no puede ser anterior a la de inicio.");
+    if(hoy&&f.fechaInicio<hoy)return fail("No se pueden pedir días que ya han pasado.");
+    if((new Date(`${f.fechaFin}T12:00:00`)-new Date(`${f.fechaInicio}T12:00:00`))/86400000>60)return fail("Se pueden pedir como mucho 61 días seguidos. Divide la petición en varias.");
+    if(nota.length>300)return fail("La nota no puede pasar de 300 caracteres.");
+    if(!["Vacaciones","Otro"].includes(f.tipo))return fail("Elige Vacaciones u Otro.");
+    const signature=[f.tipo,f.fechaInicio,f.fechaFin,nota].join("|");
+    if(!state.ownRequestOp||state.ownRequestOp.signature!==signature){if(!globalThis.crypto?.randomUUID)return fail("Este navegador no permite enviar la solicitud de forma segura.");state.ownRequestOp={id:crypto.randomUUID(),signature};}
+    const client=getClient();if(!client?.rpc)return fail("La sesión de La Suite ya no está disponible.");
+    state.ownRequestSending=true;state.ownRequestNotice=null;render();
+    let result;
+    try{result=await client.rpc("cp_solicitar_ausencia",{p_tipo:f.tipo,p_fecha_inicio:f.fechaInicio,p_fecha_fin:f.fechaFin,p_nota:nota||null,p_operation_id:state.ownRequestOp.id});}
+    catch{state.ownRequestSending=false;state.ownRequestNotice={kind:"error",message:"No se ha podido confirmar el envío por la conexión. Vuelve a pulsar «Enviar solicitud»: no se duplicará."};render();return;}
+    state.ownRequestSending=false;state.ownRequestOp=null;
+    if(result.error){const m=result.error.message||"";state.ownRequestNotice={kind:"error",message:/solicitud_solapada/i.test(m)?"Ya tienes una solicitud pendiente o aprobada en esas fechas. Retírala o cambia las fechas.":/ya_registrada/i.test(m)?"Esos días ya tienen una ausencia registrada en Personal.":/fecha_pasada/i.test(m)?"No se pueden pedir días que ya han pasado.":/fechas_invalidas/i.test(m)?"Revisa las fechas: como mucho 61 días seguidos y la de fin no antes que la de inicio.":/nota_larga/i.test(m)?"La nota no puede pasar de 300 caracteres.":/tipo_invalido/i.test(m)?"Elige Vacaciones u Otro.":/trabajador_no_vinculado|sesion_no_autorizada/i.test(m)?ownRequestsError(m):"No se ha podido enviar la solicitud. Inténtalo otra vez."};render();return;}
+    state.ownRequestForm={tipo:"Vacaciones",fechaInicio:"",fechaFin:"",nota:""};
+    state.ownRequestNotice={kind:"ok",message:"Solicitud enviada. Tu encargado la verá para aprobarla o rechazarla."};
+    await loadOwnRequests();
+  }
+  async function withdrawOwnRequest(id){
+    const request=(state.ownRequests?.solicitudes||[]).find((s)=>s.id===id);if(!request||state.ownWithdrawing)return;
+    const client=getClient();if(!client?.rpc)return;
+    state.ownWithdrawing=id;state.ownRequestNotice=null;render();
+    let result;try{result=await client.rpc("cp_retirar_solicitud_ausencia",{p_solicitud_id:id,p_revision_esperada:Number(request.revision||0)});}catch{result={error:{message:"conexion"}};}
+    state.ownWithdrawing=null;
+    if(result.error){const m=result.error.message||"";state.ownRequestNotice={kind:"error",message:/revision_desactualizada|no_pendiente|no_encontrada/i.test(m)?"Esta solicitud ya cambió (quizá ya se ha respondido). Se ha vuelto a leer.":m==="conexion"?"La conexión se cortó. Vuelve a leer tus solicitudes antes de repetirlo.":"No se ha podido retirar la solicitud. Inténtalo otra vez."};await loadOwnRequests();return;}
+    state.ownRequestNotice={kind:"ok",message:"Solicitud retirada."};await loadOwnRequests();
+  }
+  function ownRequestsHtml(){
+    const notice=state.ownRequestNotice?`<div class="notice ${escapeHtml(state.ownRequestNotice.kind)}" role="status">${escapeHtml(state.ownRequestNotice.message)}</div>`:"";
+    if(state.ownRequestsError)return `<section class="panel section own-requests"><h2>Vacaciones y ausencias</h2>${notice}<div class="notice info">${escapeHtml(state.ownRequestsError)}</div></section>`;
+    if(!state.ownRequests)return `<section class="panel section own-requests"><h2>Vacaciones y ausencias</h2><div class="empty">Leyendo tus solicitudes…</div></section>`;
+    const data=state.ownRequests,hoy=isoDay(data.hoy),f=state.ownRequestForm;
+    const requests=data.solicitudes||[],absences=(data.ausencias||[]).filter((a)=>!hoy||isoDay(a.fechaFin)>=hoy);
+    const form=`<form class="request-form" data-form-solicitud novalidate onsubmit="return false"><h3>Pedir vacaciones o una ausencia</h3><div class="grid"><div class="field"><label for="req-tipo">Tipo</label><select id="req-tipo" data-request-field="tipo"><option value="Vacaciones" ${f.tipo==="Vacaciones"?"selected":""}>Vacaciones</option><option value="Otro" ${f.tipo==="Otro"?"selected":""}>Otro</option></select></div><div class="field"><label for="req-inicio">Desde</label><input id="req-inicio" type="date" data-request-field="fechaInicio" min="${escapeHtml(hoy)}" value="${escapeHtml(f.fechaInicio)}"></div><div class="field"><label for="req-fin">Hasta (incluido)</label><input id="req-fin" type="date" data-request-field="fechaFin" min="${escapeHtml(hoy)}" value="${escapeHtml(f.fechaFin)}"></div></div><div class="field"><label for="req-nota">Nota para tu encargado (opcional)</label><textarea id="req-nota" data-request-field="nota" maxlength="300" aria-describedby="req-nota-hint">${escapeHtml(f.nota)}</textarea><div class="hint" id="req-nota-hint">Hasta 300 caracteres. No escribas datos de salud: una baja médica se entrega por el cauce habitual.</div></div><div class="toolbar"><div class="toolbarleft">Como mucho 61 días seguidos. La solicitud no cambia tu cuadrante hasta que se apruebe.</div><div class="buttons"><button class="button primary" type="button" data-action="send-request" ${state.ownRequestSending?"disabled":""}>${state.ownRequestSending?"Enviando…":"Enviar solicitud"}</button></div></div></form>`;
+    const list=`<section class="section" data-mis-solicitudes><h3>Mis solicitudes</h3>${requests.length?`<div class="request-list">${requests.map((s)=>`<article class="request-card" data-solicitud="${escapeHtml(s.id)}"><div class="request-head"><strong>${escapeHtml(s.tipo||"Ausencia")} · ${escapeHtml(rangeText(s.fechaInicio,s.fechaFin))}</strong><span class="status-pill ${escapeHtml(s.estado)}">${escapeHtml(requestStateLabels[s.estado]||s.estado)}</span></div><p>${escapeHtml(daysText(s.dias))}${s.nota?` · Nota: ${escapeHtml(s.nota)}`:""}</p>${s.motivoRespuesta&&s.estado==="rechazada"?`<p>Motivo: ${escapeHtml(s.motivoRespuesta)}</p>`:""}${s.estado==="pendiente"?`<div class="buttons"><button class="button" type="button" data-action="withdraw-request" data-request="${escapeHtml(s.id)}" ${state.ownWithdrawing?"disabled":""}>${state.ownWithdrawing===s.id?"Retirando…":"Retirar"}</button></div>`:""}</article>`).join("")}</div>`:`<div class="empty">Todavía no has pedido vacaciones ni ausencias.</div>`}</section>`;
+    const registered=`<section class="section"><h3>Ausencias registradas en Personal</h3>${data.ausenciasLegibles===false?`<div class="notice warn">Tus ausencias de Personal no se pueden leer ahora mismo. Pregunta a tu encargado.</div>`:absences.length?`<ul>${absences.map((a)=>`<li>${escapeHtml(a.tipo||"Ausencia")} · ${escapeHtml(rangeText(a.fechaInicio,a.fechaFin))}</li>`).join("")}</ul>`:`<div class="empty">No tienes ausencias registradas a partir de hoy.</div>`}</section>`;
+    return `<section class="panel section own-requests"><h2>Vacaciones y ausencias</h2>${notice}${form}${list}${registered}</section>`;
   }
 
   function render() {
@@ -613,6 +780,15 @@
     const button = event.target.closest("[data-action]");
     if (!button) return;
     const action = button.dataset.action;
+    if(state.view==="self")collectOwnForm();
+    if(action==="send-request"){sendOwnRequest();return;}
+    if(action==="withdraw-request"){withdrawOwnRequest(button.dataset.request);return;}
+    if(action==="apply-absences"){applyAbsencesToDraft();return;}
+    if(action==="approve-request"){resolveRequest(button.dataset.request,"aprobar");return;}
+    if(action==="reject-request"){openReject(button.dataset.request);return;}
+    if(action==="close-reject"){state.rejectEditor=null;render();return;}
+    if(action==="confirm-reject"){confirmReject();return;}
+    if(action==="find-substitute"){findSubstitute(button.dataset.request);return;}
     if(action==="own-week-prev"||action==="own-week-next"){state.weekStart=addIsoDays(state.weekStart,action==="own-week-prev"?-7:7);loadOwnSchedule();return;}
     if(action==="own-week-now"){state.weekStart=mondayIso(new Date());loadOwnSchedule();return;}
     if(action==="edit-availability"){openAvailability(button.dataset.employee);return;}
