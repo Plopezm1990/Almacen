@@ -6,6 +6,7 @@
 -- 2A: gravedad de los solapes, disponibilidad con precedencia (fecha sobre
 -- semana, ventanas positivas, prohibición sobre ventana, preferencias),
 -- jornada del contrato por semana, pendientes y cp_validar_cuadrante.
+-- 2B: cualificaciones por puesto (guardar, leer y validar).
 
 \set ON_ERROR_STOP on
 set client_min_messages = warning;
@@ -274,6 +275,110 @@ begin
   perform cpval.ok('E8 el validador interno no es ejecutable por authenticated',
     to_regprocedure('private.cp_validar_version(uuid)') is not null
     and not coalesce(has_function_privilege('authenticated',to_regprocedure('private.cp_validar_version(uuid)'),'execute'),true), null);
+end $t$;
+
+
+-- 2B: cualificaciones por puesto.
+create function cpval.cualif(p_emp text, p_rev bigint, p_puestos jsonb, p_usuario text default 'f1') returns jsonb language plpgsql as $$
+declare r jsonb;
+begin
+  perform cpval.como(p_usuario);
+  begin
+    r := public.cp_guardar_cualificaciones_empleado('emp_val','loc_val',p_emp,p_rev,p_puestos);
+  exception when others then r := jsonb_build_object('error',sqlerrm);
+  end;
+  reset role;
+  return r;
+end $$;
+
+create function cpval.equipo(p_ini date, p_fin date) returns jsonb language plpgsql as $$
+declare r jsonb;
+begin
+  perform cpval.como();
+  begin r := public.cp_leer_equipo_planificacion('emp_val','loc_val',p_ini,p_fin);
+  exception when others then r := jsonb_build_object('error',sqlerrm); end;
+  reset role;
+  return r;
+end $$;
+
+create function cpval.persona(r jsonb, p_emp text) returns jsonb language sql as $$
+  select x from jsonb_array_elements(coalesce(r->'empleados','[]'::jsonb)) x where x->>'id'=p_emp limit 1
+$$;
+
+do $t$
+declare w date := date '2027-01-11'; k int; r jsonb; n int;
+begin
+  perform cpval.limpiar();
+  insert into public.locales(id,empresa_id,nombre) values ('loc_val_otro','emp_val','Otro local validador');
+  insert into public.empleados(id,empresa_id,local_id,nombre) values ('v9','emp_val','loc_val_otro','Persona V9');
+
+  r := cpval.cualif('v1',0,'["barra"]');
+  perform cpval.ok('F1 guarda los puestos de una persona', (r->>'revision')::int=1 and r->'puestos'='["barra"]'::jsonb, coalesce(r->>'error',r::text));
+  r := cpval.cualif('v1',0,'["barra","cocina"]');
+  perform cpval.ok('F2 revisión obsoleta rechazada', (r->>'error') like 'cuadra_revision_desactualizada%', coalesce(r->>'error',r::text));
+  r := cpval.cualif('v1',1,'["terraza"]');
+  perform cpval.ok('F3 puesto que el local no tiene', (r->>'error') like 'cuadra_puesto_no_configurado%', coalesce(r->>'error',r::text));
+  r := cpval.cualif('v1',1,'["barra"," barra "]');
+  perform cpval.ok('F4 puesto repetido', (r->>'error') like 'cuadra_cualificaciones_invalidas%', coalesce(r->>'error',r::text));
+  r := cpval.cualif('v1',1,'["barra"]','f2');
+  perform cpval.ok('F5 sin acceso al local', (r->>'error') like 'cuadra_local_no_autorizado%', coalesce(r->>'error',r::text));
+  r := cpval.cualif('v9',0,'["barra"]');
+  perform cpval.ok('F6 persona de otro local', (r->>'error') like 'cuadra_empleado_local_no_autorizado%', coalesce(r->>'error',r::text));
+  r := cpval.cualif('v1',1,'[1]');
+  perform cpval.ok('F6b formato no válido', (r->>'error') like 'cuadra_cualificaciones_invalidas%', coalesce(r->>'error',r::text));
+  r := cpval.equipo(w, w+6);
+  perform cpval.ok('F7 la lectura del equipo trae los puestos',
+    cpval.persona(r,'v1')->'puestosCualificados'='["barra"]'::jsonb and cpval.persona(r,'v2')->'puestosCualificados'='[]'::jsonb
+    and (cpval.persona(r,'v1')->>'revisionCualificaciones')::int=1, coalesce(r->>'error',left(cpval.persona(r,'v1')::text,300)));
+
+  k := 30;
+  r := cpval.guardar(w+7*k, w+7*k+6, jsonb_build_array(
+    cpval.turno('v1',w+7*k,jsonb_build_array(cpval.tramo(w+7*k,'08:00','12:00',0,0,'cocina'))),
+    cpval.turno('v1',w+7*k+1,jsonb_build_array(cpval.tramo(w+7*k+1,'08:00','12:00',0,0,'barra'))),
+    cpval.turno('v1',w+7*k+2,jsonb_build_array(cpval.tramo(w+7*k+2,'08:00','12:00'))),
+    cpval.turno('v2',w+7*k,jsonb_build_array(cpval.tramo(w+7*k,'08:00','12:00'))),
+    cpval.turno('v1',w+7*k+3,jsonb_build_array(cpval.tramo(w+7*k+3,'08:00','12:00',0,0,'terraza')))));
+  perform cpval.ok('F8a puesto sin cualificación es rojo', cpval.aviso(r,'sin_cualificacion','v1')='rojo'
+    and (select count(*) from jsonb_array_elements(r->'conflictos') c where c->>'codigo'='sin_cualificacion')=1
+    and (select c->>'fecha' from jsonb_array_elements(r->'conflictos') c where c->>'codigo'='sin_cualificacion')=(w+7*k)::text, cpval.codigos(r));
+  perform cpval.ok('F8b el puesto de la ficha cuenta si el tramo no lo indica', not exists (
+    select 1 from jsonb_array_elements(r->'conflictos') c where c->>'codigo'='sin_cualificacion' and c->>'fecha'=(w+7*k+2)::text), cpval.codigos(r));
+  perform cpval.ok('F9 persona sin puestos configurados: azul y cualificación pendiente',
+    cpval.aviso(r,'cualificacion_sin_configurar','v2')='azul' and (r->>'cualificacionPendiente')::boolean
+    and (r->'pendientes' ? 'cualificación por puesto'), cpval.codigos(r));
+  perform cpval.ok('F10 puesto que el local no tiene: naranja y sin comprobar cualificación',
+    cpval.aviso(r,'puesto_no_configurado','v1')='naranja' and not exists (
+      select 1 from jsonb_array_elements(r->'conflictos') c where c->>'codigo'='sin_cualificacion' and c->>'fecha'=(w+7*k+3)::text), cpval.codigos(r));
+
+  k := 31;
+  r := cpval.guardar(w+7*k, w+7*k+6, jsonb_build_array(cpval.turno('v1',w+7*k,jsonb_build_array(cpval.tramo(w+7*k,'08:00','12:00')))));
+  perform cpval.ok('F11 todos los que trabajan tienen puestos: la cualificación deja de estar pendiente',
+    not (r->>'cualificacionPendiente')::boolean and not (r->'pendientes' ? 'cualificación por puesto')
+    and cpval.aviso(r,'sin_cualificacion') is null, coalesce(r->>'pendientes',r->>'error'));
+
+  r := cpval.cualif('v1',1,'[]');
+  perform cpval.ok('F12 lista vacía: vuelve a «sin configurar»', (r->>'revision')::int=2 and r->'puestos'='[]'::jsonb, coalesce(r->>'error',r::text));
+  r := cpval.validar(w+7*k, w+7*k+6);
+  perform cpval.ok('F13 comprobar de nuevo ve el cambio', cpval.aviso(r,'cualificacion_sin_configurar','v1')='azul', cpval.codigos(r));
+  n := -1;
+  if to_regclass('public.cp_cualificacion_historial') is not null then
+    execute $q$select count(*) from public.cp_cualificacion_historial where empresa_id='emp_val' and empleado_id='v1'$q$ into n;
+  end if;
+  perform cpval.ok('F14 cada cambio queda en el historial', n=2, 'filas='||n);
+  perform cpval.ok('F15 anon no puede guardar puestos',
+    to_regprocedure('public.cp_guardar_cualificaciones_empleado(text,text,text,bigint,jsonb)') is not null
+    and not coalesce(has_function_privilege('anon',to_regprocedure('public.cp_guardar_cualificaciones_empleado(text,text,text,bigint,jsonb)'),'execute'),true), null);
+  perform cpval.ok('F16 las tablas no se leen directamente', to_regclass('public.cp_cualificaciones_empleado') is not null
+    and to_regclass('public.cp_cualificacion_historial') is not null
+    and not exists (select 1 from pg_class c where c.oid in (to_regclass('public.cp_cualificaciones_empleado'),to_regclass('public.cp_cualificacion_historial'))
+      and (not c.relrowsecurity or has_table_privilege('authenticated',c.oid,'select') or has_table_privilege('anon',c.oid,'select'))), null);
+
+  update public.cp_config_local set configuracion='{}'::jsonb where empresa_id='emp_val';
+  k := 32;
+  r := cpval.guardar(w+7*k, w+7*k+6, jsonb_build_array(cpval.turno('v2',w+7*k,jsonb_build_array(cpval.tramo(w+7*k,'08:00','12:00')))));
+  perform cpval.ok('F17 local sin puestos configurados: un aviso azul y sin naranjas por tramo',
+    cpval.aviso(r,'puestos_local_sin_configurar')='azul' and cpval.aviso(r,'puesto_no_configurado') is null, cpval.codigos(r));
+  update public.cp_config_local set configuracion='{"puestos":["barra","cocina"]}'::jsonb where empresa_id='emp_val';
 end $t$;
 
 -- Resumen

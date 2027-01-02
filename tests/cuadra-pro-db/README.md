@@ -14,7 +14,7 @@ El guion crea un PostgreSQL **desechable** en un directorio temporal (socket Uni
 
 Contratos registrados en el manifiesto de CI:
 
-- `cuadra-pro-postgres-contract.mjs` (entorno `postgres`): lanza el guion y exige 101 casos en verde (incluidos los 37 de la fase 2).
+- `cuadra-pro-postgres-contract.mjs` (entorno `postgres`): lanza el guion y exige 120 casos en verde (incluidos los 56 de la fase 2).
 - `cuadra-pro-aceptacion-pglite-contract.mjs` (entorno `pglite`, entra en la batería): los 51 casos secuenciales; la simultaneidad solo se puede probar en PostgreSQL.
 - `cuadra-pro-validador-pglite-contract.mjs` (entorno `pglite`, entra en la batería): los casos del validador de la fase 2.
 

@@ -2,12 +2,47 @@
 -- Un único validador (private.cp_validar_version) para guardar y para volver a
 -- comprobar (public.cp_validar_cuadrante). Añade la gravedad a los solapes, la
 -- disponibilidad con precedencia (la regla de fecha sustituye a la semanal del
--- mismo tipo; ventanas positivas obligatorias; preferencias en azul) y la jornada
--- del contrato por semana completa. No activa reglas legales ni de convenio.
+-- mismo tipo; ventanas positivas obligatorias; preferencias en azul), la jornada
+-- del contrato por semana completa y (2B) los puestos que puede cubrir cada
+-- persona. No activa reglas legales ni de convenio.
 -- Paquete CUADRA PRO sin aplicar en QA ni en producción.
 begin;
 set local lock_timeout = '5s';
 set local statement_timeout = '30s';
+
+-- 2B: puestos que puede cubrir cada persona en este local. Sin políticas:
+-- solo se lee y escribe con las funciones de abajo.
+create table if not exists public.cp_cualificaciones_empleado (
+  empresa_id text not null references public.empresas(id) on delete restrict,
+  local_id text not null,
+  empleado_id text not null,
+  puestos text[] not null default '{}'::text[] check (cardinality(puestos) <= 50),
+  revision bigint not null default 1 check (revision > 0),
+  actualizado_at timestamptz not null default pg_catalog.now(),
+  actualizado_por uuid,
+  primary key (empresa_id, local_id, empleado_id),
+  foreign key (empresa_id, empleado_id) references public.empleados(empresa_id, id) on delete restrict
+);
+create index if not exists cp_cualificaciones_empleado_por_empleado
+  on public.cp_cualificaciones_empleado(empresa_id, empleado_id);
+create table if not exists public.cp_cualificacion_historial (
+  id uuid primary key default gen_random_uuid(),
+  empresa_id text not null,
+  local_id text not null,
+  empleado_id text not null,
+  revision bigint not null check (revision > 0),
+  actor_id uuid not null,
+  puestos_anteriores text[],
+  puestos_nuevos text[] not null,
+  creado_at timestamptz not null default pg_catalog.now(),
+  foreign key (empresa_id, local_id, empleado_id)
+    references public.cp_cualificaciones_empleado(empresa_id, local_id, empleado_id) on delete restrict,
+  unique (empresa_id, local_id, empleado_id, revision)
+);
+alter table public.cp_cualificaciones_empleado enable row level security;
+alter table public.cp_cualificacion_historial enable row level security;
+revoke all on table public.cp_cualificaciones_empleado from public, anon, authenticated;
+revoke all on table public.cp_cualificacion_historial from public, anon, authenticated;
 
 -- Validador único. Solo lee. Lo usan cp_guardar_borrador (al guardar) y
 -- cp_validar_cuadrante (para volver a comprobar con los datos actuales).
@@ -59,6 +94,8 @@ declare v_version_id uuid := p_version_id;
         v_pendientes jsonb;
         v_rojos integer; v_naranjas integer; v_azules integer;
         v_conflictos_jornada_tmp jsonb;
+        v_puestos_local text[];
+        v_cualificacion_pendiente boolean := false;
 begin
   select q.* into v_cuadrante from public.cp_versiones v join public.cp_cuadrantes q on q.id=v.cuadrante_id
    where v.id=v_version_id;
@@ -391,9 +428,54 @@ begin
       'texto','El periodo tiene días fuera de una semana completa de lunes a domingo. Esas horas no se comparan con el contrato.'));
   end if;
 
+  ------------------------------------------------------------------ cualificación por puesto
+  -- Puesto del tramo o, si no lo indica, el de la ficha de la persona.
+  select coalesce(array_agg(distinct btrim(x)), '{}'::text[]) into v_puestos_local
+    from jsonb_array_elements_text(case when jsonb_typeof(v_configuracion->'puestos')='array'
+                                        then v_configuracion->'puestos' else '[]'::jsonb end) x
+   where btrim(x) <> '';
+  with tr as (
+    select a.empleado_id, a.fecha,
+           coalesce(nullif(btrim(t.puesto_id),''), nullif(btrim(e.datos->>'puesto'),'')) as puesto
+      from public.cp_asignaciones a
+      join public.cp_asignacion_tramos t on t.asignacion_id=a.id
+      join public.empleados e on e.id=a.empleado_id and e.empresa_id=a.empresa_id
+     where a.version_id=v_version_id and a.estado='asignado'
+  ), q as (
+    select tr.*, c.puestos as cualificados
+      from tr left join public.cp_cualificaciones_empleado c
+        on c.empresa_id=v_empresa and c.local_id=v_local and c.empleado_id=tr.empleado_id and cardinality(c.puestos)>0
+  ), avisos as (
+    select distinct 'puesto_no_configurado' as codigo, 'naranja' as severidad, q.empleado_id, q.fecha, q.puesto,
+           'El turno usa un puesto que no está en la lista de puestos del local.' as texto
+      from q where cardinality(v_puestos_local)>0 and q.puesto is not null and not (q.puesto = any(v_puestos_local))
+    union
+    select distinct 'sin_cualificacion', 'rojo', q.empleado_id, q.fecha, q.puesto,
+           'La persona no tiene este puesto entre los que puede cubrir.'
+      from q where q.cualificados is not null and q.puesto is not null
+       and (cardinality(v_puestos_local)=0 or q.puesto = any(v_puestos_local)) and not (q.puesto = any(q.cualificados))
+    union
+    select 'cualificacion_sin_configurar', 'azul', q.empleado_id, min(q.fecha), null,
+           'No se han indicado los puestos que puede cubrir esta persona; no se comprueba su cualificación.'
+      from q where q.cualificados is null group by q.empleado_id
+  )
+  select v_conflictos || coalesce(jsonb_agg(jsonb_build_object('codigo',a.codigo,'severidad',a.severidad,
+           'empleadoId',a.empleado_id,'fecha',a.fecha,'puesto',a.puesto,'texto',a.texto)
+           order by a.empleado_id, a.fecha, a.codigo),'[]'::jsonb),
+         bool_or(a.codigo='cualificacion_sin_configurar') is true
+    into v_conflictos, v_cualificacion_pendiente
+    from avisos a;
+  if cardinality(v_puestos_local)=0 then
+    v_cualificacion_pendiente := true;
+    v_conflictos := v_conflictos || jsonb_build_array(jsonb_build_object(
+      'codigo','puestos_local_sin_configurar','severidad','azul',
+      'texto','El local no tiene lista de puestos; no se comprueba la cualificación.'));
+  end if;
+
   ------------------------------------------------------------------ resumen
   v_pendientes := (case when v_cobertura_configurada then '[]'::jsonb else jsonb_build_array('cobertura sin configurar') end)
-    || jsonb_build_array('descansos','reglas de convenio','cualificación por puesto')
+    || jsonb_build_array('descansos','reglas de convenio')
+    || (case when v_cualificacion_pendiente then jsonb_build_array('cualificación por puesto') else '[]'::jsonb end)
     || (case when v_pausas_sin_posicion then jsonb_build_array('posición de pausas') else '[]'::jsonb end)
     || (case when v_cobertura_cambio_horario then jsonb_build_array('cobertura en cambio de hora') else '[]'::jsonb end)
     || (case when v_disponibilidad_cambio_horario then jsonb_build_array('disponibilidad en cambio de hora') else '[]'::jsonb end);
@@ -412,7 +494,7 @@ begin
     'pausasSinPosicion',v_pausas_sin_posicion,
     'cambioHorarioPendiente',v_cobertura_cambio_horario,
     'disponibilidadCambioHorario',v_disponibilidad_cambio_horario,
-    'cualificacionPendiente',true,
+    'cualificacionPendiente',v_cualificacion_pendiente,
     'reglasLegales','sin_activar',
     'pendientes',v_pendientes,
     'validadoAt',pg_catalog.now());
@@ -685,5 +767,188 @@ revoke all on function public.cp_guardar_borrador(text, text, date, date, uuid, 
 revoke all on function public.cp_validar_cuadrante(text, text, date, date) from public, anon;
 grant execute on function public.cp_guardar_borrador(text, text, date, date, uuid, integer, jsonb) to authenticated;
 grant execute on function public.cp_validar_cuadrante(text, text, date, date) to authenticated;
+
+create or replace function public.cp_leer_equipo_planificacion(
+  p_empresa_id text,
+  p_local_id text,
+  p_fecha_inicio date,
+  p_fecha_fin date
+)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $function$
+declare v_resultado jsonb; v_revisiones jsonb := '{}'::jsonb;
+begin
+  if (select auth.uid()) is null or not private.pm11_puede_ver_personal(p_empresa_id, p_local_id) then
+    raise exception 'cuadra_local_no_autorizado';
+  end if;
+  if p_fecha_inicio is null or p_fecha_fin is null or p_fecha_fin < p_fecha_inicio or p_fecha_fin - p_fecha_inicio > 365 then
+    raise exception 'cuadra_periodo_invalido';
+  end if;
+
+  select coalesce(jsonb_agg(q.persona order by q.nombre), '[]'::jsonb)
+    into v_resultado
+    from (
+      select e.nombre,
+             jsonb_build_object(
+               'id', e.id,
+               'nombre', e.nombre,
+               'puesto', nullif(e.datos->>'puesto', ''),
+               'puestosCualificados', coalesce((select pg_catalog.to_jsonb(q.puestos) from public.cp_cualificaciones_empleado q
+                  where q.empresa_id=e.empresa_id and q.local_id=p_local_id and q.empleado_id=e.id),'[]'::jsonb),
+               'revisionCualificaciones', coalesce((select q.revision from public.cp_cualificaciones_empleado q
+                  where q.empresa_id=e.empresa_id and q.local_id=p_local_id and q.empleado_id=e.id),0),
+               'adscripciones', case when e.local_id = p_local_id then
+                 jsonb_build_array(jsonb_build_object('desde',p_fecha_inicio,'hasta',p_fecha_fin))
+                 else coalesce((
+                   select jsonb_agg(jsonb_build_object('desde',el.vigente_desde,'hasta',el.vigente_hasta)
+                                    order by el.vigente_desde,el.vigente_hasta)
+                     from public.cp_empleado_local el
+                    where el.empresa_id=e.empresa_id and el.empleado_id=e.id and el.local_id=p_local_id
+                      and el.habilitado=true and el.vigente_desde<=p_fecha_fin
+                      and (el.vigente_hasta is null or el.vigente_hasta>=p_fecha_inicio)
+                 ),'[]'::jsonb) end,
+               'tipoContratoLegacy', nullif(e.datos->>'tipoContrato', ''),
+               'horasSemanalesLegacy', case
+                 when coalesce(e.datos->>'horasSemanales', '') ~ '^[0-9]+([.][0-9]+)?$'
+                 then (e.datos->>'horasSemanales')::numeric
+                 else null
+               end,
+               'diasDisponiblesLegacy', case
+                 when jsonb_typeof(e.datos->'diasDisponibles') = 'array' then e.datos->'diasDisponibles'
+                 else '[]'::jsonb
+               end,
+               'contratos', coalesce((
+                 select jsonb_agg(jsonb_build_object(
+                   'id', c.id,
+                   'vigenteDesde', c.vigente_desde,
+                   'vigenteHasta', c.vigente_hasta,
+                   'tipoContrato', c.tipo_contrato,
+                   'modalidadJornada', c.modalidad_jornada,
+                   'minutosSemanalesObjetivo', c.minutos_semanales_objetivo,
+                   'minutosAnualesObjetivo', c.minutos_anuales_objetivo,
+                   'reglasComputo', c.reglas_computo,
+                   'revision', c.revision
+                 ) order by c.vigente_desde)
+                   from public.cp_contratos c
+                  where c.empresa_id = e.empresa_id and c.empleado_id = e.id
+                    and c.vigente_desde <= p_fecha_fin
+                    and (c.vigente_hasta is null or c.vigente_hasta >= p_fecha_inicio)
+               ), '[]'::jsonb),
+               'disponibilidades', coalesce((
+                 select jsonb_agg(jsonb_build_object(
+                   'tipo', d.tipo,
+                   'diaSemana', d.dia_semana,
+                   'fecha', d.fecha,
+                   'minutoInicio', d.minuto_inicio,
+                   'minutoFin', d.minuto_fin,
+                   'disponible', d.disponible,
+                   'vigenteDesde', d.vigente_desde,
+                   'vigenteHasta', d.vigente_hasta
+                 ) order by d.fecha nulls first, d.dia_semana nulls first, d.minuto_inicio nulls first)
+                   from public.cp_disponibilidades d
+                  where d.empresa_id = e.empresa_id and d.empleado_id = e.id
+               ), '[]'::jsonb)
+             ) as persona
+        from public.empleados e
+       where e.empresa_id = p_empresa_id
+         and e.estado = 'activo'
+         and (
+           e.local_id = p_local_id
+           or exists (
+             select 1 from public.cp_empleado_local el
+              where el.empresa_id = e.empresa_id and el.empleado_id = e.id and el.local_id = p_local_id
+                and el.habilitado = true and el.vigente_desde <= p_fecha_fin
+                and (el.vigente_hasta is null or el.vigente_hasta >= p_fecha_inicio)
+           )
+         )
+    ) q;
+
+  select coalesce(jsonb_object_agg(x.value->>'id',coalesce(r.revision,0)),'{}'::jsonb)
+    into v_revisiones
+    from jsonb_array_elements(v_resultado) x(value)
+    left join public.cp_disponibilidad_revision r
+      on r.empresa_id=p_empresa_id and r.empleado_id=x.value->>'id';
+
+  return jsonb_build_object('fechaInicio', p_fecha_inicio, 'fechaFin', p_fecha_fin,
+    'empleados', v_resultado, 'revisionDisponibilidades', v_revisiones);
+end;
+$function$;
+
+
+-- Guarda la lista completa de puestos que la persona puede cubrir en este
+-- local. Una lista vacía deja la cualificación «sin configurar».
+create or replace function public.cp_guardar_cualificaciones_empleado(
+  p_empresa_id text, p_local_id text, p_empleado_id text, p_revision_esperada bigint, p_puestos jsonb
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare v_actor uuid; v_config jsonb; v_fecha_local date; v_puestos text[]; v_anteriores text[];
+        v_revision bigint; v_nueva bigint;
+begin
+  v_actor := (select auth.uid());
+  if v_actor is null or not private.pm11_puede_mutar_personal(p_empresa_id, p_local_id) then
+    raise exception 'cuadra_local_no_autorizado';
+  end if;
+  if p_revision_esperada is null or p_revision_esperada < 0 or p_puestos is null or jsonb_typeof(p_puestos) <> 'array'
+     or jsonb_array_length(p_puestos) > 50
+     or exists (select 1 from jsonb_array_elements(p_puestos) x(value)
+                 where jsonb_typeof(x.value) <> 'string' or btrim(x.value #>> '{}') = '' or length(btrim(x.value #>> '{}')) > 80) then
+    raise exception 'cuadra_cualificaciones_invalidas';
+  end if;
+  select coalesce(array_agg(btrim(x.value #>> '{}') order by x.ordinalidad), '{}'::text[]) into v_puestos
+    from jsonb_array_elements(p_puestos) with ordinality x(value, ordinalidad);
+  if (select count(distinct lower(p)) from unnest(v_puestos) p) <> cardinality(v_puestos) then
+    raise exception 'cuadra_cualificaciones_invalidas';
+  end if;
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(
+    'cuadra:cualificacion:'||p_empresa_id||':'||p_local_id||':'||p_empleado_id, 0));
+  select c.configuracion, (pg_catalog.now() at time zone coalesce(c.zona_horaria,'Europe/Madrid'))::date
+    into v_config, v_fecha_local from public.cp_config_local c
+   where c.empresa_id=p_empresa_id and c.local_id=p_local_id for share;
+  if v_config is null then raise exception 'cuadra_configuracion_local_requerida'; end if;
+  if not exists (
+    select 1 from public.empleados e where e.empresa_id=p_empresa_id and e.id=p_empleado_id and e.estado='activo'
+      and (e.local_id=p_local_id or exists (select 1 from public.cp_empleado_local el
+        where el.empresa_id=e.empresa_id and el.empleado_id=e.id and el.local_id=p_local_id and el.habilitado
+          and el.vigente_desde<=v_fecha_local and (el.vigente_hasta is null or el.vigente_hasta>=v_fecha_local)))
+  ) then raise exception 'cuadra_empleado_local_no_autorizado'; end if;
+  if exists (
+    select 1 from unnest(v_puestos) p
+     where not exists (select 1 from jsonb_array_elements_text(case when jsonb_typeof(v_config->'puestos')='array'
+                                                                      then v_config->'puestos' else '[]'::jsonb end) cp
+                        where btrim(cp)=p)
+  ) then raise exception 'cuadra_puesto_no_configurado'; end if;
+
+  select q.puestos, q.revision into v_anteriores, v_revision from public.cp_cualificaciones_empleado q
+   where q.empresa_id=p_empresa_id and q.local_id=p_local_id and q.empleado_id=p_empleado_id for update;
+  if not found then
+    if p_revision_esperada <> 0 then raise exception 'cuadra_revision_desactualizada'; end if;
+    insert into public.cp_cualificaciones_empleado(empresa_id, local_id, empleado_id, puestos, revision, actualizado_por)
+      values (p_empresa_id, p_local_id, p_empleado_id, v_puestos, 1, v_actor);
+    v_nueva := 1;
+  else
+    if v_revision <> p_revision_esperada then raise exception 'cuadra_revision_desactualizada'; end if;
+    update public.cp_cualificaciones_empleado q
+       set puestos=v_puestos, revision=q.revision+1, actualizado_at=pg_catalog.now(), actualizado_por=v_actor
+     where q.empresa_id=p_empresa_id and q.local_id=p_local_id and q.empleado_id=p_empleado_id
+     returning q.revision into v_nueva;
+  end if;
+  insert into public.cp_cualificacion_historial(empresa_id, local_id, empleado_id, revision, actor_id, puestos_anteriores, puestos_nuevos)
+    values (p_empresa_id, p_local_id, p_empleado_id, v_nueva, v_actor, v_anteriores, v_puestos);
+  return jsonb_build_object('revision', v_nueva, 'puestos', pg_catalog.to_jsonb(v_puestos));
+end;
+$function$;
+
+revoke all on function public.cp_guardar_cualificaciones_empleado(text, text, text, bigint, jsonb) from public, anon;
+revoke all on function public.cp_leer_equipo_planificacion(text, text, date, date) from public, anon;
+grant execute on function public.cp_guardar_cualificaciones_empleado(text, text, text, bigint, jsonb) to authenticated;
+grant execute on function public.cp_leer_equipo_planificacion(text, text, date, date) to authenticated;
 
 commit;

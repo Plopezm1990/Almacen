@@ -36,8 +36,8 @@ check('assertions.sql', /assertions\.sql: ok/.test(salida));
 const filas = [...salida.matchAll(/^ (ok|FALLA) +\| ([^|]+?) +\|/gm)];
 const malas = filas.filter((m) => m[1] !== 'ok').map((m) => m[2]);
 check('casos secuenciales y concurrentes sin fallos', malas.length === 0, malas.join('; '));
-check('al menos 51 secuenciales + 13 concurrentes + 37 de la fase 2', filas.length >= 101, `filas=${filas.length}`);
-check('casos de la fase 2 presentes', filas.filter((m) => /^[A-E]\d+[a-d]? /.test(m[2])).length >= 37);
+check('al menos 51 secuenciales + 13 concurrentes + 56 de la fase 2', filas.length >= 120, `filas=${filas.length}`);
+check('casos de la fase 2 presentes', filas.filter((m) => /^[A-F]\d+[a-d]? /.test(m[2])).length >= 56);
 check('casos simultáneos presentes', filas.filter((m) => /^C\d /.test(m[2])).length >= 13);
 check('el guion terminó bien', r.status === 0 && /CUADRA_PRO_POSTGRES_OK/.test(salida),
   `estado=${r.status} ${salida.split('\n').filter((l) => /ERROR/.test(l)).slice(0, 3).join(' | ')}`);

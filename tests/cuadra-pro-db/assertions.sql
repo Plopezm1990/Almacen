@@ -1,4 +1,4 @@
--- Ejecutar después de la fixture y de las cuatro migraciones CUADRA PRO.
+-- Ejecutar después de la fixture y de todas las migraciones CUADRA PRO.
 do $assertions$
 declare
   v_tablas integer;
@@ -9,7 +9,8 @@ begin
   select count(*) into v_tablas
     from pg_class c join pg_namespace n on n.oid=c.relnamespace
     where n.nspname='public' and c.relname like 'cp_%' and c.relkind='r';
-  if v_tablas <> 16 then raise exception 'cuadra_test_tablas_esperadas_16_recibidas_%',v_tablas; end if;
+  -- 16 del paquete inicial + 2 de la fase 2B (cualificaciones y su historial).
+  if v_tablas <> 18 then raise exception 'cuadra_test_tablas_esperadas_18_recibidas_%',v_tablas; end if;
 
   select count(*) into v_rls
     from pg_class c join pg_namespace n on n.oid=c.relnamespace
