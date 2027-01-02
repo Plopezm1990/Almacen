@@ -878,6 +878,45 @@ function fechaKardexV6(m22) {
   if (!r22) return f22;
   return `${r22[3]}/${r22[2]}/${r22[1]}${m22.hora ? " " + m22.hora : ""}`;
 }
+// F4-H7 (02/01/2027): las horas del servidor llegan en UTC con su huso; se muestran en hora de Madrid.
+function partesMadridF4H7(texto) {
+  const t = String(texto || "").trim();
+  if (!t) return null;
+  const d = new Date(t);
+  if (Number.isNaN(d.getTime())) return null;
+  return Object.fromEntries(new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(d).map((x) => [x.type, x.value]));
+}
+function horaMadridF4H7(texto) {
+  const p = partesMadridF4H7(texto);
+  return p ? `${p.hour}:${p.minute}` : "";
+}
+function fechaMadridF4H7(texto) {
+  const p = partesMadridF4H7(texto);
+  return p ? `${p.year}-${p.month}-${p.day}` : "";
+}
+function fechaHoraMadridF4H7(texto) {
+  const p = partesMadridF4H7(texto);
+  return p ? `${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute}` : "";
+}
+// F4-H2: total de un pedido sin enviar para el panel de cobro; las líneas canceladas no se cobran.
+function totalPedidoVigenteF4H2(lineas) {
+  return (Array.isArray(lineas) ? lineas : []).reduce((acc, linea) => String(linea?.estado || "").toUpperCase() === "CANCELADA" ? acc : acc + (Number(linea?.total) || 0), 0);
+}
+// F4-H5 (02/01/2027): permisos efectivos del cargo para mover las líneas del pedido. Solo deciden qué botones se
+// ofrecen; el servidor sigue comprobando cada cambio.
+function permisosLineaDesdeCapacidadesF4H5(respuesta, rolPerfil) {
+  const permisos = {};
+  for (const capacidad of ["ABC_PREPARACION_INICIAR", "ABC_PREPARACION_COMPLETAR", "ABC_PEDIDO_SERVIR"]) {
+    const fila = (respuesta?.capacidades || []).find((c3) => c3.capacidad === capacidad);
+    const celda = fila ? (fila.roles || []).find((r2) => r2.rol === rolPerfil) : null;
+    permisos[capacidad] = celda ? celda.efectivo === true : false;
+  }
+  return permisos;
+}
+function lineaPermitidaF4H5(permisos, capacidad) {
+  if (!permisos || typeof permisos !== "object") return true;
+  return permisos[capacidad] === true;
+}
 var uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 function valorCF(item) {
   if (!item) return null;
@@ -1666,8 +1705,8 @@ function normalizarMovimientoCajaPM08(fila) {
     operationId: fila.operation_id || fila.operationId || fila.id,
     empresaId: fila.empresa_id || fila.empresaId,
     localId: fila.local_id || fila.localId,
-    fecha: fila.fecha || (creado ? creado.slice(0, 10) : todayISO()),
-    hora: creado ? creado.slice(11, 16) : fila.hora || horaActualPM08(),
+    fecha: fila.fecha || (creado ? fechaMadridF4H7(creado) || creado.slice(0, 10) : todayISO()),
+    hora: creado ? horaMadridF4H7(creado) || creado.slice(11, 16) : fila.hora || horaActualPM08(),
     tipo: String(fila.tipo || "").toUpperCase(),
     importe: Number(fila.importe) || 0,
     efectoEfectivo: Number(fila.efecto_efectivo ?? fila.efectoEfectivo) || 0,
@@ -1700,7 +1739,7 @@ function normalizarArqueoPM08(fila) {
     empresaId: fila.empresa_id || fila.empresaId,
     localId: fila.local_id || fila.localId,
     fecha: fila.fecha || todayISO(),
-    hora: creado ? creado.slice(11, 16) : fila.hora || horaActualPM08(),
+    hora: creado ? horaMadridF4H7(creado) || creado.slice(11, 16) : fila.hora || horaActualPM08(),
     alcance: fila.alcance || "DIA",
     efectivoBase: Number(fila.efectivo_base ?? fila.efectivoBase) || 0,
     efectivoEsperado: Number(fila.efectivo_esperado ?? fila.efectivoEsperado) || 0,
@@ -7407,38 +7446,19 @@ function GestionAlmacen() {
     });
     return resultado.sort((a22, b2) => Math.abs(b2.acumulado) - Math.abs(a22.acumulado));
   }, [movimientos, productos]);
-  function diasHastaProximaEntrega(leadTime, diasReparto) {
-    if (!diasReparto || diasReparto.length === 0) return leadTime;
-    const hoy = /* @__PURE__ */ new Date();
-    hoy.setHours(0, 0, 0, 0);
-    for (let n2 = leadTime; n2 <= leadTime + 14; n2++) {
-      const fecha = new Date(hoy);
-      fecha.setDate(fecha.getDate() + n2);
-      if (diasReparto.includes(fecha.getDay())) return n2;
-    }
-    return leadTime;
-  }
-  const productosEnPedidoPendiente = (0, import_react4.useMemo)(() => {
-    const ids = /* @__PURE__ */ new Set();
-    pedidosPendientes.forEach((pe2) => (pe2.items || []).forEach((it2) => ids.add(it2.productoId)));
-    return ids;
-  }, [pedidosPendientes]);
-  const DIAS_SEGURIDAD_PEDIDO = 7;
-  const sugerenciasPedido = (0, import_react4.useMemo)(() => {
-    return rotacionPorProducto.filter((p22) => !esNoMercancia(p22) && p22.tipo !== "elaborado" && p22.proveedorId && p22.dias !== null).map((p22) => {
-      const prov = proveedores.find((pv) => pv.id === p22.proveedorId);
-      const leadTime = prov ? Number(prov.leadTime) || 0 : 0;
-      const diasHastaEntrega = diasHastaProximaEntrega(leadTime, prov ? prov.diasReparto : []);
-      const cantidadCubrir = p22.consumoDiario * (diasHastaEntrega + DIAS_SEGURIDAD_PEDIDO);
-      const cantidadSugerida = Math.max(0, Math.ceil(cantidadCubrir - (Number(p22.stock) || 0)));
-      const cajasSugeridas = p22.udsPorCaja > 1 ? Math.ceil(cantidadSugerida / p22.udsPorCaja) : null;
-      return { ...p22, proveedorNombre: prov ? prov.nombre : "\u2014", leadTime, diasHastaEntrega, margen: p22.dias - diasHastaEntrega, cantidadSugerida, cajasSugeridas };
-    }).filter((p22) => p22.leadTime > 0 && p22.margen <= 1 && !productosEnPedidoPendiente.has(p22.id)).sort((a22, b2) => a22.margen - b2.margen);
-  }, [rotacionPorProducto, proveedores, productosEnPedidoPendiente]);
+  // INV-26 (fase 6, entrega 1): una sola cuenta para «Pide ya», el panel y los informes. Resta lo ya pedido (lo
+  // que falta por recibir) y lo reservado para encargos; lo que ya está pedido y cubre va aparte, con su porqué.
+  const reposicionPedidoF6E1 = (0, import_react4.useMemo)(() => reposicionF6E1({ productos: rotacionPorProducto, rotacion: rotacionPorProducto, proveedorPorId: (id) => proveedores.find((pv) => pv.id === id) || null, pedidos: pedidosPendientes, encargos, hoy: /* @__PURE__ */ new Date() }), [rotacionPorProducto, proveedores, pedidosPendientes, encargos]);
+  const sugerenciasPedido = reposicionPedidoF6E1.pedir;
+  const cubiertosPedido = reposicionPedidoF6E1.cubiertos;
   const sugerenciasPedidoDelLocalActivo = (0, import_react4.useMemo)(() => {
     if (!localActivoId) return sugerenciasPedido;
     return sugerenciasPedido.filter((p22) => p22.localId === localActivoId);
   }, [sugerenciasPedido, localActivoId]);
+  const cubiertosPedidoDelLocalActivo = (0, import_react4.useMemo)(() => {
+    if (!localActivoId) return cubiertosPedido;
+    return cubiertosPedido.filter((p22) => p22.localId === localActivoId);
+  }, [cubiertosPedido, localActivoId]);
   // INV-14: lotes del local abierto desde el servidor; sin servidor, la cuenta de siempre.
   const lotesServidorINV14 = usarLotesINV14({ empresaId: empresaDelLocalActivo?.id || "", localId: localActivoId || "", version: movimientosDelLocalActivo.length });
   const lotesBloqueadosTpvINV14 = (0, import_react4.useMemo)(() => lotesBloqueadosPorProductoINV14(lotesServidorINV14.lotes), [lotesServidorINV14.lotes]);
@@ -8023,6 +8043,7 @@ function GestionAlmacen() {
       proveedorPorId,
       productoPorId: (id) => productosDelLocalActivo.find((p22) => p22.id === id),
       sugerenciasPedido: sugerenciasPedidoDelLocalActivo,
+      cubiertosPedido: cubiertosPedidoDelLocalActivo,
       addProducto
     }
   ), tab === "recepcion" && /* @__PURE__ */ import_react4.default.createElement(Recepcion, { setTab: cambiarTabPM15, pedidos: pedidosDelLocalActivo, proveedorPorId, productoPorId: (id) => productosDelLocalActivo.find((p22) => p22.id === id), recibirPedido, almacenCongelado, recibirConAlbaran, recibirConFotoIA, cerrarPedido }), tab === "conteo" && /* @__PURE__ */ import_react4.default.createElement(
@@ -9745,8 +9766,8 @@ function normalizarLecturaAppccF3(fila) {
   const texto = realizada ? String(realizada) : "";
   return {
     id: row.id,
-    fecha: texto ? texto.slice(0, 10) : "",
-    hora: texto.length >= 16 ? texto.slice(11, 16) : "",
+    fecha: texto ? fechaMadridF4H7(texto) || texto.slice(0, 10) : "",
+    hora: horaMadridF4H7(texto),
     puntoId: row.punto_control_id || "",
     puntoNombre: row.punto_nombre || "",
     tipo: row.tipo || "otro",
@@ -16338,7 +16359,8 @@ function crearLogicaVenta({ productos, setProductos, movimientos, setMovimientos
       let pedidoVersion = versionServidorA02(contexto.pedidoVersion, "a05.pedido_version");
 
       for (const linea of contexto.lineas) {
-        if (linea.estado === "CONFIRMADA") {
+        // F4-H8: una línea cancelada no se confirma ni se envía; el servidor tampoco la cuenta al enviar.
+        if (linea.estado === "CONFIRMADA" || linea.estado === "CANCELADA") {
           continue;
         }
         if (linea.estado !== "BORRADOR") {
@@ -24641,7 +24663,7 @@ var ESTADO_PEDIDO_META = {
   Parcial: { color: C2.accent, icon: ArrowLeftRight },
   Recibido: { color: C2.inkSoft, icon: CircleCheck }
 };
-function Pedidos({ pedidos: pedidos2, proveedores, productos, crearPedido, actualizarPedido, eliminarPedido, proveedorPorId, productoPorId, sugerenciasPedido = [], addProducto }) {
+function Pedidos({ pedidos: pedidos2, proveedores, productos, crearPedido, actualizarPedido, eliminarPedido, proveedorPorId, productoPorId, sugerenciasPedido = [], cubiertosPedido = [], addProducto }) {
   const submitBloqueadoPedidoPM10 = import_react4.default.useRef(false);
   const [showForm, setShowForm] = (0, import_react4.useState)(false);
   const [proveedorId, setProveedorId] = (0, import_react4.useState)("");
@@ -24864,8 +24886,8 @@ function Pedidos({ pedidos: pedidos2, proveedores, productos, crearPedido, actua
       if (!porProveedor[p22.proveedorId]) porProveedor[p22.proveedorId] = { nombre: p22.proveedorNombre, items: [] };
       porProveedor[p22.proveedorId].items.push(p22);
     });
-    return /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: C2.amberSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] font-semibold mb-2" }, "Pide ya: se acaba antes de que llegue el proveedor"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-3", style: { color: C2.inkSoft } }, "Con lo que vendes estos d\xEDas, se acabar\xE1n antes de que llegue un pedido hecho hoy (seg\xFAn el plazo de cada proveedor)."), /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-2" }, Object.entries(porProveedor).map(([provId, { nombre, items: items2 }]) => /* @__PURE__ */ import_react4.default.createElement("div", { key: provId, className: "rounded-lg p-2.5", style: { background: C2.surface } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between mb-1.5" }, /* @__PURE__ */ import_react4.default.createElement("span", { className: "text-[12px] font-medium" }, nombre), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-1.5" }, proveedorPorId(provId)?.telefono && /* @__PURE__ */ import_react4.default.createElement(LinkBtn, { small: true, href: `tel:${(proveedorPorId(provId).telefono || "").replace(/[^0-9+]/g, "")}` }, /* @__PURE__ */ import_react4.default.createElement(Phone, { size: 13 }), " Llamar"), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => prepararPedidoDesdeSugerencias(provId, items2) }, "Preparar pedido"))), items2.map((p22) => /* @__PURE__ */ import_react4.default.createElement("div", { key: p22.id, className: "flex items-center justify-between text-[12px]", style: { color: C2.inkSoft } }, /* @__PURE__ */ import_react4.default.createElement("span", null, p22.nombre), /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono" }, plAP3A(Math.round(p22.dias), "d\xEDa(s)"), " de stock \xB7 pide ", fmt(p22.cantidadSugerida), " ", unidadAP3A(p22.cantidadSugerida, p22.unidad), p22.cajasSugeridas ? ` (${p22.cajasSugeridas} caja${p22.cajasSugeridas > 1 ? "s" : ""})` : "")))))));
-  })(), showForm && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[14px] font-semibold mb-3" }, editingId ? "Editando pedido pendiente" : "Nuevo pedido"), /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid md:grid-cols-2 gap-x-4" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Proveedor" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: proveedorId, onChange: (e2) => {
+    return /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", style: { background: C2.amberSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] font-semibold mb-2" }, "Pide ya: se acaba antes de que llegue el proveedor"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-3", style: { color: C2.inkSoft } }, "Con lo que vendes estos d\xEDas, se acabar\xE1n antes de que llegue un pedido hecho hoy (seg\xFAn el plazo de cada proveedor)."), /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-2" }, Object.entries(porProveedor).map(([provId, { nombre, items: items2 }]) => /* @__PURE__ */ import_react4.default.createElement("div", { key: provId, className: "rounded-lg p-2.5", style: { background: C2.surface } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between mb-1.5" }, /* @__PURE__ */ import_react4.default.createElement("span", { className: "text-[12px] font-medium" }, nombre), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-1.5" }, proveedorPorId(provId)?.telefono && /* @__PURE__ */ import_react4.default.createElement(LinkBtn, { small: true, href: `tel:${(proveedorPorId(provId).telefono || "").replace(/[^0-9+]/g, "")}` }, /* @__PURE__ */ import_react4.default.createElement(Phone, { size: 13 }), " Llamar"), /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "ghost", onClick: () => prepararPedidoDesdeSugerencias(provId, items2) }, "Preparar pedido"))), items2.map((p22) => /* @__PURE__ */ import_react4.default.createElement("div", { key: p22.id, className: "mt-1" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between text-[12px]", style: { color: C2.inkSoft } }, /* @__PURE__ */ import_react4.default.createElement("span", null, p22.nombre), /* @__PURE__ */ import_react4.default.createElement("span", { className: "mono" }, plAP3A(Math.round(p22.dias), "d\xEDa(s)"), " de stock \xB7 pide ", fmt(p22.cantidadSugerida), " ", unidadAP3A(p22.cantidadSugerida, p22.unidad), p22.cajasSugeridas ? ` (${p22.cajasSugeridas} caja${p22.cajasSugeridas > 1 ? "s" : ""})` : "")), /* INV-26 */ p22.explicacion && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mt-0.5", style: { color: C2.inkSoft }, "data-reposicion-explicacion": "" }, p22.explicacion)))))));
+  })(), /* INV-26: lo que ya está pedido y llega a tiempo, con el porqué */ cubiertosPedido.length > 0 && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4", "data-reposicion-cubiertos": "" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] font-semibold mb-1" }, "Ya pedido, cubre"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2", style: { color: C2.inkSoft } }, "Lo que ya est\xE1 pedido llega a tiempo. No hace falta pedir m\xE1s."), /* @__PURE__ */ import_react4.default.createElement("div", { className: "space-y-2" }, cubiertosPedido.map((p22) => /* @__PURE__ */ import_react4.default.createElement("div", { key: p22.id, className: "text-[12px]" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex items-center justify-between" }, /* @__PURE__ */ import_react4.default.createElement("span", { className: "font-medium" }, p22.nombre), /* @__PURE__ */ import_react4.default.createElement("span", { style: { color: C2.inkSoft } }, p22.proveedorNombre)), /* @__PURE__ */ import_react4.default.createElement("div", { style: { color: C2.inkSoft }, "data-reposicion-explicacion": "" }, p22.explicacion))))), showForm && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-4" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[14px] font-semibold mb-3" }, editingId ? "Editando pedido pendiente" : "Nuevo pedido"), /* @__PURE__ */ import_react4.default.createElement("div", null, /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid md:grid-cols-2 gap-x-4" }, /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Proveedor" }, /* @__PURE__ */ import_react4.default.createElement("select", { value: proveedorId, onChange: (e2) => {
     setProveedorId(e2.target.value);
     setVerTodosProductos(false);
   }, className: "w-full rounded-lg px-3 py-2 text-[14px]", style: { border: `1px solid ${C2.line}`, background: C2.surface, color: C2.ink } }, /* @__PURE__ */ import_react4.default.createElement("option", { value: "" }, "Selecciona un proveedor"), proveedoresParaElegirINV30(proveedores, proveedorId).map((p22) => /* @__PURE__ */ import_react4.default.createElement("option", { key: p22.id, value: p22.id }, nombreProveedorOpcionINV30(p22))))), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Fecha esperada de entrega" }, /* @__PURE__ */ import_react4.default.createElement(Input, { type: "date", value: fechaEsperada, onChange: (e2) => setFechaEsperada(e2.target.value) }))), /* @__PURE__ */ import_react4.default.createElement("div", { className: "mb-2 flex items-center justify-between flex-wrap gap-1" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] font-medium", style: { color: C2.inkSoft } }, "Productos del pedido"), proveedorId && /* @__PURE__ */ import_react4.default.createElement("button", { type: "button", onClick: () => setVerTodosProductos((s22) => !s22), className: "text-[12px] font-medium", style: { color: C2.accent } }, verTodosProductos ? "Ver solo los de este proveedor" : "No lo encuentro, ver todos los productos")), productosSeleccionables.length === 0 && proveedorId && !verTodosProductos && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2 p-2 rounded-lg", style: { background: C2.amberSoft, color: C2.ink } }, 'Ning\xFAn producto tiene este proveedor asignado todav\xEDa. Ponlo en la ficha de cada producto, o toca "ver todos los productos" arriba para elegir de todas formas.'), items.map((it2, idx) => /* @__PURE__ */ import_react4.default.createElement("div", { key: idx }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2 items-center mb-2" }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex-1 min-w-0" }, /* @__PURE__ */ import_react4.default.createElement(SelectorProductoF5E3, { productos: productosSeleccionables, value: it2.productoId, onChange: (id22) => updateItem(idx, "productoId", id22), ariaLabel: `Producto de la l\xEDnea ${idx + 1} del pedido`, detalle: (p22) => `Quedan ${fmt(p22.stock)} ${unidadAP3A(p22.stock, p22.unidad)}`.trim(), accion: { id: "__nuevo__", texto: "+ Es un producto nuevo, nunca ha entrado\u2026" } })), /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", style: { width: 80 }, value: it2.cantidad, onChange: (e2) => updateItem(idx, "cantidad", e2.target.value), placeholder: "Cant." }), /* @__PURE__ */ import_react4.default.createElement(Input, { type: "number", step: "0.01", style: { width: 100 }, value: it2.costoUnitario, onChange: (e2) => updateItem(idx, "costoUnitario", e2.target.value), placeholder: "Coste u." }), /* @__PURE__ */ import_react4.default.createElement("button", { type: "button", onClick: () => removeItem(idx), "aria-label": "Quitar de la lista", className: "flex items-center justify-center shrink-0", style: { width: 44, height: 44 } }, /* @__PURE__ */ import_react4.default.createElement(X2, { size: 16, color: C2.inkSoft }))), creandoNuevoIdx === idx && /* @__PURE__ */ import_react4.default.createElement(Card, { className: "mb-2", style: { background: C2.accentSoft, border: "none" } }, /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] font-medium mb-2" }, "Nuevo producto \u2014 se dar\xE1 de alta en el cat\xE1logo"), /* @__PURE__ */ import_react4.default.createElement("div", { className: "grid grid-cols-3 gap-2 mb-2" }, /* @__PURE__ */ import_react4.default.createElement(
@@ -30717,7 +30739,8 @@ function Encargos({ encargosPendientes, encargos, clientes, productos, addEncarg
       return;
     }
     setError("");
-    const datos = { ...form, lineas: form.lineas.map((l22) => ({ ...l22 })) };
+    // F4-H6: el desplegable muestra «Efectivo» cuando el medio está vacío; se guarda lo mismo que se ve.
+    const datos = { ...form, se\u00F1alMedioPago: String(form.se\u00F1alMedioPago || "").trim() || "Efectivo", lineas: form.lineas.map((l22) => ({ ...l22 })) };
     const esAlta = !editingId;
     const resultado = editingId ? updateEncargo(editingId, datos) : addEncargo(datos);
     if (!resultado || resultado.ok === false) {
@@ -32275,7 +32298,7 @@ function ReembolsosEconomicosB08({ empresaId = "", localId = "", rolPerfil = "",
     h3(SectionTitle, null, "Reembolso económico"),
     h3(Card, { className: "mb-4", style: { background: C2.accentSoft, border: "none" } }, h3("div", { className: "text-[12px]" }, "Este flujo se relaciona con el pago original, reserva el importe en el servidor y no modifica stock ni devoluciones físicas. Si se pagó con tarjeta, haz la devolución en el datáfono del negocio y confirma aquí el resultado: el programa no conecta con ningún proveedor real.")),
     h3(Card, { className: "mb-4" },
-      h3(Field, { label: "Pago original" }, h3("select", { value: pagoId, disabled: cargando || !!procesando, onChange: (e2) => { setPagoId(e2.target.value); setImporte(""); setError(""); }, className: "w-full rounded-lg px-3 py-2 text-[14px]", style: estiloSelectorB08 }, h3("option", { value: "" }, cargando ? "Cargando pagos…" : pagosVista.length ? "Selecciona un pago confirmado" : "No hay pagos confirmados disponibles"), pagosVista.filter((row) => row.importeDisponible > 0).map((row) => h3("option", { key: row.id, value: row.id }, `${String(row.created_at || "").slice(0, 16).replace("T", " ")} · ${row.medio} · ${eurAP3A(row.importe_objetivo)} · disponible ${eurAP3A(row.importeDisponible)}`)))),
+      h3(Field, { label: "Pago original" }, h3("select", { value: pagoId, disabled: cargando || !!procesando, onChange: (e2) => { setPagoId(e2.target.value); setImporte(""); setError(""); }, className: "w-full rounded-lg px-3 py-2 text-[14px]", style: estiloSelectorB08 }, h3("option", { value: "" }, cargando ? "Cargando pagos…" : pagosVista.length ? "Selecciona un pago confirmado" : "No hay pagos confirmados disponibles"), pagosVista.filter((row) => row.importeDisponible > 0).map((row) => h3("option", { key: row.id, value: row.id }, `${fechaHoraMadridF4H7(row.created_at)} · ${row.medio} · ${eurAP3A(row.importe_objetivo)} · disponible ${eurAP3A(row.importeDisponible)}`)))),
       pagoSeleccionado && h3("div", { className: "text-[12px] mb-2", style: { color: C2.inkSoft } }, `Día operativo del pago: ${pagoSeleccionado.checkout?.operating_day || "—"} · saldo disponible: ${eurAP3A(maximo)}`),
       h3(Field, { label: "Importe a reembolsar (€)" }, h3(Input, { type: "number", min: "0.01", max: maximo || undefined, step: "0.01", value: importe, disabled: !pagoSeleccionado || !!procesando, onChange: (e2) => setImporte(e2.target.value), placeholder: "Puede ser parcial o total" })),
       h3(Field, { label: "Motivo obligatorio" }, h3(Input, { value: motivo, disabled: !!procesando, onChange: (e2) => setMotivo(e2.target.value), placeholder: "Ej: cobro duplicado o pedido cancelado" })),
@@ -32294,7 +32317,7 @@ function ReembolsosEconomicosB08({ empresaId = "", localId = "", rolPerfil = "",
       const esMia = !!usuarioId && String(row.created_by || "") === usuarioId;
       return h3(Card, { key: row.id },
         h3("div", { className: "flex items-center justify-between gap-2 text-[12px]" }, h3("span", null, `${eurAP3A(row.importe_solicitado)} · ${pago?.medio || "Pago"}`), h3(Pill2, { color: colorEstadoB08(row.estado) }, pendienteAprobacion ? "Pendiente de aprobación" : etiquetaEstadoB08(row.estado))),
-        h3("div", { className: "text-[12px] mt-1", style: { color: C2.inkSoft } }, `${String(row.created_at || "").slice(0, 16).replace("T", " ")} · motivo: ${row.motivo}`),
+        h3("div", { className: "text-[12px] mt-1", style: { color: C2.inkSoft } }, `${fechaHoraMadridF4H7(row.created_at)} · motivo: ${row.motivo}`),
         row.provider_code && h3("div", { className: "text-[12px] mt-1", style: { color: C2.inkSoft } }, `Proveedor: ${row.provider_code} · referencia: ${row.provider_reference || "—"}`),
         pendienteAprobacion && h3("div", { className: "text-[12px] mt-1", style: { color: C2.amber }, "data-aviso-aprobacion": "1" }, permisos.confirmar === false ? "Esperando a que la apruebe un Encargado o el Propietario. Hasta entonces no sale dinero." : esMia ? "Tiene que aprobarla otra persona. Hasta entonces no sale dinero." : "Revisa la solicitud y apruébala o recházala. Hasta que se apruebe no sale dinero."),
         String(row.estado) === "PENDIENTE" && row.aprobado_at && h3("div", { className: "text-[12px] mt-1", style: { color: C2.inkSoft } }, `Aprobada el ${String(row.aprobado_at).slice(0, 16).replace("T", " ")}`),
@@ -33820,6 +33843,114 @@ function diasHastaEntregaF5E5(proveedor, hoy = /* @__PURE__ */ new Date()) {
 }
 // «Se acaba antes de la próxima entrega»: existencias ÷ consumo diario real < días hasta la próxima entrega.
 // Exige DIAS_DATOS_CONSUMO_F5E5 días de salidas; lo elaborado y lo que no es mercancía no se piden.
+// INV-26 (fase 6, entrega 1): reposición que resta lo ya pedido y lo reservado para encargos, sube a cajas enteras
+// y explica la cuenta. Contrato: tests/inventario/f6e1-reposicion-runtime.mjs
+var DIAS_SEGURIDAD_F6E1 = 7;
+function numeroF6E1(n) {
+  return (Math.round((Number(n) || 0) * 100) / 100).toLocaleString("es-ES", { maximumFractionDigits: 2 });
+}
+function diasHastaProximaEntregaF6E1(leadTime, diasReparto, hoy = /* @__PURE__ */ new Date()) {
+  const plazo = Math.max(0, Number(leadTime) || 0);
+  const dias = (Array.isArray(diasReparto) ? diasReparto : []).map(Number).filter((d) => Number.isInteger(d));
+  if (dias.length === 0) return plazo;
+  const base = new Date(hoy);
+  base.setHours(0, 0, 0, 0);
+  for (let n = plazo; n <= plazo + 14; n++) {
+    const fecha = new Date(base);
+    fecha.setDate(fecha.getDate() + n);
+    if (dias.includes(fecha.getDay())) return n;
+  }
+  return plazo;
+}
+function pendientePorProductoF6E1(pedidos = []) {
+  const mapa = /* @__PURE__ */ new Map();
+  (Array.isArray(pedidos) ? pedidos : []).forEach((pe) => {
+    if (!pe || pe.estado === "Recibido") return;
+    (pe.items || []).forEach((it) => {
+      if (!it || !it.productoId) return;
+      const falta = Math.max(0, (Number(it.cantidad) || 0) - (Number(it.cantidadRecibida) || 0));
+      if (falta > 0) mapa.set(it.productoId, (mapa.get(it.productoId) || 0) + falta);
+    });
+  });
+  return mapa;
+}
+function reservadoPorProductoF6E1(encargos = [], hastaISO = "") {
+  const mapa = /* @__PURE__ */ new Map();
+  (Array.isArray(encargos) ? encargos : []).forEach((en) => {
+    if (!en || ["Entregado", "Cancelado", "Devuelto"].includes(en.estado)) return;
+    const fecha = String(en.fechaEntrega || "").slice(0, 10);
+    if (hastaISO && /^\d{4}-\d{2}-\d{2}$/.test(fecha) && fecha > hastaISO) return;
+    (en.lineas || []).forEach((ln) => {
+      const cantidad = Number(ln && ln.cantidad) || 0;
+      if (ln && ln.productoId && cantidad > 0) mapa.set(ln.productoId, (mapa.get(ln.productoId) || 0) + cantidad);
+    });
+  });
+  return mapa;
+}
+function explicacionReposicionF6E1({ unidad = "", consumoDiario = 0, diasHastaEntrega = 0, diasSeguridad = DIAS_SEGURIDAD_F6E1, cobertura = 0, minimo = 0, stock = 0, reservado = 0, pendiente = 0, necesidad = 0, cantidad = 0, cajas = null, porCaja = 1 } = {}) {
+  const u = (n) => `${numeroF6E1(n)} ${unidadAP3A(n, unidad)}`;
+  const partes = [`Gastas ${u(consumoDiario)} al d\xEDa.`];
+  partes.push(`Hasta la entrega (${diasHastaEntrega} ${diasHastaEntrega === 1 ? "d\xEDa" : "d\xEDas"}) y ${diasSeguridad} d\xEDas m\xE1s: ${u(cobertura)}${minimo > cobertura ? `; el m\xEDnimo es ${u(minimo)}` : ""}.`);
+  partes.push(`Tienes ${u(stock)}${reservado > 0 ? ` (${numeroF6E1(reservado)} para encargos)` : ""}.`);
+  if (pendiente > 0) partes.push(`Ya pedidos: ${u(pendiente)}.`);
+  if (necesidad > 0) partes.push(`Faltan ${u(necesidad)}${cajas ? `: ${cajas} ${cajas === 1 ? "caja" : "cajas"} de ${u(porCaja)} (${u(cantidad)})` : ""}.`);
+  else partes.push("Llega para el d\xEDa siguiente a la entrega.");
+  return partes.join(" ");
+}
+function reposicionF6E1({ productos = [], rotacion = [], proveedorPorId = null, pedidos = [], encargos = [], hoy = /* @__PURE__ */ new Date(), diasSeguridad = DIAS_SEGURIDAD_F6E1 } = {}) {
+  const consumo = new Map((Array.isArray(rotacion) ? rotacion : []).filter(Boolean).map((r) => [r.id, r]));
+  const proveedorDe = (id) => !id ? null : typeof proveedorPorId === "function" ? proveedorPorId(id) : proveedorPorId ? proveedorPorId[id] : null;
+  const pendientes = pendientePorProductoF6E1(pedidos);
+  const seguridad = Math.max(0, Number(diasSeguridad) || 0);
+  const salida = { pedir: [], cubiertos: [] };
+  (Array.isArray(productos) ? productos : []).forEach((p) => {
+    if (!p || p.activo === false || p.tipo === "elaborado" || esNoMercancia(p) || !p.proveedorId) return;
+    const diario = Number((consumo.get(p.id) || {}).consumoDiario);
+    if (!(diario > 0)) return;
+    const prov = proveedorDe(p.proveedorId);
+    const leadTime = prov ? Number(prov.leadTime) || 0 : 0;
+    if (!(leadTime > 0)) return;
+    const diasHastaEntrega = diasHastaProximaEntregaF6E1(leadTime, prov.diasReparto, hoy);
+    const limite = new Date(hoy);
+    limite.setDate(limite.getDate() + diasHastaEntrega + seguridad);
+    const hastaISO = `${limite.getFullYear()}-${String(limite.getMonth() + 1).padStart(2, "0")}-${String(limite.getDate()).padStart(2, "0")}`;
+    const stock = Math.max(0, Number(p.stock) || 0);
+    const reservado = reservadoPorProductoF6E1(encargos, hastaISO).get(p.id) || 0;
+    const pendiente = pendientes.get(p.id) || 0;
+    const minimo = Math.max(0, Number(p.stockMinimo) || 0);
+    const cobertura = Math.round(diario * (diasHastaEntrega + seguridad) * 100) / 100;
+    const disponible = stock - reservado;
+    const puntoPedido = Math.max(diario * (diasHastaEntrega + 1), minimo);
+    if (disponible > puntoPedido) return;
+    const falta = Math.max(0, Math.round((Math.max(cobertura, minimo) - disponible - pendiente) * 100) / 100);
+    const pedir = disponible + pendiente <= puntoPedido && falta > 0;
+    if (!pedir && !(pendiente > 0)) return;
+    const necesidad = pedir ? falta : 0;
+    const porCaja = udsPorCaja(p);
+    const cajasSugeridas = necesidad > 0 && porCaja > 1 ? Math.ceil(necesidad / porCaja - 1e-9) : null;
+    const cantidadSugerida = necesidad > 0 ? cajasSugeridas ? cajasSugeridas * porCaja : Math.ceil(necesidad - 1e-9) : 0;
+    const fila = {
+      ...p,
+      proveedorNombre: prov && prov.nombre ? prov.nombre : "\u2014",
+      leadTime,
+      diasHastaEntrega,
+      consumoDiario: diario,
+      dias: stock / diario,
+      margen: (disponible + pendiente) / diario - diasHastaEntrega,
+      cobertura,
+      minimo,
+      reservado,
+      pendiente,
+      necesidad,
+      cantidadSugerida,
+      cajasSugeridas,
+      explicacion: explicacionReposicionF6E1({ unidad: p.unidad, consumoDiario: diario, diasHastaEntrega, diasSeguridad: seguridad, cobertura, minimo, stock, reservado, pendiente, necesidad, cantidad: cantidadSugerida, cajas: cajasSugeridas, porCaja })
+    };
+    (pedir ? salida.pedir : salida.cubiertos).push(fila);
+  });
+  salida.pedir.sort((a, b) => a.margen - b.margen);
+  return salida;
+}
 function previsionAgotarF5E5({ productos = [], rotacion = [], proveedorPorId = null, pedidosPendientes = [], hoy = /* @__PURE__ */ new Date(), diasMinimos = DIAS_DATOS_CONSUMO_F5E5 } = {}) {
   const consumo = new Map((Array.isArray(rotacion) ? rotacion : []).filter(Boolean).map((r) => [r.id, r]));
   const proveedorDe = (id) => !id ? null : typeof proveedorPorId === "function" ? proveedorPorId(id) : proveedorPorId ? proveedorPorId[id] : null;
@@ -33990,6 +34121,92 @@ function cssPortadaHoyF5E5() {
     "@media (max-width: 640px) { .la-hoy-tarea { flex-wrap: wrap; } .la-hoy-tarea .la-hoy-accion { width: 100%; justify-content: center; } }"
   ].join("\n");
 }
+var HORAS_F6E2 = Array.from({ length: 24 }, (_, i) => i);
+async function leerResumenDiarioF6E2({ empresaId, localId }) {
+  if (typeof window === "undefined" || window.__nubeActiva !== true || typeof window.getSupabaseClient !== "function" || !empresaId || !localId) return null;
+  try {
+    const cliente = await window.getSupabaseClient();
+    const { data, error } = await cliente.rpc("inv_avisos_diarios_leer", { p_empresa_id: empresaId, p_local_id: localId });
+    if (error || !data || typeof data !== "object") return null;
+    return { activo: data.activo === true, hora: Number.isInteger(Number(data.hora)) ? Number(data.hora) : 8, ultimoEnvio: data.ultimo_envio || null, puedeCambiar: data.puede_cambiar === true };
+  } catch {
+    return null;
+  }
+}
+async function guardarResumenDiarioF6E2({ empresaId, localId, activo, hora }) {
+  const cliente = await window.getSupabaseClient();
+  const { data, error } = await cliente.rpc("inv_avisos_diarios_guardar", { p_empresa_id: empresaId, p_local_id: localId, p_activo: activo === true, p_hora: hora });
+  if (error || !data) throw new Error(error?.message || "sin respuesta");
+  return { activo: data.activo === true, hora: Number(data.hora), ultimoEnvio: data.ultimo_envio || null, puedeCambiar: data.puede_cambiar === true };
+}
+function ResumenDiarioF6E2({ empresaId = null, localId = null, rol = null }) {
+  const h = import_react4.default.createElement;
+  const visible = rol === "Propietario" || rol === "Encargado";
+  const [estado, setEstado] = (0, import_react4.useState)(null);
+  const [guardando, setGuardando] = (0, import_react4.useState)(false);
+  const [mensaje, setMensaje] = (0, import_react4.useState)("");
+  const [error, setError] = (0, import_react4.useState)("");
+  const idHora = "la-resumen-diario-hora";
+  (0, import_react4.useEffect)(() => {
+    let vigente = true;
+    setEstado(null);
+    if (!visible) return () => {
+      vigente = false;
+    };
+    leerResumenDiarioF6E2({ empresaId, localId }).then((e) => {
+      if (vigente) setEstado(e);
+    });
+    return () => {
+      vigente = false;
+    };
+  }, [visible, empresaId, localId]);
+  if (!visible || !estado) return null;
+  const guardar = async (cambio) => {
+    const anterior = estado;
+    const nuevo = { ...estado, ...cambio };
+    setEstado(nuevo);
+    setGuardando(true);
+    setMensaje("");
+    setError("");
+    try {
+      const r = await guardarResumenDiarioF6E2({ empresaId, localId, activo: nuevo.activo, hora: nuevo.hora });
+      setEstado(r);
+      setMensaje(r.activo ? `Guardado. El resumen llega cada d\xEDa a partir de las ${String(r.hora).padStart(2, "0")}:00.` : "Guardado. El resumen diario est\xE1 apagado.");
+    } catch {
+      setEstado(anterior);
+      setError("No se ha podido guardar. Revisa la conexi\xF3n y vuelve a intentarlo.");
+    } finally {
+      setGuardando(false);
+    }
+  };
+  const bloqueado = guardando || !estado.puedeCambiar;
+  const [, mes, dia] = String(estado.ultimoEnvio || "").split("-");
+  return h(
+    Card,
+    { className: "mb-4", "data-resumen-diario": "" },
+    h(
+      "div",
+      { className: "flex items-center justify-between gap-3 flex-wrap" },
+      h("h3", { className: "text-[14px] font-semibold" }, "Resumen diario al m\xF3vil"),
+      h(
+        "button",
+        { type: "button", role: "switch", "aria-checked": estado.activo ? "true" : "false", "aria-label": "Enviar el resumen diario", disabled: bloqueado, onClick: () => guardar({ activo: !estado.activo }), className: "la-hoy-accion la-resumen-interruptor", style: { borderRadius: 999, padding: "0 16px", border: `1px solid ${estado.activo ? C2.accent : C2.line}`, background: estado.activo ? C2.accentFill : "transparent", color: estado.activo ? C2.onAccent : C2.ink, fontWeight: 600 } },
+        estado.activo ? "Encendido" : "Apagado"
+      )
+    ),
+    h("p", { className: "text-[12px] mt-1", style: { color: C2.inkSoft } }, "Un aviso al d\xEDa con lo que est\xE1 bajo m\xEDnimo, los lotes que caducan y las mermas por aprobar. Si no hay nada, no llega nada."),
+    h(
+      "div",
+      { className: "flex items-center gap-2 mt-2" },
+      h("label", { htmlFor: idHora, className: "text-[12px]" }, "Hora"),
+      h("select", { id: idHora, value: String(estado.hora), disabled: bloqueado, onChange: (ev) => guardar({ hora: Number(ev.target.value) }), className: "la-hoy-accion", style: { border: `1px solid ${C2.line}`, borderRadius: 8, padding: "0 8px", background: "transparent", color: C2.ink } }, HORAS_F6E2.map((n) => h("option", { key: n, value: String(n) }, `${String(n).padStart(2, "0")}:00`)))
+    ),
+    h("p", { className: "text-[12px] mt-2", style: { color: C2.inkSoft } }, estado.ultimoEnvio && dia && mes ? `\xDAltimo env\xEDo: ${dia}/${mes}. ` : "", "Llega a los m\xF3viles donde hayas activado los avisos en M\xE1s \u2192 Notificaciones."),
+    !estado.puedeCambiar && h("p", { className: "text-[12px] mt-1", style: { color: C2.inkSoft } }, "Solo el Propietario o el Encargado pueden cambiarlo."),
+    h("div", { role: "status", className: "text-[12px] mt-1", style: { color: C2.green } }, mensaje),
+    error && h("div", { role: "alert", className: "text-[12px] mt-1", style: { color: C2.red } }, error)
+  );
+}
 function PortadaHoyF5E5({ productos = [], stockBajo = [], pisoVentaBajo = [], recordatorioConteo = [], diagnosticoStock = [], descuadresPendientes = 0, movimientos = [], setTab, permitido = () => true, empresaId = null, localActivoId = null, rol = null, itemsPermitidos = null, rotacion = [], proveedorPorId = null, pedidosPendientes = [], lotesCaducidad = [], lotesExactos = false, conteos = [], onVistaAnterior }) {
   const h = import_react4.default.createElement;
   const esPropietario = rol === "Propietario";
@@ -34068,6 +34285,7 @@ function PortadaHoyF5E5({ productos = [], stockBajo = [], pisoVentaBajo = [], re
       notas.length > 0 && h("div", { className: "text-[12px] mt-2 space-y-1", style: { color: C2.inkSoft } }, notas.map((n) => h("p", { key: n }, n)))
     ),
     h(FaltantesRecetaINV13, { empresaId, localId: localActivoId, productos, setTab, permitido }),
+    (rol === "Propietario" || rol === "Encargado") && h(ResumenDiarioF6E2, { empresaId, localId: localActivoId, rol }),
     atajos.length > 0 && h("div", { className: "la-hoy-atajos mb-4", role: "group", "aria-label": "Atajos" }, atajos.map(([id, texto]) => h(Btn, { key: id, variant: "ghost", onClick: () => setTab(id), claseExtra: "la-hoy-accion" }, texto))),
     h("div", { className: `grid grid-cols-1 ${costes ? "md:grid-cols-3" : "md:grid-cols-2"} gap-3 la-cifras`, "data-cifras-hoy": "" }, tarjetas.map((t, i) => h(import_react4.default.Fragment, { key: i }, t)))
   );
@@ -34117,6 +34335,120 @@ function MapaAlmacen({ productos, proveedorPorId, stockBajo = [], setTab = null 
     })));
   })));
 }
+// INV-34 (fase 6, entrega 3): lector de códigos en iPhone y Android. Si el navegador trae su lector y lee EAN-13
+// (Chrome en Android), se usa ese. Si no (Safari en iPhone, Firefox), se carga ZXing desde el propio programa y
+// se leen los fotogramas de la cámara en un lienzo. Cada lectura pasa por el dígito de control y hacen falta dos
+// lecturas iguales seguidas. Contrato: tests/inventario/f6e3-lector-codigos-runtime.mjs
+var RUTA_ZXING_F6E3 = "/vendor/zxing/zxing-library-0.23.0.min.js";
+var FORMATOS_LECTOR_F6E3 = ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "qr_code"];
+function digitoControlGTINF6E3(cuerpo) {
+  const d = String(cuerpo ?? "");
+  let suma = 0;
+  for (let i = 0; i < d.length; i++) {
+    const n = Number(d[d.length - 1 - i]);
+    suma += i % 2 === 0 ? n * 3 : n;
+  }
+  return (10 - suma % 10) % 10;
+}
+function expandirUPCEF6E3(codigo) {
+  const c = String(codigo ?? "");
+  if (!/^[01]\d{7}$/.test(c)) return null;
+  const [ns, a, b, d3, d4, d5, d6, control] = c;
+  let cuerpo;
+  if (d6 <= "2") cuerpo = a + b + d6 + "0000" + d3 + d4 + d5;
+  else if (d6 === "3") cuerpo = a + b + d3 + "00000" + d4 + d5;
+  else if (d6 === "4") cuerpo = a + b + d3 + d4 + "00000" + d5;
+  else cuerpo = a + b + d3 + d4 + d5 + "0000" + d6;
+  return ns + cuerpo + control;
+}
+function codigoValidoF6E3(texto, formato = "") {
+  const t = String(texto ?? "").trim();
+  if (!t) return false;
+  const largos = { ean_13: 13, ean_8: 8, upc_a: 12, upc_e: 8 };
+  let tipo = String(formato || "").toLowerCase();
+  if (!tipo && /^\d{13}$/.test(t)) tipo = "ean_13";
+  if (!Object.prototype.hasOwnProperty.call(largos, tipo)) return true;
+  if (t.length !== largos[tipo] || !/^\d+$/.test(t)) return false;
+  const completo = tipo === "upc_e" ? expandirUPCEF6E3(t) : t;
+  if (!completo) return false;
+  return digitoControlGTINF6E3(completo.slice(0, -1)) === Number(completo.slice(-1));
+}
+function nuevoConfirmadorF6E3(veces = 2) {
+  let ultimo = null;
+  let cuenta = 0;
+  return (codigo) => {
+    if (codigo === ultimo) cuenta += 1;
+    else {
+      ultimo = codigo;
+      cuenta = 1;
+    }
+    if (cuenta < veces) return null;
+    ultimo = null;
+    cuenta = 0;
+    return codigo;
+  };
+}
+function formatoZXingF6E3(ZXing, formato) {
+  const F = ZXing && ZXing.BarcodeFormat || {};
+  const pares = [["EAN_13", "ean_13"], ["EAN_8", "ean_8"], ["UPC_A", "upc_a"], ["UPC_E", "upc_e"], ["CODE_128", "code_128"], ["CODE_39", "code_39"], ["QR_CODE", "qr_code"]];
+  const par = pares.find(([clave]) => F[clave] !== void 0 && F[clave] === formato);
+  return par ? par[1] : "";
+}
+async function lectorNativoSirveF6E3(w = typeof window !== "undefined" ? window : {}) {
+  const Detector = w && w.BarcodeDetector;
+  if (typeof Detector !== "function" || typeof Detector.getSupportedFormats !== "function") return false;
+  try {
+    const formatos = await Detector.getSupportedFormats();
+    return Array.isArray(formatos) && formatos.includes("ean_13");
+  } catch {
+    return false;
+  }
+}
+var promesaZXingF6E3 = null;
+function cargarZXingF6E3() {
+  if (window.ZXing && window.ZXing.MultiFormatReader) return Promise.resolve(window.ZXing);
+  if (promesaZXingF6E3) return promesaZXingF6E3;
+  promesaZXingF6E3 = new Promise((resolve, reject) => {
+    const guion = document.createElement("script");
+    guion.src = RUTA_ZXING_F6E3;
+    guion.async = true;
+    guion.onload = () => window.ZXing && window.ZXing.MultiFormatReader ? resolve(window.ZXing) : reject(new Error("lector"));
+    guion.onerror = () => reject(new Error("lector"));
+    document.head.appendChild(guion);
+  }).catch((e) => {
+    promesaZXingF6E3 = null;
+    throw e;
+  });
+  return promesaZXingF6E3;
+}
+function nuevoLectorZXingF6E3(ZXing) {
+  const F = ZXing.BarcodeFormat;
+  const pistas = /* @__PURE__ */ new Map();
+  pistas.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128, F.CODE_39, F.QR_CODE]);
+  pistas.set(ZXing.DecodeHintType.TRY_HARDER, true);
+  const lector = new ZXing.MultiFormatReader();
+  lector.setHints(pistas);
+  return lector;
+}
+function decodificarFotogramaF6E3(ZXing, video, lienzo, lector) {
+  const ancho = video && video.videoWidth;
+  const alto = video && video.videoHeight;
+  if (!ancho || !alto) return null;
+  const escala = Math.min(1, 960 / Math.max(ancho, alto));
+  lienzo.width = Math.round(ancho * escala);
+  lienzo.height = Math.round(alto * escala);
+  const ctx = lienzo.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return null;
+  ctx.drawImage(video, 0, 0, lienzo.width, lienzo.height);
+  try {
+    const resultado = lector.decode(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.HTMLCanvasElementLuminanceSource(lienzo))));
+    return { texto: resultado.getText(), formato: formatoZXingF6E3(ZXing, resultado.getBarcodeFormat()) };
+  } catch {
+    return null;
+  } finally {
+    if (typeof lector.reset === "function") lector.reset();
+  }
+}
 function EscanerCodigoBarras({ onDetectado, onClose }) {
   const videoRef = import_react4.default.useRef(null);
   const streamRef = import_react4.default.useRef(null);
@@ -34125,17 +34457,20 @@ function EscanerCodigoBarras({ onDetectado, onClose }) {
   const [intento, setIntento] = (0, import_react4.useState)(0);
   (0, import_react4.useEffect)(() => {
     let detenido = false;
+    let espera = null;
     async function arrancar() {
-      if (!("BarcodeDetector" in window)) {
-        setEstado("sin-soporte");
-        return;
-      }
       if (!window.isSecureContext) {
         setEstado("sin-https");
         return;
       }
+      if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") {
+        setEstado("sin-soporte");
+        return;
+      }
+      const nativo = await lectorNativoSirveF6E3(window);
+      const zxing = nativo ? null : cargarZXingF6E3().catch(() => null);
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } } });
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } } });
         if (detenido) {
           stream.getTracks().forEach((t22) => t22.stop());
           return;
@@ -34152,35 +34487,61 @@ function EscanerCodigoBarras({ onDetectado, onClose }) {
             };
           }
         }
-        setEstado("activo");
-        const detector = new window.BarcodeDetector({
-          formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "qr_code"]
-        });
-        const loop = async () => {
-          if (detenido || !videoRef.current) return;
-          try {
-            if (videoRef.current.readyState >= 2) {
-              const codigos = await detector.detect(videoRef.current);
-              if (codigos.length > 0) {
-                onDetectado(codigos[0].rawValue);
+      } catch (e2) {
+        setEstado("sin-permiso");
+        return;
+      }
+      let detectar;
+      if (nativo) {
+        const detector = new window.BarcodeDetector({ formats: FORMATOS_LECTOR_F6E3 });
+        detectar = async (video) => {
+          const codigos = await detector.detect(video);
+          return codigos.length > 0 ? { texto: codigos[0].rawValue, formato: codigos[0].format } : null;
+        };
+      } else {
+        const ZXing = await zxing;
+        if (detenido) return;
+        if (!ZXing) {
+          setEstado("sin-lector");
+          return;
+        }
+        const lector = nuevoLectorZXingF6E3(ZXing);
+        const lienzo = document.createElement("canvas");
+        detectar = async (video) => decodificarFotogramaF6E3(ZXing, video, lienzo, lector);
+      }
+      setEstado("activo");
+      const confirmar = nuevoConfirmadorF6E3(2);
+      const vuelta = async () => {
+        if (detenido || !videoRef.current) return;
+        try {
+          if (videoRef.current.readyState >= 2) {
+            const leido = await detectar(videoRef.current);
+            if (leido && codigoValidoF6E3(leido.texto, leido.formato)) {
+              const codigo = confirmar(String(leido.texto).trim());
+              if (codigo && !detenido) {
+                if (typeof navigator.vibrate === "function") navigator.vibrate(60);
+                onDetectado(codigo);
                 return;
               }
             }
-          } catch (e2) {
           }
-          if (!detenido) requestAnimationFrame(loop);
-        };
-        loop();
-      } catch (e2) {
-        setEstado("sin-permiso");
-      }
+        } catch (e2) {
+        }
+        if (!detenido) espera = setTimeout(vuelta, nativo ? 60 : 150);
+      };
+      vuelta();
     }
     arrancar();
     return () => {
       detenido = true;
+      if (espera) clearTimeout(espera);
       if (streamRef.current) streamRef.current.getTracks().forEach((t22) => t22.stop());
     };
   }, [intento]);
+  const reintentar = () => {
+    setEstado("iniciando");
+    setIntento((i33) => i33 + 1);
+  };
   return /* @__PURE__ */ import_react4.default.createElement(Modal, { onClose, title: "Escanear c\xF3digo de barras" }, /* @__PURE__ */ import_react4.default.createElement(
     "div",
     {
@@ -34194,14 +34555,12 @@ function EscanerCodigoBarras({ onDetectado, onClose }) {
         autoPlay: true,
         muted: true,
         playsInline: true,
+        "aria-label": "Imagen de la c\xE1mara",
         style: { width: "100%", height: "100%", objectFit: "cover", display: estado === "activo" ? "block" : "none" }
       }
     ),
-    estado === "iniciando" && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px]", style: { color: "#fff" } }, "Abriendo la c\xE1mara\u2026")
-  ), estado === "sin-soporte" && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-3", style: { color: C2.amber } }, "Tu navegador no permite leer c\xF3digos de barras autom\xE1ticamente (hoy solo funciona en Chrome para Android). Escribe el c\xF3digo a mano abajo."), estado === "sin-https" && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2", style: { color: C2.red } }, "La c\xE1mara no funciona as\xED \u2014 est\xE1s abriendo el archivo descargado directamente, y por seguridad del navegador, la c\xE1mara solo se puede usar entrando desde tu web real (la que empieza por ", /* @__PURE__ */ import_react4.default.createElement("b", null, "https://"), "). Entra desde ah\xED para escanear, o escribe el c\xF3digo a mano abajo."), estado === "sin-permiso" && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-2", style: { color: C2.red } }, "No se pudo acceder a la c\xE1mara \u2014 puede que no hayas dado permiso, o que est\xE9s en un sitio sin conexi\xF3n segura (https). Escribe el c\xF3digo a mano abajo."), estado === "activo" && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-3", style: { color: C2.inkSoft } }, 'Si ves negro m\xE1s de unos segundos, toca "Reintentar".', /* @__PURE__ */ import_react4.default.createElement("button", { type: "button", onClick: () => {
-    setEstado("iniciando");
-    setIntento((i33) => i33 + 1);
-  }, className: "ml-1 font-medium", style: { color: C2.accent } }, "Reintentar")), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "O escribe el c\xF3digo a mano" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: manual, onChange: (e2) => setManual(e2.target.value), placeholder: "EAN o c\xF3digo", autoFocus: estado !== "activo" })), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: () => manual.trim() && onDetectado(manual.trim()) }, "Usar este c\xF3digo"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: onClose }, "Cancelar")));
+    estado === "iniciando" && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px]", style: { color: C2.onChrome } }, "Abriendo la c\xE1mara\u2026")
+  ), estado === "sin-soporte" && /* @__PURE__ */ import_react4.default.createElement("div", { role: "alert", className: "text-[12px] mb-3", style: { color: C2.amber } }, "Este navegador no deja usar la c\xE1mara. Escribe el c\xF3digo a mano abajo."), estado === "sin-lector" && /* @__PURE__ */ import_react4.default.createElement("div", { role: "alert", className: "text-[12px] mb-3", style: { color: C2.amber } }, "No se ha podido preparar el lector de c\xF3digos. Revisa la conexi\xF3n y toca \xABReintentar\xBB, o escribe el c\xF3digo a mano abajo.", /* @__PURE__ */ import_react4.default.createElement("button", { type: "button", onClick: reintentar, className: "ml-1 font-medium", style: { color: C2.accent } }, "Reintentar")), estado === "sin-https" && /* @__PURE__ */ import_react4.default.createElement("div", { role: "alert", className: "text-[12px] mb-2", style: { color: C2.red } }, "La c\xE1mara no funciona as\xED \u2014 est\xE1s abriendo el archivo descargado directamente, y por seguridad del navegador, la c\xE1mara solo se puede usar entrando desde tu web real (la que empieza por ", /* @__PURE__ */ import_react4.default.createElement("b", null, "https://"), "). Entra desde ah\xED para escanear, o escribe el c\xF3digo a mano abajo."), estado === "sin-permiso" && /* @__PURE__ */ import_react4.default.createElement("div", { role: "alert", className: "text-[12px] mb-2", style: { color: C2.red } }, "No se pudo acceder a la c\xE1mara \u2014 puede que no hayas dado permiso, o que est\xE9s en un sitio sin conexi\xF3n segura (https). Escribe el c\xF3digo a mano abajo."), estado === "activo" && /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] mb-3", style: { color: C2.inkSoft } }, "Pon el c\xF3digo delante de la c\xE1mara, con buena luz. Si ves negro m\xE1s de unos segundos, toca \xABReintentar\xBB.", /* @__PURE__ */ import_react4.default.createElement("button", { type: "button", onClick: reintentar, className: "ml-1 font-medium", style: { color: C2.accent } }, "Reintentar")), /* @__PURE__ */ import_react4.default.createElement(Field, { label: "O escribe el c\xF3digo a mano" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: manual, onChange: (e2) => setManual(e2.target.value), placeholder: "EAN o c\xF3digo", autoFocus: estado !== "activo" })), /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ import_react4.default.createElement(Btn, { onClick: () => manual.trim() && onDetectado(manual.trim()) }, "Usar este c\xF3digo"), /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "ghost", onClick: onClose }, "Cancelar")));
 }
 // INV-33 (fase 5, entrega 3): un solo selector de producto para todas las pantallas. Se escribe para
 // buscar por nombre, código o EAN (sin contar acentos), se escanea o se elige entre los últimos usados
@@ -36555,6 +36914,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
   // local o de la empresa). Mismo patrón que «Reabrir cierre» y los reembolsos: nada de listas fijas de cargos.
   // null = todavía no se sabe (no se enseña el botón); sin conexión a la nube, el pedido es local y se permite.
   const [puedeCancelarPedidoF105, setPuedeCancelarPedidoF105] = (0, import_react4.useState)(null);
+  const [permisosLineaF4H5, setPermisosLineaF4H5] = (0, import_react4.useState)(null);
   // F1-04: al elegir terminal en este navegador se borran los avisos de «terminal sin asignar» que ya no aplican.
   (0, import_react4.useEffect)(() => {
     if (typeof window === "undefined" || typeof window.addEventListener !== "function") return void 0;
@@ -36573,9 +36933,11 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
     const enNube = typeof window !== "undefined" && window.__nubeActiva === true;
     if (!enNube) {
       setPuedeCancelarPedidoF105(true);
+      setPermisosLineaF4H5(null);
       return void 0;
     }
     setPuedeCancelarPedidoF105(null);
+    setPermisosLineaF4H5(null);
     if (!configEmpresa?.id || !local?.id || !rolPerfil) return void 0;
     (async () => {
       try {
@@ -36583,6 +36945,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
         const fila = (d2?.capacidades || []).find((c3) => c3.capacidad === "ABC_PEDIDO_CANCELAR");
         const celda = fila ? (fila.roles || []).find((r2) => r2.rol === rolPerfil) : null;
         if (activo) setPuedeCancelarPedidoF105(celda ? celda.efectivo === true : false);
+        if (activo) setPermisosLineaF4H5(permisosLineaDesdeCapacidadesF4H5(d2, rolPerfil));
       } catch (e2) {
         if (activo) setPuedeCancelarPedidoF105(null);
       }
@@ -38337,6 +38700,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
       setErrorVenta("");
       setResultadoVentaRapida(null);
     }
+    return resultado;
   }
   // Tarjeta con datáfono independiente. Durante una venta rápida, la propia venta espera aquí el resultado para cerrar la
   // cuenta y preparar el ticket; en Sala (o tras recargar la página) la cuenta se cierra desde este mismo paso.
@@ -38370,7 +38734,12 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
       sincronizarImporteCobroF4(refrescado);
     }
     if (hecho && refrescado?.ok && Number(refrescado.saldo) <= 0) {
-      await ejecutarCobroF4("EFECTIVO", { importeObjetivo: 0, importeRecibido: 0, cambioEntregado: 0 });
+      const cierreF4H3 = await ejecutarCobroF4("EFECTIVO", { importeObjetivo: 0, importeRecibido: 0, cambioEntregado: 0 });
+      // F4-H3: en venta rápida sin la espera en curso (p. ej. tras recargar la página) también se dice que la venta terminó.
+      if (modoTPV === "RAPIDA" && cierreF4H3?.ok && String(cierreF4H3.cuentaEstado || "").toUpperCase() === "CERRADA") {
+        setTicketUltimaVentaRapida(null);
+        setResultadoVentaRapida({ ok: true, total: Number(intento.requested_amount) || 0, medio: "TARJETA", cambio: 0, cuentaCerrada: true, sinTicketF4H3: true, fiscal: cierreF4H3.fiscal || null });
+      }
     } else {
       setMensajeCobroF4(hecho ? "Tarjeta confirmada. Queda saldo pendiente en la cuenta." : "No se ha cobrado con tarjeta. Puedes volver a cobrar.");
     }
@@ -38558,7 +38927,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
     const pedidoListo = ESTADOS_PEDIDO_COBRABLE_F4.includes(String(pedidoOperativoA05.pedidoEstado || pedidoOperativoA05.estado || ""));
     const estado = estadoCobroF4;
     const tieneCheckout = Array.isArray(estado?.checkouts) && estado.checkouts.length>0;
-    const totalPedido = (pedidoOperativoA05.lineas || []).reduce((acc, linea) => acc + (Number(linea.total) || 0), 0);
+    const totalPedido = totalPedidoVigenteF4H2(pedidoOperativoA05.lineas);
     const totalVisible = tieneCheckout ? Number(estado?.total) || 0 : totalPedido;
     const confirmadoVisible = Number(estado?.confirmado) || 0;
     const saldoVisible = tieneCheckout ? Number(estado?.saldo) || 0 : Math.max(0,totalPedido-confirmadoVisible);
@@ -38909,6 +39278,8 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
         lineas: resultado.lineas
       } : actual);
       if (accion === "CANCELAR_LINEA" || accion === "CANCELAR_PEDIDO") setMotivoOperacionA05("");
+      // F4-H2: cancelar (o servir) cambia lo que queda por cobrar; el panel de cobro se vuelve a leer.
+      await refrescarCobroF4();
     } finally {
       setAccionEnCursoA05("");
     }
@@ -39473,9 +39844,14 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
     const tieneServidas = (pedido.lineas || []).some((l22) => l22.estado === "SERVIDA");
     const cancelarPedidoPosible = !terminal && !tieneServidas;
     const puedeCancelarPedido = cancelarPedidoPosible && puedeCancelarPedidoF105 === true;
-    const cancelarPedidoSinPermiso = cancelarPedidoPosible && puedeCancelarPedidoF105 === false;
+    // F4-H4: el aviso solo sale cuando se va a cancelar (hay motivo escrito), no en cada pedido.
+    const cancelarPedidoSinPermiso = cancelarPedidoPosible && puedeCancelarPedidoF105 === false && motivoOperacionA05.trim() !== "";
     const diaCerradoD28 = pedido.diaCerrado === true;
     const puedeEnviarPedido = !diaCerradoD28 && pedido.pedidoEstado === "ABIERTO" && (pedido.lineas || []).some((l22) => !["CANCELADA", "ENVIADA", "EN_PREPARACION", "PREPARADA", "SERVIDA"].includes(l22.estado));
+    // F4-H5: si el cargo no puede mover alguna línea, se dice quién lo hace (sin botones que el servidor rechazaría).
+    const lineasSinPermisoF4H5 = !terminal && (pedido.lineas || []).some((l22) => (l22.estado === "ENVIADA" && !lineaPermitidaF4H5(permisosLineaF4H5, "ABC_PREPARACION_INICIAR"))
+      || (l22.estado === "EN_PREPARACION" && !lineaPermitidaF4H5(permisosLineaF4H5, "ABC_PREPARACION_COMPLETAR"))
+      || (l22.estado === "PREPARADA" && !lineaPermitidaF4H5(permisosLineaF4H5, "ABC_PEDIDO_SERVIR")));
     return /* @__PURE__ */ import_react4.default.createElement(
       Card,
       { className: "mb-4" },
@@ -39500,13 +39876,14 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
             /* @__PURE__ */ import_react4.default.createElement("div", { className: "text-[12px] font-semibold la-chapa-fina", style: { color: C2.inkSoft } }, etiquetaEstadoTpv(ETIQUETA_ESTADO_LINEA_TPV, linea.estado))
           ),
           /* @__PURE__ */ import_react4.default.createElement("div", { className: "flex flex-wrap gap-1.5" },
-            linea.estado === "ENVIADA" ? /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, onClick: () => ejecutarAccionA05("INICIAR_PREPARACION", linea.lineaId), disabled: busy }, "Iniciar preparación") : null,
-            linea.estado === "EN_PREPARACION" ? /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, onClick: () => ejecutarAccionA05("MARCAR_PREPARADA", linea.lineaId), disabled: busy }, "Marcar preparada") : null,
-            linea.estado === "PREPARADA" ? /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, onClick: () => ejecutarAccionA05("SERVIR", linea.lineaId), disabled: busy }, "Servir") : null,
+            linea.estado === "ENVIADA" && lineaPermitidaF4H5(permisosLineaF4H5, "ABC_PREPARACION_INICIAR") ? /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, onClick: () => ejecutarAccionA05("INICIAR_PREPARACION", linea.lineaId), disabled: busy }, "Iniciar preparación") : null,
+            linea.estado === "EN_PREPARACION" && lineaPermitidaF4H5(permisosLineaF4H5, "ABC_PREPARACION_COMPLETAR") ? /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, onClick: () => ejecutarAccionA05("MARCAR_PREPARADA", linea.lineaId), disabled: busy }, "Marcar preparada") : null,
+            linea.estado === "PREPARADA" && lineaPermitidaF4H5(permisosLineaF4H5, "ABC_PEDIDO_SERVIR") ? /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, onClick: () => ejecutarAccionA05("SERVIR", linea.lineaId), disabled: busy }, "Servir") : null,
             !["SERVIDA", "CANCELADA"].includes(linea.estado) ? /* @__PURE__ */ import_react4.default.createElement(Btn, { small: true, variant: "danger", onClick: () => ejecutarAccionA05("CANCELAR_LINEA", linea.lineaId), disabled: busy || !motivoOperacionA05.trim() }, "Cancelar línea") : null
           )
         );
       }),
+      lineasSinPermisoF4H5 ? /* @__PURE__ */ import_react4.default.createElement("div", { "data-f4h5-nota-lineas": "1", className: "text-[12px] my-2 p-2 rounded-lg", style: { background: C2.surface, border: "1px solid " + C2.line, color: C2.inkSoft } }, "Cocina o un cargo con permiso marca estas líneas. La cuenta se cierra cuando todas están servidas.") : null,
       !terminal ? /* @__PURE__ */ import_react4.default.createElement(Field, { label: "Motivo de cancelación (obligatorio para cancelar)" }, /* @__PURE__ */ import_react4.default.createElement(Input, { value: motivoOperacionA05, onChange: (e2) => setMotivoOperacionA05(e2.target.value), placeholder: "Error de pedido, cliente cancela…" })) : null,
       errorA05 ? /* @__PURE__ */ import_react4.default.createElement("div", { role: "alert", className: "text-[12px] mb-2 p-2 rounded-lg", style: { background: C2.redSoft, color: C2.red } }, "⚠ ", errorA05) : null,
       puedeCancelarPedido ? /* @__PURE__ */ import_react4.default.createElement(Btn, { variant: "danger", onClick: () => ejecutarAccionA05("CANCELAR_PEDIDO"), disabled: !!accionEnCursoA05 || !motivoOperacionA05.trim() }, accionEnCursoA05 === "CANCELAR_PEDIDO:pedido" ? "Cancelando…" : "Cancelar pedido") : null,
@@ -39622,7 +39999,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
             }
           } catch (e2) {
           }
-          setErrorVenta((fallo?.error || mensaje) + (liberada ? " La venta no se ha enviado ni cobrado y su cuenta se ha cancelado: puedes volver a intentarlo." : ""));
+          setErrorVenta((fallo?.error || mensaje) + (liberada ? " La venta no se ha enviado ni cobrado y su cuenta se ha cancelado: puedes volver a intentarlo." : " La venta no se ha cobrado. Pide a alguien con permiso para cancelar pedidos que cancele esta cuenta en Sala."));
         };
 
         // F1-06 (Fase 1, 12/12/2026): la venta rápida ya no se envía a cocina. Cada envío creaba una comanda y un aviso
@@ -39833,6 +40210,7 @@ function VentaRapida({ productos, venderCarrito, enviarPedidoA05, leerPedidoOper
       resultado?.ok && ticketUltimaVentaRapida ? h3("div", { className: "flex gap-2 mt-2" },
         h3(Btn, { small: true, variant: "ghost", "data-ticket-quick": "1", onClick: () => setTicketVenta(ticketUltimaVentaRapida) }, "Ver ticket"),
         h3(Btn, { small: true, variant: "ghost", "data-ticket-quick-imprimir": "1", onClick: () => imprimirTicketDirecto(ticketUltimaVentaRapida) }, "Imprimir ticket")) : null,
+      resultado?.ok && resultado.sinTicketF4H3 && !ticketUltimaVentaRapida ? h3("div", { className: "text-[12px] mt-1", "data-f4h3-ticket-historial": "1", style: { color: C2.inkSoft } }, "Venta cerrada. El ticket está en el historial de ventas.") : null,
       resultado?.ok && ticketUltimaVentaRapida ? h3("div", { className: "text-[12px] mt-1", style: { color: C2.inkSoft } }, "El ticket queda guardado en el historial de ventas.") : null,
       panelDatafono ? h3("div", { className: "mt-2" }, panelDatafono) : null,
       cuentaAbierta && !panelDatafono ? h3("div", { className: "flex gap-2 mt-2" }, h3(Btn, { small: true, variant: "ghost", onClick: () => { setErrorVenta(""); setModoTPV("SALA"); } }, "Continuar en Sala")) : null
@@ -40929,7 +41307,7 @@ function CocinaA10({ productos = [], local = null, configEmpresa = null, listarE
         h3("div", { className: "text-[12px] font-semibold mb-1", style: { color: C2.red } }, `Ventas cobradas sin documento fiscal (${ventasSinDocumento.length})`),
         h3("div", { className: "text-[12px] mb-2" }, "El cierre definitivo no se puede completar hasta emitir el documento de cada una."),
         h3("div", { className: "space-y-1" }, ventasSinDocumento.map((venta) => h3("div", { key: String(venta.checkout_id), className: "flex items-center justify-between gap-2" },
-          h3("span", { className: "text-[12px]" }, `${eurAP3A(venta.importe || 0)} · cobrada ${String(venta.completed_at || "").slice(11, 16) || "sin hora"}`),
+          h3("span", { className: "text-[12px]" }, `${eurAP3A(venta.importe || 0)} · cobrada ${horaMadridF4H7(venta.completed_at) || "sin hora"}`),
           h3(Btn, { small: true, onClick: () => emitirPendiente(venta), disabled: !!procesando || !emitirDocumentoPendiente }, procesando === "emitir-" + String(venta.checkout_id) ? "Emitiendo…" : "Emitir documento pendiente")
         )))
       ) : null,
