@@ -464,22 +464,23 @@ as $function$
           and x.dia >= m.vigente_desde and (m.vigente_hasta is null or x.dia <= m.vigente_hasta)) as con_marco
       from dias x
   ), cubre as (
-    select md.dia, r.id, r.codigo, r.ambito, r.aplicabilidad, r.parametros
+    select md.dia, r.id, r.codigo, r.ambito, r.aplicabilidad, r.parametros, r.vigente_desde
       from marco_dia md
       join public.cp_reglas_versiones r
         on r.empresa_id = p_empresa_id and r.local_id = p_local_id and r.aplicabilidad in ('verificada','no_aplicable')
        and md.dia >= r.vigente_desde and (r.vigente_hasta is null or md.dia <= r.vigente_hasta)
        and (r.ambito = 'interna' or md.con_marco)
   ), tramos as (
-    select c.id, c.codigo, c.ambito, c.aplicabilidad, c.parametros, min(c.dia) as desde, max(c.dia) as hasta
+    select c.id, c.codigo, c.ambito, c.aplicabilidad, c.parametros, c.vigente_desde, min(c.dia) as desde, max(c.dia) as hasta
       from (select c.*, c.dia - (row_number() over (partition by c.id order by c.dia))::integer as grupo from cubre c) c
-     group by c.id, c.codigo, c.ambito, c.aplicabilidad, c.parametros, c.grupo
+     group by c.id, c.codigo, c.ambito, c.aplicabilidad, c.parametros, c.vigente_desde, c.grupo
   )
   select jsonb_build_object(
     'desde', p_ini, 'hasta', p_fin,
     'marcoCompleto', not exists (select 1 from marco_dia where not con_marco),
     'reglas', coalesce((select jsonb_agg(jsonb_build_object('reglaId', t.id, 'codigo', t.codigo, 'ambito', t.ambito,
-        'parametros', t.parametros, 'desde', t.desde, 'hasta', t.hasta) order by t.codigo, t.desde)
+        'parametros', t.parametros, 'desde', t.desde, 'hasta', t.hasta, 'vigenteDesde', t.vigente_desde)
+        order by t.codigo, t.desde)
         from tramos t where t.aplicabilidad = 'verificada'), '[]'::jsonb),
     'noAplicables', coalesce((select jsonb_agg(jsonb_build_object('reglaId', t.id, 'codigo', t.codigo,
         'desde', t.desde, 'hasta', t.hasta) order by t.codigo, t.desde)

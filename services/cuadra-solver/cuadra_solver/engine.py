@@ -7,7 +7,7 @@ una solución existente. Su resultado siempre requiere validación posterior.
 from __future__ import annotations
 
 from collections import defaultdict
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from ortools.sat.python import cp_model
@@ -104,6 +104,76 @@ def _coverage_parts(need: dict, candidates: list[dict]) -> list[tuple[datetime, 
             for start, end in zip(ordered, ordered[1:])]
 
 
+def _longest_rest(pieces: list[tuple[datetime, datetime]], window_start: datetime, window_end: datetime) -> float:
+    longest, cursor = 0.0, window_start
+    for begin, finish in sorted(pieces):
+        if finish <= window_start or begin >= window_end:
+            continue
+        longest = max(longest, (begin - cursor).total_seconds() / 60)
+        cursor = max(cursor, min(finish, window_end))
+    return max(longest, (window_end - cursor).total_seconds() / 60)
+
+
+def _add_labor_constraints(model, labor: dict, eligible: list[dict], vars_by_id: dict,
+                           locked: dict, by_employee: dict) -> None:
+    """Descanso entre jornadas y descanso semanal confirmados para el local.
+
+    La jornada diaria y la pausa ya descartaron candidatas al construirlas. Los
+    turnos fijados por el usuario no se vuelven imposibles: si ya incumplen, el
+    validador del servidor lo avisará al guardar.
+    """
+    fixed = {value for value in locked.values() if value}
+    rest_between = labor.get("restBetween") or {}
+    for choices in by_employee.values():
+        ordered = sorted(choices, key=lambda c: c["_segments"][0]["_start"])
+        for i, left in enumerate(ordered):
+            left_end = max(s["_end"] for s in left["_segments"])
+            for right in ordered[i + 1:]:
+                if right["date"] == left["date"]:
+                    continue
+                gap = (right["_segments"][0]["_start"] - left_end).total_seconds() / 60
+                if gap > 2880:
+                    break
+                minimum = rest_between.get(right["date"])
+                if minimum is None or gap < 0 or gap >= minimum:
+                    continue
+                if left["id"] in fixed and right["id"] in fixed:
+                    continue
+                model.add(vars_by_id[left["id"]] + vars_by_id[right["id"]] <= 1)
+
+    for period in labor.get("weeklyRest") or []:
+        window_start, window_end = _instant(period["windowStart"]), _instant(period["windowEnd"])
+        days = {(datetime.fromisoformat(period["start"]).date().toordinal() + k) for k in range(period["days"])}
+        minutes = period["continuousMinutesMin"]
+        for employee_id, choices in by_employee.items():
+            inside = [c for c in choices if datetime.fromisoformat(c["date"]).date().toordinal() in days]
+            touching = [c for c in choices if any(s["_start"] < window_end and s["_end"] > window_start
+                                                   for s in c["_segments"])]
+            fixed_here = [c for c in touching if c["id"] in fixed]
+            fixed_days = {c["date"] for c in fixed_here if c in inside}
+            fixed_pieces = [(s["_start"], s["_end"]) for c in fixed_here for s in c["_segments"]]
+            if (period["days"] - len(fixed_days) < period["freeDaysMin"]
+                    or _longest_rest(fixed_pieces, window_start, window_end) < minutes):
+                continue  # Lo fijado ya incumple: lo avisa el validador.
+            if inside:
+                model.add(sum(vars_by_id[c["id"]] for c in inside) <= period["days"] - period["freeDaysMin"])
+            if minutes <= 0 or not touching:
+                continue
+            points = {window_start} | {s["_end"] for c in touching for s in c["_segments"]
+                                       if window_start < s["_end"] < window_end}
+            options = []
+            for point in sorted(points):
+                rest_end = point + timedelta(minutes=minutes)
+                if rest_end > window_end:
+                    continue
+                free = model.new_bool_var(f"rest_{employee_id}_{period['start']}_{len(options)}")
+                for c in touching:
+                    if any(s["_start"] < rest_end and s["_end"] > point for s in c["_segments"]):
+                        model.add(free + vars_by_id[c["id"]] <= 1)
+                options.append(free)
+            model.add(sum(options) >= 1)  # window_start siempre es una opción.
+
+
 def solve(snapshot: dict[str, Any], *, time_limit_seconds: float = 10.0) -> dict[str, Any]:
     """Solve constrained coverage and return a proposal, never a publishable rota."""
     candidates, needs = _normalise(snapshot)
@@ -151,6 +221,10 @@ def solve(snapshot: dict[str, Any], *, time_limit_seconds: float = 10.0) -> dict
         else:
             return {"applicationStatus": "INFEASIBLE", "solverStatus": "INFEASIBLE", "publishable": False,
                     "assignments": [], "diagnostics": [{"code": "bloqueo_sin_candidata", "texto": f"El bloqueo {key} no tiene una jornada candidata elegible."}]}
+
+    labor = snapshot.get("laborRules")
+    if labor is not None:
+        _add_labor_constraints(model, labor, eligible, vars_by_id, locked, by_employee)
 
     for need_index, need in enumerate(needs):
         for start, end, active in _coverage_parts(need, eligible):
@@ -212,17 +286,23 @@ def solve(snapshot: dict[str, Any], *, time_limit_seconds: float = 10.0) -> dict
                     if available_count < need["_minimum"]:
                         diagnostics.append({"code": "cobertura_sin_candidatos", "texto": f"Necesitas {need['_minimum']} personas de {start.isoformat()} a {end.isoformat()}, pero solo hay {available_count} candidatos elegibles.", "necesidadId": need.get("id")})
             if not diagnostics:
-                diagnostics.append({"code": "restricciones_incompatibles", "texto": "Las restricciones combinadas no admiten una solución. Revisa bloqueos, solapamientos y cobertura."})
+                diagnostics.append({"code": "restricciones_incompatibles", "texto": (
+                    "Las restricciones combinadas, incluidos los descansos y la jornada confirmados para el local, "
+                    "no admiten una solución. Revisa bloqueos, solapamientos, cobertura y personas disponibles."
+                    if labor is not None else
+                    "Las restricciones combinadas no admiten una solución. Revisa bloqueos, solapamientos y cobertura.")})
         return {"applicationStatus": status_name, "solverStatus": status_name, "publishable": False, "assignments": [], "diagnostics": diagnostics}
 
     assignments = [{"candidateId": c["id"], "employeeId": c["employeeId"], "date": c["date"]}
                    for c in eligible if solver.value(vars_by_id[c["id"]])]
-    pending = list(dict.fromkeys([*snapshot.get("pending", []), "descansos aplicables",
+    pending = list(dict.fromkeys([*snapshot.get("pending", []),
+                                  *(["descansos aplicables"] if labor is None else []),
                                   "cómputo contractual completo", "cualificación", "festivos",
                                   "equidad histórica", "autorización y vigencia de datos",
                                   "ausencias aprobadas", "compromisos de otros locales"]))
     return {"applicationStatus": "PROPUESTA_PARCIAL", "solverStatus": status_name, "publishable": False,
             "assignments": assignments, "diagnostics": [], "objectiveValue": solver.objective_value,
-            "scope": {"validated": ["cobertura", "solapamientos", "bloqueos", "indisponibilidad explícita"],
+            "scope": {"validated": ["cobertura", "solapamientos", "bloqueos", "indisponibilidad explícita",
+                                   *((labor or {}).get("applied") or [])],
                       "pending": pending}}
 

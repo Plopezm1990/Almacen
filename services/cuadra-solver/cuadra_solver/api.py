@@ -166,6 +166,31 @@ async def _rpc(client: httpx.AsyncClient, base: str, anon_key: str, token: str,
     return result
 
 
+async def _rpc_optional(client: httpx.AsyncClient, base: str, anon_key: str, token: str,
+                        name: str, params: dict) -> dict | None:
+    """Como `_rpc`, pero devuelve None si la función aún no existe en la base (404).
+
+    Así el servicio sigue funcionando contra una base sin la fase 4: los
+    descansos quedan pendientes en la propuesta. Cualquier otro error se propaga.
+    """
+    response = await client.post(f"{base}/rest/v1/rpc/{name}", headers={
+        "apikey": anon_key, "Authorization": f"Bearer {token}", "Content-Type": "application/json",
+    }, json=params)
+    if response.status_code == 404:
+        return None
+    if response.status_code in (401, 403):
+        raise HTTPException(403, "La sesión no tiene permiso para leer este local.")
+    if response.is_error:
+        raise HTTPException(502, f"No se pudieron leer datos autorizados de CUADRA PRO ({name}).")
+    try:
+        result = response.json()
+    except ValueError as exc:
+        raise HTTPException(502, "Supabase devolvió una respuesta no válida.") from exc
+    if not isinstance(result, dict):
+        raise HTTPException(502, "Supabase devolvió una estructura no válida.")
+    return result
+
+
 @app.get("/health")
 async def health() -> dict[str, str]:
     return {"service": "cuadra-pro-proposals", "status": "ready"}
@@ -234,7 +259,11 @@ async def generate_proposal(
                            {"p_empresa_id": request.empresa_id, "p_local_id": request.local_id})
         team_task = _rpc(client, base, anon_key, token, "cp_leer_equipo_planificacion", args)
         rota_task = _rpc(client, base, anon_key, token, "cp_leer_cuadrante", args)
-        config_result, team_result, rota_result = await asyncio.gather(config_task, team_task, rota_task)
+        rules_task = _rpc_optional(client, base, anon_key, token, "cp_leer_reglas_aplicables", {
+            "p_empresa_id": request.empresa_id, "p_local_id": request.local_id,
+            "p_desde": request.fecha_inicio.isoformat(), "p_hasta": request.fecha_fin.isoformat()})
+        config_result, team_result, rota_result, rules_result = await asyncio.gather(
+            config_task, team_task, rota_task, rules_task)
 
     employees = team_result.get("empleados")
     if not config_result.get("existe") or not isinstance(employees, list) or not employees:
@@ -244,6 +273,7 @@ async def generate_proposal(
             _run_limited, build_snapshot, fecha_inicio=request.fecha_inicio.isoformat(), fecha_fin=request.fecha_fin.isoformat(),
             zona_horaria=config_result.get("zonaHoraria", "Europe/Madrid"),
             configuracion=config_result.get("configuracion", {}), empleados=employees,
+            reglas_laborales=rules_result,
         )
     except InputError as exc:
         raise HTTPException(422, str(exc)) from exc

@@ -57,7 +57,9 @@ La API lee las reglas aplicables del periodo con `cp_leer_reglas_aplicables` y s
 - no elige dos jornadas de la misma persona con menos descanso entre ellas que el mínimo;
 - en cada periodo de descanso semanal que cabe entero en las fechas, exige los días libres y un descanso seguido del mínimo.
 
-Si no recibe reglas, sigue diciendo «descansos aplicables» en lo pendiente.
+Los turnos bloqueados por el usuario no se vuelven imposibles: si ya incumplen una regla, el motor no añade esa restricción y el validador lo avisa al guardar. Para declarar la pausa en una plantilla se parte el tramo y se deja el hueco (por ejemplo, 08:00–12:00 y 12:15–16:15).
+
+Si no recibe reglas (la base aún no tiene la fase 4), sigue diciendo «descansos aplicables» en lo pendiente. Con reglas, lo pendiente nombra las reglas sin confirmar, «marco laboral del local», «descanso con los cuadrantes vecinos» (el motor no ve los cuadrantes de al lado) y «descanso semanal entre cuadrantes» si un periodo no cabe entero en las fechas.
 
 ## Pantalla
 

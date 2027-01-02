@@ -153,6 +153,113 @@ def _ineligible_reason(person: dict[str, Any], rules: list[dict[str, Any]], day:
     return None
 
 
+LABOR_LABELS = {
+    "descanso_entre_jornadas": "descanso entre jornadas",
+    "jornada_diaria_maxima": "jornada diaria máxima",
+    "pausa_jornada_continuada": "pausa en jornada continuada",
+    "descanso_semanal": "descanso semanal",
+}
+
+
+def _labor_int(params: dict[str, Any], key: str, low: int, high: int) -> int:
+    value = params.get(key) if isinstance(params, dict) else None
+    if not isinstance(value, int) or isinstance(value, bool) or value < low or value > high:
+        raise InputError("Una regla laboral confirmada tiene parámetros inválidos.")
+    return value
+
+
+def _labor_pieces(reglas: dict[str, Any] | None, code: str) -> list[dict[str, Any]]:
+    """Tramos de fechas en que una regla confirmada se aplica, como los da el servidor."""
+    if reglas is None:
+        return []
+    pieces = []
+    for item in reglas.get("reglas") or []:
+        if not isinstance(item, dict) or item.get("codigo") != code:
+            continue
+        pieces.append({**item, "_desde": _iso_day(str(item.get("desde"))), "_hasta": _iso_day(str(item.get("hasta"))),
+                       "_vigente": _iso_day(str(item.get("vigenteDesde") or item.get("desde")))})
+    return pieces
+
+
+def _labor_rule(reglas: dict[str, Any] | None, code: str, day: date) -> dict[str, Any] | None:
+    for piece in _labor_pieces(reglas, code):
+        if piece["_desde"] <= day <= piece["_hasta"]:
+            return piece.get("parametros") or {}
+    return None
+
+
+def _labor_reason(reglas: dict[str, Any] | None, day: date, segments: list[dict[str, Any]]) -> str | None:
+    """Jornada diaria máxima y pausa en jornada continuada, igual que el validador del servidor."""
+    maximum = _labor_rule(reglas, "jornada_diaria_maxima", day)
+    if maximum is not None:
+        limit = _labor_int(maximum, "minutosMaximos", 1, 1440)
+        if sum(int(segment.get("effectiveMinutes", 0)) for segment in segments) > limit:
+            return "supera_jornada_diaria"
+    pause = _labor_rule(reglas, "pausa_jornada_continuada", day)
+    if pause is not None:
+        threshold = _labor_int(pause, "umbralMinutos", 1, 1440)
+        minimum = _labor_int(pause, "pausaMinutos", 1, 240)
+        ordered = sorted(((datetime.fromisoformat(s["start"]), datetime.fromisoformat(s["end"]),
+                           int(s.get("breakMinutes", 0))) for s in segments), key=lambda item: item[0])
+        blocks: list[list[Any]] = []
+        for begin, finish, breaks in ordered:
+            gap = (begin - blocks[-1][1]).total_seconds() / 60 if blocks else None
+            if gap is not None and gap < minimum:
+                blocks[-1][1] = max(blocks[-1][1], finish)
+                blocks[-1][2] += breaks + max(gap, 0)
+            else:
+                blocks.append([begin, finish, breaks])
+        for begin, finish, pauses in blocks:
+            if (finish - begin).total_seconds() / 60 > threshold and pauses < minimum:
+                return "sin_pausa_minima"
+    return None
+
+
+def _labor_rules_snapshot(reglas: dict[str, Any], start: date, end: date, zone: ZoneInfo) -> tuple[dict, list[str]]:
+    """Reglas que el motor modela y lo que queda pendiente fuera de su alcance."""
+    pending: list[str] = []
+    for code in reglas.get("pendientes") or []:
+        if code in LABOR_LABELS:
+            pending.append(LABOR_LABELS[code])
+        elif code == "marco":
+            pending.append("marco laboral del local")
+    rest_between = {}
+    for piece in _labor_pieces(reglas, "descanso_entre_jornadas"):
+        minutes = _labor_int(piece.get("parametros") or {}, "minutosMinimos", 1, 2880)
+        day = max(piece["_desde"], start)
+        while day <= min(piece["_hasta"], end):
+            rest_between[day.isoformat()] = minutes
+            day += timedelta(days=1)
+    if rest_between:
+        pending.append("descanso con los cuadrantes vecinos")
+    weekly = []
+    partial = False
+    for piece in _labor_pieces(reglas, "descanso_semanal"):
+        params = piece.get("parametros") or {}
+        period = _labor_int(params, "periodoDias", 7, 14)
+        if period not in (7, 14):
+            raise InputError("Una regla laboral confirmada tiene parámetros inválidos.")
+        free_days = _labor_int(params, "diasLibresMinimos", 0, period)
+        continuous = _labor_int(params, "minutosContinuosMinimos", 0, period * 1440)
+        cursor = piece["_vigente"] - timedelta(days=piece["_vigente"].isoweekday() - 1)
+        while cursor <= end:
+            last = cursor + timedelta(days=period - 1)
+            if last >= start and cursor <= piece["_hasta"] and last >= piece["_desde"]:
+                if start <= cursor and last <= end and piece["_desde"] <= cursor and last <= piece["_hasta"]:
+                    weekly.append({"start": cursor.isoformat(), "days": period, "freeDaysMin": free_days,
+                                   "continuousMinutesMin": continuous,
+                                   "windowStart": _local_instant(cursor, 0, zone).isoformat(),
+                                   "windowEnd": _local_instant(cursor + timedelta(days=period), 0, zone).isoformat()})
+                else:
+                    partial = True
+            cursor += timedelta(days=period)
+    if partial:
+        pending.append("descanso semanal entre cuadrantes")
+    applied = sorted({LABOR_LABELS[item.get("codigo")] for item in reglas.get("reglas") or []
+                      if isinstance(item, dict) and item.get("codigo") in LABOR_LABELS})
+    return {"restBetween": rest_between, "weeklyRest": weekly, "applied": applied}, pending
+
+
 def build_snapshot(
     *,
     fecha_inicio: str,
@@ -164,6 +271,7 @@ def build_snapshot(
     locked: dict[str, str | None] | None = None,
     incumbent: dict[str, str] | None = None,
     change_weight: int = 50,
+    reglas_laborales: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Construye candidates/needs para `engine.solve` a partir de datos RPC.
 
@@ -172,6 +280,9 @@ def build_snapshot(
     servidor (la regla de fecha sustituye a la semanal del mismo tipo) y las
     ventanas positivas obligatorias y los puestos cualificados descartan
     jornadas. Las preferencias no se usan como restricción.
+
+    `reglas_laborales` es la respuesta de `cp_leer_reglas_aplicables`: solo
+    reglas confirmadas por el local. Sin ella, los descansos quedan pendientes.
     """
     start, end = _iso_day(fecha_inicio), _iso_day(fecha_fin)
     if end < start or (end - start).days > 30:
@@ -182,6 +293,9 @@ def build_snapshot(
         raise InputError("La zona horaria configurada no está disponible.") from exc
     if not isinstance(configuracion, dict) or not isinstance(empleados, list):
         raise InputError("Faltan configuración o equipo del local.")
+    if reglas_laborales is not None and (not isinstance(reglas_laborales, dict)
+                                         or not isinstance(reglas_laborales.get("reglas", []), list)):
+        raise InputError("Las reglas laborales del local tienen un formato inválido.")
     templates = configuracion.get("plantillas")
     raw_needs = configuracion.get("necesidades")
     if not isinstance(templates, list) or not isinstance(raw_needs, list) or not raw_needs:
@@ -322,7 +436,8 @@ def build_snapshot(
                 proposal = {"id": f"{employee_id}|{day.isoformat()}|{template['id']}|{digest}",
                             "employeeId": employee_id, "date": day.isoformat(),
                             "templateId": str(template["id"]), "segments": segments}
-                reason = _ineligible_reason(person, all_rules.get(employee_id) or [], day, segments, zone)
+                reason = (_ineligible_reason(person, all_rules.get(employee_id) or [], day, segments, zone)
+                          or _labor_reason(reglas_laborales, day, segments))
                 if reason:
                     proposal["eligible"] = False
                     proposal["ineligibleReason"] = reason
@@ -331,14 +446,18 @@ def build_snapshot(
     qualification_pending = any(not _qualified_posts(person) for person in employees.values())
     absences_received = all("ausencias" in person for person in employees.values())
     absences_unreadable = any(not _absence_ranges(person)[1] for person in employees.values())
-    return {"candidates": candidates, "needs": needs, "unavailable": unavailable,
+    labor_extra: dict[str, Any] = {}
+    labor_pending = ["descansos aplicables"]
+    if reglas_laborales is not None:
+        labor_extra["laborRules"], labor_pending = _labor_rules_snapshot(reglas_laborales, start, end, zone)
+    return {**labor_extra, "candidates": candidates, "needs": needs, "unavailable": unavailable,
             "locked": locked or {}, "incumbent": incumbent or {}, "changeWeight": change_weight,
             "source": {"zone": zona_horaria, "start": start.isoformat(), "end": end.isoformat(),
                        "templateCount": len(valid_templates), "employeeCount": len(employees)},
             "pending": [*(["disponibilidad no recibida"] if not availability_received else []),
                         *(["ausencias no recibidas"] if not absences_received else []),
                         *(["ausencias de Personal"] if absences_unreadable else []),
-                        "preferencias", "descansos aplicables",
+                        "preferencias", *labor_pending,
                         "cómputo contractual completo", *(["cualificación"] if qualification_pending else []),
                         "festivos", "equidad histórica", "autorización y vigencia de datos"]}
 

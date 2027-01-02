@@ -253,6 +253,8 @@ begin
            and x->>'desde'=w::text and x->>'hasta'=(w+6)::text and (x->'parametros'->>'minutosMinimos')::int=720)
     and (select count(*)=1 from jsonb_array_elements(r->'reglas') x where x->>'codigo'='jornada_diaria_maxima'
            and x->>'desde'=w::text and x->>'hasta'=(w+13)::text), r::text);
+  perform cpdes.ok('L35b aplicables: cada tramo dice desde cuándo rige la regla, aunque el periodo empiece después',
+    (select bool_and(x->>'vigenteDesde'=(w-30)::text) from jsonb_array_elements(r->'reglas') x), r::text);
   perform cpdes.ok('L36 aplicables: lo no cubierto y lo pendiente queda en «pendientes»',
     (r->'pendientes') ? 'descanso_entre_jornadas' and (r->'pendientes') ? 'pausa_jornada_continuada'
     and (r->'pendientes') ? 'descanso_semanal' and not ((r->'pendientes') ? 'jornada_diaria_maxima')
