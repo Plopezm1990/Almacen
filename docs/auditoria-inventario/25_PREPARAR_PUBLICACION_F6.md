@@ -1,6 +1,6 @@
 # 25 · Preparar la publicación del resumen diario (fase 6, entrega 2)
 
-Fecha: 02/01/2027. Estado: **preparado, sin aplicar en producción**. No se ha tocado QA-A1.
+Fecha: 02/01/2027. Estado: **aplicado en producción el 02/01/2027** (ver «Aplicación en producción»). No se ha tocado QA-A1.
 
 Plan: [23](23_PLAN_FASE_6.md). Avance y prueba en QA: [24](24_AVANCE_FASE_6.md).
 Paquete: `supabase/production-migrations/inventario-fase6/` (README con todas las huellas).
@@ -124,6 +124,22 @@ Script y registro (no van al repositorio): `ensayo.sh`, `stubs.sql` y `ensayo.lo
   no pasa.
 - Este documento nombra las dos migraciones con su huella, la previa, la posterior, el deshacer, la función sin JWT y
   la clave de Vault que se pone a mano.
+
+## Aplicación en producción (02/01/2027)
+
+Con autorización del propietario («Aplicar en producción»). Pasos en el orden del plan:
+
+| Paso | Resultado |
+|---|---|
+| 1. Previa (otra vez, justo antes) | Todo `true`. 1 tarea programada, 1 suscripción push. Última migración `20270102105618`. |
+| 2. `20270102100000_f6_avisos_diarios.sql` | Aplicada tal cual. Queda como `20270102120828 f6_avisos_diarios`. |
+| 3. `20270102120000_f6_avisos_diarios_local_activo.sql` | Aplicada tal cual. Queda como `20270102120851 f6_avisos_diarios_local_activo`. |
+| 4. Posterior | Todo `true`, con las siete huellas de QA. `direccion_puesta` = `no`, `locales_configurados` = 0, 2 tareas programadas. |
+| 5. Función `avisos-diarios` | Desplegada, versión 1, `verify_jwt` false. Los tres archivos desplegados son los del repositorio. |
+| 6. `inv_avisos_diarios_url` en Vault | Creada con la dirección de la función de producción. |
+| 7. Comprobaciones | `direccion_puesta` = `si`. Barrido: `NADA` (ningún local lo ha encendido; no llama a nada, cola de pg_net vacía). Llamada sin clave: 401 «Falta la clave del aviso.». Con clave falsa: 401 «Clave del aviso no válida.» (esto dice también que las claves VAPID están puestas: sin ellas daría 500). GET: 405. |
+
+El programa publicado no ha cambiado. La tarjeta «Resumen diario al móvil» ya puede leer y guardar su configuración.
 
 ## Después de producción
 

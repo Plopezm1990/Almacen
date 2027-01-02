@@ -5,7 +5,7 @@ elija el Propietario o el Encargado, con lo que hay que mirar: productos bajo m�
 caducar y mermas por aprobar. Apagado por defecto. Si no hay nada que contar, no se envía nada.
 
 **Estado: aplicado en QA el 02/01/2027, con la prueba del servidor de punta a punta en verde
-(`docs/auditoria-inventario/24_AVANCE_FASE_6.md`). Sin aplicar en producción.**
+(`docs/auditoria-inventario/24_AVANCE_FASE_6.md`). Aplicado en producción el 02/01/2027: las dos migraciones, la función `avisos-diarios` (versión 1, sin JWT) y la dirección en Vault.**
 Plan de publicación: `docs/auditoria-inventario/25_PREPARAR_PUBLICACION_F6.md`.
 
 ## Qué hace

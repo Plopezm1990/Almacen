@@ -5,7 +5,7 @@ Plan: [23_PLAN_FASE_6.md](23_PLAN_FASE_6.md).
 | Entrega | Qué es | Estado |
 |---|---|---|
 | 1 | Reposición que resta lo ya pedido (INV-26) | Hecha en la rama. Prueba `tests/inventario/f6e1-reposicion-runtime.mjs` en verde. Sin migración. |
-| 2 | Resumen diario al móvil | Hecha en la rama. En QA (02/01/2027): migración y arreglo aplicados, función desplegada y prueba del servidor de punta a punta en verde. Falta la prueba en pantalla en QA-A2. Publicación en producción preparada ([25](25_PREPARAR_PUBLICACION_F6.md)): previa en producción en verde y ensayo en la copia local. Sin aplicar en producción. |
+| 2 | Resumen diario al móvil | Hecha en la rama. En QA (02/01/2027): migración y arreglo aplicados, función desplegada y prueba del servidor de punta a punta en verde. Falta la prueba en pantalla en QA-A2. En producción (02/01/2027, [25](25_PREPARAR_PUBLICACION_F6.md)): migración y arreglo aplicados, función desplegada sin JWT y dirección en Vault; posterior en verde, barrido «NADA» y llamada sin clave 401. Nadie lo ha encendido todavía. |
 | 3 | Lector de códigos en iPhone y Android (INV-34) | Hecha en la rama. Prueba `tests/inventario/f6e3-lector-codigos-runtime.mjs` en verde y comprobación en Chromium con cámara falsa. Sin migración. Falta probarlo en un iPhone y un Android de verdad. |
 
 ## Entrega 1: reposición
