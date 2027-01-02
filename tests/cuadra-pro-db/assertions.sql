@@ -10,8 +10,9 @@ begin
     from pg_class c join pg_namespace n on n.oid=c.relnamespace
     where n.nspname='public' and c.relname like 'cp_%' and c.relkind='r';
   -- 16 del paquete inicial + 2 de la fase 2B (cualificaciones y su historial)
-  -- + 2 de la fase 3 (solicitudes de ausencia y sus eventos).
-  if v_tablas <> 20 then raise exception 'cuadra_test_tablas_esperadas_20_recibidas_%',v_tablas; end if;
+  -- + 2 de la fase 3 (solicitudes de ausencia y sus eventos)
+  -- + 2 de la fase 4 (marco laboral del local e historial de reglas laborales).
+  if v_tablas <> 22 then raise exception 'cuadra_test_tablas_esperadas_22_recibidas_%',v_tablas; end if;
 
   select count(*) into v_rls
     from pg_class c join pg_namespace n on n.oid=c.relnamespace
