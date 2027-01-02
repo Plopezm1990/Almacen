@@ -3,7 +3,8 @@
 # Crea el clúster, aplica preludio, fixture, las migraciones CUADRA PRO, assertions.sql
 # las pruebas P0 de aceptación (secuenciales y concurrentes) y las de la fase 2
 # (validador-fase2.sql), las de la fase 3 (ausencias-fase3.sql) y las de la fase 4
-# (descansos-fase4.sql) y de la fase 5 (publicacion-fase5.sql y publicacion-concurrente.sql).
+# (descansos-fase4.sql), de la fase 5 (publicacion-fase5.sql y publicacion-concurrente.sql)
+# y de la fase 6 (control-horas-fase6.sql).
 # Al terminar lo borra.
 # Nunca apunta a QA ni a producción: solo usa un socket Unix local propio.
 set -euo pipefail
@@ -43,6 +44,9 @@ if [ -f "$RAIZ/tests/cuadra-pro-db/descansos-fase4.sql" ]; then
 fi
 if [ -f "$RAIZ/tests/cuadra-pro-db/publicacion-fase5.sql" ]; then
   "${Q[@]}" -P pager=off -f "$RAIZ/tests/cuadra-pro-db/publicacion-fase5.sql"
+fi
+if [ -f "$RAIZ/tests/cuadra-pro-db/control-horas-fase6.sql" ]; then
+  "${Q[@]}" -P pager=off -f "$RAIZ/tests/cuadra-pro-db/control-horas-fase6.sql"
 fi
 if [ -f "$RAIZ/tests/cuadra-pro-db/publicacion-concurrente.sql" ]; then
   "${Q[@]}" -P pager=off -v socket="$DIR" -v puerto="$PUERTO" -f "$RAIZ/tests/cuadra-pro-db/publicacion-concurrente.sql"

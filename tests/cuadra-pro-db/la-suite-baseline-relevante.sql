@@ -354,3 +354,15 @@ $function$;
 
 revoke all on function public.pm13_registrar_ausencia(text,text,text,text,text,date,date,text) from public, anon;
 grant execute on function public.pm13_registrar_ausencia(text,text,text,text,text,date,date,text) to authenticated;
+
+-- Personal · registro horario (PM13-P03). Misma forma que public.fichajes_registro en QA y
+-- producción: la hora va en «datos» (hora local del local desde Q19). RLS activado; los casos de
+-- prueba insertan los fichajes como propietario de la base.
+create table public.fichajes_registro (
+  id text primary key,
+  fecha date not null,
+  datos jsonb not null default '{}'::jsonb,
+  creado_en timestamptz not null default now()
+);
+alter table public.fichajes_registro enable row level security;
+revoke all on table public.fichajes_registro from anon, authenticated;
