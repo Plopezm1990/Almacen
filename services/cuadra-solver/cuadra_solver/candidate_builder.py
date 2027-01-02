@@ -1,0 +1,257 @@
+"""Construye el dominio de jornadas desde configuración real del local.
+
+No inventa horarios. Las plantillas deben tener entrada/salida por tramo y
+duración declarada. Las horas DST ambiguas o inexistentes bloquean el periodo.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+from datetime import date, datetime, time, timedelta, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from typing import Any
+
+from .engine import InputError
+
+
+def _iso_day(value: str) -> date:
+    try:
+        parsed = date.fromisoformat(value)
+    except (TypeError, ValueError) as exc:
+        raise InputError("El periodo debe usar fechas ISO AAAA-MM-DD.") from exc
+    if parsed.isoformat() != value:
+        raise InputError("El periodo debe usar fechas ISO AAAA-MM-DD.")
+    return parsed
+
+
+def _minutes(value: str) -> int:
+    if not isinstance(value, str) or len(value) != 5 or value[2] != ":":
+        raise InputError("Cada tramo de plantilla necesita horas HH:MM completas.")
+    try:
+        hour, minute = (int(piece) for piece in value.split(":"))
+        time(hour, minute)
+    except (ValueError, TypeError) as exc:
+        raise InputError("La hora de una plantilla no es válida.") from exc
+    return hour * 60 + minute
+
+
+def _local_instant(day: date, minute_of_day: int, zone: ZoneInfo) -> datetime:
+    local_day = day + timedelta(days=minute_of_day // 1440)
+    minute = minute_of_day % 1440
+    naive = datetime.combine(local_day, time(minute // 60, minute % 60))
+    possibilities = []
+    for fold in (0, 1):
+        aware = naive.replace(tzinfo=zone, fold=fold)
+        round_trip = aware.astimezone(timezone.utc).astimezone(zone).replace(tzinfo=None)
+        if round_trip == naive:
+            instant = aware.astimezone(timezone.utc)
+            if instant not in possibilities:
+                possibilities.append(instant)
+    if not possibilities:
+        raise InputError(f"HORA_LOCAL_INEXISTENTE: {naive:%d/%m/%Y %H:%M} no existe por el cambio horario.")
+    if len(possibilities) > 1:
+        raise InputError(f"HORA_LOCAL_AMBIGUA: {naive:%d/%m/%Y %H:%M} se repite por el cambio horario.")
+    return possibilities[0]
+
+
+def _active(rule: dict[str, Any], base_day: date) -> bool:
+    start = rule.get("vigenteDesde")
+    end = rule.get("vigenteHasta")
+    if start and base_day < _iso_day(str(start)):
+        return False
+    if end and base_day > _iso_day(str(end)):
+        return False
+    if rule.get("fecha"):
+        return _iso_day(str(rule["fecha"])) == base_day
+    return rule.get("diaSemana") == base_day.isoweekday()
+
+
+def _rule_interval(rule: dict[str, Any], base_day: date, zone: ZoneInfo) -> tuple[datetime, datetime]:
+    start = rule.get("minutoInicio")
+    end = rule.get("minutoFin")
+    if start is None and end is None:
+        start, end = 0, 1440
+    if not isinstance(start, int) or not isinstance(end, int) or start < 0 or start > 1439 or end <= start or end > 2879:
+        raise InputError("La disponibilidad contiene un intervalo de horas inválido.")
+    return _local_instant(base_day, start, zone), _local_instant(base_day, end, zone)
+
+
+def build_snapshot(
+    *,
+    fecha_inicio: str,
+    fecha_fin: str,
+    zona_horaria: str,
+    configuracion: dict[str, Any],
+    empleados: list[dict[str, Any]],
+    disponibilidades: dict[str, list[dict[str, Any]]] | None = None,
+    locked: dict[str, str | None] | None = None,
+    incumbent: dict[str, str] | None = None,
+    change_weight: int = 50,
+) -> dict[str, Any]:
+    """Construye candidates/needs para `engine.solve` a partir de datos RPC.
+
+    El backend aún debe autorizar los datos y aportar los empleados mediante
+    RPC. Las ventanas positivas se conservan como pendientes; no se usan como
+    restricción obligatoria hasta definir precedencia de reglas coincidentes.
+    """
+    start, end = _iso_day(fecha_inicio), _iso_day(fecha_fin)
+    if end < start or (end - start).days > 30:
+        raise InputError("El periodo debe durar entre uno y 31 días.")
+    try:
+        zone = ZoneInfo(zona_horaria)
+    except (ZoneInfoNotFoundError, TypeError) as exc:
+        raise InputError("La zona horaria configurada no está disponible.") from exc
+    if not isinstance(configuracion, dict) or not isinstance(empleados, list):
+        raise InputError("Faltan configuración o equipo del local.")
+    templates = configuracion.get("plantillas")
+    raw_needs = configuracion.get("necesidades")
+    if not isinstance(templates, list) or not isinstance(raw_needs, list) or not raw_needs:
+        raise InputError("DATOS_INCOMPLETOS: configura jornadas con horas exactas y necesidades de cobertura.")
+    employees = {str(person.get("id")): person for person in empleados if isinstance(person, dict) and person.get("id")}
+    if not employees:
+        raise InputError("DATOS_INCOMPLETOS: no hay trabajadores autorizados para el periodo.")
+    if len(employees) > 500 or len(templates) > 100 or len(raw_needs) > 200:
+        raise InputError("El local supera el máximo de trabajadores, plantillas o necesidades admitido para este periodo.")
+
+    candidates: list[dict[str, Any]] = []
+    valid_templates = []
+    for template in templates:
+        if not isinstance(template, dict) or not template.get("id"):
+            continue
+        durations = template.get("duracionesMinutos")
+        windows = template.get("tramosHorarios")
+        if not isinstance(durations, list) or not isinstance(windows, list) or not durations or len(durations) != len(windows):
+            continue
+        parsed = []
+        for duration, window in zip(durations, windows, strict=True):
+            if not isinstance(duration, int) or isinstance(duration, bool) or duration <= 0 or not isinstance(window, dict):
+                raise InputError(f"DATOS_INCOMPLETOS: la plantilla {template.get('nombre', template['id'])} tiene un tramo sin configurar.")
+            start_day = window.get("inicioDia", 0)
+            end_day = window.get("finDia")
+            if not isinstance(start_day, int) or isinstance(start_day, bool) or start_day not in (0, 1, 2):
+                raise InputError("El día de entrada de una plantilla debe ser el día base, el siguiente o el posterior.")
+            if end_day is not None and (not isinstance(end_day, int) or isinstance(end_day, bool) or end_day not in (0, 1, 2)):
+                raise InputError("El día de salida de una plantilla debe ser el día base, el siguiente o el posterior.")
+            minute_start = start_day * 1440 + _minutes(window.get("inicio"))
+            minute_end_clock = _minutes(window.get("fin"))
+            minute_end = (end_day * 1440 + minute_end_clock) if end_day is not None else start_day * 1440 + minute_end_clock
+            if end_day is None and minute_end <= minute_start:
+                minute_end += 1440  # Backward compatibility with legacy overnight templates.
+            if parsed and start_day == 0 and minute_start < parsed[-1][1] and window.get("inicioDia") is None:
+                raise InputError("DATOS_INCOMPLETOS: indica explícitamente el día de inicio de un tramo partido después de medianoche.")
+            if not parsed and start_day != 0:
+                raise InputError("El primer tramo de una jornada debe comenzar en la fecha asignada.")
+            if minute_end <= minute_start:
+                raise InputError("La salida de un tramo debe ser posterior a su entrada.")
+            if minute_end-minute_start > 1440:
+                raise InputError("Un tramo candidato no puede superar 24 horas.")
+            if minute_end - minute_start != duration:
+                raise InputError(f"La plantilla {template.get('nombre', template['id'])} declara {duration} min, pero sus horas cubren {minute_end-minute_start} min.")
+            parsed.append((minute_start, minute_end, duration))
+        for previous, current in zip(parsed, parsed[1:]):
+            if current[0] < previous[1]:
+                raise InputError(f"Los tramos de la plantilla {template.get('nombre', template['id'])} se solapan o están desordenados.")
+        valid_templates.append((template, parsed))
+    if not valid_templates:
+        raise InputError("DATOS_INCOMPLETOS: define horas de entrada y salida en al menos una plantilla.")
+    candidate_count = (end - start).days + 1
+    candidate_count *= len(valid_templates) * len(employees)
+    if candidate_count > 20000:
+        raise InputError("La generación supera 20.000 combinaciones de jornadas. Reduce plantillas, periodo o equipo.")
+
+    needs: list[dict[str, Any]] = []
+    for need_index, need in enumerate(raw_needs):
+        if not isinstance(need, dict):
+            raise InputError("Hay una necesidad de cobertura mal configurada.")
+        day = need.get("diaSemana")
+        minimum_raw = need.get("minimo")
+        maximum_raw = need.get("maximo")
+        if (not isinstance(day, int) or isinstance(day, bool)
+                or not isinstance(minimum_raw, int) or isinstance(minimum_raw, bool)
+                or (maximum_raw not in (None, "") and (not isinstance(maximum_raw, int) or isinstance(maximum_raw, bool)))):
+            raise InputError("Una franja de cobertura tiene día o cantidad no entera.")
+        day_number = day
+        minimum = minimum_raw
+        maximum = None if maximum_raw in (None, "") else maximum_raw
+        if day_number < 1 or day_number > 7:
+            raise InputError("El día de una franja debe estar entre lunes y domingo.")
+        begin, finish = _minutes(need.get("desde")), _minutes(need.get("hasta"))
+        if finish <= begin or minimum < 0 or (maximum is not None and maximum < minimum):
+            raise InputError("Una franja de cobertura tiene horas o límites inválidos.")
+        for day in (start + timedelta(days=i) for i in range((end-start).days+1)):
+            if day.isoweekday() != day_number:
+                continue
+            need_start = _local_instant(day, begin, zone)
+            need_end = _local_instant(day, finish, zone)
+            needs.append({"id": f"need-{need_index}-{day.isoformat()}", "start": need_start.isoformat(),
+                          "end": need_end.isoformat(), "position": need.get("puesto") or None,
+                          "minimum": minimum, "maximum": maximum})
+    if not needs:
+        raise InputError("DATOS_INCOMPLETOS: las necesidades configuradas no coinciden con las fechas del periodo.")
+
+    availability_received = disponibilidades is not None or all("disponibilidades" in person for person in employees.values())
+    all_rules = disponibilidades if disponibilidades is not None else {
+        employee_id: person.get("disponibilidades", []) for employee_id, person in employees.items()
+    }
+    unavailable: list[dict[str, str]] = []
+    max_extension_days = max(((segment[1]-1)//1440 for _, parsed in valid_templates for segment in parsed), default=0)
+    horizon_start = _local_instant(start, 0, zone)
+    horizon_end = _local_instant(end + timedelta(days=max_extension_days+1), 0, zone)
+    for employee_id, rules in all_rules.items():
+        for rule in rules:
+            if rule.get("tipo") != "obligatoria" or rule.get("disponible") is not False:
+                continue
+            for base_day in (start + timedelta(days=i) for i in range(-1, (end-start).days+max_extension_days+1)):
+                if not _active(rule, base_day):
+                    continue
+                interval_start, interval_end = _rule_interval(rule, base_day, zone)
+                if interval_start < horizon_end and interval_end > horizon_start:
+                    unavailable.append({"employeeId": str(employee_id), "start": interval_start.isoformat(), "end": interval_end.isoformat()})
+
+    for day in (start + timedelta(days=i) for i in range((end-start).days+1)):
+        for template, parsed in valid_templates:
+            for employee_id, person in employees.items():
+                if "adscripciones" in person:
+                    adscripciones = person.get("adscripciones")
+                    if not isinstance(adscripciones, list):
+                        raise InputError("La adscripción de un trabajador tiene un formato inválido.")
+                    active_here = False
+                    for membership in adscripciones:
+                        if not isinstance(membership, dict) or not membership.get("desde"):
+                            raise InputError("La vigencia de una adscripción está incompleta.")
+                        membership_start = _iso_day(str(membership["desde"]))
+                        membership_end = _iso_day(str(membership["hasta"])) if membership.get("hasta") else None
+                        if membership_start <= day and (membership_end is None or membership_end >= day):
+                            active_here = True
+                            break
+                    if not active_here:
+                        continue
+                employee_position = person.get("puesto")
+                template_position = template.get("puesto")
+                position = template_position or employee_position
+                segments = []
+                for minute_start, minute_end, duration in parsed:
+                    actual_start = _local_instant(day, minute_start, zone)
+                    actual_end = _local_instant(day, minute_end, zone)
+                    elapsed = int((actual_end - actual_start).total_seconds() // 60)
+                    if elapsed != duration:
+                        raise InputError(f"CAMBIO_HORARIO_DURACION: la plantilla {template.get('nombre', template['id'])} suma {duration} min, pero en {day:%d/%m/%Y} el tiempo real transcurrido es {elapsed} min.")
+                    segments.append({"start": actual_start.isoformat(), "end": actual_end.isoformat(),
+                                     "position": position, "breakMinutes": 0, "effectiveMinutes": duration})
+                # The identity includes the resolved instants and job so a locked
+                # or incumbent shift cannot silently inherit changed template hours.
+                fingerprint = json.dumps(segments, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+                digest = hashlib.sha256(fingerprint.encode("utf-8")).hexdigest()[:16]
+                candidates.append({"id": f"{employee_id}|{day.isoformat()}|{template['id']}|{digest}",
+                                   "employeeId": employee_id, "date": day.isoformat(),
+                                   "templateId": str(template["id"]), "segments": segments})
+
+    return {"candidates": candidates, "needs": needs, "unavailable": unavailable,
+            "locked": locked or {}, "incumbent": incumbent or {}, "changeWeight": change_weight,
+            "source": {"zone": zona_horaria, "start": start.isoformat(), "end": end.isoformat(),
+                       "templateCount": len(valid_templates), "employeeCount": len(employees)},
+            "pending": [*(["disponibilidad no recibida"] if not availability_received else []),
+                        "disponibilidad positiva", "preferencias", "descansos aplicables",
+                        "cómputo contractual completo", "cualificación", "festivos", "equidad histórica",
+                        "autorización y vigencia de datos"]}
+

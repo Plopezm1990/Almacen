@@ -3,3 +3,12 @@ node_modules/
 
 # Credenciales de ensayo de QA: viven solo en el ordenador, nunca en git.
 *.local.md
+
+__pycache__/
+.pytest_cache/
+.venv/
+.env
+.env.*
+!.env.example
+!**/.env.example
+*.egg-info/
