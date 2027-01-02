@@ -65,7 +65,9 @@ assert.match(api, /cp_guardar_propuesta/);
 assert.match(api, /_assignments_for_storage/);
 assert.match(api, /@app\.get\("\/v1\/mi-cuadrante"\)/);
 assert.match(api, /cp_leer_mi_cuadrante_publicado/);
-assert.match(app, /params\.get\("vista"\) === "mi-cuadrante"/);
+// Fase 1: la vista llega del marco de La Suite (data-vista) o, en el banco de pruebas, de la dirección.
+assert.match(app, /contextValue\("vista"\) === "mi-cuadrante"/);
+assert.match(app, /const contextValue = \(key\) => String\(\(frameData \? frameData\[key\] : params\.get\(key\)\)/);
 assert.match(app, /async function loadOwnSchedule\(/);
 assert.match(app, /function renderOwnSchedule\(/);
 assert.match(app, /own-week-prev/);

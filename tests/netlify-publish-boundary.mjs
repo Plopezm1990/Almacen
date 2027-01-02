@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { lstat, readdir, readFile, readlink } from 'node:fs/promises';
 import path from 'node:path';
 import { renderHeadersForContext } from '../.github/scripts/netlify-csp.mjs';
+import { CUADRA_PRO_CONFIG_PATH, configCuadraProPublicada, textoConfigCuadraPro } from '../.github/scripts/cuadra-pro-publicacion.mjs';
 
 const root = process.cwd();
 const outName = '.netlify-dist';
@@ -21,6 +22,7 @@ const excludedRootEntries = new Set([
   'docs',
   'tools',
   'netlify.toml',
+  'services',
 ]);
 
 async function snapshot(baseDir, relative = '') {
@@ -63,10 +65,13 @@ const comparablePublished = new Map(published);
 comparablePublished.delete(generatedTailwind);
 
 const templateHeaders = await readFile(path.join(root, '_headers'), 'utf8');
-const renderedHeaders = renderHeadersForContext(templateHeaders, process.env.CONTEXT);
+// CUADRA PRO (fase 1): la build escribe la configuración del entorno y, si hay servicio, su origen en la CSP.
+const cuadraPro = configCuadraProPublicada(process.env);
+const renderedHeaders = renderHeadersForContext(templateHeaders, process.env.CONTEXT, { cuadraProApiUrl: cuadraPro.apiUrl });
 const renderedHeadersDigest = createHash('sha256').update(renderedHeaders).digest('hex');
 const expectedSource = new Map(source);
 expectedSource.set('_headers', `file:${renderedHeadersDigest}`);
+expectedSource.set(CUADRA_PRO_CONFIG_PATH, `file:${createHash('sha256').update(textoConfigCuadraPro(cuadraPro)).digest('hex')}`);
 
 assert(expectedSource.size === comparablePublished.size,
   `Publish entry count mismatch: source=${source.size}, published-static=${comparablePublished.size}`);
@@ -78,7 +83,7 @@ for (const key of comparablePublished.keys()) {
   assert(expectedSource.has(key), `Unexpected publish entry: ${key}`);
 }
 
-const forbiddenPrefixes = ['.github/','node_modules/','tests/','supabase/','source-recovery/','docs/','tools/'];
+const forbiddenPrefixes = ['.github/','node_modules/','tests/','supabase/','source-recovery/','docs/','tools/','services/'];
 for (const key of published.keys()) {
   assert(!forbiddenPrefixes.some((prefix) => key.startsWith(prefix)), `Forbidden technical path published: ${key}`);
 }

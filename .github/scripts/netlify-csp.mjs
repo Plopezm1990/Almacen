@@ -1,3 +1,5 @@
+import { origenApiCuadraPro } from './cuadra-pro-publicacion.mjs';
+
 const PROD_SUPABASE = 'https://flqercbgpgmmfaakrwkc.supabase.co';
 const QA_SUPABASE = 'https://qjqorixtkilwsndqayyx.supabase.co';
 
@@ -12,10 +14,12 @@ export function supabaseConnectSrc(context) {
   return `'self' ${httpOrigin} ${websocketOrigin(httpOrigin)}`;
 }
 
-export function renderHeadersForContext(headers, context) {
+export function renderHeadersForContext(headers, context, { cuadraProApiUrl = '' } = {}) {
+  // CUADRA PRO (fase 1): si el servicio está publicado en este entorno, solo su origen.
+  const cuadraPro = origenApiCuadraPro(cuadraProApiUrl);
   const rendered = headers.replace(
     /connect-src\s+[^;]+;/,
-    `connect-src ${supabaseConnectSrc(context)};`,
+    `connect-src ${supabaseConnectSrc(context)}${cuadraPro ? ' ' + cuadraPro : ''};`,
   );
   if (rendered === headers) {
     throw new Error('CSP_CONNECT_SRC_NOT_FOUND');

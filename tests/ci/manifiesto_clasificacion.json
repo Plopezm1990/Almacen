@@ -1,15 +1,15 @@
 {
   "schema": "la-suite-puerta-ci-inventario-v1",
-  "total_inventory": 659,
+  "total_inventory": 661,
   "expected_counts": {
-    "active_contract": 638,
+    "active_contract": 640,
     "historical_expected_fail": 1,
     "utility": 15,
     "diagnostic": 5
   },
   "expected_environment_counts": {
     "node": {
-      "active_contract": 527,
+      "active_contract": 529,
       "historical_expected_fail": 0,
       "utility": 13,
       "diagnostic": 5
@@ -3329,6 +3329,16 @@
       "path": "tests/cuadra-pro-db/cuadra-pro-postgres-contract.mjs",
       "classification": "active_contract",
       "environment": "postgres"
+    },
+    {
+      "path": "tests/cuadra-pro/p1-publicacion-config-contract.mjs",
+      "classification": "active_contract",
+      "environment": "node"
+    },
+    {
+      "path": "tests/cuadra-pro/p1-entrada-suite-runtime.mjs",
+      "classification": "active_contract",
+      "environment": "node"
     }
   ]
 }

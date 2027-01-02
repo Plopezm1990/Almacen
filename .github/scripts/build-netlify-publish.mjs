@@ -3,6 +3,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import path from 'node:path';
 import { renderHeadersForContext } from './netlify-csp.mjs';
+import { CUADRA_PRO_CONFIG_PATH, configCuadraProPublicada, textoConfigCuadraPro } from './cuadra-pro-publicacion.mjs';
 
 const execFileAsync = promisify(execFile);
 const root = process.cwd();
@@ -24,6 +25,8 @@ const excludedRootEntries = new Set([
   'docs',
   'tools',
   'netlify.toml',
+  // CUADRA PRO: el servicio Python se despliega aparte; su código no se publica en la web.
+  'services',
 ]);
 
 await rm(outDir, { recursive: true, force: true });
@@ -47,11 +50,15 @@ for (const entry of entries) {
   copied.push(entry.name);
 }
 
+// CUADRA PRO (fase 1): encendido y servicio por entorno; apagado si no hay variables.
+const cuadraPro = configCuadraProPublicada(process.env);
+await writeFile(path.join(outDir, CUADRA_PRO_CONFIG_PATH), textoConfigCuadraPro(cuadraPro), 'utf8');
+
 const publishedHeadersPath = path.join(outDir, '_headers');
 const templateHeaders = await readFile(publishedHeadersPath, 'utf8');
 await writeFile(
   publishedHeadersPath,
-  renderHeadersForContext(templateHeaders, process.env.CONTEXT),
+  renderHeadersForContext(templateHeaders, process.env.CONTEXT, { cuadraProApiUrl: cuadraPro.apiUrl }),
   'utf8',
 );
 
@@ -92,4 +99,5 @@ for (const required of [
 console.log(`NETLIFY_PUBLISH_DIR=${outName}`);
 console.log(`TAILWIND_CSS_BYTES=${css.length}`);
 console.log(`COPIED_ROOT_ENTRIES=${copied.sort().join(',')}`);
+console.log(`CUADRA_PRO=${cuadraPro.activo ? 'encendido' : 'apagado'}${cuadraPro.apiUrl ? ' con servicio' : ''}`);
 console.log(`EXCLUDED_ROOT_ENTRIES=${excluded.sort().join(',')}`);

@@ -1,10 +1,18 @@
 (() => {
   "use strict";
 
+  // Fase 1: dentro de La Suite, CUADRA PRO vive en un marco generado (srcdoc) y recibe su
+  // contexto en data-* del marco. Fuera del marco (banco de pruebas) se lee de la dirección.
+  const frameData = (() => { try { const f = window.frameElement; return f && f.dataset && f.dataset.cuadraPro === "1" ? f.dataset : null; } catch { return null; } })();
   const params = new URLSearchParams(location.search);
-  const empresaId = params.get("empresaId") || "";
-  const localId = params.get("localId") || "";
-  const ownScheduleMode = params.get("vista") === "mi-cuadrante";
+  const contextValue = (key) => String((frameData ? frameData[key] : params.get(key)) || "").trim();
+  const empresaId = contextValue("empresaId");
+  const localId = contextValue("localId");
+  const ownScheduleMode = contextValue("vista") === "mi-cuadrante";
+  if (frameData && !window.__CUADRA_PRO_API_URL) {
+    const apiUrl = contextValue("apiUrl");
+    if (/^https:\/\/[A-Za-z0-9.-]+(:\d{1,5})?(\/[A-Za-z0-9._~\/-]*)?$/.test(apiUrl)) window.__CUADRA_PRO_API_URL = apiUrl.replace(/\/+$/, "");
+  }
   const dayNames = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
   const blankDay = () => ({ abierto: false, apertura: "", cierre: "", preparacionAntesMin: 0, cierreDespuesMin: 0 });
   const emptyConfig = () => ({
@@ -111,7 +119,7 @@
       const response=await fetch(`${api}/v1/mi-cuadrante?${query}`,{headers:{Authorization:`Bearer ${token}`}});let payload={};try{payload=await response.json();}catch{}
       if(!response.ok)throw new Error(payload.detail||"No se ha podido cargar tu cuadrante.");
       if(state.ownRequestSeq===requestSeq&&state.weekStart===requestWeek)state.ownAssignments=Array.isArray(payload.asignaciones)?payload.asignaciones:[];
-    }catch(error){if(state.ownRequestSeq===requestSeq)state.notice={kind:"error",message:error?.message||"No se ha podido conectar con el servicio de cuadrantes."};}
+    }catch(error){if(state.ownRequestSeq===requestSeq)state.notice={kind:"error",message:(error?.name==="TypeError"||!error?.message)?"No se ha podido conectar con el servicio de cuadrantes. Comprueba la conexión e inténtalo otra vez.":error.message};}
     finally{if(state.ownRequestSeq===requestSeq){state.ownLoading=false;render();}}
   }
 
