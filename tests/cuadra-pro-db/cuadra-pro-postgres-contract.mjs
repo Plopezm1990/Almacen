@@ -1,0 +1,40 @@
+/**
+ * CUADRA PRO · P0 en PostgreSQL REAL y desechable.
+ * ---------------------------------------------------------------------------
+ * Lanza tests/cuadra-pro-db/run-postgres.sh, que crea un clúster temporal con
+ * socket Unix propio (nunca QA ni producción), aplica preludio, fixture, las
+ * cinco migraciones CUADRA PRO, assertions.sql, los casos secuenciales
+ * (aceptacion-propuesta.sql) y la aceptación simultánea con dos conexiones
+ * (aceptacion-concurrente.sql, con dblink). Al terminar borra el clúster.
+ *
+ * Necesita los binarios de PostgreSQL 16 o 17 (initdb, pg_ctl, psql) y la
+ * extensión dblink (postgresql-contrib). Con PG_BIN se elige la versión.
+ *
+ *   node tests/cuadra-pro-db/cuadra-pro-postgres-contract.mjs
+ */
+import { spawnSync } from 'node:child_process';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const raiz = path.resolve(fileURLToPath(new URL('../../', import.meta.url)));
+const r = spawnSync('bash', [path.join(raiz, 'tests/cuadra-pro-db/run-postgres.sh')],
+  { encoding: 'utf8', timeout: 300_000 });
+const salida = `${r.stdout ?? ''}${r.stderr ?? ''}`;
+let fallos = 0;
+const check = (nombre, ok, detalle = '') => {
+  if (!ok) fallos++;
+  console.log(`${ok ? '[OK]  ' : '[FAIL]'} ${nombre}${!ok && detalle ? ' — ' + detalle : ''}`);
+};
+const version = salida.match(/^PostgreSQL: (\S+)/m)?.[1];
+check('PostgreSQL real 16 o 17', /^1[67]\./.test(version ?? ''), version ?? 'no arrancó');
+check('cinco migraciones aplicadas', (salida.match(/^migración: 20261230/gm) ?? []).length === 5);
+check('assertions.sql', /assertions\.sql: ok/.test(salida));
+const filas = [...salida.matchAll(/^ (ok|FALLA) +\| ([^|]+?) +\|/gm)];
+const malas = filas.filter((m) => m[1] !== 'ok').map((m) => m[2]);
+check('casos secuenciales y concurrentes sin fallos', malas.length === 0, malas.join('; '));
+check('al menos 51 secuenciales + 13 concurrentes', filas.length >= 64, `filas=${filas.length}`);
+check('casos simultáneos presentes', filas.filter((m) => /^C\d /.test(m[2])).length >= 13);
+check('el guion terminó bien', r.status === 0 && /CUADRA_PRO_POSTGRES_OK/.test(salida),
+  `estado=${r.status} ${salida.split('\n').filter((l) => /ERROR/.test(l)).slice(0, 3).join(' | ')}`);
+console.log(fallos ? `FALLOS=${fallos}` : `CUADRA_PRO_P0_POSTGRES_OK postgres=${version} casos=${filas.length}`);
+process.exit(fallos ? 1 : 0);

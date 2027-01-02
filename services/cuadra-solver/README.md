@@ -59,7 +59,7 @@ python -m venv .venv
 }
 ```
 
-La instantánea de producción la construye el servicio autenticado después de comprobar el acceso mediante RPC. El navegador no envía las asignaciones al aceptar: solo envía `proposalId` y un `operationId`, y el servidor recupera el resultado registrado y vuelve a comprobar permisos y las revisiones configuradas antes de crear el borrador. La RPC de borradores también aplica sus controles de bloqueos. Pendiente de cierre antes de desplegar: la RPC de aceptación aún no compara explícitamente todas las celdas fuera del alcance con la versión base ni garantiza por sí sola el alcance parcial. El borrador sigue siendo no publicable.
+La instantánea de producción la construye el servicio autenticado después de comprobar el acceso mediante RPC. El navegador no envía las asignaciones al aceptar: solo envía `proposalId` y un `operationId`, y el servidor recupera el resultado registrado y vuelve a comprobar permisos y las revisiones configuradas antes de crear el borrador. La RPC de borradores también aplica sus controles de bloqueos. Desde el 02/01/2027 la RPC de aceptación compara además, en la misma transacción, cada celda con la versión base y rechaza cualquier cambio fuera del alcance, en turnos bloqueados o en ausencias, aunque la propuesta guardada se haya manipulado (pruebas en `tests/cuadra-pro-db/`). El borrador sigue siendo no publicable.
 
 ## API autenticada de vista previa
 

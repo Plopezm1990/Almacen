@@ -1,6 +1,6 @@
 # Traspaso completo del proyecto CUADRA PRO
 
-**Fecha de corte:** 01/01/2027
+**Fecha de corte:** 01/01/2027 · **Actualizado:** 02/01/2027 (P0 de aceptación cerrado en PostgreSQL desechable; ver sección 13)
 **Repositorio:** `Almacen-cuadra-pro`
 **Estado general:** primera base funcional de planificación y generación en desarrollo; no es una aplicación terminada ni desplegada.
 
@@ -10,7 +10,7 @@ CUADRA PRO es el módulo de planificación de turnos que se está construyendo d
 
 Ya existe una primera pantalla web integrada, migraciones de datos, RPC protegidas, fichas de disponibilidad y contrato, un cuadrante semanal editable y un servicio Python con OR-Tools CP-SAT que genera propuestas factibles. También están preparados el registro autenticado de propuestas, la aceptación idempotente como borrador y una vista semanal de autoservicio que solo consulta la versión publicada del propio empleado.
 
-El proyecto aún no está listo para uso diario real. La publicación está deliberadamente bloqueada. Antes de cerrar la generación parcial hay que reforzar la comprobación SQL de bloqueos y celdas fuera del alcance. Además, la última revisión de la migración no pudo repetirse en PostgreSQL porque el entorno dejó de permitir acceso al contenedor local. No se ha aplicado nada a QA o producción ni se ha cargado información real del establecimiento.
+El proyecto aún no está listo para uso diario real. La publicación está deliberadamente bloqueada. **Actualización 02/01/2027:** la comprobación SQL de bloqueos y celdas fuera del alcance ya está en `cp_aceptar_propuesta` y la migración final se ha validado en PostgreSQL 16 y 17 desechables (sección 13). Sigue sin aplicarse nada a QA o producción y sin cargarse información real del establecimiento.
 
 ## 2. Contexto confirmado por el encargado
 
@@ -99,7 +99,7 @@ Astra revisó arquitectura, seguridad y código del bloque de propuesta y autose
 2. **Pérdida de propiedades de turnos:** se corrigió la conservación de pausa remunerada, zona, puesto y metadatos de los tramos cuando el solucionador fija celdas existentes.
 3. **Bloqueo temporal convertido en bloqueo permanente:** se corrigió para persistir el bloqueo original del turno; estar fijo en el solver no implica marcar `bloqueado=true`.
 4. **Semana incorrecta tras fallo de red:** se vacían asignaciones al iniciar consulta de otra semana y se descartan respuestas de solicitudes obsoletas.
-5. **Alcance de regeneración sin comparación final en SQL:** continúa pendiente. La propuesta registra `alcance` y la API mantiene celdas fuera del alcance, pero `cp_aceptar_propuesta` todavía no compara en SQL cada celda conservada con la versión base. No se debe cerrar ni desplegar la regeneración parcial como garantía transaccional hasta resolverlo y probarlo.
+5. **Alcance de regeneración sin comparación final en SQL:** **resuelto el 02/01/2027** (sección 13). `cp_aceptar_propuesta` compara ahora, dentro de la misma transacción, cada celda de la versión nueva con la versión base y deshace la aceptación ante cualquier cambio prohibido.
 
 ## 8. Verificaciones hechas y límites
 
@@ -123,6 +123,8 @@ Astra revisó arquitectura, seguridad y código del bloque de propuesta y autose
 ## 9. Pendientes priorizados
 
 ### P0. Cerrar seguridad y consistencia antes de aceptar regeneración parcial
+
+Puntos 1 a 5: **hechos el 02/01/2027** (sección 13). Punto 6: pendiente, se hace al preparar cada entorno.
 
 1. Ejecutar la migración final contra una base PostgreSQL local desechable y fixture relevante.
 2. Añadir a `cp_aceptar_propuesta` comparación transaccional de cada celda fuera del alcance con la versión base, incluidas celdas vacías, y rechazo de cualquier modificación. Comparar contenido de asignación, tramos, estado, plantilla, pausas, zona y bloqueo.
@@ -202,4 +204,42 @@ git diff --check
 No hay un despliegue de CUADRA PRO activo ni un entorno QA confirmado. No se migró ni modificó producción. No hay un cuadrante publicable en esta fase. Hay cambios locales sin commit dentro del subproyecto y un entorno virtual ignorado bajo `services/cuadra-solver/.venv`; ese entorno no forma parte del código que se debe distribuir.
 
 La primera siguiente tarea concreta es cerrar P0, validar la migración final en PostgreSQL y actualizar las pruebas. Después se puede conectar la API y la vista de empleado al host de La Suite y empezar el piloto con datos reales autorizados.
+
+## 13. P0 cerrado el 02/01/2027 (PostgreSQL desechable)
+
+### Qué se cambió
+
+Solo la función `public.cp_aceptar_propuesta` de `supabase/migrations/20261230190000_cuadra_pro_propuestas_y_mi_cuadrante.sql`. Esa migración no se ha aplicado en ningún entorno (sección 12), por eso se corrige en el mismo archivo.
+
+1. Antes de escribir nada, la aceptación vuelve a validar el `alcance` guardado: fechas dentro del periodo y en orden, `empleados` como lista de textos, `soloCeldasVacias` y `regeneracionCompleta` booleanos y coherentes. Si no, `cuadra_alcance_invalido`.
+2. Un mismo `operationId` usado en otra propuesta se rechaza con `cuadra_operation_id_reutilizado` (antes acababa en un error genérico de índice o de revisión).
+3. Tras escribir el borrador, y dentro de la misma transacción, compara celda a celda la versión base con la nueva usando los datos ya normalizados por el servidor: estado, plantilla, bloqueo, comentario y, por tramo, orden, inicio, fin, minutos efectivos, minutos de pausa, pausa remunerada, aporta cobertura, puesto y zona. Una celda vacía es la falta de fila. Reglas:
+   - turno **bloqueado** en la base que cambie en algo (también desbloquearlo): `cuadra_propuesta_bloqueo_modificado`, sea cual sea el alcance;
+   - celda **fuera del alcance** (fecha o persona), o ya ocupada cuando `soloCeldasVacias=true`, que cambie, aparezca o desaparezca: `cuadra_propuesta_fuera_de_alcance`;
+   - **vacaciones, ausencia, baja o formación** que cambien: `cuadra_propuesta_ausencia_modificada` (el motor ya las trata como fijas);
+   - una celda que pase a bloqueada: `cuadra_propuesta_bloqueo_modificado` (aceptar no crea bloqueos).
+
+   Cualquier rechazo deshace la aceptación entera: no queda versión nueva y la propuesta sigue pendiente.
+
+La comprobación no depende de las asignaciones que trae la propuesta: aunque alguien manipule `cp_propuestas`, lo que se compara es lo escrito en la base.
+
+### Evidencia
+
+- `bash tests/cuadra-pro-db/run-postgres.sh` crea un clúster desechable (socket propio, sin red), aplica preludio, fixture, las cinco migraciones y `assertions.sql`, y ejecuta 51 casos secuenciales y 13 simultáneos (dos conexiones reales con `dblink`).
+  - PostgreSQL 17.12: 64/64 en verde.
+  - PostgreSQL 16.15: 64/64 en verde.
+  - Con la función anterior: 37 de los 51 casos secuenciales fallan (rojo comprobado antes del arreglo).
+- `node tests/cuadra-pro-db/cuadra-pro-aceptacion-pglite-contract.mjs`: los 51 casos secuenciales en PGlite, dentro de la batería.
+- `node tests/cuadra-pro-db/cuadra-pro-postgres-contract.mjs`: envuelve el guion y exige los 64 casos.
+- `python -m pytest services/cuadra-solver/tests -q`: 34 pruebas superadas.
+- `node --check cuadra-pro/app.js` y `node tests/cuadra-pro-availability-contract.mjs`: correctos.
+
+Casos cubiertos: regeneración de un día que conserva el resto, incluidas las vacías; cada campo de una celda fuera del alcance (estado, plantilla, comentario, hora, pausa, pausa remunerada, cobertura, puesto, zona, bloqueo, tramo añadido, celda borrada, celda vacía rellenada, libre convertido en turno, persona fuera de la lista); bloqueos con alcance completo, de un día y de una persona, y con la propuesta privada manipulada; `soloCeldasVacias` (no cambia ni borra lo existente, rellena solo vacíos del alcance); ausencias; alcance manipulado; primer cuadrante sin base; caducidad; configuración, disponibilidad y cuadrante obsoletos; idempotencia; y, con dos conexiones, dos propuestas a la vez, la misma propuesta con dos operaciones, el mismo reintento a la vez y un guardado manual simultáneo.
+
+### Qué sigue pendiente del P0
+
+- Punto 6: crear el secreto del servicio en cada entorno (API y `private.cp_solver_config`), su rotación y el procedimiento de despliegue. No se ha creado ningún secreto real.
+- La fixture no reconstruye toda La Suite. Antes de QA hace falta la comprobación previa de solo lectura del esquema real (P1.3).
+- Las cinco migraciones llevan fecha de 30/12/2026, anterior a las últimas aplicadas en QA y producción. Se aplicarán como paquete aparte, con autorización, sin `db push`. La comprobación F7 las excluye con su justificación (`tests/cfg/f7-preflight-static-contract.mjs`).
+- El `.docx` del traspaso es la versión del 01/01/2027; este `.md` es el vigente.
 

@@ -524,6 +524,13 @@ const EXCLUIDAS = new Set([
   // F3-3: search_path vacío en private.abc_apariencia_colores_validos (revisión de producción F3, 02/01/2027).
   // Preparada, sin aplicar.
   '20270102140000_f3_colores_search_path.sql',
+  // CUADRA PRO (módulo de cuadrantes): paquete propio, sin aplicar en QA ni en producción.
+  // Se prueba en PostgreSQL desechable y PGlite (tests/cuadra-pro-db/) y se promoverá aparte.
+  '20261230110000_cuadra_pro_core.sql',
+  '20261230130000_cuadra_pro_disponibilidad_empleado.sql',
+  '20261230150000_cuadra_pro_contratos_empleado.sql',
+  '20261230173657_cuadra_pro_fk_indexes.sql',
+  '20261230190000_cuadra_pro_propuestas_y_mi_cuadrante.sql',
 ]);
 
 // ---- La justificación de cada exclusión, comprobable ----
@@ -922,6 +929,31 @@ const JUSTIFICACION = {
   ],
   '20270102140000_f3_colores_search_path.sql': [
     'tests/plan-maestro/f3-colores-search-path-pglite-contract.mjs',
+  ],
+  '20261230110000_cuadra_pro_core.sql': [
+    'tests/cuadra-pro-db/cuadra-pro-postgres-contract.mjs',
+    'tests/cuadra-pro-db/cuadra-pro-aceptacion-pglite-contract.mjs',
+    'tests/cuadra-pro-availability-contract.mjs',
+  ],
+  '20261230130000_cuadra_pro_disponibilidad_empleado.sql': [
+    'tests/cuadra-pro-db/cuadra-pro-postgres-contract.mjs',
+    'tests/cuadra-pro-db/cuadra-pro-aceptacion-pglite-contract.mjs',
+    'tests/cuadra-pro-availability-contract.mjs',
+  ],
+  '20261230150000_cuadra_pro_contratos_empleado.sql': [
+    'tests/cuadra-pro-db/cuadra-pro-postgres-contract.mjs',
+    'tests/cuadra-pro-db/cuadra-pro-aceptacion-pglite-contract.mjs',
+    'tests/cuadra-pro-availability-contract.mjs',
+  ],
+  '20261230173657_cuadra_pro_fk_indexes.sql': [
+    'tests/cuadra-pro-db/cuadra-pro-postgres-contract.mjs',
+    'tests/cuadra-pro-db/cuadra-pro-aceptacion-pglite-contract.mjs',
+    'tests/cuadra-pro-availability-contract.mjs',
+  ],
+  '20261230190000_cuadra_pro_propuestas_y_mi_cuadrante.sql': [
+    'tests/cuadra-pro-db/cuadra-pro-postgres-contract.mjs',
+    'tests/cuadra-pro-db/cuadra-pro-aceptacion-pglite-contract.mjs',
+    'tests/cuadra-pro-availability-contract.mjs',
   ],
 };
 
