@@ -95,16 +95,27 @@ create function cpdes.codigos(r jsonb) returns text language sql as $$
     from jsonb_array_elements(coalesce(r->'conflictos','[]'::jsonb)) c
 $$;
 
+create function cpdes.regla_de(p_local text, p_codigo text) returns public.cp_reglas_versiones language sql as $$
+  select * from public.cp_reglas_versiones where empresa_id='emp_des' and local_id=p_local and codigo=p_codigo
+   order by vigente_desde desc limit 1
+$$;
+create function cpdes.horas(r jsonb, p_emp text, p_lunes date) returns jsonb language sql as $$
+  select h from jsonb_array_elements(coalesce(r->'horas','[]'::jsonb)) h
+   where h->>'empleadoId'=p_emp and h->>'semanaInicio'=p_lunes::text limit 1
+$$;
+create function cpdes.pend(r jsonb) returns text language sql as $$ select coalesce(r->>'error',(r->'pendientes')::text) $$;
+
 ------------------------------------------------------------------ datos
 insert into auth.users(id) select cpdes.uid(x) from unnest(array['p1','p2','c1','d1','x1']) x;
 insert into public.empresas(id,nombre) values ('emp_des','Empresa descansos'),('emp_otra','Otra empresa');
 insert into public.locales(id,empresa_id,nombre) values ('loc_d','emp_des','Local D'),('loc_e','emp_des','Local E'),
-  ('loc_x','emp_otra','Local X');
+  ('loc_f','emp_des','Local F'),('loc_x','emp_otra','Local X');
 insert into public.empleados(id,empresa_id,local_id,nombre,datos) values
   ('des_e1','emp_des','loc_d','Persona E1','{"puesto":"barra"}'),
   ('des_e2','emp_des','loc_d','Persona E2','{"puesto":"barra"}'),
   ('des_e3','emp_des','loc_d','Persona E3','{"puesto":"barra"}'),
-  ('des_e4','emp_des','loc_d','Persona E4','{"puesto":"barra"}');
+  ('des_e4','emp_des','loc_d','Persona E4','{"puesto":"barra"}'),
+  ('des_f1','emp_des','loc_f','Persona F1','{"puesto":"barra"}');
 insert into public.perfiles(user_id,rol,empleado_id) values
   (cpdes.uid('p1'),'Propietario',null),(cpdes.uid('p2'),'Propietario',null),
   (cpdes.uid('c1'),'Encargado',null),(cpdes.uid('d1'),'Camarero/a','des_e1'),(cpdes.uid('x1'),'Propietario',null);
@@ -116,11 +127,14 @@ insert into public.membresias_usuario(id,user_id,empresa_id,local_id,todos_local
   (9405,cpdes.uid('x1'),'emp_otra','loc_x',false,'Propietario');
 insert into public.cp_config_local(empresa_id,local_id,revision,zona_horaria,configuracion) values
   ('emp_des','loc_d',1,'Europe/Madrid','{"puestos":["barra"]}'::jsonb),
-  ('emp_des','loc_e',1,'Europe/Madrid','{"puestos":["barra"]}'::jsonb);
+  ('emp_des','loc_e',1,'Europe/Madrid','{"puestos":["barra"]}'::jsonb),
+  ('emp_des','loc_f',1,'Europe/Madrid',
+   '{"puestos":["barra"],"necesidades":[{"diaSemana":1,"desde":"10:00","hasta":"12:00","puesto":"barra","minimo":1}]}'::jsonb);
+insert into public.cp_cualificaciones_empleado(empresa_id,local_id,empleado_id,puestos) values ('emp_des','loc_f','des_f1',array['barra']);
 
 do $t$
 declare w date := (date_trunc('week', current_date)::date + 35);  -- lunes a 5 semanas vista
-        r jsonb; r2 jsonb; m1 jsonb; g1 jsonb; v text; n int;
+        r jsonb; r2 jsonb; m1 jsonb; g1 jsonb; v text; n int; v_r public.cp_reglas_versiones;
 begin
   insert into cpdes.vars values ('w', w::text);
 
@@ -263,6 +277,174 @@ begin
     not has_table_privilege('authenticated','public.cp_marco_laboral_local','SELECT')
     and not has_table_privilege('authenticated','public.cp_reglas_laborales_historial','SELECT')
     and not has_table_privilege('authenticated','public.cp_reglas_versiones','SELECT'));
+
+  ---------------------------------------------------------------- M. Validador
+  -- Estado de partida: marco del local D confirmado hasta w+6; descanso entre jornadas (12 h, legal)
+  -- confirmado; jornada diaria máxima (9 h, interna) confirmada; pausa pendiente; el resto sin regla.
+  r := cpdes.guardar('c1','loc_d',w, jsonb_build_array(
+    cpdes.t('des_e1',w,'14:00','22:00',30), cpdes.t('des_e1',w+1,'08:00','16:00',30),
+    cpdes.t('des_e2',w,'09:00','19:30',30),
+    cpdes.t('des_e3',w,'09:00','17:00',0)));
+  perform cpdes.ok('M1 diez horas entre jornadas con un mínimo de doce: rojo con los minutos',
+    cpdes.aviso(r,'descanso_entre_jornadas_insuficiente','des_e1')->>'severidad'='rojo'
+    and cpdes.aviso(r,'descanso_entre_jornadas_insuficiente','des_e1')->>'fecha'=(w+1)::text
+    and (cpdes.aviso(r,'descanso_entre_jornadas_insuficiente','des_e1')->>'minutosDescanso')::int=600
+    and (cpdes.aviso(r,'descanso_entre_jornadas_insuficiente','des_e1')->>'minutosMinimos')::int=720
+    and cpdes.cuantos(r,'descanso_entre_jornadas_insuficiente')=1, cpdes.codigos(r));
+  perform cpdes.ok('M2 diez horas de trabajo efectivo con un máximo de nueve: rojo',
+    cpdes.aviso(r,'jornada_diaria_superada','des_e2')->>'severidad'='rojo'
+    and (cpdes.aviso(r,'jornada_diaria_superada','des_e2')->>'minutosEfectivos')::int=600
+    and (cpdes.aviso(r,'jornada_diaria_superada','des_e2')->>'minutosMaximos')::int=540
+    and cpdes.cuantos(r,'jornada_diaria_superada')=1, cpdes.codigos(r));
+  perform cpdes.ok('M3 con la pausa pendiente no se avisa de pausa y queda pendiente por su nombre',
+    cpdes.aviso(r,'pausa_insuficiente') is null
+    and (r->'pendientes') ? 'pausa en jornada continuada' and (r->'pendientes') ? 'descanso semanal'
+    and not ((r->'pendientes') ? 'descanso entre jornadas') and not ((r->'pendientes') ? 'jornada diaria máxima')
+    and not ((r->'pendientes') ? 'descansos') and not ((r->'pendientes') ? 'reglas de convenio')
+    and not ((r->'pendientes') ? 'marco laboral del local') and not ((r->'pendientes') ? 'cómputo de ausencias'), cpdes.pend(r));
+  perform cpdes.ok('M4 el resultado dice qué reglas se aplicaron y qué no se comprueba',
+    r->>'reglasLegales'='parciales'
+    and (r->'reglasLaborales'->'aplicadas') ? 'descanso_entre_jornadas' and (r->'reglasLaborales'->'aplicadas') ? 'jornada_diaria_maxima'
+    and (r->'reglasLaborales'->'pendientes') ? 'pausa_jornada_continuada'
+    and (r->'reglasLaborales'->>'marcoCompleto')::boolean
+    and (r->'reglasLaborales'->'noSeComprueba') ? 'festivos' and not (r->>'validoParaPublicar')::boolean, (r->'reglasLaborales')::text);
+
+  -- Se confirma la pausa (15 min si el bloque seguido pasa de 6 h).
+  select * into v_r from cpdes.regla_de('loc_d','pausa_jornada_continuada');
+  r := cpdes.guardar_regla('p1','loc_d',cpdes.regla('pausa_jornada_continuada','{"umbralMinutos":360,"pausaMinutos":15}',w-30)
+         || jsonb_build_object('id',v_r.id), v_r.revision);
+  perform cpdes.ok('M5 se confirma la regla de la pausa que estaba pendiente', r->>'error' is null, r::text);
+  r := cpdes.guardar('c1','loc_d',w, jsonb_build_array(
+    cpdes.t('des_e1',w,'14:00','22:00',30),
+    cpdes.t('des_e3',w,'09:00','17:00',0),
+    cpdes.turno('des_e4',w+2,jsonb_build_array(cpdes.tramo(w+2,'10:00','14:00'),cpdes.tramo(w+2,'15:00','19:00'))),
+    cpdes.t('des_e4',w+4,'09:00','15:00',0),
+    cpdes.turno('des_e4',w+5,jsonb_build_array(cpdes.tramo(w+5,'09:00','13:00'),cpdes.tramo(w+5,'13:10','17:00')))));
+  perform cpdes.ok('M6 ocho horas seguidas sin pausa: rojo; con la pausa del tramo, nada',
+    cpdes.aviso(r,'pausa_insuficiente','des_e3')->>'severidad'='rojo'
+    and cpdes.aviso(r,'pausa_insuficiente','des_e3')->>'fecha'=w::text
+    and (cpdes.aviso(r,'pausa_insuficiente','des_e3')->>'minutosBloque')::int=480
+    and cpdes.aviso(r,'pausa_insuficiente','des_e1') is null, cpdes.codigos(r));
+  perform cpdes.ok('M7 jornada partida con una hora en medio y seis horas justas: sin aviso',
+    (select count(*) from jsonb_array_elements(r->'conflictos') c
+      where c->>'codigo'='pausa_insuficiente' and c->>'empleadoId'='des_e4' and c->>'fecha' in ((w+2)::text,(w+4)::text))=0, cpdes.codigos(r));
+  perform cpdes.ok('M8 dos tramos con diez minutos en medio cuentan como un bloque sin pausa suficiente',
+    (select count(*) from jsonb_array_elements(r->'conflictos') c
+      where c->>'codigo'='pausa_insuficiente' and c->>'empleadoId'='des_e4' and c->>'fecha'=(w+5)::text
+        and (c->>'minutosPausa')::int=10)=1, cpdes.codigos(r));
+
+  -- Descanso semanal: dos días libres y 36 h seguidas por semana de lunes a domingo.
+  r := cpdes.guardar_regla('p1','loc_d',cpdes.regla('descanso_semanal',
+         '{"periodoDias":7,"diasLibresMinimos":2,"minutosContinuosMinimos":2160}',w-30),0);
+  perform cpdes.ok('M9 se confirma el descanso semanal', r->>'error' is null, r::text);
+  insert into public.cp_contratos(empresa_id,empleado_id,vigente_desde,vigente_hasta,tipo_contrato,modalidad_jornada,minutos_semanales_objetivo)
+    values ('emp_des','des_e4',w-365,null,'indefinido','completa',2400);
+  r := cpdes.guardar('c1','loc_d',w, jsonb_build_array(
+    cpdes.t('des_e1',w,'09:00','13:00'), cpdes.t('des_e1',w+1,'09:00','13:00'), cpdes.t('des_e1',w+2,'09:00','13:00'),
+    cpdes.t('des_e1',w+3,'09:00','13:00'), cpdes.t('des_e1',w+4,'09:00','13:00'), cpdes.t('des_e1',w+5,'09:00','13:00'),
+    cpdes.t('des_e2',w,'09:00','13:00'), cpdes.t('des_e2',w+1,'09:00','13:00'), cpdes.t('des_e2',w+2,'09:00','13:00'),
+    cpdes.t('des_e2',w+3,'09:00','13:00'), cpdes.t('des_e2',w+4,'09:00','13:00'),
+    cpdes.t('des_e3',w,'14:00','23:30',30), cpdes.t('des_e3',w+1,'14:00','23:30',30), cpdes.t('des_e3',w+3,'06:00','15:30',30),
+    cpdes.t('des_e3',w+4,'14:00','23:30',30), cpdes.t('des_e3',w+6,'06:00','15:30',30),
+    cpdes.t('des_e4',w,'09:00','17:30',30), cpdes.estado('des_e4',w+1,'vacaciones')));
+  perform cpdes.ok('M10 seis días de trabajo con dos libres como mínimo: rojo con los días libres',
+    cpdes.aviso(r,'descanso_semanal_insuficiente','des_e1')->>'severidad'='rojo'
+    and cpdes.aviso(r,'descanso_semanal_insuficiente','des_e1')->>'semanaInicio'=w::text
+    and (cpdes.aviso(r,'descanso_semanal_insuficiente','des_e1')->>'diasLibres')::int=1, cpdes.codigos(r));
+  perform cpdes.ok('M11 cinco días de trabajo y el fin de semana libre: sin aviso',
+    cpdes.aviso(r,'descanso_semanal_insuficiente','des_e2') is null and cpdes.aviso(r,'descanso_semanal_sin_comprobar','des_e2') is null, cpdes.codigos(r));
+  perform cpdes.ok('M12 dos días libres sueltos sin 36 h seguidas: rojo con el descanso más largo',
+    (cpdes.aviso(r,'descanso_semanal_insuficiente','des_e3')->>'diasLibres')::int=2
+    and (cpdes.aviso(r,'descanso_semanal_insuficiente','des_e3')->>'minutosContinuos')::int=1830, cpdes.codigos(r));
+  perform cpdes.ok('M13 una semana con vacaciones no se comprueba: azul, y el cómputo de ausencias queda pendiente',
+    cpdes.aviso(r,'descanso_semanal_insuficiente','des_e4') is null
+    and cpdes.aviso(r,'descanso_semanal_sin_comprobar','des_e4')->>'severidad'='azul'
+    and cpdes.horas(r,'des_e4',w)->>'estado'='pendiente_ausencias'
+    and (r->'pendientes') ? 'cómputo de ausencias', cpdes.pend(r)||' '||cpdes.codigos(r));
+
+  r := cpdes.guardar('c1','loc_d',w, jsonb_build_array(
+    cpdes.t('des_e4',w,'09:00','13:00'), cpdes.t('des_e4',w+1,'09:00','13:00'), cpdes.t('des_e4',w+2,'09:00','13:00'),
+    cpdes.t('des_e4',w+3,'09:00','13:00'), cpdes.t('des_e4',w+4,'09:00','13:00'), cpdes.t('des_e4',w+5,'09:00','13:00'),
+    cpdes.estado('des_e4',w+6,'ausencia')));
+  perform cpdes.ok('M13b seis días de trabajo y uno de ausencia: falta un día libre pase lo que pase, rojo',
+    (cpdes.aviso(r,'descanso_semanal_insuficiente','des_e4')->>'diasLibres')::int=1
+    and cpdes.aviso(r,'descanso_semanal_sin_comprobar','des_e4') is null, cpdes.codigos(r));
+
+  -- Cómputo de ausencias (convenio): cada día de ausencia cuenta 2400/5 = 480 minutos.
+  r := cpdes.guardar_regla('p1','loc_d',cpdes.regla('computo_ausencias',
+         '{"diasLaborablesSemana":5,"formacionComputa":true}',w-30,'{"ambito":"convenio"}'),0);
+  perform cpdes.ok('M14 se confirma el cómputo de ausencias', r->>'error' is null, r::text);
+  insert into public.cp_contratos(empresa_id,empleado_id,vigente_desde,vigente_hasta,tipo_contrato,modalidad_jornada,minutos_semanales_objetivo)
+    values ('emp_des','des_e1',w-365,null,'indefinido','completa',2400),('emp_des','des_e2',w-365,null,'indefinido','completa',2400);
+  r := cpdes.guardar('c1','loc_d',w, jsonb_build_array(
+    cpdes.t('des_e1',w,'09:00','17:30',30), cpdes.t('des_e1',w+1,'09:00','17:30',30), cpdes.t('des_e1',w+2,'09:00','17:30',30),
+    cpdes.t('des_e1',w+3,'09:00','17:30',30), cpdes.estado('des_e1',w+4,'vacaciones'),
+    cpdes.t('des_e2',w,'09:00','17:30',30), cpdes.t('des_e2',w+1,'09:00','17:30',30), cpdes.t('des_e2',w+2,'09:00','17:30',30),
+    cpdes.t('des_e2',w+3,'09:00','17:30',30), cpdes.estado('des_e2',w+4,'baja'), cpdes.estado('des_e2',w+5,'formacion'),
+    cpdes.t('des_e4',w,'09:00','17:30',30), cpdes.estado('des_e4',w+1,'vacaciones'), cpdes.estado('des_e4',w+2,'vacaciones'),
+    cpdes.estado('des_e4',w+3,'vacaciones'), cpdes.estado('des_e4',w+4,'vacaciones'), cpdes.estado('des_e4',w+5,'vacaciones'),
+    cpdes.estado('des_e4',w+6,'vacaciones')));
+  perform cpdes.ok('M15 cuatro días de 8 h y uno de vacaciones suman el contrato: correcto, sin pendiente',
+    cpdes.horas(r,'des_e1',w)->>'estado'='correcto' and (cpdes.horas(r,'des_e1',w)->>'minutosAusencias')::int=480
+    and cpdes.aviso(r,'computo_ausencias_pendiente','des_e1') is null
+    and cpdes.aviso(r,'jornada_contrato_por_debajo','des_e1') is null
+    and not ((r->'pendientes') ? 'cómputo de ausencias'), cpdes.pend(r)||' '||cpdes.codigos(r));
+  perform cpdes.ok('M16 con baja y formación que computa, la semana supera el contrato: naranja',
+    cpdes.horas(r,'des_e2',w)->>'estado'='supera' and (cpdes.horas(r,'des_e2',w)->>'diferenciaMinutos')::int=480
+    and cpdes.aviso(r,'jornada_contrato_superada','des_e2')->>'severidad'='naranja', cpdes.codigos(r));
+  perform cpdes.ok('M17 seis días de vacaciones cuentan como mucho los cinco laborables',
+    (cpdes.horas(r,'des_e4',w)->>'minutosAusencias')::int=2400 and cpdes.horas(r,'des_e4',w)->>'estado'='supera', (cpdes.horas(r,'des_e4',w))::text);
+  perform cpdes.ok('M18 los avisos del cómputo no revelan el tipo de ausencia',
+    position('baja' in coalesce((select string_agg(c->>'texto',' ') from jsonb_array_elements(r->'conflictos') c
+      where c->>'codigo' in ('jornada_contrato_superada','jornada_contrato_por_debajo')),'')) = 0, cpdes.codigos(r));
+
+  -- Otro cuadrante publicado cuenta para el descanso entre jornadas.
+  r := cpdes.guardar('c1','loc_d',w-7, jsonb_build_array(cpdes.t('des_e1',w-1,'16:00','23:00',0)));
+  update public.cp_versiones v set estado='publicada' from public.cp_cuadrantes q
+   where q.id=v.cuadrante_id and q.empresa_id='emp_des' and q.local_id='loc_d' and q.fecha_inicio=w-7 and v.numero=q.version_actual;
+  update public.cp_cuadrantes set estado='publicado' where empresa_id='emp_des' and local_id='loc_d' and fecha_inicio=w-7;
+  r := cpdes.guardar('c1','loc_d',w, jsonb_build_array(cpdes.t('des_e1',w,'07:00','12:00',0)));
+  perform cpdes.ok('M19 la jornada publicada del domingo anterior deja ocho horas de descanso: rojo',
+    (cpdes.aviso(r,'descanso_entre_jornadas_insuficiente','des_e1')->>'minutosDescanso')::int=480
+    and cpdes.aviso(r,'descanso_entre_jornadas_insuficiente','des_e1')->>'fecha'=w::text, cpdes.codigos(r));
+
+  -- Fuera del marco (desde w+7) las reglas legales no se aplican; la interna sí.
+  r := cpdes.guardar('c1','loc_d',w+7, jsonb_build_array(
+    cpdes.t('des_e1',w+7,'14:00','22:00',30), cpdes.t('des_e1',w+8,'08:00','16:00',30),
+    cpdes.t('des_e2',w+7,'09:00','19:30',30)));
+  perform cpdes.ok('M20 sin marco confirmado no hay avisos legales y queda pendiente el marco',
+    cpdes.aviso(r,'descanso_entre_jornadas_insuficiente') is null
+    and cpdes.aviso(r,'jornada_diaria_superada','des_e2')->>'severidad'='rojo'
+    and (r->'pendientes') ? 'marco laboral del local' and (r->'pendientes') ? 'descanso entre jornadas'
+    and not (r->'reglasLaborales'->>'marcoCompleto')::boolean, cpdes.pend(r)||' '||cpdes.codigos(r));
+
+  -- Local F: todo configurado. Sin la última regla no se publica; con ella, sí.
+  r := cpdes.guardar_marco('p1','loc_f',cpdes.marco(w-30),0);
+  r := cpdes.guardar_regla('p1','loc_f',cpdes.regla('descanso_entre_jornadas','{"minutosMinimos":720}',w-30),0);
+  r := cpdes.guardar_regla('p1','loc_f',cpdes.regla('jornada_diaria_maxima','{"minutosMaximos":540}',w-30),0);
+  r := cpdes.guardar_regla('p1','loc_f',cpdes.regla('pausa_jornada_continuada','{"umbralMinutos":360,"pausaMinutos":15}',w-30),0);
+  r := cpdes.guardar_regla('p1','loc_f',cpdes.regla('computo_ausencias','{}',w-30,
+         '{"aplicabilidad":"no_aplicable","nota":"Sin ausencias que computar en este local de prueba"}'),0);
+  insert into public.cp_contratos(empresa_id,empleado_id,vigente_desde,vigente_hasta,tipo_contrato,modalidad_jornada,minutos_semanales_objetivo)
+    values ('emp_des','des_f1',w-365,null,'indefinido','parcial',240);
+  r := cpdes.guardar('p1','loc_f',w, jsonb_build_array(cpdes.t('des_f1',w,'09:00','13:00')));
+  perform cpdes.ok('M21 falta el descanso semanal: no se puede publicar',
+    not (r->>'validoParaPublicar')::boolean and r->'pendientes' = '["descanso semanal"]'::jsonb, cpdes.pend(r)||' '||cpdes.codigos(r));
+  r := cpdes.guardar_regla('p1','loc_f',cpdes.regla('descanso_semanal',
+         '{"periodoDias":7,"diasLibresMinimos":2,"minutosContinuosMinimos":2160}',w-30),0);
+  r := cpdes.guardar('p1','loc_f',w, jsonb_build_array(cpdes.t('des_f1',w,'09:00','13:00')));
+  perform cpdes.ok('M22 con el marco y las cinco reglas confirmados y sin rojos, se puede publicar',
+    (r->>'validoParaPublicar')::boolean and r->'pendientes'='[]'::jsonb and r->>'reglasLegales'='confirmadas'
+    and r->>'validacionEstado'='valido', cpdes.pend(r)||' '||cpdes.codigos(r));
+  -- Un cuadrante de tres días no cubre la semana: el descanso semanal no se comprueba (azul);
+  -- se comprobará desde el cuadrante siguiente, que verá este si está publicado.
+  r := cpdes.guardar('p1','loc_f',w+7, jsonb_build_array(cpdes.t('des_f1',w+7,'09:00','13:00'),
+         cpdes.t('des_f1',w+8,'09:00','13:00'), cpdes.t('des_f1',w+9,'09:00','13:00')), 3);
+  perform cpdes.ok('M23 semana incompleta: azul sin comprobar para todo el periodo, sin rojo',
+    cpdes.aviso(r,'descanso_semanal_sin_comprobar')->>'motivo'='periodo_incompleto'
+    and cpdes.aviso(r,'descanso_semanal_sin_comprobar')->>'empleadoId' is null
+    and cpdes.aviso(r,'descanso_semanal_sin_comprobar')->>'semanaInicio'=(w+7)::text
+    and cpdes.aviso(r,'descanso_semanal_insuficiente') is null, cpdes.codigos(r));
 end $t$;
 
 -- Resumen

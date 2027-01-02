@@ -527,3 +527,304 @@ grant execute on function public.cp_leer_reglas_local(text,text) to authenticate
 grant execute on function public.cp_guardar_marco_laboral(text,text,jsonb,bigint) to authenticated;
 grant execute on function public.cp_guardar_regla_local(text,text,jsonb,bigint) to authenticated;
 grant execute on function public.cp_leer_reglas_aplicables(text,text,date,date) to authenticated;
+
+------------------------------------------------------------------ 4B: validador con las reglas confirmadas
+-- El validador de la fase 3 pasa a private.cp_validar_version_ausencias y se envuelve.
+-- Solo se comprueban las reglas confirmadas que cubren cada día (ver cp_reglas_aplicables).
+-- Cuentan los tramos de este borrador y los publicados de otros cuadrantes de la empresa.
+do $renombrar$
+begin
+  if to_regprocedure('private.cp_validar_version_ausencias(uuid)') is null then
+    alter function private.cp_validar_version(uuid) rename to cp_validar_version_ausencias;
+  end if;
+end
+$renombrar$;
+revoke all on function private.cp_validar_version_ausencias(uuid) from public, anon, authenticated;
+
+create or replace function private.cp_validar_version(p_version_id uuid)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $function$
+declare
+  v_base jsonb; v_q public.cp_cuadrantes%rowtype; v_empresa text; v_local text; v_ini date; v_fin date; v_tz text;
+  v_apl jsonb; v_ext jsonb; v_personas text[];
+  v_nuevos jsonb; v_horas jsonb; v_computadas jsonb; v_conflictos jsonb; v_pendientes jsonb; v_reglas_pend jsonb;
+  v_rojos integer; v_naranjas integer; v_azules integer; v_reglas_legales text;
+begin
+  v_base := private.cp_validar_version_ausencias(p_version_id);
+  select q.* into v_q from public.cp_versiones v join public.cp_cuadrantes q on q.id = v.cuadrante_id where v.id = p_version_id;
+  v_empresa := v_q.empresa_id; v_local := v_q.local_id; v_ini := v_q.fecha_inicio; v_fin := v_q.fecha_fin;
+  select c.zona_horaria into v_tz from public.cp_config_local c where c.empresa_id = v_empresa and c.local_id = v_local;
+  v_tz := coalesce(v_tz, 'Europe/Madrid');
+  v_apl := private.cp_reglas_aplicables(v_empresa, v_local, v_ini, v_fin);
+  -- Margen de 13 días a cada lado: jornadas vecinas y periodos de descanso de hasta 14 días.
+  v_ext := private.cp_reglas_aplicables(v_empresa, v_local, v_ini - 13, v_fin + 13);
+  select coalesce(array_agg(distinct a.empleado_id), '{}'::text[]) into v_personas
+    from public.cp_asignaciones a where a.version_id = p_version_id;
+
+  with piezas as (
+    select r->>'codigo' as codigo, (r->>'desde')::date as desde, (r->>'hasta')::date as hasta,
+           r->'parametros' as p, (r->>'reglaId')::uuid as regla_id
+      from jsonb_array_elements(coalesce(v_ext->'reglas','[]'::jsonb)) r
+  ), publicados as (
+    select q2.id, q2.local_id, q2.fecha_inicio, q2.fecha_fin, v2.id as version_id
+      from public.cp_cuadrantes q2
+      join public.cp_versiones v2 on v2.cuadrante_id = q2.id and v2.estado = 'publicada' and v2.numero = q2.version_actual
+     where q2.empresa_id = v_empresa and q2.estado = 'publicado' and q2.id <> v_q.id
+       and q2.fecha_inicio <= v_fin + 14 and q2.fecha_fin >= v_ini - 14
+  ), tr as (
+    select a.empleado_id, a.fecha, t.inicio, t.fin, t.minutos_efectivos, t.pausa_minutos, true as propio
+      from public.cp_asignaciones a join public.cp_asignacion_tramos t on t.asignacion_id = a.id
+     where a.version_id = p_version_id and a.estado in ('asignado','formacion')
+    union all
+    select a.empleado_id, a.fecha, t.inicio, t.fin, t.minutos_efectivos, t.pausa_minutos, false
+      from publicados pb
+      join public.cp_asignaciones a on a.version_id = pb.version_id and a.estado in ('asignado','formacion')
+      join public.cp_asignacion_tramos t on t.asignacion_id = a.id
+     where a.empleado_id = any(v_personas) and a.fecha between v_ini - 14 and v_fin + 14
+  ), jo as (
+    select tr.empleado_id, tr.fecha, min(tr.inicio) as inicio, max(tr.fin) as fin,
+           sum(tr.minutos_efectivos)::integer as efectivos, bool_or(tr.propio) as propio
+      from tr group by tr.empleado_id, tr.fecha
+  ), pares as (
+    select jo.*, lead(jo.inicio) over w as sig_inicio, lead(jo.fecha) over w as sig_fecha, lead(jo.propio) over w as sig_propio
+      from jo window w as (partition by jo.empleado_id order by jo.inicio)
+  ), av_descanso as (
+    select jsonb_build_object('codigo','descanso_entre_jornadas_insuficiente','severidad','rojo',
+             'empleadoId',p.empleado_id,'fecha',p.sig_fecha,
+             'minutosDescanso',(extract(epoch from p.sig_inicio - p.fin) / 60)::integer,
+             'minutosMinimos',(pz.p->>'minutosMinimos')::integer,
+             'texto','Entre esta jornada y la anterior hay menos descanso que el mínimo confirmado para el local.') as aviso,
+           p.empleado_id, p.sig_fecha as fecha, 1 as orden
+      from pares p
+      join piezas pz on pz.codigo = 'descanso_entre_jornadas'
+       and (case when p.sig_propio then p.sig_fecha else p.fecha end) between pz.desde and pz.hasta
+     where p.sig_inicio is not null and (p.propio or p.sig_propio) and p.sig_inicio >= p.fin
+       and extract(epoch from p.sig_inicio - p.fin) / 60 < (pz.p->>'minutosMinimos')::integer
+       and (case when p.sig_propio then p.sig_fecha else p.fecha end) between v_ini and v_fin
+  ), av_jornada as (
+    select jsonb_build_object('codigo','jornada_diaria_superada','severidad','rojo','empleadoId',jo.empleado_id,'fecha',jo.fecha,
+             'minutosEfectivos',jo.efectivos,'minutosMaximos',(pz.p->>'minutosMaximos')::integer,
+             'texto','La jornada de este día supera el máximo de trabajo efectivo confirmado para el local.'),
+           jo.empleado_id, jo.fecha, 2
+      from jo join piezas pz on pz.codigo = 'jornada_diaria_maxima' and jo.fecha between pz.desde and pz.hasta
+     where jo.propio and jo.efectivos > (pz.p->>'minutosMaximos')::integer
+  ), tp as (
+    select t.empleado_id, t.fecha, t.inicio, t.fin, t.pausa_minutos,
+           (pz.p->>'umbralMinutos')::integer as umbral, (pz.p->>'pausaMinutos')::integer as pausa
+      from tr t
+      join jo on jo.empleado_id = t.empleado_id and jo.fecha = t.fecha and jo.propio
+      join piezas pz on pz.codigo = 'pausa_jornada_continuada' and t.fecha between pz.desde and pz.hasta
+  ), tp2 as (
+    select tp.*, extract(epoch from tp.inicio - lag(tp.fin) over w) / 60 as hueco
+      from tp window w as (partition by tp.empleado_id, tp.fecha order by tp.inicio)
+  ), tp3 as (
+    select tp2.*, sum(case when tp2.hueco is null or tp2.hueco >= tp2.pausa then 1 else 0 end)
+             over (partition by tp2.empleado_id, tp2.fecha order by tp2.inicio) as bloque
+      from tp2
+  ), bloques as (
+    select tp3.empleado_id, tp3.fecha, tp3.bloque, min(tp3.umbral) as umbral, min(tp3.pausa) as pausa,
+           (extract(epoch from max(tp3.fin) - min(tp3.inicio)) / 60)::integer as duracion,
+           (sum(tp3.pausa_minutos) + sum(case when tp3.hueco is not null and tp3.hueco < tp3.pausa
+                                              then greatest(tp3.hueco, 0) else 0 end))::integer as pausas
+      from tp3 group by tp3.empleado_id, tp3.fecha, tp3.bloque
+  ), av_pausa as (
+    select distinct on (b.empleado_id, b.fecha)
+           jsonb_build_object('codigo','pausa_insuficiente','severidad','rojo','empleadoId',b.empleado_id,'fecha',b.fecha,
+             'minutosBloque',b.duracion,'minutosPausa',b.pausas,'umbralMinutos',b.umbral,'pausaMinutos',b.pausa,
+             'texto','Un bloque seguido de trabajo supera el umbral confirmado para el local y no tiene la pausa mínima.') as aviso,
+           b.empleado_id, b.fecha, 3 as orden
+      from bloques b
+     where b.duracion > b.umbral and b.pausas < b.pausa
+     order by b.empleado_id, b.fecha, b.duracion desc
+  ), semanal as (
+    -- Periodos de 7 días (lunes a domingo) o de 14 días contados desde el lunes de la semana
+    -- en que empieza la regla, que tocan este cuadrante.
+    select pz.regla_id, pz.desde, pz.hasta, pz.p, (pz.p->>'periodoDias')::integer as n,
+           (g.d)::date as p0
+      from piezas pz
+      join public.cp_reglas_versiones rv on rv.id = pz.regla_id
+      cross join lateral generate_series(
+        (rv.vigente_desde - (extract(isodow from rv.vigente_desde)::integer - 1))::timestamp,
+        v_fin::timestamp, make_interval(days => (pz.p->>'periodoDias')::integer)) g(d)
+     where pz.codigo = 'descanso_semanal'
+       and g.d::date + (pz.p->>'periodoDias')::integer - 1 >= v_ini
+  ), periodos as (
+    -- Un periodo se comprueba si la misma regla lo cubre entero y todos sus días se conocen
+    -- (están en este cuadrante o en uno publicado del local).
+    select distinct on (s.p0, s.n) s.*,
+           s.p0 >= s.desde and s.p0 + s.n - 1 <= s.hasta as cubierto,
+           not exists (select 1 from generate_series(s.p0::timestamp, (s.p0 + s.n - 1)::timestamp, interval '1 day') d
+                        where not (d::date between v_ini and v_fin)
+                          and not exists (select 1 from publicados pb where pb.local_id = v_local
+                                           and d::date between pb.fecha_inicio and pb.fecha_fin)) as conocido
+      from semanal s
+     order by s.p0, s.n, (s.p0 >= s.desde and s.p0 + s.n - 1 <= s.hasta) desc
+  ), av_semanal_periodo as (
+    select jsonb_build_object('codigo','descanso_semanal_sin_comprobar','severidad','azul','fecha',pe.p0,
+             'semanaInicio',pe.p0,'semanaFin',pe.p0 + pe.n - 1,
+             'motivo',case when not pe.cubierto then 'regla_parcial' else 'periodo_incompleto' end,
+             'texto',case when not pe.cubierto
+               then 'La regla de descanso semanal empieza, cambia o termina dentro de este periodo; no se comprueba.'
+               else 'El periodo de descanso semanal no cabe entero en este cuadrante ni en cuadrantes publicados del local; no se comprueba.' end) as aviso,
+           null::text as empleado_id, pe.p0 as fecha, 4 as orden
+      from periodos pe where not (pe.cubierto and pe.conocido)
+  ), ausentes as (
+    select pe.p0, pe.n, x.empleado_id
+      from periodos pe cross join unnest(v_personas) x(empleado_id)
+     where pe.cubierto and pe.conocido
+       and (exists (select 1 from public.cp_asignaciones a
+                     where a.empleado_id = x.empleado_id and a.estado in ('vacaciones','baja','ausencia')
+                       and a.fecha between pe.p0 and pe.p0 + pe.n - 1
+                       and (a.version_id = p_version_id or a.version_id in (select pb.version_id from publicados pb)))
+            or exists (select 1 from private.cp_ausencias_personal(v_empresa, array[x.empleado_id], pe.p0, pe.p0 + pe.n - 1)))
+  ), medidas as (
+    select pe.p0, pe.n, (pe.p->>'diasLibresMinimos')::integer as libres_min,
+           (pe.p->>'minutosContinuosMinimos')::integer as continuos_min, x.empleado_id,
+           pe.n - (select count(distinct t.fecha) from tr t
+                    where t.empleado_id = x.empleado_id and t.fecha between pe.p0 and pe.p0 + pe.n - 1)::integer as libres,
+           (select max(h.minutos) from (
+              -- Huecos sin trabajo dentro de la ventana del periodo, en la hora del local.
+              select (extract(epoch from greatest(i.inicio - coalesce(i.fin_previo, i.w0), interval '0')) / 60)::integer as minutos
+                from (select greatest(t.inicio, w.w0) as inicio, w.w0,
+                             max(least(t.fin, w.w1)) over (order by t.inicio rows between unbounded preceding and 1 preceding) as fin_previo
+                        from tr t,
+                             lateral (select (pe.p0::timestamp at time zone v_tz) as w0,
+                                             ((pe.p0 + pe.n)::timestamp at time zone v_tz) as w1) w
+                       where t.empleado_id = x.empleado_id and t.fin > w.w0 and t.inicio < w.w1) i
+              union all
+              select (extract(epoch from w.w1 - coalesce(max(least(t.fin, w.w1)), w.w0)) / 60)::integer
+                from (select (pe.p0::timestamp at time zone v_tz) as w0, ((pe.p0 + pe.n)::timestamp at time zone v_tz) as w1) w
+                left join tr t on t.empleado_id = x.empleado_id and t.fin > w.w0 and t.inicio < w.w1
+               group by w.w0, w.w1) h) as continuos
+      from periodos pe cross join unnest(v_personas) x(empleado_id)
+     where pe.cubierto and pe.conocido
+  ), av_semanal as (
+    select jsonb_build_object('codigo','descanso_semanal_insuficiente','severidad','rojo','empleadoId',m.empleado_id,
+             'fecha',m.p0,'semanaInicio',m.p0,'semanaFin',m.p0 + m.n - 1,
+             'diasLibres',m.libres,'diasLibresMinimos',m.libres_min,
+             'minutosContinuos',m.continuos,'minutosContinuosMinimos',m.continuos_min,
+             'texto','El periodo no llega a los días libres o al descanso seguido mínimos confirmados para el local.') as aviso,
+           m.empleado_id, m.p0 as fecha, 6 as orden
+      from medidas m where m.libres < m.libres_min or m.continuos < m.continuos_min
+  ), av_semanal_ausencia as (
+    -- Los días de ausencia cuentan como días sin trabajo. Si aun así falta descanso, es rojo (arriba).
+    -- Si no, no se puede asegurar que esos días valgan como descanso: se informa en azul.
+    select jsonb_build_object('codigo','descanso_semanal_sin_comprobar','severidad','azul','empleadoId',au.empleado_id,
+             'fecha',au.p0,'semanaInicio',au.p0,'semanaFin',au.p0 + au.n - 1,'motivo','ausencias',
+             'texto','El periodo tiene días de ausencia; no se puede asegurar que cuenten como descanso semanal.') as aviso,
+           au.empleado_id, au.p0 as fecha, 5 as orden
+      from ausentes au
+     where not exists (select 1 from medidas m where m.p0 = au.p0 and m.n = au.n and m.empleado_id = au.empleado_id
+                         and (m.libres < m.libres_min or m.continuos < m.continuos_min))
+  ), todos as (
+    select * from av_descanso union all select * from av_jornada union all select * from av_pausa
+    union all select * from av_semanal_periodo union all select * from av_semanal_ausencia union all select * from av_semanal
+  )
+  select coalesce(jsonb_agg(t.aviso order by t.empleado_id nulls first, t.fecha, t.orden), '[]'::jsonb) into v_nuevos from todos t;
+
+  ------------------------------------------------------------------ cómputo de ausencias
+  -- Semanas con ausencias y contrato: cada día de ausencia cuenta el objetivo semanal entre los días
+  -- laborables confirmados (como mucho esos días). Igual para todos los tipos, para no revelar cuál es.
+  with piezas as (
+    select (r->>'desde')::date as desde, (r->>'hasta')::date as hasta, r->'parametros' as p
+      from jsonb_array_elements(coalesce(v_ext->'reglas','[]'::jsonb)) r where r->>'codigo' = 'computo_ausencias'
+  ), semanas as (
+    select h, ord, (h->>'semanaInicio')::date as lunes, h->>'empleadoId' as empleado_id,
+           (h->>'minutosPlanificados')::integer as planificados, (h->>'minutosObjetivo')::integer as objetivo,
+           (pz.p->>'diasLaborablesSemana')::integer as laborables, (pz.p->>'formacionComputa')::boolean as formacion
+      from jsonb_array_elements(coalesce(v_base->'horas','[]'::jsonb)) with ordinality x(h, ord)
+      left join piezas pz on (x.h->>'semanaInicio')::date >= pz.desde and (x.h->>'semanaInicio')::date + 6 <= pz.hasta
+  ), calculadas as (
+    select s.*,
+           least(s.laborables, (select count(*) from generate_series(s.lunes::timestamp, (s.lunes + 6)::timestamp, interval '1 day') d
+              where exists (select 1 from public.cp_asignaciones a where a.version_id = p_version_id and a.empleado_id = s.empleado_id
+                              and a.fecha = d::date
+                              and (a.estado in ('vacaciones','baja','ausencia') or (a.estado = 'formacion' and s.formacion)))
+                 or (exists (select 1 from private.cp_ausencias_personal(v_empresa, array[s.empleado_id], d::date, d::date))
+                     and not exists (select 1 from public.cp_asignaciones a where a.version_id = p_version_id
+                                       and a.empleado_id = s.empleado_id and a.fecha = d::date and a.estado in ('asignado','formacion')))
+           )::integer) as dias
+      from semanas s
+     where s.h->>'estado' = 'pendiente_ausencias' and s.objetivo is not null and s.laborables is not null
+  ), resultado as (
+    select c.*, round(c.dias * c.objetivo::numeric / c.laborables)::integer as minutos_ausencias
+      from calculadas c
+  )
+  select coalesce(jsonb_agg(jsonb_build_object('empleadoId', r.empleado_id, 'semanaInicio', r.lunes,
+           'minutosPlanificados', r.planificados, 'minutosObjetivo', r.objetivo, 'minutosAusencias', r.minutos_ausencias,
+           'diferencia', r.planificados + r.minutos_ausencias - r.objetivo)), '[]'::jsonb)
+    into v_computadas from resultado r;
+
+  select coalesce(jsonb_agg(case when c.x is null then h
+           else h || jsonb_build_object('estado', case when (c.x->>'diferencia')::integer > 0 then 'supera'
+                                                       when (c.x->>'diferencia')::integer < 0 then 'por_debajo' else 'correcto' end,
+                                        'minutosAusencias', (c.x->>'minutosAusencias')::integer,
+                                        'diferenciaMinutos', (c.x->>'diferencia')::integer) end order by ord), '[]'::jsonb)
+    into v_horas
+    from jsonb_array_elements(coalesce(v_base->'horas','[]'::jsonb)) with ordinality x(h, ord)
+    left join lateral (select y as x from jsonb_array_elements(v_computadas) y
+                        where y->>'empleadoId' = h->>'empleadoId' and y->>'semanaInicio' = h->>'semanaInicio') c on true;
+
+  select coalesce(jsonb_agg(c order by ord), '[]'::jsonb) into v_conflictos
+    from jsonb_array_elements(coalesce(v_base->'conflictos','[]'::jsonb)) with ordinality x(c, ord)
+   where not (c->>'codigo' = 'computo_ausencias_pendiente' and exists (
+       select 1 from jsonb_array_elements(v_computadas) y
+        where y->>'empleadoId' = c->>'empleadoId' and y->>'semanaInicio' = c->>'semanaInicio'));
+  select v_conflictos || coalesce(jsonb_agg(jsonb_build_object(
+           'codigo', case when (y->>'diferencia')::integer > 0 then 'jornada_contrato_superada' else 'jornada_contrato_por_debajo' end,
+           'severidad', case when (y->>'diferencia')::integer > 0 then 'naranja' else 'azul' end,
+           'empleadoId', y->>'empleadoId', 'fecha', y->>'semanaInicio', 'semanaInicio', y->>'semanaInicio',
+           'minutosPlanificados', (y->>'minutosPlanificados')::integer, 'minutosObjetivo', (y->>'minutosObjetivo')::integer,
+           'minutosAusencias', (y->>'minutosAusencias')::integer,
+           'texto', case when (y->>'diferencia')::integer > 0
+             then 'La semana, contando los días de ausencia, suma más horas que el objetivo del contrato.'
+             else 'La semana, contando los días de ausencia, suma menos horas que el objetivo del contrato.' end)
+           order by y->>'semanaInicio', y->>'empleadoId') filter (where (y->>'diferencia')::integer <> 0), '[]'::jsonb)
+    into v_conflictos from jsonb_array_elements(v_computadas) y;
+  v_conflictos := v_conflictos || v_nuevos;
+
+  ------------------------------------------------------------------ pendientes
+  -- «descansos» y «reglas de convenio» se sustituyen por cada regla que falte confirmar.
+  select coalesce(jsonb_agg(x order by ord), '[]'::jsonb) into v_pendientes
+    from jsonb_array_elements(coalesce(v_base->'pendientes','[]'::jsonb)) with ordinality p(x, ord)
+   where x #>> '{}' not in ('descansos','reglas de convenio');
+  select coalesce(jsonb_agg(case c when 'descanso_entre_jornadas' then 'descanso entre jornadas'
+                                   when 'jornada_diaria_maxima' then 'jornada diaria máxima'
+                                   when 'pausa_jornada_continuada' then 'pausa en jornada continuada'
+                                   else 'descanso semanal' end order by o), '[]'::jsonb)
+    into v_reglas_pend
+    from jsonb_array_elements_text(coalesce(v_apl->'pendientes','[]'::jsonb)) with ordinality p(c, o)
+   where c in ('descanso_entre_jornadas','jornada_diaria_maxima','pausa_jornada_continuada','descanso_semanal');
+  v_pendientes := v_pendientes || v_reglas_pend
+    || case when exists (select 1 from jsonb_array_elements(v_horas) h where h->>'estado' = 'pendiente_ausencias')
+            then jsonb_build_array('cómputo de ausencias') else '[]'::jsonb end
+    || case when (v_apl->'pendientes') ? 'marco' then jsonb_build_array('marco laboral del local') else '[]'::jsonb end;
+  v_reglas_legales := case when jsonb_array_length(coalesce(v_apl->'reglas','[]'::jsonb)) = 0 then 'sin_activar'
+                           when jsonb_array_length(v_reglas_pend) = 0 and not ((v_apl->'pendientes') ? 'marco') then 'confirmadas'
+                           else 'parciales' end;
+
+  select count(*) filter (where c->>'severidad'='rojo'), count(*) filter (where c->>'severidad'='naranja'),
+         count(*) filter (where c->>'severidad'='azul')
+    into v_rojos, v_naranjas, v_azules from jsonb_array_elements(v_conflictos) c;
+
+  return v_base || jsonb_build_object(
+    'estado',case when v_rojos>0 then 'con_errores' when jsonb_array_length(v_pendientes)>0 then 'pendiente' else 'valido' end,
+    'validoParaPublicar',v_rojos=0 and jsonb_array_length(v_pendientes)=0,
+    'conflictos',v_conflictos,
+    'resumen',jsonb_build_object('rojo',v_rojos,'naranja',v_naranjas,'azul',v_azules),
+    'horas',v_horas,
+    'reglasLegales',v_reglas_legales,
+    'reglasLaborales',jsonb_build_object(
+      'marcoCompleto',(v_apl->>'marcoCompleto')::boolean,
+      'aplicadas',coalesce((select jsonb_agg(distinct r->>'codigo') from jsonb_array_elements(v_apl->'reglas') r),'[]'::jsonb),
+      'noAplicables',coalesce((select jsonb_agg(distinct r->>'codigo') from jsonb_array_elements(v_apl->'noAplicables') r),'[]'::jsonb),
+      'pendientes',coalesce((select jsonb_agg(c) from jsonb_array_elements_text(v_apl->'pendientes') c where c <> 'marco'),'[]'::jsonb),
+      'noSeComprueba',jsonb_build_array('festivos','jornada anual','nocturnidad','horas extraordinarias','menores de edad')),
+    'pendientes',v_pendientes);
+end;
+$function$;
+revoke all on function private.cp_validar_version(uuid) from public, anon, authenticated;

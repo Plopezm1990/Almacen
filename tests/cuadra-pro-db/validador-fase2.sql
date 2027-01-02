@@ -243,10 +243,14 @@ begin
   ---------------------------------------------------------------- D. Pendientes y resultado guardado
   k := 12; perform cpval.limpiar();
   r := cpval.guardar(w+7*k, w+7*k+6, jsonb_build_array(cpval.turno('v1',w+7*k,jsonb_build_array(cpval.tramo(w+7*k,'09:00','13:00')))));
+  -- Desde la fase 4, «descansos» y «reglas de convenio» se dicen regla por regla; sin nada
+  -- confirmado en el local, todas siguen pendientes y también el marco laboral.
   perform cpval.ok('D1 disponibilidad y jornada del contrato ya no están pendientes; los descansos sí',
-    not (r->'pendientes' ? 'disponibilidad') and not (r->'pendientes' ? 'jornada contractual') and (r->'pendientes' ? 'descansos')
-    and (r->'pendientes' ? 'reglas de convenio'), coalesce(r->>'pendientes',r->>'error'));
-  perform cpval.ok('D2 sin fase 4 no es publicable', (r->>'validoParaPublicar')::boolean = false, r->>'validoParaPublicar');
+    not (r->'pendientes' ? 'disponibilidad') and not (r->'pendientes' ? 'jornada contractual')
+    and (r->'pendientes' ? 'descanso entre jornadas') and (r->'pendientes' ? 'jornada diaria máxima')
+    and (r->'pendientes' ? 'pausa en jornada continuada') and (r->'pendientes' ? 'descanso semanal')
+    and (r->'pendientes' ? 'marco laboral del local'), coalesce(r->>'pendientes',r->>'error'));
+  perform cpval.ok('D2 sin reglas laborales confirmadas no es publicable', (r->>'validoParaPublicar')::boolean = false, r->>'validoParaPublicar');
   select (v.validacion->'conflictos') = (r->'conflictos') and (v.validacion->'horas') = (r->'horas') into strict v_igual
     from public.cp_versiones v join public.cp_cuadrantes q on q.id=v.cuadrante_id and v.numero=q.version_actual
    where q.empresa_id='emp_val' and q.fecha_inicio=w+7*k;

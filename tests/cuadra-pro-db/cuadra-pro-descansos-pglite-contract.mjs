@@ -46,7 +46,7 @@ for (const r of rows) {
   if (!r.ok) fallos++;
   console.log(`${r.ok ? '[OK]  ' : '[FAIL]'} ${r.caso}${r.ok ? '' : ' — ' + (r.detalle ?? '')}`);
 }
-const MINIMO = 42;
+const MINIMO = 66;
 if (rows.length < MINIMO) { fallos++; console.log(`[FAIL] solo ${rows.length} casos; se esperaban al menos ${MINIMO}`); }
 await db.close();
 console.log(fallos ? `FALLOS=${fallos}` : `CUADRA_PRO_FASE4_PGLITE_OK casos=${rows.length}`);
