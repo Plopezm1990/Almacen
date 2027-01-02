@@ -135,6 +135,7 @@ jobs:
           # D6 VERI*FACTU registra los trabajadores verifactu-worker-qa y verifactu-worker en el manifiesto y en
           # contract.mjs; su perímetro es este mismo registro (contrato + manifiesto + esta puerta).
           # Fase 6 de inventario registra avisos-diarios del mismo modo (sin JWT, clave de Vault comprobada en la base).
+          # F3-4 registra entrevista-personal, importar-albaran e importar-nomina, copiadas de producción tal cual.
           elif [ "$actual" = "$manifest_registry" ]; then
             scope='MANIFEST_REGISTRY'
           elif [ "$actual" = "$cocina_role" ]; then

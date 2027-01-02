@@ -50,6 +50,27 @@
       "exposure": "internal-vault-token",
       "service_role": true,
       "tenant_boundary": "Vault token checked by inv_avisos_diarios_reclamar (service_role only); recipients filtered by filterRecipientSubscriptions to active Propietario/Encargado memberships of the server-resolved empresa/local; active local only"
+    },
+    {
+      "slug": "entrevista-personal",
+      "verify_jwt": true,
+      "exposure": "authenticated",
+      "service_role": true,
+      "tenant_boundary": "session checked with auth.getUser; active Propietario/Encargado in legacy perfiles; allowed web origins only; reads and stores no business data (AI interview helper). Copied from production 2027-01-02 (F3-4)"
+    },
+    {
+      "slug": "importar-albaran",
+      "verify_jwt": false,
+      "exposure": "authenticated",
+      "service_role": true,
+      "tenant_boundary": "session checked against /auth/v1/user before any AI call; active Propietario/Encargado in legacy perfiles; reads and stores no business data (delivery-note OCR). Copied from production 2027-01-02 (F3-4)"
+    },
+    {
+      "slug": "importar-nomina",
+      "verify_jwt": false,
+      "exposure": "authenticated",
+      "service_role": true,
+      "tenant_boundary": "session checked against /auth/v1/user before any AI call; active Propietario only in legacy perfiles; reads and stores no business data (payslip OCR). Copied from production 2027-01-02 (F3-4)"
     }
   ]
 }

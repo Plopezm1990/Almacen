@@ -11,8 +11,8 @@ Todo lo de este documento es **solo lectura**. No se ha cambiado nada en producc
 |---|---|---|---|---|
 | F3-1 | 8 funciones de servidor antiguas o de prueba | Bajo | Borrarlas | El propietario, en el panel de Supabase |
 | F3-2 | Protección de contraseñas filtradas apagada | Medio | Necesita el plan Pro. Es la misma decisión que F2 (copias de seguridad) | El propietario decide |
-| F3-3 | Una función de la base sin `search_path` fijo | Muy bajo | Una migración de una línea, primero en QA | Claude, con autorización |
-| F3-4 | 3 funciones que el programa usa no tienen el código en el repositorio | Bajo | Copiar su código al repositorio, sin cambiar producción | Claude |
+| F3-3 | Una función de la base sin `search_path` fijo | Muy bajo | Una migración de una línea, primero en QA. **Preparada, sin aplicar** | Claude, con autorización |
+| F3-4 | 3 funciones que el programa usa no tienen el código en el repositorio | Bajo | Copiar su código al repositorio, sin cambiar producción. **Hecho** | Claude |
 | F3-5 | 328 funciones `SECURITY DEFINER` a las que llega una sesión | Ninguno | Nada. Están bien | — |
 | F3-6 | 51 tablas con RLS y sin políticas | Ninguno | Nada. Están cerradas y solo se usan por funciones | — |
 
@@ -72,6 +72,18 @@ dentro de los ajustes de contraseña («Prevent use of leaked passwords»). Sin 
 **Propuesta:** una migración con `alter function private.abc_apariencia_colores_validos(jsonb) set search_path = ''`,
 con su prueba y su deshacer. Va primero a QA y después a producción, cada paso con autorización.
 
+**Preparado (02/01/2027), sin aplicar en ningún sitio:**
+
+- Migración: `supabase/migrations/20270102140000_f3_colores_search_path.sql`. Solo hace ese `alter function`; no
+  cambia el cuerpo ni los permisos, y se puede aplicar dos veces.
+- Deshacer: `supabase/production-migrations/f3-seguridad/R27_deshacer_f3_colores_search_path.sql`
+  (`reset search_path`).
+- Prueba: `tests/plan-maestro/f3-colores-search-path-pglite-contract.mjs`. Carga la función real en PGlite, aplica la
+  migración dos veces y el deshacer, y comprueba que siete ejemplos dan lo mismo antes y después. También comprueba
+  que una función con el mismo nombre en otro esquema no la engaña.
+- Lectura del 02/01/2027: el cuerpo de la función es idéntico en QA y en producción (misma huella) y coincide con el
+  repositorio. Solo cambian los saltos de línea. Las dos siguen sin `search_path`.
+
 ## F3-4: funciones en uso sin código en el repositorio
 
 El programa usa `entrevista-personal`, `importar-albaran` e `importar-nomina`, pero su código no está en
@@ -89,6 +101,23 @@ El programa usa `entrevista-personal`, `importar-albaran` e `importar-nomina`, p
 **Propuesta:** copiar al repositorio el código que hay en producción y añadirlo al manifiesto de seguridad de las
 funciones, sin cambiar producción. Así queda a la vista y con pruebas. Pasar a los cargos por empresa y quitar
 `detalle` sería otro cambio aparte, que necesita su propio paso por QA.
+
+**Preparado (02/01/2027), sin cambiar producción:**
+
+- Código copiado tal cual de producción: `supabase/functions/entrevista-personal/` (versión 14),
+  `supabase/functions/importar-albaran/` (versión 18) y `supabase/functions/importar-nomina/` (versión 12).
+- `entrevista-personal-neutral` (versión 4, sin uso) queda guardada en
+  `supabase/functions-retiradas/entrevista-personal-neutral/`, fuera de `supabase/functions/`, para que nadie la
+  despliegue por error. Ya se puede borrar en el panel sin perder su código.
+- Manifiesto de seguridad (`supabase/functions/edge-security-manifest.json`): las 3 con el mismo `verify_jwt` que
+  en producción (`entrevista-personal` con JWT; las otras dos sin JWT, comprueban la sesión dentro).
+- Pruebas:
+  - `tests/plan-maestro/f3-funciones-produccion-contract.mjs`: los archivos son la copia exacta (huella), comprueban
+    sesión y cargo antes de la IA, no llevan direcciones ni claves escritas y el programa las sigue usando;
+  - `.github/scripts/p2-edge-security/contract.mjs`: añade las 3 a la lista exacta y sus reglas de sesión y cargo.
+    Se probaron tres cambios malos (dejar a Encargado en nóminas, quitar «activo», no comprobar la sesión) y la prueba
+    los para.
+- No hay despliegue automático de funciones desde el repositorio: esto no cambia nada en producción.
 
 ## F3-5: funciones `SECURITY DEFINER`
 

@@ -8,6 +8,9 @@ const workerQa = fs.readFileSync('supabase/functions/c07d-worker-qa/index.ts', '
 const verifactuQa = fs.readFileSync('supabase/functions/verifactu-worker-qa/index.ts', 'utf8');
 const verifactuProd = fs.readFileSync('supabase/functions/verifactu-worker/index.ts', 'utf8');
 const avisosDiarios = fs.readFileSync('supabase/functions/avisos-diarios/index.ts', 'utf8') + fs.readFileSync('supabase/functions/avisos-diarios/nucleo.mjs', 'utf8');
+const entrevista = fs.readFileSync('supabase/functions/entrevista-personal/index.ts', 'utf8');
+const importarAlbaran = fs.readFileSync('supabase/functions/importar-albaran/index.ts', 'utf8');
+const importarNomina = fs.readFileSync('supabase/functions/importar-nomina/index.ts', 'utf8');
 const shared = fs.readFileSync('supabase/functions/_shared/tenant-scope.js', 'utf8');
 const manifest = JSON.parse(fs.readFileSync('supabase/functions/edge-security-manifest.json', 'utf8'));
 const rateMigration = fs.readFileSync('supabase/migrations/20260922080500_p2_sec_prefiltro_rate_limit_rpc.sql', 'utf8');
@@ -26,13 +29,33 @@ assert.deepEqual(
     ['verifactu-worker-qa', true],
     ['verifactu-worker', true],
     ['avisos-diarios', false],
+    ['entrevista-personal', true],
+    ['importar-albaran', false],
+    ['importar-nomina', false],
   ],
 );
 
-for (const [name, source] of Object.entries({ createAccount, notify, prefiltro, workerQa, verifactuQa, verifactuProd, avisosDiarios })) {
+for (const [name, source] of Object.entries({ createAccount, notify, prefiltro, workerQa, verifactuQa, verifactuProd, avisosDiarios, entrevista, importarAlbaran, importarNomina })) {
   assert.doesNotMatch(source, /https:\/\/[a-z]{20}\.supabase\.co/i, name + ' must not hardcode a Supabase project URL');
   assert.doesNotMatch(source, /sb_secret_|eyJ[a-zA-Z0-9_-]{20,}/, name + ' must not contain credential literals');
 }
+
+// F3-4: funciones de IA copiadas de producción (02/01/2027). Comprueban la sesión con el servidor y el cargo
+// activo en perfiles antes de llamar a la IA; no leen ni guardan datos del negocio.
+assert.match(entrevista, /supabaseAdmin\.auth\.getUser\(match\[1\]\)/);
+assert.match(entrevista, /perfil\.rol !== "Propietario" && perfil\.rol !== "Encargado"/);
+assert.ok(entrevista.indexOf('await autenticar(req)') > 0 && entrevista.indexOf('await autenticar(req)') < entrevista.indexOf('anthropic.messages.create('),
+  'entrevista-personal must check the session before calling the AI');
+for (const [name, source] of [['importar-albaran', importarAlbaran], ['importar-nomina', importarNomina]]) {
+  assert.match(source, /fetch\(`\$\{supabaseUrl\}\/auth\/v1\/user`/, name + ' must check the session with Auth');
+  assert.match(source, /perfil\?\.activo !== true/, name + ' must require an active profile');
+  assert.ok(source.indexOf('await autorizar(req)') > 0 && source.indexOf('await autorizar(req)') < source.indexOf('https://api.anthropic.com/v1/messages'),
+    name + ' must check the session before calling the AI');
+  assert.doesNotMatch(source, /\/rest\/v1\/(?!perfiles\?)/, name + ' must not read other tables');
+}
+assert.match(importarAlbaran, /\["Propietario", "Encargado"\]\.includes\(perfil\?\.rol\)/);
+assert.match(importarNomina, /perfil\?\.rol !== "Propietario"\)/);
+assert.doesNotMatch(importarNomina, /"Encargado"/, 'importar-nomina is for Propietario only');
 
 // avisos-diarios: sin JWT, pero la clave de Vault la comprueba la base antes de leer nada, y solo llega
 // a Propietarios y Encargados del local con el filtro común.
